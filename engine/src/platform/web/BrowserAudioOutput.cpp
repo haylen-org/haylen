@@ -8,8 +8,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include "platform/BoundaryGuard.hpp"
-
 // clang-format off
 EM_JS(int, haylen_js_audio_supported, (), {
     return Module.haylenRuntime.mixer.isSupported() ? 1 : 0;
@@ -88,16 +86,3 @@ void BrowserAudioOutput::PagePlayback::render(float* samples, std::uint32_t fram
 }
 
 } // namespace haylen::audio
-
-// Entry point for the mixer of the audio output, called by the `HaylenMixer` of `platform/web/haylen-runtime.js`.
-extern "C" {
-
-EMSCRIPTEN_KEEPALIVE void haylen_web_audio_render(void* playback, float* samples, int frames) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::audio::BrowserAudioOutput::render(playback, samples, static_cast<std::uint32_t>(frames)); });
-}
-
-// The page reports an output whose audio context or processor the browser refused, with the reason.
-EMSCRIPTEN_KEEPALIVE void haylen_web_audio_failed(void* playback, const char* reason) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::audio::BrowserAudioOutput::fail(playback, reason); });
-}
-}

@@ -7,7 +7,6 @@
 
 #include "haylen/content/Error.hpp"
 #include "haylen/core/Json.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "platform/Process.hpp"
 #include "platform/web/WebContentStore.hpp"
 
@@ -308,14 +307,3 @@ void WebStoreFiles::evict() {
 }
 
 } // namespace haylen::platform
-
-extern "C" {
-
-EMSCRIPTEN_KEEPALIVE void haylen_web_store_received(int request, const std::uint8_t* bytes, int size, int ok) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebStoreFiles::receive(static_cast<std::uint32_t>(request), {bytes, static_cast<std::size_t>(size)}, ok != 0); });
-}
-
-EMSCRIPTEN_KEEPALIVE void haylen_web_store_refused(int quota, const char* message) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebStoreFiles::refuse(quota != 0, message); });
-}
-}

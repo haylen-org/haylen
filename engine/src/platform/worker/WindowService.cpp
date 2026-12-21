@@ -2,6 +2,7 @@
 
 #include <emscripten/emscripten.h>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -13,7 +14,6 @@
 #include "platform/ContractWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
-#include "platform/web/WebPage.hpp"
 #include "platform/worker/Runtime.hpp"
 
 // clang-format off
@@ -27,6 +27,8 @@ EM_JS(void, haylen_js_set_cursor, (const char* cursor), {
 // clang-format on
 
 namespace haylen::platform::worker {
+
+WindowService::WindowService(std::shared_ptr<WebPage> value) : page(std::move(value)) {}
 
 void WindowService::openFor(GpuApi api) {
     Runtime::find()->getWindow().open(Player::getOpeningConfig().window, ContractWindow::read(api));
@@ -73,12 +75,12 @@ bool WindowService::isFullscreen() noexcept {
 
 // The page puts the element that holds the canvas and its overlay in fullscreen on the screen of the target, as it does for the runtime on the page, in the mode of that screen.
 void WindowService::enterFullscreen(const WindowClient::FullscreenTarget& target, HaylenCallback answer) {
-    WebPage::setFullscreen(true, target.display, ContractAnswers::hold(answer));
+    page->setFullscreen(true, target.display, ContractAnswers::hold(answer));
 }
 
 void WindowService::leaveFullscreen(HaylenCallback answer) noexcept {
     const SystemDisplaysClient displays = RuntimeServices::require<SystemDisplaysClient>(Player::getKernel());
-    WebPage::setFullscreen(false, displays.getWindowDisplayId(), ContractAnswers::hold(answer));
+    page->setFullscreen(false, displays.getWindowDisplayId(), ContractAnswers::hold(answer));
 }
 
 void WindowService::setTitle(std::string_view value) noexcept {
@@ -109,11 +111,11 @@ void WindowService::setMouseMode(WindowClient::MouseMode mode, HaylenCallback an
     showCursor();
 
     // clang-format off
-    WebPage::lockPointer(value == platform::Window::MouseMode::Locked, [this, previous, change, reply = std::move(reply)](SystemAnswer result) {
+    page->lockPointer(value == platform::Window::MouseMode::Locked, [this, previous, change, reply = std::move(reply)](SystemAnswer result) {
         if (result.state != SystemAnswer::State::Granted && change == mouseModeChange) {
             appliedMouseMode = previous;
             showCursor();
-            WebPage::lockPointer(previous == platform::Window::MouseMode::Locked, [](const SystemAnswer&) {});
+            page->lockPointer(previous == platform::Window::MouseMode::Locked, [](const SystemAnswer&) {});
         }
 
         reply(std::move(result));
@@ -158,11 +160,11 @@ bool WindowService::pumpHaltedEvents() noexcept {
 void WindowService::setFocusable(bool) noexcept {}
 
 void WindowService::suspendScreenSaver(HaylenCallback answer) noexcept {
-    WebPage::setScreenKeptOn(true, ContractAnswers::hold(answer));
+    page->setScreenKeptOn(true, ContractAnswers::hold(answer));
 }
 
 void WindowService::resumeScreenSaver(HaylenCallback answer) noexcept {
-    WebPage::setScreenKeptOn(false, ContractAnswers::hold(answer));
+    page->setScreenKeptOn(false, ContractAnswers::hold(answer));
 }
 
 void WindowService::setFrameRate(std::int32_t framesPerSecond) noexcept {

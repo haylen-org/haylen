@@ -18,7 +18,7 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
-#include "platform/web/WebPage.hpp"
+#include "platform/web/WebEditor.hpp"
 #include "platform/worker/Layer.hpp"
 
 // clang-format off
@@ -186,7 +186,7 @@ bool Runtime::hasAnimationFrames() noexcept {
 
 // The page plays the mix through its own output, shows an app that cannot go on on its error screen, edits every package that it plays file by file and hears what every batch of changes of a development server did, and the worker delivers every message of the page only once the frame returns, so the debugger never halts inside a frame.
 Player::Options Runtime::getPlayerOptions() {
-    return {.audioDevice = false, .keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .canHaltFrames = false, .reportReloaded = &WebPage::reportReloaded};
+    return {.audioDevice = false, .keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .canHaltFrames = false, .reportReloaded = &WebEditor::hearReload};
 }
 
 // Without a player there is no window and no error screen, so a failure to create one goes to the log and the page, which would otherwise wait for an app that never starts.
@@ -203,7 +203,7 @@ int Runtime::initialize(int argc, char* argv[]) {
         return 1;
     }
 
-    Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&WebPage::hear), {});
+    Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&WebEditor::hearPlayer), {});
     window.setMaxPixelDensity(Player::getOpeningConfig().window.maxPixelDensity);
     platform::Process::getCurrent().setWindow(&window);
     emscripten_set_main_loop_arg(&Runtime::onFrame, this, 0, false);

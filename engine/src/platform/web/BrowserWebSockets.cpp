@@ -9,8 +9,6 @@
 
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Json.hpp"
-#include "platform/BoundaryGuard.hpp"
-#include "platform/Process.hpp"
 
 // clang-format off
 EM_JS(void, haylen_js_socket_open, (int id, const char* url, const char* protocols), {
@@ -50,10 +48,6 @@ platform::WebSocketConnectionClient BrowserWebSockets::open(std::string_view url
     return connection->getClient();
 }
 
-void BrowserWebSockets::deliver(int connection, const platform::WebSocketsClient::Event& event) {
-    platform::Process::getCurrent().getCapabilities().get<BrowserWebSockets>().report(connection, event);
-}
-
 void BrowserWebSockets::report(int connection, const platform::WebSocketsClient::Event& event) const {
     if (const auto found = connections.find(connection); found != connections.end()) {
         found->second->report(event);
@@ -90,23 +84,3 @@ void BrowserWebSockets::PageConnection::report(const platform::WebSocketsClient:
 }
 
 } // namespace haylen::net
-
-// Entry points for the browser socket events, called by the `HaylenSockets` of `platform/web/haylen-runtime.js`.
-extern "C" {
-
-EMSCRIPTEN_KEEPALIVE void haylen_web_socket_opened(int id, const char* protocol) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::net::BrowserWebSockets::deliver(id, {.kind = haylen::platform::WebSocketsClient::EventKind::Opened, .text = protocol}); });
-}
-
-EMSCRIPTEN_KEEPALIVE void haylen_web_socket_received(int id, const char* data, int size, int binary) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::net::BrowserWebSockets::deliver(id, {.kind = haylen::platform::WebSocketsClient::EventKind::Received, .data = std::as_bytes(std::span(data, static_cast<std::size_t>(size))), .message = binary != 0 ? haylen::platform::WebSocketConnectionClient::MessageKind::Binary : haylen::platform::WebSocketConnectionClient::MessageKind::Text}); });
-}
-
-EMSCRIPTEN_KEEPALIVE void haylen_web_socket_closed(int id, int code, const char* reason) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::net::BrowserWebSockets::deliver(id, {.kind = haylen::platform::WebSocketsClient::EventKind::Closed, .code = code, .text = reason}); });
-}
-
-EMSCRIPTEN_KEEPALIVE void haylen_web_socket_failed(int id, const char* message) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::net::BrowserWebSockets::deliver(id, {.kind = haylen::platform::WebSocketsClient::EventKind::Failed, .text = message}); });
-}
-}

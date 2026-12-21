@@ -20,8 +20,8 @@ class BrowserWebSockets final : public platform::WebSocketsProvider {
   public:
     [[nodiscard]] platform::WebSocketConnectionClient open(std::string_view url, std::span<const HaylenString> protocols, HaylenCallback events) override;
 
-    // Hands an event of the page to the connection with the id of the WebSockets of the process, which ignores it once the connection was released. The exports of the module carry no data pointer, so they reach the WebSockets through the process.
-    static void deliver(int connection, const platform::WebSocketsClient::Event& event);
+    // Hands an event of the page to the connection with the id, which ignores it once the connection was released.
+    void report(int connection, const platform::WebSocketsClient::Event& event) const;
 
   private:
     // One WebSocket of the page, which ends once the one who opened it releases it.
@@ -45,8 +45,6 @@ class BrowserWebSockets final : public platform::WebSocketsProvider {
         int id;
         core::ContractCallback listener;
     };
-
-    void report(int connection, const platform::WebSocketsClient::Event& event) const;
 
     std::map<int, PageConnection*> connections;
     int nextId = 1;

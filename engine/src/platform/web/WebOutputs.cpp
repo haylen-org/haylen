@@ -1,6 +1,5 @@
 #include "platform/web/WebOutputs.hpp"
 
-#include <emscripten/em_macros.h>
 #include <emscripten/emscripten.h>
 
 #include <cmath>
@@ -8,7 +7,6 @@
 #include <string>
 #include <utility>
 
-#include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
 
 // clang-format off
@@ -30,8 +28,6 @@ EM_JS(void, haylen_js_name_output_canvas, (int number), {
 
 namespace haylen::platform {
 
-std::unordered_map<std::uint32_t, WebOutputs::Entry>& WebOutputs::entries = *new std::unordered_map<std::uint32_t, Entry>();
-
 void WebOutputs::open(std::uint32_t number, std::string_view display, const Output::Options& options, int sampleCount) {
     entries[number] = {.canvas = "!haylen-output-" + std::to_string(number), .sampleCount = sampleCount};
     haylen_js_open_output(static_cast<int>(number), std::string(display).c_str(), options.title.c_str(), options.fullscreen ? 1 : 0, static_cast<int>(std::lround(options.size.x)), static_cast<int>(std::lround(options.size.y)));
@@ -43,7 +39,7 @@ void WebOutputs::close(std::uint32_t number) {
     }
 }
 
-OutputReport WebOutputs::getReport(std::uint32_t number) {
+OutputReport WebOutputs::getReport(std::uint32_t number) const {
     const auto found = entries.find(number);
     return found != entries.end() ? found->second.report : OutputReport{.ending = Output::Ending::App};
 }
@@ -75,7 +71,7 @@ void WebOutputs::receiveEnding(std::uint32_t number, Output::Ending ending, std:
     Player::postEvent({.type = Event::Type::OutputChanged, .output = number});
 }
 
-void WebOutputs::receivePointer(std::uint32_t number, int kind, math::Vec2 position, int button, math::Vec2 scroll) {
+void WebOutputs::receivePointer(std::uint32_t number, int kind, math::Vec2 position, int button, math::Vec2 scroll) const {
     if (!entries.contains(number)) {
         return;
     }
@@ -85,17 +81,3 @@ void WebOutputs::receivePointer(std::uint32_t number, int kind, math::Vec2 posit
 }
 
 } // namespace haylen::platform
-
-extern "C" {
-EMSCRIPTEN_KEEPALIVE void haylen_web_output_canvas(int number, int width, int height, float scale) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebOutputs::receiveCanvas(static_cast<std::uint32_t>(number), width, height, scale); });
-}
-
-EMSCRIPTEN_KEEPALIVE void haylen_web_output_ended(int number, int ending, const char* reason) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebOutputs::receiveEnding(static_cast<std::uint32_t>(number), static_cast<haylen::platform::Output::Ending>(ending), reason); });
-}
-
-EMSCRIPTEN_KEEPALIVE void haylen_web_output_pointer(int number, int kind, float x, float y, int button, float scrollX, float scrollY) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebOutputs::receivePointer(static_cast<std::uint32_t>(number), kind, {x, y}, button, {scrollX, scrollY}); });
-}
-}

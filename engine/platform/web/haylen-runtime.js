@@ -93,10 +93,10 @@ class HaylenEngineCalls {
         return Object.assign(new Error(message), { code });
     }
 
-    // Requests of the engine that fail answer -1 and keep the error as JSON `{code, message}`.
-    static checked(result) {
+    // Requests of the engine that fail answer -1 and keep the error as JSON `{code, message}`, which the function that reads the last error of their part of the engine returns.
+    static checked(result, lastError) {
         if (result < 0) {
-            const error = JSON.parse(Module.UTF8ToString(Module._haylen_web_last_error()));
+            const error = JSON.parse(Module.UTF8ToString(lastError()));
             throw HaylenEngineCalls.failure(error.code, error.message);
         }
 
@@ -233,34 +233,34 @@ class HaylenEditorHost {
     // Applies a batch of `{op: "write", path, content}`, `{op: "remove", path}` and `{op: "rename", from, to}` as one change of the package, or none of them when one fails, and answers the revision of the package that it made.
     edit(request, params) {
         const { json, buffers } = HaylenEditorHost.encodeEdits(params.operations);
-        const revision = HaylenEngineCalls.withBuffers(buffers, (table, count) => HaylenEngineCalls.checked(HaylenEngineCalls.callWithStrings("haylen_web_edit", "number", ["string", "number", "number"], [json, table, count])));
+        const revision = HaylenEngineCalls.withBuffers(buffers, (table, count) => HaylenEngineCalls.checked(HaylenEngineCalls.callWithStrings("haylen_web_edit", "number", ["string", "number", "number"], [json, table, count]), Module._haylen_web_editor_error));
         return { revision };
     }
 
     // Stops the app and empties its package, for an app that the editor builds file by file before `run`.
     clearFiles() {
-        return { revision: HaylenEngineCalls.checked(Module._haylen_web_clear_files()) };
+        return { revision: HaylenEngineCalls.checked(Module._haylen_web_clear_files(), Module._haylen_web_editor_error) };
     }
 
     // Applies every file that the edits changed since the last `applyChanges`, as one batch at the start of the next frame, and answers once that frame ended, with the revision it applied and the report of hot reload, or with a restart outside development.
     applyChanges(request) {
-        return this.completeLater(request, () => HaylenEngineCalls.checked(Module._haylen_web_apply_changes(request)));
+        return this.completeLater(request, () => HaylenEngineCalls.checked(Module._haylen_web_apply_changes(request), Module._haylen_web_editor_error));
     }
 
     // Starts the package from `source/main.lua` in place of the running app, and answers once it started, with the error that stopped its start, if any.
     run(request) {
-        return this.completeLater(request, () => HaylenEngineCalls.checked(Module._haylen_web_run_files(request)));
+        return this.completeLater(request, () => HaylenEngineCalls.checked(Module._haylen_web_run_files(request), Module._haylen_web_editor_error));
     }
 
     // Replaces the package with a zipped one, as bytes, and runs it.
     loadZip(request, params) {
         const data = params.bytes instanceof Uint8Array ? params.bytes : new Uint8Array(params.bytes);
-        return HaylenEngineCalls.withBytes(data, (pointer, length) => this.completeLater(request, () => HaylenEngineCalls.checked(Module._haylen_web_load_zip(request, pointer, length))));
+        return HaylenEngineCalls.withBytes(data, (pointer, length) => this.completeLater(request, () => HaylenEngineCalls.checked(Module._haylen_web_load_zip(request, pointer, length), Module._haylen_web_editor_error)));
     }
 
     // Ends the app and leaves an empty canvas until the next run.
     stop() {
-        return { revision: HaylenEngineCalls.checked(Module._haylen_web_stop()) };
+        return { revision: HaylenEngineCalls.checked(Module._haylen_web_stop(), Module._haylen_web_editor_error) };
     }
 
     // A paused app keeps its last frame on screen, sees the pause as a suspend and applies no changes until it resumes.
@@ -1053,7 +1053,7 @@ class HaylenStreams {
     connect(key, kind, args) {
         const handle = kind === "video" ? HaylenEngineCalls.callWithStrings("haylen_web_open_video_stream", "number", ["string", "string"], args) : HaylenEngineCalls.callWithStrings("haylen_web_open_audio_stream", "number", ["string", "string", "number", "number", "number"], args);
         if (!handle) {
-            console.error(Module.UTF8ToString(Module._haylen_web_last_error()));
+            console.error(JSON.parse(Module.UTF8ToString(Module._haylen_web_stream_error())).message);
             this.runtime.page.streamOpened(key, false, 0);
             return;
         }
@@ -1067,14 +1067,14 @@ class HaylenStreams {
         const stream = this.open.get(key);
         const memory = HaylenStreams.reserveMemory(stream, pixels.length);
         Module.HEAPU8.set(pixels, memory);
-        return HaylenEngineCalls.checked(Module._haylen_web_push_video_frame(stream.handle, memory, width, height, time)) === 1;
+        return HaylenEngineCalls.checked(Module._haylen_web_push_video_frame(stream.handle, memory, width, height, time), Module._haylen_web_stream_error) === 1;
     }
 
     pushAudio(key, samples, channels) {
         const stream = this.open.get(key);
         const memory = HaylenStreams.reserveMemory(stream, samples.length * Float32Array.BYTES_PER_ELEMENT);
         Module.HEAPF32.set(samples, memory / Float32Array.BYTES_PER_ELEMENT);
-        return HaylenEngineCalls.checked(Module._haylen_web_push_audio_frames(stream.handle, memory, samples.length / channels));
+        return HaylenEngineCalls.checked(Module._haylen_web_push_audio_frames(stream.handle, memory, samples.length / channels), Module._haylen_web_stream_error);
     }
 
     audioKeys() {

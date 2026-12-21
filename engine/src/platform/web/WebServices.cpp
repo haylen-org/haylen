@@ -37,11 +37,15 @@
 #include "platform/sdl/WindowService.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
 #include "platform/web/BrowserWebSockets.hpp"
+#include "platform/web/WebBridge.hpp"
 #include "platform/web/WebContentStore.hpp"
 #include "platform/web/WebDisplays.hpp"
+#include "platform/web/WebEditor.hpp"
 #include "platform/web/WebOutputs.hpp"
 #include "platform/web/WebPage.hpp"
 #include "platform/web/WebStoreFiles.hpp"
+#include "platform/web/WebStreams.hpp"
+#include "platform/web/WebSystemReports.hpp"
 #include "platform/web/WebTextInput.hpp"
 #include "platform/web/WebVideoDecoder.hpp"
 #include "platform/worker/Runtime.hpp"
@@ -50,32 +54,8 @@
 // The engine side of `platform/web/haylen-runtime.js` lives in `Module.haylenRuntime`, whose `page` is the page side of `platform/web/haylen-page.js` on the page or the link that posts to it in the Worker mode.
 
 // clang-format off
-EM_JS(void, haylen_js_dispatch, (double call, const char* method, const char* params, const uint32_t* buffers, int count), {
-    Module.haylenRuntime.page.dispatch(call, UTF8ToString(method), UTF8ToString(params), HaylenEngineCalls.readBuffers(buffers, count));
-});
-
 EM_JS(void, haylen_js_rumble_gamepad, (int index, float low, float high, float seconds), {
     Module.haylenRuntime.page.rumbleGamepad(index, low, high, seconds);
-});
-
-EM_JS(void, haylen_js_cancel, (double call), {
-    Module.haylenRuntime.page.cancel(call);
-});
-
-EM_JS(void, haylen_js_open_screen, (double id, const char* plugin, const char* screen, const char* params, const uint32_t* buffers, int count, const char* state), {
-    Module.haylenRuntime.page.openScreen(id, UTF8ToString(plugin), UTF8ToString(screen), UTF8ToString(params), HaylenEngineCalls.readBuffers(buffers, count), UTF8ToString(state));
-});
-
-EM_JS(void, haylen_js_cancel_screen, (double id), {
-    Module.haylenRuntime.page.cancelScreen(id);
-});
-
-EM_JS(void, haylen_js_error, (const char* json), {
-    Module.haylenRuntime.page.reportError(JSON.parse(UTF8ToString(json)));
-});
-
-EM_JS(char*, haylen_js_native_plugins, (), {
-    return stringToNewUTF8(JSON.stringify(Module.haylenRuntime.page.nativePlugins()));
 });
 
 EM_JS(void, haylen_js_log, (int level, const char* message), {
@@ -147,34 +127,61 @@ namespace haylen::platform {
 
 // The page puts the element that holds the canvas in fullscreen, locks the pointer during an input of the person, keeps the screen on through a wake lock and shows a splash of its own, and its app never ends itself.
 void WebServices::provideOnPage(RuntimePlugin& runtime) {
-    sdl::WindowService::Parts parts{.isFullscreen = &WebPage::isFullscreen, .setFullscreen = &WebPage::setFullscreen, .refuseMouseMode = &WebPage::refuseMouseMode, .awaitMouseLock = &WebServices::awaitPointerLock, .endSplashScreen = &WebPage::endSplashScreen, .keepScreenOn = &WebPage::setScreenKeptOn, .canQuit = false};
+    const auto page = std::make_shared<WebPage>();
+    // clang-format off
+    sdl::WindowService::Parts parts{
+        .isFullscreen = &WebPage::isFullscreen,
+        .setFullscreen = [page](bool value, std::string_view display, sdl::WindowService::Answer answer) { page->setFullscreen(value, display, std::move(answer)); },
+        .refuseMouseMode = &WebPage::refuseMouseMode,
+        .awaitMouseLock = [page](sdl::WindowService::Answer answer) { page->awaitPointerLock(true, std::move(answer)); },
+        .endSplashScreen = &WebPage::endSplashScreen,
+        .keepScreenOn = [page](bool value, sdl::WindowService::Answer answer) { page->setScreenKeptOn(value, std::move(answer)); },
+        .canQuit = false};
+    // clang-format on
     const auto window = std::make_shared<sdl::WindowService>(std::move(parts));
     runtime.addCapability(window);
-    provide(runtime, port::Provision::of(window));
-}
-
-void WebServices::awaitPointerLock(std::function<void(SystemAnswer answer)> answer) {
-    WebPage::awaitPointerLock(true, std::move(answer));
+    provide(runtime, page, port::Provision::of(window));
 }
 
 void WebServices::provideInWorker(RuntimePlugin& runtime) {
-    provide(runtime, port::Provision::of(std::make_shared<worker::WindowService>()));
+    const auto page = std::make_shared<WebPage>();
+    provide(runtime, page, port::Provision::of(std::make_shared<worker::WindowService>(page)));
 }
 
-void WebServices::provide(RuntimePlugin& runtime, port::Provision window) {
+// The page, the editor, the streams and the outputs keep what the calls of the page answer later, so the process holds each one, and the exports of the module reach them through it.
+void WebServices::provide(RuntimePlugin& runtime, const std::shared_ptr<WebPage>& page, port::Provision window) {
     // clang-format off
     const auto system = std::make_shared<SystemService>("web", &WebServices::getSystemInfo, [] { return true; }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&WebServices::getUserDataDirectory, &WebServices::persistUserData, &WebServices::getUserDataRefusal);
-    const auto nativeCalls = std::make_shared<NativeCallsService>(&WebServices::getNativePlugins, &WebServices::dispatch, &WebServices::cancel, &WebServices::reportError);
-    const auto screens = std::make_shared<ScreensService>(&WebServices::openScreen, &WebServices::cancelScreen);
-    const auto displays = std::make_shared<SystemDisplaysService>(&WebDisplays::getDisplays, &WebDisplays::getWindowDisplayId, &WebDisplays::hasUnlistedDisplays, &WebPage::requestEveryScreen, &WebServices::getWindowFrame);
-    const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &WebServices::getSafeAreaInsets, .orientation = &WebServices::getOrientation, .lockOrientation = &WebServices::lockOrientation, .statusBar = &WebServices::setStatusBar, .statusBarHeight = &WebServices::getStatusBarHeight, .systemGestures = &WebServices::setSystemGestures, .fold = &WebServices::getFold, .cutouts = &WebServices::getCutouts});
-    const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &WebPage::setClipboard, .text = &WebPage::getClipboard, .read = &WebPage::readClipboard});
+    const auto nativeCalls = std::make_shared<NativeCallsService>(&WebBridge::getNativePlugins, &WebBridge::dispatch, &WebBridge::cancel, &WebBridge::reportError);
+    const auto screens = std::make_shared<ScreensService>(&WebBridge::openScreen, &WebBridge::cancelScreen);
+    // clang-format off
+    const auto displays = std::make_shared<SystemDisplaysService>(&WebDisplays::getDisplays, &WebDisplays::getWindowDisplayId, &WebDisplays::hasUnlistedDisplays, [page](std::function<void(SystemAnswer answer)> callback) { page->requestEveryScreen(std::move(callback)); }, &WebServices::getWindowFrame);
+    const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{
+        .safeArea = &WebServices::getSafeAreaInsets,
+        .orientation = &WebServices::getOrientation,
+        .lockOrientation = [page](Orientation value, std::function<void(SystemAnswer answer)> callback) { page->lockOrientation(value, std::move(callback)); },
+        .statusBar = &WebServices::setStatusBar,
+        .statusBarHeight = &WebServices::getStatusBarHeight,
+        .systemGestures = &WebServices::setSystemGestures,
+        .fold = &WebServices::getFold,
+        .cutouts = &WebServices::getCutouts});
+    const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{
+        .write = [page](std::string_view text, std::function<void(SystemAnswer answer)> callback) { page->setClipboard(text, std::move(callback)); },
+        .text = &WebPage::getClipboard,
+        .read = [page](std::function<void(SystemAnswer answer, std::string text)> callback) { page->readClipboard(std::move(callback)); }});
+    // clang-format on
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &WebServices::pollGamepads, .motion = &WebServices::setGamepadMotion, .rumble = &WebServices::rumbleGamepad});
     const auto webTextInput = std::make_shared<WebTextInput>();
     const auto textInput = std::make_shared<TextInputService>([webTextInput]() -> TextInput& { return *webTextInput; });
-    const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &WebServices::openOutput, .close = &WebOutputs::close, .report = &WebOutputs::getReport});
+    const auto webOutputs = std::make_shared<WebOutputs>();
+    // clang-format off
+    const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{
+        .open = [webOutputs](std::uint32_t number, std::string_view display, const Output::Options& options) { return openOutput(*webOutputs, number, display, options); },
+        .close = [webOutputs](std::uint32_t number) { webOutputs->close(number); },
+        .report = [webOutputs](std::uint32_t number) { return webOutputs->getReport(number); }});
+    // clang-format on
     runtime.provide(std::move(window));
     runtime.provide(port::Provision::of(deviceScreen));
     runtime.provide(port::Provision::of(clipboard));
@@ -187,6 +194,10 @@ void WebServices::provide(RuntimePlugin& runtime, port::Provision window) {
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()));
+    runtime.addCapability(page);
+    runtime.addCapability(std::make_shared<WebEditor>());
+    runtime.addCapability(std::make_shared<WebStreams>());
+    runtime.addCapability(webOutputs);
     runtime.addCapability(std::make_shared<WebContentStore>());
     const auto webSockets = std::make_shared<net::BrowserWebSockets>();
     runtime.addCapability(webSockets);
@@ -208,25 +219,13 @@ void WebServices::forwardLog() {
 // The languages are known before the first app starts, so it never starts in a language that the page then changes.
 void WebServices::launchPlatform() {
     char* languages = haylen_js_languages();
-    WebPage::setLanguages(languages);
+    WebSystemReports::reportLanguages(languages);
     std::free(languages);
 }
 
 // The page that disposes of the runtime learns that the process ended, so it closes what the browser keeps for it.
 void WebServices::endProcess() {
     haylen_js_shutdown();
-}
-
-void WebServices::reportError(std::string_view report) {
-    haylen_js_error(std::string(report).c_str());
-}
-
-// The plugins with a web part are the ones whose context the page created.
-std::vector<std::string> WebServices::getNativePlugins() {
-    char* json = haylen_js_native_plugins();
-    const core::Json ids = core::Json::parse(json);
-    std::free(json);
-    return ids.get<std::vector<std::string>>();
 }
 
 // A page holds the manifests and the app domain of its release, and the shards of its content stay next to the page, where downloads read them, while the web app of a CMake project preloads its package there. A page with neither, such as a page of the web editor before its first project, plays the empty package of the editor, which shows no app until the editor runs one.
@@ -236,7 +235,7 @@ std::shared_ptr<io::Package> WebServices::openBundledPackage() {
     std::free(address);
     std::error_code error;
     if (remote.empty() && !std::filesystem::exists(std::filesystem::path(kBundleFolder), error)) {
-        return WebPage::createEditorPackage();
+        return WebEditor::createEditorPackage();
     }
 
     // clang-format off
@@ -279,11 +278,6 @@ Orientation WebServices::getOrientation() {
     return static_cast<Orientation>(haylen_js_orientation());
 }
 
-// Browsers lock the screen orientation only where the Screen Orientation API allows it, which usually means a fullscreen page on a phone, and the page answers once the browser settled the lock.
-void WebServices::lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback) {
-    WebPage::lockOrientation(value, std::move(callback));
-}
-
 // The status bar of a phone belongs to the browser, which shows it above the page.
 void WebServices::setStatusBar(Window::StatusBar) {}
 
@@ -307,16 +301,6 @@ std::optional<Fold> WebServices::getFold() {
 // Browsers tell the insets that cutouts take through `env(safe-area-inset-*)`, never the shapes of the cutouts.
 void WebServices::getCutouts(std::vector<math::Rect2D>& cutouts) {
     cutouts.clear();
-}
-
-// The page acquires its own reference to every view while the dispatch runs, since the bridge holds the views until it returns.
-void WebServices::dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView>) {
-    const std::vector<std::uint32_t> table = WebPage::describeBuffers(buffers);
-    haylen_js_dispatch(static_cast<double>(id), std::string(method).c_str(), std::string(paramsJson).c_str(), table.data(), static_cast<int>(buffers.size()));
-}
-
-void WebServices::cancel(std::uint64_t id) {
-    haylen_js_cancel(static_cast<double>(id));
 }
 
 // Browsers limit what pages learn about the device on purpose, so most values stay empty, and the page reads the rest before the runtime starts.
@@ -380,7 +364,7 @@ void WebServices::setGamepadMotion(input::GamepadMotion::Sensors sensors) {
 }
 
 // The page opens a window of the browser on the screen of the output and hands its canvas to the WebGPU device, on the page or in the worker of the Worker mode.
-std::string WebServices::openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) {
+std::string WebServices::openOutput(WebOutputs& webOutputs, std::uint32_t number, std::string_view display, const Output::Options& options) {
     worker::Runtime* runtime = worker::Runtime::find();
     const gpu::Device::Api api = runtime != nullptr ? runtime->getWindow().getApi() : sdl::Runtime::find()->getWindow().getApi();
     const int sampleCount = runtime != nullptr ? runtime->getWindow().getSampleCount() : sdl::Runtime::find()->getWindow().getSampleCount();
@@ -388,22 +372,12 @@ std::string WebServices::openOutput(std::uint32_t number, std::string_view displ
         return "A WebGL2 context draws only into its own canvas, so the page shows outputs on other screens only through WebGPU.";
     }
 
-    WebOutputs::open(number, display, options, sampleCount);
+    webOutputs.open(number, display, options, sampleCount);
     return {};
 }
 
 std::unique_ptr<NativeVideoDecoder> WebServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return std::make_unique<WebVideoDecoder>(*file, path);
-}
-
-// The page opens the screen before the call returns, one frame after the request, so a popup opens while the tap that asked for it still counts as an activation of the user.
-void WebServices::openScreen(const ScreenRequest& request) {
-    const std::vector<std::uint32_t> table = WebPage::describeBuffers(request.params.buffers);
-    haylen_js_open_screen(static_cast<double>(request.id), request.plugin.c_str(), request.screen.c_str(), request.params.json.dump().c_str(), table.data(), static_cast<int>(request.params.buffers.size()), request.state.dump().c_str());
-}
-
-void WebServices::cancelScreen(std::uint64_t id) {
-    haylen_js_cancel_screen(static_cast<double>(id));
 }
 
 } // namespace haylen::platform

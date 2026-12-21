@@ -7,7 +7,6 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
 
 // clang-format off
@@ -55,9 +54,3 @@ bool WebDisplays::hasUnlistedDisplays() {
 }
 
 } // namespace haylen::platform
-
-extern "C" {
-EMSCRIPTEN_KEEPALIVE void haylen_web_displays_changed() {
-    haylen::platform::BoundaryGuard::run(__func__, [] { haylen::platform::Player::postEvent({.type = haylen::platform::Event::Type::DisplaysChanged}); });
-}
-}

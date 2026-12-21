@@ -2,18 +2,20 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string_view>
 
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowProvider.hpp"
+#include "platform/web/WebPage.hpp"
 
 namespace haylen::platform::worker {
 
-// Provides `haylen.platform.Window` for the Worker mode of the web, whose window is the `OffscreenCanvas` of the worker and whose page owns everything of the document: the cursor, the title, fullscreen, the pointer lock and the wake lock, which the service asks for through the page side of the runtime.
+// Provides `haylen.platform.Window` for the Worker mode of the web, whose window is the `OffscreenCanvas` of the worker and whose page owns everything of the document: the cursor, the title, fullscreen, the pointer lock and the wake lock, which the service asks for through the page.
 class WindowService final : public WindowProvider {
   public:
-    WindowService() = default;
+    explicit WindowService(std::shared_ptr<WebPage> value);
 
     WindowService(const WindowService&) = delete;
     WindowService& operator=(const WindowService&) = delete;
@@ -50,6 +52,7 @@ class WindowService final : public WindowProvider {
     [[nodiscard]] static std::string_view toCssCursor(platform::Window::Cursor value) noexcept;
     void showCursor();
 
+    std::shared_ptr<WebPage> page;
     platform::Window::Cursor cursor = platform::Window::Cursor::Default;
 
     // The mode of the mouse that the page holds and the count of its changes, which tells an answer of the browser that a newer mode came after it.
