@@ -44,7 +44,7 @@
 
 namespace haylen::core {
 
-// The results that the completions of the changes write live before the engine fixture of each test, since stopping the engine settles every change still pending, also after a test that gave up waiting for it.
+// The completions of the changes take the owner of a lifetime source that each test declares after its engine fixture, so a change that stopping the engine settles writes nothing once the test ended.
 class SceneManagerTest : public ::testing::Test {
   protected:
     // Writes the scene events of the engine to a log next to the hooks of the scenes, as the event name followed by the scenes it carries.
@@ -163,6 +163,7 @@ TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
     std::optional<SceneManager::Result> result;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     std::optional<SceneLoad::Deferral> first;
     std::optional<SceneLoad::Deferral> second;
     SceneLoad* context = nullptr;
@@ -203,7 +204,7 @@ TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
     EXPECT_EQ(scene->getLoadProgress().message, "reading");
 
     // A deferral that goes away before it completed fails the load, so a load never waits for dropped work.
-    scenes.preload(std::make_shared<LoadScene>([](SceneLoad& load) { const SceneLoad::Deferral forgotten = load.defer(); }), {}, [&](const SceneManager::Result& value) { result = value; });
+    scenes.preload(std::make_shared<LoadScene>([](SceneLoad& load) { const SceneLoad::Deferral forgotten = load.defer(); }), {}, [&](const SceneManager::Result& value) { result = value; }, owner.getLifetime());
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(result->outcome, scenes::Outcome::Failed);
     ASSERT_TRUE(result->error.has_value());
@@ -218,7 +219,7 @@ TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
     });
     // clang-format on
 
-    scenes.preload(throwing, {}, [&](const SceneManager::Result& value) { result = value; });
+    scenes.preload(throwing, {}, [&](const SceneManager::Result& value) { result = value; }, owner.getLifetime());
     ASSERT_TRUE(result.has_value());
     ASSERT_TRUE(result->error.has_value());
     EXPECT_STREQ(result->error->what(), "The level file is damaged.");
@@ -236,7 +237,7 @@ TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
     });
     // clang-format on
 
-    scenes.preload(twice, {}, [&](const SceneManager::Result& value) { result = value; });
+    scenes.preload(twice, {}, [&](const SceneManager::Result& value) { result = value; }, owner.getLifetime());
     ASSERT_TRUE(early.has_value());
     ASSERT_TRUE(late.has_value());
     early->fail(core::AppError("the first failure"));
@@ -250,7 +251,7 @@ TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
 
     // A group the asset manager does not know fails the load with the reason of the manager.
     result.reset();
-    scenes.preload(std::make_shared<LoadScene>([](SceneLoad& load) { load.preload("missing"); }), {}, [&](const SceneManager::Result& value) { result = value; });
+    scenes.preload(std::make_shared<LoadScene>([](SceneLoad& load) { load.preload("missing"); }), {}, [&](const SceneManager::Result& value) { result = value; }, owner.getLifetime());
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(result->outcome, scenes::Outcome::Failed);
     ASSERT_TRUE(result->error.has_value());
@@ -336,6 +337,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     scenes.push(menu);
     fixture.frames(1);
@@ -344,7 +346,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     auto effect = std::make_shared<test::RecordingEffect>(0.5F, 0.5F);
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loading = test::RecordingScene::Load::Deferred;
-    scenes.replace(game, {.transition = {.duration = 1.0F, .effect = effect}, .parameters = Variant::fromString("level 3"), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
+    scenes.replace(game, {.transition = {.duration = 1.0F, .effect = effect}, .parameters = Variant::fromString("level 3"), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .owner = owner.getLifetime()});
     log.clear();
 
     // The cover takes the menu off the screen while it still updates.
@@ -593,6 +595,7 @@ TEST_F(SceneManagerTest, PreloadsAssetGroupsIntoTheProgressOfTheLoad) {
     assets.defineGroup("broken", {{.path = "world/missing.png", .type = "texture"}, {.path = "world/lost.png", .type = "texture"}});
     assets.setUploadBudget(0.0);
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
 
     // Each upload of the group moves the progress of the load, which ends once the group loaded.
     auto level = std::make_shared<test::RecordingScene>("level", log);
@@ -608,7 +611,7 @@ TEST_F(SceneManagerTest, PreloadsAssetGroupsIntoTheProgressOfTheLoad) {
     // The assets of a group that cannot load fail the load, which names every one of them.
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
     broken->groups = {"broken"};
-    scenes.push(broken, {.completion = [&](const SceneManager::Result& value) { result = value; }});
+    scenes.push(broken, {.completion = [&](const SceneManager::Result& value) { result = value; }, .owner = owner.getLifetime()});
     ASSERT_TRUE(fixture.frameUntil([&] { return result.has_value(); }));
     EXPECT_EQ(result->outcome, scenes::Outcome::Failed);
     ASSERT_TRUE(result->error.has_value());
@@ -626,6 +629,7 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
     std::vector<SceneManager::Result> results;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     scenes.push(menu);
     fixture.frames(1);
@@ -636,7 +640,7 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
     // A load that fails while the cover plays lets the cover finish and reveals the menu again.
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
     broken->loading = test::RecordingScene::Load::Failing;
-    scenes.push(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { results.push_back(result); }});
+    scenes.push(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { results.push_back(result); }, .owner = owner.getLifetime()});
     log.clear();
     fixture.frames(4, 0.125);
     EXPECT_EQ(log, (std::vector<std::string>{"menu:exitTransitionStarted", "sceneExitTransitionStarted menu", "transitionOutStarted menu>broken", "sceneLoading broken", "broken:load", "sceneLoadFailed broken broken cannot load", "broken:unload", "sceneUnloaded broken", "transitionOutFinished menu>broken", "transitionInStarted menu>menu", "transitionInFinished menu>menu", "menu:enterTransitionFinished", "sceneEnterTransitionFinished menu"}));
@@ -741,6 +745,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToAListenerThatTak
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
@@ -754,7 +759,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToAListenerThatTak
         scenes.replace(fallback);
     }));
     // clang-format on
-    scenes.replace(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
+    scenes.replace(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .owner = owner.getLifetime()});
 
     fixture.frames(2, 0.125);
     broken->failLoad(core::AppError("no map"));
@@ -810,15 +815,16 @@ TEST_F(SceneManagerTest, QueuesChangesInRequestOrder) {
     std::vector<std::string> order;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);
 
     auto first = std::make_shared<test::RecordingScene>("first", log);
     first->loading = test::RecordingScene::Load::Deferred;
     auto second = std::make_shared<test::RecordingScene>("second", log);
-    scenes.replace(first, {.completion = [&](const SceneManager::Result&) { order.emplace_back("replace"); }});
-    scenes.push(second, {.completion = [&](const SceneManager::Result&) { order.emplace_back("push"); }});
-    scenes.pop({}, [&](const SceneManager::Result&) { order.emplace_back("pop"); });
+    scenes.replace(first, {.completion = [&](const SceneManager::Result&) { order.emplace_back("replace"); }, .owner = owner.getLifetime()});
+    scenes.push(second, {.completion = [&](const SceneManager::Result&) { order.emplace_back("push"); }, .owner = owner.getLifetime()});
+    scenes.pop({}, [&](const SceneManager::Result&) { order.emplace_back("pop"); }, owner.getLifetime());
     log.clear();
     fixture.frames(3);
     EXPECT_EQ(log, std::vector<std::string>{"first:load"});
@@ -837,6 +843,7 @@ TEST_F(SceneManagerTest, ChangesWhoseHookFailsEndWhereTheyFailed) {
     std::optional<SceneManager::Result> popped;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     auto pause = std::make_shared<test::RecordingScene>("pause", log);
     // clang-format off
@@ -850,7 +857,7 @@ TEST_F(SceneManagerTest, ChangesWhoseHookFailsEndWhereTheyFailed) {
     scenes.push(menu);
     scenes.push(pause);
     fixture.frames(1);
-    scenes.pop(graphics2d::SceneTransition::fade(0.2F), [&](const SceneManager::Result& result) { popped = result; });
+    scenes.pop(graphics2d::SceneTransition::fade(0.2F), [&](const SceneManager::Result& result) { popped = result; }, owner.getLifetime());
     fixture.frames(10, 0.05);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "the exit broke");
@@ -870,10 +877,11 @@ TEST_F(SceneManagerTest, ChangesThatCannotStartFailWithoutHoldingTheQueue) {
     std::optional<SceneManager::Result> rejected;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     auto game = std::make_shared<test::RecordingScene>("game", log);
     scenes.push(menu);
-    scenes.push(menu, {.completion = [&](const SceneManager::Result& result) { rejected = result; }});
+    scenes.push(menu, {.completion = [&](const SceneManager::Result& result) { rejected = result; }, .owner = owner.getLifetime()});
     scenes.push(game);
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
@@ -897,6 +905,7 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     std::vector<scenes::Outcome> others;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     scenes.push(menu);
     fixture.frames(1);
@@ -904,7 +913,7 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     // The game loads while the menu runs, without any change.
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loading = test::RecordingScene::Load::Deferred;
-    scenes.preload(game, Variant::fromString("save 2"), [&](const SceneManager::Result& result) { preloads.push_back(result.outcome); });
+    scenes.preload(game, Variant::fromString("save 2"), [&](const SceneManager::Result& result) { preloads.push_back(result.outcome); }, owner.getLifetime());
     EXPECT_EQ(game->getState(), Scene::State::Loading);
     EXPECT_FALSE(scenes.isTransitioning());
     const int updates = menu->updates;
@@ -940,8 +949,8 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     spare->loading = test::RecordingScene::Load::Deferred;
     auto other = std::make_shared<test::RecordingScene>("other", log);
     other->loading = test::RecordingScene::Load::Deferred;
-    scenes.preload(spare, {}, [&](const SceneManager::Result& result) { preloads.push_back(result.outcome); });
-    scenes.preload(other, {}, [&](const SceneManager::Result& result) { others.push_back(result.outcome); });
+    scenes.preload(spare, {}, [&](const SceneManager::Result& result) { preloads.push_back(result.outcome); }, owner.getLifetime());
+    scenes.preload(other, {}, [&](const SceneManager::Result& result) { others.push_back(result.outcome); }, owner.getLifetime());
     scenes.cancelPreload(*spare);
     EXPECT_EQ(log.back(), "spare:unload");
     EXPECT_EQ(spare->getState(), Scene::State::Unloaded);
@@ -965,17 +974,18 @@ TEST_F(SceneManagerTest, SettlesPreloadsWhoseSceneFailsToUnload) {
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     std::optional<SceneLoad::Deferral> deferral;
     auto broken = std::make_shared<LoadScene>([&](SceneLoad& context) { deferral.emplace(context.defer()); });
     broken->unloadFailure = "the unload broke";
-    scenes.preload(broken, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); });
+    scenes.preload(broken, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, owner.getLifetime());
     EXPECT_THROW(scenes.cancelPreload(*broken), core::AppError);
     EXPECT_EQ(outcomes, std::vector<scenes::Outcome>{scenes::Outcome::Dropped});
 
     // A load that fails settles its preload with the failure, even when the unload that follows fails too.
     auto failing = std::make_shared<LoadScene>([&](SceneLoad& context) { deferral.emplace(context.defer()); });
     failing->unloadFailure = "the unload broke";
-    scenes.preload(failing, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); });
+    scenes.preload(failing, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, owner.getLifetime());
     ASSERT_TRUE(deferral.has_value());
     deferral->fail(core::AppError("the load broke"));
     fixture.frames(1);
@@ -1097,11 +1107,33 @@ TEST_F(SceneManagerTest, StoppingTheEngineDuringALoadUnloadsEveryScene) {
     EXPECT_EQ(game->getState(), Scene::State::Unloaded);
 }
 
+// A change and a preload whose owner ended run no completion, whether they end on their own or the engine drops them, while the completion of an owner that lives runs.
+TEST_F(SceneManagerTest, RunsNoCompletionOfAnOwnerThatEnded) {
+    std::vector<std::string> log;
+    std::vector<std::string> completed;
+    test::EngineFixture fixture;
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    LifetimeSource ended;
+    const LifetimeSource kept;
+    auto spare = std::make_shared<test::RecordingScene>("spare", log);
+    spare->loading = test::RecordingScene::Load::Deferred;
+    scenes.preload(spare, {}, [&](const SceneManager::Result&) { completed.emplace_back("preload"); }, ended.getLifetime());
+    scenes.push(std::make_shared<test::RecordingScene>("menu", log), {.completion = [&](const SceneManager::Result&) { completed.emplace_back("ended push"); }, .owner = ended.getLifetime()});
+    scenes.push(std::make_shared<test::RecordingScene>("game", log), {.completion = [&](const SceneManager::Result&) { completed.emplace_back("kept push"); }, .owner = kept.getLifetime()});
+    scenes.pop({}, [&](const SceneManager::Result&) { completed.emplace_back("ended pop"); }, ended.getLifetime());
+    ended.end();
+
+    fixture.frames(3);
+    scenes.clear();
+    EXPECT_EQ(completed, std::vector<std::string>{"kept push"});
+}
+
 TEST_F(SceneManagerTest, ClearingDropsPendingChangesAndEndsConnections) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
     SceneManager& scenes = engine.getService<SceneManager>();
+    const LifetimeSource owner;
     auto scene = std::make_shared<test::RecordingScene>("scene", log);
     scenes.push(scene);
     fixture.frames(1);
@@ -1117,9 +1149,9 @@ TEST_F(SceneManagerTest, ClearingDropsPendingChangesAndEndsConnections) {
     std::vector<scenes::Outcome> outcomes;
     auto spare = std::make_shared<test::RecordingScene>("spare", log);
     spare->loading = test::RecordingScene::Load::Deferred;
-    scenes.preload(spare, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); });
-    scenes.push(std::make_shared<test::RecordingScene>("dropped", log), {.transition = graphics2d::SceneTransition::fade(1.0F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
-    scenes.pop({}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); });
+    scenes.preload(spare, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, owner.getLifetime());
+    scenes.push(std::make_shared<test::RecordingScene>("dropped", log), {.transition = graphics2d::SceneTransition::fade(1.0F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .owner = owner.getLifetime()});
+    scenes.pop({}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, owner.getLifetime());
     signal.emit();
     scenes.clear();
     signal.emit();
@@ -1273,6 +1305,7 @@ TEST_F(SceneManagerTest, PopsToLevelsAndListsTheStack) {
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     auto root = std::make_shared<test::RecordingScene>("root", log);
     scenes.push(root);
     scenes.push(std::make_shared<test::RecordingScene>("a", log));
@@ -1297,7 +1330,7 @@ TEST_F(SceneManagerTest, PopsToLevelsAndListsTheStack) {
 
     // A pop that changes nothing ends without hooks.
     log.clear();
-    scenes.popTo(5, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); });
+    scenes.popTo(5, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, owner.getLifetime());
     scenes.popToRoot();
     fixture.frames(1);
     EXPECT_EQ(scenes.size(), 1U);
@@ -1373,6 +1406,7 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
         std::vector<scenes::Outcome> outcomes;
         test::EngineFixture fixture;
         SceneManager& scenes = fixture.engine().getService<SceneManager>();
+        const LifetimeSource owner;
         auto menu = std::make_shared<test::RecordingScene>("menu", log);
         auto game = std::make_shared<test::RecordingScene>("game", log);
         game->loading = test::RecordingScene::Load::Deferred;
@@ -1395,7 +1429,7 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
             listener = ScopedConnection(fixture.engine().getEvents().on(*type, [&clearOn, &entry](EventBus::Event&) { clearOn(entry.trigger); }));
         }
 
-        const SceneManager::Options options{.transition = entry.covering ? graphics2d::SceneTransition::fade(0.5F) : SceneManager::Transition{}, .unloadBeforeLoad = !entry.keepCurrent, .completion = [&outcomes](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }};
+        const SceneManager::Options options{.transition = entry.covering ? graphics2d::SceneTransition::fade(0.5F) : SceneManager::Transition{}, .unloadBeforeLoad = !entry.keepCurrent, .completion = [&outcomes](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .owner = owner.getLifetime()};
         if (entry.push) {
             scenes.push(game, options);
         } else {
@@ -1498,6 +1532,7 @@ TEST_F(SceneManagerTest, ASceneThatClearsTheStackWhileItRendersEndsTheTransition
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
     bool clearing = false;
     // clang-format off
     scenes.push(std::make_shared<test::DrawingScene>([&clearing](Engine& engine) {
@@ -1511,7 +1546,7 @@ TEST_F(SceneManagerTest, ASceneThatClearsTheStackWhileItRendersEndsTheTransition
 
     // The effect would draw after the scene in the frame of the cover, when the change is already gone.
     auto effect = std::make_shared<test::RecordingEffect>(0.5F, 0.5F);
-    scenes.replace(std::make_shared<test::RecordingScene>("game", log), {.transition = {.duration = 1.0F, .effect = effect}, .completion = [&outcomes](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
+    scenes.replace(std::make_shared<test::RecordingScene>("game", log), {.transition = {.duration = 1.0F, .effect = effect}, .completion = [&outcomes](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .owner = owner.getLifetime()});
     clearing = true;
     fixture.frames(1, 0.25);
     EXPECT_TRUE(effect->progresses.empty());

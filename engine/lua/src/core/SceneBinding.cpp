@@ -195,6 +195,7 @@ int SceneBinding::preloadAsync(lua_State* L) {
     const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
     const lua::Promise promise(engine);
     const lua::Promise::Failure dropped{.code = "cancelled", .message = "The call \"scene.preloadAsync\" was cancelled."};
+    const haylen::core::Lifetime owner = readOwnerLifetime(L, 3);
     // clang-format off
     engine.getService<haylen::core::SceneManager>().preload(scene, std::move(parameters), [promise, dropped](const haylen::core::SceneManager::Result& result) {
         if (result.error) {
@@ -208,7 +209,7 @@ int SceneBinding::preloadAsync(lua_State* L) {
         }
 
         promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
-    });
+    }, owner);
     promise.tie(L, 3, "scene.preloadAsync", [&engine, held = std::weak_ptr<lua::core::ScriptedScene>(scene)] {
         const std::shared_ptr<lua::core::ScriptedScene> preloaded = held.lock();
         haylen::core::SceneManager& scenes = engine.getService<haylen::core::SceneManager>();
@@ -219,6 +220,19 @@ int SceneBinding::preloadAsync(lua_State* L) {
     // clang-format on
     promise.push(L);
     return 1;
+}
+
+// The lifetime of the `owner` of the options at index, or of the default owner when they name none, so a completion never runs for an owner that ended.
+haylen::core::Lifetime SceneBinding::readOwnerLifetime(lua_State* L, int options) {
+    const std::optional<lua::Options> fields = lua_istable(L, options) ? std::optional(lua::Options::unchecked(L, options)) : std::nullopt;
+    const int owner = lua::Owners::pushOwner(L, fields);
+    if (owner == 0) {
+        return {};
+    }
+
+    const haylen::core::Lifetime lifetime = lua::Owners::getLifetime(L, owner);
+    lua_pop(L, 1);
+    return lifetime;
 }
 
 int SceneBinding::clear(lua_State* L) {

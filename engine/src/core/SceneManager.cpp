@@ -50,24 +50,24 @@ void SceneManager::pop() {
     pop(Transition{});
 }
 
-void SceneManager::pop(Transition transition, Completion completion) {
-    request({.operation = Operation::Pop, .options = {.transition = std::move(transition), .completion = std::move(completion)}});
+void SceneManager::pop(Transition transition, Completion completion, Lifetime owner) {
+    request({.operation = Operation::Pop, .options = {.transition = std::move(transition), .completion = std::move(completion), .owner = std::move(owner)}});
 }
 
 void SceneManager::popTo(std::size_t level) {
     popTo(level, Transition{});
 }
 
-void SceneManager::popTo(std::size_t level, Transition transition, Completion completion) {
-    request({.operation = Operation::PopTo, .level = level, .options = {.transition = std::move(transition), .completion = std::move(completion)}});
+void SceneManager::popTo(std::size_t level, Transition transition, Completion completion, Lifetime owner) {
+    request({.operation = Operation::PopTo, .level = level, .options = {.transition = std::move(transition), .completion = std::move(completion), .owner = std::move(owner)}});
 }
 
 void SceneManager::popToRoot() {
     popTo(1, Transition{});
 }
 
-void SceneManager::popToRoot(Transition transition, Completion completion) {
-    popTo(1, std::move(transition), std::move(completion));
+void SceneManager::popToRoot(Transition transition, Completion completion, Lifetime owner) {
+    popTo(1, std::move(transition), std::move(completion), std::move(owner));
 }
 
 void SceneManager::request(Change change) {
@@ -84,6 +84,8 @@ void SceneManager::request(Change change) {
         throw std::invalid_argument("The loading delay, the minimum loading time and the loading fade-out cannot be negative.");
     }
 
+    // The completion of an owner that ended never runs, whatever ends the change.
+    change.options.completion = change.options.owner.guard(std::move(change.options.completion));
     auto shared = std::make_shared<Change>(std::move(change));
     if (pending) {
         queue.push_back(std::move(shared));
@@ -93,7 +95,7 @@ void SceneManager::request(Change change) {
     pending = std::move(shared);
 }
 
-void SceneManager::preload(std::shared_ptr<Scene> scene, Variant parameters, Completion completion) {
+void SceneManager::preload(std::shared_ptr<Scene> scene, Variant parameters, Completion completion, Lifetime owner) {
     if (!scene) {
         throw std::invalid_argument("Cannot preload an empty scene.");
     }
@@ -109,7 +111,7 @@ void SceneManager::preload(std::shared_ptr<Scene> scene, Variant parameters, Com
     preloaded.push_back(scene);
 
     if (completion) {
-        watchers.emplace_back(scene, std::move(completion));
+        watchers.emplace_back(scene, owner.guard(std::move(completion)));
     }
 
     startLoad(scene, std::move(parameters));

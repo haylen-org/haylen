@@ -33,7 +33,7 @@ HaylenHandle ScenesService::replace(std::string_view type, const ScenesClient::C
 
 void ScenesService::pop(const ScenesClient::Change& options) {
     core::SceneManager::Options change = toOptions(options);
-    stack.pop(std::move(change.transition), std::move(change.completion));
+    stack.pop(std::move(change.transition), std::move(change.completion), std::move(change.owner));
 }
 
 HaylenOwner ScenesService::getOwner(HaylenHandle scene) {
@@ -132,6 +132,7 @@ core::SceneManager::Options ScenesService::toOptions(const ScenesClient::Change&
     core::SceneManager::Completion completion = toCompletion(options);
     core::SceneManager::Options change{.transition = toTransition(options), .parameters = options.parameters};
     change.completion = std::move(completion);
+    change.owner = lifetimes->toLifetime(options.owner);
     return change;
 }
 

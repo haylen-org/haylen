@@ -1030,7 +1030,7 @@ class Transfer final {
 };
 ```
 
-What finishes once takes an owner the same way and never calls back after it ended: the asynchronous loads and reads of `assets::Manager`, `loadAsync`, `textureAsync`, `bytesAsync` and `acquireAsync`, the reads and the captures of `graphics::Device`, and the tasks and completions of `JobSystem`. `Lifetime::guard` wraps any other callback so that it runs only while the lifetime lasts. The registries that return a `core::Connection` take an owner as well, and an entry whose owner ended reads as absent and leaves the next time its registry uses it: the sources of packs of `ContentManager::addPackSource`, the commands of `debug::Console::addCommand`, the handlers of `platform::Bridge::registerHandler`, the drawers and monitors of `DebugPlugin` and the text effects of `text::RichTextRegistry::registerEffect`.
+What finishes once takes an owner the same way and never calls back after it ended: the asynchronous loads and reads of `assets::Manager`, `loadAsync`, `textureAsync`, `bytesAsync` and `acquireAsync`, the reads and the captures of `graphics::Device`, the completions of the scene changes and preloads of `SceneManager`, and the tasks and completions of `JobSystem`. `Lifetime::guard` wraps any other callback so that it runs only while the lifetime lasts. The registries that return a `core::Connection` take an owner as well, and an entry whose owner ended reads as absent and leaves the next time its registry uses it: the sources of packs of `ContentManager::addPackSource`, the commands of `debug::Console::addCommand`, the handlers of `platform::Bridge::registerHandler`, the drawers and monitors of `DebugPlugin` and the text effects of `text::RichTextRegistry::registerEffect`.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
@@ -1058,16 +1058,19 @@ Its `load(engine, context)` receives a `core::SceneLoad`:
 - A deferral destroyed before it completed fails the load with `The scene load was dropped before it finished.`. So a load never waits for work that was dropped. A hook that throws while it holds a deferral fails the load with its own error instead.
 - `context.preload(group)` holds the load until an asset group loaded.
 
-`SceneManager::push` and `replace` take `SceneManager::Options` with the transition, the `parameters` as a `core::Variant`, a `core::LoadingView`, the loading delay, minimum time and fade-out, `unloadBeforeLoad` and the completion, which receives a `Result` with the outcome and the error. A listener that consumes `SceneManager::SceneLoadFailed` takes the failure of the change. `SceneManager::preload`, `isPreloaded` and `cancelPreload` preload scenes, and the events of the transition phases carry a `SceneManager::Transfer`.
+`SceneManager::push` and `replace` take `SceneManager::Options` with the transition, the `parameters` as a `core::Variant`, a `core::LoadingView`, the loading delay, minimum time and fade-out, `unloadBeforeLoad`, the completion, which receives a `Result` with the outcome and the error, and the `owner` of the completion, a `core::Lifetime`. The completion of an owner that ended never runs, whether the change ends on its own, fails or is dropped by a clear or the stop of the engine, and `pop`, `popTo`, `popToRoot` and `preload` take the owner after their completion. The Lua binding gives `scene.preloadAsync` the owner of its options, or the default owner. A listener that consumes `SceneManager::SceneLoadFailed` takes the failure of the change. `SceneManager::preload`, `isPreloaded` and `cancelPreload` preload scenes, and the events of the transition phases carry a `SceneManager::Transfer`.
 
 ```cpp
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneLoad.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -1094,8 +1097,12 @@ class Level final : public haylen::core::Scene {
     std::int64_t difficulty = 0;
 };
 
-void openLevel(haylen::core::Engine& engine) {
-    engine.getService<haylen::core::SceneManager>().replace(std::make_shared<Level>(), {.transition = haylen::graphics2d::SceneTransition::fade(0.8F), .parameters = haylen::core::Variant::fromInteger(2)});
+// Opens the level for a menu, whose lifetime owns the completion, so a menu that closed first hears nothing.
+void openLevel(haylen::core::Engine& engine, const haylen::core::Lifetime& menu) {
+    haylen::core::SceneManager::Options options{.transition = haylen::graphics2d::SceneTransition::fade(0.8F), .parameters = haylen::core::Variant::fromInteger(2)};
+    options.completion = [](const haylen::core::SceneManager::Result& result) { haylen::core::Log::info("The level opened: {}.", result.outcome == haylen::scenes::Outcome::Completed); };
+    options.owner = menu;
+    engine.getService<haylen::core::SceneManager>().replace(std::make_shared<Level>(), std::move(options));
 }
 ```
 

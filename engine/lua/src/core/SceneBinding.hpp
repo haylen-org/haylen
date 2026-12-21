@@ -29,6 +29,7 @@ class SceneBinding final {
     static constexpr std::array<std::string_view, 13> kChangeFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "parameters", "loading", "loadingDelay", "minimumLoadingTime", "loadingFadeOut", "unloadBeforeLoad"};
 
     [[nodiscard]] static haylen::core::SceneManager::Transition readTransition(lua_State* L, int index, const std::optional<lua::Options>& fields);
+    [[nodiscard]] static haylen::core::Lifetime readOwnerLifetime(lua_State* L, int options);
     [[nodiscard]] static haylen::core::SceneManager::Options readOptions(lua_State* L, int index, const std::optional<lua::Options>& fields);
     [[nodiscard]] static haylen::core::SceneManager::Options readChange(lua_State* L);
 

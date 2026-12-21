@@ -76,7 +76,9 @@ class SceneManager final {
         // With an effect that covers the screen, the replaced scene exits and unloads at full cover before the next scene loads, for a lower peak of memory. Turned off, the next scene loads while the transition covers the screen and the replaced scene stays loaded until the next scene loaded.
         bool unloadBeforeLoad = true;
 
+        // Runs once the change ended, unless its owner ended first.
         Completion completion{};
+        Lifetime owner{};
     };
 
     // The events of the lifecycle of each scene, which carry the scene.
@@ -205,16 +207,16 @@ class SceneManager final {
     void replace(std::shared_ptr<Scene> scene);
     void replace(std::shared_ptr<Scene> scene, Options options);
     void pop();
-    void pop(Transition transition, Completion completion = {});
+    void pop(Transition transition, Completion completion = {}, Lifetime owner = {});
 
     // Pops scenes until `level` scenes remain, from the top down, and resumes the scene left on top. A stack with `level` scenes or fewer stays as it is.
     void popTo(std::size_t level);
-    void popTo(std::size_t level, Transition transition, Completion completion = {});
+    void popTo(std::size_t level, Transition transition, Completion completion = {}, Lifetime owner = {});
     void popToRoot();
-    void popToRoot(Transition transition, Completion completion = {});
+    void popToRoot(Transition transition, Completion completion = {}, Lifetime owner = {});
 
-    // Starts loading a scene in the background. A later push or replace of the scene takes it without loading it again, and waits only for the rest of its load.
-    void preload(std::shared_ptr<Scene> scene, Variant parameters = {}, Completion completion = {});
+    // Starts loading a scene in the background. A later push or replace of the scene takes it without loading it again, and waits only for the rest of its load. The completion runs once the load ended, unless its owner ended first.
+    void preload(std::shared_ptr<Scene> scene, Variant parameters = {}, Completion completion = {}, Lifetime owner = {});
 
     // Unloads a preloaded scene that no change took, stopping its load when it still runs.
     void cancelPreload(const Scene& scene);
