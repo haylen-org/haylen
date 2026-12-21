@@ -47,6 +47,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`checkbox`](#uicheckboxproperties) | [Choices](#choices) | A box with a check mark and a label. |
 | [`chip`](#uichipproperties) | [Buttons](#buttons) | A small rounded tag that toggles, and can be removable. |
 | [`circularProgress`](#uicircularprogressproperties) | [Indicators](#indicators) | A ring that fills, or the cooldown shade over a picture. |
+| [`codeEditor`](#uicodeeditorproperties) | [Inputs](#inputs) | A `textEditor` for code, which colors the tokens of a language, indents, closes brackets, marks the bracket that matches and shows marks of lines in its gutter. |
 | [`collection`](#uicollectionproperties) | [Lists and grids](#lists-and-grids) | Any number of items of several types, with recycled cells. |
 | [`colorField`](#uicolorfieldproperties) | [Inputs](#inputs) | A color swatch that opens a color picker. |
 | [`column`](#uicolumnproperties) | [Containers](#containers) | Children from top to bottom. |
@@ -1009,6 +1010,39 @@ local gui = ui.mount(ui.textEditor{id = 'code', document = 'main.lua', value = '
     print(event.saved and 'Saved.' or 'Changed.')
 end})
 gui:command('code', 'goToLine', {line = 1})
+```
+
+#### ui.codeEditor(properties)
+
+A code editor is a `textEditor` for code, as the [code editor section of the text editor guide](../ui/text-editor.md#code) explains. It takes every property, event and command of `textEditor`, with `lineNumbers` `true`, `wrap` `false` and `font` `'monospace'` by default, and adds these:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `language` | string, table or `nil` | `nil` | The rules that highlight the code: `'lua'`, `'json'` or `'shader'` for the built-in rules, or a table of rules in the [format of rule files](../graphics/text.md#highlight-rules). Without one, the extension of `document` names the built-in rules, such as `main.lua`, and a document of another extension shows plain text. |
+| `markers` | list of tables | `{}` | The marks of the lines, each `{line = number, kind = string}` with the line counted from 1 and the kind `'breakpoint'`, the default, `'bookmark'`, `'error'`, `'warning'` or `'information'`. The gutter draws them in a lane before the numbers. |
+| `indent` | integer from 0 to 16 | `4` | The spaces of one level of indentation, which a new line, Tab and the lines that Tab indents take. With `0`, they take a tab. |
+| `pairs` | boolean | `true` | Closes brackets and quotes as they open, types over a closer that follows the caret, wraps a selection in the pair typed over it, and removes an empty pair with one backspace. |
+| `brackets` | boolean | `true` | Outlines the bracket at the caret and the one that matches it. |
+
+Each token takes the color of the theme named after it, such as `codeKeyword` for the token `keyword`, as the [theme colors](#theme-colors) list, and a token without such a color takes the color of the text.
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `gutter` | `line` | The person pressed the gutter beside a line, counted from 1, which neither moves the carets nor selects. |
+
+```lua
+local ui = require('haylen.ui')
+
+local breakpoints = {}
+local gui
+gui = ui.mount(ui.codeEditor{id = 'code', document = 'main.lua', value = 'local total = 0\nprint(total)\n', grow = 1, onGutter = function(event)
+    breakpoints[event.line] = not breakpoints[event.line] or nil
+    local markers = {}
+    for line in pairs(breakpoints) do
+        markers[#markers + 1] = {line = line}
+    end
+    gui:set('code', {markers = markers})
+end})
 ```
 
 #### ui.filterField(properties)
@@ -3138,6 +3172,18 @@ Colors are `'#RRGGBB'` or `'#AARRGGBB'` strings. The accent and the four tones `
 | `informationText` | `#FF7FCBF2` | `#FF1D6A93` | The text of the information tone. |
 | `glass` | `#8C1B1E2B` | `#8CFFFFFF` | The tint of [glass surfaces](#glass-surfaces), mixed over what lies behind them by its alpha. An opaque glass color draws them as plain surfaces. |
 | `surfaceTint` | `#FF4C7DFF` | `#FF3A66E0` | The color a surface takes over its background by the tint of its level of elevation, which dark themes use more than shadows. |
+| `codeKeyword` | `#FFB48CF2` | `#FF7A3FD1` | The color of the token `keyword` in a [code editor](#uicodeeditorproperties): the words of a language, such as `local`, `if` and `return`. |
+| `codeType` | `#FFE8C46A` | `#FF9A6A00` | The color of the token `type` in a [code editor](#uicodeeditorproperties): the names of types, such as `float` and `vec3`. |
+| `codeFunction` | `#FF5FA8F5` | `#FF1F5FC4` | The color of the token `function` in a [code editor](#uicodeeditorproperties): the names that a call names. |
+| `codeConstant` | `#FFF09A5C` | `#FFB4530F` | The color of the token `constant` in a [code editor](#uicodeeditorproperties): the constants of a language, such as `true` and `nil`. |
+| `codeNumber` | `#FFF09A5C` | `#FFB4530F` | The color of the token `number` in a [code editor](#uicodeeditorproperties): numbers. |
+| `codeString` | `#FF8CCB6E` | `#FF3B7F1E` | The color of the token `string` in a [code editor](#uicodeeditorproperties): strings. |
+| `codeEscape` | `#FF4FC6C0` | `#FF0A7F7A` | The color of the token `escape` in a [code editor](#uicodeeditorproperties): the escapes inside strings, such as a quote after a backslash. |
+| `codeComment` | `#FF7C8499` | `#FF6B7385` | The color of the token `comment` in a [code editor](#uicodeeditorproperties): comments. |
+| `codeOperator` | `#FF4FC6C0` | `#FF0A7F7A` | The color of the token `operator` in a [code editor](#uicodeeditorproperties): operators, such as `=` and `..`. |
+| `codePunctuation` | `#FFA9B1C6` | `#FF4A5266` | The color of the token `punctuation` in a [code editor](#uicodeeditorproperties): brackets, commas and the other punctuation. |
+| `codeProperty` | `#FFEE7A84` | `#FFB3303E` | The color of the token `property` in a [code editor](#uicodeeditorproperties): the keys of objects, such as the keys of JSON. |
+| `codeDirective` | `#FFB48CF2` | `#FF7A3FD1` | The color of the token `directive` in a [code editor](#uicodeeditorproperties): the directives of a language, such as `@feature` of the Haylen shader language. |
 
 #### ui.themeColor(role)
 
@@ -5950,7 +5996,7 @@ Sends the command `name` to the node `id`. The table `arguments` is optional, an
 - The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.
 - The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'`, `'markSaved'`, `'findNext'`, `'findPrevious'`, `'selectMatches'`, `'replace'` and `'replaceAll'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
 - An accordion focuses its first header.

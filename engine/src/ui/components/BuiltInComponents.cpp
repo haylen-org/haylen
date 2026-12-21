@@ -42,6 +42,7 @@
 #include "ui/components/indicators/Image.hpp"
 #include "ui/components/indicators/Progress.hpp"
 #include "ui/components/indicators/StatusIndicator.hpp"
+#include "ui/components/inputs/CodeEditor.hpp"
 #include "ui/components/inputs/ColorField.hpp"
 #include "ui/components/inputs/DatePicker.hpp"
 #include "ui/components/inputs/FilterField.hpp"
@@ -113,6 +114,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<SecretField>("secretField");
     registry.add<TextArea>("textArea");
     registry.add<TextEditor>("textEditor");
+    registry.add<CodeEditor>("codeEditor");
     registry.add<FilterField>("filterField");
     registry.add<NumberField>("numberField");
     registry.add<Slider>("slider");

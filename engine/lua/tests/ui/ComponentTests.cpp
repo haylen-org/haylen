@@ -1471,4 +1471,23 @@ TEST_F(ComponentTest, EditsADocumentOfAScriptThroughTheCommandsOfTheEditor) {
     EXPECT_NE(script.lua("doc:command('code', 'undo', {steps = 2})").find("The \"undo\" command of a \"textEditor\" takes no arguments."), std::string::npos);
 }
 
+// A script gives a code editor rules of its own, marks its lines and hears the presses on its gutter.
+TEST_F(ComponentTest, GivesACodeEditorRulesAndMarksOfAScript) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        pressed = nil
+        doc = ui.mount(ui.column{ui.codeEditor{id = 'code', value = 'let x', language = {name = 'tiny', keywords = {keyword = {'let'}}}, markers = {{line = 1}, {line = 1, kind = 'warning'}}, onGutter = function(event)
+            pressed = event.line
+        end}}, {placement = 'screen'})
+    )");
+    // clang-format on
+    script.frames(2);
+    EXPECT_EQ(script.lua("local code = doc:get('code') return code.language.name .. ' ' .. code.markers[1].kind .. ' ' .. code.markers[2].kind .. ' ' .. tostring(code.lineNumbers)"), "tiny breakpoint warning true");
+    EXPECT_NE(script.lua("doc:set('code', {language = 'cobol'})").find("The property \"language\" of a \"codeEditor\" names the built-in rules \"lua\", \"json\" or \"shader\", or is a table of rules."), std::string::npos);
+    EXPECT_NE(script.lua("doc:set('code', {markers = {{line = 0}}})").find("The property \"markers\" of a \"codeEditor\" takes the number of a line from 1 in \"line\" of every mark."), std::string::npos);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 } // namespace haylen::lua::ui

@@ -84,6 +84,18 @@ class Theme final {
         InformationText,
         Glass,
         SurfaceTint,
+        CodeKeyword,
+        CodeType,
+        CodeFunction,
+        CodeConstant,
+        CodeNumber,
+        CodeString,
+        CodeEscape,
+        CodeComment,
+        CodeOperator,
+        CodePunctuation,
+        CodeProperty,
+        CodeDirective,
     };
 
     enum class Metric : std::uint8_t {
@@ -390,7 +402,7 @@ class Theme final {
     // Loads a texture for a theme image from a path relative to the package `content/` folder.
     using TextureLoader = std::function<graphics::Texture(std::string_view path, graphics::Texture::Options options)>;
 
-    static constexpr std::size_t kColorCount = static_cast<std::size_t>(Color::SurfaceTint) + 1;
+    static constexpr std::size_t kColorCount = static_cast<std::size_t>(Color::CodeDirective) + 1;
     static constexpr std::size_t kMetricCount = static_cast<std::size_t>(Metric::GlassRefraction) + 1;
     static constexpr std::size_t kFontCount = static_cast<std::size_t>(Font::Monospace) + 1;
 
@@ -734,6 +746,18 @@ class Theme final {
         {"informationText", 0x7FCBF2FF, 0x1D6A93FF, 0xA8E0FFFF, 0x0A4A70FF},
         {"glass", 0x1B1E2B8C, 0xFFFFFF8C, 0x000000E6, 0xFFFFFFE6},
         {"surfaceTint", 0x4C7DFFFF, 0x3A66E0FF, 0x9EC3FFFF, 0x0038B0FF},
+        {"codeKeyword", 0xB48CF2FF, 0x7A3FD1FF, 0xD2B4FFFF, 0x5A1FB0FF},
+        {"codeType", 0xE8C46AFF, 0x9A6A00FF, 0xFFE08AFF, 0x6B4A00FF},
+        {"codeFunction", 0x5FA8F5FF, 0x1F5FC4FF, 0x9CCBFFFF, 0x0038B0FF},
+        {"codeConstant", 0xF09A5CFF, 0xB4530FFF, 0xFFBE8AFF, 0x8A3A00FF},
+        {"codeNumber", 0xF09A5CFF, 0xB4530FFF, 0xFFBE8AFF, 0x8A3A00FF},
+        {"codeString", 0x8CCB6EFF, 0x3B7F1EFF, 0xB5F59AFF, 0x1E5C00FF},
+        {"codeEscape", 0x4FC6C0FF, 0x0A7F7AFF, 0x8AF0EAFF, 0x005E5AFF},
+        {"codeComment", 0x7C8499FF, 0x6B7385FF, 0xB8C0D0FF, 0x404858FF},
+        {"codeOperator", 0x4FC6C0FF, 0x0A7F7AFF, 0x8AF0EAFF, 0x005E5AFF},
+        {"codePunctuation", 0xA9B1C6FF, 0x4A5266FF, 0xE0E6F2FF, 0x202838FF},
+        {"codeProperty", 0xEE7A84FF, 0xB3303EFF, 0xFFAAB2FF, 0x8A0018FF},
+        {"codeDirective", 0xB48CF2FF, 0x7A3FD1FF, 0xD2B4FFFF, 0x5A1FB0FF},
     }};
     static constexpr std::array<MetricRole, kMetricCount> kMetricRoles{{
         {"controlHeight", 64.0F},

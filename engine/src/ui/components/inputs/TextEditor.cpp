@@ -27,20 +27,8 @@
 namespace haylen::ui {
 
 void TextEditor::describe(KindBuilder<TextEditor>& builder) {
-    const core::TypeDescriptor::Flags inspected{.inspect = true};
-    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
-    builder.name("TextEditor").parts({"surface", "text", "gutter", "scrollbar"}).event<Changed>().event<Searched>();
-    builder.custom<&TextEditor::readDocument, &TextEditor::writeDocument>("document", {.invalidation = measured});
-    builder.custom<&TextEditor::readValue, &TextEditor::writeValue>("value", {.invalidation = measured});
-    builder.custom<&TextEditor::readSearch, &TextEditor::writeSearch>("search", {.invalidation = Invalidation::kPaint});
-    builder.property<&TextEditor::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&TextEditor::lineNumbers>("lineNumbers", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&TextEditor::readOnly>("readOnly", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
-    builder.choice<&TextEditor::font>("font", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&TextEditor::rows>("rows", {.invalidation = Invalidation::kLayout, .minimum = 1, .maximum = 1000, .flags = inspected});
-    builder.property<&TextEditor::scrolling, &EditableText::Scrolling::barWanted>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.choice<&TextEditor::scrolling, &EditableText::Scrolling::physics>("scrollPhysics", {.flags = inspected});
-    builder.property<&TextEditor::penScrolls>("penScrolls", {.flags = inspected});
+    builder.name("TextEditor").parts({"surface", "text", "gutter", "scrollbar"});
+    describeEditor(builder);
 }
 
 // The editor keeps the document it leaves with its carets, history and scroll, and brings back the one it keeps under the name it shows next, or starts that one empty.
@@ -68,10 +56,15 @@ void TextEditor::readDocument(PropertyReader& reader, std::string_view name, Inv
 
     documentName = std::move(next);
     scrollX = 0.0;
+    replaceShown();
+}
+
+void TextEditor::replaceShown() {
     forgetMatches();
     view.reset();
     unseen.reset();
     viewStale = true;
+    noteReplaced();
 }
 
 core::Json TextEditor::writeDocument(std::string_view) const {
@@ -88,10 +81,7 @@ void TextEditor::readValue(PropertyReader& reader, std::string_view name, Invali
     reader.read(name, what, value);
     if (editing.reset(value)) {
         static_cast<void>(editing.select(text::Selection::cursor(0)));
-        forgetMatches();
-        view.reset();
-        unseen.reset();
-        viewStale = true;
+        replaceShown();
     }
 }
 
@@ -112,7 +102,7 @@ void TextEditor::readSearch(PropertyReader& reader, std::string_view name, Inval
             reader.fail(name, "must be a table with the text of its query in \"query\"");
         }
 
-        core::JsonValidator::requireKnownKeys(*value, {"query", "matchCase", "wholeWord", "regex"}, "\"textEditor.search\"");
+        core::JsonValidator::requireKnownKeys(*value, {"query", "matchCase", "wholeWord", "regex"}, "\"" + std::string(getKind()) + ".search\"");
         const auto text = value->find("query");
         if (text == value->end() || !text->is_string()) {
             reader.fail(name, "must be a table with the text of its query in \"query\"");
@@ -170,7 +160,7 @@ void TextEditor::command(Context& context, std::string_view name, const core::Js
     if (name == "goToLine") {
         const auto line = arguments.is_object() ? arguments.find("line") : arguments.end();
         if (line == arguments.end() || !line->is_number_integer() || line->get<std::int64_t>() < 1 || arguments.size() != 1) {
-            throw std::invalid_argument("The \"goToLine\" command of a \"textEditor\" takes a table with \"line\", the number of a line from 1.");
+            throw std::invalid_argument("The \"goToLine\" command of a \"" + std::string(getKind()) + "\" takes a table with \"line\", the number of a line from 1.");
         }
 
         const text::Document& document = editing.getDocument();
@@ -184,7 +174,7 @@ void TextEditor::command(Context& context, std::string_view name, const core::Js
     if (name == "replace" || name == "replaceAll") {
         const auto text = arguments.is_object() ? arguments.find("text") : arguments.end();
         if (text == arguments.end() || !text->is_string() || arguments.size() != 1) {
-            throw std::invalid_argument("The \"" + std::string(name) + "\" command of a \"textEditor\" takes a table with \"text\", the text that replaces a match.");
+            throw std::invalid_argument("The \"" + std::string(name) + "\" command of a \"" + std::string(getKind()) + "\" takes a table with \"text\", the text that replaces a match.");
         }
 
         if (viewStale) {
@@ -206,7 +196,7 @@ void TextEditor::command(Context& context, std::string_view name, const core::Js
     }
 
     if (!bare) {
-        throw std::invalid_argument("The \"" + std::string(name) + "\" command of a \"textEditor\" takes no arguments.");
+        throw std::invalid_argument("The \"" + std::string(name) + "\" command of a \"" + std::string(getKind()) + "\" takes no arguments.");
     }
 
     if (name == "markSaved") {
@@ -243,10 +233,11 @@ math::Vec2 TextEditor::measureContent(LayoutContext& layout, const Constraints& 
     return {std::min(constraints.getAvailableWidth(), 640.0F), Typography::getLineHeight(context, font) * static_cast<float>(rows) + padding};
 }
 
-// The gutter fits the number of the last line in the digits of the font, with half a control padding on each side.
+// The gutter holds the lane of the marks of a kind over the editor and fits the number of the last line in the digits of the font, with half a control padding on each side.
 float TextEditor::getGutterWidth(Context& context) const {
+    const float marks = getMarkWidth(context);
     if (!lineNumbers) {
-        return 0.0F;
+        return marks;
     }
 
     std::size_t digits = 1;
@@ -255,7 +246,7 @@ float TextEditor::getGutterWidth(Context& context) const {
     }
 
     const float digit = Typography::measure(context, font, "0").x;
-    return digit * static_cast<float>(std::max<std::size_t>(digits, 2)) + context.getMetric(Theme::Metric::ControlPaddingX);
+    return marks + digit * static_cast<float>(std::max<std::size_t>(digits, 2)) + context.getMetric(Theme::Metric::ControlPaddingX);
 }
 
 // The bar keeps inside the frame of the editor, the gutter stands on the side where its lines start, and the lines keep half a control padding across and a control padding along.
@@ -341,6 +332,10 @@ void TextEditor::note(Context& context, TextEditing::Result result) {
         mapMatches(*result.changes);
     }
 
+    if (result.changes) {
+        noteEdit(*result.changes);
+    }
+
     if (result.changes && unseen) {
         unseen = unseen->compose(*result.changes);
     } else if (result.changes) {
@@ -405,6 +400,11 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
 
         const bool word = pressed && pressed->word;
         const math::Vec2 point = pressed ? pressed->position : frame.getLastPosition();
+        gutterHeld = gutterArea.contains(point) && pressGutter(context, view.findLine(point.y - getOrigin().y));
+        if (gutterHeld) {
+            return;
+        }
+
         const int clicks = word ? 2 : (pressed ? pressed->clicks : std::max(1, button.clicks));
         const input::KeyModifiers& modifiers = context.getBackend().getKeys().getModifiers();
         const std::size_t at = hitTest(point);
@@ -433,7 +433,7 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     }
 
     const bool dragged = !frame.isFingerLike() && button.down && frame.isDragging(input::MouseButton::Left, EditableText::kMouseDragDistance) && bounds.contains(button.start);
-    if (!dragged) {
+    if (!dragged || gutterHeld) {
         return;
     }
 
@@ -466,6 +466,14 @@ TextEditing::Result TextEditor::addCaret(bool down) {
     return editing.select(text::Selection(std::move(next), added));
 }
 
+TextEditing::Result TextEditor::type(Context&, std::string_view typed) {
+    return editing.insert(typed, now);
+}
+
+TextEditing::Result TextEditor::runCommand(TextEditing::Command command, bool extend, const TextEditing::Surroundings& around) {
+    return editing.run(command, extend, around);
+}
+
 // Characters that follow each other type as one insert, every key that edits moves on screen through the lines as they show after the steps before it, and a read-only editor takes only the keys that move the carets and copy.
 void TextEditor::applySteps(Context& context) {
     std::string& typed = context.getFrameText();
@@ -480,7 +488,7 @@ void TextEditor::applySteps(Context& context) {
             core::Utf8::append(typed, step.character);
             const bool more = index + 1 < steps.size() && steps[index + 1].kind == Step::Kind::Character;
             if (!more) {
-                note(context, editing.insert(typed, now));
+                note(context, type(context, typed));
                 typed.clear();
             }
 
@@ -504,7 +512,7 @@ void TextEditor::applySteps(Context& context) {
         } else if (!readOnly || !isEditingCommand(step.command)) {
             const std::string clipboard = step.command == TextEditing::Command::Paste ? context.getBackend().getSystem().getClipboard() : std::string();
             const TextEditing::Surroundings around{.view = &view, .page = area.height, .clipboard = clipboard, .time = now};
-            note(context, editing.run(step.command, step.extend, around));
+            note(context, runCommand(step.command, step.extend, around));
         }
     }
 
@@ -600,6 +608,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     const Geometry geometry = place(context, bounds, surface, barShown);
     context.addPointerPart(bounds, id, false);
     area = geometry.area;
+    gutterArea = geometry.gutter;
     style = Typography::getStyle(context, font, wrap ? std::max(1.0F, area.width) : -1.0F);
     style.balance = text::Balance::None;
 
@@ -625,7 +634,10 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         press(context, bounds, pressed, menuPoint);
         applySteps(context);
         if (!readOnly) {
-            note(context, session.synchronize(id, editing, changedThisFrame, now));
+            TextEditing::Result taken = session.synchronize(id, editing, changedThisFrame, now);
+            TextEditing::Result followed = taken.textChanged ? followNative(context, taken) : TextEditing::Result{};
+            note(context, std::move(taken));
+            note(context, std::move(followed));
             if (session.takeAction(id)) {
                 end(context);
             }
@@ -703,6 +715,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
 
     look.offset = offset;
 
+    prepareLines(context);
     fieldChanged = keepLines(context, geometry, offset) || fieldChanged;
     fieldChanged = keepComposition(context, session, offset) || fieldChanged;
     if (fieldChanged) {
@@ -710,7 +723,8 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     }
 
     const bool matchesChanged = keepMatches(context, offset);
-    if (keepSelection(context, offset) || matchesChanged) {
+    const bool underlayChanged = keepUnderlay(context, offset);
+    if (keepSelection(context, offset) || matchesChanged || underlayChanged) {
         recordSelection(context);
     }
 
@@ -751,6 +765,13 @@ bool TextEditor::keepLines(Context& context, const Geometry& geometry, math::Vec
             shown.at = at;
             changed = true;
         }
+
+        lineColors.clear();
+        colorLine(context, line, lineColors);
+        if (shown.colors != lineColors) {
+            shown.colors.assign(lineColors.begin(), lineColors.end());
+            changed = true;
+        }
     }
 
     look.lineCount = lines.size();
@@ -760,14 +781,18 @@ bool TextEditor::keepLines(Context& context, const Geometry& geometry, math::Vec
         look.numbers.resize(numbers);
     }
 
-    const float right = geometry.gutter.getRight() - context.getMetric(Theme::Metric::ControlPaddingX) * 0.5F - offset.x;
+    const float marks = getMarkWidth(context);
+    const math::Rect2D lane = context.mirror({geometry.gutter.x, geometry.gutter.y, marks, geometry.gutter.height}, geometry.gutter);
+    changed = keepMarks(context, lane.translated(math::Vec2{} - offset), origin) || changed;
+    const math::Rect2D numberArea = context.mirror({geometry.gutter.x + marks, geometry.gutter.y, geometry.gutter.width - marks, geometry.gutter.height}, geometry.gutter);
+    const float right = numberArea.getRight() - context.getMetric(Theme::Metric::ControlPaddingX) * 0.5F - offset.x;
     std::string& label = context.getFrameText();
     for (std::size_t index = 0; index < numbers; ++index) {
         const TextEditorView::Line& line = lines[index];
         ShownNumber& shown = look.numbers[index];
         label.clear();
         std::format_to(std::back_inserter(label), "{}", line.index + 1);
-        const math::Rect2D box = math::Rect2D::fromMinMax({geometry.gutter.x - offset.x, origin.y + static_cast<float>(line.top)}, {right, origin.y + static_cast<float>(line.top) + line.height});
+        const math::Rect2D box = math::Rect2D::fromMinMax({numberArea.x - offset.x, origin.y + static_cast<float>(line.top)}, {right, origin.y + static_cast<float>(line.top) + line.height});
         if (shown.text != label || shown.box != box) {
             shown.text.assign(label);
             shown.box = box;
@@ -912,7 +937,7 @@ void TextEditor::settleMatches() {
 
 const TextEditor::Query& TextEditor::requireQuery(std::string_view command) const {
     if (!query) {
-        throw std::invalid_argument("The \"" + std::string(command) + "\" command of a \"textEditor\" needs a query in its property \"search\".");
+        throw std::invalid_argument("The \"" + std::string(command) + "\" command of a \"" + std::string(getKind()) + "\" needs a query in its property \"search\".");
     }
 
     return *query;
@@ -1076,6 +1101,8 @@ void TextEditor::paintEditor(Painter& painter, Context& context, bool alone) con
         Typography::drawAligned(painter, context, look.font, number.box, muted, number.text, Alignment::End);
     }
 
+    paintMarks(painter, context);
+
     painter.pushClip(look.text);
     if (alone) {
         paintSelection(painter, context);
@@ -1085,7 +1112,7 @@ void TextEditor::paintEditor(Painter& painter, Context& context, bool alone) con
 
     for (std::size_t index = 0; index < look.lineCount; ++index) {
         const ShownLine& line = look.lines[index];
-        Typography::drawLayout(painter, context, look.font, line.text, look.style, line.at);
+        Typography::drawLayout(painter, context, look.font, line.text, look.style, line.at, line.colors);
     }
 
     if (alone) {
@@ -1122,6 +1149,8 @@ void TextEditor::paintSelection(Painter& painter, Context& context) const {
     for (const math::Rect2D& box : look.matches) {
         Surfaces::fill(painter, box, found, 0.0F);
     }
+
+    paintUnderlay(painter, context);
 
     const math::Color color = context.getColor(Theme::Color::Selection);
     for (const math::Rect2D& box : look.selection) {

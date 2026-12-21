@@ -54,7 +54,7 @@ math::Vec2 Typography::measure(Context& context, Theme::Font font, std::string_v
 }
 
 // The transforms and the tint of the nodes around the text apply when its draw list replays, and its lines start on whole pixels of the screen there, wherever the node sits and whatever the scale of the UI, so their strokes stay crisp.
-void Typography::drawLayout(Painter& painter, Context& context, Theme::Font font, std::string_view text, const text::Style& style, math::Vec2 position) {
+void Typography::drawLayout(Painter& painter, Context& context, Theme::Font font, std::string_view text, const text::Style& style, math::Vec2 position, std::span<const text::ColorRun> colors) {
     if (text.empty()) {
         return;
     }
@@ -63,7 +63,7 @@ void Typography::drawLayout(Painter& painter, Context& context, Theme::Font font
     snapped.pixelSnap = true;
     std::shared_ptr<text::FontFamily> family = context.getFontFamily(font);
     std::shared_ptr<const text::Layout> laid = family->layout(text, snapped);
-    painter.drawText(std::move(laid), std::move(family), text, position, snapped);
+    painter.drawText(std::move(laid), std::move(family), text, position, snapped, colors);
 }
 
 // The longest run of whole characters in reading order that fits with the ellipsis stays, and since shaping may change the width where the text is cut, the run shortens until the result fits.

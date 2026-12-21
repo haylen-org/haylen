@@ -1079,6 +1079,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/indicators/Image.cpp
   src/ui/components/indicators/Progress.cpp
   src/ui/components/indicators/StatusIndicator.cpp
+  src/ui/components/inputs/CodeEditor.cpp
   src/ui/components/inputs/ColorField.cpp
   src/ui/components/inputs/DatePicker.cpp
   src/ui/components/inputs/FilterField.cpp
@@ -1129,6 +1130,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ContractPainter.cpp
   src/ui/DisplayList.cpp
   src/ui/DragSession.cpp
+  src/ui/editing/CodeTyping.cpp
   src/ui/editing/EditableText.cpp
   src/ui/editing/TextEditMenuView.cpp
   src/ui/editing/TextEditing.cpp

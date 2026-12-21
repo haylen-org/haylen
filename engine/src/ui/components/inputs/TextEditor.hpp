@@ -4,6 +4,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/ChangeSet.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Search.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Component.hpp"
@@ -33,8 +35,8 @@ namespace haylen::ui {
 
 class TextSession;
 
-// An editor of long documents: only the lines that show are laid out, the person edits with several carets at once, the lines wrap at the width of the editor or run past it, an optional gutter numbers them, and the editor keeps the text, the carets, the history and the scroll of every document it showed, so a document that shows again comes back as it was. The document is the source of its text, which the `change` event reports without the text, and the property `value` reads it whole.
-class TextEditor final : public Component, public LoupeSource {
+// An editor of long documents: only the lines that show are laid out, the person edits with several carets at once, the lines wrap at the width of the editor or run past it, an optional gutter numbers them, and the editor keeps the text, the carets, the history and the scroll of every document it showed, so a document that shows again comes back as it was. The document is the source of its text, which the `change` event reports without the text, and the property `value` reads it whole. The code editor is a kind over it, which colors the lines, marks the gutter and types code through the hooks that it overrides.
+class TextEditor : public Component, public LoupeSource {
   public:
     // The person changed the text, and whether the text is the one that the command `markSaved` last marked.
     struct Changed {
@@ -75,6 +77,8 @@ class TextEditor final : public Component, public LoupeSource {
     void readValue(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeValue(std::string_view name) const;
 
+    TextEditor() = default;
+
     // The commands `undo`, `redo`, `selectAll`, `markSaved`, `addCaretAbove`, `addCaretBelow`, `goToLine`, which takes the number of a line from one, `findNext`, `findPrevious` and `selectMatches`, which follow the search, and `replace` and `replaceAll`, which take the text that replaces a match.
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
@@ -91,6 +95,105 @@ class TextEditor final : public Component, public LoupeSource {
     bool handleAction(InputContext& input, const ActionEvent& event) override;
 
   protected:
+    // What a kind over the editor starts with: whether the lines wrap, whether the gutter numbers them and the font of the lines.
+    struct Defaults {
+        bool wrap = true;
+        bool lineNumbers = false;
+        Theme::Font font = Theme::Font::Body;
+    };
+
+    explicit TextEditor(const Defaults& defaults) : wrap(defaults.wrap), lineNumbers(defaults.lineNumbers), font(defaults.font) {}
+
+    // Describes the properties of the editor for the kind and every kind over it.
+    template <typename Kind> static void describeEditor(KindBuilder<Kind>& builder) {
+        const core::TypeDescriptor::Flags inspected{.inspect = true};
+        const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+        builder.template event<Changed>().template event<Searched>();
+        builder.template custom<&TextEditor::readDocument, &TextEditor::writeDocument>("document", {.invalidation = measured});
+        builder.template custom<&TextEditor::readValue, &TextEditor::writeValue>("value", {.invalidation = measured});
+        builder.template custom<&TextEditor::readSearch, &TextEditor::writeSearch>("search", {.invalidation = Invalidation::kPaint});
+        builder.template property<&TextEditor::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template property<&TextEditor::lineNumbers>("lineNumbers", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template property<&TextEditor::readOnly>("readOnly", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
+        builder.template choice<&TextEditor::font>("font", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template property<&TextEditor::rows>("rows", {.invalidation = Invalidation::kLayout, .minimum = 1, .maximum = 1000, .flags = inspected});
+        builder.template property<&TextEditor::scrolling, &EditableText::Scrolling::barWanted>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template choice<&TextEditor::scrolling, &EditableText::Scrolling::physics>("scrollPhysics", {.flags = inspected});
+        builder.template property<&TextEditor::penScrolls>("penScrolls", {.flags = inspected});
+    }
+
+    // Types the text of keys over every range, which a kind over the editor turns into the edits of its own, such as the pairs of brackets of code.
+    [[nodiscard]] virtual TextEditing::Result type(Context& context, std::string_view typed);
+
+    // Runs a command of a key, which a kind over the editor may run its own way, such as a backspace between an empty pair of brackets.
+    [[nodiscard]] virtual TextEditing::Result runCommand(TextEditing::Command command, bool extend, const TextEditing::Surroundings& around);
+
+    // Follows an edit that the native field of the platform made, with the edits of its own that a kind over the editor adds after it, such as the indentation of a new line.
+    [[nodiscard]] virtual TextEditing::Result followNative(Context&, const TextEditing::Result&) {
+        return {};
+    }
+
+    // Hears the changes of every edit, and a document that replaced the one shown without changes.
+    virtual void noteEdit(const text::ChangeSet&) {}
+    virtual void noteReplaced() {}
+
+    // Prepares what the lines show before the editor keeps them, once the lines of this frame are laid out.
+    virtual void prepareLines(Context&) {}
+
+    // Appends the colors of the characters of a line that shows, counted in its code points.
+    virtual void colorLine(Context&, const TextEditorView::Line&, std::vector<text::ColorRun>&) {}
+
+    // The width of the lane of the gutter before the numbers, which holds the marks of the lines, how the editor keeps the marks of the lines that show inside it and whether they changed, and how it paints them.
+    [[nodiscard]] virtual float getMarkWidth(Context&) const {
+        return 0.0F;
+    }
+    [[nodiscard]] virtual bool keepMarks(Context&, const math::Rect2D&, math::Vec2) {
+        return false;
+    }
+    virtual void paintMarks(Painter&, Context&) const {}
+
+    // Hears a press on the gutter beside a line, counted from zero, and tells whether it took the press, which then neither moves the carets nor starts a selection.
+    [[nodiscard]] virtual bool pressGutter(Context&, std::size_t) {
+        return false;
+    }
+
+    // Keeps and paints what lies under the text with the selection, such as the boxes of the brackets that match, and tells whether it changed.
+    [[nodiscard]] virtual bool keepUnderlay(Context&, math::Vec2) {
+        return false;
+    }
+    virtual void paintUnderlay(Painter&, Context&) const {}
+
+    [[nodiscard]] TextEditing& getEditing() noexcept {
+        return editing;
+    }
+    [[nodiscard]] const TextEditing& getEditing() const noexcept {
+        return editing;
+    }
+    [[nodiscard]] const TextEditorView& getView() const noexcept {
+        return view;
+    }
+    [[nodiscard]] const std::string& getDocumentName() const noexcept {
+        return documentName;
+    }
+    [[nodiscard]] Theme::Font getFont() const noexcept {
+        return font;
+    }
+    [[nodiscard]] bool isReadOnly() const noexcept {
+        return readOnly;
+    }
+    [[nodiscard]] double getNow() const noexcept {
+        return now;
+    }
+
+    // Appends the boxes of the range of the document on the lines that show, in the coordinates the node paints in, and keeps them in the look when they changed.
+    void appendBoxes(std::size_t from, std::size_t to, math::Vec2 offset, std::vector<math::Rect2D>& boxes) const;
+    [[nodiscard]] static bool keepBoxes(const std::vector<math::Rect2D>& boxes, std::vector<math::Rect2D>& kept);
+
+    // The positions of the document as the view counts them, in code points, and back, and where the top-left of the document lies in UI coordinates.
+    [[nodiscard]] std::size_t toView(std::size_t offset) const;
+    [[nodiscard]] std::size_t toDocument(std::size_t position) const;
+    [[nodiscard]] math::Vec2 getOrigin() const noexcept;
+
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
@@ -128,10 +231,11 @@ class TextEditor final : public Component, public LoupeSource {
         double scroll = 0.0;
     };
 
-    // A line of text or a number of the gutter as the editor paints it, in the coordinates its node paints in.
+    // A line of text with the colors of its characters, or a number of the gutter, as the editor paints it, in the coordinates its node paints in.
     struct ShownLine {
         std::string text;
         math::Vec2 at;
+        std::vector<text::ColorRun> colors;
     };
 
     struct ShownNumber {
@@ -184,6 +288,9 @@ class TextEditor final : public Component, public LoupeSource {
     // Brings the view up to the document after the edits that it did not see, at the scroll of the editor.
     void refresh(Context& context);
 
+    // Shows a document that replaced the one shown without changes, as another document or a value from the GUI does.
+    void replaceShown();
+
     void press(Context& context, const math::Rect2D& bounds, const std::optional<EditableText::EditingPress>& pressed, std::optional<math::Vec2> menuPoint);
     void applySteps(Context& context);
 
@@ -197,10 +304,6 @@ class TextEditor final : public Component, public LoupeSource {
     [[nodiscard]] bool keepLines(Context& context, const Geometry& geometry, math::Vec2 offset);
     [[nodiscard]] bool keepSelection(Context& context, math::Vec2 offset);
     [[nodiscard]] bool keepMatches(Context& context, math::Vec2 offset);
-
-    // Appends the boxes of the range of the document on the lines that show, in the coordinates the node paints in, and keeps them in the look when they changed.
-    void appendBoxes(std::size_t from, std::size_t to, math::Vec2 offset, std::vector<math::Rect2D>& boxes) const;
-    [[nodiscard]] static bool keepBoxes(const std::vector<math::Rect2D>& boxes, std::vector<math::Rect2D>& kept);
 
     // Starts the search again, as it draws for a short document and on the task pool for a long one, and takes its matches once they arrived.
     void startSearch(Context& context);
@@ -223,11 +326,8 @@ class TextEditor final : public Component, public LoupeSource {
     [[nodiscard]] bool keepCarets(Context& context, math::Vec2 offset);
     [[nodiscard]] bool keepComposition(Context& context, const TextSession& session, math::Vec2 offset);
 
-    // The positions of the document as the view counts them, in code points, and back, and the position under a point in UI coordinates.
-    [[nodiscard]] std::size_t toView(std::size_t offset) const;
-    [[nodiscard]] std::size_t toDocument(std::size_t position) const;
+    // The position under a point in UI coordinates.
     [[nodiscard]] std::size_t hitTest(math::Vec2 point) const;
-    [[nodiscard]] math::Vec2 getOrigin() const noexcept;
 
     // Places the handles of touch editing at the ends of the main range, or at the main caret, inside the box of the lines.
     void placeHandles(TextSession& session, const Geometry& geometry) const;
@@ -267,6 +367,7 @@ class TextEditor final : public Component, public LoupeSource {
     std::optional<text::ChangeSet> unseen;
     bool viewStale = false;
     Look look;
+    std::vector<text::ColorRun> lineColors;
     std::vector<Step> steps;
 
     // What the editor ran with in the frame it last drew, which the keys it hears before the next frame read.
@@ -283,8 +384,10 @@ class TextEditor final : public Component, public LoupeSource {
     bool following = false;
     bool overflowed = false;
 
-    // Where the lines lie in this frame in UI coordinates, and how far they scroll across and along.
+    // Where the lines and the gutter lie in this frame in UI coordinates, whether a kind over the editor took the last press on the gutter, which then drags nothing, and how far the lines scroll across and along.
     math::Rect2D area;
+    math::Rect2D gutterArea;
+    bool gutterHeld = false;
     text::Style style;
     double scrollX = 0.0;
     double scrollY = 0.0;

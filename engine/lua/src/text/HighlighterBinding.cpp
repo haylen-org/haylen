@@ -72,7 +72,7 @@ int HighlighterBinding::update(lua_State* L) {
 // Lists the tokens of a line, counted from 1, as `{from, to, token}` tables, where `token` is the name of the token.
 int HighlighterBinding::tokens(lua_State* L) {
     const haylen::text::RuleHighlighter& highlighter = lua::Userdata::check<haylen::text::RuleHighlighter>(L, 1);
-    const haylen::text::Document& document = highlighter.getBuffer().getDocument();
+    const haylen::text::Document& document = highlighter.getDocument();
     const std::size_t line = DocumentBinding::readLine(L, 2, document, document.getLineCount());
     std::vector<haylen::text::RangeSet::Range> found;
     highlighter.findTokens(line, found);

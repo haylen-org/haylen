@@ -443,6 +443,7 @@ set(HAYLEN_TEST_SOURCES
   ui/AnchoredLayoutTests.cpp
   ui/BackendTests.cpp
   ui/ChartTests.cpp
+  ui/CodeEditorTests.cpp
   ui/CollectionDiffTests.cpp
   ui/CollectionTests.cpp
   ui/CollectionTreeTests.cpp
@@ -453,6 +454,7 @@ set(HAYLEN_TEST_SOURCES
   ui/DatePickerTests.cpp
   ui/DirectionalInsetsTests.cpp
   ui/DisplayListTests.cpp
+  ui/editing/CodeTypingTests.cpp
   ui/editing/TextEditingTests.cpp
   ui/editing/TextFieldLayoutTests.cpp
   ui/editing/TextHandlesTests.cpp

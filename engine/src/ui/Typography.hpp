@@ -13,6 +13,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Alignment.hpp"
@@ -57,7 +58,7 @@ class Typography final {
     [[nodiscard]] static std::shared_ptr<const text::Layout> layout(Context& context, Theme::Font font, std::string_view text, const text::Style& style);
 
     // Draws a layout of the text in the style at the position of the top-left of its block, moved, scaled and tinted by the transforms of the nodes around it.
-    static void drawLayout(Painter& painter, Context& context, Theme::Font font, std::string_view text, const text::Style& style, math::Vec2 position);
+    static void drawLayout(Painter& painter, Context& context, Theme::Font font, std::string_view text, const text::Style& style, math::Vec2 position, std::span<const text::ColorRun> colors = {});
 
     // Appends a number with a fixed count of decimals, from 0 to `kMaxDecimals`, to a text that keeps its storage, where a value that rounds to zero has no sign.
     static void appendNumber(std::string& text, double value, int decimals);

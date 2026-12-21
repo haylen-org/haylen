@@ -206,7 +206,19 @@
                 "informationBackground",
                 "informationText",
                 "glass",
-                "surfaceTint"
+                "surfaceTint",
+                "codeKeyword",
+                "codeType",
+                "codeFunction",
+                "codeConstant",
+                "codeNumber",
+                "codeString",
+                "codeEscape",
+                "codeComment",
+                "codeOperator",
+                "codePunctuation",
+                "codeProperty",
+                "codeDirective"
             ],
             "description": "A color role of the theme."
         },
@@ -479,7 +491,19 @@
                         "informationBackground",
                         "informationText",
                         "glass",
-                        "surfaceTint"
+                        "surfaceTint",
+                        "codeKeyword",
+                        "codeType",
+                        "codeFunction",
+                        "codeConstant",
+                        "codeNumber",
+                        "codeString",
+                        "codeEscape",
+                        "codeComment",
+                        "codeOperator",
+                        "codePunctuation",
+                        "codeProperty",
+                        "codeDirective"
                     ],
                     "default": "shadow",
                     "description": "The color role of the shadow, \"shadow\" when it is missing."

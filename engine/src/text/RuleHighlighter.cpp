@@ -6,24 +6,29 @@
 
 namespace haylen::text {
 
-RuleHighlighter::RuleHighlighter(std::shared_ptr<const HighlightRules> highlightRules, Buffer& text) : rules(std::move(highlightRules)), buffer(text) {
+RuleHighlighter::RuleHighlighter(std::shared_ptr<const HighlightRules> highlightRules, const Document& text) : rules(std::move(highlightRules)) {
     if (!rules) {
         throw std::invalid_argument("A highlighter needs highlight rules.");
     }
 
     states.push_back({});
-    const std::size_t lineCount = buffer.getDocument().getLineCount();
-    endStates.assign(lineCount, kUnknown);
-    stopLine = lineCount - 1;
-    connection = core::ScopedConnection(buffer.changed.connect([this](const Buffer::Change& change) { onChanged(change); }));
+    reset(text);
+}
+
+RuleHighlighter::RuleHighlighter(std::shared_ptr<const HighlightRules> highlightRules, Buffer& text) : RuleHighlighter(std::move(highlightRules), text.getDocument()) {
+    // clang-format off
+    connection = core::ScopedConnection(text.changed.connect([this, &text](const Buffer::Change& change) {
+        edit(change.transaction.changes, text.getDocument());
+    }));
+    // clang-format on
 }
 
 const HighlightRules& RuleHighlighter::getRules() const noexcept {
     return *rules;
 }
 
-const Buffer& RuleHighlighter::getBuffer() const noexcept {
-    return buffer;
+const Document& RuleHighlighter::getDocument() const noexcept {
+    return document;
 }
 
 const RangeSet& RuleHighlighter::getTokens() const noexcept {
@@ -33,7 +38,6 @@ const RangeSet& RuleHighlighter::getTokens() const noexcept {
 // A line that ends in the state it ended in before, past the lines that the edits touched, leaves every later line as it was.
 bool RuleHighlighter::update(std::chrono::nanoseconds budget) {
     const auto start = std::chrono::steady_clock::now();
-    const Document& document = buffer.getDocument();
     const std::size_t lineCount = endStates.size();
     std::size_t highlighted = 0;
     while (firstDirty < lineCount) {
@@ -66,25 +70,24 @@ bool RuleHighlighter::isDone() const noexcept {
 }
 
 void RuleHighlighter::findTokens(std::size_t line, std::vector<RangeSet::Range>& found) const {
-    const Document& document = buffer.getDocument();
     const std::size_t begin = document.getLineStart(line);
     const std::size_t end = line + 1 < document.getLineCount() ? document.getLineStart(line + 1) : document.size() + 1;
     tokens.findStarting(begin, end, found);
 }
 
 // The lines from the first changed line to the last one become lines of unknown state, and the waiting lines move with the lines around them.
-void RuleHighlighter::onChanged(const Buffer::Change& change) {
-    const ChangeSet& changes = change.transaction.changes;
+void RuleHighlighter::edit(const ChangeSet& changes, const Document& after) {
     if (changes.empty()) {
         return;
     }
 
     tokens.map(changes);
     const std::vector<ChangeSet::Change>& list = changes.getChanges();
-    const std::size_t firstLine = change.before.getLineOf(list.front().from);
-    const std::size_t lastBefore = change.before.getLineOf(list.back().to);
-    const std::size_t lastAfter = buffer.getDocument().getLineOf(changes.map(list.back().to, ChangeSet::Side::After));
+    const std::size_t firstLine = document.getLineOf(list.front().from);
+    const std::size_t lastBefore = document.getLineOf(list.back().to);
+    const std::size_t lastAfter = after.getLineOf(changes.map(list.back().to, ChangeSet::Side::After));
     const bool wasDone = isDone();
+    document = after;
 
     const auto first = endStates.begin() + static_cast<std::ptrdiff_t>(firstLine);
     endStates.erase(first, first + static_cast<std::ptrdiff_t>(lastBefore - firstLine + 1));
@@ -97,6 +100,15 @@ void RuleHighlighter::onChanged(const Buffer::Change& change) {
 
     firstDirty = std::min(mapLine(firstDirty, firstLine, lastBefore, lastAfter), firstLine);
     stopLine = std::max(mapLine(stopLine, firstLine, lastBefore, lastAfter), lastAfter);
+}
+
+void RuleHighlighter::reset(const Document& text) {
+    document = text;
+    tokens.clear();
+    const std::size_t lineCount = document.getLineCount();
+    endStates.assign(lineCount, kUnknown);
+    firstDirty = 0;
+    stopLine = lineCount - 1;
 }
 
 // A line after the lines that the edit touched moves with them, and a line among them goes to the first of them.

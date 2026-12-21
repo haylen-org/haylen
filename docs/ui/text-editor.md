@@ -1,6 +1,6 @@
 # 📝 Text editor
 
-This guide explains the `textEditor` component, an editor of long documents such as code, notes, logs and scripts, and how it stays fast for documents of any length. The [`haylen.ui` reference](../lua-api/ui.md#uitexteditorproperties) lists its properties, events and commands.
+This guide explains the `textEditor` component, an editor of long documents such as code, notes, logs and scripts, how it stays fast for documents of any length, and the `codeEditor` component over it, which edits code. The [`haylen.ui` reference](../lua-api/ui.md#uitexteditorproperties) lists their properties, events and commands.
 
 ## When to use it
 
@@ -105,6 +105,41 @@ A finger edits the document as it edits a text field. A tap places the caret wit
 
 Apple TV types into a field through a keyboard screen of the system, which suits a short field and not a document of many lines, so an editor of long documents is not a tool of Apple TV. The editor still shows and scrolls its document there, and a `readOnly` editor suits a viewer of logs or of code.
 
+## Code
+
+A `codeEditor` is a `textEditor` for code. It numbers its lines, runs them past its width and draws them in the monospace font by default, and it adds what an editor of code needs on top of everything the text editor does.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.codeEditor{
+    id = 'code',
+    document = 'main.lua',
+    value = 'local function greet(name)\n    print("Hello, " .. name)\nend\n',
+    markers = {{line = 2, kind = 'warning'}},
+    grow = 1,
+    onGutter = function(event)
+        print('Pressed line ' .. event.line)
+    end,
+})
+```
+
+The editor highlights the code with the rules of its language, through the same highlighter as [`text.newHighlighter`](../lua-api/text.md#textnewhighlighterrules-buffer). The property `language` names the built-in rules of Lua, JSON or the Haylen shader language, or gives a table of rules of another language in the [format of rule files](../graphics/text.md#highlight-rules). Without it, the extension of the document picks the rules, so `main.lua` shows as Lua. Each token takes the color of the theme named after it, such as `codeKeyword` for the token `keyword` and `codeString` for `string`, so a theme recolors the code of every editor, and rules of an app that name a token such as `keyword` take the same colors.
+
+The highlighter keeps the state at the end of every line, such as an open comment, and highlights again only from the line that an edit changed until a line ends as it ended before. It works within a share of each frame, so a long file opens at once and its colors arrive over a few frames from the top, and an edit inside one line highlights that line again without allocating.
+
+Typing follows the shape of code:
+
+- A new line keeps the indentation of its line, and indents once more after an opening bracket. Between a bracket and its closer, the closer moves to a line of its own.
+- Tab moves the caret to the next stop of the indentation, and a selection over several lines indents each of them. The property `indent` sets the spaces of one level, or a tab with `0`.
+- An opening bracket or a quote types its closer when nothing that would join it follows the caret, and a quote after a letter, such as the apostrophe of a word, types alone. Typing a closer that follows the caret steps over it, and a bracket typed over a selection wraps it. A backspace between an empty pair removes both. The property `pairs` turns all of this off.
+
+Every caret types the same way. The native text field of a platform types one character at a time, and the editor follows a new line or a bracket that it typed with the same indentation and closer.
+
+The property `brackets` outlines the bracket at the caret and the one that matches it. The search for the match skips the brackets inside strings and comments, and goes through at most 2000 lines either way.
+
+The gutter draws the marks of `markers` in a lane before the numbers: a breakpoint as a red dot, a bookmark as a square in the accent color, and the diagnostics `error`, `warning` and `information` as small dots in their colors. A press on the gutter reports the event `gutter` with the line, so a debugger toggles a breakpoint there, and it neither moves the carets nor selects.
+
 ## Parts
 
-The editor paints the parts `surface`, `text`, `gutter` and `scrollbar`, which a style names as the [styles guide](styles.md) explains. The gutter draws the numbers in the muted color of the text of the theme.
+Both editors paint the parts `surface`, `text`, `gutter` and `scrollbar`, which a style names as the [styles guide](styles.md) explains. The gutter draws the numbers in the muted color of the text of the theme.

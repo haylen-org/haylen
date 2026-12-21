@@ -17,17 +17,24 @@
 
 namespace haylen::text {
 
-// Highlights the text of a buffer by the rules of its language, as tokens whose values are the places of their names in the rules. It keeps the state at the end of every line, such as an open comment, so after an edit it highlights from the first line that changed until a line ends in the state it ended in before, and it works within a time budget each frame, so a long text never holds a frame up. The buffer must outlive the highlighter.
+// Highlights a document by the rules of its language, as tokens whose values are the places of their names in the rules. It keeps the state at the end of every line, such as an open comment, so after an edit it highlights from the first line that changed until a line ends in the state it ended in before, and it works within a time budget each frame, so a long text never holds a frame up. It follows the edits of a buffer by itself, which must outlive it, or the edits that its owner hands it, such as those of an editor. An edit inside one line allocates nothing once the highlighter has room for the tokens of that line.
 class RuleHighlighter final {
   public:
+    RuleHighlighter(std::shared_ptr<const HighlightRules> highlightRules, const Document& text);
     RuleHighlighter(std::shared_ptr<const HighlightRules> highlightRules, Buffer& text);
 
     RuleHighlighter(const RuleHighlighter&) = delete;
     RuleHighlighter& operator=(const RuleHighlighter&) = delete;
 
     [[nodiscard]] const HighlightRules& getRules() const noexcept;
-    [[nodiscard]] const Buffer& getBuffer() const noexcept;
+    [[nodiscard]] const Document& getDocument() const noexcept;
     [[nodiscard]] const RangeSet& getTokens() const noexcept;
+
+    // Takes the changes that made the document from the one it highlights, so the lines they touched wait to be highlighted again.
+    void edit(const ChangeSet& changes, const Document& after);
+
+    // Highlights another document from its first line, as a document that replaces the one shown does.
+    void reset(const Document& text);
 
     // Highlights the lines that wait until the budget runs out, and tells whether every line is highlighted.
     bool update(std::chrono::nanoseconds budget);
@@ -55,7 +62,6 @@ class RuleHighlighter final {
     static constexpr std::uint32_t kMaxDepth = 32;
     static constexpr std::size_t kLinesPerCheck = 16;
 
-    void onChanged(const Buffer::Change& change);
     [[nodiscard]] static std::size_t mapLine(std::size_t line, std::size_t firstLine, std::size_t lastBefore, std::size_t lastAfter) noexcept;
     [[nodiscard]] static std::size_t getCharacterEnd(std::string_view line, std::size_t index) noexcept;
     [[nodiscard]] std::uint32_t highlightLine(std::string_view line, std::size_t offset, std::uint32_t state);
@@ -67,7 +73,7 @@ class RuleHighlighter final {
     void emit(std::size_t from, std::size_t to, std::uint32_t token);
 
     std::shared_ptr<const HighlightRules> rules;
-    Buffer& buffer;
+    Document document;
     core::ScopedConnection connection;
     RangeSet tokens;
     std::vector<std::uint32_t> endStates;

@@ -534,6 +534,7 @@ std::array<Theme::ForcedColor, Theme::kColorCount> Theme::makeForcedColors() {
     mapForced(mapped, {Color::Overlay}, Role::Canvas, 0.85F);
     mapForced(mapped, {Color::Shadow, Color::SurfaceTint}, Role::Canvas, 0.0F);
     mapForced(mapped, {Color::Text, Color::TextMuted, Color::OnTooltip, Color::Caret, Color::Border, Color::BorderStrong, Color::Scrollbar, Color::SuccessText, Color::WarningText, Color::DangerText, Color::InformationText}, Role::CanvasText, 1.0F);
+    mapForced(mapped, {Color::CodeKeyword, Color::CodeType, Color::CodeFunction, Color::CodeConstant, Color::CodeNumber, Color::CodeString, Color::CodeEscape, Color::CodeComment, Color::CodeOperator, Color::CodePunctuation, Color::CodeProperty, Color::CodeDirective}, Role::CanvasText, 1.0F);
     mapForced(mapped, {Color::TextDisabled, Color::Track}, Role::GrayText, 1.0F);
     mapForced(mapped, {Color::Hover}, Role::Highlight, 0.3F);
     mapForced(mapped, {Color::Pressed, Color::AccentBackground}, Role::Highlight, 0.5F);
