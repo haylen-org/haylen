@@ -175,7 +175,7 @@ function SpatialStructures:ask()
     elseif query == 'frustum' then
         return self.structure:queryFrustum(self:frustum(), self.answers)
     elseif query == 'ray' then
-        local hits = self.structure:raycast(m.ray3d(self.probe, self.aim - self.probe), self.limit)
+        local hits = self.structure:raycast(m.ray3d(self.probe, self.aim - self.probe), {limit = self.limit})
         self.hits = hits
         for index, hit in ipairs(hits) do
             self.answers[index] = hit.value
@@ -185,7 +185,7 @@ function SpatialStructures:ask()
         end
         return self.answers
     end
-    return self.structure:kNearest(self.probe, self.limit, math.huge, self.answers)
+    return self.structure:kNearest(self.probe, self.limit, nil, self.answers)
 end
 
 -- Paints the items that the query found and puts the others back to their plain material, touching only the items that changed.
@@ -279,8 +279,8 @@ function SpatialStructures:source()
         box = string.format('structure:query(m.box3dFromCenter(%s, {%.1f, %.1f, %.1f}), results)', probe, self.size, self.size, self.size),
         sphere = string.format('structure:querySphere(m.sphere3d(%s, %.1f), results)', probe, self.size),
         frustum = string.format('structure:queryFrustum(m.frustum3d(projection * m.lookAt(%s, aim)), results)', probe),
-        ray = string.format('local hits = structure:raycast(m.ray3d(%s, aim - probe), %d)', probe, self.limit),
-        nearest = string.format('structure:kNearest(%s, %d, math.huge, results)', probe, self.limit),
+        ray = string.format('local hits = structure:raycast(m.ray3d(%s, aim - probe), {limit = %d})', probe, self.limit),
+        nearest = string.format('structure:kNearest(%s, %d, nil, results)', probe, self.limit),
     }
     local lines = {makers[self.structureKind]}
     if self.structureKind == 'kdTree' then

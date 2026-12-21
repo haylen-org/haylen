@@ -229,6 +229,14 @@ bool Converter<haylen::math::Color>::is(lua_State* L, int index) {
     return Userdata::test<haylen::math::Color>(L, index) != nullptr || lua_type(L, index) == LUA_TSTRING || lua_istable(L, index);
 }
 
+void Converter<haylen::math::Circle2D>::push(lua_State* L, const haylen::math::Circle2D& value) {
+    lua_createtable(L, 0, 2);
+    Converter<haylen::math::Vec2>::push(L, value.center);
+    lua_setfield(L, -2, "center");
+    lua_pushnumber(L, static_cast<lua_Number>(value.radius));
+    lua_setfield(L, -2, "radius");
+}
+
 haylen::math::Circle2D Converter<haylen::math::Circle2D>::read(lua_State* L, int index) {
     if (!lua_istable(L, index)) {
         luaL_typeerror(L, index, "table with center and radius");

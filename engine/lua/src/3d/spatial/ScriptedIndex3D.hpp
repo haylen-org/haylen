@@ -3,10 +3,10 @@
 #include <cstdint>
 #include <vector>
 
-#include "haylen/3d/spatial/Neighbor.hpp"
-#include "haylen/3d/spatial/RayHit.hpp"
+#include "haylen/3d/spatial/SpatialRayHit3D.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
+#include "haylen/spatial/Neighbor.hpp"
 
 namespace haylen::lua::spatial3d {
 
@@ -17,8 +17,8 @@ template <typename Structure> struct ScriptedIndex3D {
     std::vector<std::uint64_t> ids{};
     std::vector<haylen::math::Box3D> boxes{};
     std::vector<haylen::math::Sphere3D> spheres{};
-    std::vector<haylen::spatial3d::RayHit> hits{};
-    std::vector<haylen::spatial3d::Neighbor> neighbors{};
+    std::vector<haylen::spatial3d::SpatialRayHit3D> hits{};
+    std::vector<haylen::spatial::Neighbor> neighbors{};
 };
 
 } // namespace haylen::lua::spatial3d

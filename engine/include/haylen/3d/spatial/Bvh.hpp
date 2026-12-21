@@ -8,17 +8,18 @@
 #include <vector>
 
 #include "haylen/3d/spatial/BvhNodes.hpp"
-#include "haylen/3d/spatial/Neighbor.hpp"
-#include "haylen/3d/spatial/RayHit.hpp"
+#include "haylen/3d/spatial/SpatialRayHit3D.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/spatial/Neighbor.hpp"
+#include "haylen/spatial/Space.hpp"
 
 namespace haylen::spatial3d {
 
-// A bounding volume hierarchy built once over boxes by the surface area heuristic, the fastest structure to query for content that rarely changes, such as the props of a level. Entries that only move keep the tree with `refit`, and entries that come or go need `build`. Querying a tree changed since its last build or refit throws `std::logic_error`. Queries follow the rules of `HashGrid`.
+// A bounding volume hierarchy built once over boxes by the surface area heuristic, the fastest structure to query for content that rarely changes, such as the props of a level. Entries that only move keep the tree with `refit`, and entries that come or go need `build`. Querying a tree changed since its last build or refit throws `std::logic_error`. Queries follow the rules of `HashGrid3D`.
 class Bvh final {
   public:
     void set(std::uint64_t id, const math::Box3D& bounds);
@@ -56,10 +57,12 @@ class Bvh final {
     void querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const;
     void queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const;
-    void raycast(const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
-    void nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
+    void raycast(const math::Ray3D& ray, std::size_t limit, std::vector<SpatialRayHit3D>& hits) const;
+    void nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<spatial::Neighbor>& neighbors) const;
 
   private:
+    using Geometry = spatial::Space<math::Box3D>;
+
     enum class State : std::uint8_t {
         Built,
         Moved,

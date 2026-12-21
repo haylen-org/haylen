@@ -15,8 +15,8 @@ Spatial.code = [[
 local hash = spatial2d.newHashGrid(80)  -- Or newQuadTree, newAabbTree and newKdTree.
 hash:set(enemy, {enemy.x - 16, enemy.y - 16, 32, 32})  -- Setting it again moves it.
 local inside = hash:query({x - 150, y - 100, 300, 200})
-local around, nearest = hash:queryCircle(x, y, 150), hash:kNearest(x, y, 5)
-local hits = hash:raycast({-760, 0}, {x, y}, 3)  -- Each hit holds its value.]]
+local around, nearest = hash:queryCircle({center = {x, y}, radius = 150}), hash:kNearest({x, y}, 5)
+local hits = hash:raycast(m.ray2dBetween({-760, 0}, {x, y}), {limit = 3})  -- Each hit holds its value.]]
 
 local kCount = 400
 local kArea = {-760, -410, 1520, 820}
@@ -79,7 +79,7 @@ function Spatial:store()
     local structure = self.structure
     for _, entity in ipairs(self.entities) do
         if self.kind == 'kd' then
-            structure:set(entity, entity.x, entity.y, math.max(entity.width, entity.height) / 2)
+            structure:set(entity, {entity.x, entity.y}, math.max(entity.width, entity.height) / 2)
         else
             structure:set(entity, {entity.x - entity.width / 2, entity.y - entity.height / 2, entity.width, entity.height})
         end
@@ -106,18 +106,18 @@ function Spatial:ask(x, y)
     if self.query == 'rect' then
         return structure:query({x - 150, y - 100, 300, 200})
     elseif self.query == 'circle' then
-        return structure:queryCircle(x, y, 150)
+        return structure:queryCircle({center = {x, y}, radius = 150})
     elseif self.query == 'point' then
-        return structure:queryPoint(x, y)
+        return structure:queryPoint({x, y})
     elseif self.query == 'ray' then
-        local hits, values = structure:raycast({-760, 0}, {x, y}, 3), {}
+        local hits, values = structure:raycast(m.ray2dBetween({-760, 0}, {x, y}), {limit = 3}), {}
         for index, hit in ipairs(hits) do
             values[index] = hit.value
         end
         self.hits = hits
         return values
     end
-    return structure:kNearest(x, y, 5)
+    return structure:kNearest({x, y}, 5)
 end
 
 -- Each structure reports its own shape: the hash its cell size, the quadtree its quadrants and the AABB tree its height.

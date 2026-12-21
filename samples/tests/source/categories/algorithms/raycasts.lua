@@ -18,7 +18,7 @@ local pierced = m.raycastSegmentsAll(from, to, walls, 4)  -- The first four segm
 local bounces, finish = m.bounceRay(from, {1, -0.4}, 5000, 10, walls)
 local fan = m.rayFan(from, angle, math.rad(80), 41, 1200, walls)  -- A hit or false per ray.
 local cell = spatial2d.raycastGrid(cells, from, to, 32)  -- The hit also has its column and row.
-local boxes = tree:raycast(from, to, 3)]]
+local boxes = tree:raycast(m.ray2dBetween(from, to), {limit = 3})]]
 
 local kOrigin = {-700, 0}
 local kLength = 1600
@@ -183,7 +183,7 @@ end
 
 function casts.tree(test)
     local from, to = test:ends()
-    local hits = test.tree:raycast(from, to, 3)
+    local hits = test.tree:raycast(m.ray2dBetween(from, to), {limit = 3})
     return {rays = {{from, to}}, points = hits, summary = string.format('The ray crosses %d of the %d boxes', #hits, test.tree.size)}
 end
 

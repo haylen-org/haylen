@@ -54,12 +54,12 @@ TEST_F(Spatial3DLuaTest, StoresLuaValuesInEveryStructure) {
         EXPECT_EQ(lua("return names(structures[" + std::to_string(structure) + "]:querySphere(m.sphere3d({40.5, 0.5, 40.5}, 0.1)))"), "rock") << structure;
         EXPECT_EQ(lua("return names(structures[" + std::to_string(structure) + "]:queryPoint({4.5, 5, 0.5}))"), "tree") << structure;
         EXPECT_EQ(lua("return names(structures[" + std::to_string(structure) + "]:kNearest({3, 1, 0.5}, 2))"), "tree,goblin") << structure;
-        EXPECT_EQ(lua("return structures[" + std::to_string(structure) + "]:nearest({3, 1, 0.5}, 100, function(value) return value ~= tree end).name"), "goblin") << structure;
+        EXPECT_EQ(lua("return structures[" + std::to_string(structure) + "]:nearest({3, 1, 0.5}, {maxDistance = 100, accept = function(value) return value ~= tree end}).name"), "goblin") << structure;
         EXPECT_EQ(lua("local hits = structures[" + std::to_string(structure) + "]:raycast(m.ray3d({-10, 0.5, 0.5}, m.right())) return #hits .. ' ' .. hits[1].value.name .. ' ' .. hits[1].distance .. ' ' .. hits[1].fraction .. ' ' .. tostring(hits[1].normal)"), "2 goblin 10.0 0.0 Vec3(-1.0, 0.0, 0.0)") << structure;
         EXPECT_EQ(lua("local s = structures[" + std::to_string(structure) + "] return tostring(s:has(rock)) .. ' ' .. s.size .. ' ' .. tostring(s:remove(rock)) .. ' ' .. tostring(s:remove(rock)) .. ' ' .. tostring(s:has(rock))"), "true 3 true false false") << structure;
     }
 
-    EXPECT_EQ(lua("return structures[1].cellSize .. ' ' .. structures[3].margin .. ' ' .. tostring(structures[2].region.max) .. ' ' .. tostring(structures[2].nodeCount > 0)"), "2.0 0.25 Vec3(50.0, 50.0, 50.0) true");
+    EXPECT_EQ(lua("return structures[1].cellSize .. ' ' .. structures[3].margin .. ' ' .. tostring(structures[2].bounds.max) .. ' ' .. tostring(structures[2].nodeCount > 0)"), "2.0 0.25 Vec3(50.0, 50.0, 50.0) true");
 }
 
 TEST_F(Spatial3DLuaTest, CullsWithAFrustumIntoAListItReuses) {
@@ -101,7 +101,7 @@ TEST_F(Spatial3DLuaTest, SetsAndMovesManyValuesInOneCall) {
     // Moving every value keeps the shape of the tree, which a refit fits again.
     EXPECT_EQ(lua("for index = 1, 100 do bounds[(index - 1) * 6 + 2] = 10 bounds[(index - 1) * 6 + 5] = 11 end tree:setAll(values, bounds) return tostring(tree.built)"), "false");
     EXPECT_NE(lua("tree:queryPoint({30.5, 10.5, 0.5})").find("The BVH changed since its last build. Call \"build\", or \"refit\" when its entries only moved, before a query."), std::string::npos);
-    EXPECT_EQ(lua("tree:refit() return names(tree:queryPoint({30.5, 10.5, 0.5})) .. ' ' .. tostring(tree:bounds(values[10]).min)"), "item10 Vec3(30.0, 10.0, 0.0)");
+    EXPECT_EQ(lua("tree:refit() return names(tree:queryPoint({30.5, 10.5, 0.5})) .. ' ' .. tostring(tree:boundsOf(values[10]).min)"), "item10 Vec3(30.0, 10.0, 0.0)");
 
     // A batch that the structure refuses changes nothing, not even the values it would have added.
     EXPECT_NE(lua("local extra = {name = 'extra'} local buffer = collections.newFloatBuffer(12) buffer:set(1, {0, 0, 0, 1, 1, 1, 5, 0, 0, 4, 1, 1}) tree:setAll({extra, {name = 'wrong'}}, buffer)").find("Spatial bounds must be finite"), std::string::npos);
@@ -124,7 +124,7 @@ TEST_F(Spatial3DLuaTest, FindsPointsWithAKdTree) {
     )");
     // clang-format on
     EXPECT_NE(lua("stars:kNearest({0, 0, 0}, 1)").find("needs \"build\" before a query"), std::string::npos);
-    EXPECT_EQ(lua("stars:build() return names(stars:kNearest({12, 0, 0}, 2)) .. ' ' .. tostring(stars.built) .. ' ' .. stars:sphere(sun).radius"), "sun,moon true 5.0");
+    EXPECT_EQ(lua("stars:build() return names(stars:kNearest({12, 0, 0}, 2)) .. ' ' .. tostring(stars.built) .. ' ' .. stars:sphereOf(sun).radius"), "sun,moon true 5.0");
     EXPECT_EQ(lua("return names(stars:querySphere(m.sphere3d({0, 94, 0}, 4.5)))"), "high");
 }
 

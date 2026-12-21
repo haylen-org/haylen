@@ -13,7 +13,7 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`spatial2d.newHashGrid(cellSize)`](#spatial2dnewhashgridcellsize) | A spatial hash | [HashGrid2D](#hashgrid2d) |
-| [`spatial2d.newQuadTree(area, options)`](#spatial2dnewquadtreearea-options) | A quadtree | [QuadTree](#quadtree) |
+| [`spatial2d.newQuadTree(bounds, options)`](#spatial2dnewquadtreebounds-options) | A quadtree | [QuadTree](#quadtree) |
 | [`spatial2d.newAabbTree(margin)`](#spatial2dnewaabbtreemargin) | A dynamic tree of boxes | [AabbTree2D](#aabbtree2d) |
 | [`spatial2d.newKdTree()`](#spatial2dnewkdtree) | An empty tree of points | [KdTree2D](#kdtree2d) |
 | [`spatial2d.raycastGrid(grid, from, to, cellSize)`](#spatial2draycastgridgrid-from-to-cellsize) | The hit on the first solid cell of a ray, or `nil` | [Grid algorithms](#grid-algorithms) |
@@ -34,18 +34,19 @@ The four structures are [`HashGrid2D`](#hashgrid2d), [`QuadTree`](#quadtree), [`
 
 - A structure stores any Lua value except `nil`, usually the table of an entity. Queries return the values themselves.
 - Values are compared by identity, the way table keys are. A structure keeps every stored value alive until it is removed or the structure is cleared.
-- Every query returns a new list. The methods `query`, `queryCircle` and `queryPoint` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first. A value that is removed and stored again counts as added again.
+- The methods `query`, `queryCircle` and `queryPoint` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first. A value that is removed and stored again counts as added again.
 - Bounds that touch count as overlapping, so a rectangle of size zero works as a point.
+- A query takes an optional table `results` as its last argument, which it fills from position 1, clears after the last value and returns. A query that runs every frame with the same table allocates nothing.
 
-The structures `HashGrid2D`, `QuadTree` and `AabbTree2D` store rectangles. A rectangle is a `Rect2D`, a table `{x, y, width, height}` or a table `{x = 0, y = 0, width = 0, height = 0}`. A rectangle with a negative size or a component that is not finite raises `Spatial bounds must be finite and have a non-negative size.` A `KdTree2D` stores points with an optional radius instead, and its queries treat each point as a circle.
+The structures `HashGrid2D`, `QuadTree` and `AabbTree2D` store rectangles. A rectangle is a `Rect2D`, a table `{x, y, width, height}` or a table `{x = 0, y = 0, width = 0, height = 0}`. A rectangle with a negative size or a component that is not finite raises `Spatial bounds must be finite and have a non-negative size.` A `KdTree2D` stores points with an optional radius instead, and its queries treat each point as a circle. A point is a `Vec2` or a table `{x, y}`, and a circle is a table `{center = point, radius = 0}`.
 
 ### Structure methods
 
-These methods exist on every structure, except where a method names the structures it belongs to. The examples call the structure `structure`, or the name of the kind they use.
+These methods work on every structure, except where a section says otherwise.
 
 #### structure:set(value, rect)
 
-Stores `value` with the bounds `rect` in a `HashGrid2D`, a `QuadTree` or an `AabbTree2D`. When the value is already stored, it moves to the new bounds. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`. A `KdTree2D` takes a point instead, as [`kdTree:set`](#kdtreesetvalue-x-y-radius) describes.
+Stores `value` with the rectangle `rect` in a `HashGrid2D`, a `QuadTree` or an `AabbTree2D`. When the value is already stored, it moves to the new rectangle. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`, and a rectangle that the structure refuses leaves the structure as it was. A `KdTree2D` takes a point instead, as [`kdTree:set`](#kdtreesetvalue-point-radius) describes.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -58,9 +59,29 @@ goblin.x = goblin.x + 5
 hash:set(goblin, {goblin.x - 16, goblin.y - 16, 32, 32})
 ```
 
+#### structure:setAll(values, buffer)
+
+Stores or moves every value of the list `values` in one call, with the bounds that the [float buffer](collections.md#collectionsnewfloatbuffersize-value) `buffer` holds in turn: four numbers for each value of a rectangle structure, its smallest corner and then its largest, and three numbers for each value of a `KdTree2D`, its center and then its radius. The structure checks every entry before it stores any, so a batch with a wrong entry raises its error and changes nothing. A buffer with fewer numbers than the values need raises `The buffer of a batch of <count> values needs <numbers> numbers, but it holds <size>.`, and a `nil` in the list raises `Item <index> of the values of a batch is nil, but every item needs a value to store.`
+
+```lua
+local collections = require('haylen.collections')
+local spatial2d = require('haylen.spatial2d')
+
+local crowd = spatial2d.newHashGrid(64)
+local people, bounds = {}, collections.newFloatBuffer(4 * 100)
+for index = 1, 100 do
+    people[index] = {name = 'person' .. index}
+    local x = index * 40
+    bounds:set((index - 1) * 4 + 1, {x, 0, x + 16, 32})
+end
+
+crowd:setAll(people, bounds)
+print(crowd.size) -- 100
+```
+
 #### structure:remove(value)
 
-Removes `value` and returns `true`, or returns `false` when it was not stored.
+Removes `value` and returns `true`, or returns `false` when the value is not stored.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -84,9 +105,9 @@ tree:set(chest, {200, 120, 24, 20})
 print(tree:has(chest), tree:has({name = 'chest'})) -- true false
 ```
 
-#### structure:bounds(value)
+#### structure:boundsOf(value)
 
-Returns the `Rect2D` stored for `value` in a `HashGrid2D`, a `QuadTree` or an `AabbTree2D`, or `nil` when the value is not stored. A `KdTree2D` has [`kdTree:point`](#kdtreepointvalue) instead.
+Returns the `Rect2D` stored for `value` in a `HashGrid2D`, a `QuadTree` or an `AabbTree2D`, or `nil` when the value is not stored. A `KdTree2D` has [`kdTree:circleOf`](#kdtreecircleofvalue) instead.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -94,14 +115,14 @@ local spatial2d = require('haylen.spatial2d')
 local tree = spatial2d.newAabbTree()
 local chest = {name = 'chest'}
 tree:set(chest, {200, 120, 24, 20})
-print(tree:bounds(chest).width) -- 24.0
+print(tree:boundsOf(chest).width) -- 24.0
 tree:remove(chest)
-print(tree:bounds(chest)) -- nil
+print(tree:boundsOf(chest)) -- nil
 ```
 
-#### structure:query(rect)
+#### structure:query(rect, results)
 
-Returns the list of values whose bounds overlap or touch `rect`.
+Returns the list of values whose bounds overlap or touch the rectangle `rect`.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -117,9 +138,9 @@ for _, unit in ipairs(tree:query({0, 0, 400, 200})) do
 end
 ```
 
-#### structure:queryCircle(x, y, radius)
+#### structure:queryCircle(circle, results)
 
-Returns the list of values whose bounds come within `radius` of the point `x`, `y`. A negative radius raises `A spatial query radius must not be negative.`
+Returns the list of values whose bounds the circle `circle` touches, such as everything a blast reaches. A circle whose radius is negative or not finite raises `A spatial circle needs a finite radius of zero or more.`
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -127,14 +148,14 @@ local spatial2d = require('haylen.spatial2d')
 local hash = spatial2d.newHashGrid(64)
 hash:set({name = 'barrel'}, {120, 100, 32, 32})
 
-for _, target in ipairs(hash:queryCircle(100, 100, 50)) do
+for _, target in ipairs(hash:queryCircle({center = {100, 100}, radius = 50})) do
     print('The ' .. target.name .. ' takes explosion damage.')
 end
 ```
 
-#### structure:queryPoint(x, y)
+#### structure:queryPoint(point, results)
 
-Returns the list of values whose bounds contain or touch the point `x`, `y`. To find the values under the pointer, turn its screen point into a world point first with [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y), and a ray cast takes the ray of [`camera:screenRay`](graphics2d.md#camerascreenrayx-y).
+Returns the list of values whose bounds contain or touch the point `point`. To find the values under the pointer, turn its screen point into a world point first with [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y).
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -144,13 +165,14 @@ local spatial2d = require('haylen.spatial2d')
 
 local hash = spatial2d.newHashGrid(64)
 hash:set({name = 'button'}, {100, 100, 200, 60})
-print(hash:queryPoint(150, 120)[1].name) -- button
+print(hash:queryPoint({150, 120})[1].name) -- button
 
 local camera = graphics2d.newCamera()
+local picked = {}
 scene.push({
     update = function(self, dt)
         if input.mousePressed() then
-            for _, entry in ipairs(hash:queryPoint(camera:screenToWorld(input.mousePosition()))) do
+            for _, entry in ipairs(hash:queryPoint({camera:screenToWorld(input.mousePosition())}, picked)) do
                 print('Selected the ' .. entry.name .. '.')
             end
         end
@@ -158,11 +180,16 @@ scene.push({
 })
 ```
 
-#### structure:raycast(from, to, limit)
+#### structure:raycast(ray, options)
 
-Casts a ray from the point `from` to the point `to` against the stored bounds. It returns the hits in order from the start of the ray. Each hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the stored value in its `value` field. The optional `limit` keeps only the first hits: a limit of 1 finds the closest value, and a larger limit pierces through several.
+Returns the list of hits of the `Ray2D` `ray` on the bounds of the stored values, from the origin of the ray on. Each hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the `point` and the `normal` of the edge it hits, the `distance` from the origin of the ray and its `fraction` of the length of the ray, and with the stored value in its `value` field. Bounds are solid, so a ray that starts inside them hits at distance `0` with a zero normal. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `limit` | integer | `0` | How many hits to keep from the origin on, where `0` keeps every hit. A limit of 1 finds the closest value, and a larger limit pierces through several. |
 
 ```lua
+local m = require('haylen.math')
 local spatial2d = require('haylen.spatial2d')
 
 local tree = spatial2d.newAabbTree()
@@ -170,18 +197,21 @@ for index = 1, 5 do
     tree:set({name = 'Crate ' .. index}, {index * 100, -20, 40, 40})
 end
 
-for _, hit in ipairs(tree:raycast({0, 0}, {1000, 0}, 3)) do
+for _, hit in ipairs(tree:raycast(m.ray2dBetween({0, 0}, {1000, 0}), {limit = 3})) do
     print(hit.value.name, hit.point.x, hit.distance)
 end
 ```
 
-#### structure:nearest(x, y, maxDistance, accept)
+#### structure:nearest(point, options)
 
-Returns the value whose bounds lie closest to the point `x`, `y`, within `maxDistance`, or `nil` when none is that close. A tie goes to the value added first.
+Returns the value whose bounds lie closest to the point `point`, or `nil` when none is close enough. A tie goes to the value added first. A point that is not finite raises `A spatial query point must be finite.`, here and in `structure:kNearest`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
-The function `accept` is optional. When it is given, the structure calls it with the candidates from the closest one on, until it returns a true value, and it skips the candidates for which it returns a false value. It may remove values from the structure or clear it, such as dead entities it cleans up, and a removed value is not offered again. An error raised in `accept` leaves the call.
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maxDistance` | number | `math.huge` | How far the value may lie at most. A negative distance raises `A spatial query radius must not be negative.` |
+| `accept` | function | `nil` | A function that the structure calls with the candidates from the closest one on, until it returns a true value, skipping the candidates for which it returns a false value. |
 
-A point that is not finite raises `A spatial query point must be finite.`, here and in `structure:kNearest`.
+The function `accept` may remove values from the structure or clear it, such as dead entities it cleans up, and a removed value is not offered again. An error raised in `accept` leaves the call.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -192,25 +222,25 @@ local goldMine = {kind = 'gold', gold = 50}
 hash:set(tree, {40, 0, 32, 32})
 hash:set(goldMine, {200, 0, 64, 64})
 
-local closest = hash:nearest(0, 0, 500)
-local mine = hash:nearest(0, 0, 500, function(value) return value.kind == 'gold' end)
+local closest = hash:nearest({0, 0}, {maxDistance = 500})
+local mine = hash:nearest({0, 0}, {accept = function(value) return value.kind == 'gold' end})
 print(closest.kind, mine.kind) -- tree gold
 ```
 
-#### structure:kNearest(x, y, count, maxDistance)
+#### structure:kNearest(point, count, options, results)
 
-Returns up to `count` values whose bounds lie closest to the point `x`, `y`, closest first. The optional `maxDistance` leaves out values farther away.
+Returns the list of up to `count` values whose bounds lie closest to the point `point`, closest first. The table `options` is optional, takes the `maxDistance` of [`structure:nearest`](#structurenearestpoint-options), which leaves out values farther away, and raises `Unknown option "<key>".` for any other key.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
 
 local wells = spatial2d.newKdTree()
 for index = 1, 20 do
-    wells:set({id = index}, index * 50, (index % 4) * 70)
+    wells:set({id = index}, {index * 50, (index % 4) * 70})
 end
 wells:build()
 
-for _, well in ipairs(wells:kNearest(300, 100, 3)) do
+for _, well in ipairs(wells:kNearest({300, 100}, 3, {maxDistance = 200})) do
     print('Well ' .. well.id)
 end
 ```
@@ -226,6 +256,16 @@ local hash = spatial2d.newHashGrid(64)
 hash:set('marker', {0, 0, 0, 0})
 hash:clear()
 print(hash.size) -- 0
+```
+
+#### structure.size
+
+The number of stored values.
+
+```lua
+local spatial2d = require('haylen.spatial2d')
+
+print(spatial2d.newQuadTree({0, 0, 100, 100}).size) -- 0
 ```
 
 ### Grid algorithms
@@ -249,7 +289,7 @@ print(hit.column, hit.row, hit.point.x, hit.normal.x) -- 8 3 128.0 -1.0
 
 Returns every cell that the segment from `from` to `to` crosses, on a grid without limits whose cells are `cellSize` units wide, a number or a `{width, height}` pair, with the first cell at the origin. The cells come in order from the start, as `{x = column, y = row, distance}` tables. The field `distance` is how far along the segment it enters the cell, `0` for the first one. Unlike [`spatial2d.line`](#spatial2dlinex1-y1-x2-y2), it lists every cell the segment touches, which suits lasers, bullets and the highlight of tiles. A segment through the exact corner of four cells steps along x first.
 
-A cell size that is not positive and finite raises `Grid cells need a positive and finite size.`. A segment beyond the 32-bit range of cells raises `A grid ray must stay within the 32-bit range of cells.`, a segment whose length is not finite raises `A ray across an unbounded grid needs a finite length.`, and a segment across more than 65536 cells raises `A grid traversal lists at most 65536 cells.`
+A cell size that is not positive and finite raises `Grid cells need a positive and finite size.`. A segment beyond the 32-bit range of cells raises `A grid ray must stay within the 32-bit range of cells.`, a segment that is not finite raises `A ray across an unbounded grid needs a finite origin, direction and length.`, and a segment across more than 65536 cells raises `A grid traversal lists at most 65536 cells.`
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -373,12 +413,7 @@ A box rectangle is relative to the origin of an entity that faces right. A mirro
 
 ## HashGrid2D
 
-A `HashGrid2D` is a spatial hash that [`spatial2d.newHashGrid`](#spatial2dnewhashgridcellsize) returns. Moving an entry costs about the same as storing it, so it suits many entries of a similar size that move every frame. It has the [structure methods](#structure-methods) `hash:set`, `hash:remove`, `hash:has`, `hash:bounds`, `hash:query`, `hash:queryCircle`, `hash:queryPoint`, `hash:raycast`, `hash:nearest`, `hash:kNearest` and `hash:clear`.
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `size` | integer | read | The number of stored values. |
-| `cellSize` | number | read | The width and height of a cell. |
+A `HashGrid2D` is a spatial hash that [`spatial2d.newHashGrid`](#spatial2dnewhashgridcellsize) returns. Moving an entry costs about the same as storing it, so it suits many entries of a similar size that move every frame, such as a crowd or bullets. It has every [structure method](#structure-methods), and the property `hash.cellSize`, the width and height of its cells.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -390,9 +425,7 @@ print(bullets.size, bullets.cellSize) -- 1 32.0
 
 ### spatial2d.newHashGrid(cellSize)
 
-Returns a [`HashGrid2D`](#hashgrid2d), a spatial hash whose cells are `cellSize` units wide and high. A spatial hash files every entry under the cells that its rectangle covers. A cell size about the size of a typical entity, or a little larger, keeps queries fast. A size that is not positive and finite raises `A spatial hash needs a positive cell size.`
-
-A stored rectangle covers at most 65536 cells, or `hash:set` raises `A spatial hash entry may cover at most 65536 cells, so the cell size should be closer to the size of the entries.`. It lies within 536870912 cells of the origin, or `hash:set` raises `A spatial hash entry must lie within 536870912 cells of the origin.`. A query never costs much more than a visit to every stored value, so a huge area, or a point or a ray far from every entry, stays cheap.
+Returns a [`HashGrid2D`](#hashgrid2d), a spatial hash whose square cells are `cellSize` units wide. A spatial hash files every entry under the cells that its rectangle covers, and a cell about the size of a typical entity, or a little larger, keeps queries fast. A size that is not positive and finite raises `A spatial hash needs a positive cell size.` A stored rectangle covers at most 65536 cells, or `hash:set` raises `A spatial hash entry may cover at most 65536 cells, so the cell size should be closer to the size of the entries.`, and it lies within 536870912 cells of the origin, or `hash:set` raises `A spatial hash entry must lie within 536870912 cells of the origin.` A query never costs much more than a visit to every stored value, so a huge area, or a point or a ray far from every entry, stays cheap.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -403,13 +436,7 @@ print(hash.cellSize) -- 64.0
 
 ## QuadTree
 
-A `QuadTree` is a quadtree that [`spatial2d.newQuadTree`](#spatial2dnewquadtreearea-options) returns. It suits entries of very different sizes spread over a known area. It has the [structure methods](#structure-methods) `tree:set`, `tree:remove`, `tree:has`, `tree:bounds`, `tree:query`, `tree:queryCircle`, `tree:queryPoint`, `tree:raycast`, `tree:nearest`, `tree:kNearest` and `tree:clear`.
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `size` | integer | read | The number of stored values. |
-| `area` | Rect | read | The area that the tree covers. |
-| `nodeCount` | integer | read | The squares that the tree uses now, the root included. |
+A `QuadTree` is a quadtree over an area that [`spatial2d.newQuadTree`](#spatial2dnewquadtreebounds-options) returns. It suits entries of varied sizes spread over a known area, such as the objects of a level. It has every [structure method](#structure-methods), the property `quadTree.bounds`, the `Rect2D` it covers, and the property `quadTree.nodeCount`, the number of quadrants in use, the root included.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -421,14 +448,14 @@ end
 print(level.size, level.nodeCount > 1) -- 10 true
 ```
 
-### spatial2d.newQuadTree(area, options)
+### spatial2d.newQuadTree(bounds, options)
 
-Returns a [`QuadTree`](#quadtree) over the rectangle `area`. A quadtree splits a crowded square of its area into four smaller squares, again and again. Entries outside the area still work, and they stay in the root square. The table `options` is optional.
+Returns a [`QuadTree`](#quadtree) over the rectangle `bounds`. A quadtree splits a crowded quadrant of its area into four smaller quadrants, again and again. Entries outside the area still work, and they stay in the root quadrant. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `maxEntries` | integer | `8` | How many entries a square holds before it splits in four. |
-| `maxDepth` | integer | `8` | How many times squares may split, from 0 to 16. |
+| `maxEntries` | integer | `8` | How many entries a quadrant holds before it splits in four. |
+| `maxDepth` | integer | `8` | How many times quadrants may split, from 0 to 16. |
 
 An empty area, a `maxEntries` of 0 or a `maxDepth` outside 0 to 16 raises `A quadtree needs an area of positive size, room for an entry per quadrant and a depth from 0 to 16.`
 
@@ -436,32 +463,27 @@ An empty area, a `maxEntries` of 0 or a `maxDepth` outside 0 to 16 raises `A qua
 local spatial2d = require('haylen.spatial2d')
 
 local tree = spatial2d.newQuadTree({0, 0, 4096, 4096}, {maxEntries = 4, maxDepth = 6})
-print(tree.area.width, tree.nodeCount) -- 4096.0 1
+print(tree.bounds.width, tree.nodeCount) -- 4096.0 1
 ```
 
 ## AabbTree2D
 
-An `AabbTree2D` is a dynamic tree of bounding boxes that [`spatial2d.newAabbTree`](#spatial2dnewaabbtreemargin) returns. It suits many moving entries of any size over an area without limits. It has the [structure methods](#structure-methods) `tree:set`, `tree:remove`, `tree:has`, `tree:bounds`, `tree:query`, `tree:queryCircle`, `tree:queryPoint`, `tree:raycast`, `tree:nearest`, `tree:kNearest` and `tree:clear`.
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `size` | integer | read | The number of stored values. |
-| `margin` | number | read | How much larger than its entry the box of each entry is, on every side. |
-| `height` | integer | read | The levels below the root. Balancing keeps it near the logarithm of the size. |
+An `AabbTree2D` is a dynamic tree of boxes that [`spatial2d.newAabbTree`](#spatial2dnewaabbtreemargin) returns. It suits many moving entries of any size over an area without limits, and many ray casts. It has every [structure method](#structure-methods), the property `tree.margin`, and the property `tree.height`, the number of levels below its root, which the tree keeps near the logarithm of its size.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
 
 local ships = spatial2d.newAabbTree(16)
-for index = 1, 100 do
+for index = 1, 64 do
     ships:set({id = index}, {index * 40, 0, 30, 30})
 end
-print(ships.size, ships.height, ships.margin)
+
+print(ships.height <= 12) -- true
 ```
 
 ### spatial2d.newAabbTree(margin)
 
-Returns an [`AabbTree2D`](#aabbtree2d), a dynamic tree of bounding boxes. It keeps a box around each entry that is `margin` units larger on every side, `4` by default, and it moves an entry in the tree only when the entry leaves that box. Larger margins make more small moves free, and smaller ones make queries tighter. A margin that is negative or not finite raises `An AABB tree needs a finite margin of zero or more.`
+Returns an [`AabbTree2D`](#aabbtree2d), a dynamic tree of boxes. It keeps a box around each entry that is `margin` units larger on every side, `4` by default, and it moves an entry in the tree only when the entry leaves that box. Larger margins make more small moves free, and smaller ones make queries tighter. A margin that is negative or not finite raises `An AABB tree needs a finite margin of zero or more.`
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -472,63 +494,70 @@ print(tree.margin, tree.height) -- 8.0 0
 
 ## KdTree2D
 
-A `KdTree2D` is a tree of points that [`spatial2d.newKdTree`](#spatial2dnewkdtree) returns. It suits points that rarely change, when nearest queries come most often. Its points change freely, but a query needs a [`kdTree:build`](#kdtreebuild) after a change. It has the [structure methods](#structure-methods) `kdTree:remove`, `kdTree:has`, `kdTree:query`, `kdTree:queryCircle`, `kdTree:queryPoint`, `kdTree:raycast`, `kdTree:nearest`, `kdTree:kNearest` and `kdTree:clear`, and the methods below.
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `size` | integer | read | The number of stored values. |
-| `built` | boolean | read | The value is `false` when the tree changed since its last `kdTree:build`. |
+A `KdTree2D` is a tree of points that [`spatial2d.newKdTree`](#spatial2dnewkdtree) returns. It suits points that rarely change, when nearest queries come most often, such as spawn points or the wells of a map. Its points change freely, but a query on a tree that changed raises `The k-d tree changed since it was last built, so it needs "build" before a query.` It has every [structure method](#structure-methods) and the methods below.
 
 ### spatial2d.newKdTree()
 
-Returns an empty [`KdTree2D`](#kdtree2d), a tree of points that splits space along x and y in turn. It answers nearest queries fastest, and it is rebuilt with `kdTree:build` after its points change.
+Returns an empty [`KdTree2D`](#kdtree2d), a tree of points that splits space along `x` and `y` in turn. It answers nearest queries fastest, and a query needs it rebuilt with `kdTree:build` after its points change.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
 
 local trees = spatial2d.newKdTree()
-trees:set({kind = 'oak'}, 120, 80)
-trees:build()
-print(trees.size, trees.built) -- 1 true
+print(trees.size) -- 0
 ```
 
-### kdTree:set(value, x, y, radius)
+### kdTree:set(value, point, radius)
 
-Stores `value` at the point `x`, `y` with a `radius`, `0` by default, or moves it when it is already stored. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`, and a point or radius that is not finite, or a negative radius, raises `A k-d tree entry needs a finite point and a finite radius of zero or more.`
+Stores `value` at the point `point` with the radius `radius`, `0` by default, or moves it when it is already stored. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`, and a point that is not finite or a radius that is negative or not finite raises `A k-d tree entry needs a finite point and a finite radius of zero or more.`
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
 
 local stars = spatial2d.newKdTree()
-stars:set('sun', 0, 0, 10)
-stars:set('comet', 300, 40)
-print(stars.size, stars.built) -- 2 false
+stars:set('sun', {0, 0}, 10)
+stars:set('comet', {300, 40})
+stars:build()
+print(stars:kNearest({290, 40}, 1)[1]) -- comet
 ```
 
-### kdTree:point(value)
+### kdTree:circleOf(value)
 
-Returns the point stored for `value` as a `Vec2`, or `nil` when the value is not stored.
+Returns the circle stored for `value` as a table with its `center` and its `radius`, or `nil` when the value is not stored.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
 
 local stars = spatial2d.newKdTree()
-stars:set('sun', 12, 34, 10)
-print(stars:point('sun'), stars:point('moon')) -- Vec2(12.0, 34.0) nil
+stars:set('sun', {12, 34}, 10)
+print(stars:circleOf('sun').radius, stars:circleOf('moon')) -- 10.0 nil
 ```
 
 ### kdTree:build()
 
-Rebuilds the tree from its current points. A query on a tree that changed since its last build raises `The k-d tree changed since it was last built, so it needs "build" before a query.`
+Rebuilds the tree from the stored points, in time proportional to n log n.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
 
 local stars = spatial2d.newKdTree()
-stars:set('sun', 0, 0, 10)
-stars:set('comet', 300, 40)
+stars:set('sun', {0, 0}, 10)
 stars:build()
-print(stars.built, stars:kNearest(290, 40, 1)[1]) -- true comet
+print(stars.built) -- true
+```
+
+### Properties
+
+#### kdTree.built
+
+`true` when the tree holds every change, so queries may run.
+
+```lua
+local spatial2d = require('haylen.spatial2d')
+
+local stars = spatial2d.newKdTree()
+stars:set('sun', {0, 0})
+print(stars.built) -- false
 ```
 
 ## CellGrid
@@ -894,19 +923,22 @@ These messages come from the functions and methods of the module. Messages that 
 | `A spatial hash needs a positive cell size.` | The cell size of `spatial2d.newHashGrid` is not positive and finite. |
 | `A spatial hash entry may cover at most 65536 cells, so the cell size should be closer to the size of the entries.` | A rectangle of a `HashGrid2D` is far larger than its cells. |
 | `A spatial hash entry must lie within 536870912 cells of the origin.` | A rectangle of a `HashGrid2D` lies too far away. |
-| `A quadtree needs an area of positive size, room for an entry per quadrant and a depth from 0 to 16.` | The area or the options of `spatial2d.newQuadTree` are out of range. |
+| `A quadtree needs an area of positive size, room for an entry per quadrant and a depth from 0 to 16.` | The bounds or the options of `spatial2d.newQuadTree` are out of range. |
 | `An AABB tree needs a finite margin of zero or more.` | The margin of `spatial2d.newAabbTree` is negative or not finite. |
 | `A k-d tree entry needs a finite point and a finite radius of zero or more.` | The point or the radius of `kdTree:set` is out of range. |
 | `The k-d tree changed since it was last built, so it needs "build" before a query.` | A `KdTree2D` was queried after a change and before `kdTree:build`. |
 | `bad argument #1 to 'set' (a value to store is required)` | The value of `structure:set` is `nil`. |
 | `Spatial bounds must be finite and have a non-negative size.` | A rectangle of a structure has a negative size or a component that is not finite. |
-| `A spatial query radius must not be negative.` | The radius of `structure:queryCircle` is negative. |
-| `A spatial query point must be finite.` | The point of `structure:nearest` or `structure:kNearest` is not finite. |
+| `A spatial query point must be finite.` | The point of a query is not finite. |
+| `A spatial query radius must not be negative.` | The `maxDistance` of a nearest query is negative. |
+| `A spatial circle needs a finite radius of zero or more.` | The circle of a query has a negative or endless radius. |
+| `The buffer of a batch of <count> values needs <numbers> numbers, but it holds <size>.` | The float buffer of `structure:setAll` is too short. |
+| `Item <index> of the values of a batch is nil, but every item needs a value to store.` | The list of `structure:setAll` has a hole. |
 | `A cell grid needs a positive size of at most 16777216 cells.` | The size of `spatial2d.newCellGrid` is out of range. |
 | `Cell <x>,<y> is outside the cell grid.` | The method `grid:get` or `grid:set` got a cell outside the grid. |
 | `Grid cells need a positive and finite size.` | The cell size of `spatial2d.raycastGrid` or `spatial2d.traverseGrid` is out of range. |
 | `A grid ray must stay within the 32-bit range of cells.` | The segment of `spatial2d.traverseGrid` reaches too far. |
-| `A ray across an unbounded grid needs a finite length.` | The segment of `spatial2d.traverseGrid` is not finite. |
+| `A ray across an unbounded grid needs a finite origin, direction and length.` | The segment of `spatial2d.traverseGrid` is not finite. |
 | `A grid traversal lists at most 65536 cells.` | The segment of `spatial2d.traverseGrid` crosses too many cells. |
 | `A circle needs a radius from 0 to 65536 cells.` | The radius of `spatial2d.circle` is negative or above 65536. |
 | `A line covers at most 1048576 cells.` | The ends of `spatial2d.line` lie too far apart. |

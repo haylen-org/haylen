@@ -8,17 +8,18 @@
 #include <unordered_map>
 #include <vector>
 
-#include "haylen/3d/spatial/Neighbor.hpp"
-#include "haylen/3d/spatial/RayHit.hpp"
+#include "haylen/3d/spatial/SpatialRayHit3D.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/spatial/Neighbor.hpp"
+#include "haylen/spatial/Space.hpp"
 
 namespace haylen::spatial3d {
 
-// Stores boxes in a loose octree over a fixed box, splitting a node into eight when it holds too many entries and merging nodes again when they empty. Each node reaches past its own cell by `looseness` times half the size of the cell on every side, so an entry goes down to the deepest node whose reach holds it whole, chosen by the octant of its center, and entries outside the box stay at the root. Every node keeps the bounds of its entries next to their ids and the box of everything that it and the nodes below it hold, which shrinks as entries leave and move, so queries test that box instead of the reach and skip the children that hold nothing near them without a lookup of any entry. It suits entries of varied sizes spread over a known region, such as the objects of a level. Queries follow the rules of `HashGrid`.
+// Stores boxes in a loose octree over a fixed box, splitting a node into eight when it holds too many entries and merging nodes again when they empty. Each node reaches past its own cell by `looseness` times half the size of the cell on every side, so an entry goes down to the deepest node whose reach holds it whole, chosen by the octant of its center, and entries outside the box stay at the root. Every node keeps the bounds of its entries next to their ids and the box of everything that it and the nodes below it hold, which shrinks as entries leave and move, so queries test that box instead of the reach and skip the children that hold nothing near them without a lookup of any entry. It suits entries of varied sizes spread over a known region, such as the objects of a level. Queries follow the rules of `HashGrid3D`.
 class Octree final {
   public:
     static constexpr int kMaxDepth = 16;
@@ -44,7 +45,9 @@ class Octree final {
     [[nodiscard]] std::size_t size() const noexcept {
         return entries.size();
     }
-    [[nodiscard]] const math::Box3D& getRegion() const noexcept {
+
+    // Returns the region of the tree, which its root node covers.
+    [[nodiscard]] const math::Box3D& getBounds() const noexcept {
         return nodes.front().cell;
     }
     [[nodiscard]] const Settings& getSettings() const noexcept {
@@ -58,10 +61,12 @@ class Octree final {
     void querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const;
     void queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const;
-    void raycast(const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
-    void nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
+    void raycast(const math::Ray3D& ray, std::size_t limit, std::vector<SpatialRayHit3D>& hits) const;
+    void nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<spatial::Neighbor>& neighbors) const;
 
   private:
+    using Geometry = spatial::Space<math::Box3D>;
+
     // An entry of a node, whose bounds the queries read where they walk.
     struct Item {
         math::Box3D bounds;
@@ -127,8 +132,8 @@ class Octree final {
     template <typename Reaches, typename Accepts> void collect(std::int32_t node, const Reaches& reaches, const Accepts& accepts, std::vector<std::uint64_t>& ids) const;
     void collectAll(std::int32_t node, std::vector<std::uint64_t>& ids) const;
     void collectVisible(std::int32_t node, const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const;
-    void collectCrossed(std::int32_t node, const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
-    void collectNearest(std::int32_t node, math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
+    void collectCrossed(std::int32_t node, const math::Ray3D& ray, std::size_t limit, std::vector<SpatialRayHit3D>& hits) const;
+    void collectNearest(std::int32_t node, math::Vec3 point, std::size_t count, float maxDistance, std::vector<spatial::Neighbor>& neighbors) const;
 
     Settings settings;
     std::vector<Node> nodes;

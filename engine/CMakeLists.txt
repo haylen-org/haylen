@@ -227,15 +227,14 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/procedural/Region.cpp
   src/2d/procedural/Scatter.cpp
   src/2d/procedural/WaveFunctionCollapse.cpp
-  src/2d/spatial/AabbTree.cpp
+  src/2d/spatial/AabbTree2D.cpp
   src/2d/spatial/Bresenham.cpp
   src/2d/spatial/CellGrid.cpp
   src/2d/spatial/ConnectedComponents.cpp
-  src/2d/spatial/EntryBounds.cpp
   src/2d/spatial/FloodFill.cpp
   src/2d/spatial/GridRay.cpp
-  src/2d/spatial/HashGrid.cpp
-  src/2d/spatial/KdTree.cpp
+  src/2d/spatial/HashGrid2D.cpp
+  src/2d/spatial/KdTree2D.cpp
   src/2d/spatial/OverlapWorld.cpp
   src/2d/spatial/QuadTree.cpp
   src/2d/spatial/UnionFind.cpp
@@ -463,13 +462,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/jolt/VehicleConstraintBuilder3D.cpp
   src/3d/physics/jolt/VirtualCharacter3D.cpp
   src/3d/physics/jolt/WheeledConstraint3D.cpp
-  src/3d/spatial/AabbTree.cpp
+  src/3d/spatial/AabbTree3D.cpp
   src/3d/spatial/Bvh.cpp
   src/3d/spatial/BvhNodes.cpp
-  src/3d/spatial/EntryBounds.cpp
-  src/3d/spatial/GridRay.cpp
-  src/3d/spatial/HashGrid.cpp
-  src/3d/spatial/KdTree.cpp
+  src/3d/spatial/HashGrid3D.cpp
+  src/3d/spatial/KdTree3D.cpp
   src/3d/spatial/MeshBvh.cpp
   src/3d/spatial/Octree.cpp
   src/3d/terrain/Terrain3D.cpp

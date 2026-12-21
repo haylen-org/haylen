@@ -10,9 +10,9 @@
 #include <type_traits>
 #include <vector>
 
-#include "haylen/3d/spatial/AabbTree.hpp"
+#include "haylen/3d/spatial/AabbTree3D.hpp"
 #include "haylen/3d/spatial/Bvh.hpp"
-#include "haylen/3d/spatial/HashGrid.hpp"
+#include "haylen/3d/spatial/HashGrid3D.hpp"
 #include "haylen/3d/spatial/Octree.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
@@ -29,12 +29,12 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
     // GoogleTest names each run of the suite after its structure through the static function "GetName" of this generator.
     struct Names {
         template <typename Type> static std::string GetName(int) {
-            if constexpr (std::is_same_v<Type, HashGrid>) {
-                return "HashGrid";
+            if constexpr (std::is_same_v<Type, HashGrid3D>) {
+                return "HashGrid3D";
             } else if constexpr (std::is_same_v<Type, Octree>) {
                 return "Octree";
-            } else if constexpr (std::is_same_v<Type, AabbTree>) {
-                return "AabbTree";
+            } else if constexpr (std::is_same_v<Type, AabbTree3D>) {
+                return "AabbTree3D";
             } else {
                 static_assert(std::is_same_v<Type, Bvh>);
                 return "Bvh";
@@ -53,8 +53,8 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
     static constexpr bool kBuilds = std::is_same_v<Structure, Bvh>;
 
     [[nodiscard]] static Structure make() {
-        if constexpr (std::is_same_v<Structure, HashGrid>) {
-            return HashGrid(4.0F);
+        if constexpr (std::is_same_v<Structure, HashGrid3D>) {
+            return HashGrid3D(4.0F);
         } else if constexpr (std::is_same_v<Structure, Octree>) {
             return Octree({{-60.0F, -60.0F, -60.0F}, {60.0F, 60.0F, 60.0F}}, {.maxEntries = 4, .maxDepth = 6});
         } else {
@@ -63,8 +63,8 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] static Structure makeForHugeBoxes() {
-        if constexpr (std::is_same_v<Structure, HashGrid>) {
-            return HashGrid(1e38F);
+        if constexpr (std::is_same_v<Structure, HashGrid3D>) {
+            return HashGrid3D(1e38F);
         } else {
             return make();
         }
@@ -105,15 +105,15 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
         return ids;
     }
 
-    [[nodiscard]] static std::vector<RayHit> bruteForceHits(const Scene& scene, const math::Ray3D& ray, std::size_t limit) {
-        std::vector<RayHit> hits;
+    [[nodiscard]] static std::vector<SpatialRayHit3D> bruteForceHits(const Scene& scene, const math::Ray3D& ray, std::size_t limit) {
+        std::vector<SpatialRayHit3D> hits;
         for (std::size_t index = 0; index < scene.ids.size(); ++index) {
             if (const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, scene.boxes[index])) {
-                hits.push_back({.id = scene.ids[index], .point = hit->point, .normal = hit->normal, .distance = hit->distance});
+                hits.push_back({.id = scene.ids[index], .hit = *hit});
             }
         }
 
-        std::ranges::sort(hits, [](const RayHit& lhs, const RayHit& rhs) { return lhs.distance != rhs.distance ? lhs.distance < rhs.distance : lhs.id < rhs.id; });
+        std::ranges::sort(hits, [](const SpatialRayHit3D& lhs, const SpatialRayHit3D& rhs) { return lhs.hit.distance != rhs.hit.distance ? lhs.hit.distance < rhs.hit.distance : lhs.id < rhs.id; });
         if (limit > 0 && hits.size() > limit) {
             hits.resize(limit);
         }
@@ -121,8 +121,8 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
         return hits;
     }
 
-    [[nodiscard]] static std::vector<Neighbor> bruteForceNearest(const Scene& scene, math::Vec3 point, std::size_t count, float maxDistance) {
-        std::vector<Neighbor> neighbors;
+    [[nodiscard]] static std::vector<spatial::Neighbor> bruteForceNearest(const Scene& scene, math::Vec3 point, std::size_t count, float maxDistance) {
+        std::vector<spatial::Neighbor> neighbors;
         for (std::size_t index = 0; index < scene.ids.size(); ++index) {
             const float distance = math::Vec3::distance(scene.boxes[index].clamp(point), point);
             if (distance <= maxDistance) {
@@ -152,16 +152,16 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
         return {origin, direction, random.range(0.0F, 1.0F) < 0.5F ? std::numeric_limits<float>::infinity() : random.range(10.0F, 200.0F)};
     }
 
-    static void expectSameHits(const std::vector<RayHit>& actual, const std::vector<RayHit>& expected) {
+    static void expectSameHits(const std::vector<SpatialRayHit3D>& actual, const std::vector<SpatialRayHit3D>& expected) {
         ASSERT_EQ(actual.size(), expected.size());
         for (std::size_t index = 0; index < actual.size(); ++index) {
             EXPECT_EQ(actual[index].id, expected[index].id) << index;
-            EXPECT_EQ(actual[index].distance, expected[index].distance) << index;
-            EXPECT_EQ(actual[index].normal, expected[index].normal) << index;
+            EXPECT_EQ(actual[index].hit.distance, expected[index].hit.distance) << index;
+            EXPECT_EQ(actual[index].hit.normal, expected[index].hit.normal) << index;
         }
     }
 
-    static void expectSameNeighbors(const std::vector<Neighbor>& actual, const std::vector<Neighbor>& expected) {
+    static void expectSameNeighbors(const std::vector<spatial::Neighbor>& actual, const std::vector<spatial::Neighbor>& expected) {
         ASSERT_EQ(actual.size(), expected.size());
         for (std::size_t index = 0; index < actual.size(); ++index) {
             EXPECT_EQ(actual[index].id, expected[index].id) << index;
@@ -172,8 +172,8 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
     // Runs every query of the structure against the search through every entry.
     static void expectMatchesBruteForce(const Structure& structure, const Scene& scene, math::Random& random) {
         Ids ids;
-        std::vector<RayHit> hits;
-        std::vector<Neighbor> neighbors;
+        std::vector<SpatialRayHit3D> hits;
+        std::vector<spatial::Neighbor> neighbors;
         for (int round = 0; round < 60; ++round) {
             const math::Box3D area = math::Box3D::fromCenter(randomPoint(random, 50.0F), {random.range(0.0F, 30.0F), random.range(0.0F, 30.0F), random.range(0.0F, 30.0F)});
             structure.query(area, ids);
@@ -204,8 +204,8 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
     }
 };
 
-using Structures = ::testing::Types<HashGrid, Octree, AabbTree, Bvh>;
-TYPED_TEST_SUITE(Spatial3DTest, Structures, Spatial3DTest<HashGrid>::Names);
+using Structures = ::testing::Types<HashGrid3D, Octree, AabbTree3D, Bvh>;
+TYPED_TEST_SUITE(Spatial3DTest, Structures, Spatial3DTest<HashGrid3D>::Names);
 
 TYPED_TEST(Spatial3DTest, AnswersEveryQueryLikeASearchThroughEveryEntry) {
     math::Random random(31);
@@ -275,7 +275,7 @@ TYPED_TEST(Spatial3DTest, RefusesBoundsWithoutMeaningAndKeepsARefusedBatchOut) {
     std::vector<std::uint64_t> found;
     EXPECT_THROW(structure.query({{1.0F, 1.0F, 1.0F}, {0.0F, 0.0F, 0.0F}}, found), std::invalid_argument);
     EXPECT_THROW(structure.querySphere({{0.0F, 0.0F, 0.0F}, -1.0F}, found), std::invalid_argument);
-    std::vector<Neighbor> neighbors;
+    std::vector<spatial::Neighbor> neighbors;
     EXPECT_THROW(structure.nearest({notANumber, 0.0F, 0.0F}, 1, 1.0F, neighbors), std::invalid_argument);
     EXPECT_THROW(structure.nearest({}, 1, -1.0F, neighbors), std::invalid_argument);
 }
@@ -291,8 +291,8 @@ TYPED_TEST(Spatial3DTest, RepeatsQueriesWithoutAllocating) {
     const math::Box3D area{{-20.0F, -20.0F, -20.0F}, {20.0F, 20.0F, 20.0F}};
 
     typename TestFixture::Ids ids;
-    std::vector<RayHit> hits;
-    std::vector<Neighbor> neighbors;
+    std::vector<SpatialRayHit3D> hits;
+    std::vector<spatial::Neighbor> neighbors;
     // clang-format off
     const auto queries = [&] {
         structure.query(area, ids);
@@ -331,7 +331,7 @@ TYPED_TEST(Spatial3DTest, KeepsBoxesAtTheEdgesOfTheFloatRange) {
     EXPECT_EQ(found.size(), 40U);
     structure.queryPoint({1e30F, 0.0F, 0.0F}, found);
     EXPECT_EQ(found.size(), 20U);
-    std::vector<Neighbor> neighbors;
+    std::vector<spatial::Neighbor> neighbors;
     structure.nearest({0.0F, 0.0F, -2e38F}, 3, std::numeric_limits<float>::infinity(), neighbors);
     ASSERT_EQ(neighbors.size(), 3U);
     EXPECT_EQ(neighbors[0].id, 0U);
@@ -340,13 +340,13 @@ TYPED_TEST(Spatial3DTest, KeepsBoxesAtTheEdgesOfTheFloatRange) {
 }
 
 TEST(HashGrid3DTest, RefusesEntriesTooLargeOrTooFarForItsCells) {
-    HashGrid grid(1.0F);
+    HashGrid3D grid(1.0F);
     EXPECT_THROW(grid.set(1, {{0.0F, 0.0F, 0.0F}, {100.0F, 100.0F, 100.0F}}), std::invalid_argument);
     EXPECT_THROW(grid.set(1, {{3e38F, 0.0F, 0.0F}, {3e38F, 1.0F, 1.0F}}), std::invalid_argument);
     EXPECT_THROW(grid.set(1, {{2e6F, 0.0F, 0.0F}, {2e6F, 1.0F, 1.0F}}), std::invalid_argument);
     EXPECT_FALSE(grid.contains(1));
-    EXPECT_THROW(HashGrid(0.0F), std::invalid_argument);
-    EXPECT_THROW(HashGrid{std::numeric_limits<float>::infinity()}, std::invalid_argument);
+    EXPECT_THROW(HashGrid3D(0.0F), std::invalid_argument);
+    EXPECT_THROW(HashGrid3D{std::numeric_limits<float>::infinity()}, std::invalid_argument);
 
     grid.set(1, {{-1e6F, -1e6F, -1e6F}, {-1e6F, -1e6F, -1e6F}});
     grid.set(2, {{0.0F, 0.0F, 0.0F}, {39.0F, 39.0F, 39.0F}});
@@ -373,12 +373,12 @@ TEST(OctreeTest, SplitsByItsSettingsAndFoldsBackTogether) {
     }
 
     EXPECT_EQ(tree.getNodeCount(), 1U);
-    EXPECT_EQ(tree.getRegion(), (math::Box3D{{0.0F, 0.0F, 0.0F}, {64.0F, 64.0F, 64.0F}}));
+    EXPECT_EQ(tree.getBounds(), (math::Box3D{{0.0F, 0.0F, 0.0F}, {64.0F, 64.0F, 64.0F}}));
 }
 
 TEST(AabbTree3DTest, StaysShallowAndSkipsMovesInsideItsMargin) {
-    AabbTree tree(0.5F);
-    EXPECT_THROW(AabbTree(-1.0F), std::invalid_argument);
+    AabbTree3D tree(0.5F);
+    EXPECT_THROW(AabbTree3D(-1.0F), std::invalid_argument);
     for (std::uint64_t id = 0; id < 1024; ++id) {
         const float place = static_cast<float>(id);
         tree.set(id, {{place, 0.0F, 0.0F}, {place + 0.5F, 0.5F, 0.5F}});

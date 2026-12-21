@@ -13,7 +13,7 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`spatial3d.newHashGrid(cellSize)`](#spatial3dnewhashgridcellsize) | A spatial hash | [HashGrid3D](#hashgrid3d) |
-| [`spatial3d.newOctree(region, options)`](#spatial3dnewoctreeregion-options) | A loose octree | [Octree](#octree) |
+| [`spatial3d.newOctree(bounds, options)`](#spatial3dnewoctreebounds-options) | A loose octree | [Octree](#octree) |
 | [`spatial3d.newAabbTree(margin)`](#spatial3dnewaabbtreemargin) | A dynamic tree of boxes | [AabbTree3D](#aabbtree3d) |
 | [`spatial3d.newBvh()`](#spatial3dnewbvh) | An empty bounding volume hierarchy | [Bvh](#bvh) |
 | [`spatial3d.newKdTree()`](#spatial3dnewkdtree) | An empty tree of points | [KdTree3D](#kdtree3d) |
@@ -94,9 +94,9 @@ local spatial3d = require('haylen.spatial3d')
 print(spatial3d.newHashGrid(1):has({})) -- false
 ```
 
-#### structure:bounds(value)
+#### structure:boundsOf(value)
 
-Returns the `Box3D` stored for `value` in a `HashGrid3D`, an `Octree`, an `AabbTree3D` or a `Bvh`, or `nil` when the value is not stored. A `KdTree3D` has [`kdTree:sphere`](#kdtreespherevalue) instead.
+Returns the `Box3D` stored for `value` in a `HashGrid3D`, an `Octree`, an `AabbTree3D` or a `Bvh`, or `nil` when the value is not stored. A `KdTree3D` has [`kdTree:sphereOf`](#kdtreesphereofvalue) instead.
 
 ```lua
 local m = require('haylen.math')
@@ -105,7 +105,7 @@ local spatial3d = require('haylen.spatial3d')
 local bodies = spatial3d.newAabbTree()
 local crate = {}
 bodies:set(crate, m.box3d({0, 0, 0}, {1, 1, 1}))
-print(bodies:bounds(crate).max) -- Vec3(1.0, 1.0, 1.0)
+print(bodies:boundsOf(crate).max) -- Vec3(1.0, 1.0, 1.0)
 ```
 
 #### structure:query(box, results)
@@ -165,9 +165,13 @@ props:queryFrustum(camera, visible)
 print(#visible, visible[1].name) -- 1 ahead
 ```
 
-#### structure:raycast(ray, limit)
+#### structure:raycast(ray, options)
 
-Returns the list of hits of the `Ray3D` `ray` on the bounds of the stored values, from the origin of the ray on, at most `limit` of them, or every hit when `limit` is `nil` or `0`. Each hit is a table with the `value`, the `point` and the `normal` of the face it hits, the `distance` from the origin of the ray and its `fraction` of the length of the ray, like the hits of [`ray:cast`](math.md#raycastshape). Bounds are solid, so a ray that starts inside them hits at distance `0` with a zero normal.
+Returns the list of hits of the `Ray3D` `ray` on the bounds of the stored values, from the origin of the ray on. Each hit is a table with the `point` and the `normal` of the face it hits, the `distance` from the origin of the ray and its `fraction` of the length of the ray, like the hits of [`ray:cast`](math.md#raycastshape), and with the stored value in its `value` field. Bounds are solid, so a ray that starts inside them hits at distance `0` with a zero normal. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `limit` | integer | `0` | How many hits to keep from the origin on, where `0` keeps every hit. A limit of 1 finds the closest value, and a larger limit pierces through several. |
 
 ```lua
 local m = require('haylen.math')
@@ -175,13 +179,20 @@ local spatial3d = require('haylen.spatial3d')
 
 local bodies = spatial3d.newAabbTree()
 bodies:set({name = 'wall'}, m.box3d({-5, 0, -10}, {5, 3, -9}))
-local hits = bodies:raycast(m.ray3d({0, 1.7, 0}, m.forward()), 1)
+local hits = bodies:raycast(m.ray3d({0, 1.7, 0}, m.forward()), {limit = 1})
 print(hits[1].value.name, hits[1].distance) -- wall 9.0
 ```
 
-#### structure:nearest(point, maxDistance, accept)
+#### structure:nearest(point, options)
 
-Returns the value whose bounds lie closest to `point` within `maxDistance`, which is `math.huge` when it is `nil`, or `nil` when none is close enough. With the function `accept`, it calls `accept(value)` on the candidates from the closest one on and returns the first that it accepts.
+Returns the value whose bounds lie closest to the point `point`, or `nil` when none is close enough. A tie goes to the value added first. A point that is not finite raises `A spatial query point must be finite.`, here and in `structure:kNearest`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maxDistance` | number | `math.huge` | How far the value may lie at most. A negative distance raises `A spatial query radius must not be negative.` |
+| `accept` | function | `nil` | A function that the structure calls with the candidates from the closest one on, until it returns a true value, skipping the candidates for which it returns a false value. |
+
+The function `accept` may remove values from the structure or clear it, such as objects it cleans up, and a removed value is not offered again. An error raised in `accept` leaves the call.
 
 ```lua
 local m = require('haylen.math')
@@ -190,13 +201,13 @@ local spatial3d = require('haylen.spatial3d')
 local items = spatial3d.newHashGrid(4)
 items:set({name = 'coin'}, m.box3dFromCenter({2, 0, 0}, {0.2, 0.2, 0.2}))
 items:set({name = 'key', heavy = true}, m.box3dFromCenter({1, 0, 0}, {0.2, 0.2, 0.2}))
-local light = items:nearest({0, 0, 0}, 10, function(item) return not item.heavy end)
+local light = items:nearest({0, 0, 0}, {maxDistance = 10, accept = function(item) return not item.heavy end})
 print(light.name) -- coin
 ```
 
-#### structure:kNearest(point, count, maxDistance, results)
+#### structure:kNearest(point, count, options, results)
 
-Returns the list of up to `count` values whose bounds lie closest to `point` within `maxDistance`, `math.huge` by default, closest first.
+Returns the list of up to `count` values whose bounds lie closest to the point `point`, closest first. The table `options` is optional, takes the `maxDistance` of [`structure:nearest`](#structurenearestpoint-options), which leaves out values farther away, and raises `Unknown option "<key>".` for any other key.
 
 ```lua
 local m = require('haylen.math')
@@ -208,7 +219,7 @@ for index = 1, 10 do
 end
 
 lights:build()
-print(#lights:kNearest({0, 0, 0}, 4)) -- 4
+print(#lights:kNearest({0, 0, 0}, 4, {maxDistance = 100})) -- 4
 ```
 
 #### structure:clear()
@@ -274,7 +285,7 @@ print(hash.cellSize) -- 2.0
 
 ## Octree
 
-An `Octree` is a loose octree over a region that [`spatial3d.newOctree`](#spatial3dnewoctreeregion-options) returns. It suits entries of varied sizes spread over a known region, such as the objects of a level. It has every [structure method](#structure-methods), the property `octree.region`, the `Box3D` it covers, and the property `octree.nodeCount`, the number of cells in use.
+An `Octree` is a loose octree over a region that [`spatial3d.newOctree`](#spatial3dnewoctreebounds-options) returns. It suits entries of varied sizes spread over a known region, such as the objects of a level. It has every [structure method](#structure-methods), the property `octree.bounds`, the `Box3D` it covers, and the property `octree.nodeCount`, the number of cells in use.
 
 ```lua
 local m = require('haylen.math')
@@ -284,9 +295,9 @@ local level = spatial3d.newOctree(m.box3d({0, 0, 0}, {100, 100, 100}))
 print(level.nodeCount) -- 1
 ```
 
-### spatial3d.newOctree(region, options)
+### spatial3d.newOctree(bounds, options)
 
-Returns an [`Octree`](#octree) over the `Box3D` `region`. An octree splits a crowded cell of its region into eight smaller cells, again and again. Each cell reaches past its own edges by `looseness` times half its size, so an entry goes down to the deepest cell that holds it whole and moves less often. Entries outside the region still work, and they stay in the root cell. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Returns an [`Octree`](#octree) over the `Box3D` `bounds`. An octree splits a crowded cell of its region into eight smaller cells, again and again. Each cell reaches past its own edges by `looseness` times half its size, so an entry goes down to the deepest cell that holds it whole and moves less often. Entries outside the region still work, and they stay in the root cell. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -294,14 +305,14 @@ Returns an [`Octree`](#octree) over the `Box3D` `region`. An octree splits a cro
 | `maxDepth` | integer | `8` | How many times cells may split, from 0 to 16. |
 | `looseness` | number | `1` | How far each cell reaches past its edges, as a share of half its size, from 0 to 4. |
 
-A region without volume or a setting out of range raises `An octree needs a box with volume, room for an entry per node, a depth from 0 to 16 and a looseness from 0 to 4.`
+Bounds without volume or a setting out of range raise `An octree needs a box with volume, room for an entry per node, a depth from 0 to 16 and a looseness from 0 to 4.`
 
 ```lua
 local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local level = spatial3d.newOctree(m.box3d({-200, -20, -200}, {200, 80, 200}), {maxEntries = 16})
-print(level.region.max) -- Vec3(200.0, 80.0, 200.0)
+print(level.bounds.max) -- Vec3(200.0, 80.0, 200.0)
 ```
 
 ## AabbTree3D
@@ -437,7 +448,7 @@ probes:build()
 print(probes:kNearest({1, 2, 0}, 1)[1].name) -- hall
 ```
 
-### kdTree:sphere(value)
+### kdTree:sphereOf(value)
 
 Returns the `Sphere3D` stored for `value`, or `nil` when the value is not stored.
 
@@ -447,7 +458,7 @@ local spatial3d = require('haylen.spatial3d')
 local probes = spatial3d.newKdTree()
 local probe = {}
 probes:set(probe, {0, 2, 0}, 0.5)
-print(probes:sphere(probe).radius) -- 0.5
+print(probes:sphereOf(probe).radius) -- 0.5
 ```
 
 ### kdTree:build()
@@ -586,7 +597,7 @@ print(floor.vertexCount, floor.triangleCount, floor.bounds.min) -- 4 2 Vec3(0.0,
 | `A spatial hash needs a positive cell size.` | The cell size of `spatial3d.newHashGrid` is not positive and finite. |
 | `A spatial hash entry may cover at most 65536 cells, so the cell size should be closer to the size of the entries.` | A box of a `HashGrid3D` is far larger than its cells. |
 | `A spatial hash entry must lie within 1048575 cells of the origin.` | A box of a `HashGrid3D` lies too far away. |
-| `An octree needs a box with volume, room for an entry per node, a depth from 0 to 16 and a looseness from 0 to 4.` | The region or a setting of `spatial3d.newOctree` is out of range. |
+| `An octree needs a box with volume, room for an entry per node, a depth from 0 to 16 and a looseness from 0 to 4.` | The bounds or a setting of `spatial3d.newOctree` are out of range. |
 | `An AABB tree needs a finite margin of zero or more.` | The margin of `spatial3d.newAabbTree` is negative or not finite. |
 | `The BVH changed since its last build. Call "build", or "refit" when its entries only moved, before a query.` | A `Bvh` was queried after a change and before `bvh:build` or `bvh:refit`. |
 | `Entries came or went since the last build of the BVH, so it needs "build" instead of "refit".` | A `Bvh` gained or lost values since its last build. |
@@ -597,3 +608,4 @@ print(floor.vertexCount, floor.triangleCount, floor.bounds.min) -- 4 2 Vec3(0.0,
 | `Item <index> of the values of a batch is nil, but every item needs a value to store.` | The list of `structure:setAll` has a hole. |
 | `Grid cells need a positive and finite size.` | The cell size of `spatial3d.traverseGrid` is not positive and finite. |
 | `A grid traversal lists at most 65536 cells.` | The segment of `spatial3d.traverseGrid` crosses too many cells. |
+| `Unknown option "<key>".` | An options table has a key that it does not take. |

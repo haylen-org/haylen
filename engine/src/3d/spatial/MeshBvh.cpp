@@ -7,8 +7,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/spatial/EntryBounds.hpp"
 #include "haylen/math/Geometry3D.hpp"
+#include "haylen/spatial/SpatialHelper.hpp"
 
 namespace haylen::spatial3d {
 
@@ -128,8 +128,8 @@ bool MeshBvh::intersects(const math::Ray3D& ray) const {
 }
 
 std::optional<MeshBvh::ClosestPoint> MeshBvh::closestPoint(math::Vec3 point, float maxDistance) const {
-    EntryBounds::requirePoint(point);
-    EntryBounds::requireRadius(maxDistance);
+    spatial::SpatialHelper::requirePoint(point);
+    spatial::SpatialHelper::requireRadius(maxDistance);
     std::optional<ClosestPoint> closest;
     const auto beyond = [&](float distance) { return distance > maxDistance || (closest && distance > closest->distance); };
     // clang-format off
@@ -149,7 +149,7 @@ std::optional<MeshBvh::ClosestPoint> MeshBvh::closestPoint(math::Vec3 point, flo
 }
 
 void MeshBvh::queryBox(const math::Box3D& area, std::vector<std::uint32_t>& triangles) const {
-    EntryBounds::requireValid(area);
+    Geometry::requireValid(area);
     triangles.clear();
     const auto reaches = [&area](const math::Box3D& box) { return box.intersects(area); };
     // clang-format off
@@ -165,9 +165,9 @@ void MeshBvh::queryBox(const math::Box3D& area, std::vector<std::uint32_t>& tria
 }
 
 void MeshBvh::querySphere(const math::Sphere3D& sphere, std::vector<std::uint32_t>& triangles) const {
-    EntryBounds::requireSphere(sphere);
+    Geometry::requireBall(sphere);
     triangles.clear();
-    const auto reaches = [&sphere](const math::Box3D& box) { return EntryBounds::touches(box, sphere); };
+    const auto reaches = [&sphere](const math::Box3D& box) { return spatial::SpatialHelper::touches(box, sphere); };
     // clang-format off
     tree.visit(reaches, [&](std::uint32_t first, std::uint32_t count) {
         for (std::uint32_t position = first; position < first + count; ++position) {

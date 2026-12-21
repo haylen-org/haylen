@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/3d/spatial/KdTree.hpp"
+#include "haylen/3d/spatial/KdTree3D.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -46,14 +46,14 @@ class KdTree3DTest : public ::testing::Test {
 
     Ids ids;
     std::vector<math::Sphere3D> spheres;
-    KdTree tree;
+    KdTree3D tree;
 };
 
 TEST_F(KdTree3DTest, AnswersEveryQueryLikeASearchThroughEverySphere) {
     math::Random random(42);
     Ids found;
-    std::vector<RayHit> hits;
-    std::vector<Neighbor> neighbors;
+    std::vector<SpatialRayHit3D> hits;
+    std::vector<spatial::Neighbor> neighbors;
     for (int round = 0; round < 80; ++round) {
         const math::Vec3 center{random.range(-40.0F, 40.0F), random.range(-40.0F, 40.0F), random.range(-40.0F, 40.0F)};
         const math::Box3D area = math::Box3D::fromCenter(center, {random.range(0.0F, 20.0F), random.range(0.0F, 20.0F), random.range(0.0F, 20.0F)});
@@ -81,11 +81,11 @@ TEST_F(KdTree3DTest, AnswersEveryQueryLikeASearchThroughEverySphere) {
         std::ranges::sort(distances);
         ASSERT_EQ(hits.size(), distances.size()) << round;
         for (std::size_t index = 0; index < hits.size(); ++index) {
-            EXPECT_EQ(hits[index].distance, distances[index]) << round;
+            EXPECT_EQ(hits[index].hit.distance, distances[index]) << round;
         }
 
         tree.nearest(center, 4, std::numeric_limits<float>::infinity(), neighbors);
-        std::vector<Neighbor> expected;
+        std::vector<spatial::Neighbor> expected;
         for (std::size_t index = 0; index < ids.size(); ++index) {
             expected.push_back({.id = ids[index], .distance = std::max(0.0F, math::Vec3::distance(center, spheres[index].center) - spheres[index].radius)});
         }
@@ -121,7 +121,7 @@ TEST_F(KdTree3DTest, NeedsABuildAfterEveryChange) {
 
 TEST_F(KdTree3DTest, RepeatsQueriesWithoutAllocating) {
     Ids found;
-    std::vector<Neighbor> neighbors;
+    std::vector<spatial::Neighbor> neighbors;
     tree.querySphere({{}, 20.0F}, found);
     tree.nearest({3.0F, 1.0F, 2.0F}, 8, std::numeric_limits<float>::infinity(), neighbors);
     const test::AllocationTracker tracker;

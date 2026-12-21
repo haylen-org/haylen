@@ -188,7 +188,7 @@ std::optional<math::Vec2> NavMesh::getClosestPoint(math::Vec2 point) {
 }
 
 void NavMesh::gatherWalls(math::Vec2 point, float distance) {
-    triangleIndex.queryCircle(point, distance, candidates);
+    triangleIndex.queryCircle({point, distance}, candidates);
     nearWalls.clear();
     for (const std::uint64_t candidate : candidates) {
         const Triangle& triangle = triangles[static_cast<std::size_t>(candidate)];

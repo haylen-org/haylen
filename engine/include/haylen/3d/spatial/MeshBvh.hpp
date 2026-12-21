@@ -12,6 +12,7 @@
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Triangle3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/spatial/Space.hpp"
 
 namespace haylen::spatial3d {
 
@@ -80,6 +81,8 @@ class MeshBvh final {
     void querySphere(const math::Sphere3D& sphere, std::vector<std::uint32_t>& triangles) const;
 
   private:
+    using Geometry = spatial::Space<math::Box3D>;
+
     [[nodiscard]] math::Vec3 getVertex(std::uint32_t vertex) const noexcept {
         const std::size_t base = static_cast<std::size_t>(vertex) * 3;
         return {positions[base], positions[base + 1], positions[base + 2]};

@@ -6,14 +6,14 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/spatial/EntryBounds.hpp"
+#include "haylen/spatial/SpatialHelper.hpp"
 
 namespace haylen::spatial3d {
 
 const Octree::Settings Octree::kDefaultSettings{};
 
 Octree::Octree(const math::Box3D& region, const Settings& value) : settings(value) {
-    EntryBounds::requireValid(region);
+    Geometry::requireValid(region);
     const math::Vec3 size = region.getSize();
     const bool solid = size.x > 0.0F && size.y > 0.0F && size.z > 0.0F && size.isFinite();
     if (!solid || value.maxEntries == 0 || value.maxDepth < 0 || value.maxDepth > kMaxDepth || !(value.looseness >= 0.0F && value.looseness <= kMaxLooseness)) {
@@ -206,7 +206,7 @@ void Octree::collapse(std::int32_t node) {
 }
 
 void Octree::set(std::uint64_t id, const math::Box3D& bounds) {
-    EntryBounds::requireValid(bounds);
+    Geometry::requireValid(bounds);
     const auto existing = entries.find(id);
     if (existing != entries.end()) {
         // An entry stays in its node while the reach of that node still holds it whole and no child takes it.
@@ -225,9 +225,9 @@ void Octree::set(std::uint64_t id, const math::Box3D& bounds) {
 }
 
 void Octree::setAll(std::span<const std::uint64_t> ids, std::span<const math::Box3D> bounds) {
-    EntryBounds::requireBatch(ids.size(), bounds.size());
+    spatial::SpatialHelper::requireBatch(ids.size(), bounds.size());
     for (const math::Box3D& box : bounds) {
-        EntryBounds::requireValid(box);
+        Geometry::requireValid(box);
     }
 
     for (std::size_t index = 0; index < ids.size(); ++index) {
@@ -289,7 +289,7 @@ template <typename Reaches, typename Accepts> void Octree::collect(std::int32_t 
 }
 
 void Octree::query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const {
-    EntryBounds::requireValid(area);
+    Geometry::requireValid(area);
     ids.clear();
     const auto overlaps = [&area](const math::Box3D& box) { return box.intersects(area); };
     collect(0, overlaps, overlaps, ids);
@@ -297,15 +297,15 @@ void Octree::query(const math::Box3D& area, std::vector<std::uint64_t>& ids) con
 }
 
 void Octree::querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const {
-    EntryBounds::requireSphere(sphere);
+    Geometry::requireBall(sphere);
     ids.clear();
-    const auto touches = [&sphere](const math::Box3D& box) { return EntryBounds::touches(box, sphere); };
+    const auto touches = [&sphere](const math::Box3D& box) { return spatial::SpatialHelper::touches(box, sphere); };
     collect(0, touches, touches, ids);
     std::ranges::sort(ids);
 }
 
 void Octree::queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const {
-    EntryBounds::requirePoint(point);
+    spatial::SpatialHelper::requirePoint(point);
     query({point, point}, ids);
 }
 
@@ -350,10 +350,10 @@ void Octree::queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint6
     std::ranges::sort(ids);
 }
 
-void Octree::collectCrossed(std::int32_t node, const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const {
+void Octree::collectCrossed(std::int32_t node, const math::Ray3D& ray, std::size_t limit, std::vector<SpatialRayHit3D>& hits) const {
     const Node& current = at(node);
     for (const Item& item : current.items) {
-        EntryBounds::addHit(hits, item.id, ray, item.bounds);
+        spatial::SpatialHelper::addHit<Geometry>(hits, item.id, ray, item.bounds);
     }
 
     if (current.firstChild < 0) {
@@ -369,31 +369,31 @@ void Octree::collectCrossed(std::int32_t node, const math::Ray3D& ray, std::size
             continue;
         }
 
-        if (const std::optional<float> entry = EntryBounds::enter(ray, content)) {
+        if (const std::optional<float> entry = spatial::SpatialHelper::enter<Geometry>(ray, content)) {
             children[crossed++] = {*entry, child};
         }
     }
 
     std::sort(children.begin(), children.begin() + static_cast<std::ptrdiff_t>(crossed));
     for (std::size_t index = 0; index < crossed; ++index) {
-        if (!EntryBounds::isSettled(hits, limit, children[index].first)) {
+        if (!spatial::SpatialHelper::isSettled(hits, limit, children[index].first)) {
             collectCrossed(children[index].second, ray, limit, hits);
         }
     }
 }
 
-void Octree::raycast(const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const {
+void Octree::raycast(const math::Ray3D& ray, std::size_t limit, std::vector<SpatialRayHit3D>& hits) const {
     hits.clear();
     collectCrossed(0, ray, limit, hits);
-    EntryBounds::finishHits(hits, limit);
+    spatial::SpatialHelper::finishHits(hits, limit);
 }
 
-void Octree::collectNearest(std::int32_t node, math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const {
+void Octree::collectNearest(std::int32_t node, math::Vec3 point, std::size_t count, float maxDistance, std::vector<spatial::Neighbor>& neighbors) const {
     const Node& current = at(node);
     for (const Item& item : current.items) {
-        const float distance = std::sqrt(EntryBounds::distanceSquared(item.bounds, point));
+        const float distance = std::sqrt(spatial::SpatialHelper::distanceSquared(item.bounds, point));
         if (distance <= maxDistance) {
-            EntryBounds::keepNearest(neighbors, {.id = item.id, .distance = distance}, count);
+            spatial::SpatialHelper::keepNearest(neighbors, {.id = item.id, .distance = distance}, count);
         }
     }
 
@@ -407,14 +407,14 @@ void Octree::collectNearest(std::int32_t node, math::Vec3 point, std::size_t cou
     for (std::int32_t child = current.firstChild; child < current.firstChild + kChildren; ++child) {
         const math::Box3D& content = at(child).content;
         if (!content.isEmpty()) {
-            children[held++] = {std::sqrt(EntryBounds::distanceSquared(content, point)), child};
+            children[held++] = {std::sqrt(spatial::SpatialHelper::distanceSquared(content, point)), child};
         }
     }
 
     const auto end = children.begin() + static_cast<std::ptrdiff_t>(held);
     std::sort(children.begin(), end);
     for (auto next = children.begin(); next != end; ++next) {
-        if (EntryBounds::isBeyond(neighbors, count, next->first, maxDistance)) {
+        if (spatial::SpatialHelper::isBeyond(neighbors, count, next->first, maxDistance)) {
             return;
         }
 
@@ -422,15 +422,15 @@ void Octree::collectNearest(std::int32_t node, math::Vec3 point, std::size_t cou
     }
 }
 
-void Octree::nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const {
-    EntryBounds::requirePoint(point);
-    EntryBounds::requireRadius(maxDistance);
+void Octree::nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<spatial::Neighbor>& neighbors) const {
+    spatial::SpatialHelper::requirePoint(point);
+    spatial::SpatialHelper::requireRadius(maxDistance);
     neighbors.clear();
     if (count > 0) {
         collectNearest(0, point, count, maxDistance, neighbors);
     }
 
-    EntryBounds::finishNearest(neighbors);
+    spatial::SpatialHelper::finishNearest(neighbors);
 }
 
 } // namespace haylen::spatial3d

@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "haylen/2d/spatial/HashGrid.hpp"
+#include "haylen/2d/spatial/HashGrid2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -109,7 +109,7 @@ class OverlapWorld final {
     std::vector<std::uint32_t> freeIds;
     std::vector<std::uint32_t> ranks;
     std::unordered_map<std::uint64_t, std::uint32_t> rests;
-    std::optional<HashGrid> grid;
+    std::optional<HashGrid2D> grid;
     mutable std::vector<std::uint64_t> candidates;
 };
 

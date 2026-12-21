@@ -17,7 +17,7 @@ local enemies = spatial2d.newHashGrid(64)
 local slime = {name = 'slime', health = 3}
 enemies:set(slime, {100, 100, 32, 32})
 
-for _, enemy in ipairs(enemies:queryCircle(110, 110, 40)) do
+for _, enemy in ipairs(enemies:queryCircle({center = {110, 110}, radius = 40})) do
     enemy.health = enemy.health - 1
 end
 print(slime.health) -- 2
@@ -58,7 +58,7 @@ scene.push({
     update = function(self, dt)
         for _, bullet in ipairs(bullets) do
             bullet.x = bullet.x + bullet.vx * dt
-            for _, enemy in ipairs(grid:queryPoint(bullet.x, bullet.y)) do
+            for _, enemy in ipairs(grid:queryPoint({bullet.x, bullet.y})) do
                 enemy.health = enemy.health - 1
                 if enemy.health <= 0 then
                     grid:remove(enemy)
@@ -71,7 +71,7 @@ scene.push({
 
 ### Quadtree
 
-A [quadtree](../lua-api/spatial2d.md#spatial2dnewquadtreearea-options) starts with one square, its area. When a square holds more than `maxEntries` entries, it splits into four smaller squares, down to `maxDepth` levels. Crowded places get small squares and empty places stay one big square, so it handles entries of very different sizes well. A large entry stays in a large square and a small one goes deep. It needs the area of the level ahead. Entries outside the area still work, but they all stay in the first square, which slows the queries that reach them.
+A [quadtree](../lua-api/spatial2d.md#spatial2dnewquadtreebounds-options) starts with one square, its bounds. When a square holds more than `maxEntries` entries, it splits into four smaller squares, down to `maxDepth` levels. Crowded places get small squares and empty places stay one big square, so it handles entries of very different sizes well. A large entry stays in a large square and a small one goes deep. It needs the area of the level ahead. Entries outside the area still work, but they all stay in the first square, which slows the queries that reach them.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -87,13 +87,14 @@ print(#level:query({100, 280, 50, 50})) -- 1
 An [AABB tree](../lua-api/spatial2d.md#spatial2dnewaabbtreemargin) keeps the entries in a balanced tree of boxes. AABB stands for axis-aligned bounding box, a rectangle that is not rotated. Each box of the tree holds two smaller boxes, and the leaves hold the entries. The tree keeps a box a little larger than each entry, by its `margin`, and moves the entry only when it leaves that box. So small moves cost nothing, and the world needs no limits. Ray casts walk down only the boxes that the ray crosses, which makes the tree good for many rays.
 
 ```lua
+local m = require('haylen.math')
 local spatial2d = require('haylen.spatial2d')
 
 local asteroids = spatial2d.newAabbTree(12)
 for index = 1, 300 do
     asteroids:set({id = index}, {index * 37 % 5000, index * 91 % 5000, 40, 40})
 end
-local hits = asteroids:raycast({0, 2500}, {5000, 2500}, 1)
+local hits = asteroids:raycast(m.ray2dBetween({0, 2500}, {5000, 2500}), {limit = 1})
 print(hits[1] and hits[1].value.id or 'The laser hits nothing.')
 ```
 
@@ -106,12 +107,12 @@ local spatial2d = require('haylen.spatial2d')
 
 local wells = spatial2d.newKdTree()
 for index = 1, 50 do
-    wells:set({id = index, water = 10}, index * 97 % 3000, index * 53 % 3000)
+    wells:set({id = index, water = 10}, {index * 97 % 3000, index * 53 % 3000})
 end
 wells:build()
 
 local worker = {x = 1500, y = 800}
-local well = wells:nearest(worker.x, worker.y, 1000)
+local well = wells:nearest({worker.x, worker.y}, {maxDistance = 1000})
 print(well and well.id)
 ```
 
@@ -154,13 +155,13 @@ Every structure answers the same questions:
 
 | Question | Method |
 | --- | --- |
-| What lies in this box, such as a selection box or the view of the camera? | [`structure:query`](../lua-api/spatial2d.md#structurequeryrect) |
-| What lies within this distance, such as the reach of an explosion? | [`structure:queryCircle`](../lua-api/spatial2d.md#structurequerycirclex-y-radius) |
-| What lies at this point, such as under a bullet? | [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointx-y) |
-| What does this ray cross, and in what order? | [`structure:raycast`](../lua-api/spatial2d.md#structureraycastfrom-to-limit) |
-| What is closest, or what is the closest one that fits? | [`structure:nearest`](../lua-api/spatial2d.md#structurenearestx-y-maxdistance-accept) |
-| What are the closest few? | [`structure:kNearest`](../lua-api/spatial2d.md#structureknearestx-y-count-maxdistance) |
-| What is under the cursor or the finger? | [`camera:screenToWorld`](../lua-api/graphics2d.md#camerascreentoworldx-y) and [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointx-y) |
+| What lies in this box, such as a selection box or the view of the camera? | [`structure:query`](../lua-api/spatial2d.md#structurequeryrect-results) |
+| What lies within this distance, such as the reach of an explosion? | [`structure:queryCircle`](../lua-api/spatial2d.md#structurequerycirclecircle-results) |
+| What lies at this point, such as under a bullet? | [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointpoint-results) |
+| What does this ray cross, and in what order? | [`structure:raycast`](../lua-api/spatial2d.md#structureraycastray-options) |
+| What is closest, or what is the closest one that fits? | [`structure:nearest`](../lua-api/spatial2d.md#structurenearestpoint-options) |
+| What are the closest few? | [`structure:kNearest`](../lua-api/spatial2d.md#structureknearestpoint-count-options-results) |
+| What is under the cursor or the finger? | [`camera:screenToWorld`](../lua-api/graphics2d.md#camerascreentoworldx-y) and [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointpoint-results) |
 
 The answers come in a fixed order. Area, circle and point queries list values in the order they were added, and ray and nearest queries list them by distance. So the same game state gives the same answer on every device and in every replay, which keeps lockstep multiplayer and replays in step.
 
@@ -174,13 +175,13 @@ targets:set({name = 'Bat', alive = false}, {10, 0, 16, 16})
 targets:set({name = 'Wolf', alive = true}, {80, 0, 32, 32})
 
 local tower = {x = 0, y = 0, range = 200}
-local target = targets:nearest(tower.x, tower.y, tower.range, function(enemy)
+local target = targets:nearest({tower.x, tower.y}, {maxDistance = tower.range, accept = function(enemy)
     if not enemy.alive then
         targets:remove(enemy)
         return false
     end
     return true
-end)
+end})
 print(target.name, targets.size) -- Wolf 1
 ```
 
@@ -222,7 +223,7 @@ scene.push({
             local dragEnd = m.vec2(camera:screenToWorld(input.mousePosition()))
             if self.dragStart:distance(dragEnd) < 4 then
                 -- A click without a drag selects what lies under the cursor.
-                selectOnly(units:queryPoint(dragEnd.x, dragEnd.y))
+                selectOnly(units:queryPoint(dragEnd))
             else
                 selectOnly(units:query(m.fromMinMax(self.dragStart:min(dragEnd), self.dragStart:max(dragEnd))))
             end
@@ -374,7 +375,7 @@ print(rooms:connected(1, 3), rooms:connected(1, 5), rooms.setCount) -- true fals
 
 The cursor lives on the screen, and the world lives behind a camera that moves, zooms and rotates. The camera bridges the two, and the structures then work in world coordinates alone:
 
-- The method [`camera:screenToWorld`](../lua-api/graphics2d.md#camerascreentoworldx-y) of `haylen.graphics2d` turns a screen point into a world point, which [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointx-y) takes to list the values under the cursor.
+- The method [`camera:screenToWorld`](../lua-api/graphics2d.md#camerascreentoworldx-y) of `haylen.graphics2d` turns a screen point into a world point, which [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointpoint-results) takes to list the values under the cursor.
 - The method [`camera:screenRay`](../lua-api/graphics2d.md#camerascreenrayx-y) returns the ray from the center of the view to the world point under the cursor. It is ready for any ray cast, such as the aim of a turret in the middle of the screen.
 
 Screen points are in design coordinates, like the positions that `input.mousePosition()` and the touches of [`haylen.input`](../lua-api/input.md) report, so the same code serves mouse and touch.
@@ -440,7 +441,7 @@ The structures work in C++, and a query costs one call across the Lua boundary h
 | `AabbTree2D` | Free inside the margin. Outside it, about the logarithm of the size. | About the logarithm of the size, plus the entries found. |
 | `KdTree2D` | A full rebuild with `kdTree:build`, about n log n. | About the logarithm of the size for nearest queries. |
 
-Every query returns a new Lua list, which allocates. A hot loop that runs many queries per frame, such as one per bullet, does best with point and circle queries that find few entries.
+A query takes a table as its last argument, fills it from position 1, clears what an earlier and longer answer left after the last value, and returns it, so a query that runs every frame with the same table allocates nothing. The method `structure:setAll` stores or moves every value of a list in one call, with the bounds that a float buffer holds in turn, four numbers for a rectangle and three for the circle of a k-d tree, so thousands of moving entities cross from Lua into C++ once.
 
 The grid algorithms cost what they touch:
 
@@ -456,4 +457,4 @@ The command `haylen engine bench --suite algorithms` times the AABB and k-d tree
 
 ## C++
 
-The C++ types live in `haylen/2d/spatial/` in the namespace `haylen::spatial2d`: `HashGrid`, `QuadTree`, `AabbTree`, `KdTree`, `CellGrid`, `UnionFind`, `OverlapWorld` and the algorithms `GridRay`, `Bresenham`, `FieldOfView`, `VisibilityPolygon`, `FloodFill` and `ConnectedComponents`.
+The C++ types live in `haylen/2d/spatial/` in the namespace `haylen::spatial2d`: `HashGrid2D`, `QuadTree`, `AabbTree2D`, `KdTree2D`, `CellGrid`, `UnionFind`, `OverlapWorld` and the algorithms `GridRay`, `Bresenham`, `FieldOfView`, `VisibilityPolygon`, `FloodFill` and `ConnectedComponents`. The structures of 2D and of 3D are one code: the class templates `spatial::HashGrid`, `spatial::AabbTree` and `spatial::KdTree` of `haylen/spatial/` take the bounds of a dimension, `Rect2D` or `Box3D`, and its hit, and `HashGrid2D`, `AabbTree2D` and `KdTree2D` are their classes of 2D with the queries by a circle. A ray hit of a structure is a `SpatialRayHit2D`, the id of the entry with the `math::RayHit2D` of the ray in `hit`, and a nearest query fills `spatial::Neighbor` values. Their queries fill vectors that the caller owns, so a query that repeats allocates nothing, and `setAll` stores a batch whose every entry it checks first.

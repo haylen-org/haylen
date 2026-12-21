@@ -20,18 +20,18 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
-#include "haylen/2d/spatial/AabbTree.hpp"
-#include "haylen/2d/spatial/KdTree.hpp"
-#include "haylen/2d/spatial/Neighbor.hpp"
-#include "haylen/2d/spatial/RayHit.hpp"
+#include "haylen/2d/spatial/AabbTree2D.hpp"
+#include "haylen/2d/spatial/KdTree2D.hpp"
+#include "haylen/spatial/Neighbor.hpp"
+#include "haylen/2d/spatial/SpatialRayHit2D.hpp"
 #include "haylen/3d/navigation/Crowd.hpp"
 #include "haylen/3d/navigation/NavMesh.hpp"
 #include "haylen/3d/navigation/NavVolume3D.hpp"
 #include "haylen/3d/navigation/VolumeSearch3D.hpp"
-#include "haylen/3d/spatial/AabbTree.hpp"
+#include "haylen/3d/spatial/AabbTree3D.hpp"
 #include "haylen/3d/spatial/Bvh.hpp"
-#include "haylen/3d/spatial/HashGrid.hpp"
-#include "haylen/3d/spatial/KdTree.hpp"
+#include "haylen/3d/spatial/HashGrid3D.hpp"
+#include "haylen/3d/spatial/KdTree3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/3d/spatial/Octree.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -302,8 +302,8 @@ class AlgorithmBenchmark final {
     }
 
     static void measureSpatial() {
-        spatial2d::AabbTree tree;
-        spatial2d::KdTree points;
+        spatial2d::AabbTree2D tree;
+        spatial2d::KdTree2D points;
         math::Random random(14);
         for (std::uint64_t id = 0; id < 100000; ++id) {
             const math::Vec2 position{random.range(0.0F, 10000.0F), random.range(0.0F, 10000.0F)};
@@ -313,8 +313,8 @@ class AlgorithmBenchmark final {
 
         points.build();
         std::vector<std::uint64_t> ids;
-        std::vector<spatial2d::Neighbor> neighbors;
-        std::vector<spatial2d::RayHit> hits;
+        std::vector<spatial::Neighbor> neighbors;
+        std::vector<spatial2d::SpatialRayHit2D> hits;
         // clang-format off
         BenchmarkTable::measure("AABB tree, 1000 area queries in 100000 entries", 10, [&] {
             for (int query = 0; query < 1000; ++query) {
@@ -362,8 +362,8 @@ class AlgorithmBenchmark final {
 
     template <typename Structure> static void measureStructure(const char* name, const Structure& structure, const SpatialQueries& queries) {
         std::vector<std::uint64_t> ids;
-        std::vector<spatial3d::RayHit> hits;
-        std::vector<spatial3d::Neighbor> neighbors;
+        std::vector<spatial3d::SpatialRayHit3D> hits;
+        std::vector<spatial::Neighbor> neighbors;
         const std::string prefix = name;
         // clang-format off
         BenchmarkTable::measure((prefix + ", 1000 box queries").c_str(), 5, [&] {
@@ -405,11 +405,11 @@ class AlgorithmBenchmark final {
         }
 
         const SpatialQueries queries = spatialQueries(random);
-        spatial3d::HashGrid grid(4.0F);
+        spatial3d::HashGrid3D grid(4.0F);
         spatial3d::Octree octree({{-512.0F, -64.0F, -512.0F}, {512.0F, 64.0F, 512.0F}}, {.maxEntries = 16, .maxDepth = 10});
-        spatial3d::AabbTree tree;
+        spatial3d::AabbTree3D tree;
         spatial3d::Bvh bvh;
-        spatial3d::KdTree points;
+        spatial3d::KdTree3D points;
         // clang-format off
         BenchmarkTable::measureCold("3D hash grid, set 100000 boxes", 1, [&] { grid.setAll(ids, boxes); });
         BenchmarkTable::measureCold("3D octree, set 100000 boxes", 1, [&] { octree.setAll(ids, boxes); });

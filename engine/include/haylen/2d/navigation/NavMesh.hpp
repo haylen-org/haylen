@@ -8,7 +8,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/2d/spatial/AabbTree.hpp"
+#include "haylen/2d/spatial/AabbTree2D.hpp"
 #include "haylen/math/Segment2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -133,7 +133,7 @@ class NavMesh final {
     std::vector<math::Vec2> vertices;
     std::vector<Triangle> triangles;
     std::vector<math::Segment2D> walls;
-    spatial2d::AabbTree triangleIndex;
+    spatial2d::AabbTree2D triangleIndex;
     std::vector<std::uint64_t> candidates;
     std::vector<math::Segment2D> nearWalls;
     std::vector<math::Segment2D> offsets;

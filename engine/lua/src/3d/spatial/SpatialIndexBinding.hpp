@@ -11,7 +11,6 @@
 
 #include "3d/spatial/ScriptedIndex3D.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
-#include "haylen/math/Ray3D.hpp"
 
 namespace haylen::lua::spatial3d {
 
@@ -25,6 +24,9 @@ class SpatialIndexBinding final {
 
   private:
     static constexpr std::array<std::string_view, 3> kOctreeFields{"maxEntries", "maxDepth", "looseness"};
+    static constexpr std::array<std::string_view, 1> kRaycastFields{"limit"};
+    static constexpr std::array<std::string_view, 2> kNearestFields{"maxDistance", "accept"};
+    static constexpr std::array<std::string_view, 1> kKNearestFields{"maxDistance"};
 
     // Each entry of a batch of boxes takes six numbers, its smallest corner and then its largest, and each entry of a batch of spheres four, its center and its radius.
     static constexpr std::size_t kBoxFloats = 6;
@@ -44,7 +46,7 @@ class SpatialIndexBinding final {
 
     // Pushes the values of the ids as a list, into the table at `results` when it is given, whose later items it clears, or into a new table.
     static void pushValues(lua_State* L, const std::vector<std::uint64_t>& ids, int results);
-    static void pushHits(lua_State* L, const haylen::math::Ray3D& ray, const std::vector<haylen::spatial3d::RayHit>& hits);
+    static void pushHits(lua_State* L, const std::vector<haylen::spatial3d::SpatialRayHit3D>& hits);
 
     // Reads the list of values at index 2 and the float buffer at index 3 into the ids and the bounds of the structure, `floats` numbers for each value, and stores them with `apply()`.
     template <typename Structure, typename Apply> static void storeBatch(lua_State* L, ScriptedIndex3D<Structure>& self, std::size_t floats, Apply&& apply);
@@ -61,8 +63,8 @@ class SpatialIndexBinding final {
     static int setAllPoints(lua_State* L);
     template <typename Structure> static int remove(lua_State* L);
     template <typename Structure> static int has(lua_State* L);
-    template <typename Structure> static int bounds(lua_State* L);
-    static int sphere(lua_State* L);
+    template <typename Structure> static int boundsOf(lua_State* L);
+    static int sphereOf(lua_State* L);
     template <typename Structure> static int build(lua_State* L);
     template <typename Structure> static int isBuilt(lua_State* L);
     static int refit(lua_State* L);
@@ -76,7 +78,7 @@ class SpatialIndexBinding final {
     template <typename Structure> static int clear(lua_State* L);
     template <typename Structure> static int size(lua_State* L);
     static int cellSize(lua_State* L);
-    static int region(lua_State* L);
+    static int octreeBounds(lua_State* L);
     static int octreeNodeCount(lua_State* L);
     static int height(lua_State* L);
     static int margin(lua_State* L);

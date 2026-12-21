@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace haylen::spatial2d {
+namespace haylen::spatial {
 
 // An entry of a spatial structure found near a point, with the distance from the point to its bounds, which is zero inside them.
 struct Neighbor {
@@ -14,4 +14,4 @@ struct Neighbor {
     }
 };
 
-} // namespace haylen::spatial2d
+} // namespace haylen::spatial

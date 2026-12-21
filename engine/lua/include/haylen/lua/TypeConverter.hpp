@@ -348,8 +348,9 @@ template <> struct Converter<haylen::math::Color> {
     static bool is(lua_State* L, int index);
 };
 
-// Circles accept a table with `center` and `radius` fields or the same two values in order.
+// Circles accept a table with `center` and `radius` fields or the same two values in order, and push as a table with the two fields.
 template <> struct Converter<haylen::math::Circle2D> {
+    static void push(lua_State* L, const haylen::math::Circle2D& value);
     static haylen::math::Circle2D read(lua_State* L, int index);
     // A table counts as a circle when it has a `radius` field or holds exactly two values in order.
     static bool is(lua_State* L, int index);

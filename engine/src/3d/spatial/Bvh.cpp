@@ -6,12 +6,12 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/spatial/EntryBounds.hpp"
+#include "haylen/spatial/SpatialHelper.hpp"
 
 namespace haylen::spatial3d {
 
 void Bvh::set(std::uint64_t id, const math::Box3D& bounds) {
-    EntryBounds::requireValid(bounds);
+    Geometry::requireValid(bounds);
     const auto existing = positions.find(id);
     if (existing != positions.end()) {
         entries[existing->second].bounds = bounds;
@@ -29,9 +29,9 @@ void Bvh::set(std::uint64_t id, const math::Box3D& bounds) {
 }
 
 void Bvh::setAll(std::span<const std::uint64_t> ids, std::span<const math::Box3D> bounds) {
-    EntryBounds::requireBatch(ids.size(), bounds.size());
+    spatial::SpatialHelper::requireBatch(ids.size(), bounds.size());
     for (const math::Box3D& box : bounds) {
-        EntryBounds::requireValid(box);
+        Geometry::requireValid(box);
     }
 
     for (std::size_t index = 0; index < ids.size(); ++index) {
@@ -136,7 +136,7 @@ template <typename Accepts> void Bvh::keep(std::uint32_t first, std::uint32_t co
 
 void Bvh::query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const {
     requireBuilt();
-    EntryBounds::requireValid(area);
+    Geometry::requireValid(area);
     ids.clear();
     const auto overlaps = [&area](const math::Box3D& box) { return box.intersects(area); };
     tree.visit(overlaps, [&](std::uint32_t first, std::uint32_t count) { keep(first, count, overlaps, ids); });
@@ -145,15 +145,15 @@ void Bvh::query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const 
 
 void Bvh::querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const {
     requireBuilt();
-    EntryBounds::requireSphere(sphere);
+    Geometry::requireBall(sphere);
     ids.clear();
-    const auto touches = [&sphere](const math::Box3D& box) { return EntryBounds::touches(box, sphere); };
+    const auto touches = [&sphere](const math::Box3D& box) { return spatial::SpatialHelper::touches(box, sphere); };
     tree.visit(touches, [&](std::uint32_t first, std::uint32_t count) { keep(first, count, touches, ids); });
     std::ranges::sort(ids);
 }
 
 void Bvh::queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const {
-    EntryBounds::requirePoint(point);
+    spatial::SpatialHelper::requirePoint(point);
     query({point, point}, ids);
 }
 
@@ -167,41 +167,41 @@ void Bvh::queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t
     std::ranges::sort(ids);
 }
 
-void Bvh::raycast(const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const {
+void Bvh::raycast(const math::Ray3D& ray, std::size_t limit, std::vector<SpatialRayHit3D>& hits) const {
     requireBuilt();
     hits.clear();
-    const auto settled = [&](float distance) { return EntryBounds::isSettled(hits, limit, distance); };
+    const auto settled = [&](float distance) { return spatial::SpatialHelper::isSettled(hits, limit, distance); };
     // clang-format off
     tree.visitRay(ray, settled, [&](std::uint32_t first, std::uint32_t count) {
         for (std::uint32_t entry = first; entry < first + count; ++entry) {
-            EntryBounds::addHit(hits, entries[entry].id, ray, entries[entry].bounds);
+            spatial::SpatialHelper::addHit<Geometry>(hits, entries[entry].id, ray, entries[entry].bounds);
         }
     });
     // clang-format on
-    EntryBounds::finishHits(hits, limit);
+    spatial::SpatialHelper::finishHits(hits, limit);
 }
 
-void Bvh::nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const {
+void Bvh::nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<spatial::Neighbor>& neighbors) const {
     requireBuilt();
-    EntryBounds::requirePoint(point);
-    EntryBounds::requireRadius(maxDistance);
+    spatial::SpatialHelper::requirePoint(point);
+    spatial::SpatialHelper::requireRadius(maxDistance);
     neighbors.clear();
     if (count == 0) {
         return;
     }
 
-    const auto beyond = [&](float distance) { return EntryBounds::isBeyond(neighbors, count, distance, maxDistance); };
+    const auto beyond = [&](float distance) { return spatial::SpatialHelper::isBeyond(neighbors, count, distance, maxDistance); };
     // clang-format off
     tree.visitNearest(point, beyond, [&](std::uint32_t first, std::uint32_t leafCount) {
         for (std::uint32_t entry = first; entry < first + leafCount; ++entry) {
-            const float distance = std::sqrt(EntryBounds::distanceSquared(entries[entry].bounds, point));
+            const float distance = std::sqrt(spatial::SpatialHelper::distanceSquared(entries[entry].bounds, point));
             if (distance <= maxDistance) {
-                EntryBounds::keepNearest(neighbors, {.id = entries[entry].id, .distance = distance}, count);
+                spatial::SpatialHelper::keepNearest(neighbors, {.id = entries[entry].id, .distance = distance}, count);
             }
         }
     });
     // clang-format on
-    EntryBounds::finishNearest(neighbors);
+    spatial::SpatialHelper::finishNearest(neighbors);
 }
 
 } // namespace haylen::spatial3d

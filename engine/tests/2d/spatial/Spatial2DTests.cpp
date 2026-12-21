@@ -3,14 +3,15 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <vector>
 
-#include "haylen/2d/spatial/AabbTree.hpp"
-#include "haylen/2d/spatial/HashGrid.hpp"
-#include "haylen/2d/spatial/KdTree.hpp"
+#include "haylen/2d/spatial/AabbTree2D.hpp"
+#include "haylen/2d/spatial/HashGrid2D.hpp"
+#include "haylen/2d/spatial/KdTree2D.hpp"
 #include "haylen/2d/spatial/QuadTree.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Raycast2D.hpp"
@@ -19,8 +20,8 @@ namespace haylen::spatial2d {
 
 using Ids = std::vector<std::uint64_t>;
 
-TEST(HashGridTest, SparseEntriesKeepQueriesProportionalToTheEntries) {
-    HashGrid hash(1.0F);
+TEST(HashGrid2DTest, SparseEntriesKeepQueriesProportionalToTheEntries) {
+    HashGrid2D hash(1.0F);
     hash.set(1, {0.0F, 0.0F, 1.0F, 1.0F});
     hash.set(2, {1e8F, 1e8F, 1.0F, 1.0F});
 
@@ -30,12 +31,12 @@ TEST(HashGridTest, SparseEntriesKeepQueriesProportionalToTheEntries) {
     EXPECT_EQ(ids, (Ids{1, 2}));
     hash.query({-3e38F, -3e38F, 3e38F, 3e38F}, ids);
     EXPECT_EQ(ids, (Ids{1}));
-    hash.queryCircle({5e7F, 5e7F}, 1e8F, ids);
+    hash.queryCircle({{5e7F, 5e7F}, 1e8F}, ids);
     EXPECT_EQ(ids, (Ids{1, 2}));
     hash.queryPoint({1e30F, 0.0F}, ids);
     EXPECT_TRUE(ids.empty());
 
-    std::vector<Neighbor> neighbors;
+    std::vector<spatial::Neighbor> neighbors;
     hash.nearest({5e8F, 5e8F}, 1, std::numeric_limits<float>::infinity(), neighbors);
     ASSERT_EQ(neighbors.size(), 1U);
     EXPECT_EQ(neighbors[0].id, 2U);
@@ -45,19 +46,19 @@ TEST(HashGridTest, SparseEntriesKeepQueriesProportionalToTheEntries) {
     EXPECT_EQ(neighbors.size(), 2U);
 
     // Rays across the empty cells between the entries test the entries instead of walking the cells.
-    std::vector<RayHit> hits;
+    std::vector<SpatialRayHit2D> hits;
     hash.raycast(haylen::math::Ray2D::between({-10.0F, 0.5F}, {2e8F, 0.5F}), 0, hits);
     ASSERT_EQ(hits.size(), 1U);
     EXPECT_EQ(hits[0].id, 1U);
-    EXPECT_FLOAT_EQ(hits[0].distance, 10.0F);
+    EXPECT_FLOAT_EQ(hits[0].hit.distance, 10.0F);
     hash.raycast(haylen::math::Ray2D{{-10.0F, -10.0F}, haylen::math::Vec2{1.0F, 1.0F}.getNormalized()}, 0, hits);
     ASSERT_EQ(hits.size(), 2U);
     EXPECT_EQ(hits[0].id, 1U);
     EXPECT_EQ(hits[1].id, 2U);
 }
 
-TEST(HashGridTest, RejectsEntriesTooLargeOrTooFarForTheCells) {
-    HashGrid hash(1.0F);
+TEST(HashGrid2DTest, RejectsEntriesTooLargeOrTooFarForTheCells) {
+    HashGrid2D hash(1.0F);
     EXPECT_THROW(hash.set(1, {0.0F, 0.0F, 1e6F, 1e6F}), std::invalid_argument);
     EXPECT_THROW(hash.set(1, {1e12F, 0.0F, 1.0F, 1.0F}), std::invalid_argument);
     EXPECT_THROW(hash.set(1, {3e38F, 0.0F, 3e38F, 1.0F}), std::invalid_argument);
@@ -67,17 +68,17 @@ TEST(HashGridTest, RejectsEntriesTooLargeOrTooFarForTheCells) {
     EXPECT_EQ(hash.size(), 1U);
 }
 
-TEST(HashGridTest, CastsEndlessRaysAndRejectsInvalidCellSizes) {
-    EXPECT_THROW(HashGrid(0.0F), std::invalid_argument);
-    EXPECT_THROW(HashGrid{std::numeric_limits<float>::infinity()}, std::invalid_argument);
+TEST(HashGrid2DTest, CastsEndlessRaysAndRejectsInvalidCellSizes) {
+    EXPECT_THROW(HashGrid2D(0.0F), std::invalid_argument);
+    EXPECT_THROW(HashGrid2D{std::numeric_limits<float>::infinity()}, std::invalid_argument);
 
     // Rays only travel across the cells that ever held entries, so a ray without an end still stops.
-    HashGrid hash(4.0F);
+    HashGrid2D hash(4.0F);
     hash.set(1, {0.0F, 0.0F, 2.0F, 2.0F});
-    std::vector<RayHit> hits;
+    std::vector<SpatialRayHit2D> hits;
     hash.raycast(haylen::math::Ray2D{{-10.0F, 1.0F}, {1.0F, 0.0F}}, 0, hits);
     ASSERT_EQ(hits.size(), 1U);
-    EXPECT_FLOAT_EQ(hits[0].distance, 10.0F);
+    EXPECT_FLOAT_EQ(hits[0].hit.distance, 10.0F);
     hash.raycast(haylen::math::Ray2D{{-10.0F, 100.0F}, {1.0F, 0.0F}}, 0, hits);
     EXPECT_TRUE(hits.empty());
     EXPECT_EQ(hash.getCellSize(), 4.0F);
@@ -85,7 +86,7 @@ TEST(HashGridTest, CastsEndlessRaysAndRejectsInvalidCellSizes) {
 
 TEST(QuadTreeTest, SplitsFullQuadrantsAndMergesEmptyOnes) {
     QuadTree tree({0.0F, 0.0F, 100.0F, 100.0F}, {.maxEntries = 2, .maxDepth = 3});
-    EXPECT_EQ(tree.getArea(), (haylen::math::Rect2D{0.0F, 0.0F, 100.0F, 100.0F}));
+    EXPECT_EQ(tree.getBounds(), (haylen::math::Rect2D{0.0F, 0.0F, 100.0F, 100.0F}));
     EXPECT_EQ(tree.getNodeCount(), 1U);
     tree.set(1, {10.0F, 10.0F, 1.0F, 1.0F});
     tree.set(2, {12.0F, 12.0F, 1.0F, 1.0F});
@@ -126,8 +127,8 @@ TEST(QuadTreeTest, StopsSplittingCoincidentEntriesAtTheDepthLimit) {
     EXPECT_THROW(QuadTree({0.0F, 0.0F, 10.0F, 10.0F}, {.maxDepth = 1000000}), std::invalid_argument);
 }
 
-TEST(AabbTreeTest, StaysBalancedAndSkipsSmallMoves) {
-    AabbTree tree(5.0F);
+TEST(AabbTree2DTest, StaysBalancedAndSkipsSmallMoves) {
+    AabbTree2D tree(5.0F);
     EXPECT_EQ(tree.getMargin(), 5.0F);
     EXPECT_EQ(tree.getHeight(), 0);
 
@@ -149,11 +150,11 @@ TEST(AabbTreeTest, StaysBalancedAndSkipsSmallMoves) {
     }
 
     EXPECT_LE(tree.getHeight(), 20);
-    EXPECT_THROW(AabbTree(-1.0F), std::invalid_argument);
+    EXPECT_THROW(AabbTree2D(-1.0F), std::invalid_argument);
 }
 
-TEST(KdTreeTest, FindsNearestPointsLikeTestingEveryEntry) {
-    KdTree tree;
+TEST(KdTree2DTest, FindsNearestPointsLikeTestingEveryEntry) {
+    KdTree2D tree;
     haylen::math::Random random(7);
     std::vector<std::pair<std::uint64_t, haylen::math::Vec2>> points;
     for (std::uint64_t id = 1; id <= 500; ++id) {
@@ -161,7 +162,7 @@ TEST(KdTreeTest, FindsNearestPointsLikeTestingEveryEntry) {
         tree.set(id, points.back().second);
     }
 
-    std::vector<Neighbor> neighbors;
+    std::vector<spatial::Neighbor> neighbors;
     EXPECT_FALSE(tree.isBuilt());
     EXPECT_THROW(tree.nearest({0.0F, 0.0F}, 1, 10.0F, neighbors), std::logic_error);
     tree.build();
@@ -170,7 +171,7 @@ TEST(KdTreeTest, FindsNearestPointsLikeTestingEveryEntry) {
     for (int probe = 0; probe < 50; ++probe) {
         const haylen::math::Vec2 point{random.range(-120.0F, 120.0F), random.range(-120.0F, 120.0F)};
         tree.nearest(point, 5, std::numeric_limits<float>::infinity(), neighbors);
-        std::vector<Neighbor> expected;
+        std::vector<spatial::Neighbor> expected;
         for (const auto& [id, position] : points) {
             expected.push_back({.id = id, .distance = haylen::math::Vec2::distance(point, position)});
         }
@@ -184,7 +185,7 @@ TEST(KdTreeTest, FindsNearestPointsLikeTestingEveryEntry) {
         }
 
         Ids ids;
-        tree.queryCircle(point, 20.0F, ids);
+        tree.queryCircle({point, 20.0F}, ids);
         Ids inside;
         for (const auto& [id, position] : points) {
             if (haylen::math::Vec2::distance(point, position) <= 20.0F) {
@@ -197,21 +198,24 @@ TEST(KdTreeTest, FindsNearestPointsLikeTestingEveryEntry) {
     }
 }
 
-TEST(KdTreeTest, TreatsEntriesWithRadiusAsCircles) {
-    KdTree tree;
+TEST(KdTree2DTest, TreatsEntriesWithRadiusAsCircles) {
+    KdTree2D tree;
     tree.set(1, {50.0F, 0.0F}, 10.0F);
     tree.set(2, {100.0F, 0.0F}, 5.0F);
     tree.set(3, {0.0F, 80.0F});
     tree.build();
-    EXPECT_EQ(tree.getPoint(1), (haylen::math::Vec2{50.0F, 0.0F}));
+    const std::optional<haylen::math::Circle2D> circle = tree.getCircle(1);
+    ASSERT_TRUE(circle.has_value());
+    EXPECT_EQ(circle->center, (haylen::math::Vec2{50.0F, 0.0F}));
+    EXPECT_EQ(circle->radius, 10.0F);
     EXPECT_EQ(tree.size(), 3U);
 
-    std::vector<RayHit> hits;
+    std::vector<SpatialRayHit2D> hits;
     tree.raycast(haylen::math::Ray2D::between({0.0F, 0.0F}, {200.0F, 0.0F}), 0, hits);
     ASSERT_EQ(hits.size(), 2U);
     EXPECT_EQ(hits[0].id, 1U);
-    EXPECT_FLOAT_EQ(hits[0].distance, 40.0F);
-    EXPECT_FLOAT_EQ(hits[1].distance, 95.0F);
+    EXPECT_FLOAT_EQ(hits[0].hit.distance, 40.0F);
+    EXPECT_FLOAT_EQ(hits[1].hit.distance, 95.0F);
     tree.raycast(haylen::math::Ray2D{{0.0F, 0.0F}, {1.0F, 0.0F}}, 1, hits);
     EXPECT_EQ(hits.size(), 1U);
 
@@ -221,7 +225,7 @@ TEST(KdTreeTest, TreatsEntriesWithRadiusAsCircles) {
     tree.query({0.0F, 75.0F, 5.0F, 10.0F}, ids);
     EXPECT_EQ(ids, (Ids{3}));
 
-    std::vector<Neighbor> neighbors;
+    std::vector<spatial::Neighbor> neighbors;
     tree.nearest({70.0F, 0.0F}, 1, 100.0F, neighbors);
     EXPECT_EQ(neighbors.front().id, 1U);
     EXPECT_FLOAT_EQ(neighbors.front().distance, 10.0F);
@@ -242,13 +246,13 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
     // GoogleTest names each run of the suite after its structure through the static function "GetName" of this generator.
     struct Names {
         template <typename Type> static std::string GetName(int) {
-            if constexpr (std::is_same_v<Type, HashGrid>) {
-                return "HashGrid";
+            if constexpr (std::is_same_v<Type, HashGrid2D>) {
+                return "HashGrid2D";
             } else if constexpr (std::is_same_v<Type, QuadTree>) {
                 return "QuadTree";
             } else {
-                static_assert(std::is_same_v<Type, AabbTree>);
-                return "AabbTree";
+                static_assert(std::is_same_v<Type, AabbTree2D>);
+                return "AabbTree2D";
             }
         }
     };
@@ -287,15 +291,15 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
             return ids;
         }
 
-        [[nodiscard]] std::vector<RayHit> raycast(const haylen::math::Ray2D& ray, std::size_t limit) const {
-            std::vector<RayHit> hits;
+        [[nodiscard]] std::vector<SpatialRayHit2D> raycast(const haylen::math::Ray2D& ray, std::size_t limit) const {
+            std::vector<SpatialRayHit2D> hits;
             for (const auto& [id, bounds] : entries) {
                 if (const std::optional<haylen::math::RayHit2D> hit = haylen::math::Raycast2D::rect(ray, bounds)) {
-                    hits.push_back({.id = id, .point = hit->point, .normal = hit->normal, .distance = hit->distance});
+                    hits.push_back({.id = id, .hit = *hit});
                 }
             }
 
-            std::ranges::sort(hits, [](const auto& lhs, const auto& rhs) { return lhs.distance != rhs.distance ? lhs.distance < rhs.distance : lhs.id < rhs.id; });
+            std::ranges::sort(hits, [](const auto& lhs, const auto& rhs) { return lhs.hit.distance != rhs.hit.distance ? lhs.hit.distance < rhs.hit.distance : lhs.id < rhs.id; });
 
             if (limit > 0 && hits.size() > limit) {
                 hits.resize(limit);
@@ -304,8 +308,8 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
             return hits;
         }
 
-        [[nodiscard]] std::vector<Neighbor> nearest(haylen::math::Vec2 point, std::size_t count, float maxDistance) const {
-            std::vector<Neighbor> neighbors;
+        [[nodiscard]] std::vector<spatial::Neighbor> nearest(haylen::math::Vec2 point, std::size_t count, float maxDistance) const {
+            std::vector<spatial::Neighbor> neighbors;
             for (const auto& [id, bounds] : entries) {
                 const float distance = std::sqrt(haylen::math::Vec2::distanceSquared(bounds.clamp(point), point));
                 if (distance <= maxDistance) {
@@ -332,8 +336,8 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
 
     static void expectSameAnswers(const Structure& structure, const Reference& reference, haylen::math::Random& random) {
         Ids ids;
-        std::vector<RayHit> hits;
-        std::vector<Neighbor> neighbors;
+        std::vector<SpatialRayHit2D> hits;
+        std::vector<spatial::Neighbor> neighbors;
         for (int probe = 0; probe < 40; ++probe) {
             const haylen::math::Rect2D area = randomBounds(random).expanded(random.range(0.0F, 60.0F));
             structure.query(area, ids);
@@ -341,7 +345,7 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
 
             const haylen::math::Vec2 point{random.range(-550.0F, 550.0F), random.range(-550.0F, 550.0F)};
             const float radius = random.range(0.0F, 120.0F);
-            structure.queryCircle(point, radius, ids);
+            structure.queryCircle({point, radius}, ids);
             EXPECT_EQ(ids, reference.queryCircle(point, radius));
             structure.queryPoint(point, ids);
             EXPECT_EQ(ids, reference.query({point.x, point.y, 0.0F, 0.0F}));
@@ -349,20 +353,20 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
             const haylen::math::Ray2D ray = haylen::math::Ray2D::between(point, {random.range(-550.0F, 550.0F), random.range(-550.0F, 550.0F)});
             const std::size_t limit = static_cast<std::size_t>(random.range(0, 3));
             structure.raycast(ray, limit, hits);
-            const std::vector<RayHit> expectedHits = reference.raycast(ray, limit);
+            const std::vector<SpatialRayHit2D> expectedHits = reference.raycast(ray, limit);
             ASSERT_EQ(hits.size(), expectedHits.size());
 
             for (std::size_t index = 0; index < hits.size(); ++index) {
                 EXPECT_EQ(hits[index].id, expectedHits[index].id);
-                EXPECT_EQ(hits[index].distance, expectedHits[index].distance);
-                EXPECT_EQ(hits[index].normal, expectedHits[index].normal);
+                EXPECT_EQ(hits[index].hit.distance, expectedHits[index].hit.distance);
+                EXPECT_EQ(hits[index].hit.normal, expectedHits[index].hit.normal);
             }
 
             // Small counts stop early, and a count of every entry ranks the whole structure.
             const std::size_t count = probe % 10 == 0 ? reference.entries.size() : static_cast<std::size_t>(random.range(1, 6));
             const float maxDistance = random.chance(0.5F) ? std::numeric_limits<float>::infinity() : random.range(0.0F, 200.0F);
             structure.nearest(point, count, maxDistance, neighbors);
-            const std::vector<Neighbor> expectedNeighbors = reference.nearest(point, count, maxDistance);
+            const std::vector<spatial::Neighbor> expectedNeighbors = reference.nearest(point, count, maxDistance);
             ASSERT_EQ(neighbors.size(), expectedNeighbors.size());
 
             for (std::size_t index = 0; index < neighbors.size(); ++index) {
@@ -377,21 +381,21 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
     }
 };
 
-template <> HashGrid SpatialStructureTest<HashGrid>::makeStructure() {
-    return HashGrid(24.0F);
+template <> HashGrid2D SpatialStructureTest<HashGrid2D>::makeStructure() {
+    return HashGrid2D(24.0F);
 }
 
 template <> QuadTree SpatialStructureTest<QuadTree>::makeStructure() {
     return QuadTree({-400.0F, -400.0F, 800.0F, 800.0F}, {.maxEntries = 4, .maxDepth = 6});
 }
 
-template <> AabbTree SpatialStructureTest<AabbTree>::makeStructure() {
-    return AabbTree(3.0F);
+template <> AabbTree2D SpatialStructureTest<AabbTree2D>::makeStructure() {
+    return AabbTree2D(3.0F);
 }
 
-using SpatialStructures = ::testing::Types<HashGrid, QuadTree, AabbTree>;
+using SpatialStructures = ::testing::Types<HashGrid2D, QuadTree, AabbTree2D>;
 
-TYPED_TEST_SUITE(SpatialStructureTest, SpatialStructures, SpatialStructureTest<HashGrid>::Names);
+TYPED_TEST_SUITE(SpatialStructureTest, SpatialStructures, SpatialStructureTest<HashGrid2D>::Names);
 
 TYPED_TEST(SpatialStructureTest, AnswersLikeTestingEveryEntry) {
     TypeParam structure = TestFixture::makeStructure();
@@ -443,22 +447,22 @@ TYPED_TEST(SpatialStructureTest, CountsTouchingBoundsAndRejectsInvalidInput) {
     EXPECT_EQ(ids, (Ids{7}));
     structure.query({0.0F, 0.0F, 10.0F, 10.0F}, ids);
     EXPECT_EQ(ids, (Ids{7}));
-    structure.queryCircle({25.0F, 5.0F}, 5.0F, ids);
+    structure.queryCircle({{25.0F, 5.0F}, 5.0F}, ids);
     EXPECT_EQ(ids, (Ids{8}));
-    structure.queryCircle({25.0F, 5.0F}, 4.9F, ids);
+    structure.queryCircle({{25.0F, 5.0F}, 4.9F}, ids);
     EXPECT_TRUE(ids.empty());
 
-    std::vector<RayHit> hits;
+    std::vector<SpatialRayHit2D> hits;
     structure.raycast(haylen::math::Ray2D::between({0.0F, 5.0F}, {100.0F, 5.0F}), 0, hits);
     ASSERT_EQ(hits.size(), 1U);
     EXPECT_EQ(hits[0].id, 8U);
-    EXPECT_EQ(hits[0].normal, (haylen::math::Vec2{-1.0F, 0.0F}));
-    EXPECT_FLOAT_EQ(hits[0].distance, 30.0F);
+    EXPECT_EQ(hits[0].hit.normal, (haylen::math::Vec2{-1.0F, 0.0F}));
+    EXPECT_FLOAT_EQ(hits[0].hit.distance, 30.0F);
 
     EXPECT_THROW(structure.set(1, {0.0F, 0.0F, -1.0F, 1.0F}), std::invalid_argument);
     EXPECT_THROW(structure.set(1, {std::nanf(""), 0.0F, 1.0F, 1.0F}), std::invalid_argument);
-    EXPECT_THROW(structure.queryCircle({0.0F, 0.0F}, -1.0F, ids), std::invalid_argument);
-    std::vector<Neighbor> neighbors;
+    EXPECT_THROW(structure.queryCircle({{0.0F, 0.0F}, -1.0F}, ids), std::invalid_argument);
+    std::vector<spatial::Neighbor> neighbors;
     EXPECT_THROW(structure.nearest({0.0F, 0.0F}, 1, -1.0F, neighbors), std::invalid_argument);
     EXPECT_THROW(structure.nearest({std::nanf(""), 0.0F}, 1, 10.0F, neighbors), std::invalid_argument);
     EXPECT_THROW(structure.nearest({0.0F, std::numeric_limits<float>::infinity()}, 1, 10.0F, neighbors), std::invalid_argument);
