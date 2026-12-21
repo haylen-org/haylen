@@ -72,6 +72,7 @@ class TypeDescriptor final {
             Variant::Kind kind = Variant::Kind::Null;
             bool nullable = false;
             const std::type_info* objectType = nullptr;
+            std::optional<Variant::Kind> itemKind{};
             Reader reader = nullptr;
             Writer writer = nullptr;
             EnumName enumName = nullptr;
@@ -91,6 +92,10 @@ class TypeDescriptor final {
         // Returns the C++ type of the objects that an object property refers to, or null for a property of another kind.
         [[nodiscard]] const std::type_info* getObjectType() const noexcept {
             return access.objectType;
+        }
+        // Returns the kind of every item of a list property that a `std::vector` holds, or nothing for a property of another kind.
+        [[nodiscard]] std::optional<Variant::Kind> getItemKind() const noexcept {
+            return access.itemKind;
         }
         [[nodiscard]] const Flags& getFlags() const noexcept {
             return options.flags;

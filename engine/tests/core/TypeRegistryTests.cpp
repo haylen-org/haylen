@@ -195,6 +195,8 @@ TEST_F(TypeRegistryTest, DescribesFieldsPropertiesAndMethods) {
     EXPECT_EQ(property("limit").getKind(), Variant::Kind::Number);
     EXPECT_TRUE(property("limit").isNullable());
     EXPECT_EQ(property("curve").getKind(), Variant::Kind::List);
+    EXPECT_EQ(property("curve").getItemKind(), Variant::Kind::Vec2);
+    EXPECT_FALSE(property("position").getItemKind().has_value());
     EXPECT_FALSE(property("zoom").isNullable());
     EXPECT_EQ(property("zoom").getRange(), (TypeDescriptor::Range{.min = 0.5, .max = 4.0, .step = 0.5}));
     EXPECT_TRUE(property("mode").isEnum());
