@@ -204,6 +204,20 @@ TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput
     EXPECT_EQ(written, measured.at("bytes").get<std::uint64_t>());
 }
 
+// An app without the features of 3D in its `haylen.json` keeps every variant, so it carries each package of the SDK as the SDK keeps it, byte for byte.
+TEST_F(ContentToolTest, CarriesThePackagesThatAnAppKeepsWholeAsTheSdkKeepsThem) {
+    ASSERT_EQ(run({"shaders", "--app", app.getPath().generic_string(), "--sdk", test::TestPaths::getShaders().generic_string(), "--output", getPath("product"), "--json"}), 0) << errors.str();
+
+    int compared = 0;
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(test::TestPaths::getShaders() / "haylen-shaders")) {
+        const std::filesystem::path carried = work.getPath() / "product" / "haylen-shaders" / entry.path().filename();
+        EXPECT_TRUE(test::TestFiles::read(carried) == test::TestFiles::read(entry.path())) << entry.path().filename().string();
+        ++compared;
+    }
+
+    EXPECT_GT(compared, 0);
+}
+
 // The features of the shaders of 3D that an app leaves out are those that no feature of its `haylen.json` keeps, none for an app without the key, and an app with an empty list draws nothing in 3D.
 TEST_F(ContentToolTest, TellsTheFeaturesOfTheShadersOf3DThatAnAppLeavesOut) {
     // clang-format off
