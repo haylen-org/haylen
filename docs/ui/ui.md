@@ -787,7 +787,7 @@ The switch of the settings screen shows how the surfaces work together. Off, it 
 
 ### The fantasy theme of the test project
 
-The folder `samples/tests/content/interface/themes/fantasy/` holds an image theme in the casual fantasy look of Haylen Island, made for any app to take. It has `theme.json`, the atlas `atlas.png` with every piece of the theme, and eight icons of 128 pixels in `icons/`. Copy the folder into the `content/` folder of your app under the same path, with the font `fonts/lilita-one-regular.ttf` and its license, and load it on top of `dark`. The test `GUI-033` of the test project shows every component in it next to the default theme, at several UI scales.
+The folder `samples/tests/content/interface/themes/fantasy/` holds an image theme in the casual fantasy look of Haylen Island, made for any app to take. It has `theme.json`, the atlas `atlas.png` with every piece of the theme, and eight icons of 128 pixels in `icons/`. Copy the folder into the `content/` folder of your app under the same path, with the font `fonts/lilita-one-regular.ttf` and its license, and load it on top of `dark`. The test `GUI-015` of the test project shows it next to the dark and light themes.
 
 ```lua
 local ui = require('haylen.ui')

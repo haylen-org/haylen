@@ -10,7 +10,6 @@ return {
         {code = 'NET-004', dimension = '2d', title = 'WebSocket echo', description = 'Text and binary messages, a round-trip ping and closing over a secure WebSocket.', module = 'websocket'},
         {code = 'NET-005', dimension = '2d', title = 'Reconnection', description = 'Automatic reconnection with a growing wait between attempts.', module = 'reconnect'},
         {code = 'NET-006', dimension = '2d', title = 'Connection events', description = 'The events of a socket and the connection and network events of the event bus.', module = 'events'},
-        {code = 'NET-007', dimension = '2d', title = 'Chat', description = 'A small chat over the echo socket that queues messages while it reconnects.', module = 'chat'},
         {code = 'NET-008', dimension = '2d', title = 'Local WebSocket', description = 'Large messages, dropped connections, timeouts, refused ports and owners, against a WebSocket server inside the app.', module = 'local-websocket',
             platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'headless'},
             unsupported = {web = 'A browser page cannot accept connections, so the browser build of Varn has no WebSocket server, and this test never reaches the internet.'}},

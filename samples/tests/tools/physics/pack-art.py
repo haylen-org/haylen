@@ -17,10 +17,10 @@ class PhysicsArt:
     MARGIN = 4
     # The alpha above which a pixel of a sheet shows.
     SHOWN = 8
-    # Each sheet with its grid of columns and rows and its objects in reading order, with the longer side each one is scaled to.
+    # Each sheet with its grid of columns and rows and its objects in reading order, with the longer side each one is scaled to, where no test uses the object of a cell that has no name.
     SHEETS = (
         ("vehicles.png", 3, 2, (("car", 384), ("wheel", 160), ("race-car", 256), ("lander", 256), ("ship", 192), ("cannon", 320))),
-        ("props.png", 4, 2, (("crate", 160), ("steel-crate", 160), ("barrel", 192), ("candy", 192), ("bear", 192), ("bunny", 192), ("flag", 192), ("coin", 96))),
+        ("props.png", 4, 2, (("crate", 160), ("steel-crate", 160), ("barrel", 192), (None, 0), (None, 0), (None, 0), ("flag", 192), ("coin", 96))),
         ("space.png", 2, 2, (("planet-grass", 384), ("planet-ice", 384), ("planet-desert", 384), ("planet-gas", 384))),
     )
 
@@ -42,6 +42,8 @@ class PhysicsArt:
             sheet = Image.read(folder / name)
             width, height = sheet.width // columns, sheet.height // rows
             for index, (piece, longest) in enumerate(objects):
+                if piece is None:
+                    continue
                 cell = sheet.crop((index % columns) * width, (index // columns) * height, width, height)
                 left, top, right, bottom = PaintedSheet.bounds(cell, PhysicsArt.SHOWN)
                 cropped = cell.crop(left, top, right + 1 - left, bottom + 1 - top)

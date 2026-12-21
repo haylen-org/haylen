@@ -9,7 +9,7 @@ catalog.platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web
 catalog.sections = {
     {id = 'graphics-2d', title = 'Graphics 2D', folders = {'sprites', 'animation', 'nodes', 'camera', 'text', 'lighting', 'nine-slice', 'particles', 'effects', 'scenes', 'shaders', 'video'}},
     {id = 'graphics-3d', title = 'Graphics 3D', folders = {'graphics-3d', 'animation-3d', 'nodes-3d', 'models-3d'}},
-    {id = 'gameplay-2d', title = 'Gameplay 2D', folders = {'algorithms', 'audio', 'components', 'events', 'input', 'physics', 'procedural', 'tiled', 'tween'}},
+    {id = 'gameplay-2d', title = 'Gameplay 2D', folders = {'algorithms', 'audio', 'events', 'input', 'physics', 'procedural', 'tiled', 'tween'}},
     {id = 'gameplay-3d', title = 'Gameplay 3D', folders = {'audio-3d', 'navigation', 'physics-3d'}},
     {id = '2d-and-3d', title = '2D and 3D', folders = {'hybrid'}},
     {id = 'interface', title = 'Interface', folders = {'interface', 'accessibility', 'orientation', 'safe-area'}},

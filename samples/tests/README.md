@@ -86,7 +86,7 @@ No test needs a setting that only `haylen.json` can give.
 
 ## Art of the fantasy theme
 
-The image theme of `GUI-033` in `content/interface/themes/fantasy/` is painted for the project with the `codex` command line and its `$imagegen` skill, as the project rules describe, in the style of [Haylen Island](../games/tiny-island/README.md#art), whose art is the standard of the repository. The tool `tools/interface/pack-fantasy-theme.py` packs the pieces into the atlas, writes the theme file and cuts the sheet of icons into icons of 128 pixels. Every prompt carries the key words of this guide.
+The image theme of `GUI-015` in `content/interface/themes/fantasy/` is painted for the project with the `codex` command line and its `$imagegen` skill, as the project rules describe, in the style of [Haylen Island](../games/tiny-island/README.md#art), whose art is the standard of the repository. The tool `tools/interface/pack-fantasy-theme.py` packs the pieces into the atlas, writes the theme file and cuts the sheet of icons into icons of 128 pixels. Every prompt carries the key words of this guide.
 
 | Part | Rule |
 | --- | --- |
@@ -108,19 +108,19 @@ The pictures of the categories are painted for the project with the `codex` comm
 | Outline | A bold clean outline of even thickness in very dark navy `#1E1B33` around every character, prop and item, and `#15172A` around the interface pieces. Tiles, terrain and backdrops have none, so they join without seams. |
 | Shading | Soft cel shading with two tones per material and one soft highlight, light from the top left, clean flat areas without noise or texture. |
 | Palette | Bright saturated colors: fresh greens `#7BC74D`, golden sand `#F3D58D`, tropical water `#2FB3C4`, warm wood browns, royal blue `#2F86F6` and warm yellow `#FFC93C`, and near white `#F2F3FF` interface pieces that the theme colors with `colorize`. |
-| Sprites | `content/sprites/`: the robot knight of 192 pixels, the bunny of 64 by 80, the rock of 96 by 64 and the tree of 128 by 192, each standing on its bottom edge and drawn at about half its size, the adventurer whose hat, shirt, trousers and boots the part mask marks in red, green, blue and yellow, a walker of 18 frames in cells of 256 with a run cycle of eight frames, built by `tools/sprites/pack-walker.py` from three painted sheets, the gem atlas with trimmed frames of 96 and the slime atlas with its speech bubble in cells of 96, a nine-slice whose straight edges stretch while its tail stays in the bottom-left corner, the crystal turret of the bullet test in two cells of 256, its stone base and its floating crystal, the four orbs of 64 that the algorithms, audio and components tests send moving, and a rope that tiles along a stroke. The glows of the bullets and the skies are gradients that the tests paint at run time, and the meadows behind the sprites are the painted strips of `content/camera/`. |
+| Sprites | `content/sprites/`: the robot knight of 192 pixels, the bunny of 64 by 80, the rock of 96 by 64 and the tree of 128 by 192, each standing on its bottom edge and drawn at about half its size, the adventurer whose hat, shirt, trousers and boots the part mask marks in red, green, blue and yellow, a walker of 18 frames in cells of 256 with a run cycle of eight frames, built by `tools/sprites/pack-walker.py` from three painted sheets, the gem atlas with trimmed frames of 96 and the slime atlas with its speech bubble in cells of 96, a nine-slice whose straight edges stretch while its tail stays in the bottom-left corner, the crystal turret of the bullet test in two cells of 256, its stone base and its floating crystal, the four orbs of 64 that the algorithms and audio tests send moving, and a rope that tiles along a stroke. The glows of the bullets and the skies are gradients that the tests paint at run time, and the meadows behind the sprites are the painted strips of `content/camera/`. |
 | Scenery | `content/camera/`: the props of the island of the camera tests, a shrine, a cottage, a well, a signpost, a stump, a log, mushrooms, a flowering bush, reeds, lily pads, a barrel and a campfire, painted in one sheet and packed by `tools/camera/pack-props.py`, which the tests set on the painted terrain of `content/tiled/` with its trees, rocks and bushes, and seamless strips of mountains, hills, clouds, the ground and grass about 1024 pixels wide, cut where the painted strip repeats, or for the hills and the ground joined into a loop by `tools/tile-strip.py` of this folder, which overlaps the two ends of a painting and switches from one to the other along the path where they differ least. The island and the knight of 16 pixels of the pixel snap tests stay pixel art of a small palette, drawn by `tools/camera/draw-pixel-art.py`, because those tests show pixel art. |
 | Effects | `content/effects/`: the sun of 512 pixels and the moon of 256 of the sky of the effect tests, without an outline like the other backdrops, the unlit campfire of 256 by 160 and the torch of 96 by 256, whose flames are particles, and the oak of 758 by 820 and the chestnut of 755 by 891 that the character walks behind in the test of the trees, painted in one sheet and cut apart, each standing on its bottom edge. |
 | Tiled | `content/tiled/`: tiles painted at four times the grid of the maps, 128 pixels for a cell of 32, with the shores of the water, the sand, the paths, the lava in its crust of scorched rock and the edge of the grass over the sand blended by the corner sets of `transitions.png`, which `tools/tiled/transitions.py` draws from the painted textures so every pair of tiles that share corners joins without a seam, and maps of real places laid out by `tools/tiled/nature.py`, whose lakes, roads and beaches lie on the corners of the cells and whose props stand on open ground, cut from seamless painted ground, water and lava textures whose animation frames ripple the same texture in place, with the props, the coin, the slime, the torch and the other objects painted in one sheet, the corner Wang set of the shore drawn from the field of its corners over the painted water and sand, isometric and hexagonal tiles cut from the same textures, sheared so neighbouring cells continue them, the hero of the y sorting test of 128 by 192 drawn at 32 by 48, the props of the island of the Camera tests that the scenery tileset names as an image collection, the roofs of the group layers test seen from straight above, painted for it and packed by `tools/tiled/pack-roofs.py`, the sea under that island, a frame of the painted water, and the backdrops of the parallax map, whose sky is a gradient of a clear day that `tools/tiled/images.py` draws, whose clouds are the strip of the Camera tests and whose ground is a strip seen from the side, with its grass in front of the foot of the near hills. Each tile sits in a gutter of its own edge pixels, the tilesets draw their tiles at the size of the grid with their collision shapes, and every Tiled test loads its map with the `linear` filter, since none of them shows pixel art. The tilesets and maps keep their layout and tile ids. |
 | Nine-slice | `content/nine-slice/`: one atlas of near white pieces, the button, its pressed state, the panel, the knob, the ribbon, the groove and the fill, painted at twice the size they draw at, and the frames that `tools/nine-slice/build-art.py` builds from one painted sheet of a wooden frame and a near white frame: the wooden frame of 256 pixels around a middle of diagonal stripes whose period divides it, so the middle tiles without a seam while stretching widens the stripes, the same frame around plain parchment, at 384 pixels around the same stripes and cut into nine pieces apart, at 96 pixels on a trimmed atlas frame next to a checkered frame, and the near white frame, which takes any tint. The straight sides of each frame blend with themselves shifted by half their length, so they repeat without a seam. |
-| Interface | `content/interface/`: five item icons of 128 pixels next to the eight of the fantasy theme, and SVG icons drawn in the same style, a magnifier, wind, a floppy disk, a white flag that takes any tint and the arrows of jumping and dashing, two avatars of 128, one landscape that tints into dusk and night, a map of an island of 1024 by 640 seen from above with a boat of 256 seen from above, which the minimap, the fold, the color vision and the device simulation tests show, the wooden sign with its hover and pressed states and the touch controls, and in `states/` the SVG marks of the states of checks, which the cards of the checks tint. |
+| Interface | `content/interface/`: five item icons of 128 pixels next to the eight of the fantasy theme, and SVG icons drawn in the same style, a magnifier, wind, a floppy disk and a white flag that takes any tint, two avatars of 128, one landscape that tints into dusk and night, a map of an island of 1024 by 640 seen from above with a boat of 256 seen from above, which the minimap, the fold, the color vision and the device simulation tests show, the wooden sign with its hover and pressed states, and in `states/` the SVG marks of the states of checks, which the cards of the checks tint. |
 | Safe area | `content/safe-area/`: a sea at sunset of 1920 by 1080 without an outline, like the other backdrops, and a sailboat of 512 seen from the side, standing on the bottom of its hull. The phones, tablets and TVs of the safe area and orientation tests are drawn with shapes by `categories/safe-area/device.lua`. |
 | Procedural | `content/procedural/`: a seamless texture of cave stone of 1024 pixels that the caves of the spider and the centipede repeat over their walls and rocks, while the creatures, the people, the bugs and the monsters are drawn with shapes in the outline and the shading of the guide. |
 | Village | `content/lighting/scenery.png`: the cottage of 664 by 488 and the stone house of 475 by 618, whose windows are open so the lit glass that the lighting tests draw behind them shows through, the sun and the moon of about 290 pixels, the neon sign of 324 by 381 with its tubes painted again on their own so they glow apart from the sign, and the wall torch of 109 by 312, each on a transparent background, with the houses standing on their bottom edge. |
 | Courtyard | `content/lighting/courtyard.png`: a seamless floor of rounded flagstones of 1024 pixels seen from above, in warm grays and beiges with moss in a few joints and without an outline, like the other ground, which the courtyard of the lighting tests repeats under its crates and bushes. |
 | Particle props | `content/particles/props.png`: the confetti cannon, the fountain, the spaceship, the grinder and the campfire of stones and logs that the particle tests emit from, of about 260 to 450 pixels, each on a transparent background. |
-| Physics | `content/physics/`: three sheets painted on a transparent background and cut by `tools/physics/pack-art.py` into one picture per object, trimmed to what shows: a car seen from the side with empty wheel arches and its wheel, a race car seen from above, a lunar lander, a spaceship seen from above and a bronze cannon barrel, a wooden crate, a steel crate and an explosive barrel that boxes about as wide as tall wear, a wrapped candy, a plush bear and bunny, a goal flag and a coin, and four planets of 384 pixels, a grassy one, an icy moon, a desert and a gas giant, and two surfaces of 512 pixels that repeat on all four sides, the soil under the ground, the rock of cliffs and large stone shapes, and the asphalt and the lawn of the top-down track, which the tests lay in world space under the shapes they fill. Every other body of the Physics tests draws in a material of `categories/physics/look.lua` with the same outline, two tones and highlight, the ragdolls wear outfits of capsules, the heroes are the walker of the Sprites tests, and the scenery repeats the sky, the mountains, the hills and the ground of `content/camera/`, or paints a starry sky for the tests in space. |
-| Others | The fighter of four frames of 491 by 408 pixels with its training dummy and the cutout puppet of the Animation tests, whose limbs are capsules that overlap at round joints, built by `tools/animation/pack-fighter.py` and `tools/animation/pack-puppet.py`, the parts of the tank of the Nodes tests with the road wheels that turn inside its track, built by `tools/nodes/pack-tank.py`, the badge, the twelve icons of 128 pixels and the bat and the dragon in two frames of 256 of the Events tests, the near white gamepad and keyboard, the floating platform and the SVG touch stick and buttons of `content/input/` of the Input tests, the album cover of 512 pixels that the now playing test of the Audio tests hands the controls of the system, the portrait of the smith of 256 pixels, the sheet of the tavern, the cottage, the park and the field of 256 pixels each and the red team of the fighter, recolored from its sheet by `tools/algorithms/recolor-fighter.py`, of the Algorithms tests, the planet of the Shaders tests, the cove of the XML lesson of the Varn tests in `content/varn/cove.png`, an island with its palm, a crab, a shell and a sailboat in cells of 256 pixels, the SVG line icons of the Plugins tests in `content/plugins/`, which the theme tints, with the coins and the screen without ads of the fake store drawn in the outline and the two tones of the art, the prompts and pictures of rich text, and the icons of a folder, a text file, a data file, a binary file, a missing file and the folder above in `content/files/icons/` and of the cloud and the device in `content/delivery/icons/`, drawn as SVG documents in the outline and palette of this guide. The maps of the Content delivery tests draw with the painted tiles and corner sets of `content/tiled/`. The Shaders tests shade the painted sprites of the other categories, and their noise, pattern and ramps and the bitmap fonts of the Text tests stay data that their tests read pixel by pixel. |
+| Physics | `content/physics/`: three sheets painted on a transparent background and cut by `tools/physics/pack-art.py` into one picture per object, trimmed to what shows: a car seen from the side with empty wheel arches and its wheel, a race car seen from above, a lunar lander, a spaceship seen from above and a bronze cannon barrel, a wooden crate, a steel crate and an explosive barrel that boxes about as wide as tall wear, a goal flag and a coin, and four planets of 384 pixels, a grassy one, an icy moon, a desert and a gas giant, and two surfaces of 512 pixels that repeat on all four sides, the soil under the ground, the rock of cliffs and large stone shapes, and the asphalt and the lawn of the top-down track, which the tests lay in world space under the shapes they fill. Every other body of the Physics tests draws in a material of `categories/physics/look.lua` with the same outline, two tones and highlight, the ragdolls wear outfits of capsules, the heroes are the walker of the Sprites tests, and the scenery repeats the sky, the mountains, the hills and the ground of `content/camera/`, or paints a starry sky for the tests in space. |
+| Others | The fighter of four frames of 491 by 408 pixels with its training dummy and the cutout puppet of the Animation tests, whose limbs are capsules that overlap at round joints, built by `tools/animation/pack-fighter.py` and `tools/animation/pack-puppet.py`, the parts of the tank of the Nodes tests with the road wheels that turn inside its track, built by `tools/nodes/pack-tank.py`, the badge, the twelve icons of 128 pixels and the bat and the dragon in two frames of 256 of the Events tests, the near white gamepad and keyboard, the SVG touch stick and buttons of `content/input/` of the Input tests, the album cover of 512 pixels that the now playing test of the Audio tests hands the controls of the system, the portrait of the smith of 256 pixels, the sheet of the tavern, the cottage, the park and the field of 256 pixels each and the red team of the fighter, recolored from its sheet by `tools/algorithms/recolor-fighter.py`, of the Algorithms tests, the planet of the Shaders tests, the cove of the XML lesson of the Varn tests in `content/varn/cove.png`, an island with its palm, a crab, a shell and a sailboat in cells of 256 pixels, the SVG line icons of the Plugins tests in `content/plugins/`, which the theme tints, with the coins and the screen without ads of the fake store drawn in the outline and the two tones of the art, the prompts and pictures of rich text, and the icons of a folder, a text file, a data file, a binary file, a missing file and the folder above in `content/files/icons/` and of the cloud and the device in `content/delivery/icons/`, drawn as SVG documents in the outline and palette of this guide. The maps of the Content delivery tests draw with the painted tiles and corner sets of `content/tiled/`. The Shaders tests shade the painted sprites of the other categories, and their noise, pattern and ramps and the bitmap fonts of the Text tests stay data that their tests read pixel by pixel. |
 
 ## Art of the particle library
 
@@ -238,7 +238,7 @@ The busy interface ran in the page that `haylen app build --target web --config 
 
 #### Sprites (SPR)
 
-Sprites, atlases, animation, batches, pools, render targets, shapes, paths and text of the 2D renderer. The tests are in `source/categories/sprites/`.
+Sprites, atlases, animation, batches, pools, render targets, shapes and paths of the 2D renderer. The tests are in `source/categories/sprites/`. The codes `SPR-008` and `SPR-011` are retired and never used again, since the Stress tests measure many sprites and the Text tests show text.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -249,10 +249,8 @@ Sprites, atlases, animation, batches, pools, render targets, shapes, paths and t
 | `SPR-005` | Static batches | A painted map baked once to the GPU and drawn every frame without uploads, under clouds that drift with parallax offsets. |  |
 | `SPR-006` | Layers and y-sort | Heroes among trees sorted by the y they stand on, a selected hero raised above every layer, and a row that sort ids keep in place. |  |
 | `SPR-007` | Pooled bullets | A bullet hell whose projectiles come from an object pool and draw in one batch. |  |
-| `SPR-008` | Bouncing bunnies | From a few to many thousands of sprites with float buffers or one table each, with the frame rate. |  |
 | `SPR-009` | Render targets | An offscreen canvas drawn every frame and used as a texture in several ways. |  |
 | `SPR-010` | Primitives | Lines, polylines, rectangles, circles, rings, arcs, polygons, meshes, rounded shapes, ellipses, strokes along curves and fields of points. |  |
-| `SPR-011` | Text | Sizes, colors, outlines, shadows, alignment, wrapping, anchors, rotation and measuring. |  |
 | `SPR-012` | Vector images | SVG icons in many sizes, a swarm of hundreds that turn and an icon that grows, rasterized on worker threads into an atlas. |  |
 | `SPR-013` | Recoloring by parts | One adventurer in many outfits from a base image and a mask of four parts, and a crowd of a sprite batch in one draw call. |  |
 | `SPR-014` | Tile layers | An endless painted world in chunks of tile layers that stream in around the camera and bake only when their cells change. |  |
@@ -336,7 +334,7 @@ TrueType, OpenType and bitmap fonts, families and fallbacks, complex scripts, wr
 
 #### Lighting (LIT)
 
-Lit canvases with ambient, point, spot and directional lights, shadows, normal maps, emission, masks and many lights at once. The tests are in `source/categories/lighting/`, and the village of the street scenes, with its houses, lamp posts, sky and hills, is drawn by `source/categories/lighting/town.lua`, which the particle tests share.
+Lit canvases with ambient, point, spot and directional lights, shadows, normal maps, emission, masks and many lights at once. The tests are in `source/categories/lighting/`, and the village of the street scenes, with its houses, lamp posts, sky and hills, is drawn by `source/categories/lighting/town.lua`, which the particle tests share. The code `LIT-013` is retired and never used again, since a cycle of day and night is a mechanic of a game that the light tests already show part by part.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -352,7 +350,6 @@ Lit canvases with ambient, point, spot and directional lights, shadows, normal m
 | `LIT-010` | Unshaded and emissive | A night street with signs that keep their colors in the dark through "unshaded", and windows and a neon sign that glow through "emission". |  |
 | `LIT-011` | Light masks and layers | Lights that reach only the draws whose mask and layer they select. |  |
 | `LIT-012` | Flicker | Wall torches and a campfire whose lights waver like flames, each with its own seed. |  |
-| `LIT-013` | Day and night | A day cycle written in Lua over a village: the sky, the ambient color, the sun and the moon, the stars, street lamps and windows that light up at dusk. |  |
 | `LIT-014` | Lit render targets | Lit canvases drawn into render targets and shown as screens. |  |
 | `LIT-015` | Many lights | Hundreds of moving lights with the renderer counters. |  |
 
@@ -372,20 +369,10 @@ Frames cut into nine regions that stretch or tile, from borders or pieces, scale
 
 #### Particles (PRT)
 
-Particle emitters from Lua tables, effect files and composite effects: weather, fire, bursts, delays, spawn and image shapes, direction modes, forces, turbulence, attractors, size, speed and spin curves, color stops and tints, rotation and frame modes, collisions with floors, walls and physics worlds, bounds, draw order, moving emitters, sub-emitters, trails and ribbons, lights and shading, pixel art, blending and tens of thousands of particles. The tests are in `source/categories/particles/`, and the composite effects they load in `content/particles/composites/`.
+Particle emitters from Lua tables, effect files and composite effects: bursts, delays, spawn and image shapes, direction modes, forces, turbulence, attractors, size, speed and spin curves, color stops and tints, rotation and frame modes, collisions with floors, walls and physics worlds, bounds, draw order, moving emitters, sub-emitters, trails and ribbons, lights and shading, pixel art, blending and tens of thousands of particles. The tests are in `source/categories/particles/`, and the composite effects they load in `content/particles/composites/`. The codes `PRT-001` to `PRT-010` are retired and never used again, since the tests from `PRT-011` show every feature that their weather, fire and bursts were made of.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
-| `PRT-001` | Fire | Flames, embers and smoke from three emitters that follow the cursor. |  |
-| `PRT-002` | Smoke | Chimney smoke that starts fully grown with prewarm and bends in the wind. |  |
-| `PRT-003` | Explosion | A flash, fireballs, debris, a shock ring and smoke in one burst. |  |
-| `PRT-004` | Rain | Streaks across the whole view and splashes on the ground. |  |
-| `PRT-005` | Snow | Two layers of flakes that drift and spin in the wind. |  |
-| `PRT-006` | Sparks | Sparks from the disc of a grinder at the cursor, thrown from a cone with gravity and damping, stretched along their motion and bouncing on the floor of a physics world. |  |
-| `PRT-007` | Trails | Trails in world space that follow the cursor and a comet. |  |
-| `PRT-008` | Magic | A swirling orb that follows the cursor, with radial and tangential acceleration and twinkling stars. |  |
-| `PRT-009` | Confetti | Colored confetti that flips through frames as it falls. |  |
-| `PRT-010` | Fireworks | Rockets with trails that burst into colored stars. |  |
 | `PRT-011` | Emitter shapes | Point, circle, ring, rectangle and cone spawn areas side by side. |  |
 | `PRT-012` | Bursts and prewarm | Scheduled bursts, one-shot cycles and prewarm against a cold start. |  |
 | `PRT-013` | Local and world space | Particles that stay behind a moving emitter against ones that move with it. |  |
@@ -431,7 +418,7 @@ Camera shake and flashes, distortion, dissolving sprites, outlines and glows, th
 
 #### Scenes and transitions (SCN)
 
-The scene stack with every transition effect, custom effects, loading with progress and errors, every hook, transparent overlays and the game pause. The tests are in `source/categories/scenes/`.
+The scene stack with every transition effect, custom effects, loading with progress and errors, every hook, transparent overlays and loading screens. The tests are in `source/categories/scenes/`. The code `SCN-006` is retired and never used again, since the Events and Tween tests show the game pause with its process modes.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -440,7 +427,6 @@ The scene stack with every transition effect, custom effects, loading with progr
 | `SCN-003` | Loading and errors | A fade as the loading screen, a custom loading view with progress, preloading and a failing load routed by "onError". |  |
 | `SCN-004` | Stack and hooks | Push, pop, replace and "popTo" with the stack and every scene hook, from "load" to "unload", shown on screen. |  |
 | `SCN-005` | Transparent overlays | Overlay scenes that let the scenes below keep rendering while only the top one updates. |  |
-| `SCN-006` | Pause and process modes | A paused world under a working pause menu, with "pausable", "whenPaused" and "always" timers and tweens. |  |
 | `SCN-007` | Loading screen that fades out | A full-screen loading screen over a map that raises its terrain while it loads, fading out over the finished map, with the events of the change as they come. |  |
 
 #### Shaders (SHD)
@@ -636,18 +622,6 @@ Music, effects, buses, filters, positional sound, interruptions and many voices 
 | `AUD-009` | Loudness and output | Thirty explosions with the limiter of the master bus on and off, its threshold and the gain it takes away, and the state and latency of the output with the unlock of a browser. |  |
 | `AUD-011` | Seeking a long track | A streamed Ogg Vorbis track of two and a half minutes that jumps to its end, back to its start, ten seconds either way and anywhere at once, with the time each jump took until the sound played on. |  |
 
-#### Components (CMP)
-
-Small parts of a game written in Lua, each in one file of `source/categories/components/` that needs only the engine and copies as it is into another project: `label-up.lua`, the numbers and words that pop out of what was hit, healed or collected, `health-bar.lua`, the bar over a character or across the screen, `ecs.lua`, a small entity component system of packed pools and systems, `composition.lua`, entities made of small behaviors that each do one thing, and `charts.lua`, eleven kinds of chart that survive any data. The tests are in `source/categories/components/`.
-
-| Code | Test | What it shows | Unsupported on |
-| --- | --- | --- | --- |
-| `CMP-001` | Label up | Damage, criticals, heals, gold and misses that pop out of a target, rise, stack and fade, from one pool that allocates nothing per frame. |  |
-| `CMP-002` | Health bar | Bars that ease to the health with a trail of the health just lost, colors by the share left, ticks, a shield, a flash on hits and a bar that hides while it is full. |  |
-| `CMP-003` | Entities, components and systems | Hundreds of balls whose behavior comes only from their components and the systems that run over them, with systems switched off and components taken away while it runs. |  |
-| `CMP-004` | Composition | Four entities built from the same small behaviors, which follow, wander, circle, bob, shoot and take hits, with behaviors given to an entity and taken away while it runs. |  |
-| `CMP-005` | Charts | Line, area, bar, stacked bar, pie, donut, scatter, radar, histogram, candlestick and heat map charts with data that is empty, negative, huge, missing, a single value or all equal. |  |
-
 #### Events (EVT)
 
 Signals, the event bus, owners that end their listeners, scene scopes, the engine lifecycle, the pause, autoloads and classes. The tests are in `source/categories/events/`.
@@ -666,7 +640,7 @@ Signals, the event bus, owners that end their listeners, scene scopes, the engin
 
 #### Input (INP)
 
-The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, the action map, remapping, touch controls and a hero that every device moves. The tests are in `source/categories/input/`.
+The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, the action map, remapping and touch controls. The tests are in `source/categories/input/`. The code `INP-009` is retired and never used again, since the action map, the touch controls and the players tests show every device driving the same actions.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -678,7 +652,6 @@ The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, 
 | `INP-006` | Action map | Button, axis and vector actions bound to keys, mouse, gamepads and touch controls, and the last device used. |  |
 | `INP-007` | Remapping | Rebinding the controls with key captures, kept in the preferences for the next launch. |  |
 | `INP-008` | Touch controls | A touch stick in its fixed, floating and following modes and touch buttons that drive virtual inputs of the action map. |  |
-| `INP-009` | Character | A small platformer hero that every device moves at the same time, with prompts for the last device. |  |
 | `INP-010` | Fixed steps | Presses counted in frames and in fixed steps at several time scales, where step edges count each press once, and a jump buffer that catches a press made just before landing. |  |
 | `INP-011` | Players | A seat for the keyboard and touch and one for each of eight gamepads, each with an action map that reads only its own devices, joined with the start button of its gamepad. |  |
 | `INP-012` | Commands | A command buffer that types runs, a jump attack and specials from keys, gamepads and touch buttons that a sliding thumb presses in turn, with the kept command, its age, the facing and a freeze like hit stop. |  |
@@ -688,7 +661,7 @@ The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, 
 
 #### Physics (PHY)
 
-Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, vehicles, movers, grabbers, force fields, terrain, fracture and fluids of the physics world, the common problems of physics next to their solutions, and the physics of common game cases. The tests are in `source/categories/physics/`.
+Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, vehicles, movers, grabbers, force fields, terrain, fracture and fluids of the physics world, the common problems of physics next to their solutions, and the physics of slingshots, cannons and thrusters. The tests are in `source/categories/physics/`. The codes `PHY-017`, `PHY-031` to `PHY-034`, `PHY-037` to `PHY-047`, `PHY-053` to `PHY-055` and `PHY-057` to `PHY-063` are retired and never used again, since they built the mechanics of particular games from the bodies, joints and helpers that the other tests show, and the Stress tests measure many bodies.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -708,7 +681,6 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 | `PHY-014` | Conveyors | Belts that carry crates with the tangent speed of their surface. |  |
 | `PHY-015` | Ray and shape casts | Closest and all hits, filters, piercing, bounces, fans, shape casts, batches and picking. |  |
 | `PHY-016` | Collision filtering | Categories, masks and groups that decide which bodies collide. |  |
-| `PHY-017` | Stress test | Hundreds of bodies with the body count and the time of every step. |  |
 | `PHY-018` | Debug drawings | The drawings of the debug module switched on and off: physics shapes and joints, sprite bounds with names, a drawer of the test and the overlay. |  |
 | `PHY-019` | Tunneling | Fast balls and crates that pass through thin walls and floors on one side and stop with continuous collision and bullets on the other. |  |
 | `PHY-020` | Tile seams | Boxes that catch on the joints between tiles made of one box each, next to the same tiles merged into one chain where they slide. |  |
@@ -722,39 +694,14 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 | `PHY-028` | Top-down car | A car seen from above on a closed track that grips, drifts with the handbrake and pushes cones, driven with keys, a gamepad or touch. |  |
 | `PHY-029` | Center of mass | Tall blocks with the center of mass where their shapes put it, which fall over, next to the same blocks with it moved low, which rock back upright. |  |
 | `PHY-030` | Breaking joints | Shelves, a bridge and lamps whose joints break when their load passes their break force, with the force of each break shown where it happened. |  |
-| `PHY-031` | Platformer | A character that runs, jumps with assists, climbs slopes and steps, passes one-way platforms, rides a lift and pushes crates on its way to the flag. |  |
-| `PHY-032` | Pendulums | A cradle of five steel balls that passes an impact through the row, a double pendulum and a swing pushed in time. |  |
-| `PHY-033` | Wrecking ball | A crane boom on a revolute motor that swings a heavy ball on a chain into a wall of bricks. |  |
-| `PHY-034` | Grappling hook | A character that fires a hook, hangs on a rope from the ceiling, swings, reels in and out and lets go. |  |
 | `PHY-035` | Slingshot | A slingshot pulled back and aimed along its predicted path at stacked targets. |  |
 | `PHY-036` | Cannon | A cannon aimed by angle and power that fires bullets at a tower, with recoil on its carriage and a count of hits. |  |
-| `PHY-037` | Springs | A trampoline, spring platforms on prismatic joints and jump pads that launch crates and balls. |  |
-| `PHY-038` | Seesaw and catapult | A seesaw that tips toward the heavier end and a catapult that throws a stone when a weight falls on its arm. |  |
-| `PHY-039` | Doors and levers | Flap doors that close with springs, a lever that opens a gate and a pressure plate that lowers a drawbridge. |  |
-| `PHY-040` | Elevators | Lifts on prismatic motors that carry crates and a character between floors, called with buttons. |  |
-| `PHY-041` | Pinball | A pinball table with flippers on motors, bumpers that kick, a plunger on a spring, chain walls and a one-way lane. |  |
-| `PHY-042` | Pool | A top-down pool table without gravity, a cue aimed with the pointer or a stick and pockets that take the balls. |  |
-| `PHY-043` | Air hockey | A paddle that follows the pointer or a stick against a computer paddle, a fast puck, goal sensors and a score. |  |
-| `PHY-044` | Bowling | A lane seen from above with ten pins and a heavy ball thrown with aim, and the count of the pins down. |  |
-| `PHY-045` | Dominoes | A line of dominoes along a curve and up steps that fall from one push, with the time of the chain reaction. |  |
-| `PHY-046` | Stacking | Blocks of many shapes dropped from a moving dropper into a tower, with its height and its collapses. |  |
-| `PHY-047` | Peg board | A board of pegs where balls bounce into slots counted by sensors, with a histogram of the slots. |  |
 | `PHY-048` | Magnets | Radial force fields that pull or push only the steel crates by their mask, switched on and off and dragged with the pointer. |  |
 | `PHY-049` | Planets | Planets that pull with inverse square force fields in a world without gravity, moons on orbits and ships launched from the pointer that orbit or crash. |  |
 | `PHY-050` | Wind | Fans as directional force fields that push leaves, balloons and boxes alike, gusts that change their strength and a vortex for light bodies. |  |
 | `PHY-051` | Water | A pool as a buoyancy force field where boats and logs float, an anvil sinks, crates float by their density and the flow makes currents and waves. |  |
 | `PHY-052` | Soft bodies | Jelly blobs of a ring of small bodies on springy joints around a center, which squash on impact and recover and are dragged with a grabber. |  |
-| `PHY-053` | Cloth | A net of small bodies joined by distance joints and pinned at the top, which catches falling bodies and tears where a joint passes its break force. |  |
-| `PHY-054` | Breakables | Crates, vases and glass panes that break into pieces when a hit reported by the world passes the impact each one stands, hit by thrown balls. |  |
-| `PHY-055` | Explosive barrels | Barrels that blow up when clicked or hit hard and light the barrels their blast reaches in a chain reaction that scatters the crates. |  |
 | `PHY-056` | Thrusters | A lander whose two thrusters push at points off its center, steered with keys, a gamepad or touch, with fuel, a landing speed and a sensor over the pad. |  |
-| `PHY-057` | Space ship | A ship without gravity that turns, thrusts and fires, wraps around the edges of the stage and breaks drifting rocks into smaller ones. |  |
-| `PHY-058` | Marble run | Marbles rolling down ramps of chains, through a funnel, over a wheel turned by a motor and up a lift back to the top in a loop. |  |
-| `PHY-059` | Water wheel | Particle water released by a dam that turns a wheel on a revolute joint, with the speed of the wheel and a pump that brings the water back. |  |
-| `PHY-060` | Claw machine | A carriage on a prismatic joint and two fingers on motorized revolute joints that pick up prizes by friction, driven with keys, a gamepad or touch. |  |
-| `PHY-061` | Rope cutting | A candy hanging from ropes that a swipe cuts where a ray along the pointer crosses them, so it swings and falls into a basket with a sensor. |  |
-| `PHY-062` | Traps | Spinning blades moved as kinematic bodies, a crusher on a prismatic joint and a rolling boulder that throw ragdolls and crates around. |  |
-| `PHY-063` | Crate pushing | A top-down puzzle where a character driven by a limited force pushes heavy damped crates onto goal sensors with keys, a gamepad or a touch stick. |  |
 | `PHY-064` | Collision report | Impacts that mark their points, normal and kept velocity with their speed and force, and crates at rest that show the force of their weight. |  |
 | `PHY-065` | Playground | A room to try every value of a body and the world, with bodies dropped, grabbed, pushed and shot and a card that reads the chosen body. |  |
 | `PHY-066` | Two worlds | Two planets with physics worlds of their own and bubbles of pull, where shots from a slingshot move to the world of the icy moon they reach. |  |
@@ -762,15 +709,13 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 
 #### Procedural generation (GEN)
 
-Worlds, people, critters, monsters and climbing creatures made from a seed and drawn with shapes, whose legs, arms, bodies, antennae and tentacles bend on the chains of `haylen.animation2d`. The tests are in `source/categories/procedural/`, with the cave of distance fields in `cave.lua`, the surface walker in `crawler.lua`, the stepping leg and its gait in `leg.lua` and the names made of syllables in `names.lua`.
+Worlds, people, critters and climbing creatures made from a seed and drawn with shapes, whose legs, arms, bodies, antennae and tentacles bend on the chains of `haylen.animation2d`. The tests are in `source/categories/procedural/`, with the cave of distance fields in `cave.lua`, the surface walker in `crawler.lua`, the stepping leg and its gait in `leg.lua` and the names made of syllables in `names.lua`. The codes `GEN-004` and `GEN-005` are retired and never used again, since the creatures of the other tests bend on the same chains.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `GEN-001` | World map | Islands from layered noise with biomes, rivers that run downhill to the sea, towns with generated names and roads that avoid water and mountains. |  |
 | `GEN-002` | Characters | A crowd of people built from a seed, with their build, skin, hair, face, clothes and accessories, whose arms bend on chains to wave at the pointer. |  |
 | `GEN-003` | Critters | Bugs built from a seed with their bodies, colors, legs, antennae and wings, which scurry on legs that step in turns and flee the pointer. |  |
-| `GEN-004` | Monsters | Monsters built from a seed with their bodies, eyes, mouths, horns, spikes, legs and tentacles, which walk or float and roar when touched. |  |
-| `GEN-005` | Spider | A spider seen from the side whose eight legs step in an alternating wave as it climbs a generated cave and leaps across on a thread. |  |
 | `GEN-006` | Centipede | A centipede whose body follows its head on a chain around a generated cave, turning over its own body, on legs that step in a wave. |  |
 
 #### Tiled (TLD)
@@ -917,7 +862,7 @@ Scenes that mix the 2D and the 3D renderers: a HUD over a 3D view, labels that f
 
 #### Interface (GUI)
 
-Every component of "haylen.ui" with its themes, focus navigation, tweens, text entry and touch controls. The tests are in `source/categories/interface/`.
+Every component of "haylen.ui" with its themes, focus navigation and text entry. The tests are in `source/categories/interface/`. The codes `GUI-017`, `GUI-019` and `GUI-033` are retired and never used again, since the tween tests, the input tests and the theme tests show the tweens of nodes, the touch controls and the image theme.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -937,9 +882,7 @@ Every component of "haylen.ui" with its themes, focus navigation, tweens, text e
 | `GUI-014` | Rich text | Markup with styles, links, hints, images, icons, lists, tables, effects and a typewriter reveal. |  |
 | `GUI-015` | Themes | The dark and light themes and a textured theme drawn with nine-slice surfaces. |  |
 | `GUI-016` | Focus navigation | Directional and explicit neighbours, focus scopes, wrapping, a row that draws its own focus and going back with keys, gamepads and TV remotes. |  |
-| `GUI-017` | UI tweens | Node transforms that move, scale, fade and tint controls with native tweens. |  |
 | `GUI-018` | Text input | The hidden native field behind text fields, the on-screen keyboard and the plain keyboard on every platform. |  |
-| `GUI-019` | Touch controls | Two touch sticks at once, one that follows the finger and one fixed, and touch buttons that drive actions next to keys and gamepads. |  |
 | `GUI-020` | Layouts | Justify, alignItems, growing within bounds, margins, padding, rows that wrap, grids that fit their columns, stacks and aspect ratios. |  |
 | `GUI-021` | Recycled lists | Recycled cells of mixed types in a list with sticky sections, a grid and a shelf, with inserts, moves, drags, cell menus and scrolling. |  |
 | `GUI-022` | Long lists | A hundred thousand entries loaded in pages with placeholders, and a number field that scrolls to any entry. |  |
@@ -953,7 +896,6 @@ Every component of "haylen.ui" with its themes, focus navigation, tweens, text e
 | `GUI-030` | Shared focus | A page and a player bar in GUIs of their own that share the focus, a sheet over a scroll and a form that keeps its maximum width. |  |
 | `GUI-031` | Smooth curves | Every curved component and shape in the design and physical scales, beside their magnified edges, which fade over one pixel. |  |
 | `GUI-032` | Images made at run time | A minimap rendered into a render target every frame, a portrait composed on the CPU and a vector image built in code, in components. |  |
-| `GUI-033` | Image theme | A casual fantasy theme drawn from one atlas of nine-slice pieces and a set of icons, beside the default theme at several UI scales. |  |
 | `GUI-034` | Theme sounds | A theme that plays sounds for presses, focus moves, choices, slider steps and typing, styles that silence or replace the sound of one control, and a switch that mutes them. |  |
 | `GUI-035` | Navigation | A small app whose bars stay while a stack pushes and pops screens in its middle, tabs that keep their stacks, a list and its detail side by side or as one stack, and a new post in a sheet with bars and a stack of its own. |  |
 | `GUI-036` | Presentations | Sheets that rest at their detents, a page and a form sheet, a sheet beside the app, a cover, a dialog, a drawer, a popover, an alert, an action sheet, a picker that returns its color and a note that asks before it closes. |  |
@@ -1036,16 +978,13 @@ Hot reload while the project runs in development, with "haylen app run samples/t
 
 #### Files and storage (FIL)
 
-The files of the package, the user folder through "haylen.storage" and Varn "fs", save slots, zip archives and a browser of the user folder. The tests are in `source/categories/files/`.
+The files of the package, the user folder through "haylen.storage", save slots, versions of saves and the state an app resumes. The tests are in `source/categories/files/`. The codes `FIL-003`, `FIL-005` and `FIL-006` are retired and never used again, since the Varn tests show the files and the zip archives of Varn.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `FIL-001` | Package files | Text, JSON and binary files read from the content folder of the package. |  |
 | `FIL-002` | User folder with storage | Write, read, append, list, "exists", sizes and remove, synchronously with "haylen.storage". |  |
-| `FIL-003` | User folder with fs | Folders, files, streams, copies and removals, asynchronously with Varn "fs" on the I/O pool. |  |
 | `FIL-004` | Save slots | Saving, loading and deleting named slots with the summaries a load menu shows. |  |
-| `FIL-005` | Zip archives | Creating, listing and extracting zip archives with Varn "zip", including one shipped in the package. |  |
-| `FIL-006` | File browser | The folders and files of the user folder, with sizes, dates and a preview. |  |
 | `FIL-007` | Save versions | A slot of version 1 read by version 3 through migrations, the revision and backup of every write, a damaged slot that its backup replaces and a slot moved to another device. |  |
 | `FIL-008` | Resume state | A screen and coins that a launch after the system ended the app in the background finds again, with how long ago the app left. |  |
 
@@ -1081,7 +1020,7 @@ The test library of the engine called through "haylen.native" and Varn "ffi", it
 
 #### Network (NET)
 
-HTTP requests with Varn "http" and WebSockets with "haylen.net" against public echo services, with downloads, errors, reconnection, connection events and a chat, and WebSockets, HTTP and sockets against servers inside the app at their limits. The tests are in `source/categories/network/`.
+HTTP requests with Varn "http" and WebSockets with "haylen.net" against public echo services, with downloads, errors, reconnection and connection events, and WebSockets, HTTP and sockets against servers inside the app at their limits. The tests are in `source/categories/network/`. The code `NET-007` is retired and never used again, since the reconnection test shows the queue of a socket that reconnects.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -1091,7 +1030,6 @@ HTTP requests with Varn "http" and WebSockets with "haylen.net" against public e
 | `NET-004` | WebSocket echo | Text and binary messages, a round-trip ping and closing over a secure WebSocket. |  |
 | `NET-005` | Reconnection | Automatic reconnection with a growing wait between attempts. |  |
 | `NET-006` | Connection events | The events of a socket and the connection and network events of the event bus. |  |
-| `NET-007` | Chat | A small chat over the echo socket that queues messages while it reconnects. |  |
 | `NET-008` | Local WebSocket | Large messages, dropped connections, timeouts, refused ports and owners, against a WebSocket server inside the app. | web |
 | `NET-009` | Local HTTP | A large upload, a response over its limit, many requests, a deadline and an owner, against an HTTP server inside the app. | web, android |
 | `NET-010` | Local sockets | A large TCP stream, a silent peer, a refused port and a burst of UDP datagrams on 127.0.0.1. | web |
