@@ -8,6 +8,8 @@
 #include "haylen/content/Error.hpp"
 #include "haylen/core/Json.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
+#include "platform/web/WebContentStore.hpp"
 
 // The engine side lives in `platform/web/haylen-runtime.js`, whose store hands every change to the worker of `haylen-content-store.js`.
 
@@ -51,10 +53,8 @@ EM_JS(double, haylen_js_store_available, (), {
 
 namespace haylen::platform {
 
-WebStoreFiles* WebStoreFiles::active = nullptr;
-
 WebStoreFiles::WebStoreFiles() : metadata(std::filesystem::path(kRoot)), persistent(haylen_js_store_persistent() != 0) {
-    active = this;
+    Process::getCurrent().getCapabilities().get<WebContentStore>().files = this;
 
     if (const std::optional<std::vector<std::uint8_t>> bytes = metadata.read(std::string(kSizesFile))) {
         const core::Json sizes = core::Json::parse(*bytes);
@@ -65,7 +65,7 @@ WebStoreFiles::WebStoreFiles() : metadata(std::filesystem::path(kRoot)), persist
 }
 
 WebStoreFiles::~WebStoreFiles() {
-    active = nullptr;
+    Process::getCurrent().getCapabilities().get<WebContentStore>().files = nullptr;
 }
 
 bool WebStoreFiles::isSegment(std::string_view name) noexcept {
@@ -228,12 +228,13 @@ void WebStoreFiles::pin(const std::vector<Range>& ranges) {
 }
 
 void WebStoreFiles::receive(std::uint32_t request, std::span<const std::uint8_t> bytes, bool ok) {
-    if (active != nullptr) {
+    if (WebStoreFiles* active = Process::getCurrent().getCapabilities().get<WebContentStore>().files) {
         active->finishRequest(request, bytes, ok);
     }
 }
 
 void WebStoreFiles::refuse(bool quota, std::string message) {
+    WebStoreFiles* active = Process::getCurrent().getCapabilities().get<WebContentStore>().files;
     if (active == nullptr || active->refused) {
         return;
     }

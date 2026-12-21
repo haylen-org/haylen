@@ -88,8 +88,6 @@ class WebStoreFiles final : public content::StoreFiles {
     void evict();
     void finishRequest(std::uint32_t request, std::span<const std::uint8_t> bytes, bool ok);
 
-    static WebStoreFiles* active;
-
     content::FolderStoreFiles metadata;
     std::optional<content::Error> refused;
     std::map<std::string, std::uint64_t> segmentSizes;
