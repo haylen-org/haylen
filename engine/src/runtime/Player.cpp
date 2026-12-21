@@ -1,5 +1,6 @@
 #include "runtime/Player.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -195,7 +196,7 @@ void Player::stop() {
     runtime.replace(runtime.makeStopped(std::make_shared<io::MemoryPackage>("stopped")));
 }
 
-// Debug builds turn on the validation of the graphics API.
+// Debug builds turn on the validation of the graphics API, and an app that keeps the XR plugin asks for a device that draws the XR device of the system.
 bool Player::openGpuDevice() {
     Player& runtime = getCurrent();
     if (runtime.openedDevice != nullptr) {
@@ -208,7 +209,9 @@ bool Player::openGpuDevice() {
     constexpr bool validation = true;
 #endif
     const core::AppConfig::Window& opening = getOpeningConfig().window;
-    const gpu::DeviceOptions options{.validation = validation, .adapter = opening.adapter, .extendedRange = opening.dynamicRange == Window::DynamicRange::Extended, .displayP3 = opening.colorSpace == Window::ColorSpace::DisplayP3};
+    const std::vector<std::string>& removed = getOpeningConfig().engine.remove;
+    const bool xr = std::ranges::find(removed, std::string_view("haylen.xr")) == removed.end();
+    const gpu::DeviceOptions options{.validation = validation, .adapter = opening.adapter, .extendedRange = opening.dynamicRange == Window::DynamicRange::Extended, .displayP3 = opening.colorSpace == Window::ColorSpace::DisplayP3, .xrCompatible = xr};
     runtime.openedDevice = runtime.graphics->open(runtime.window, options);
     return runtime.openedDevice != nullptr;
 }

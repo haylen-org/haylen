@@ -40,6 +40,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.renderGroup(world, group, subcameras, options)`](#graphics3drendergroupworld-group-subcameras-options) | Nothing | [Views](#views) |
+| [`graphics3d.renderSession(world, session, camera, options)`](#graphics3drendersessionworld-session-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
 | [`graphics3d.depthFormat()`](#graphics3ddepthformat) | A string | [Views](#views) |
 | [`graphics3d.depthConvention()`](#graphics3ddepthconvention) | A table | [Views](#views) |
@@ -573,6 +574,30 @@ right.rotation = m.fromAxisAngle(m.up(), -0.4)
 
 function scene:render()
     graphics3d.renderGroup(world, group, {left, right})
+end
+```
+
+#### graphics3d.renderSession(world, session, camera, options)
+
+Draws the `RenderWorld3D` through every view of the frame of an [`XrSession`](xr.md#xrsession) into the image of that view, which the runtime of the session shows, as the [XR guide](../xr/xr.md#drawing-a-session) explains. The `Camera3D` places the space of the session in the world: each eye looks from the camera moved and turned by the pose of its view, through the field of view of its eye, with the settings, effects and tone mapping of the camera. The eyes that share an image draw with one preparation of the world, as [`graphics3d.renderGroup`](#graphics3drendergroupworld-group-subcameras-options) does, and a frame that the person does not see draws nothing. It raises the sentences of [`graphics3d.render`](#graphics3drenderworld-camera-options) for a camera that cannot draw.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `order` | integer | `0` | The order of the views among the other views of the frame, as in `graphics3d.render`. |
+| `mirror` | boolean | `false` | Whether the first eye also draws into the viewport of the camera in the window, with the vertical field of view of that eye, such as a desktop that shows what the person in the headset sees. |
+
+A camera with `stereo` raises `The camera of an XR session draws the eyes that the runtime gives, so it takes no stereo.`, a frame with more than four views raises `The frame of the XR session has more views than the 3D renderer draws.`, and the images of another graphics API than the one that the app draws through raise `The XR runtime "<runtime>" hands images of the graphics API "<api>", while the app draws through "<api>".`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 0, 0)})
+
+function scene:render()
+    if self.session.shown then
+        graphics3d.renderSession(world, self.session, camera, {mirror = true})
+    end
 end
 ```
 
@@ -3385,6 +3410,9 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `Every subcamera of a group camera must be a camera.` | Raised by `graphics3d.renderGroup`, as its section explains. |
 | `A group camera sees for its subcameras through one sight, so it takes no stereo. Give each eye a subcamera of its own.` | Raised by `graphics3d.renderGroup`, as its section explains. |
 | `A subcamera of a group camera draws one view, so it takes no stereo. Give each eye a subcamera of its own.` | Raised by `graphics3d.renderGroup`, as its section explains. |
+| `The camera of an XR session draws the eyes that the runtime gives, so it takes no stereo.` | Raised by `graphics3d.renderSession`, as its section explains. |
+| `The frame of the XR session has more views than the 3D renderer draws.` | Raised by `graphics3d.renderSession`, as its section explains. |
+| `The XR runtime "<runtime>" hands images of the graphics API "<api>", while the app draws through "<api>".` | Raised by `graphics3d.renderSession`, as its section explains. |
 | `The point that a 3D anchor follows must be finite.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
 | `The width of the leader of a 3D anchor must be a finite number above 0.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
 | `The offset and the pivot of a 3D anchor must be finite.` | Raised by [Anchor3D](#anchor3d), as its section explains. |

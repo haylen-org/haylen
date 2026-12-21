@@ -25,6 +25,7 @@ class InlineSession final : public SessionProvider {
 
     [[nodiscard]] SessionClient::Frame beginFrame() override;
     [[nodiscard]] SessionClient::View getView(std::uint32_t index) override;
+    [[nodiscard]] SessionClient::Target getTarget(std::uint32_t index) override;
     [[nodiscard]] SessionClient::Location locate(SessionClient::Space target, SessionClient::Space base) override;
     void endFrame() override {}
 

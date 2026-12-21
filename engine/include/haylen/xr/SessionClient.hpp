@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `54358b2836829a90a73247498245edc97c30bbff1bccade9b2c0c9096e5ba7f2`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c3cdbdcf7a520f78972e405bdfa2c4f49b7a85e550edfee63928a28d5074d9d7`.
 #pragma once
 
 #include <array>
@@ -11,8 +11,10 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "haylen/platform/GpuApi.hpp"
 
 namespace haylen::xr {
 
@@ -46,6 +48,30 @@ class SessionClient final {
         Denied,
         Unsupported,
         Failed,
+    };
+
+    // What the image of a view is.
+    enum class TargetKind : std::uint32_t {
+        Window,
+        Texture,
+        Framebuffer,
+    };
+
+    // The pixels of the color of the image of a view.
+    enum class ColorFormat : std::uint32_t {
+        Rgba8,
+        Rgba8Srgb,
+        Bgra8,
+        Rgba16Float,
+    };
+
+    // The pixels of the depth of the image of a view, which the runtime reads to reproject the frame.
+    enum class DepthFormat : std::uint32_t {
+        None,
+        Depth16,
+        Depth24Stencil8,
+        Depth32Float,
+        Depth32FloatStencil8,
     };
 
     // What happened to the session, which stays valid while the callback runs.
@@ -155,6 +181,56 @@ class SessionClient final {
         }
     };
 
+    // The image that the engine draws a view of a frame into, which the runtime owns, shows and reprojects, and which stays valid until `endFrame`. Several views may share one image, each in its own viewport, such as the two eyes of the WebGL layer of a session of WebXR.
+    struct Target {
+        SessionClient::TargetKind kind{};
+        haylen::platform::GpuApi api{};
+        std::uint64_t color{};
+        std::uint64_t depth{};
+        SessionClient::ColorFormat colorFormat{};
+        SessionClient::DepthFormat depthFormat{};
+        std::int32_t width{};
+        std::int32_t height{};
+        std::uint32_t layer{};
+        std::uint32_t layers{};
+        haylen::math::Rect2D viewport{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionTarget toC(const Target& value) noexcept {
+            HaylenXrSessionTarget result{};
+            result.header.type = HAYLEN_XR_SESSION_TARGET_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.api = static_cast<std::uint32_t>(value.api);
+            result.color = value.color;
+            result.depth = value.depth;
+            result.colorFormat = static_cast<std::uint32_t>(value.colorFormat);
+            result.depthFormat = static_cast<std::uint32_t>(value.depthFormat);
+            result.width = value.width;
+            result.height = value.height;
+            result.layer = value.layer;
+            result.layers = value.layers;
+            result.viewport = haylen::core::ContractValues::toC(value.viewport);
+            return result;
+        }
+        [[nodiscard]] static Target fromC(const HaylenXrSessionTarget& value) noexcept {
+            Target result;
+            result.kind = static_cast<SessionClient::TargetKind>(value.kind);
+            result.api = static_cast<haylen::platform::GpuApi>(value.api);
+            result.color = value.color;
+            result.depth = value.depth;
+            result.colorFormat = static_cast<SessionClient::ColorFormat>(value.colorFormat);
+            result.depthFormat = static_cast<SessionClient::DepthFormat>(value.depthFormat);
+            result.width = value.width;
+            result.height = value.height;
+            result.layer = value.layer;
+            result.layers = value.layers;
+            result.viewport = haylen::core::ContractValues::fromC(value.viewport);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // Where a space is in another one.
     struct Location {
         bool tracked{};
@@ -208,6 +284,14 @@ class SessionClient final {
         const HaylenResult code = table->getView(self, index, &result, failure.getError());
         failure.check(code, kName, "getView");
         return SessionClient::View::fromC(result);
+    }
+
+    [[nodiscard]] SessionClient::Target getTarget(std::uint32_t index) const {
+        HaylenXrSessionTarget result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getTarget(self, index, &result, failure.getError());
+        failure.check(code, kName, "getTarget");
+        return SessionClient::Target::fromC(result);
     }
 
     [[nodiscard]] SessionClient::Location locate(SessionClient::Space space, SessionClient::Space base) const {
@@ -273,6 +357,18 @@ template <> struct EnumNames<haylen::xr::SessionClient::Space> : EnumTable<hayle
 
 template <> struct EnumNames<haylen::xr::SessionClient::EventKind> : EnumTable<haylen::xr::SessionClient::EventKind> {
     static constexpr std::array<Entry, 4> kNames{{{"stateChanged", Value::StateChanged}, {"denied", Value::Denied}, {"unsupported", Value::Unsupported}, {"failed", Value::Failed}}};
+};
+
+template <> struct EnumNames<haylen::xr::SessionClient::TargetKind> : EnumTable<haylen::xr::SessionClient::TargetKind> {
+    static constexpr std::array<Entry, 3> kNames{{{"window", Value::Window}, {"texture", Value::Texture}, {"framebuffer", Value::Framebuffer}}};
+};
+
+template <> struct EnumNames<haylen::xr::SessionClient::ColorFormat> : EnumTable<haylen::xr::SessionClient::ColorFormat> {
+    static constexpr std::array<Entry, 4> kNames{{{"rgba8", Value::Rgba8}, {"rgba8Srgb", Value::Rgba8Srgb}, {"bgra8", Value::Bgra8}, {"rgba16Float", Value::Rgba16Float}}};
+};
+
+template <> struct EnumNames<haylen::xr::SessionClient::DepthFormat> : EnumTable<haylen::xr::SessionClient::DepthFormat> {
+    static constexpr std::array<Entry, 5> kNames{{{"none", Value::None}, {"depth16", Value::Depth16}, {"depth24Stencil8", Value::Depth24Stencil8}, {"depth32Float", Value::Depth32Float}, {"depth32FloatStencil8", Value::Depth32FloatStencil8}}};
 };
 
 } // namespace haylen::core

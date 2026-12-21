@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6408c55ca3c2007b4c57ef521c6f7f41225b24b34c35a4a2e014cbddf90ab10a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4fe2b03281ab6833ece51581f10c26665e4aed9024ce05884e366e8bc7d47165`.
 #pragma once
 
 #include <exception>
@@ -9,6 +9,7 @@
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/platform/GpuApi.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/SessionProvider.hpp"
 
@@ -58,6 +59,18 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
             haylen::lua::Stack::push(L, index);
             callMethod(L, 1, 1);
             result = readXrSessionView(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::Target getTarget(std::uint32_t index) override {
+        haylen::xr::SessionClient::Target result{};
+        // clang-format off
+        runMethod("getTarget", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = readXrSessionTarget(L, -1);
         });
         // clang-format on
         return result;
@@ -211,6 +224,68 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         lua_getfield(L, table, "orientation");
         if (!lua_isnil(L, -1)) {
             result.orientation = haylen::lua::Stack::read<haylen::math::Quat>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    [[nodiscard]] static haylen::xr::SessionClient::Target readXrSessionTarget(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::xr::SessionClient::Target result;
+        lua_getfield(L, table, "kind");
+        if (!lua_isnil(L, -1)) {
+            result.kind = haylen::lua::Stack::read<haylen::xr::SessionClient::TargetKind>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "api");
+        if (!lua_isnil(L, -1)) {
+            result.api = haylen::lua::Stack::read<haylen::platform::GpuApi>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "color");
+        if (!lua_isnil(L, -1)) {
+            result.color = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "depth");
+        if (!lua_isnil(L, -1)) {
+            result.depth = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "colorFormat");
+        if (!lua_isnil(L, -1)) {
+            result.colorFormat = haylen::lua::Stack::read<haylen::xr::SessionClient::ColorFormat>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "depthFormat");
+        if (!lua_isnil(L, -1)) {
+            result.depthFormat = haylen::lua::Stack::read<haylen::xr::SessionClient::DepthFormat>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "width");
+        if (!lua_isnil(L, -1)) {
+            result.width = haylen::lua::Stack::read<std::int32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "height");
+        if (!lua_isnil(L, -1)) {
+            result.height = haylen::lua::Stack::read<std::int32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "layer");
+        if (!lua_isnil(L, -1)) {
+            result.layer = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "layers");
+        if (!lua_isnil(L, -1)) {
+            result.layers = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "viewport");
+        if (!lua_isnil(L, -1)) {
+            result.viewport = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
         }
         lua_pop(L, 1);
         return result;

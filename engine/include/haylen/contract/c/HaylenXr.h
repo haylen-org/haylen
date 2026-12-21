@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `9b91b74ca23ab26f7f28dcebbe1cc05ca8252b4f0dccd309cd680821c869058a`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `d890e6e74ddd835e567684da765b5628b95b79f091bc8ccbbaec89a22f4ea9ee`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenPlatform.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -49,6 +50,15 @@ enum HaylenXrSessionSpace { HAYLEN_XR_SESSION_SPACE_LOCAL = 0, HAYLEN_XR_SESSION
 // What happened to the session.
 enum HaylenXrSessionEventKind { HAYLEN_XR_SESSION_EVENT_KIND_STATE_CHANGED = 0, HAYLEN_XR_SESSION_EVENT_KIND_DENIED = 1, HAYLEN_XR_SESSION_EVENT_KIND_UNSUPPORTED = 2, HAYLEN_XR_SESSION_EVENT_KIND_FAILED = 3 };
 
+// What the image of a view is.
+enum HaylenXrSessionTargetKind { HAYLEN_XR_SESSION_TARGET_KIND_WINDOW = 0, HAYLEN_XR_SESSION_TARGET_KIND_TEXTURE = 1, HAYLEN_XR_SESSION_TARGET_KIND_FRAMEBUFFER = 2 };
+
+// The pixels of the color of the image of a view.
+enum HaylenXrSessionColorFormat { HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA8 = 0, HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA8_SRGB = 1, HAYLEN_XR_SESSION_COLOR_FORMAT_BGRA8 = 2, HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA16_FLOAT = 3 };
+
+// The pixels of the depth of the image of a view, which the runtime reads to reproject the frame.
+enum HaylenXrSessionDepthFormat { HAYLEN_XR_SESSION_DEPTH_FORMAT_NONE = 0, HAYLEN_XR_SESSION_DEPTH_FORMAT_DEPTH16 = 1, HAYLEN_XR_SESSION_DEPTH_FORMAT_DEPTH24_STENCIL8 = 2, HAYLEN_XR_SESSION_DEPTH_FORMAT_DEPTH32_FLOAT = 3, HAYLEN_XR_SESSION_DEPTH_FORMAT_DEPTH32_FLOAT_STENCIL8 = 4 };
+
 // What happened to the session, which stays valid while the callback runs.
 typedef struct HaylenXrSessionEvent {
     HaylenStruct header;
@@ -94,6 +104,25 @@ typedef struct HaylenXrSessionView {
 // The id of the type of `HaylenXrSessionView`, the hash of `haylen.xr.Session.View`.
 static const uint64_t HAYLEN_XR_SESSION_VIEW_TYPE = 0x0CCFBF49BE99786DULL;
 
+// The image that the engine draws a view of a frame into, which the runtime owns, shows and reprojects, and which stays valid until `endFrame`. Several views may share one image, each in its own viewport, such as the two eyes of the WebGL layer of a session of WebXR.
+typedef struct HaylenXrSessionTarget {
+    HaylenStruct header;
+    uint32_t kind;
+    uint32_t api;
+    uint64_t color;
+    uint64_t depth;
+    uint32_t colorFormat;
+    uint32_t depthFormat;
+    int32_t width;
+    int32_t height;
+    uint32_t layer;
+    uint32_t layers;
+    HaylenRect viewport;
+} HaylenXrSessionTarget;
+
+// The id of the type of `HaylenXrSessionTarget`, the hash of `haylen.xr.Session.Target`.
+static const uint64_t HAYLEN_XR_SESSION_TARGET_TYPE = 0xD1AE9B51BEA4407DULL;
+
 // Where a space is in another one.
 typedef struct HaylenXrSessionLocation {
     HaylenStruct header;
@@ -122,6 +151,8 @@ typedef struct HaylenXrSessionTable {
     HaylenResult (*beginFrame)(void* self, HaylenXrSessionFrame* result, HaylenError* error);
     // Returns a view of the frame that `beginFrame` read.
     HaylenResult (*getView)(void* self, uint32_t index, HaylenXrSessionView* result, HaylenError* error);
+    // Returns the image that the engine draws a view of the frame that `beginFrame` read into. The engine draws every view of a frame that the person sees before `endFrame`, and draws nothing of a frame that nobody sees.
+    HaylenResult (*getTarget)(void* self, uint32_t index, HaylenXrSessionTarget* result, HaylenError* error);
     // Tells where a space is in another one at the moment that the frame of `beginFrame` shows, such as the viewer in the floor of the room.
     HaylenResult (*locate)(void* self, uint32_t space, uint32_t base, HaylenXrSessionLocation* result, HaylenError* error);
     // Hands the frame of `beginFrame` back to the runtime once the engine drew it.

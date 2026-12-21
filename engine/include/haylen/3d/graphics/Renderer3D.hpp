@@ -47,6 +47,10 @@ class Device;
 class FrameComposer;
 } // namespace haylen::graphics
 
+namespace haylen::xr {
+class Session;
+} // namespace haylen::xr
+
 namespace haylen::graphics3d {
 
 class Anchor3D;
@@ -109,6 +113,16 @@ class Renderer3D final : public graphics::FrameSource {
     // Draws the world through each subcamera into a view of the destination that covers the viewport of that subcamera, as `render` does, while the views share one preparation of the world through the group camera: the views cull the instances that the group camera cannot see, take the levels of detail, the occluders and the layers that it sees, take the lights that reach its sight, ranked from its position, and read the shadows planned for it, which draw once for every view, and draw their surfaces in the order of their distance from it. Each subcamera keeps its own position, projection, viewport, settings of its image, effects and tone mapping, and lights its surfaces from its own eye. The group camera spans what every subcamera sees, such as a camera between the eyes of a headset with a field of view that holds both, or a camera that holds the panes of a wall of screens. Throws as `render` does, and `std::invalid_argument` for no subcamera or more than `kMaxSubcameras`, a missing subcamera, or a group camera or a subcamera with stereo.
     void renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options);
     void renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras);
+
+    // The order of the views of a session among the entries of their images, and whether the first view of the session also draws into the destination that the frame sends its entries to, such as the window of a desktop that shows what the person in the headset sees.
+    struct SessionOptions {
+        int order = 0;
+        bool mirror = false;
+    };
+
+    // Draws the world through every view of the frame of an XR session into the image of that view, which the runtime owns and shows, with the depth of the views where the runtime takes it for its reprojection. The camera places the space of the session in the world through its position and rotation, so every view looks from the camera turned and moved by the pose of the view, and gives every view its settings, effects and tone mapping, while each view takes the field of view of its eye. The views share one preparation of the world through a group camera that spans every eye, as `renderGroup` does, for each image that they share, and draw nothing in a frame that the person does not see. A mirror draws the first view again into the viewport of the camera in the destination of the frame, with the vertical field of view of that eye. Throws as `renderGroup` does, and `std::invalid_argument` for a session whose images belong to another graphics API than the device, or that the device does not draw into.
+    void renderSession(std::shared_ptr<RenderWorld3D> world, const xr::Session& session, const Camera3D& camera, const SessionOptions& options);
+    void renderSession(std::shared_ptr<RenderWorld3D> world, const xr::Session& session, const Camera3D& camera);
 
     // A frame of a scene transition of 3D: its kind, the images of the change, the eased progress from 0 to 1 and the color of its edge.
     struct Transition {

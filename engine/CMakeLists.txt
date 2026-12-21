@@ -349,6 +349,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/ScreenGlobalIllumination3D.cpp
   src/3d/graphics/ScreenPass3D.cpp
   src/3d/graphics/ScreenReflections3D.cpp
+  src/3d/graphics/SessionViews3D.cpp
   src/3d/graphics/ScreenTrace3D.cpp
   src/3d/graphics/Shaders3D.cpp
   src/3d/graphics/ShadowAtlas3D.cpp

@@ -17,14 +17,14 @@
 // clang-format off
 EM_JS_DEPS(haylen_web_xr, "$GL");
 
-EM_JS(void, haylen_js_xr_support, (double question, const char* mode, int webGl), {
-    Module.haylenRuntime.page.xr.support(question, UTF8ToString(mode), webGl !== 0);
+EM_JS(void, haylen_js_xr_support, (double question, const char* mode, const char* api), {
+    Module.haylenRuntime.page.xr.support(question, UTF8ToString(mode), UTF8ToString(api));
 });
 
-// The session binds to the WebGL2 context that the window draws with, which a WebGPU device leaves without one.
-EM_JS(void, haylen_js_xr_open, (double id, const char* mode, const char* space, const char* required, const char* optional), {
+// The session binds to the WebGL2 context that the window draws with, or to the WebGPU device of the canvas, which a WebGPU device leaves without a WebGL2 context.
+EM_JS(void, haylen_js_xr_open, (double id, const char* mode, const char* space, const char* required, const char* optional, const char* api), {
     const context = GL.currentContext ? GL.currentContext.GLctx : null;
-    Module.haylenRuntime.page.xr.open(id, UTF8ToString(mode), UTF8ToString(space), UTF8ToString(required), UTF8ToString(optional), context);
+    Module.haylenRuntime.page.xr.open(id, UTF8ToString(mode), UTF8ToString(space), UTF8ToString(required), UTF8ToString(optional), context, UTF8ToString(api));
 });
 // clang-format on
 
@@ -51,7 +51,8 @@ void Runtime::getSupport(haylen::xr::RuntimeClient::Mode mode, HaylenCallback do
     const std::uint64_t question = nextQuestion++;
     questions.emplace(question, std::move(answer));
     const std::string name(core::EnumNames<haylen::xr::RuntimeClient::Mode>::name(mode));
-    haylen_js_xr_support(static_cast<double>(question), name.c_str(), Services::getGraphicsApi() == gpu::Device::Api::WebGl2 ? 1 : 0);
+    const std::string api(core::EnumNames<platform::GpuApi>::name(getApi()));
+    haylen_js_xr_support(static_cast<double>(question), name.c_str(), api.c_str());
 }
 
 // The page answers the request of the session later, since browsers ask the person and start the session asynchronously, so every state and every refusal reaches the session through its events.
@@ -70,7 +71,8 @@ haylen::xr::SessionClient Runtime::open(const haylen::xr::RuntimeClient::Request
     const std::string space(core::EnumNames<haylen::xr::SessionClient::Space>::name(request.space));
     const std::string required = joinFeatures(request.required);
     const std::string optional = joinFeatures(request.optional);
-    haylen_js_xr_open(static_cast<double>(id), mode.c_str(), space.c_str(), required.c_str(), optional.c_str());
+    const std::string api(core::EnumNames<platform::GpuApi>::name(getApi()));
+    haylen_js_xr_open(static_cast<double>(id), mode.c_str(), space.c_str(), required.c_str(), optional.c_str(), api.c_str());
     return client;
 }
 
@@ -120,6 +122,16 @@ void Runtime::playFrame() {
     if (!running->playFrame()) {
         holdFrames(false);
     }
+}
+
+// The contract names the graphics APIs with the names of the device, so a name that it lacks is a defect of the engine.
+platform::GpuApi Runtime::getApi() {
+    const std::optional<platform::GpuApi> api = core::EnumNames<platform::GpuApi>::fromName(core::EnumNames<gpu::Device::Api>::name(Services::getGraphicsApi()));
+    if (!api) {
+        throw std::logic_error("The plugin contract has no name for the graphics API of the device.");
+    }
+
+    return *api;
 }
 
 // The page names the features of WebXR in its own words, which it takes from the names of the engine, so the list crosses as one line.

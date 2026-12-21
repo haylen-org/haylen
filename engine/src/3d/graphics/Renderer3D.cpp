@@ -31,6 +31,7 @@
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "3d/graphics/SessionViews3D.hpp"
 #include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
@@ -71,6 +72,7 @@
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "haylen/xr/Session.hpp"
 #include "math/HalfFloat.hpp"
 
 namespace haylen::graphics3d {
@@ -1366,6 +1368,7 @@ struct Renderer3D::State {
     bool shadersRead = false;
     bool waitedForShaders = false;
     Stats stats;
+    SessionViews3D sessions{device, composer};
     EffectEntry::Registry effects;
     ToneEntry::Registry toneMappings;
     AntialiasingEntry::Registry antialiasings;
@@ -6704,6 +6707,19 @@ void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3
     renderGroup(std::move(world), group, subcameras, ViewOptions{});
 }
 
+void Renderer3D::renderSession(std::shared_ptr<RenderWorld3D> world, const xr::Session& session, const Camera3D& camera, const SessionOptions& options) {
+    State& current = *state;
+    if (!current.drawing) {
+        throw std::logic_error("A 3D view draws only while the frame draws, such as in the render hook of a scene.");
+    }
+
+    current.sessions.render(*this, world, session, camera, options, current.frame);
+}
+
+void Renderer3D::renderSession(std::shared_ptr<RenderWorld3D> world, const xr::Session& session, const Camera3D& camera) {
+    renderSession(std::move(world), session, camera, SessionOptions{});
+}
+
 core::Connection Renderer3D::addEffect(std::string name, std::shared_ptr<ViewEffect3D> effect, core::Lifetime owner) {
     if (name.empty()) {
         throw std::invalid_argument("An effect of 3D views needs a name.");
@@ -7457,6 +7473,7 @@ void Renderer3D::State::postDebugLabels(const View& view) {
 void Renderer3D::endFrame() noexcept {
     State& current = *state;
     current.drawing = false;
+    current.sessions.endFrame(current.frame);
     current.transitions.clear();
     current.settling = false;
     for (std::size_t index = 0; index < current.viewCount; ++index) {

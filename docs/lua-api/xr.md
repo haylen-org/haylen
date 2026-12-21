@@ -82,6 +82,8 @@ A session of XR. Its properties are read-only.
 | `frameRate` | number | The frame rate of the session, or `0` where the runtime does not tell it. |
 | `frameRates` | list of numbers | The frame rates that the runtime offers, empty where it picks the rate itself. |
 
+The function [`graphics3d.renderSession`](graphics3d.md#graphics3drendersessionworld-session-camera-options) draws a world through the views of the session into the images that its runtime shows.
+
 ### session:locate(space)
 
 Returns `{tracked, position, orientation}`, where the space is in the space of the session at the moment that the frame shows. A runtime without the space raises its sentence, and so does a session that does not run.

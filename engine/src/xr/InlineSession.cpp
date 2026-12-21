@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/math/Quat.hpp"
@@ -36,6 +37,18 @@ SessionClient::View InlineSession::getView(std::uint32_t index) {
     const auto width = static_cast<std::uint32_t>(std::max(size.x, 0.0F));
     const auto height = static_cast<std::uint32_t>(std::max(size.y, 0.0F));
     return {.pose = pose, .fov = math::Vec4{-right, right, top, -top}, .width = width, .height = height, .scale = 1.0F};
+}
+
+// The one view draws into the whole window, as every view of the screen does.
+SessionClient::Target InlineSession::getTarget(std::uint32_t index) {
+    if (index != 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of the runtime \"inline\" has one view, the view 0.");
+    }
+
+    const math::Vec2 size = engine.getWindow().getFramebufferSize();
+    const auto width = static_cast<std::int32_t>(std::max(size.x, 0.0F));
+    const auto height = static_cast<std::int32_t>(std::max(size.y, 0.0F));
+    return {.kind = SessionClient::TargetKind::Window, .width = width, .height = height, .layers = 1, .viewport = {0.0F, 0.0F, size.x, size.y}};
 }
 
 SessionClient::Location InlineSession::locate(SessionClient::Space target, SessionClient::Space base) {

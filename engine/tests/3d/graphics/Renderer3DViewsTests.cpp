@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/SessionViews3D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -29,9 +30,13 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/xr/RuntimesClient.hpp"
+#include "haylen/xr/Session.hpp"
+#include "haylen/xr/Xr.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/TestXrRuntime.hpp"
 
 namespace haylen::graphics3d {
 
@@ -140,6 +145,45 @@ TEST_F(Renderer3DViewsTest, DrawsTheSubcamerasOfAGroupWithOnePreparationOfTheWor
     EXPECT_EQ(grouped.instances, separate.instances);
     EXPECT_EQ(grouped.shadowTiles * 2, separate.shadowTiles);
     EXPECT_EQ(getGpu().getLastFrame().passes.size() + 1, separatePasses);
+}
+
+// The views of an XR session draw side by side into the one image of its runtime with one preparation of the world, which the device takes once and lets go once the session ends, and the mirror draws the first eye again into the window.
+TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) {
+    static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(xr::Session::Mode::ImmersiveVr);
+    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    std::shared_ptr<xr::Session> session;
+    engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(xr::Session::State::Ready);
+    provided->report(xr::Session::State::Focused);
+    ASSERT_NE(session, nullptr);
+
+    Renderer3D::SessionOptions options;
+    // clang-format off
+    drawEachFrame([this, &session, &options](core::Engine&) {
+        getRenderer().renderSession(world, *session, group, options);
+    });
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().views, 2U);
+    EXPECT_EQ(getGpu().getExternalImageCount(), 2U);
+    fixture.frames(3);
+    EXPECT_EQ(getGpu().getExternalImageCount(), 2U);
+
+    options.mirror = true;
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().views, 3U);
+
+    provided->report(xr::Session::State::Ended);
+    fixture.frames(static_cast<int>(SessionViews3D::kKeptFrames) + 2);
+    EXPECT_EQ(getRenderer().getStats().views, 0U);
+    EXPECT_EQ(getGpu().getExternalImageCount(), 0U);
+    EXPECT_EQ(engine.getError(), nullptr);
 }
 
 // A subcamera that lies wholly outside the destination draws nothing, and the next one that shows leads the group.

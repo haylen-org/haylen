@@ -88,6 +88,7 @@ void Session::apply(const SessionClient::Event& event) {
 
     if (!isRunning()) {
         views.clear();
+        targets.clear();
         shown = false;
     }
 
@@ -96,7 +97,7 @@ void Session::apply(const SessionClient::Event& event) {
     }
 }
 
-// The views are read into storage that the next frames reuse, so a frame allocates nothing once the session drew its first one.
+// The views and their images are read into storage that the next frames reuse, so a frame allocates nothing once the session drew its first one, and a frame that nobody sees asks for no image.
 void Session::beginFrame() {
     const SessionClient::Frame frame = client.beginFrame();
     displayTime = frame.displayTime;
@@ -104,6 +105,12 @@ void Session::beginFrame() {
     views.resize(frame.viewCount);
     for (std::uint32_t index = 0; index < frame.viewCount; ++index) {
         views[index] = client.getView(index);
+    }
+
+    const std::uint32_t drawn = shown ? frame.viewCount : 0;
+    targets.resize(drawn);
+    for (std::uint32_t index = 0; index < drawn; ++index) {
+        targets[index] = client.getTarget(index);
     }
 
     begun = true;
@@ -126,6 +133,7 @@ void Session::release() noexcept {
     listener = {};
     state = State::Ended;
     views.clear();
+    targets.clear();
     shown = false;
     begun = false;
 }

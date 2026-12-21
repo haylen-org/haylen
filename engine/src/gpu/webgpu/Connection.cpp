@@ -5,9 +5,18 @@
 #include <stdexcept>
 #include <utility>
 
+#include <emscripten/emscripten.h>
+
 #include "gpu/webgpu/Conversions.hpp"
 #include "haylen/core/Log.hpp"
 #include "platform/BoundaryGuard.hpp"
+
+// A page offers the XR device to WebGPU only through the binding of WebXR and WebGPU, and a worker has no WebXR.
+// clang-format off
+EM_JS(int, haylen_js_offers_xr_binding, (), {
+    return typeof XRGPUBinding !== "undefined" && typeof navigator.xr !== "undefined" ? 1 : 0;
+});
+// clang-format on
 
 namespace haylen::gpu::webgpu {
 
@@ -36,7 +45,7 @@ Connection::~Connection() {
     }
 }
 
-// The callbacks run spontaneously, when the browser settles its promises between frames, and the adapter of a browser without WebGPU fails before the request returns.
+// The callbacks run spontaneously, when the browser settles its promises between frames, and the adapter of a browser without WebGPU fails before the request returns. An adapter compatible with XR, which the device asks for where the page offers the binding of WebXR and WebGPU, is the one of the XR device of the system.
 Connection::Status Connection::request(const DeviceOptions& options) {
     if (status != Status::Idle) {
         return status;
@@ -54,6 +63,9 @@ Connection::Status Connection::request(const DeviceOptions& options) {
     WGPURequestAdapterOptions adapterOptions = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
     adapterOptions.powerPreference = options.adapter == DeviceOptions::Adapter::LowPower ? WGPUPowerPreference_LowPower : WGPUPowerPreference_HighPerformance;
     adapterOptions.forceFallbackAdapter = options.adapter == DeviceOptions::Adapter::Software ? 1U : 0U;
+    WGPURequestAdapterWebXROptions xr = WGPU_REQUEST_ADAPTER_WEBXR_OPTIONS_INIT;
+    xr.xrCompatible = options.xrCompatible && haylen_js_offers_xr_binding() != 0 ? 1U : 0U;
+    adapterOptions.nextInChain = &xr.chain;
     WGPURequestAdapterCallbackInfo callback = WGPU_REQUEST_ADAPTER_CALLBACK_INFO_INIT;
     callback.mode = WGPUCallbackMode_AllowSpontaneous;
     callback.callback = &Connection::receiveAdapter;

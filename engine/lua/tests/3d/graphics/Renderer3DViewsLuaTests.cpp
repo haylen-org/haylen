@@ -62,6 +62,26 @@ TEST_F(Renderer3DViewsLuaTest, DrawsTheSubcamerasOfAGroupCamera) {
     EXPECT_NE(render("graphics3d.renderGroup(world, group, {left}, {orders = 1})").find("Unknown option \"orders\"."), std::string::npos);
 }
 
+// The views of an XR session draw through the camera that places the session in the world, the mirror draws the first view again into the window, and a stereo camera or an unknown option is refused.
+TEST_F(Renderer3DViewsLuaTest, DrawsTheViewsOfAnXrSession) {
+    // clang-format off
+    fixture.runLua(R"(
+        xr, async = require('haylen.xr'), require('async')
+        async.spawn(function() session = xr.requestSessionAsync({mode = 'inline'}):await() end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return session ~= nil and session.shown") == "true"; }));
+    const haylen::graphics3d::Renderer3D& renderer = fixture.engine().getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    EXPECT_EQ(render("graphics3d.renderSession(world, session, camera)"), "nil");
+    EXPECT_EQ(renderer.getStats().views, 1U);
+    EXPECT_EQ(render("graphics3d.renderSession(world, session, camera, {order = 1, mirror = true})"), "nil");
+    EXPECT_EQ(renderer.getStats().views, 2U);
+
+    EXPECT_NE(render("graphics3d.renderSession(world, session, camera, {mirrored = true})").find("Unknown option \"mirrored\"."), std::string::npos);
+    EXPECT_NE(render("camera.stereo = {eyeSeparation = 0.06} graphics3d.renderSession(world, session, camera)").find("so it takes no stereo."), std::string::npos);
+    lua("session:close()");
+}
+
 // A mirror, a refractor and a portal each give a camera of the screen projection that looks through the surface, or nil for a camera behind it, and refuse what they cannot look through.
 TEST_F(Renderer3DViewsLuaTest, MakesTheCamerasOfMirrorsRefractorsAndPortals) {
     EXPECT_EQ(lua("local mirrored = graphics3d.reflect(camera, wall) return mirrored.projection .. ' ' .. f(mirrored.position.x, mirrored.position.z, mirrored.screen.lowerLeft.x) .. ' ' .. tostring(mirrored.obliquePlane ~= nil)"), "screen 0.50 -3.00 1.00 true");

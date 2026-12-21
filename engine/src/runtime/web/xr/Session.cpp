@@ -1,21 +1,78 @@
 #include "runtime/web/xr/Session.hpp"
 
+#include <emscripten/em_macros.h>
 #include <emscripten/emscripten.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 #include <string>
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "runtime/web/xr/Runtime.hpp"
 
 // clang-format off
+EM_JS_DEPS(haylen_web_xr_session, "$GL,$WebGPU");
+
 // The views exist only inside the animation frame of the session that plays the frame of the engine, so the page answers -1 outside one.
 EM_JS(int, haylen_js_xr_views, (double id, float* values, int capacity), {
     return Module.haylenRuntime.page.xr.views(id, HEAPF32.subarray(values >> 2, (values >> 2) + capacity * 14));
+});
+
+// The framebuffers of WebGL and the textures of WebGPU that the page hands out take a name of the module, which they keep while frames hand them out, so the engine meets the images of a swapchain again by their names. The engine holds a reference to every texture it draws into, so the name of a texture stays its own while the engine keeps it.
+EM_JS(int, haylen_js_xr_target, (double id, int index, double frame, double* values), {
+    const xr = Module.haylenRuntime.page.xr;
+    const target = xr.target(id, index);
+    if (target === null) {
+        return 0;
+    }
+
+    const names = xr.names(id);
+    const name = (object) => {
+        if (object === null) {
+            return 0;
+        }
+
+        if (!names.has(object)) {
+            const framebuffer = target.kind === 2;
+            const named = framebuffer ? GL.getNewId(GL.framebuffers) : WebGPU.importJsTexture(object);
+            if (framebuffer) {
+                GL.framebuffers[named] = object;
+            }
+
+            names.set(object, { named, frame });
+        }
+
+        const entry = names.get(object);
+        entry.frame = frame;
+        return entry.named;
+    };
+
+    HEAPF64.set([target.kind, name(target.color), name(target.depth), target.colorFormat, target.depthFormat, target.width, target.height, target.layer, target.layers, ...target.viewport], values >> 3);
+    return 1;
+});
+
+// The page lets go of the names of the images that no frame handed out since the frame named, such as those of a session that the engine released, whose images the browser destroys.
+EM_JS(void, haylen_js_xr_forget_names, (double id, double before), {
+    const names = Module.haylenRuntime.page.xr.names(id);
+    for (const [object, entry] of names) {
+        if (entry.frame >= before) {
+            continue;
+        }
+
+        if (object instanceof WebGLFramebuffer) {
+            GL.framebuffers[entry.named] = null;
+        } else {
+            _wgpuTextureRelease(entry.named);
+        }
+
+        names.delete(object);
+    }
 });
 
 EM_JS(double, haylen_js_xr_time, (double id), {
@@ -54,6 +111,7 @@ Session::Session(Runtime& owner, std::uint64_t value, core::ContractCallback cal
 
 // A session that shows nothing, hidden or before its first animation frame, plays the frame of the engine without views.
 haylen::xr::SessionClient::Frame Session::beginFrame() {
+    ++frames;
     const int count = haylen_js_xr_views(static_cast<double>(id), values.data(), static_cast<int>(kMaxViews));
     viewCount = count > 0 ? static_cast<std::uint32_t>(count) : 0;
     const double time = haylen_js_xr_time(static_cast<double>(id)) / 1000.0;
@@ -70,6 +128,21 @@ haylen::xr::SessionClient::View Session::getView(std::uint32_t index) {
     const auto width = static_cast<std::uint32_t>(std::max(view[11], 0.0F));
     const auto height = static_cast<std::uint32_t>(std::max(view[12], 0.0F));
     return {.pose = pose, .fov = math::Vec4{view[7], view[8], view[9], view[10]}, .width = width, .height = height, .scale = view[13]};
+}
+
+// The page answers only inside the animation frame of a session that the person sees, which is when the engine draws.
+haylen::xr::SessionClient::Target Session::getTarget(std::uint32_t index) {
+    if (index >= viewCount) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The frame of the session of WebXR has no view " + std::to_string(index) + ".");
+    }
+
+    std::array<double, kTargetNumbers> numbers{};
+    if (haylen_js_xr_target(static_cast<double>(id), static_cast<int>(index), static_cast<double>(frames), numbers.data()) == 0) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, "The session of WebXR has images only inside its frames, while the person sees them.");
+    }
+
+    const math::Rect2D viewport{static_cast<float>(numbers[9]), static_cast<float>(numbers[10]), static_cast<float>(numbers[11]), static_cast<float>(numbers[12])};
+    return {.kind = static_cast<haylen::xr::SessionClient::TargetKind>(numbers[0]), .api = Runtime::getApi(), .color = static_cast<std::uint64_t>(numbers[1]), .depth = static_cast<std::uint64_t>(numbers[2]), .colorFormat = static_cast<haylen::xr::SessionClient::ColorFormat>(numbers[3]), .depthFormat = static_cast<haylen::xr::SessionClient::DepthFormat>(numbers[4]), .width = static_cast<std::int32_t>(numbers[5]), .height = static_cast<std::int32_t>(numbers[6]), .layer = static_cast<std::uint32_t>(numbers[7]), .layers = static_cast<std::uint32_t>(numbers[8]), .viewport = viewport};
 }
 
 haylen::xr::SessionClient::Location Session::locate(haylen::xr::SessionClient::Space target, haylen::xr::SessionClient::Space base) {
@@ -129,7 +202,14 @@ void Session::close() noexcept {
     haylen_js_xr_end(static_cast<double>(id));
 }
 
+void Session::endFrame() {
+    if (frames > kNamedFrames) {
+        haylen_js_xr_forget_names(static_cast<double>(id), static_cast<double>(frames - kNamedFrames));
+    }
+}
+
 void Session::release() noexcept {
+    haylen_js_xr_forget_names(static_cast<double>(id), std::numeric_limits<double>::infinity());
     haylen_js_xr_release(static_cast<double>(id));
     runtime.forget(id);
 }

@@ -119,6 +119,36 @@
             {"name": "unsupported", "documentation": "The runtime lacks a feature that the session needs, which the event names, and the session reports nothing more."},
             {"name": "failed", "documentation": "The runtime could not open the session, for the reason that the event carries, and the session reports nothing more."}
           ]
+        },
+        {
+          "name": "TargetKind",
+          "documentation": "What the image of a view is.",
+          "values": [
+            {"name": "window", "documentation": "The window of the app, which an inline session draws into like any view of the screen."},
+            {"name": "texture", "documentation": "A texture of the graphics API, or a layer of an array of textures, which the runtime owns and shows."},
+            {"name": "framebuffer", "documentation": "A framebuffer of OpenGL, OpenGL ES or WebGL2 whose attachments the runtime keeps, which only passes of their own draw into, such as the framebuffer of the WebGL layer of a session of WebXR."}
+          ]
+        },
+        {
+          "name": "ColorFormat",
+          "documentation": "The pixels of the color of the image of a view.",
+          "values": [
+            {"name": "rgba8", "documentation": "Four channels of 8 bits, which hold the colors of sRGB with their curve, as the engine writes them."},
+            {"name": "rgba8Srgb", "documentation": "Four channels of 8 bits that the GPU encodes with the curve of sRGB as it writes them."},
+            {"name": "bgra8", "documentation": "Four channels of 8 bits in the order blue, green, red and alpha, which hold the colors of sRGB with their curve."},
+            {"name": "rgba16Float", "documentation": "Four channels of half floats, which hold linear light."}
+          ]
+        },
+        {
+          "name": "DepthFormat",
+          "documentation": "The pixels of the depth of the image of a view, which the runtime reads to reproject the frame.",
+          "values": [
+            {"name": "none", "documentation": "The view hands the runtime no depth."},
+            {"name": "depth16", "documentation": "A depth of 16 bits."},
+            {"name": "depth24Stencil8", "documentation": "A depth of 24 bits with a stencil of 8 bits."},
+            {"name": "depth32Float", "documentation": "A depth of 32-bit floats."},
+            {"name": "depth32FloatStencil8", "documentation": "A depth of 32-bit floats with a stencil of 8 bits."}
+          ]
         }
       ],
       "structs": [
@@ -160,6 +190,23 @@
           ]
         },
         {
+          "name": "Target",
+          "documentation": "The image that the engine draws a view of a frame into, which the runtime owns, shows and reprojects, and which stays valid until `endFrame`. Several views may share one image, each in its own viewport, such as the two eyes of the WebGL layer of a session of WebXR.",
+          "fields": [
+            {"name": "kind", "type": "enum<TargetKind>", "documentation": "What the image is."},
+            {"name": "api", "type": "enum<platform.GpuApi>", "documentation": "The graphics API of the image, which is the one of the GPU device of the app."},
+            {"name": "color", "type": "u64", "documentation": "The color of the image in the graphics API: the name of a texture or a framebuffer of OpenGL, OpenGL ES or WebGL2, an `id<MTLTexture>` of Metal, a `VkImage` of Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` of Direct3D or a `WGPUTexture` of WebGPU, and 0 for the window."},
+            {"name": "depth", "type": "u64", "documentation": "The depth of the image in the same form, which the engine writes the depth of the view into for the runtime, or 0 for none."},
+            {"name": "colorFormat", "type": "enum<ColorFormat>", "documentation": "The pixels of the color."},
+            {"name": "depthFormat", "type": "enum<DepthFormat>", "documentation": "The pixels of the depth, `none` without one."},
+            {"name": "width", "type": "i32", "documentation": "The width of the image in pixels."},
+            {"name": "height", "type": "i32", "documentation": "The height of the image in pixels."},
+            {"name": "layer", "type": "u32", "documentation": "The layer of an array of textures that the view draws into, 0 for a texture without layers."},
+            {"name": "layers", "type": "u32", "documentation": "The layers of the texture, 1 for a texture without layers."},
+            {"name": "viewport", "type": "rect", "documentation": "The pixels of the image that the view covers, from its top left."}
+          ]
+        },
+        {
           "name": "Location",
           "documentation": "Where a space is in another one.",
           "fields": [
@@ -192,6 +239,14 @@
           "errors": ["invalid"],
           "parameters": [{"name": "index", "type": "u32", "documentation": "The view, from 0 to the views of the frame."}],
           "returns": {"type": "struct<View>", "documentation": "The view."}
+        },
+        {
+          "name": "getTarget",
+          "documentation": "Returns the image that the engine draws a view of the frame that `beginFrame` read into. The engine draws every view of a frame that the person sees before `endFrame`, and draws nothing of a frame that nobody sees.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The view, from 0 to the views of the frame."}],
+          "returns": {"type": "struct<Target>", "documentation": "The image of the view."}
         },
         {
           "name": "locate",

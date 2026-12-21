@@ -10,13 +10,14 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/platform/GpuApi.hpp"
 #include "haylen/xr/RuntimeProvider.hpp"
 #include "haylen/xr/SystemRuntimeProvider.hpp"
 #include "runtime/web/xr/Session.hpp"
 
 namespace haylen::platform::web::xr {
 
-// The runtime `webXr` of the page, which the web platform provides as `haylen.xr.SystemRuntime`. The `HaylenPageXr` of `platform/web/haylen-page.js` asks `navigator.xr`, opens the immersive sessions inside the activation that a click, a tap or a key of the person gives the page, binds them to the WebGL2 context of the canvas and plays the frames of the engine from the animation frames of the session, whose views the sessions read in the frame. The Worker mode has no WebXR, since browsers offer it only to pages, so the runtime of a worker answers `unsupported` with the reason.
+// The runtime `webXr` of the page, which the web platform provides as `haylen.xr.SystemRuntime`. The `HaylenPageXr` of `platform/web/haylen-page.js` asks `navigator.xr`, opens the immersive sessions inside the activation that a click, a tap or a key of the person gives the page, binds them to the WebGL2 context of the canvas, or to the WebGPU device of the app through the binding of WebXR and WebGPU where the browser has it, and plays the frames of the engine from the animation frames of the session, whose views the sessions read in the frame. The Worker mode has no WebXR, since browsers offer it only to pages, so the runtime of a worker answers `unsupported` with the reason.
 class Runtime final : public haylen::xr::RuntimeProvider {
   public:
     // The provider of `haylen.xr.SystemRuntime`, which hands the engine the runtime.
@@ -53,6 +54,9 @@ class Runtime final : public haylen::xr::RuntimeProvider {
 
     // Plays one frame of the engine inside an animation frame of a session.
     static void playFrame();
+
+    // The graphics API that the app draws through, whose images the sessions hand the engine.
+    [[nodiscard]] static platform::GpuApi getApi();
 
   private:
     template <typename T> [[nodiscard]] static T readName(std::string_view name);

@@ -20,9 +20,13 @@
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
+    // The handles of the color and the depth of the image that both views draw into.
+    static constexpr std::uint64_t kColor = 0x7E57'0001;
+    static constexpr std::uint64_t kDepth = 0x7E57'0002;
+
     class Session final : public xr::SessionProvider {
       public:
         Session(TestXrRuntime& owner, core::ContractCallback callback) : runtime(owner), events(std::move(callback)) {}
@@ -44,6 +48,16 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             const float eye = index == 0 ? -0.032F : 0.032F;
             const xr::SessionClient::Pose pose{.position = math::Vec3{static_cast<float>(runtime.begins) + eye, 1.6F, 0.0F}, .orientation = math::Quat::identity()};
             return {.pose = pose, .fov = {-0.8F, 0.8F, 0.8F, -0.8F}, .width = 1024, .height = 1024, .scale = 1.0F};
+        }
+
+        // Both views draw into one image of the runtime, side by side, with its depth.
+        [[nodiscard]] xr::SessionClient::Target getTarget(std::uint32_t index) override {
+            if (index > 1) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime has two views.");
+            }
+
+            const float left = index == 0 ? 0.0F : 1024.0F;
+            return {.kind = xr::SessionClient::TargetKind::Texture, .color = kColor, .depth = kDepth, .colorFormat = xr::SessionClient::ColorFormat::Rgba8Srgb, .depthFormat = xr::SessionClient::DepthFormat::Depth32Float, .width = 2048, .height = 1024, .layers = 1, .viewport = {left, 0.0F, 1024.0F, 1024.0F}};
         }
 
         [[nodiscard]] xr::SessionClient::Location locate(xr::SessionClient::Space target, xr::SessionClient::Space) override {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4f01a55104d0183b64c5887554f7d346ffb0c9b62a1218720055e6988ca7dcb4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `60086a29d2025eca277cd5b2bfd79efe7652e29c90f13356c44b0dd1dbe9ee0c`.
 #pragma once
 
 #include <array>
@@ -19,10 +19,11 @@ class SessionClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 12> methods{{
+        static constexpr std::array<luaL_Reg, 13> methods{{
             {"getState", &getState},
             {"beginFrame", &beginFrame},
             {"getView", &getView},
+            {"getTarget", &getTarget},
             {"locate", &locate},
             {"endFrame", &endFrame},
             {"getFrameRateCount", &getFrameRateCount},
@@ -66,6 +67,18 @@ class SessionClientBinding final {
             const auto index = haylen::lua::Stack::read<std::uint32_t>(L, 2);
             const auto result = client.getView(index);
             pushXrSessionView(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getTarget(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto index = haylen::lua::Stack::read<std::uint32_t>(L, 2);
+            const auto result = client.getTarget(index);
+            pushXrSessionTarget(L, result);
             return 1;
         });
         // clang-format on
@@ -183,6 +196,32 @@ class SessionClientBinding final {
         lua_setfield(L, -2, "position");
         haylen::lua::Stack::push(L, value.orientation);
         lua_setfield(L, -2, "orientation");
+    }
+
+    static void pushXrSessionTarget(lua_State* L, const haylen::xr::SessionClient::Target& value) {
+        lua_createtable(L, 0, 11);
+        haylen::lua::Stack::push(L, value.kind);
+        lua_setfield(L, -2, "kind");
+        haylen::lua::Stack::push(L, value.api);
+        lua_setfield(L, -2, "api");
+        haylen::lua::Stack::push(L, value.color);
+        lua_setfield(L, -2, "color");
+        haylen::lua::Stack::push(L, value.depth);
+        lua_setfield(L, -2, "depth");
+        haylen::lua::Stack::push(L, value.colorFormat);
+        lua_setfield(L, -2, "colorFormat");
+        haylen::lua::Stack::push(L, value.depthFormat);
+        lua_setfield(L, -2, "depthFormat");
+        haylen::lua::Stack::push(L, value.width);
+        lua_setfield(L, -2, "width");
+        haylen::lua::Stack::push(L, value.height);
+        lua_setfield(L, -2, "height");
+        haylen::lua::Stack::push(L, value.layer);
+        lua_setfield(L, -2, "layer");
+        haylen::lua::Stack::push(L, value.layers);
+        lua_setfield(L, -2, "layers");
+        haylen::lua::Stack::push(L, value.viewport);
+        lua_setfield(L, -2, "viewport");
     }
 
     static void pushXrSessionView(lua_State* L, const haylen::xr::SessionClient::View& value) {

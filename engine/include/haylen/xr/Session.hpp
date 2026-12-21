@@ -17,7 +17,7 @@ namespace haylen::xr {
 
 class Xr;
 
-// A session of XR that a runtime opened for the app, which `Xr::requestSession` answers once the system made it. It keeps what the runtime reports, its state and, in every frame while it runs, the frame of the runtime with its views, all predicted for the moment that the frame shows, which the XR plugin reads before the app updates, so the app never draws with a pose of the frame before. The session ends when the runtime ends it, when the app closes it, when its owner ends or when the engine stops, and lets its runtime go once it ended.
+// A session of XR that a runtime opened for the app, which `Xr::requestSession` answers once the system made it. It keeps what the runtime reports, its state and, in every frame while it runs, the frame of the runtime with its views, all predicted for the moment that the frame shows, and the images that the views draw into, which the XR plugin reads before the app updates, so the app never draws with a pose of the frame before. The session ends when the runtime ends it, when the app closes it, when its owner ends or when the engine stops, and lets its runtime go once it ended.
 class Session final {
   public:
     using Mode = RuntimeClient::Mode;
@@ -26,6 +26,7 @@ class Session final {
     using Pose = SessionClient::Pose;
     using View = SessionClient::View;
     using Location = SessionClient::Location;
+    using Target = SessionClient::Target;
 
     // The session that an app asks for: its mode, the space that the poses of its views are in, `viewer` for an inline session and `local` for an immersive one when it names none, and the features of the runtime that it needs or uses where the runtime has them.
     struct Options {
@@ -73,6 +74,11 @@ class Session final {
     // The views of the frame that the app updates, in the space of the session, empty before the first frame.
     [[nodiscard]] std::span<const View> getViews() const noexcept {
         return views;
+    }
+
+    // The images that the views of the frame that the app updates draw into, one for each view, which the runtime owns and which stay valid until the frame ends, empty while the person sees nothing of the frame.
+    [[nodiscard]] std::span<const Target> getTargets() const noexcept {
+        return targets;
     }
 
     // Tells where a space is in the space of the session at the moment that the frame shows. Throws `core::ContractError` with `unsupported` for a space that the session did not ask for, and `std::logic_error` for a session that does not run.
@@ -127,6 +133,7 @@ class Session final {
     bool shown = false;
     bool begun = false;
     std::vector<View> views;
+    std::vector<Target> targets;
 };
 
 } // namespace haylen::xr

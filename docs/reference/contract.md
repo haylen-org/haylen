@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 122 of the contract.
+The engine follows version 123 of the contract.
 
 ## The context audio
 
@@ -5224,6 +5224,7 @@ In Lua: the module `haylen.xr` reaches it.
 | `getState()` | `enum<State>` | `frame` | None | Returns where the session is in its life. |
 | `beginFrame()` | `struct<Frame>` | `frame` | `failed` | Reads the frame of the runtime that the frame of the engine draws, with the moment that the runtime predicts it shows. The engine calls it once in every frame while the session runs, before the app updates. |
 | `getView(index: u32)` | `struct<View>` | `frame` | `invalid` | Returns a view of the frame that `beginFrame` read. |
+| `getTarget(index: u32)` | `struct<Target>` | `frame` | `invalid`, `failed` | Returns the image that the engine draws a view of the frame that `beginFrame` read into. The engine draws every view of a frame that the person sees before `endFrame`, and draws nothing of a frame that nobody sees. |
 | `locate(space: enum<Space>, base: enum<Space>)` | `struct<Location>` | `frame` | `unsupported` | Tells where a space is in another one at the moment that the frame of `beginFrame` shows, such as the viewer in the floor of the room. |
 | `endFrame()` | Nothing | `frame` | `failed` | Hands the frame of `beginFrame` back to the runtime once the engine drew it. |
 | `getFrameRateCount()` | `u32` | `frame` | None | Returns how many frame rates the runtime offers the session, 0 where it picks the rate itself. |
@@ -5271,6 +5272,39 @@ What happened to the session.
 | `unsupported` | The runtime lacks a feature that the session needs, which the event names, and the session reports nothing more. |
 | `failed` | The runtime could not open the session, for the reason that the event carries, and the session reports nothing more. |
 
+#### The enum `Session.TargetKind` of xr
+
+What the image of a view is.
+
+| Value | Description |
+| --- | --- |
+| `window` | The window of the app, which an inline session draws into like any view of the screen. |
+| `texture` | A texture of the graphics API, or a layer of an array of textures, which the runtime owns and shows. |
+| `framebuffer` | A framebuffer of OpenGL, OpenGL ES or WebGL2 whose attachments the runtime keeps, which only passes of their own draw into, such as the framebuffer of the WebGL layer of a session of WebXR. |
+
+#### The enum `Session.ColorFormat` of xr
+
+The pixels of the color of the image of a view.
+
+| Value | Description |
+| --- | --- |
+| `rgba8` | Four channels of 8 bits, which hold the colors of sRGB with their curve, as the engine writes them. |
+| `rgba8Srgb` | Four channels of 8 bits that the GPU encodes with the curve of sRGB as it writes them. |
+| `bgra8` | Four channels of 8 bits in the order blue, green, red and alpha, which hold the colors of sRGB with their curve. |
+| `rgba16Float` | Four channels of half floats, which hold linear light. |
+
+#### The enum `Session.DepthFormat` of xr
+
+The pixels of the depth of the image of a view, which the runtime reads to reproject the frame.
+
+| Value | Description |
+| --- | --- |
+| `none` | The view hands the runtime no depth. |
+| `depth16` | A depth of 16 bits. |
+| `depth24Stencil8` | A depth of 24 bits with a stencil of 8 bits. |
+| `depth32Float` | A depth of 32-bit floats. |
+| `depth32FloatStencil8` | A depth of 32-bit floats with a stencil of 8 bits. |
+
 #### The struct `Session.Event` of xr
 
 What happened to the session, which stays valid while the callback runs.
@@ -5311,6 +5345,24 @@ One view of a frame, such as an eye of a headset.
 | `width` | `u32` | The pixels of the width of the image of the view that the runtime recommends. |
 | `height` | `u32` | The pixels of the height of the image of the view that the runtime recommends. |
 | `scale` | `f32` | The share of the recommended size that the engine draws the view at, from 0 to 1, which the app lowers to keep its frames on time. |
+
+#### The struct `Session.Target` of xr
+
+The image that the engine draws a view of a frame into, which the runtime owns, shows and reprojects, and which stays valid until `endFrame`. Several views may share one image, each in its own viewport, such as the two eyes of the WebGL layer of a session of WebXR.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<TargetKind>` | What the image is. |
+| `api` | `enum<platform.GpuApi>` | The graphics API of the image, which is the one of the GPU device of the app. |
+| `color` | `u64` | The color of the image in the graphics API: the name of a texture or a framebuffer of OpenGL, OpenGL ES or WebGL2, an `id<MTLTexture>` of Metal, a `VkImage` of Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` of Direct3D or a `WGPUTexture` of WebGPU, and 0 for the window. |
+| `depth` | `u64` | The depth of the image in the same form, which the engine writes the depth of the view into for the runtime, or 0 for none. |
+| `colorFormat` | `enum<ColorFormat>` | The pixels of the color. |
+| `depthFormat` | `enum<DepthFormat>` | The pixels of the depth, `none` without one. |
+| `width` | `i32` | The width of the image in pixels. |
+| `height` | `i32` | The height of the image in pixels. |
+| `layer` | `u32` | The layer of an array of textures that the view draws into, 0 for a texture without layers. |
+| `layers` | `u32` | The layers of the texture, 1 for a texture without layers. |
+| `viewport` | `rect` | The pixels of the image that the view covers, from its top left. |
 
 #### The struct `Session.Location` of xr
 

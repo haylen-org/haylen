@@ -21,6 +21,7 @@ class Graphics3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kViewFields{"order"};
+    static constexpr std::array<std::string_view, 2> kSessionFields{"order", "mirror"};
     static constexpr std::array<std::string_view, 1> kConnectionFields{"owner"};
     static constexpr std::array<std::string_view, 3> kCaptureFields{"width", "height", "tileSize"};
     static constexpr std::array<std::string_view, 7> kWindFields{"direction", "strength", "frequency", "gustLength", "flutter", "bendHeight", "benders"};
@@ -38,6 +39,9 @@ class Graphics3DBinding final {
 
     // Draws a world through each subcamera of a list into a view of the frame, with one preparation of the world through the group camera, with `renderGroup(world, camera, subcameras, {order})`.
     static int renderGroup(lua_State* L);
+
+    // Draws a world through every view of the frame of an XR session into the images that the runtime shows, placed in the world by a camera, with `renderSession(world, session, camera, {order, mirror})`.
+    static int renderSession(lua_State* L);
 
     // Draws a world through a camera into an image of its own over the next frames with `captureAsync(world, camera, {width, height, tileSize, owner, cancel})`, which returns a promise of a table with the `image`, the count of its `tiles` and the sentences of its `changes`. The owner and the cancellation stop the capture when they end first and reject the promise with the code `cancelled`, and without an owner it takes the default owner.
     static int capture(lua_State* L);

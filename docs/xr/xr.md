@@ -1,6 +1,6 @@
 # 🥽 XR
 
-This guide explains how XR works in Haylen: the runtimes that run sessions, the modes and spaces of a session, the states it goes through, the frame that a runtime predicts for each frame of the app, the runtime `inline` that every window has, the runtime `webXr` of the web and how a plugin adds a runtime of its own. The [`haylen.xr` reference](../lua-api/xr.md) lists every function and option.
+This guide explains how XR works in Haylen: the runtimes that run sessions, the modes and spaces of a session, the states it goes through, the frame that a runtime predicts for each frame of the app, how the 3D renderer draws the views of a session into the images of its runtime, the runtime `inline` that every window has, the runtime `webXr` of the web and how a plugin adds a runtime of its own. The [`haylen.xr` reference](../lua-api/xr.md) lists every function and option.
 
 ## Runtimes
 
@@ -100,13 +100,35 @@ events.on('xrSessionStateChanged', function(changed)
 end)
 ```
 
+## Drawing a session
+
+A runtime shows the frames of a session in images of its own, such as one image of a headset that holds both eyes side by side, an array with a layer for each eye or the window of an inline session. For each view of the frame, the runtime names the image with its graphics API, its color and depth formats, its size, its layer and the viewport of the view in pixels from the top left, through `getTarget` of the session in the plugin contract. The engine reads them with the views in `haylen.stage.preUpdate`, only while the person sees the session, and `session.getTargets()` in C++ returns them.
+
+The function `graphics3d.renderSession(world, session, camera, options)` of Lua, `Renderer3D::renderSession` in C++, draws a world through every view of the frame into its image. The camera places the space of the session in the world: each eye looks from the camera moved and turned by the pose of its view, through the four angles of its field of view, and takes the settings, effects and tone mapping of the camera. The eyes that share an image draw as the subcameras of one group camera, which spans every eye and prepares the world once for all of them, as `renderGroup` does, so the shadows, the culling and the sorting of the world happen once for both eyes. A frame that the person does not see draws nothing. The option `mirror` draws the first eye again into the viewport of the camera in the window, such as a desktop that shows what the person in the headset sees, and the option `order` orders the views among the other views of the frame.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+function Scene:render()
+    if self.session and self.session.shown then
+        graphics3d.renderSession(self.world, self.session, self.camera, {mirror = true})
+    else
+        graphics3d.render(self.world, self.camera)
+    end
+end
+```
+
+The renderer draws into the images of the runtime through render targets over them, which the [RHI guide](../graphics/rhi.md#images-of-other-owners) describes. It keeps each render target while the runtime hands its image out again, as the images of a swapchain come back every few frames, so a session that draws what it drew before makes no new render target, and it lets go of the render targets of an image that no frame named for a few frames, such as those of a session that ended. The camera of a session takes no stereo, since the runtime gives the eyes, and a frame holds at most four views. The renderer refuses the images of a graphics API other than the one that the app draws through with a sentence that names both.
+
+The eyes draw one after the other into their viewports, through one preparation of the world. No device of the engine draws both eyes in one draw through multiview yet, so the capability `multiview` of the device stays `false` on every graphics API, as the [RHI guide](../graphics/rhi.md#capabilities) lists.
+
 ## The runtime inline
 
 The runtime `inline` runs in every window on every platform. Its session draws one view that fills the window, with the vertical field of view of 90 degrees and the shape of the window. It tracks nothing, so the viewer stays at the origin and it takes only the spaces `viewer` and `local`. It follows the app: `focused` while the app is active, `visible` while the app shows without the focus and `running` in the background. It offers no frame rates, since the window paces its frames, and it has no immersive modes, which the runtime of a headset, a phone or a browser brings.
 
 ## The runtime webXr
 
-The web platform brings the runtime `webXr`, which runs the immersive modes `immersiveVr` and `immersiveAr` through the WebXR API of the browser, while the runtime `inline` keeps the sessions inside the window. It answers `prompt` for a mode that the device runs, since the browser asks the person before a session starts, and `unsupported` with the reason otherwise: a page outside a secure context, a browser without WebXR, a permissions policy that turns off `xr-spatial-tracking`, an app that draws through WebGPU, since WebXR draws through WebGL2, and an app that runs in the Worker mode, since browsers offer WebXR only to pages.
+The web platform brings the runtime `webXr`, which runs the immersive modes `immersiveVr` and `immersiveAr` through the WebXR API of the browser, while the runtime `inline` keeps the sessions inside the window. It answers `prompt` for a mode that the device runs, since the browser asks the person before a session starts, and `unsupported` with the reason otherwise: a page outside a secure context, a browser without WebXR, a permissions policy that turns off `xr-spatial-tracking`, an app that draws through WebGPU in a browser without `XRGPUBinding`, the binding of WebXR and WebGPU, and an app that runs in the Worker mode, since browsers offer WebXR only to pages.
 
 A browser starts a session only right after a click, a tap or a key of the person, so the app asks for it when the person presses a button, and the session is `denied` with that sentence otherwise. The space that the app names is a required feature of the session and every other space is optional, so `locate` finds each space that the browser grants. The features of WebXR take the names of the engine with dashes, such as `handTracking` for `hand-tracking`.
 
@@ -127,6 +149,8 @@ function Scene:enterHeadset()
     end)
 end
 ```
+
+The session draws through the graphics API of the app. With WebGL2, the session takes an `XRWebGLLayer` of the WebGL2 context of the window, whose framebuffer holds the eyes side by side, without antialiasing and without the depth of the eyes, since the 3D renderer resolves its own images into it. With WebGPU, the session asks the browser for the feature `webgpu` and takes a projection layer of `XRGPUBinding` from the WebGPU device of the canvas, with a color texture of the format that the binding prefers and a depth texture of `depth32float` for each eye, which the browser reads to reproject the frame. The page asks the adapter of WebGPU for one that WebXR can draw with, `xrCompatible`, only where the browser has `XRGPUBinding`, and an app that removes the plugin `haylen.xr` in the `engine` section of its `haylen.json` gets a plain adapter. The poses of a frame are those of the animation frame that the browser gives, since WebXR offers no later pose before the frame is sent.
 
 While a session shows, its animation frames play the frames of the app, since a headset may give the page no other frames, and the views of each frame come from the pose of the viewer in the space of the session, with the field of view of each eye and the size of its viewport. A hidden session gives the frames back to the page. The frame rates of the session are the ones that the browser offers, and the device takes one of them asynchronously.
 
@@ -167,4 +191,13 @@ haylen::xr::Xr& xr = engine.getService<haylen::xr::Xr>();
 xr.requestSession({.mode = haylen::xr::Session::Mode::Inline}, getLifetime(), [this](haylen::xr::Xr::Opening opening) {
     session = std::move(opening.session);
 });
+```
+
+The renderer draws a session with `Renderer3D::renderSession`, from the render hook of a scene or of a plugin, as the section [drawing a session](#drawing-a-session) describes.
+
+```cpp
+void render(haylen::core::Engine& engine) {
+    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    renderer.renderSession(world, *session, camera, {.mirror = true});
+}
 ```

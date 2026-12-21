@@ -26,6 +26,9 @@ struct DeviceOptions {
 
     // Whether the swapchains of the device show the colors of Display P3, whose red and green reach further than those of sRGB, with the curve of sRGB. A swapchain of standard range then takes encoded colors of Display P3, and one of extended range already holds them as colors of sRGB below 0 and above 1. A device whose system shows no Display P3 makes swapchains of sRGB, as `Device::getGamut` tells.
     bool displayP3 = false;
+
+    // Whether the device draws the sessions of the XR device of the system, which the WebGPU device asks of the adapter of the browser, so a session of WebXR draws through the binding of WebXR and WebGPU. The other devices draw every session that the runtime of their platform opens.
+    bool xrCompatible = false;
 };
 
 } // namespace haylen::gpu

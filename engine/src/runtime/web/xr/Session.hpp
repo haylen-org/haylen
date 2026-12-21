@@ -12,13 +12,19 @@ namespace haylen::platform::web::xr {
 
 class Runtime;
 
-// A session of WebXR, which the page keeps under the id of the session. Its views come from the animation frame of the session that plays the frame of the engine, in the space that the app asked for, with the field of view that the projection of each view gives and the size of its viewport in the WebGL layer of the session.
+// A session of WebXR, which the page keeps under the id of the session. Its views come from the animation frame of the session that plays the frame of the engine, in the space that the app asked for, with the field of view that the projection of each view gives and the size of its viewport in the layer of the session. With WebGL2 every view draws into its viewport of the framebuffer of the WebGL layer, and with WebGPU into its layer of the texture of the projection layer of the binding of WebXR and WebGPU, with the depth that the browser reprojects with.
 class Session final : public haylen::xr::SessionProvider {
   public:
     // The floats of a view as the page writes them: the position, the orientation, the field of view as left, right, top and bottom angles, the width, the height and the scale of the viewport.
     static constexpr std::size_t kViewFloats = 14;
     static constexpr std::size_t kMaxViews = 4;
     static constexpr std::size_t kMaxFrameRates = 16;
+
+    // The numbers of the image of a view as the page writes them: the kind, the color, the depth, the color format and the depth format as the values of the contract, the width, the height, the layer, the layers and the viewport from the top left.
+    static constexpr std::size_t kTargetNumbers = 13;
+
+    // The frames after which the page lets go of the name of an image that no frame handed out since then.
+    static constexpr std::uint64_t kNamedFrames = 4;
 
     Session(Runtime& owner, std::uint64_t value, core::ContractCallback callback);
 
@@ -28,8 +34,9 @@ class Session final : public haylen::xr::SessionProvider {
 
     [[nodiscard]] haylen::xr::SessionClient::Frame beginFrame() override;
     [[nodiscard]] haylen::xr::SessionClient::View getView(std::uint32_t index) override;
+    [[nodiscard]] haylen::xr::SessionClient::Target getTarget(std::uint32_t index) override;
     [[nodiscard]] haylen::xr::SessionClient::Location locate(haylen::xr::SessionClient::Space target, haylen::xr::SessionClient::Space base) override;
-    void endFrame() override {}
+    void endFrame() override;
     [[nodiscard]] std::uint32_t getFrameRateCount() noexcept override;
     [[nodiscard]] float getOfferedFrameRate(std::uint32_t index) override;
     [[nodiscard]] float getFrameRate() noexcept override;
@@ -46,6 +53,7 @@ class Session final : public haylen::xr::SessionProvider {
     haylen::xr::SessionClient::State state = haylen::xr::SessionClient::State::Idle;
     std::array<float, kViewFloats * kMaxViews> values{};
     std::uint32_t viewCount = 0;
+    std::uint64_t frames = 0;
 };
 
 } // namespace haylen::platform::web::xr
