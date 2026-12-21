@@ -11,6 +11,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/ui/Context.hpp"
@@ -124,11 +125,11 @@ TEST_F(StyleTest, FollowsTheActiveThemeInTheColorsAStyleNames) {
     EXPECT_NE(getThemeColor(haylen::ui::Theme::Color::Accent), dark);
     EXPECT_TRUE(drawsColor(getThemeColor(haylen::ui::Theme::Color::Accent)));
     EXPECT_FALSE(drawsColor(dark));
-    EXPECT_NE(getFixture().lua("gui:set('styled', {style = {colors = {text = 'ink'}}})").find(R"(must name a theme color such as "accent" or "textMuted".)"), std::string::npos);
+    EXPECT_NE(getFixture().lua("gui:set('styled', {style = {colors = {text = 'ink'}}})").find(R"(needs a color such as "#FF2E7D32" or a theme color such as "accent" or "textMuted", not "ink".)"), std::string::npos);
 }
 
 TEST_F(StyleTest, DrawsASubtreeWithAnotherRegisteredTheme) {
-    getUi().addTheme(getEngine(), haylen::core::Json::parse(R"({"name": "roomy", "metrics": {"controlHeight": 90}})"), "light");
+    getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "roomy", "metrics": {"controlHeight": 90}})"), "theme.json"), "light");
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "dark", "text": "Dark"}, {"kind": "panel", "theme": "roomy", "children": [{"kind": "button", "id": "roomy", "text": "Roomy"}]}]})");
     EXPECT_EQ(getBounds(*gui, "roomy").height, 90.0F);
     EXPECT_EQ(getBounds(*gui, "dark").height, getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ControlHeight));
@@ -154,18 +155,18 @@ TEST_F(StyleTest, ReportsTheProblemsOfAStyle) {
     const std::vector<std::pair<std::string, std::string>> cases{
         {R"({"kind": "button", "style": "big"})", R"(The property "style" of a "button" must be a table of style values, parts and blocks of states and conditions.)"},
         {R"({"kind": "button", "style": {"sizes": {}}})", R"(The property "style.sizes" of a "button" names no part of a "button", whose parts are "focusRing", "icon" and "label".)"},
-        {R"({"kind": "button", "style": {"colors": {"purple": "#FFFFFFFF"}}})", R"(The property "style" of a "button" has no color role named "purple".)"},
-        {R"({"kind": "button", "style": {"colors": {"accent": "blue"}}})", R"(The color "accent" of the property "style" of a "button" must name a theme color such as "accent" or "textMuted".)"},
-        {R"({"kind": "button", "style": {"colors": {"accent": "#blue"}}})", R"(The color "accent" of the property "style" of a "button" must be a color such as "#FF2E7D32".)"},
-        {R"({"kind": "button", "style": {"metrics": {"controlHeight": -1}}})", R"(The metric "controlHeight" of the property "style" of a "button" must be a non-negative number.)"},
-        {R"({"kind": "button", "style": {"fonts": {"button": {"size": 0}}}})", R"(The size of the font "button" of the property "style" of a "button" must be positive.)"},
-        {R"({"kind": "button", "style": {"fonts": {"huge": {}}}})", R"(The property "style" of a "button" has no font role named "huge".)"},
-        {R"({"kind": "button", "style": {"surfaces": {"floor": false}}})", R"(The property "style" of a "button" has no surface named "floor".)"},
-        {R"({"kind": "button", "style": {"surfaces": {"button": {"slice": 8}}}})", R"(The image of the surface "button" of the property "style" of a "button" must be a path.)"},
-        {R"({"kind": "button", "style": {"sounds": {"click": false}}})", R"(The property "style" of a "button" has no sound named "click".)"},
-        {R"({"kind": "button", "style": {"sounds": {"press": "ui/tap.wav"}}})", R"(The sound "press" of the property "style" of a "button" must be a table or "false".)"},
-        {R"({"kind": "button", "style": {"sounds": {"press": {"volume": 1}}}})", R"(The sound "press" of the property "style" of a "button" must name a sound file in "sound".)"},
-        {R"({"kind": "button", "style": {"sounds": {"press": {"sound": "ui/tap.wav", "loud": true}}}})", R"(Unknown key "loud" in the sound "press" of the property "style" of a "button".)"},
+        {R"({"kind": "button", "style": {"colors": {"purple": "#FFFFFFFF"}}})", R"(The key "colors" of the property "style" of a "button" has the unknown key "purple".)"},
+        {R"({"kind": "button", "style": {"colors": {"accent": "blue"}}})", R"(The key "colors.accent" of the property "style" of a "button" needs a color such as "#FF2E7D32" or a theme color such as "accent" or "textMuted", not "blue".)"},
+        {R"({"kind": "button", "style": {"colors": {"accent": "#blue"}}})", R"(The key "colors.accent" of the property "style" of a "button" needs a color such as "#RRGGBB" or "#AARRGGBB", not "#blue".)"},
+        {R"({"kind": "button", "style": {"metrics": {"controlHeight": -1}}})", R"(The key "metrics.controlHeight" of the property "style" of a "button" needs a number of 0 or more, not -1.)"},
+        {R"({"kind": "button", "style": {"fonts": {"button": {"size": 0}}}})", R"(The key "fonts.button.size" of the property "style" of a "button" needs a number above 0, not 0.)"},
+        {R"({"kind": "button", "style": {"fonts": {"huge": {}}}})", R"(The key "fonts" of the property "style" of a "button" has the unknown key "huge".)"},
+        {R"({"kind": "button", "style": {"surfaces": {"floor": false}}})", R"(The key "surfaces" of the property "style" of a "button" has the unknown key "floor".)"},
+        {R"({"kind": "button", "style": {"surfaces": {"button": {"slice": 8}}}})", R"(The surface "button" of the property "style" of a "button" lacks the key "image".)"},
+        {R"({"kind": "button", "style": {"sounds": {"click": false}}})", R"(The key "sounds" of the property "style" of a "button" has the unknown key "click".)"},
+        {R"({"kind": "button", "style": {"sounds": {"press": "ui/tap.wav"}}})", R"(The key "sounds.press" of the property "style" of a "button" needs an object, not "ui/tap.wav".)"},
+        {R"({"kind": "button", "style": {"sounds": {"press": {"volume": 1}}}})", R"(The property "style" of a "button" lacks the key "sounds.press.sound".)"},
+        {R"({"kind": "button", "style": {"sounds": {"press": {"sound": "ui/tap.wav", "loud": true}}}})", R"(The key "sounds.press" of the property "style" of a "button" has the unknown key "loud". It takes "sound", "bus", "volume" or "interval".)"},
         {R"({"kind": "button", "cursor": "hand"})", R"(The property "cursor" of a "button" must be "default", "arrow", "iBeam", "crosshair", "pointingHand", "resizeHorizontal", "resizeVertical", "resizeDiagonalDown", "resizeDiagonalUp", "resizeAll" or "notAllowed".)"},
     };
     // clang-format on
@@ -201,7 +202,7 @@ TEST_F(StyleTest, SetsTheStyleOfANodeFromLua) {
 
 // Every node takes a variant and classes of the theme besides its own style, and an unknown variant draws the default look.
 TEST_F(StyleTest, StylesNodesByTheirVariantsAndClasses) {
-    getUi().addTheme(getEngine(), haylen::core::Json::parse(R"({"name": "classes", "classes": {"quiet": {"background": "#FF0000C8"}}})"));
+    getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "classes", "classes": {"quiet": {"background": "#FF0000C8"}}})"), "theme.json"));
     getUi().setTheme("classes");
     getFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{padding = 100, ui.button{id = 'go', text = 'Go', variant = 'primary'}, ui.card{id = 'note', class = 'quiet', ui.label{text = 'Note'}}}, {placement = 'screen'})");
     frames(2);
@@ -217,8 +218,8 @@ TEST_F(StyleTest, StylesNodesByTheirVariantsAndClasses) {
 
 // A switch of theme moves through a transition that names a duration and an easing of the theme, and a style reads the tokens of the theme by name.
 TEST_F(StyleTest, SwitchesThemesThroughATransitionFromLua) {
-    getUi().addTheme(getEngine(), haylen::core::Json::parse(R"({"name": "harbor", "palette": {"brand": "#FF00C800"}})"));
-    getUi().addTheme(getEngine(), haylen::core::Json::parse(R"({"name": "ocean", "palette": {"brand": "#FF0000C8"}, "tokens": {"space": {"medium": 24}}})"));
+    getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "harbor", "palette": {"brand": "#FF00C800"}})"), "theme.json"));
+    getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "ocean", "palette": {"brand": "#FF0000C8"}, "tokens": {"space": {"medium": 24}}})"), "theme.json"));
     getUi().setTheme("harbor");
     getFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.row{id = 'box', width = 100, height = 100, style = {background = 'palette.brand', padding = 'space.medium', elevation = 'elevation.2'}}, {placement = 'screen'})");
     frames(2);

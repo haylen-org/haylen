@@ -9,6 +9,7 @@
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
@@ -52,11 +53,11 @@ class ThemeTokenTest : public ::testing::Test, public test::UiFixture {
     }
 
     void addTheme(const std::string& json) {
-        getUi().addTheme(getEngine(), core::Json::parse(json));
+        getUi().addTheme(getEngine(), core::JsonReader(core::Json::parse(json), "theme.json"));
     }
 
     [[nodiscard]] static Theme readTheme(const std::string& json) {
-        return Theme::fromJson(core::Json::parse(json), Theme::dark(), {});
+        return Theme::fromJson(core::JsonReader(core::Json::parse(json), "theme.json"), Theme::dark(), {});
     }
 };
 

@@ -59,8 +59,12 @@ std::string PropertyReader::getQualifiedName(std::string_view key) const {
 }
 
 std::string PropertyReader::describeProperty(std::string_view path) {
+    return "The " + nameProperty(path);
+}
+
+std::string PropertyReader::nameProperty(std::string_view path) {
     const std::size_t dot = path.find('.');
-    return "The property \"" + std::string(path.substr(dot + 1)) + "\" of " + describeKind(path.substr(0, dot));
+    return "property \"" + std::string(path.substr(dot + 1)) + "\" of " + describeKind(path.substr(0, dot));
 }
 
 std::string PropertyReader::describeKind(std::string_view componentKind) {

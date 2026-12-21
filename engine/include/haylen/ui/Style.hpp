@@ -9,6 +9,7 @@
 #include <variant>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/ui/Theme.hpp"
 
@@ -76,18 +77,18 @@ class Style final {
     // A surface of the style: its definition, or null for flat colors, and its image once loaded.
     struct Surface {
         core::Json definition;
-        std::string context;
+        std::string subject;
         mutable std::optional<Theme::Image> image;
     };
 
-    static void readColors(Style& style, const core::Json& section, const std::string& subject, const std::string& inside);
-    static void readMetrics(Style& style, const core::Json& section, const std::string& subject, const std::string& inside);
-    static void readFonts(Style& style, const core::Json& section, const std::string& subject, const std::string& inside);
-    static void readSurfaces(Style& style, const core::Json& section, const std::string& subject, const std::string& inside);
-    static void readSounds(Style& style, const core::Json& section, const std::string& subject, const std::string& inside);
-    [[nodiscard]] static const core::Json& readSection(const core::Json& value, const char* key, const std::string& subject);
+    static void readColors(Style& style, const core::JsonReader& section);
+    static void readMetrics(Style& style, const core::JsonReader& section);
+    static void readFonts(Style& style, const core::JsonReader& section);
+    // Reads the surfaces of the style of the property, which names each surface in the errors of its image.
+    static void readSurfaces(Style& style, const core::JsonReader& section, const std::string& property);
+    static void readSounds(Style& style, const core::JsonReader& section);
 
-    [[nodiscard]] static RoleColor readColor(const core::Json& value, const std::string& context);
+    [[nodiscard]] static RoleColor readRoleColor(const core::JsonReader& value);
 
     core::Json definition;
 

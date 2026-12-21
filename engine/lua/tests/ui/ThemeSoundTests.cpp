@@ -266,13 +266,13 @@ TEST_F(ThemeSoundTest, ReadsTheSoundsOfThemesAndRejectsBrokenOnes) {
 
     // clang-format off
     const std::vector<std::pair<std::string, std::string>> cases{
-        {"{click = {sound = 'ui/short.wav'}}", R"(The theme has no sound named "click".)"},
-        {"{press = 'ui/short.wav'}", R"(The theme sound "press" must be an object, "null" or "false".)"},
-        {"{press = {sound = 'ui/short.wav', loud = true}}", R"(Unknown key "loud" in the theme sound "press".)"},
-        {"{press = {bus = 'ui'}}", R"(The theme sound "press" must name a sound file in "sound".)"},
-        {"{press = {sound = 'ui/short.wav', bus = ''}}", R"(The bus of the theme sound "press" must be the name of an audio bus.)"},
-        {"{press = {sound = 'ui/short.wav', volume = -1}}", R"(The volume of the theme sound "press" must be a non-negative number.)"},
-        {"{press = {sound = 'ui/short.wav', interval = 'often'}}", R"(The interval of the theme sound "press" must be a non-negative number.)"},
+        {"{click = {sound = 'ui/short.wav'}}", R"(The key "sounds" of the table of "ui.addTheme" has the unknown key "click".)"},
+        {"{press = 'ui/short.wav'}", R"(The key "sounds.press" of the table of "ui.addTheme" needs an object, not "ui/short.wav".)"},
+        {"{press = {sound = 'ui/short.wav', loud = true}}", R"(The key "sounds.press" of the table of "ui.addTheme" has the unknown key "loud". It takes "sound", "bus", "volume" or "interval".)"},
+        {"{press = {bus = 'ui'}}", R"(The table of "ui.addTheme" lacks the key "sounds.press.sound".)"},
+        {"{press = {sound = 'ui/short.wav', bus = ''}}", R"(The key "sounds.press.bus" of the table of "ui.addTheme" needs the name of an audio bus, not "".)"},
+        {"{press = {sound = 'ui/short.wav', volume = -1}}", R"(The key "sounds.press.volume" of the table of "ui.addTheme" needs a number of 0 or more, not -1.)"},
+        {"{press = {sound = 'ui/short.wav', interval = 'often'}}", R"(The key "sounds.press.interval" of the table of "ui.addTheme" needs a number, not "often".)"},
         {"{press = {sound = 'ui/missing.wav'}}", R"(The theme "x" plays the sound file "ui/missing.wav", which the package does not hold.)"},
     };
     // clang-format on

@@ -12,6 +12,7 @@
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
@@ -266,7 +267,7 @@ TEST_F(ImageLibraryTest, PlacesTheIconOfAButtonAboveItsLabelOrWithTheContentAtTh
 }
 
 TEST_F(ImageLibraryTest, PaintsThemeSurfacesWithSvgDocuments) {
-    getUi().setTheme(getUi().addTheme(getEngine(), haylen::core::Json::parse(R"({"name": "vector", "surfaces": {"panel": {"image": "icons/square.svg", "slice": 20, "scale": 2, "padding": 8}}})"), "dark"));
+    getUi().setTheme(getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "vector", "surfaces": {"panel": {"image": "icons/square.svg", "slice": 20, "scale": 2, "padding": 8}}})"), "theme.json"), "dark"));
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "panel", "id": "box", "width": 400, "height": 300, "children": [{"kind": "label", "id": "inside", "text": "Inside"}]}]})");
 
     // The raster covers the pixels of the borders at their scale, and the frame draws with it.
@@ -281,7 +282,7 @@ TEST_F(ImageLibraryTest, PaintsThemeSurfacesWithSvgDocuments) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 
     // Borders that do not fit inside the document stop the app once it loaded.
-    getUi().setTheme(getUi().addTheme(getEngine(), haylen::core::Json::parse(R"({"name": "wide", "surfaces": {"panel": {"image": "icons/square.svg", "slice": 60}}})"), "dark"));
+    getUi().setTheme(getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "wide", "surfaces": {"panel": {"image": "icons/square.svg", "slice": 60}}})"), "theme.json"), "dark"));
     ASSERT_TRUE(getFixture().frameUntil([&] { return getEngine().getError() != nullptr; }));
     EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The borders of a nine-slice must fit inside its source rectangle"), std::string::npos);
 }

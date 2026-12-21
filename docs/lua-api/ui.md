@@ -2814,20 +2814,20 @@ A theme file is a JSON object in the package assets. It starts from a base theme
 | `forcedColors` | object | Color roles mapped to the color of the system they take while the system forces its colors, `canvas`, `canvasText`, `linkText`, `grayText`, `highlight`, `highlightText`, `buttonFace` or `buttonText`, or to `{"color": name, "alpha": number}` for a role that only tints. |
 | `highContrast` | string or `false` | The name of the theme the UI draws while the system asks for higher contrast, or `false` to keep this theme. A theme that leaves it out takes the one of its base. So themes built on `dark` and `light` switch to `darkHighContrast` and `lightHighContrast`. |
 
-Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnoticed. A theme raises these errors:
+Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnoticed. Every error names the theme file, or the table of `ui.addTheme`, with the key that holds the wrong value and what the key needs. A theme raises these errors:
 
-- `A theme must be a JSON object.` and `Unknown key "<key>" in the theme.`
-- `A theme needs a name.`
-- `The image filter of the theme must be "nearest" or "linear".`
-- `The high contrast theme of a theme must be the name of a theme or "false".`
-- `The section "<name>" of the theme must be an object.`
-- `The theme has no color role named "<name>".`, `The theme has no metric named "<name>".` and `The theme has no surface named "<name>".`
-- `The theme color "<name>" must be a color such as "#FF2E7D32".` and `The theme metric "<name>" must be a non-negative number.`
-- `The theme font file "<name>" must be a path.`
-- `The theme font "<name>" must be a known role with an object value.` and `Unknown key "<key>" in the theme font "<name>".`
-- `The theme font "<name>" must name its font with a string.`, `The size of the theme font "<name>" must be a non-negative number.`, `The theme font "<name>" must set "bold" to "true" or "false".` and the same for `italic` and `ligatures`.
+- `The file "<path>" lacks the key "name".` and `The key "name" of "<path>" needs the name of the theme, not "".`
+- `The file "<path>" has the unknown key "<key>". It takes ...`, and `The key "<section>" of "<path>" has the unknown key "<name>".` for a color role, a metric, a font role, a surface, a sound, a token or any other name that the section does not take.
+- `The key "<section>" of "<path>" needs an object, not <value>.` for a section that is not an object.
+- `The key "imageFilter" of "<path>" needs "nearest" or "linear", not <value>.`, and the same for `scrollPhysics`, `tokens.density`, the `filter` and `fill` of surfaces and the colors of `forcedColors`.
+- `The key "highContrast" of "<path>" needs the name of a theme or false, not <value>.`
+- `The key "colors.<name>" of "<path>" needs a color such as "#RRGGBB" or "#AARRGGBB", not <value>.`, and `The key "colors.<name>" of "<path>" names the palette color "<color>", which the palette of the theme does not hold.`
+- `The key "metrics.<name>" of "<path>" needs a number of 0 or more, not <value>.`, and the same for sizes, durations, lengths, tints and the other amounts of the theme.
+- `The key "fonts.<role>.bold" of "<path>" needs true or false, not <value>.`, and the same for `italic` and `ligatures`.
 - `A theme font needs a font name and a positive size.` for a role with an empty font name or a size of zero.
 - The errors of [surface images](#theme-surfaces) and of [theme sounds](#theme-sounds).
+
+A theme of `ui.addTheme` names `the table of "ui.addTheme"` in place of the file, such as `The key "colors.accent" of the table of "ui.addTheme" needs a color such as "#RRGGBB" or "#AARRGGBB", not "brown".`.
 
 ```json
 {
@@ -2970,7 +2970,7 @@ Each error of a style starts with the property that holds it, such as `The prope
 - `... must name its properties as a list such as {"background", "opacity"}.`, `... names a property that does not move, ...` and, for `transitions`, `... names "<name>", which is not a property that moves, ...`
 - `... must be a table with "translateX", "translateY" and "scale", or "scaleX" and "scaleY".` and `... takes either "scale" or "scaleX" and "scaleY".`
 - `The property "style.appear" of a "<kind>" must be a table of the style values the node moves from as it appears or to as it disappears.` and `... "style.appear.<key>" ... is not a style value that a node appears from or disappears to.`
-- The range errors of numbers, such as `... must be from 0 to 5.` for `elevation`, and the errors of the sections of theme roles, such as `The property "style" of a "<kind>" has no color role named "<name>".`, `The color "<name>" of the property "style" of a "<kind>" must name a theme color such as "accent" or "textMuted".` and `The metric "<name>" of the property "style" of a "<kind>" must be a non-negative number.`
+- The range errors of numbers, such as `... must be from 0 to 5.` for `elevation`, and the errors of the sections of theme roles, which name the key inside the style, such as `The key "colors" of the property "style" of a "<kind>" has the unknown key "<name>".`, `The key "colors.<name>" of the property "style" of a "<kind>" needs a color such as "#FF2E7D32" or a theme color such as "accent" or "textMuted", not <value>.` and `The key "metrics.<name>" of the property "style" of a "<kind>" needs a number of 0 or more, not <value>.`
 
 ### Theme colors
 
@@ -3235,17 +3235,18 @@ A surface image is an object with these keys. Insets of four numbers run clockwi
 | `filter` | string | `'nearest'` | The texture filter, `'nearest'` or `'linear'`. |
 | `fill` | string | `'stretch'` | The value `'stretch'` or `'tile'` for the edges and the center. A tiled edge or center that is not empty must be at least 1 design unit wide and tall at `scale`. |
 
-A surface image raises these errors, where `<context>` is `the theme surface "<name>"`:
+A surface image raises these errors, where `<surface>` is the key of the surface, such as `surfaces.panel`:
 
-- `Unknown key "<key>" in <context>.`
-- `The image of <context> must be a path.`
-- `The filter of <context> must be "nearest" or "linear".` and `The fill of <context> must be "stretch" or "tile".`
-- `The "colorize" of <context> must be "true" or "false".`
-- `The pieces of <context> must hold nine rectangles.`, `Each piece of <context> must be four numbers: x, y, width and height.` and `The source of <context> must be four numbers: x, y, width and height.`
-- `The slice of <context> must be one, two or four numbers.`, and the same for `padding`. Every number of them must be non-negative, as in `The slice of <context> must be a non-negative number.`.
-- `The scale of <context> must be a non-negative number.` and `The scale of <context> must be positive.`
-- `The tint of <context> must be a color such as "#FF2E7D32".`
-- `The tiled edges and center of <context> must each be at least 1 unit wide and tall at its scale.`
+- `The key "<surface>" of "<path>" has the unknown key "<key>". ...` and `The file "<path>" lacks the key "<surface>.image".`
+- `The key "<surface>.filter" of "<path>" needs "nearest" or "linear", not <value>.` and `The key "<surface>.fill" of "<path>" needs "stretch" or "tile", not <value>.`
+- `The key "<surface>.colorize" of "<path>" needs true or false, not <value>.`
+- `The key "<surface>.pieces" of "<path>" needs nine rectangles, not <value>.`, and `The key "<surface>.pieces[0]" of "<path>" needs four numbers: x, y, width and height, not <value>.`, the same for `source`.
+- `The key "<surface>.slice" of "<path>" needs one, two or four numbers, not <value>.`, the same for `padding`, and `The key "<surface>.slice[0]" of "<path>" needs a number of 0 or more, not <value>.` for a side that is negative.
+- `The key "<surface>.scale" of "<path>" needs a number above 0, not <value>.`
+- `The key "<surface>.tint" of "<path>" needs a color such as "#RRGGBB" or "#AARRGGBB", not <value>.`
+- `The key "<surface>" of "<path>" tiles an edge or the center at less than 1 unit at its scale. Each tiled piece must be at least 1 unit wide and tall.`
+
+A surface of the `style` of a node names the surface and the property in place of the file, such as `The key "tint" of the surface "panel" of the property "style" of a "button" needs a color such as "#RRGGBB" or "#AARRGGBB", not 3.`.
 
 Borders of an SVG surface that do not fit inside the document stop the app once the document has loaded, with `The borders of a nine-slice must fit inside its source rectangle, with the left and right borders at most its width and the top and bottom borders at most its height.`.
 
@@ -3330,10 +3331,10 @@ An interaction plays one sound at a time. A play fades out the sound of the last
 These errors can happen:
 
 - `The theme has no sound named "<name>".`
-- `The theme sound "<name>" must be an object, "null" or "false".` and `Unknown key "<key>" in the theme sound "<name>".`
-- `The theme sound "<name>" must name a sound file in "sound".`
-- `The bus of the theme sound "<name>" must be the name of an audio bus.`
-- `The volume of the theme sound "<name>" must be a non-negative number.` and the same for `interval`.
+- `The key "sounds.<name>" of "<path>" needs an object, not <value>.` and `The key "sounds.<name>" of "<path>" has the unknown key "<key>". It takes "sound", "bus", "volume" or "interval".`
+- `The file "<path>" lacks the key "sounds.<name>.sound".` and `The key "sounds.<name>.sound" of "<path>" needs the path of a sound file, not "".`
+- `The key "sounds.<name>.bus" of "<path>" needs the name of an audio bus, not "".`
+- `The key "sounds.<name>.volume" of "<path>" needs a number of 0 or more, not <value>.` and the same for `interval`.
 - `The theme "<theme>" plays the sound file "<path>", which the package does not hold.`, when `ui.loadTheme` or `ui.addTheme` registers the theme.
 - A sound file that cannot be decoded raises `The UI sound "<path>" could not be loaded.` with the reason when its interaction plays, and a bus that the mixer does not have raises `The UI sound "<path>" plays through the audio bus "<bus>", which does not exist. Create it with "audio.createBus" first.` then.
 

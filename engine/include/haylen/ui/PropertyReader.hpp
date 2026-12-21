@@ -118,6 +118,9 @@ class PropertyReader final {
     // Starts a message about the property at a path such as `button.style.padding` with `The property "style.padding" of a "button"`.
     [[nodiscard]] static std::string describeProperty(std::string_view path);
 
+    // Names the property at a path without the article that starts a sentence, such as `property "style.padding" of a "button"`.
+    [[nodiscard]] static std::string nameProperty(std::string_view path);
+
     // Names a component kind with its article, such as `a "button"` or `an "image"`.
     [[nodiscard]] static std::string describeKind(std::string_view componentKind);
 

@@ -520,8 +520,8 @@ TEST_F(UiLuaTest, StylesNodesWithStylesThemesAndCursors) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return gui:bounds('inside').height"), "64.0");
 
-    EXPECT_NE(fixture.lua("gui:set('inside', {style = {metrics = {controlHeight = 'tall'}}})").find("The metric \"controlHeight\" of the property \"style\" of a \"button\" must be a non-negative number."), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.mount(ui.label{style = {fonts = {body = {bold = 'yes'}}}})").find("The font \"body\" of the property \"style\" of a \"label\" must set \"bold\" to \"true\" or \"false\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("gui:set('inside', {style = {metrics = {controlHeight = 'tall'}}})").find("The key \"metrics.controlHeight\" of the property \"style\" of a \"button\" needs a number, not \"tall\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.mount(ui.label{style = {fonts = {body = {bold = 'yes'}}}})").find("The key \"fonts.body.bold\" of the property \"style\" of a \"label\" needs true or false, not \"yes\"."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.mount(ui.label{theme = 4})").find("The property \"theme\" of a \"label\" must be a string."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.mount(ui.label{cursor = 'hand'})").find("The property \"cursor\" of a \"label\" must be \"default\""), std::string::npos);
 }
@@ -557,7 +557,7 @@ TEST(UiLuaThemeTest, ReadsAndAddsThemes) {
     EXPECT_NE(fixture.lua("ui.themeMetric('height')").find("The theme has no metric named \"height\"."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.themeFont('huge')").find("The theme has no font role named \"huge\"."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.themeSurface('floor')").find("The theme has no surface named \"floor\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.addTheme({colors = {}})").find("A theme needs a name."), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.addTheme({colors = {}})").find("The table of \"ui.addTheme\" lacks the key \"name\"."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.addTheme({name = 'x'}, 'marble')").find("no theme named \"marble\" to start from"), std::string::npos);
 }
 

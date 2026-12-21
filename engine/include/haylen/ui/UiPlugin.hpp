@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/ConnectionScope.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -202,8 +203,8 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] const ui::Theme* findTheme(std::string_view name) const;
     [[nodiscard]] std::vector<std::string> getThemes() const;
 
-    // Registers a theme from its JSON definition on top of the theme named `base`, adds the fonts of its `fontFiles` that no family of the font library answers to the library for as long as the UI runs, and returns the theme name. Throws for a sound file that the package does not hold.
-    std::string addTheme(core::Engine& engine, const core::Json& definition, std::string_view base = "dark");
+    // Registers a theme from the reader of its JSON definition on top of the theme named `base`, adds the fonts of its `fontFiles` that no family of the font library answers to the library for as long as the UI runs, and returns the theme name. Throws for a sound file that the package does not hold.
+    std::string addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = "dark");
     std::string loadTheme(core::Engine& engine, std::string_view path, std::string_view base = "dark");
 
     // The direction of the whole UI, which mirrors its layouts and sets the direction its text reads in when right to left. The direction `Auto` follows the direction the localization catalog declares for the current language, and nodes with a direction of their own keep it.

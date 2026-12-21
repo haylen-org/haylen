@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Key.hpp"
@@ -513,7 +514,7 @@ TEST_F(CollectionTest, KeepsSelectionAndFocusThroughAReorder) {
 
 // A theme read again from its file restyles the list in place, so the items the person selected, the focused item and the place of the scroll stay.
 TEST_F(CollectionTest, KeepsSelectionFocusAndScrollWhenTheThemeReloads) {
-    getUi().addTheme(getEngine(), core::Json::parse(R"({"name": "edited", "colors": {"accent": "#FFC80000"}})"));
+    getUi().addTheme(getEngine(), core::JsonReader(core::Json::parse(R"({"name": "edited", "colors": {"accent": "#FFC80000"}})"), "theme.json"));
     getUi().setTheme("edited");
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "selection": "multiple", "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
     Collection& list = gui->getCollection("list");
@@ -527,7 +528,7 @@ TEST_F(CollectionTest, KeepsSelectionFocusAndScrollWhenTheThemeReloads) {
     ASSERT_EQ(getFocusedItem(), "i5");
     const float offset = getItemBounds(list, 4).y;
 
-    getUi().addTheme(getEngine(), core::Json::parse(R"({"name": "edited", "colors": {"accent": "#FF00C800"}})"));
+    getUi().addTheme(getEngine(), core::JsonReader(core::Json::parse(R"({"name": "edited", "colors": {"accent": "#FF00C800"}})"), "theme.json"));
     frames(3);
     EXPECT_EQ(getUi().getTheme().getColor(Theme::Color::Accent).toRgba8(), math::Color::fromRgba8(0, 200, 0).toRgba8());
     EXPECT_EQ(list.getSelected(), (std::vector<std::size_t>{2, 4}));

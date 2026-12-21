@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
@@ -101,11 +102,11 @@ TEST_F(GuiInspectorTest, ReportsTheStatesAndTheClipOfANodeWhileItInspects) {
 // Every layer that sets a value lists it with the block it came from, and only the last one applies.
 TEST_F(GuiInspectorTest, TellsTheLayerAndTheBlockOfEveryValueOfAStyle) {
     // clang-format off
-    getUi().addTheme(getEngine(), core::Json::parse(R"({
+    getUi().addTheme(getEngine(), core::JsonReader(core::Json::parse(R"({
         "name": "styled",
         "components": {"button": {"hovered": {"background": "#FFC80000"}}},
         "classes": {"quiet": {"background": "#FF0000C8"}}
-    })"));
+    })"), "theme.json"));
     // clang-format on
     getUi().setTheme("styled");
     auto gui = mount(R"({"kind": "column", "padding": 100, "children": [{"kind": "button", "id": "own", "text": "Own", "class": "quiet", "style": {"hovered": {"background": "#FF00C800"}}}]})");

@@ -9,6 +9,7 @@
 #include <imgui.h>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/math/Insets.hpp"
@@ -67,7 +68,7 @@ TEST_F(ThemeTest, ReadsThemesOnTopOfABase) {
         }
     })");
     // clang-format on
-    const Theme theme = Theme::fromJson(document, Theme::light(), loader.function());
+    const Theme theme = Theme::fromJson(core::JsonReader(document, "themes/wood.json"), Theme::light(), loader.function());
 
     EXPECT_EQ(theme.getName(), "wood");
     EXPECT_EQ(theme.getImageFilter(), graphics::Texture::Filter::Linear);
@@ -112,7 +113,7 @@ TEST_F(ThemeTest, ReadsThemesOnTopOfABase) {
 TEST_F(ThemeTest, RejectsBrokenThemes) {
     test::EngineFixture fixture;
     Loader loader{.texture = fixture.engine().getGraphics().createTexture(graphics::Image(16, 16, math::Color::white())), .paths = {}, .options = {}};
-    const auto read = [&](const std::string& text) { return Theme::fromJson(core::Json::parse(text), Theme::dark(), loader.function()); };
+    const auto read = [&](const std::string& text) { return Theme::fromJson(core::JsonReader(core::Json::parse(text), "themes/broken.json"), Theme::dark(), loader.function()); };
 
     EXPECT_THROW(read(R"([1])"), std::invalid_argument);
     EXPECT_THROW(read(R"({"colors": {}})"), std::invalid_argument);
@@ -122,7 +123,7 @@ TEST_F(ThemeTest, RejectsBrokenThemes) {
         (void)read(R"({"name": "x", "imageFilter": "blurry"})");
         ADD_FAILURE() << "An unknown image filter was accepted.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The image filter of the theme must be \"nearest\" or \"linear\".");
+        EXPECT_STREQ(error.what(), "The key \"imageFilter\" of \"themes/broken.json\" needs \"nearest\" or \"linear\", not \"blurry\".");
     }
 
     EXPECT_THROW(read(R"({"name": "x", "imageFilter": 1})"), std::invalid_argument);
@@ -143,14 +144,14 @@ TEST_F(ThemeTest, RejectsBrokenThemes) {
     EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "fill": "repeat"}}})"), std::invalid_argument);
     EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "colorize": "yes"}}})"), std::invalid_argument);
     EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "source": [0, 0, 1]}}})"), std::invalid_argument);
-    EXPECT_THROW((void)Theme::fromJson(core::Json::parse(R"({"name": "x", "surfaces": {"panel": {"image": "a.png"}}})"), Theme::dark(), {}), std::invalid_argument);
+    EXPECT_THROW((void)Theme::fromJson(core::JsonReader(core::Json::parse(R"({"name": "x", "surfaces": {"panel": {"image": "a.png"}}})"), "themes/broken.json"), Theme::dark(), {}), std::invalid_argument);
 
     // Tiles smaller than a unit would repeat without end, while a piece without area draws nothing.
     try {
         (void)read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": 4, "fill": "tile", "scale": 0.0001}}})");
         ADD_FAILURE() << "Tiny tiles were accepted.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The tiled edges and center of the theme surface \"panel\" must each be at least 1 unit wide and tall at its scale.");
+        EXPECT_STREQ(error.what(), "The key \"surfaces.panel\" of \"themes/broken.json\" tiles an edge or the center at less than 1 unit at its scale. Each tiled piece must be at least 1 unit wide and tall.");
     }
 
     EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "pieces": [[0,0,4,4],[4,0,0.5,4],[8,0,4,4],[0,4,4,4],[4,4,4,4],[8,4,4,4],[0,8,4,4],[4,8,4,4],[8,8,4,4]], "fill": "tile"}}})"), std::invalid_argument);

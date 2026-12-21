@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -31,6 +32,7 @@ TEST_F(JsonReaderTest, ReadsTheValuesOfADocument) {
     const JsonReader emitter = reader.at("emitter").requireObject({"rate", "life", "tint", "size", "mode", "burst"});
     EXPECT_EQ(emitter.at("rate").readInteger(), 30);
     EXPECT_FLOAT_EQ(emitter.at("life").readFloat(), 1.5F);
+    EXPECT_FLOAT_EQ(emitter.at("life").readFloat(0.0F, 2.0F), 1.5F);
     EXPECT_EQ(emitter.at("tint").readColor(), *math::Color::parse("#FF8800"));
     EXPECT_EQ(emitter.at("size").readVec2(), math::Vec2(2.0F, 3.0F));
     EXPECT_EQ(emitter.at("mode").readName<ProcessMode>(), ProcessMode::Pausable);
@@ -39,6 +41,8 @@ TEST_F(JsonReaderTest, ReadsTheValuesOfADocument) {
     EXPECT_EQ(reader.at("layers").size(), 2U);
     EXPECT_EQ(reader.at("count").readInteger(), 3);
     EXPECT_FALSE(reader.find("missing").has_value());
+    EXPECT_EQ(reader.section("missing").size(), 0U);
+    EXPECT_EQ(reader.section("emitter").at("rate").readInteger(), 30);
     EXPECT_FLOAT_EQ(emitter.readFloat("life", 0.0F), 1.5F);
     EXPECT_FLOAT_EQ(emitter.readFloat("speed", 4.0F), 4.0F);
     EXPECT_EQ(emitter.readText("name", "spark"), "spark");
@@ -71,6 +75,9 @@ TEST_F(JsonReaderTest, RefusesAWrongValueWithTheFileAndTheKey) {
     EXPECT_EQ(refusal([this] { (void)reader.at("emitter").readNumber("tint", 0.0); }), "The key \"emitter.tint\" of \"effects/fire.json\" needs a number, not \"#FF8800\".");
     EXPECT_EQ(refusal([this] { (void)reader.at("depth").readWhole<std::int8_t>(); }), "The key \"depth\" of \"effects/fire.json\" needs a whole number from -128 to 127, not 300.");
     EXPECT_EQ(refusal([this] { (void)reader.at("count").requireList(); }), "The key \"count\" of \"effects/fire.json\" needs a list, not 3.0.");
+    EXPECT_EQ(refusal([this] { (void)reader.section("count"); }), "The key \"count\" of \"effects/fire.json\" needs an object, not 3.0.");
+    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").at("life").readFloat(0.0F, 1.0F); }), "The key \"emitter.life\" of \"effects/fire.json\" needs a number from 0 to 1, not 1.5.");
+    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").at("life").readFloat(2.0F, std::numeric_limits<float>::max()); }), "The key \"emitter.life\" of \"effects/fire.json\" needs a number of 2 or more, not 1.5.");
     EXPECT_NE(refusal([] { (void)JsonReader::parse("{\"a\": }", "effects/fire.json"); }).find("line 1"), std::string::npos);
 }
 

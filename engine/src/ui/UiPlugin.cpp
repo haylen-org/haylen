@@ -1024,7 +1024,7 @@ std::vector<std::string> UiPlugin::getThemes() const {
     return names;
 }
 
-std::string UiPlugin::addTheme(core::Engine& engine, const core::Json& definition, std::string_view base) {
+std::string UiPlugin::addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base) {
     const auto baseTheme = themes.find(base);
     if (baseTheme == themes.end()) {
         throw std::invalid_argument("The UI has no theme named \"" + std::string(base) + "\" to start from.");
@@ -1065,7 +1065,8 @@ std::string UiPlugin::addTheme(core::Engine& engine, const core::Json& definitio
 }
 
 std::string UiPlugin::loadTheme(core::Engine& engine, std::string_view path, std::string_view base) {
-    std::string name = addTheme(engine, *engine.getAssets().load<std::shared_ptr<const core::Json>>("json", path), base);
+    const std::shared_ptr<const core::Json> document = engine.getAssets().load<std::shared_ptr<const core::Json>>("json", path);
+    std::string name = addTheme(engine, core::JsonReader(*document, path), base);
     themeFiles.insert_or_assign(io::Path::normalize(path), std::string(base));
     return name;
 }
@@ -1093,7 +1094,8 @@ void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::str
         }
 
         try {
-            const std::string name = addTheme(engine, *engine.getAssets().load<std::shared_ptr<const core::Json>>("json", theme->first), theme->second);
+            const std::shared_ptr<const core::Json> document = engine.getAssets().load<std::shared_ptr<const core::Json>>("json", theme->first);
+            const std::string name = addTheme(engine, core::JsonReader(*document, theme->first), theme->second);
             core::Log::info("Reloaded the theme \"{}\" from \"{}\".", name, theme->first);
         } catch (const std::exception& error) {
             core::Log::warning("The theme \"{}\" could not be reloaded yet: {}", theme->first, error.what());

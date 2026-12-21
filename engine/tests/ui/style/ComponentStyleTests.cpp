@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Event.hpp"
@@ -51,11 +52,11 @@ class ComponentStyleTest : public ::testing::Test, public test::UiFixture {
     // Adds and shows a theme whose buttons turn red under the pointer and whose class `quiet` paints a node blue.
     void useStyledTheme() {
         // clang-format off
-        getUi().addTheme(getEngine(), core::Json::parse(R"({
+        getUi().addTheme(getEngine(), core::JsonReader(core::Json::parse(R"({
             "name": "styled",
             "components": {"button": {"hovered": {"background": "#FFC80000"}}},
             "classes": {"quiet": {"background": "#FF0000C8"}}
-        })"));
+        })"), "theme.json"));
         // clang-format on
         getUi().setTheme("styled");
     }

@@ -17,6 +17,7 @@
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
@@ -404,6 +405,8 @@ class Theme final {
     static constexpr std::size_t kSpringCount = static_cast<std::size_t>(Spring::Bouncy) + 1;
     static constexpr std::size_t kTypeRoleCount = static_cast<std::size_t>(TypeRole::CaptionSmall) + 1;
     static constexpr int kBoldWeight = 600;
+    static constexpr int kLightestWeight = 100;
+    static constexpr int kHeaviestWeight = 900;
 
     // The length tokens by the names that styles and theme files write, such as `space.small`.
     class LengthTokens final : public core::EnumTable<Length, LengthTokens> {
@@ -508,13 +511,14 @@ class Theme final {
     [[nodiscard]] static Theme debug();
 
     // Reads a theme on top of a base theme. The JSON holds `name`, optional `palette`, `colors`, `metrics`, `fonts`, `fontFiles`, `surfaces`, `sounds`, `tokens`, `components`, `classes`, `forcedColors`, `imageFilter`, `scrollPhysics` and `highContrast`, as `tools/haylen/schemas/theme.schema.json` describes: `palette` holds raw colors that colors name as `palette.blue.500`, `tokens` the spacing, radii, elevation, motion, type scale and density, `components` maps a kind to its style with the styles of its variants in `variants`, `classes` maps a class name to its style, `forcedColors` maps color roles to the system colors they take while the system forces its colors, `highContrast` names the theme to use while the system asks for higher contrast, or is `false` to keep this one, and `fontFiles` maps font names to TrueType files the caller registers before drawing.
-    [[nodiscard]] static Theme fromJson(const core::Json& document, const Theme& base, const TextureLoader& loadTexture);
+    [[nodiscard]] static Theme fromJson(const core::JsonReader& document, const Theme& base, const TextureLoader& loadTexture);
 
-    // Read the values of theme files and styles, where the context starts the message of an error, such as `The theme color "accent"`.
-    [[nodiscard]] static math::Color readColor(const core::Json& value, const std::string& context);
-    [[nodiscard]] static float readNumber(const core::Json& value, const std::string& context);
-    [[nodiscard]] static Image readImage(const core::Json& value, const std::string& context, const TextureLoader& loadTexture);
-    [[nodiscard]] static Cue readCue(const core::Json& value, const std::string& context);
+    // The keys of an image of a surface, which theme files and styles share.
+    static constexpr std::array<std::string_view, 10> kImageKeys{"image", "source", "slice", "pieces", "scale", "padding", "tint", "colorize", "filter", "fill"};
+
+    // Read an image of a surface and a cue of a sound, as theme files and styles write them.
+    [[nodiscard]] static Image readImage(const core::JsonReader& value, const TextureLoader& loadTexture);
+    [[nodiscard]] static Cue readCue(const core::JsonReader& value);
 
     [[nodiscard]] static std::optional<Color> colorFromName(std::string_view value) noexcept;
     [[nodiscard]] static std::string_view colorName(Color value) noexcept;
@@ -872,29 +876,32 @@ class Theme final {
     static constexpr float kMinTileSize = 1.0F;
 
     template <typename Enum, typename Table, typename Projection> [[nodiscard]] static std::optional<Enum> fromName(const Table& names, std::string_view value, Projection projection) noexcept;
-    [[nodiscard]] static math::Insets readInsets(const core::Json& value, const std::string& context);
-    [[nodiscard]] static math::Rect readRect(const core::Json& value, const std::string& context);
-    static void checkTiles(const Image& image, const std::string& context);
-    [[nodiscard]] static const core::Json& readSection(const core::Json& document, const char* key);
-    static void readColors(Theme& theme, const core::Json& section);
-    static void readMetrics(Theme& theme, const core::Json& section);
-    static void readFontFiles(Theme& theme, const core::Json& section);
-    static void readFonts(Theme& theme, const core::Json& section);
-    static void readSurfaces(Theme& theme, const core::Json& section, const TextureLoader& loadTexture);
-    static void readSounds(Theme& theme, const core::Json& section);
-    static void readComponents(Theme& theme, const core::Json& section);
-    static void readClasses(Theme& theme, const core::Json& section);
-    static void readPalette(Theme& theme, const core::Json& section, const std::string& prefix);
-    static void readTokens(Theme& theme, const core::Json& section);
-    static void readLengths(Theme& theme, const core::Json& section, std::string_view group);
-    static void readElevations(Theme& theme, const core::Json& section);
-    [[nodiscard]] static Cast readCast(const core::Json& value, const std::string& context, Cast cast);
-    static void readMotion(Theme& theme, const core::Json& section);
-    static void readTypeScale(Theme& theme, const core::Json& section);
-    static void readForcedColors(Theme& theme, const core::Json& section);
+
+    // A number of 0 or more, such as a metric, a size or a duration.
+    [[nodiscard]] static float readAmount(const core::JsonReader& value);
+    [[nodiscard]] static math::Insets readInsets(const core::JsonReader& value);
+    [[nodiscard]] static math::Rect readRect(const core::JsonReader& value);
+    static void checkTiles(const Image& image, const core::JsonReader& value);
+
+    static void readColors(Theme& theme, const core::JsonReader& section);
+    static void readMetrics(Theme& theme, const core::JsonReader& section);
+    static void readFontFiles(Theme& theme, const core::JsonReader& section);
+    static void readFonts(Theme& theme, const core::JsonReader& section);
+    static void readSurfaces(Theme& theme, const core::JsonReader& section, const TextureLoader& loadTexture);
+    static void readSounds(Theme& theme, const core::JsonReader& section);
+    static void readComponents(Theme& theme, const core::JsonReader& section);
+    static void readClasses(Theme& theme, const core::JsonReader& section);
+    static void readPalette(Theme& theme, const core::JsonReader& section, const std::string& prefix);
+    static void readTokens(Theme& theme, const core::JsonReader& section);
+    static void readLengths(Theme& theme, const core::JsonReader& section, std::string_view group);
+    static void readElevations(Theme& theme, const core::JsonReader& section);
+    [[nodiscard]] static Cast readCast(const core::JsonReader& value, Cast cast);
+    static void readMotion(Theme& theme, const core::JsonReader& section);
+    static void readTypeScale(Theme& theme, const core::JsonReader& section);
+    static void readForcedColors(Theme& theme, const core::JsonReader& section);
 
     // Reads a color of the theme file, a color such as `#FF2E7D32` or a color of the palette read before it, such as `palette.blue.500`.
-    [[nodiscard]] static math::Color readThemeColor(const Theme& theme, const core::Json& value, const std::string& context);
+    [[nodiscard]] static math::Color readThemeColor(const Theme& theme, const core::JsonReader& value);
     [[nodiscard]] static std::bitset<kMetricCount> makeDensityMetrics();
     [[nodiscard]] static std::array<ForcedColor, kColorCount> makeForcedColors();
     static void mapForced(std::array<ForcedColor, kColorCount>& mapped, std::initializer_list<Color> roles, platform::SystemColors::Role color, float alpha) noexcept;

@@ -69,6 +69,9 @@ class JsonReader final {
     // The reader of a key of an object, or nothing when the object lacks the key.
     [[nodiscard]] std::optional<JsonReader> find(std::string_view key) const;
 
+    // The reader of an object at a key of an object, or of an empty object when the object lacks the key, for the sections of a document that may be left out.
+    [[nodiscard]] JsonReader section(std::string_view key) const;
+
     // The reader of an item of a list, counted from 0.
     [[nodiscard]] JsonReader item(std::size_t index) const;
 
@@ -80,6 +83,9 @@ class JsonReader final {
     [[nodiscard]] std::int64_t readInteger() const;
     [[nodiscard]] bool readBool() const;
     [[nodiscard]] std::string readText() const;
+
+    // A number from the minimum to the maximum, which may be the largest float for a number without an upper bound.
+    [[nodiscard]] float readFloat(float minimum, float maximum) const;
 
     // The value of a key of an object, or the fallback when the object lacks the key.
     [[nodiscard]] double readNumber(std::string_view key, double fallback) const;

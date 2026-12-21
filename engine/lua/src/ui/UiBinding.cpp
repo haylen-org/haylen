@@ -19,6 +19,7 @@
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -1044,7 +1045,8 @@ int UiBinding::loadTheme(lua_State* L) {
 int UiBinding::addTheme(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const std::string base = lua_isnoneornil(L, 2) ? std::string("dark") : lua::Stack::read<std::string>(L, 2);
-    lua::Stack::push(L, getPlugin(L).addTheme(lua::Runtime::getEngine(L), lua::JsonConverter::read(L, 1), base));
+    const haylen::core::Json definition = lua::JsonConverter::read(L, 1);
+    lua::Stack::push(L, getPlugin(L).addTheme(lua::Runtime::getEngine(L), haylen::core::JsonReader::fromTable(definition, "ui.addTheme"), base));
     return 1;
 }
 

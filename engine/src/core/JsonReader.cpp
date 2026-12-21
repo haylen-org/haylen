@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -97,6 +98,17 @@ std::optional<JsonReader> JsonReader::find(std::string_view key) const {
     return JsonReader(*found, document, joinPath(key), file);
 }
 
+JsonReader JsonReader::section(std::string_view key) const {
+    static const Json& empty = *new const Json(Json::object());
+    std::optional<JsonReader> found = find(key);
+    if (!found) {
+        return {empty, document, joinPath(key), file};
+    }
+
+    found->requireObject();
+    return std::move(*found);
+}
+
 JsonReader JsonReader::item(std::size_t index) const {
     requireList();
     if (index >= value->size()) {
@@ -129,6 +141,19 @@ float JsonReader::readFloat() const {
     }
 
     return JsonNumber::toFloat(*value);
+}
+
+float JsonReader::readFloat(float minimum, float maximum) const {
+    const float number = readFloat();
+    if (number >= minimum && number <= maximum) {
+        return number;
+    }
+
+    if (maximum == std::numeric_limits<float>::max()) {
+        fail(std::format("a number of {} or more", minimum));
+    }
+
+    fail(std::format("a number from {} to {}", minimum, maximum));
 }
 
 // A whole number may be written with a fraction of zero, such as `3.0`, as the numbers that other tools write often are.

@@ -1,57 +1,43 @@
 #include "haylen/ui/Style.hpp"
 
-#include <stdexcept>
+#include <limits>
 #include <utility>
 
-#include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 
 namespace haylen::ui {
 
-const core::Json& Style::readSection(const core::Json& value, const char* key, const std::string& subject) {
-    static const core::Json& empty = *new const core::Json(core::Json::object());
-    const core::Json& section = value.contains(key) ? value.at(key) : empty;
-    if (!section.is_object()) {
-        throw std::invalid_argument(subject + " must hold a table in \"" + key + "\".");
-    }
-
-    return section;
-}
-
 // A string that does not start with `#` names a theme color role, and anything else is a color of its own.
-Style::RoleColor Style::readColor(const core::Json& value, const std::string& context) {
-    if (!value.is_string() || value.get_ref<const std::string&>().starts_with('#')) {
-        return Theme::readColor(value, context);
+Style::RoleColor Style::readRoleColor(const core::JsonReader& value) {
+    const core::Json& color = value.getValue();
+    if (!color.is_string() || color.get_ref<const std::string&>().starts_with('#')) {
+        return value.readColor();
     }
 
-    const std::optional<Theme::Color> role = Theme::colorFromName(value.get_ref<const std::string&>());
+    const std::optional<Theme::Color> role = Theme::colorFromName(color.get_ref<const std::string&>());
     if (!role) {
-        throw std::invalid_argument(context + " must name a theme color such as \"accent\" or \"textMuted\".");
+        value.fail("a color such as \"#FF2E7D32\" or a theme color such as \"accent\" or \"textMuted\"");
     }
 
     return *role;
 }
 
-// Every error starts with the property that holds the style, and its values follow the rules of theme files.
+// Every error names the property that holds the style, and its values follow the rules of theme files.
 Style Style::fromJson(const core::Json& value, std::string_view path) {
-    const std::string subject = PropertyReader::describeProperty(path);
-    const std::string inside = "t" + subject.substr(1);
-
-    if (!value.is_object()) {
-        throw std::invalid_argument(subject + " must be a table with \"colors\", \"metrics\", \"fonts\", \"surfaces\" or \"sounds\".");
-    }
-
-    core::JsonValidator::requireKnownKeys(value, {"colors", "metrics", "fonts", "surfaces", "sounds"}, inside);
+    const std::string property = PropertyReader::nameProperty(path);
+    const core::JsonReader reader = core::JsonReader::fromSubject(value, property);
+    reader.requireObject({"colors", "metrics", "fonts", "surfaces", "sounds"});
 
     Style style;
     style.definition = value;
-    readColors(style, readSection(value, "colors", subject), subject, inside);
-    readMetrics(style, readSection(value, "metrics", subject), subject, inside);
-    readFonts(style, readSection(value, "fonts", subject), subject, inside);
-    readSurfaces(style, readSection(value, "surfaces", subject), subject, inside);
-    readSounds(style, readSection(value, "sounds", subject), subject, inside);
+    readColors(style, reader.section("colors"));
+    readMetrics(style, reader.section("metrics"));
+    readFonts(style, reader.section("fonts"));
+    readSurfaces(style, reader.section("surfaces"), property);
+    readSounds(style, reader.section("sounds"));
     return style;
 }
 
@@ -65,44 +51,42 @@ Style Style::forText(const std::optional<math::Color>& color, const Font& font) 
     return style;
 }
 
-void Style::readColors(Style& style, const core::Json& section, const std::string& subject, const std::string& inside) {
-    for (const auto& [key, color] : section.items()) {
+void Style::readColors(Style& style, const core::JsonReader& section) {
+    for (const auto& [key, color] : section.getValue().items()) {
         const std::optional<Theme::Color> role = Theme::colorFromName(key);
         if (!role) {
-            throw std::invalid_argument(subject + " has no color role named \"" + key + "\".");
+            section.failUnknownKey(key);
         }
 
-        style.colors[static_cast<std::size_t>(*role)] = readColor(color, "The color \"" + key + "\" of " + inside);
+        style.colors[static_cast<std::size_t>(*role)] = readRoleColor(section.at(key));
     }
 }
 
-void Style::readMetrics(Style& style, const core::Json& section, const std::string& subject, const std::string& inside) {
-    for (const auto& [key, metric] : section.items()) {
+void Style::readMetrics(Style& style, const core::JsonReader& section) {
+    for (const auto& [key, metric] : section.getValue().items()) {
         const std::optional<Theme::Metric> role = Theme::metricFromName(key);
         if (!role) {
-            throw std::invalid_argument(subject + " has no metric named \"" + key + "\".");
+            section.failUnknownKey(key);
         }
 
-        style.metrics[static_cast<std::size_t>(*role)] = Theme::readNumber(metric, "The metric \"" + key + "\" of " + inside);
+        style.metrics[static_cast<std::size_t>(*role)] = section.at(key).readFloat(0.0F, std::numeric_limits<float>::max());
     }
 }
 
 // A surface is read whole once its image arrives, since images load when they first draw, so only its keys and the path of its image are checked here.
-void Style::readSurfaces(Style& style, const core::Json& section, const std::string& subject, const std::string& inside) {
-    for (const auto& [key, surface] : section.items()) {
+void Style::readSurfaces(Style& style, const core::JsonReader& section, const std::string& property) {
+    for (const auto& [key, surface] : section.getValue().items()) {
         const std::optional<Theme::Surface> role = core::EnumNames<Theme::Surface>::fromName(key);
         if (!role) {
-            throw std::invalid_argument(subject + " has no surface named \"" + key + "\".");
+            section.failUnknownKey(key);
         }
 
         const bool flat = surface.is_null() || (surface.is_boolean() && !surface.get<bool>());
-        Surface entry{.definition = flat ? core::Json() : surface, .context = "the surface \"" + key + "\" of " + inside, .image = std::nullopt};
+        Surface entry{.definition = flat ? core::Json() : surface, .subject = "surface \"" + key + "\" of the " + property, .image = std::nullopt};
         if (!flat) {
-            core::JsonValidator::requireKnownKeys(surface, {"image", "source", "slice", "pieces", "scale", "padding", "tint", "colorize", "filter", "fill"}, entry.context);
-
-            if (!surface.contains("image") || !surface.at("image").is_string()) {
-                throw std::invalid_argument("The image of " + entry.context + " must be a path.");
-            }
+            const core::JsonReader image = core::JsonReader::fromSubject(surface, entry.subject);
+            image.requireObject(Theme::kImageKeys);
+            (void)image.at("image").readText();
         }
 
         style.surfaces[static_cast<std::size_t>(*role)] = std::move(entry);
@@ -110,11 +94,11 @@ void Style::readSurfaces(Style& style, const core::Json& section, const std::str
 }
 
 // A sound set to `false` plays nothing, whatever the theme gives the interaction.
-void Style::readSounds(Style& style, const core::Json& section, const std::string& subject, const std::string& inside) {
-    for (const auto& [key, value] : section.items()) {
+void Style::readSounds(Style& style, const core::JsonReader& section) {
+    for (const auto& [key, value] : section.getValue().items()) {
         const std::optional<Theme::Sound> role = core::EnumNames<Theme::Sound>::fromName(key);
         if (!role) {
-            throw std::invalid_argument(subject + " has no sound named \"" + key + "\".");
+            section.failUnknownKey(key);
         }
 
         const auto index = static_cast<std::size_t>(*role);
@@ -124,54 +108,38 @@ void Style::readSounds(Style& style, const core::Json& section, const std::strin
             continue;
         }
 
-        const std::string sound = "the sound \"" + key + "\" of " + inside;
-        if (!value.is_object()) {
-            throw std::invalid_argument("T" + sound.substr(1) + " must be a table or \"false\".");
-        }
-
-        style.sounds[index] = Theme::readCue(value, sound);
+        style.sounds[index] = Theme::readCue(section.at(key));
     }
 }
 
-void Style::readFonts(Style& style, const core::Json& section, const std::string& subject, const std::string& inside) {
-    for (const auto& [key, value] : section.items()) {
+void Style::readFonts(Style& style, const core::JsonReader& section) {
+    for (const auto& [key, value] : section.getValue().items()) {
         const std::optional<Theme::Font> role = core::EnumNames<Theme::Font>::fromName(key);
         if (!role) {
-            throw std::invalid_argument(subject + " has no font role named \"" + key + "\".");
+            section.failUnknownKey(key);
         }
 
-        const std::string font = "the font \"" + key + "\" of " + inside;
-        if (!value.is_object()) {
-            throw std::invalid_argument("T" + font.substr(1) + " must be a table.");
-        }
-
-        core::JsonValidator::requireKnownKeys(value, {"font", "size", "bold", "italic", "ligatures"}, font);
+        const core::JsonReader font = section.at(key);
+        font.requireObject({"font", "size", "bold", "italic", "ligatures"});
         Font& entry = style.fonts[static_cast<std::size_t>(*role)];
-        if (value.contains("font")) {
-            if (!value.at("font").is_string() || value.at("font").get_ref<const std::string&>().empty()) {
-                throw std::invalid_argument("T" + font.substr(1) + " must name its font with a string.");
+        if (const std::optional<core::JsonReader> name = font.find("font")) {
+            entry.font = name->readText();
+            if (entry.font->empty()) {
+                name->fail("the name of a font");
             }
-
-            entry.font = value.at("font").get<std::string>();
         }
 
-        if (value.contains("size")) {
-            entry.size = Theme::readNumber(value.at("size"), "The size of " + font);
-            if (*entry.size <= 0.0F) {
-                throw std::invalid_argument("The size of " + font + " must be positive.");
+        if (const std::optional<core::JsonReader> size = font.find("size")) {
+            entry.size = size->readFloat();
+            if (!(*entry.size > 0.0F)) {
+                size->fail("a number above 0");
             }
         }
 
         for (const auto& [flag, field] : {std::pair{"bold", &entry.bold}, std::pair{"italic", &entry.italic}, std::pair{"ligatures", &entry.ligatures}}) {
-            if (!value.contains(flag)) {
-                continue;
+            if (const std::optional<core::JsonReader> set = font.find(flag)) {
+                *field = set->readBool();
             }
-
-            if (!value.at(flag).is_boolean()) {
-                throw std::invalid_argument("T" + font.substr(1) + " must set \"" + flag + "\" to \"true\" or \"false\".");
-            }
-
-            *field = value.at(flag).get<bool>();
         }
     }
 }
@@ -213,7 +181,7 @@ const Theme::Image* Style::findSurface(Theme::Surface role, const Theme::Texture
             return nullptr;
         }
 
-        surface->image = Theme::readImage(surface->definition, surface->context, loadTexture);
+        surface->image = Theme::readImage(core::JsonReader::fromSubject(surface->definition, surface->subject), loadTexture);
     }
 
     return &*surface->image;
