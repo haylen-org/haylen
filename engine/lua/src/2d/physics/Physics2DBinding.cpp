@@ -16,6 +16,7 @@
 #include "2d/physics/VehicleBinding.hpp"
 #include "2d/physics/WorldBinding.hpp"
 #include "2d/physics/WorldRaycastBinding.hpp"
+#include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -23,7 +24,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/plugins/Physics2DPlugin.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::physics2d {
@@ -98,7 +98,7 @@ int Physics2DBinding::newWorld(lua_State* L) {
     }
 
     const std::shared_ptr<haylen::physics2d::World> world = std::make_shared<haylen::physics2d::World>(settings, &jobs);
-    const std::shared_ptr<haylen::plugins::Physics2DPlugin::TrackedWorld> tracked = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics2DPlugin>().track(world);
+    const std::shared_ptr<haylen::physics2d::Physics2DPlugin::TrackedWorld> tracked = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().track(world);
     if (owner != 0) {
         lua::Owners::add(L, owner, tracked);
         lua_remove(L, owner);

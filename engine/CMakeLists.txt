@@ -174,6 +174,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/Joint.cpp
   src/2d/physics/Mover.cpp
   src/2d/physics/PathPredictor.cpp
+  src/2d/physics/Physics2DPlugin.cpp
   src/2d/physics/Ragdoll.cpp
   src/2d/physics/RayBatch.cpp
   src/2d/physics/RayDebugDraw.cpp
@@ -862,7 +863,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Navigation3DPlugin.cpp
   src/plugins/Nodes2DPlugin.cpp
   src/plugins/Nodes3DPlugin.cpp
-  src/plugins/Physics2DPlugin.cpp
   src/plugins/Physics3DPlugin.cpp
   src/plugins/TiledPlugin.cpp
   src/scenes/PluginScene.cpp

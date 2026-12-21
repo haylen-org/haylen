@@ -9,6 +9,7 @@
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
+#include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -24,7 +25,6 @@
 #include "haylen/plugins/Navigation3DPlugin.hpp"
 #include "haylen/plugins/Nodes2DPlugin.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
-#include "haylen/plugins/Physics2DPlugin.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/text/TextPlugin.hpp"
@@ -67,7 +67,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
     set.addBuiltIn(std::make_unique<debug::DebugPlugin>(setup.launches.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<platform::HotReloadPlugin>(setup.launches.getDevelopmentSession()));
-    set.addBuiltIn(std::make_unique<Physics2DPlugin>());
+    set.addBuiltIn(std::make_unique<physics2d::Physics2DPlugin>());
     set.addBuiltIn(std::make_unique<Physics3DPlugin>());
     set.addBuiltIn(std::make_unique<ui::UiPlugin>());
     set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));

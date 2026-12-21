@@ -1,4 +1,4 @@
-#include "haylen/plugins/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/Physics2DPlugin.hpp"
 
 #include <memory>
 #include <utility>
@@ -9,7 +9,7 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 
-namespace haylen::plugins {
+namespace haylen::physics2d {
 
 void Physics2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics2d");
@@ -34,14 +34,14 @@ void Physics2DPlugin::stop(core::Engine&) {
     worlds.clear();
 }
 
-Physics2DPlugin::TrackedWorld::TrackedWorld(const std::shared_ptr<physics2d::World>& tracked) : world(tracked) {}
+Physics2DPlugin::TrackedWorld::TrackedWorld(const std::shared_ptr<World>& tracked) : world(tracked) {}
 
 void Physics2DPlugin::TrackedWorld::disconnect() {
     connected = false;
 }
 
 bool Physics2DPlugin::TrackedWorld::isConnected() const noexcept {
-    const std::shared_ptr<physics2d::World> live = world.lock();
+    const std::shared_ptr<World> live = world.lock();
     return connected && live != nullptr && !live->isDestroyed();
 }
 
@@ -53,11 +53,11 @@ bool Physics2DPlugin::TrackedWorld::isBlocked() const noexcept {
     return blocked;
 }
 
-std::shared_ptr<physics2d::World> Physics2DPlugin::TrackedWorld::lock() const {
+std::shared_ptr<World> Physics2DPlugin::TrackedWorld::lock() const {
     return isConnected() && !blocked ? world.lock() : nullptr;
 }
 
-std::shared_ptr<Physics2DPlugin::TrackedWorld> Physics2DPlugin::track(const std::shared_ptr<physics2d::World>& world) {
+std::shared_ptr<Physics2DPlugin::TrackedWorld> Physics2DPlugin::track(const std::shared_ptr<World>& world) {
     std::erase_if(worlds, [](const std::shared_ptr<TrackedWorld>& known) { return !known->isConnected(); });
     return worlds.emplace_back(std::make_shared<TrackedWorld>(world));
 }
@@ -70,7 +70,7 @@ void Physics2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::St
 
 bool Physics2DPlugin::isMoving() const {
     for (const std::shared_ptr<TrackedWorld>& known : worlds) {
-        if (const std::shared_ptr<physics2d::World> world = known->lock(); world && world->getAwakeBodyCount() > 0) {
+        if (const std::shared_ptr<World> world = known->lock(); world && world->getAwakeBodyCount() > 0) {
             return true;
         }
     }
@@ -84,10 +84,10 @@ void Physics2DPlugin::draw(debug::DebugDrawClient target) {
     }
 
     for (const std::shared_ptr<TrackedWorld>& known : worlds) {
-        if (const std::shared_ptr<physics2d::World> world = known->lock()) {
+        if (const std::shared_ptr<World> world = known->lock()) {
             world->debugDraw(target);
         }
     }
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::physics2d
