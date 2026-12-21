@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from tests.support.engine_sources import EngineSources
 from tests.support.enum_tables import EnumTables
 
@@ -37,6 +39,17 @@ class EnumNamesTest:
             problems += [f'{name} holds {table} outside a "core::EnumNames" specialization or a class that derives "core::EnumTable".' for table in EnumTables.stray_tables(text)]
         assert problems == []
 
+    def test_no_source_compares_a_text_by_hand_with_the_names_of_its_own_enums(self):
+        sources = EngineSources.read()
+        problems = []
+        for name, text in sources.items():
+            if "/tests/" in name or Path(name).suffix not in {".cpp", ".mm"}:
+                continue
+            own = [other for other in sources if Path(other).stem == Path(name).stem and Path(other).suffix in {".hpp", ".h"}]
+            tables = EnumTables.tables(text) + [table for header in own for table in EnumTables.tables(sources[header])]
+            problems += [f"{name} {problem}." for problem in EnumTables.hand_compares(text, tables)]
+        assert problems == []
+
     def test_the_scan_finds_what_the_rules_forbid(self):
         source = """
             enum class Mode : std::uint8_t { Fast, Slow, Off = 4 };
@@ -55,3 +68,5 @@ class EnumNamesTest:
         [(enum, entries)] = EnumTables.specializations(source)
         assert enum == "haylen::Shape::Mode"
         assert EnumTables.name_problems(enum, entries, EnumTables.enum_values(source, enum)) == ['names "Slow" as "slowly" instead of "slow"', 'names "Fast" twice', 'gives no name to "Off"']
+        compares = 'if (mode == "fast" || mode == "slowly" || other == "fast") {}'
+        assert EnumTables.hand_compares(compares, EnumTables.tables(source)) == ['compares "mode" by hand with the names fast, slowly of haylen::Shape::Mode']
