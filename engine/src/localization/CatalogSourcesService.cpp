@@ -124,7 +124,7 @@ core::Json CatalogSourcesService::parse(std::string_view texts, std::string_view
     try {
         return core::Json::parse(texts);
     } catch (const core::Json::exception& failure) {
-        throw std::invalid_argument(core::JsonValidator::describe(failure, texts, std::format("The texts of \"{}\" from the catalog source \"{}\"", tag, name)));
+        throw std::invalid_argument(core::JsonValidator::describe(failure, texts, std::format("The localization table of \"{}\" from the catalog source \"{}\"", tag, name)));
     }
 }
 
