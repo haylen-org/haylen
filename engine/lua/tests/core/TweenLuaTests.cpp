@@ -604,7 +604,7 @@ TEST(TweenLuaTest, ReportsMistakes) {
     EXPECT_NE(fixture.lua("tween.to(5, 1, {})").find("must be a table or a userdata"), std::string::npos);
     EXPECT_NE(fixture.lua("tween.to({label = 'a'}, 1, {label = 5})").find("The tween value of \"label\" must be a text."), std::string::npos);
     EXPECT_NE(fixture.lua("tween.to(box, 1, {x = 1}, {angles = 'x'})").find("The tween option \"angles\" must be a list of field names."), std::string::npos);
-    EXPECT_NE(fixture.lua("tween.to({tint = require('haylen.math').color(1, 1, 1, 1)}, 1, {tint = '#000000FF'}, {colorSpace = 'lab'})").find("The tween option \"colorSpace\" must be \"rgb\" or \"hsv\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("tween.to({tint = require('haylen.math').color(1, 1, 1, 1)}, 1, {tint = '#000000FF'}, {colorSpace = 'lab'})").find("The option \"colorSpace\" of \"to\" is invalid: unknown value 'lab'."), std::string::npos);
     EXPECT_NE(fixture.lua("tween.to(box, 1, {x = 1}, {loopMode = 'bounce'})").find("unknown value 'bounce'"), std::string::npos);
     EXPECT_NE(fixture.lua("tween.stagger({{v = 0}}, 1, function(row) return tween.to(row, 1, {v = 1}) end, {origin = 'middle'})").find("unknown value 'middle'"), std::string::npos);
     EXPECT_NE(fixture.lua("tween.stagger({{v = 0}}, 0 / 0, function(row) return tween.to(row, 1, {v = 1}) end)").find("A stagger needs a finite number of seconds between its tweens."), std::string::npos);

@@ -21,7 +21,7 @@ TEST(ImageFiltersLuaTest, AppliesEffectsInPlaceAndOnTheTaskPool) {
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(done)") != "nil"; }));
     EXPECT_EQ(fixture.lua("local inverted, original = done:match('(%S+) (%S+)') return tostring(inverted ~= original)"), "true");
-    EXPECT_NE(fixture.lua("image:applyAsync({{effect = 'melt'}})").find("The image effect \"melt\" is unknown."), std::string::npos);
+    EXPECT_NE(fixture.lua("image:applyAsync({{effect = 'melt'}})").find("The option \"effect\" of \"applyAsync\" is invalid: unknown value 'melt'."), std::string::npos);
     EXPECT_NE(fixture.lua("image:applyAsync({{effect = 'blur', radius = 2, sigma = 1}})").find("Unknown option \"sigma\"."), std::string::npos);
     EXPECT_NE(fixture.lua("image:applyAsync({{effect = 'pixelate', size = 1e20}})").find("size"), std::string::npos);
     EXPECT_NE(fixture.lua("image:adjust({gamma = 2})").find("Unknown option \"gamma\"."), std::string::npos);

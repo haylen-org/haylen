@@ -1001,7 +1001,7 @@ These messages come from the functions and methods when they are called.
 | `The option "<key>" of "<function>" is invalid: <reason>.` | An option has a value of the wrong type, names no value of its list, or is a wrong curve. |
 | `The tween option "<name>" must be a function.` | A callback option is not a function. |
 | `The tween option "angles" must be a list of field names.` | The option `angles` or `integers` is not a table. |
-| `The tween option "colorSpace" must be "rgb" or "hsv".` | The option `colorSpace` names another space. |
+| `The option "colorSpace" of "<function>" is invalid: unknown value '<space>'.` | The option `colorSpace` names another space. |
 | `The tween option "field" must be a field name or a list of two number field names.` | The option `field` of a ready-made tween is another value. |
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` is another type. |
 | `A tween delay cannot be negative.` | The option `delay` is below `0`. |

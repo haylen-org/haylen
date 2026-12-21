@@ -300,7 +300,7 @@ TEST_F(InputLuaTest, ReadsGamepads) {
     fixture.frames(1);
     EXPECT_EQ(lua("return input.gamepadReleased('south', 2)"), "true");
     EXPECT_NE(lua("return input.gamepadDown('south', 9)").find("gamepad index out of range"), std::string::npos);
-    EXPECT_NE(lua("return input.gamepadStick('middle')").find("expected left or right"), std::string::npos);
+    EXPECT_NE(lua("return input.gamepadStick('middle')").find("unknown value 'middle'"), std::string::npos);
 }
 
 TEST_F(InputLuaTest, MapsActionsFromEveryDevice) {

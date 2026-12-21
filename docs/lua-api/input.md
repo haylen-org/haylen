@@ -763,7 +763,7 @@ scene.push({
 
 #### input.gamepadStick(side, index)
 
-Returns the position of the `'left'` or `'right'` stick as two numbers. The dead zone applies to the distance from the center, which keeps diagonals smooth, and the length never passes `1`. Another side raises a bad argument error with `expected left or right`.
+Returns the position of the `'left'` or `'right'` stick as two numbers. The dead zone applies to the distance from the center, which keeps diagonals smooth, and the length never passes `1`. Another side raises a bad argument error with `unknown value '<side>'`.
 
 ```lua
 local input = require('haylen.input')
@@ -2627,9 +2627,8 @@ scene.push({
 
 | Message | Cause |
 | --- | --- |
-| `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis or motion sensor name does not exist. It comes inside a bad argument error. |
+| `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis, stick or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
-| `expected left or right` | The function `input.gamepadStick` got another side. It comes inside a bad argument error. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.emit`, `input.addGamepad`, `gamepad:write`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecorder`. |
 | `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` got a distance or a time that is negative or not finite. |

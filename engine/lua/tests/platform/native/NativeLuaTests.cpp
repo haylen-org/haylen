@@ -149,7 +149,7 @@ TEST_F(NativeLuaTest, RunsFrameCallbacksAtOnceAndOthersAtTheNextFrame) {
     fixture.runLua("later:release() later:release()");
     EXPECT_EQ(fixture.lua("return later.released and not atOnce.released"), "true");
     EXPECT_NE(fixture.lua("return later.pointer").find("was already released"), std::string::npos);
-    EXPECT_NE(fixture.lua("native.callback('void (int)', print, {thread = 'main'})").find("is \"any\" or \"frame\""), std::string::npos);
+    EXPECT_NE(fixture.lua("native.callback('void (int)', print, {thread = 'main'})").find("The option \"thread\" of \"callback\" is invalid: unknown value 'main'."), std::string::npos);
     EXPECT_NE(fixture.lua("native.callback('int (int)', print)").find("returns nothing"), std::string::npos);
     EXPECT_NE(fixture.lua("native.callback('void (int)', print, {threads = 'any'})").find("threads"), std::string::npos);
 }

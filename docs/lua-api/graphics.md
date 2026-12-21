@@ -1121,7 +1121,7 @@ Returns a promise of a copy of the image with the effects of the list applied in
 | `{effect = 'pixelate'}` | `size`, 1 by default. |
 | `{effect = 'outline'}` | `color` and `thickness`, 1 by default. |
 
-An unknown name raises `The image effect "<name>" is unknown. It is "blur", "sharpen", "adjust", "grayscale", "invert", "tint", "pixelate" or "outline".`, and unknown keys raise `Unknown option "<key>".`. A value out of range rejects the promise with the message of its method.
+An unknown name raises `The option "effect" of "applyAsync" is invalid: unknown value '<name>'.`, a table without `effect` raises `An image effect names its effect in "effect".`, and unknown keys raise `Unknown option "<key>".`. A value out of range rejects the promise with the message of its method.
 
 The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "image:applyAsync" was cancelled.`. Effects that have not started yet never run, and effects that run finish without reaching the app.
 
@@ -1845,7 +1845,8 @@ These messages come from the functions and methods of the module.
 | `An outline has a color of finite channels.` | The color of `image:outline` is not finite. |
 | `A pixelation has squares of 1 pixel or more.` | The size of `image:pixelate` is below 1. |
 | `An outline has a thickness from 0 to 32 pixels.` | The thickness of `image:outline` is out of range. |
-| `The image effect "<name>" is unknown. It is "blur", "sharpen", "adjust", "grayscale", "invert", "tint", "pixelate" or "outline".` | The method `image:applyAsync` got another effect. |
+| `The option "effect" of "applyAsync" is invalid: unknown value '<name>'.` | The method `image:applyAsync` got another effect. |
+| `An image effect names its effect in "effect".` | A table of `image:applyAsync` has no `effect`. |
 | `A palette has from 1 to 64 colors, not <count>.` | The count of `image:palette` or `image:swatches` is out of range. |
 | `An image placeholder keeps from 1 to 9 cosines on each axis.` | The options of `image:placeholder` are out of range. |
 | `An image placeholder needs an image with pixels.` | The image of `image:placeholder` has no pixels. |

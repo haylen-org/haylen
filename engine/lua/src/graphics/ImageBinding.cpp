@@ -523,12 +523,10 @@ int ImageBinding::outline(lua_State* L) {
 // Every effect reads its options here on the frame thread, and its step runs on the task pool, where a value out of range rejects the promise.
 std::function<void(haylen::graphics::Image&)> ImageBinding::readEffect(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua_getfield(L, index, "effect");
-    const std::string name = luaL_checkstring(L, -1);
-    lua_pop(L, 1);
-    const std::optional<Effect> effect = haylen::core::EnumNames<Effect>::fromName(name);
+    std::optional<Effect> effect;
+    lua::Options::unchecked(L, index).read("effect", effect);
     if (!effect) {
-        luaL_error(L, "The image effect \"%s\" is unknown. It is \"blur\", \"sharpen\", \"adjust\", \"grayscale\", \"invert\", \"tint\", \"pixelate\" or \"outline\".", name.c_str());
+        luaL_error(L, "An image effect names its effect in \"effect\".");
     }
 
     // clang-format off

@@ -199,7 +199,7 @@ These messages are raised by the functions and methods of the module.
 | `This platform makes no native callback, since it writes no code into memory for the function pointer that native code would call. A web app reaches JavaScript through "haylen.bridge" instead.` | The function `native.callback` ran where the platform writes no code into memory, such as the browser. |
 | `A native library needs a name or a path.` | The name of `native.load` is empty. |
 | `The native library "<name>" could not be loaded. These are the places it searched: <places> Put the library in one of them or load it by its path.` | No place of the search held a library that loads. Each place comes on its own line with the reason it failed. |
-| `The thread of a native callback is "any" or "frame", not "<thread>".` | The option `thread` of `native.callback` has another value. |
+| `The option "thread" of "callback" is invalid: unknown value '<thread>'.` | The option `thread` of `native.callback` has another value. |
 | `A native callback returns nothing, so its declaration is "void" and the parameters, such as "void (int code, const char* text)".` | The declaration returns another type. |
 | `The native callback declaration has the unknown type "<type>".` | A parameter has a type that the declaration does not know. |
 | `<parameter> of the native callback declaration is not a C number type, and a callback reads other values only through pointers.` | A parameter is a structure or another value passed by value. |

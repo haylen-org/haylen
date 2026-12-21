@@ -385,7 +385,7 @@ TEST(WindowLuaTest, LetsClicksThroughOutsideTheRegions) {
     EXPECT_NE(fixture.lua("window.setMousePassthrough('everywhere')").find("boolean or table of regions expected"), std::string::npos);
     EXPECT_NE(fixture.lua("window.setMousePassthrough({{{0, 0}, {1, 1}}})").find("at least three points"), std::string::npos);
     EXPECT_NE(fixture.lua("window.setMousePassthrough({42})").find("rectangle or a polygon"), std::string::npos);
-    EXPECT_NE(fixture.lua("window.setMousePassthrough({{0, 0, 10, 10}}, 'points')").find("'design' or 'pixels' expected"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setMousePassthrough({{0, 0, 10, 10}}, 'points')").find("unknown value 'points'"), std::string::npos);
 }
 
 TEST(WindowLuaTest, StartsDragsAndHearsTheDesktop) {
