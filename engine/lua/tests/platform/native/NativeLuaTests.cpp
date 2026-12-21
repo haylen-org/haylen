@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
@@ -113,12 +114,12 @@ TEST_F(NativeLuaTest, CallsValuesStructsTextAndBuffersOfALoadedLibrary) {
 
     EXPECT_EQ(fixture.lua("return summary"), "42 6.0 dynamic 11 22 3 3 14.0 8.0 true 5 nil");
     EXPECT_EQ(fixture.lua("return bytes == '\\250\\251\\252\\253\\254\\255\\0\\1'"), "true");
-    std::uint32_t expected = 2166136261U;
+    haylen::core::Fnv1a<std::uint32_t> expected;
     for (const std::uint8_t value : std::array<std::uint8_t, 8>{250, 251, 252, 253, 254, 255, 0, 1}) {
-        expected = (expected ^ value) * 16777619U;
+        expected.mix(value);
     }
 
-    EXPECT_EQ(fixture.lua("return checksum"), std::to_string(expected));
+    EXPECT_EQ(fixture.lua("return checksum"), std::to_string(expected.getValue()));
 }
 
 TEST_F(NativeLuaTest, RunsFrameCallbacksAtOnceAndOthersAtTheNextFrame) {

@@ -2,6 +2,8 @@
 
 #include <thread>
 
+#include "haylen/core/Fnv1a.hpp"
+
 std::int32_t NativeTestValues::add(std::int32_t a, std::int32_t b) {
     return a + b;
 }
@@ -29,12 +31,12 @@ void NativeTestValues::fill(std::span<std::uint8_t> buffer, std::uint8_t seed) {
 }
 
 std::uint32_t NativeTestValues::checksum(std::span<const std::uint8_t> buffer) {
-    std::uint32_t hash = 2166136261U;
+    haylen::core::Fnv1a<std::uint32_t> hash;
     for (const std::uint8_t byte : buffer) {
-        hash = (hash ^ byte) * 16777619U;
+        hash.mix(byte);
     }
 
-    return hash;
+    return hash.getValue();
 }
 
 std::int32_t NativeTestValues::visit(std::int32_t count, Visitor visitor) {
