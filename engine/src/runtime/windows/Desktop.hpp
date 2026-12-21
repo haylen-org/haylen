@@ -60,7 +60,6 @@ class Desktop final {
     [[nodiscard]] static RECT toOuterFrame(HWND window, RECT content);
     [[nodiscard]] static Identity identify(std::wstring_view device);
     [[nodiscard]] static std::vector<Display::Mode> getModes(const wchar_t* device, float scale);
-    [[nodiscard]] static float getHeadroom(HMONITOR monitor, float sdrWhite);
     static BOOL CALLBACK addDisplay(HMONITOR monitor, HDC context, LPRECT area, LPARAM list);
     static LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 

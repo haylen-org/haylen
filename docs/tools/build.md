@@ -305,7 +305,6 @@ The Android SDK keeps the list `HAYLEN_ANDROID_LIBRARIES` of the same file. The 
 | `IOKit` | macOS, Mac Catalyst | The battery and the devices of HID that SDL reads. |
 | `UniformTypeIdentifiers` | Every Apple platform | The type of a video file that AVFoundation opens. |
 | `shell32`, `shcore`, `shlwapi`, `ole32`, `oleaut32`, `advapi32`, `uuid` | Windows | The shell, the DPI awareness, COM and the registry that the runtime uses. |
-| `dxgi` | Windows | The peak brightness of each display of high dynamic range, besides the GPU devices of Direct3D. |
 | `dwrite` | Windows | The fonts of the system. |
 | `mfplat`, `mfreadwrite`, `mfuuid` | Windows | The decoding of videos through Media Foundation. |
 | `uiautomationcore` | Windows | The accessibility of the UI for screen readers. |

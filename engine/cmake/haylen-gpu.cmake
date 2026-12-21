@@ -72,9 +72,10 @@ list(REMOVE_DUPLICATES HAYLEN_SHADER_LANGUAGES)
 function(haylen_add_gpu_library)
   add_library(haylen-gpu STATIC "${HAYLEN_ENGINE_DIR}/src/gpu/BufferRules.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/BuiltInDevices.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/ContractError.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/Devices.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/DriverIssues.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/FrameCapture.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/FrameRules.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/ImageRules.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/MappedReadback.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/NullDevice.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/PassRules.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/PipelineRules.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/PixelConverter.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/ProgramSlots.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/SamplerRules.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/SurfaceRules.cpp")
   add_library(haylen::gpu ALIAS haylen-gpu)
-  # Only the drivers of Windows read the GPU that a process wants, and only Windows keeps a process apart from the desktop of its session.
+  # Only the drivers of Windows read the GPU that a process wants, only Windows keeps a process apart from the desktop of its session, and DXGI tells the headroom of the monitors of Windows.
   if(WIN32)
-    target_sources(haylen-gpu PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/windows/Desktop.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreference.cpp")
+    target_sources(haylen-gpu PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/windows/Desktop.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreference.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/windows/DisplayHeadroom.cpp")
+    target_link_libraries(haylen-gpu PRIVATE dxgi)
   else()
     target_sources(haylen-gpu PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/unavailable/Desktop.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/unavailable/AdapterPreference.cpp")
   endif()
