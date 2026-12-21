@@ -575,6 +575,34 @@ scene.push({
 })
 ```
 
+### Binaural sound
+
+Two speakers can only place a sound between them, but two ears tell where a sound comes from all around the head. A sound from the right reaches the right ear first and the left ear up to about 0.7 milliseconds later, the head shades the far ear so it hears the highs more quietly, and the folds of the outer ear and the shoulders add short echoes that carve notches into the highs, which move as the sound rises or goes behind. A head-related impulse response, an HRTF, records all of this for one ear and one direction. Playing a sound through the responses of its direction makes headphones sound like the place itself, so a step behind the player sounds behind, and a bird above sounds above.
+
+The panning model of a voice decides whether it plays binaural. The model `'hrtf'` always plays binaural, `'speakers'` always pans to the speakers, `'auto'` plays binaural while the platform reports headphones, and `'inherit'`, the default, takes the model of the bus, where `master` resolves it to `'auto'`. So by default a game sounds around the head on headphones and pans as before on speakers, a bus or a voice changes it, and only positional voices on a stereo output play binaural, since a surround layout already has speakers around the listener.
+
+The engine builds the responses of an average head itself, at the sample rate of the audio, the first time a voice plays binaural. Each ear hears the voice with the delay that the path around a sphere of a head takes, its highs fade as the head stands between, and the echoes of the outer ear and the shoulder move with the elevation and with front and back. An app or a plugin can give the voices other responses with `audio.newHrtfSet` and `audio.setHrtfSet`, such as a set measured on a person, which the [reference](../lua-api/audio.md#binaural-sound) describes.
+
+Each binaural voice plays through a convolution in blocks of 64 frames, so it reaches the output one block later than a voice that pans. Between the measured directions the engine blends the three nearest responses with their delays, and when a voice moves, the next block fades from the old responses to the new ones while the delay of each ear glides, so a voice that circles the head never clicks. A voice closer than a meter also plays louder in the near ear than in the far one, since each ear has its own distance from it. At most 16 voices play binaural at once, the loudest first, and the others play as a balance of the ears.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+-- A bee circles the head of the listener and rises and falls as it flies.
+local bee = audio.play(assets.load('sfx/bee.ogg'), {loop = true, position = {0, 0, -1}, panningModel = 'hrtf'})
+
+scene.push({
+    angle = 0,
+    update = function(self, dt)
+        self.angle = self.angle + dt
+        bee.position = m.vec3(math.sin(self.angle), 0.5 * math.sin(self.angle * 3), -math.cos(self.angle))
+    end,
+})
+```
+
 ## Sessions and interruptions
 
 The output runs at 48000 Hz in stereo by default, as `audio.sampleRate()` and `audio.channels()` tell. The engine owns the audio context and the playback device. So it decides how the app shares the speaker with the system and with other apps.
@@ -868,7 +896,8 @@ C++ code reaches the same audio through these classes:
 - The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb`, `audio::Limiter` and `audio::Analyzer`, made with `std::make_shared` and their settings structures. The frame thread reads an analyzer with `Analyzer::readFrequencies` and `Analyzer::readWaveform` into spans of floats.
 - The class `audio::Session` is the audio session of `haylen.json`.
 - The structure `haylen::audio::Emitter` of `haylen/audio/Emitter.hpp` is the place of a positional voice, with its `Emitter::Space`, its position, its velocity, its direction and its `Emitter::Cone`, which `PlayOptions::emitter` and `Mixer::setEmitter` take and `Emitter::onPlane` makes for a 2D scene. The structure `haylen::audio::Spatialization` of `haylen/audio/Spatialization.hpp` holds the settings of one space, which `Mixer::setSpatialization` changes and `Spatialization::getDefault` gives.
-- The class `haylen::audio::Spatializer` of `haylen/audio/Spatializer.hpp` turns the listener, an emitter, its velocity and the settings of its space into the gain, pan and pitch of a voice, a `Spatializer::Mix`. The mixer runs one for every positional voice of both spaces, the `audio::PanSpatializer` by default, and a plugin replaces it with its own through `Mixer::setSpatializer`, such as one that renders sound for headphones, while `Mixer::getSpatialMix` returns what it gave a voice.
+- The class `haylen::audio::Spatializer` of `haylen/audio/Spatializer.hpp` turns the listener, an emitter, its velocity and the settings of its space into the gain, pan and pitch of a voice, a `Spatializer::Mix`. The mixer runs one for every positional voice of both spaces, the `audio::PanSpatializer` by default, and a plugin replaces it with its own through `Mixer::setSpatializer`, while `Mixer::getSpatialMix` returns what it gave a voice, with the azimuth, the elevation and the distance that a binaural voice plays from.
+- The class `haylen::audio::HrtfSet` of `haylen/audio/HrtfSet.hpp` holds the impulse responses of the ears of a head. Its constructor takes a sample rate and an `HrtfSet::Response` for each direction, and `HrtfSet::generate` makes the set of the average head. The method `Mixer::setHrtfSet` gives it to the binaural voices, `Mixer::setPanningModel` and `Mixer::setBusPanningModel` choose a `Mixer::PanningModel`, `PlayOptions::panningModel` chooses it for a play, and `Mixer::setHeadphones` takes the `Mixer::Headphones` that the platform reports, which the model `Auto` follows. The field `Setup::maxBinauralVoices` bounds the binaural voices of a mixer.
 - The class `haylen::audio::Tap` of `haylen/audio/Tap.hpp` is a tap on the master bus, which `Mixer::tapMaster` opens with room for a number of frames. One thread at a time reads it with `Tap::read` into a span of floats, the frame thread or a thread of a plugin, and `Tap::close` ends it on the frame thread.
 
 The engine applies its pause through `Mixer::setProcessPaused`. The method `Mixer::deviceEventReceived` delivers device events on the frame thread, and the audio plugin turns them into the interruptions and events above. The method `Mixer::isOutputAvailable` tells whether the mix reaches an audio device. A mixer made without a device mixes on demand through `render`, which tests and offline tools use. Every mixer takes the `core::JobSystem` whose I/O pool decodes its streamed voices.

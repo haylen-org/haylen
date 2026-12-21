@@ -19,18 +19,22 @@ Spatializer::Mix PanSpatializer::spatialize(const Listener& listener, const Emit
     return mix;
 }
 
-// The spread grows as the emitter comes within the pan distance and as its direction leaves the plane of the speakers, so a voice at the head of the listener or right above it plays from every speaker.
+// The spread grows as the emitter comes within the pan distance and as its direction leaves the plane of the speakers, so a voice at the head of the listener or right above it plays from every speaker. The plane sounds from the front between the speakers of a stereo pair, level with the ears, and measures its distance in meters through its speed of sound.
 void PanSpatializer::place(Mix& mix, const Listener& listener, const Emitter& emitter, math::Vec3 offset, math::Vec3 right, const Spatialization& settings) {
+    const float distance = offset.getLength();
     if (emitter.space == Emitter::Space::Plane) {
         mix.azimuth = mix.pan * ChannelLayout::kFrontAngle;
+        mix.distance = distance * kSpeedOfSound / settings.speedOfSound;
         return;
     }
 
-    const float distance = offset.getLength();
+    const math::Vec3 up = math::Vec3::cross(right, listener.forward).getNormalized();
     const float side = math::Vec3::dot(offset, right);
     const float ahead = math::Vec3::dot(offset, listener.forward.getNormalized());
     const float level = std::hypot(side, ahead);
     mix.azimuth = level > 0.0F ? std::atan2(side, ahead) : 0.0F;
+    mix.elevation = distance > 0.0F ? std::atan2(math::Vec3::dot(offset, up), level) : 0.0F;
+    mix.distance = distance;
     const float focus = distance > 0.0F ? std::min(distance / settings.panDistance, level / distance) : 0.0F;
     mix.spread = 1.0F - std::clamp(focus, 0.0F, 1.0F);
 }

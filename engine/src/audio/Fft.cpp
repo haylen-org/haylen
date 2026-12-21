@@ -49,4 +49,17 @@ void Fft::forward(std::span<std::complex<float>> values) const noexcept {
     }
 }
 
+// The inverse transform is the forward one of the conjugates, conjugated again and divided by the size.
+void Fft::inverse(std::span<std::complex<float>> values) const noexcept {
+    for (std::complex<float>& value : values) {
+        value = std::conj(value);
+    }
+
+    forward(values);
+    const float scale = 1.0F / static_cast<float>(values.size());
+    for (std::complex<float>& value : values) {
+        value = std::conj(value) * scale;
+    }
+}
+
 } // namespace haylen::audio

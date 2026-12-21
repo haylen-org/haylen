@@ -31,6 +31,7 @@ Mixer::Mixer(const Setup& setup, core::JobSystem& jobs) {
 
     state = std::make_unique<MixerState>(setup, jobs);
     state->maxVoices = setup.maxVoices;
+    state->maxBinauralVoices = setup.maxBinauralVoices;
     state->startEngine(setup.sampleRate);
 
     // The buses take their ids in the order they are made, which the constants of the mixer name.
@@ -356,6 +357,18 @@ std::optional<Spatializer::Mix> Mixer::getSpatialMix(VoiceId id) const {
     return voice != nullptr && voice->emitter ? std::optional(voice->spatial) : std::nullopt;
 }
 
+void Mixer::setPanningModel(VoiceId id, PanningModel model) {
+    if (MixerState::Voice* voice = state->findVoice(id)) {
+        voice->panningModel = model;
+        state->apply(*voice);
+    }
+}
+
+Mixer::PanningModel Mixer::getPanningModel(VoiceId id) const {
+    const MixerState::Voice* voice = state->findVoice(id);
+    return voice != nullptr ? voice->panningModel : PanningModel::Inherit;
+}
+
 core::ProcessMode Mixer::getProcessMode(VoiceId id) const {
     const MixerState::Voice* voice = state->findVoice(id);
     return voice != nullptr ? voice->processMode : core::ProcessMode::Inherit;
@@ -546,6 +559,36 @@ void Mixer::setBusProcessMode(BusId bus, core::ProcessMode mode) {
 
 core::ProcessMode Mixer::getBusProcessMode(BusId bus) const {
     return state->getBus(bus).processMode;
+}
+
+void Mixer::setBusPanningModel(BusId bus, PanningModel model) {
+    state->getBus(bus).panningModel = model;
+    state->placeAll();
+}
+
+Mixer::PanningModel Mixer::getBusPanningModel(BusId bus) const {
+    return state->getBus(bus).panningModel;
+}
+
+void Mixer::setHeadphones(Headphones value) {
+    state->headphones = value;
+    state->placeAll();
+}
+
+Mixer::Headphones Mixer::getHeadphones() const noexcept {
+    return state->headphones;
+}
+
+void Mixer::setHrtfSet(std::shared_ptr<const HrtfSet> value) {
+    if (value && value->getSampleRate() != getSampleRate()) {
+        throw std::invalid_argument("The responses of a head must have the sample rate of the audio, " + std::to_string(getSampleRate()) + " hertz, not " + std::to_string(value->getSampleRate()) + ".");
+    }
+
+    state->hrtfSet = std::move(value);
+}
+
+const std::shared_ptr<const HrtfSet>& Mixer::getHrtfSet() const noexcept {
+    return state->hrtfSet;
 }
 
 std::vector<Mixer::BusId> Mixer::getBuses() const {

@@ -35,11 +35,8 @@ class EffectChain final {
     [[nodiscard]] const std::vector<std::shared_ptr<Effect>>& getEffects() const noexcept {
         return effects;
     }
-    [[nodiscard]] bool empty() const noexcept {
-        return effects.empty();
-    }
 
-    // Returns how long the chain keeps sounding after its source falls silent, which adds up along the chain.
+    // Returns how long the chain keeps sounding after its source falls silent, which adds up along the chain and its leading effects.
     [[nodiscard]] float getTail() const noexcept;
 
   private:

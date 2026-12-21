@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -92,6 +94,7 @@ void MixerState::relayout(const ChannelLayout& value) {
         voice->effects.reset();
         voice->highShelf = nullptr;
         voice->panner = nullptr;
+        voice->binaural = nullptr;
         ma_sound_uninit(&voice->handle);
         voice->handleReady = false;
     }
@@ -171,6 +174,7 @@ std::unique_ptr<MixerState::Voice> MixerState::createVoice(const Mixer::PlayOpti
     voice->priority = options.priority;
     voice->pan = options.pan;
     voice->lowFrequencySend = options.lowFrequencySend;
+    voice->panningModel = options.panningModel;
     voice->pitch = options.pitchVariation > 0.0F ? random.range(options.pitch - options.pitchVariation, options.pitch + options.pitchVariation) : options.pitch;
     voice->emitter = options.emitter;
     voice->lastPosition = options.emitter ? options.emitter->position : math::Vec3{};
@@ -225,6 +229,35 @@ core::ProcessMode MixerState::resolveMode(const Bus& bus) const noexcept {
     return core::ProcessMode::Pausable;
 }
 
+Mixer::PanningModel MixerState::resolvePanning(const Voice& voice) const noexcept {
+    Mixer::PanningModel model = voice.panningModel;
+    for (const Bus* level = voice.bus; model == Mixer::PanningModel::Inherit && level != nullptr; level = level->parent) {
+        model = level->panningModel;
+    }
+
+    if (model == Mixer::PanningModel::Inherit || model == Mixer::PanningModel::Auto) {
+        return headphones == Mixer::Headphones::Connected ? Mixer::PanningModel::Hrtf : Mixer::PanningModel::Speakers;
+    }
+
+    return model;
+}
+
+bool MixerState::isBinaural(const Voice& voice) const noexcept {
+    return voice.emitter.has_value() && layout.getChannels() == 2 && resolvePanning(voice) == Mixer::PanningModel::Hrtf;
+}
+
+const std::shared_ptr<const HrtfSet>& MixerState::getBinauralSet() {
+    if (hrtfSet) {
+        return hrtfSet;
+    }
+
+    if (!generatedHrtfSet) {
+        generatedHrtfSet = std::make_shared<const HrtfSet>(HrtfSet::generate(ma_engine_get_sample_rate(&engine)));
+    }
+
+    return generatedHrtfSet;
+}
+
 void MixerState::refresh(Voice& voice) {
     if (voice.stopped) {
         return;
@@ -262,11 +295,22 @@ void MixerState::refreshAll() {
     }
 }
 
-// A voice that is not positional keeps the spatial mix that changes nothing. A gain of the highs of 0 takes the deepest cut of the shelf. On a surround layout the pan of a voice turns it from its place toward the front speakers, and the speaker panner places it instead of the balance.
+// A voice that is not positional keeps the spatial mix that changes nothing. A gain of the highs of 0 takes the deepest cut of the shelf. On a surround layout the pan of a voice turns it from its place toward the front speakers, and the speaker panner places it instead of the balance. A voice that played binaural keeps its binaural panner, which also plays its balance from then on, and starts as one of the binaural voices until the next update ranks them.
 void MixerState::apply(Voice& voice) {
     const bool surround = layout.isSurround();
+    if (voice.binaural == nullptr && isBinaural(voice)) {
+        auto panner = std::make_shared<BinauralPanner>(getBinauralSet());
+        voice.binaural = panner.get();
+        voice.binauralSlot = true;
+        placeBinaural(voice);
+        getEffects(voice).addLeading(std::move(panner));
+    } else if (voice.binaural != nullptr) {
+        placeBinaural(voice);
+    }
+
+    const bool balanced = surround || voice.binaural != nullptr;
     ma_sound_set_volume(&voice.handle, voice.volume * voice.spatial.gain);
-    ma_sound_set_pan(&voice.handle, surround ? 0.0F : std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F));
+    ma_sound_set_pan(&voice.handle, balanced ? 0.0F : std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F));
     ma_sound_set_pitch(&voice.handle, voice.pitch * voice.spatial.pitch);
 
     const bool placed = voice.emitter.has_value() || voice.pan != 0.0F;
@@ -293,6 +337,25 @@ void MixerState::apply(Voice& voice) {
         const float decibels = 20.0F * std::log10(voice.spatial.highGain);
         voice.highShelf->setGain(std::max(decibels, -Filter::kMaxGain));
     }
+}
+
+// The direction already turns a binaural voice toward its side, so only the pan of the voice itself lowers the ear away from it. Each ear hears a voice nearby by its own distance from it, with the ears a head radius to each side of the center.
+void MixerState::placeBinaural(Voice& voice) const {
+    if (!voice.binauralSlot || !isBinaural(voice)) {
+        const float pan = std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F);
+        voice.binaural->balance(1.0F - std::max(pan, 0.0F), 1.0F + std::min(pan, 0.0F));
+        return;
+    }
+
+    const Spatializer::Mix& mix = voice.spatial;
+    const float distance = std::max(mix.distance, kNearestToHead);
+    const float side = distance * std::cos(mix.elevation) * std::sin(mix.azimuth);
+    const float radius = HrtfSet::kHeadRadius;
+    const float square = distance * distance + radius * radius;
+    const float left = distance / std::sqrt(square + 2.0F * radius * side);
+    const float right = distance / std::sqrt(square - 2.0F * radius * side);
+    const float pan = std::clamp(voice.pan, -1.0F, 1.0F);
+    voice.binaural->place(mix.azimuth, mix.elevation, left * (1.0F - std::max(pan, 0.0F)), right * (1.0F + std::min(pan, 0.0F)));
 }
 
 void MixerState::place(Voice& voice) const {
@@ -341,7 +404,7 @@ void MixerState::fill(Voice& voice) const {
 }
 
 void MixerState::retire(Voice& voice) {
-    if (!voice.effects || voice.effects->empty()) {
+    if (!voice.effects) {
         return;
     }
 
@@ -399,6 +462,7 @@ void MixerState::spatialize(float deltaSeconds) {
     // Velocities come from the movement since the last update, and an update without elapsed time sees every voice at rest.
     const float rate = deltaSeconds > 0.0F ? 1.0F / deltaSeconds : 0.0F;
 
+    binauralCandidates.clear();
     for (const std::unique_ptr<Voice>& voice : voices) {
         if (!voice->emitter) {
             continue;
@@ -407,7 +471,22 @@ void MixerState::spatialize(float deltaSeconds) {
         voice->measuredVelocity = (voice->emitter->position - voice->lastPosition) * rate;
         voice->lastPosition = voice->emitter->position;
         place(*voice);
-        apply(*voice);
+        if (isBinaural(*voice)) {
+            binauralCandidates.push_back(voice.get());
+        }
+    }
+
+    // The loudest voices play binaural, by their volume and the gain of their place.
+    const auto binauralCount = static_cast<std::ptrdiff_t>(std::min(binauralCandidates.size(), maxBinauralVoices));
+    std::ranges::nth_element(binauralCandidates, binauralCandidates.begin() + binauralCount, std::greater<>{}, [](const Voice* voice) { return voice->volume * voice->spatial.gain; });
+    for (std::size_t index = 0; index < binauralCandidates.size(); ++index) {
+        binauralCandidates[index]->binauralSlot = std::cmp_less(index, binauralCount);
+    }
+
+    for (const std::unique_ptr<Voice>& voice : voices) {
+        if (voice->emitter) {
+            apply(*voice);
+        }
     }
 }
 

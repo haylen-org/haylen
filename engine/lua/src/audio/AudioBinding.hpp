@@ -28,7 +28,7 @@ class AudioBinding final {
         friend bool operator==(const Voice&, const Voice&) = default;
     };
 
-    static constexpr std::array<std::string_view, 20> kPlayFields{"bus", "volume", "pitch", "pitchVariation", "pan", "lowFrequencySend", "loop", "fadeIn", "startAt", "x", "y", "position", "velocity", "direction", "cone", "processMode", "effects", "priority", "loopStart", "loopEnd"};
+    static constexpr std::array<std::string_view, 21> kPlayFields{"bus", "volume", "pitch", "pitchVariation", "pan", "lowFrequencySend", "loop", "fadeIn", "startAt", "x", "y", "position", "velocity", "direction", "cone", "processMode", "effects", "priority", "loopStart", "loopEnd", "panningModel"};
 
     static void install(lua_State* L);
 
@@ -78,6 +78,9 @@ class AudioBinding final {
     static int busMuted(lua_State* L);
     static int setBusProcessMode(lua_State* L);
     static int busProcessMode(lua_State* L);
+    static int setBusPanningModel(lua_State* L);
+    static int busPanningModel(lua_State* L);
+    static int headphones(lua_State* L);
     static int addBusEffect(lua_State* L);
     static int removeBusEffect(lua_State* L);
     static int busEffects(lua_State* L);
@@ -120,6 +123,8 @@ class AudioBinding final {
     static int setVoicePan(lua_State* L);
     static int getVoiceLowFrequencySend(lua_State* L);
     static int setVoiceLowFrequencySend(lua_State* L);
+    static int getVoicePanningModel(lua_State* L);
+    static int setVoicePanningModel(lua_State* L);
     static int getVoicePosition(lua_State* L);
     static int setVoicePosition(lua_State* L);
 

@@ -488,6 +488,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/assets/Manager.cpp
   src/audio/Analyzer.cpp
   src/audio/AudioPlugin.cpp
+  src/audio/BinauralPanner.cpp
   src/audio/BufferSource.cpp
   src/audio/ChannelLayout.cpp
   src/audio/ChannelMap.cpp
@@ -502,6 +503,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Filter.cpp
   src/audio/Freeverb.cpp
   src/audio/HostedOutput.cpp
+  src/audio/HrtfSet.cpp
   src/audio/Limiter.cpp
   src/audio/MiniaudioDecoder.cpp
   src/audio/MiniaudioStream.cpp
@@ -516,6 +518,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Sound.cpp
   src/audio/SoundData.cpp
   src/audio/SpeakerPanner.cpp
+  src/audio/SphericalHead.cpp
   src/audio/Spatialization.cpp
   src/audio/Spatializer.cpp
   src/audio/StreamSource.cpp

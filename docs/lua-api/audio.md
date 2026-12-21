@@ -102,6 +102,7 @@ Starts a voice for `sound` and returns its [`Voice`](#voice). The table `options
 | `processMode` | string | `'inherit'` | When the voice plays during the game pause: `'inherit'`, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`. The mode `'inherit'` takes the mode of the bus. |
 | `effects` | list | none | [Effects](#effects) from `audio.newEffect` that process the voice in order, before its bus. |
 | `priority` | integer | `128` | From `0` to `255`. When every voice is busy, a new voice stops the voice with the lowest priority first, so dialogue and interface sounds outlast sounds that matter less. |
+| `panningModel` | string | `'inherit'` | How a positional voice sounds from its place: `'speakers'`, `'hrtf'`, `'auto'` or `'inherit'`, which takes the model of the bus. See [binaural sound](#binaural-sound). |
 
 A call that raises an error stops no voice, even when every voice is busy. These errors can happen:
 
@@ -401,6 +402,28 @@ local audio = require('haylen.audio')
 print(audio.busProcessMode('music'), audio.busProcessMode('sfx'), audio.busProcessMode('master')) -- always pausable inherit
 ```
 
+#### audio.setBusPanningModel(bus, model)
+
+Sets the panning model that the positional voices of a bus inherit: `'inherit'`, `'auto'`, `'speakers'` or `'hrtf'`. Every bus starts with `'inherit'`, child buses in `'inherit'` follow their parent, and `master` resolves `'inherit'` to `'auto'`. The section [binaural sound](#binaural-sound) explains each model.
+
+```lua
+local audio = require('haylen.audio')
+
+-- The footsteps of the game always play around the head, with or without headphones.
+local steps = audio.addBus('steps', 'sfx')
+audio.setBusPanningModel(steps, 'hrtf')
+```
+
+#### audio.busPanningModel(bus)
+
+Returns the panning model of a bus as it was set, `'inherit'` included.
+
+```lua
+local audio = require('haylen.audio')
+
+print(audio.busPanningModel('master')) -- inherit
+```
+
 #### audio.buses()
 
 Returns the names of every bus in the order they were created, starting with `master`, `music`, `sfx`, `ui` and `ambience`.
@@ -638,6 +661,86 @@ local tree = nodes3d.newTree()
 tree:add({name = 'player', position = {0, 1.7, 0}, components = {listener3d = {}}})
 local radio = tree:add({name = 'radio', position = {3, 1, -4}, components = {sound3d = {sound = 'audio/radio.ogg', outerAngle = math.pi, outerHighGain = 0.3}}})
 radio:component('sound3d'):set('volume', 0.5)
+```
+
+### Binaural sound
+
+On headphones, a positional voice can sound from around, above and below the listener instead of from the left or the right speaker. The engine plays it through the responses of the ears of a head, one impulse response for each ear and each direction, which turn the sound the way the head, the outer ears and the shoulders turn a sound from that direction: the far ear hears it later and duller, and notches in the highs tell above from below and front from back. The [audio guide](../audio/audio.md#binaural-sound) explains how it works.
+
+The panning model of a voice decides how it sounds from its place. A voice takes it from the `panningModel` of `audio.play` or of the voice, and otherwise from its bus and the buses above it.
+
+| Model | Meaning |
+| --- | --- |
+| `'inherit'` | Takes the model of the bus, and `'auto'` at `master`. |
+| `'auto'` | Plays binaural while headphones play the mix, as the platform reports, and pans to the speakers otherwise. |
+| `'speakers'` | Pans to the speakers of the layout. |
+| `'hrtf'` | Plays binaural on a stereo output, also without headphones. |
+
+Only a positional voice on a stereo output plays binaural, and a surround layout always pans to its speakers. At most 16 voices play binaural at once, the loudest by their volume and their distance, and the others that ask for it play as a balance of the ears until they become loud enough. A voice that starts playing binaural takes one block of 64 frames more before it reaches the output, and its place changes without a click.
+
+The engine generates the responses of an average head at the sample rate of the audio the first time a voice plays binaural, so no file is needed. An app or a plugin gives the voices other responses, such as a set that a person measured, with [`audio.setHrtfSet`](#audiosethrtfsetset).
+
+#### audio.headphones()
+
+Returns whether headphones play the mix, as the platform reports it: `'connected'`, `'disconnected'` or `'unknown'` where the platform reports nothing.
+
+```lua
+local audio = require('haylen.audio')
+
+if audio.headphones() == 'connected' then
+    print('The positional voices play around the head.')
+end
+```
+
+#### audio.newHrtfSet(options)
+
+Makes an [`HrtfSet`](#hrtfset) from the impulse responses of the ears, one for each direction around the head.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sampleRate` | integer | the sample rate of the audio | The sample rate of the responses in hertz, from `8000` to `384000`. Only a set at the sample rate of the audio plays. |
+| `responses` | list | required | The responses, from 1 to 16384, each a table with the keys below. |
+
+| Key of a response | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `azimuth` | number | `0` | The direction around the head in radians, `0` ahead and growing to the right. |
+| `elevation` | number | `0` | The direction above the horizon in radians, `0` level with the ears and `math.pi / 2` straight up. |
+| `left`, `right` | list or `FloatBuffer` | required | The samples of the impulse response of each ear, from 1 to 2048, the same count in both ears and in every response. |
+
+The set keeps the delay before the sound reaches each ear apart from the rest of the response, and a direction between the measured ones blends the three nearest responses and their delays. It scales every response so that a sound straight ahead plays as loud in each ear as the sound itself.
+
+```lua
+local audio = require('haylen.audio')
+
+-- A head that hears each side louder and two samples earlier in the near ear.
+local head = audio.newHrtfSet({responses = {
+    {azimuth = -math.pi / 2, left = {1, 0.5, 0, 0}, right = {0, 0, 0.3, 0.15}},
+    {azimuth = math.pi / 2, left = {0, 0, 0.3, 0.15}, right = {1, 0.5, 0, 0}},
+}})
+print(head.sampleRate, head.length, head.responseCount)
+```
+
+#### audio.setHrtfSet(set)
+
+Gives the binaural voices the responses of an [`HrtfSet`](#hrtfset), which the voices that start playing binaural from then on play, while the voices that play keep theirs. The value `nil` goes back to the head that the engine generates.
+
+```lua
+local audio = require('haylen.audio')
+
+local head = audio.newHrtfSet({responses = {{left = {1, 0.5}, right = {0.5, 1}}}})
+audio.setHrtfSet(head)
+print(audio.hrtfSet() == head) -- true
+audio.setHrtfSet(nil)
+```
+
+#### audio.hrtfSet()
+
+Returns the [`HrtfSet`](#hrtfset) that the binaural voices play, or `nil` while they play the head that the engine generates.
+
+```lua
+local audio = require('haylen.audio')
+
+print(audio.hrtfSet()) -- nil
 ```
 
 ### Audio output
@@ -898,6 +1001,7 @@ A `Voice`, named `haylen.Voice` in messages, is the handle of one playback that 
 | `paused` | boolean | read | `true` while the app holds the voice with `voice:pause()`. The game pause, `audio.pauseAll` and interruptions do not count, because they hold the voice for reasons of their own. |
 | `active` | boolean | read | `true` while the voice plays or is paused. It is `false` once the voice ended or was stopped, even while `voice:stop` still fades it out. |
 | `processMode` | string | read | The process mode that the voice was played with, `'inherit'` unless `audio.play` named another. |
+| `panningModel` | string | read and write | How a positional voice sounds from its place, `'inherit'` unless `audio.play` or the app named another. See [binaural sound](#binaural-sound). |
 | `spatialMix` | table | read | What the place of a positional voice does to it, or `nil` for a voice that is not positional. See [`voice.spatialMix`](#voicespatialmix). |
 | `effects` | list | read | The [effects](#effects) of the voice in order. Each value compares equal with `==` to the effect that was added. |
 
@@ -1067,6 +1171,8 @@ What the place of a positional voice does to it, as the engine worked it out in 
 | `highGain` | number | The gain of the highs above 5000 hertz that the cone and the air leave, from `0` to `1`. |
 | `azimuth` | number | The direction of the voice around the listener in radians, `0` ahead and growing to the right, where a surround layout places it. A voice on the plane stands between the front speakers by its pan. |
 | `spread` | number | How evenly a surround layout plays the voice from every speaker, from `0` for a point between two speakers to `1` for every speaker alike, which a voice within the pan distance or right above the listener reaches. |
+| `elevation` | number | The direction of the voice above the ears of the listener in radians, `0` level with them and growing upward, which a binaural voice plays from. A voice on the plane is always level. |
+| `distance` | number | The distance of the voice from the listener in meters, which a binaural voice nearby plays louder in the near ear by. A voice on the plane measures it through the `speedOfSound` of its settings, at 343 meters per second. |
 | `left`, `right` | number | The gain that each ear hears. The pan lowers only the ear away from its side, so a voice on the right keeps its full gain in the right ear. |
 
 ```lua
@@ -1286,6 +1392,23 @@ for index = 1, 32 do
 end
 ```
 
+## HrtfSet
+
+An `HrtfSet`, named `haylen.HrtfSet`, holds the impulse responses of the ears of a head, which [`audio.newHrtfSet`](#audionewhrtfsetoptions) makes and [`audio.setHrtfSet`](#audiosethrtfsetset) gives the binaural voices. Two values of the same set compare equal with `==`.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `sampleRate` | integer | The sample rate of the responses in hertz. Read-only. |
+| `length` | integer | The samples of the response of each ear. Read-only. |
+| `responseCount` | integer | The directions that the set holds. Read-only. |
+
+```lua
+local audio = require('haylen.audio')
+
+local head = audio.newHrtfSet({responses = {{left = {1, 0.5}, right = {0.5, 1}}}})
+print(head.sampleRate, head.length, head.responseCount) -- 48000 2 1
+```
+
 ## Events
 
 The engine publishes these events on [`haylen.events`](events.md). Their listeners receive no arguments.
@@ -1374,6 +1497,17 @@ end)
 | `The size of an audio analyzer must be a power of two from 32 to 32768.` | An analyzer got a size that is not a power of two in its range. |
 | `The smoothing of an audio analyzer must be from 0 to 1.` | An analyzer got a smoothing out of range. |
 | `The minimum decibels of an audio analyzer must be below its maximum decibels, and both must be finite.` | An analyzer got a range of decibels that is empty or not finite. |
+| `The option "responses" of "audio.newHrtfSet" needs the list of the responses of the head.` | The function `audio.newHrtfSet` got no `responses`. |
+| `Each response of "audio.newHrtfSet" needs the samples of both ears in "left" and "right".` | A response of `audio.newHrtfSet` lacks `left` or `right`. |
+| `The samples of the left ear are a list of numbers, and entry <n> is not a number.` | A response of `audio.newHrtfSet` holds a value that is not a number, and the same for the right ear. |
+| `The responses of a head need a sample rate from 8000 to 384000 hertz, not <rate>.` | The function `audio.newHrtfSet` got a `sampleRate` out of range. |
+| `The responses of a head need from 1 to 16384 directions, not <count>.` | The function `audio.newHrtfSet` got no response or too many. |
+| `The response of each ear needs from 1 to 2048 samples, not <count>.` | The responses of `audio.newHrtfSet` are empty or too long. |
+| `The responses of both ears of every direction need the same count of samples, <count>.` | The responses of `audio.newHrtfSet` differ in length. |
+| `The direction of a response of a head needs a finite azimuth and elevation.` | A response of `audio.newHrtfSet` has a direction that is not finite. |
+| `A response of a head holds a sample that is not a finite number.` | A response of `audio.newHrtfSet` holds a sample that is not finite. |
+| `A response of a head is silent in both ears.` | A response of `audio.newHrtfSet` holds only zeros. |
+| `The responses of a head must have the sample rate of the audio, <rate> hertz, not <other>.` | The function `audio.setHrtfSet` got a set at another sample rate than the audio. |
 | `audio effect expected` | A function that takes an effect got another value. It comes inside a bad argument error. |
 | `expected a non-negative integer` | The seed of `audio.seedVariation` is negative. It comes inside a bad argument error. |
 | `The type "haylen.Sound" has no member "<name>".` | The code read a member that a sound does not have. |

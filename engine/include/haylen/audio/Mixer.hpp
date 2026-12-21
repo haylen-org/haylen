@@ -14,6 +14,7 @@
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Effect.hpp"
 #include "haylen/audio/Emitter.hpp"
+#include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/Listener.hpp"
 #include "haylen/audio/OutputSettings.hpp"
 #include "haylen/audio/Session.hpp"
@@ -114,20 +115,36 @@ class Mixer final {
         RouteChanged,
     };
 
-    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.platform.AudioOutput`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device. Hosts give the device the route of their system output, `haylen.platform.AudioRoute`, where the audio session opens fewer channels than the route has unless the app asks for them, such as on iOS, and the device asks for the channels of the layout, or for every channel of the route without one, and opens again once a change of the route leaves it with other speakers.
+    // How a positional voice sounds from its place. `Speakers` pans it to the speakers of the layout, `Hrtf` plays it through the responses of the ears of a head, so on headphones it sounds from around, above and below the listener, `Auto` takes `Hrtf` while headphones play the mix and `Speakers` otherwise, and `Inherit` takes the model of its bus, where `master` resolves it to `Auto`. A layout other than stereo always pans to its speakers.
+    enum class PanningModel : std::uint8_t {
+        Inherit,
+        Auto,
+        Speakers,
+        Hrtf,
+    };
+
+    // Whether headphones play the mix, which the platform reports, and `Unknown` where it reports nothing.
+    enum class Headphones : std::uint8_t {
+        Unknown,
+        Connected,
+        Disconnected,
+    };
+
+    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.platform.AudioOutput`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device. Hosts give the device the route of their system output, `haylen.platform.AudioRoute`, where the audio session opens fewer channels than the route has unless the app asks for them, such as on iOS, and the device asks for the channels of the layout, or for every channel of the route without one, and opens again once a change of the route leaves it with other speakers. The most binaural voices bound how many positional voices play through the responses of the ears at once, the loudest first, while the others that ask for them play as a balance of the ears.
     struct Setup {
         bool device = true;
         bool keepsTime = false;
         std::uint32_t sampleRate = 48000;
         std::optional<ChannelLayout::Kind> layout = ChannelLayout::Kind::Stereo;
         std::size_t maxVoices = 128;
+        std::size_t maxBinauralVoices = 16;
         Session session{};
         OutputSettings::Latency latency = OutputSettings::Latency::Balanced;
         platform::AudioOutputClient output{};
         platform::AudioRouteClient route{};
     };
 
-    // A looping voice repeats the part of its sound between the loop start and the loop end in seconds, the whole sound by default, after it played from its start to the loop end once. An emitter makes the voice positional. A pitch variation picks the pitch of each play at random within pitch plus or minus the variation, so repeated sounds never sound exactly alike. The process mode decides whether the voice plays while the engine is paused, where `Inherit` takes the mode of its bus, and the effects process the voice in order before its bus. When every voice plays, a new one stops the voice of the lowest priority, the quietest among them and then the oldest. The low-frequency send from 0 to 1 plays that share of the voice through the low-frequency channel of a layout that has one.
+    // A looping voice repeats the part of its sound between the loop start and the loop end in seconds, the whole sound by default, after it played from its start to the loop end once. An emitter makes the voice positional. A pitch variation picks the pitch of each play at random within pitch plus or minus the variation, so repeated sounds never sound exactly alike. The process mode decides whether the voice plays while the engine is paused, where `Inherit` takes the mode of its bus, and the effects process the voice in order before its bus. When every voice plays, a new one stops the voice of the lowest priority, the quietest among them and then the oldest. The low-frequency send from 0 to 1 plays that share of the voice through the low-frequency channel of a layout that has one, and the panning model decides how a positional voice sounds from its place.
     struct PlayOptions {
         BusId bus = kSfx;
         float volume = 1.0F;
@@ -144,6 +161,7 @@ class Mixer final {
         std::uint8_t priority = kDefaultPriority;
         float loopStart = 0.0F;
         std::optional<float> loopEnd{};
+        PanningModel panningModel = PanningModel::Inherit;
     };
 
     // The voices that one sound may play at once and the seconds of app time between two plays of it. A play beyond the voices stops the oldest or the quietest voice of the sound, or starts nothing with `Steal::None`, and a play within the cooldown starts nothing, returning the id of a voice that already finished.
@@ -225,6 +243,10 @@ class Mixer final {
     void setEmitter(VoiceId voice, const Emitter& value);
     [[nodiscard]] std::optional<Emitter> getEmitter(VoiceId voice) const;
 
+    // Sets how a positional voice sounds from its place, which it follows at once.
+    void setPanningModel(VoiceId voice, PanningModel model);
+    [[nodiscard]] PanningModel getPanningModel(VoiceId voice) const;
+
     // Returns what the spatializer gave a positional voice when it last placed it, or nothing for a voice that is not positional.
     [[nodiscard]] std::optional<Spatializer::Mix> getSpatialMix(VoiceId voice) const;
     [[nodiscard]] core::ProcessMode getProcessMode(VoiceId voice) const;
@@ -283,6 +305,20 @@ class Mixer final {
     // Sets the process mode that the voices of a bus inherit. The mode `Inherit` takes the mode of the parent bus, and `master` resolves it to `Pausable`. The buses `music` and `ui` start as `Always`, `sfx` and `ambience` as `Pausable`.
     void setBusProcessMode(BusId bus, core::ProcessMode mode);
     [[nodiscard]] core::ProcessMode getBusProcessMode(BusId bus) const;
+
+    // Sets the panning model that the voices of a bus inherit. The model `Inherit`, which every bus starts with, takes the model of the parent bus, and `master` resolves it to `Auto`.
+    void setBusPanningModel(BusId bus, PanningModel model);
+    [[nodiscard]] PanningModel getBusPanningModel(BusId bus) const;
+
+    // Tells the mixer whether headphones play the mix, which the voices of the model `Auto` follow at once. The platform reports it as the route of the output changes.
+    void setHeadphones(Headphones value);
+    [[nodiscard]] Headphones getHeadphones() const noexcept;
+
+    // Gives the binaural voices the responses of a head, such as a set that a person measured, which the binaural voices that start from then on play while the voices that play keep theirs, or an empty set for the head that the mixer generates at its sample rate. Throws `std::invalid_argument` for a set of another sample rate than the mixer.
+    void setHrtfSet(std::shared_ptr<const HrtfSet> value);
+
+    // Returns the set that the binaural voices play, or an empty set while they play the generated head.
+    [[nodiscard]] const std::shared_ptr<const HrtfSet>& getHrtfSet() const noexcept;
 
     // Returns every bus in the order the mixer made them, the buses it starts with first.
     [[nodiscard]] std::vector<BusId> getBuses() const;
@@ -377,6 +413,14 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::audio::Mixer::Limit::Steal> : EnumTable<haylen::audio::Mixer::Limit::Steal> {
     static constexpr std::array<Entry, 3> kNames{{{"oldest", Value::Oldest}, {"quietest", Value::Quietest}, {"none", Value::None}}};
+};
+
+template <> struct EnumNames<haylen::audio::Mixer::PanningModel> : EnumTable<haylen::audio::Mixer::PanningModel> {
+    static constexpr std::array<Entry, 4> kNames{{{"inherit", Value::Inherit}, {"auto", Value::Auto}, {"speakers", Value::Speakers}, {"hrtf", Value::Hrtf}}};
+};
+
+template <> struct EnumNames<haylen::audio::Mixer::Headphones> : EnumTable<haylen::audio::Mixer::Headphones> {
+    static constexpr std::array<Entry, 3> kNames{{{"unknown", Value::Unknown}, {"connected", Value::Connected}, {"disconnected", Value::Disconnected}}};
 };
 
 template <> struct EnumNames<haylen::audio::Mixer::OutputState> : EnumTable<haylen::audio::Mixer::OutputState> {

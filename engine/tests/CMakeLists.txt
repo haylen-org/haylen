@@ -167,9 +167,11 @@ set(HAYLEN_TEST_SOURCES
   audio/AudioReplacementTests.cpp
   audio/AudioStreamTests.cpp
   audio/AudioTapTests.cpp
+  audio/BinauralTests.cpp
   audio/DecodersTests.cpp
   audio/FormattedOutputTests.cpp
   audio/FreeverbTests.cpp
+  audio/HrtfSetTests.cpp
   audio/MixerTests.cpp
   audio/OggPageIndexTests.cpp
   audio/PulledOutputTests.cpp

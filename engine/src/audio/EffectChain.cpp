@@ -97,6 +97,10 @@ void EffectChain::prepare(Effect& effect) {
 
 float EffectChain::getTail() const noexcept {
     float tail = 0.0F;
+    for (const std::shared_ptr<Effect>& effect : leading) {
+        tail += effect->getTail();
+    }
+
     for (const std::shared_ptr<Effect>& effect : effects) {
         tail += effect->getTail();
     }

@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "audio/BinauralPanner.hpp"
 #include "audio/BufferSource.hpp"
 #include "audio/Device.hpp"
 #include "audio/EffectChain.hpp"
@@ -22,6 +23,7 @@
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Filter.hpp"
+#include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/PanSpatializer.hpp"
 #include "haylen/audio/Sound.hpp"
@@ -49,6 +51,7 @@ struct MixerState {
         ma_sound_group group{};
         std::unique_ptr<EffectChain> effects;
         core::ProcessMode processMode = core::ProcessMode::Inherit;
+        Mixer::PanningModel panningModel = Mixer::PanningModel::Inherit;
         float volume = 1.0F;
         bool muted = false;
     };
@@ -85,6 +88,11 @@ struct MixerState {
 
         // The speaker panner of a voice on a surround layout, which the effects of the voice own once it is positional, panned or sends to the low-frequency channel.
         SpeakerPanner* panner = nullptr;
+
+        // The binaural panner of a voice on headphones, which the effects of the voice own once it played binaural, with whether the voice is one of the binaural voices or plays as a balance of the ears.
+        BinauralPanner* binaural = nullptr;
+        bool binauralSlot = false;
+        Mixer::PanningModel panningModel = Mixer::PanningModel::Inherit;
         std::uint8_t holds = 0;
         bool processHeld = false;
         bool started = false;
@@ -127,6 +135,9 @@ struct MixerState {
     // The corner of the high shelf of a positional voice, the frequency that the gain of its highs refers to.
     static constexpr float kHighShelfCutoff = 5000.0F;
 
+    // The distance from the center of the head within which a binaural voice comes no nearer to the ears.
+    static constexpr float kNearestToHead = 2.0F * HrtfSet::kHeadRadius;
+
     MixerState(const Mixer::Setup& setup, core::JobSystem& jobSystem) : output(setup), jobs(jobSystem), layout(setup.layout.value_or(ChannelLayout::Kind::Stereo)) {}
     ~MixerState();
 
@@ -162,12 +173,24 @@ struct MixerState {
     [[nodiscard]] core::ProcessMode resolveMode(const Voice& voice) const noexcept;
     [[nodiscard]] core::ProcessMode resolveMode(const Bus& bus) const noexcept;
 
+    // Resolves the panning model of a voice through its bus and the buses above it, where `Inherit` at `master` and `Auto` take `Hrtf` while headphones play the mix and `Speakers` otherwise.
+    [[nodiscard]] Mixer::PanningModel resolvePanning(const Voice& voice) const noexcept;
+
+    // Whether a voice plays from its place through the responses of the ears, which only a positional voice on a stereo layout does.
+    [[nodiscard]] bool isBinaural(const Voice& voice) const noexcept;
+
+    // Returns the responses that a new binaural voice plays, the set that the app gave or the head that the mixer generates the first time a voice needs it.
+    [[nodiscard]] const std::shared_ptr<const HrtfSet>& getBinauralSet();
+
     // Starts or stops a voice to match what holds it.
     void refresh(Voice& voice);
     void refreshAll();
 
     // Applies the voice volume, pan, pitch and highs with what the spatializer last gave a positional voice, and its place among the speakers of a surround layout.
     void apply(Voice& voice);
+
+    // Places a voice that has a binaural panner at the direction of its place with the gain that each ear hears from its distance, or as a balance of the ears when it is not one of the binaural voices.
+    void placeBinaural(Voice& voice) const;
 
     // Asks the spatializer what the mix applies to a positional voice from its place relative to the listener.
     void place(Voice& voice) const;
@@ -195,7 +218,7 @@ struct MixerState {
     // Releases the voices that finished and the tails that rang out.
     void releaseFinished();
 
-    // Measures the velocities of positional voices over the elapsed seconds and applies their place.
+    // Measures the velocities of positional voices over the elapsed seconds, picks the loudest binaural voices and applies their place.
     void spatialize(float deltaSeconds);
 
     // Stops the voice over the fade, at least the declick ramp.
@@ -235,6 +258,13 @@ struct MixerState {
     Listener listener{};
     std::array<Spatialization, 2> spatializations{Spatialization::getDefault(Emitter::Space::Plane), Spatialization::getDefault(Emitter::Space::World)};
     std::shared_ptr<Spatializer> spatializer = std::make_shared<PanSpatializer>();
+    Mixer::Headphones headphones = Mixer::Headphones::Unknown;
+    std::size_t maxBinauralVoices = 0;
+    std::shared_ptr<const HrtfSet> hrtfSet;
+    std::shared_ptr<const HrtfSet> generatedHrtfSet;
+
+    // The voices that may play binaural in this update, which keeps its storage between updates.
+    std::vector<Voice*> binauralCandidates;
     math::Random random;
     bool processPaused = false;
     std::vector<float> silentBlock;
