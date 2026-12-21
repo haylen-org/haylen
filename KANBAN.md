@@ -14505,6 +14505,7 @@ O 2D vem antes do 3D: primeiro [KB-367](#kb-367), [KB-357](#kb-357), [KB-391](#k
 - **Type:** refactor
 - **Priority:** high
 - **Complexity:** 8
+- **Progress:** Primeira parte no `main`: o contexto `lua` do contrato, gerado em `engine/lua/include`, o registro `haylen.lua.Modules` com módulos de fonte Lua ou de objetos de tipos registrados, e `lua::TypeObjects`, que mostra aos scripts qualquer objeto de um tipo registrado, inclusive de um plugin em C, sem cola. Faltam `haylen.plugins` com `list` e `service`, os ganchos de estágio em tempo de execução `haylen.core.StageHooks` com `haylen.stages`, o `source/plugin.lua` de cada plugin, os plugins Lua que dão serviços da thread do quadro, a regra do repositório de que toda entrada da descrição chega ao Lua e a saída de `ScriptPlugin::addModule`.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-524](#kb-524), [KB-366](#kb-366)
 
