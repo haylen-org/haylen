@@ -1345,6 +1345,7 @@ add_library(haylen-platform STATIC
   src/platform/linux/LinuxBatteryReader.cpp
   src/platform/linux/LinuxLanguagesReader.cpp
   src/platform/linux/LinuxSystemReader.cpp
+  src/platform/linux/LinuxTextOffsets.cpp
   src/platform/linux/LinuxTimeZoneReader.cpp
   src/platform/linux/LinuxVisualColor.cpp
   src/platform/linux/WaylandInputRegion.cpp

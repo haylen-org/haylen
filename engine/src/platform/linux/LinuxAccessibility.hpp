@@ -15,11 +15,12 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "platform/AccessibilityElements.hpp"
+#include "platform/linux/LinuxTextOffsets.hpp"
 #include "platform/linux/LinuxToldElements.hpp"
 
 namespace haylen::platform {
 
-// Serves the tree of accessible elements to the screen readers of Linux, such as Orca, over AT-SPI, the protocol of the accessibility bus of D-Bus, which the engine reaches with the GDBus of GIO loaded at run time. The app is an object of the bus with one frame, its window, whose children are the elements of the UI, each with the interfaces of its role: every element is accessible and a component, the ones with actions take them, and sliders and progress bars give their value. The method calls of screen readers read the elements that the provider of the contract keeps, and each update tells the assistive technologies only what it changed. The connection, the method calls of screen readers and the events the engine sends all run on the frame thread, in the main context of GLib that the frame iterates. Without GIO or an accessibility bus nothing happens.
+// Serves the tree of accessible elements to the screen readers of Linux, such as Orca, over AT-SPI, the protocol of the accessibility bus of D-Bus, which the engine reaches with the GDBus of GIO loaded at run time. The app is an object of the bus with one frame, its window, whose children are the elements of the UI, each with the interfaces of its role: every element is accessible and a component, the ones with actions take them, sliders and progress bars give their value, the ones with text serve its characters, words, lines and selection, and the fields that take a new text edit it. The method calls of screen readers read the elements that the provider of the contract keeps, and each update tells the assistive technologies only what it changed. The connection, the method calls of screen readers and the events the engine sends all run on the frame thread, in the main context of GLib that the frame iterates. Without GIO or an accessibility bus nothing happens.
 class LinuxAccessibility final {
   public:
     // Connects to the accessibility bus in the background, embeds the app in its registry and follows whether assistive technologies run.
@@ -88,6 +89,8 @@ class LinuxAccessibility final {
     static constexpr const char* kComponent = "org.a11y.atspi.Component";
     static constexpr const char* kAction = "org.a11y.atspi.Action";
     static constexpr const char* kValue = "org.a11y.atspi.Value";
+    static constexpr const char* kText = "org.a11y.atspi.Text";
+    static constexpr const char* kEditableText = "org.a11y.atspi.EditableText";
     static constexpr const char* kApplication = "org.a11y.atspi.Application";
     static constexpr const char* kObjectEvents = "org.a11y.atspi.Event.Object";
     static constexpr const char* kFocusEvents = "org.a11y.atspi.Event.Focus";
@@ -118,6 +121,7 @@ class LinuxAccessibility final {
     static constexpr std::uint32_t kStateShowing = 25;
     static constexpr std::uint32_t kStateSingleLine = 26;
     static constexpr std::uint32_t kStateVisible = 30;
+    static constexpr std::uint32_t kStateSelectableText = 38;
     static constexpr std::uint32_t kStateCheckable = 41;
     static constexpr int kPolite = 1;
     static constexpr int kAssertive = 2;
@@ -167,6 +171,40 @@ class LinuxAccessibility final {
 </interface>
 <interface name="org.a11y.atspi.Value">
 <property name="MinimumValue" type="d" access="read"/><property name="MaximumValue" type="d" access="read"/><property name="MinimumIncrement" type="d" access="read"/><property name="CurrentValue" type="d" access="readwrite"/><property name="Text" type="s" access="read"/>
+</interface>
+<interface name="org.a11y.atspi.Text">
+<property name="CharacterCount" type="i" access="read"/><property name="CaretOffset" type="i" access="read"/>
+<method name="GetStringAtOffset"><arg direction="in" name="offset" type="i"/><arg direction="in" name="granularity" type="u"/><arg direction="out" type="s"/><arg direction="out" name="startOffset" type="i"/><arg direction="out" name="endOffset" type="i"/></method>
+<method name="GetText"><arg direction="in" name="startOffset" type="i"/><arg direction="in" name="endOffset" type="i"/><arg direction="out" type="s"/></method>
+<method name="SetCaretOffset"><arg direction="in" name="offset" type="i"/><arg direction="out" type="b"/></method>
+<method name="GetTextBeforeOffset"><arg direction="in" name="offset" type="i"/><arg direction="in" name="type" type="u"/><arg direction="out" type="s"/><arg direction="out" name="startOffset" type="i"/><arg direction="out" name="endOffset" type="i"/></method>
+<method name="GetTextAtOffset"><arg direction="in" name="offset" type="i"/><arg direction="in" name="type" type="u"/><arg direction="out" type="s"/><arg direction="out" name="startOffset" type="i"/><arg direction="out" name="endOffset" type="i"/></method>
+<method name="GetTextAfterOffset"><arg direction="in" name="offset" type="i"/><arg direction="in" name="type" type="u"/><arg direction="out" type="s"/><arg direction="out" name="startOffset" type="i"/><arg direction="out" name="endOffset" type="i"/></method>
+<method name="GetCharacterAtOffset"><arg direction="in" name="offset" type="i"/><arg direction="out" type="i"/></method>
+<method name="GetAttributeValue"><arg direction="in" name="offset" type="i"/><arg direction="in" name="attributeName" type="s"/><arg direction="out" type="s"/></method>
+<method name="GetAttributes"><arg direction="in" name="offset" type="i"/><arg direction="out" type="a{ss}"/><arg direction="out" name="startOffset" type="i"/><arg direction="out" name="endOffset" type="i"/></method>
+<method name="GetDefaultAttributes"><arg direction="out" type="a{ss}"/></method>
+<method name="GetCharacterExtents"><arg direction="in" name="offset" type="i"/><arg direction="in" name="coordType" type="u"/><arg direction="out" name="x" type="i"/><arg direction="out" name="y" type="i"/><arg direction="out" name="width" type="i"/><arg direction="out" name="height" type="i"/></method>
+<method name="GetOffsetAtPoint"><arg direction="in" name="x" type="i"/><arg direction="in" name="y" type="i"/><arg direction="in" name="coordType" type="u"/><arg direction="out" type="i"/></method>
+<method name="GetNSelections"><arg direction="out" type="i"/></method>
+<method name="GetSelection"><arg direction="in" name="selectionNum" type="i"/><arg direction="out" name="startOffset" type="i"/><arg direction="out" name="endOffset" type="i"/></method>
+<method name="AddSelection"><arg direction="in" name="startOffset" type="i"/><arg direction="in" name="endOffset" type="i"/><arg direction="out" type="b"/></method>
+<method name="RemoveSelection"><arg direction="in" name="selectionNum" type="i"/><arg direction="out" type="b"/></method>
+<method name="SetSelection"><arg direction="in" name="selectionNum" type="i"/><arg direction="in" name="startOffset" type="i"/><arg direction="in" name="endOffset" type="i"/><arg direction="out" type="b"/></method>
+<method name="GetRangeExtents"><arg direction="in" name="startOffset" type="i"/><arg direction="in" name="endOffset" type="i"/><arg direction="in" name="coordType" type="u"/><arg direction="out" name="x" type="i"/><arg direction="out" name="y" type="i"/><arg direction="out" name="width" type="i"/><arg direction="out" name="height" type="i"/></method>
+<method name="GetBoundedRanges"><arg direction="in" name="x" type="i"/><arg direction="in" name="y" type="i"/><arg direction="in" name="width" type="i"/><arg direction="in" name="height" type="i"/><arg direction="in" name="coordType" type="u"/><arg direction="in" name="xClipType" type="u"/><arg direction="in" name="yClipType" type="u"/><arg direction="out" type="a(iisv)"/></method>
+<method name="GetAttributeRun"><arg direction="in" name="offset" type="i"/><arg direction="in" name="includeDefaults" type="b"/><arg direction="out" type="a{ss}"/><arg direction="out" name="startOffset" type="i"/><arg direction="out" name="endOffset" type="i"/></method>
+<method name="GetDefaultAttributeSet"><arg direction="out" type="a{ss}"/></method>
+<method name="ScrollSubstringTo"><arg direction="in" name="startOffset" type="i"/><arg direction="in" name="endOffset" type="i"/><arg direction="in" name="type" type="u"/><arg direction="out" type="b"/></method>
+<method name="ScrollSubstringToPoint"><arg direction="in" name="startOffset" type="i"/><arg direction="in" name="endOffset" type="i"/><arg direction="in" name="type" type="u"/><arg direction="in" name="x" type="i"/><arg direction="in" name="y" type="i"/><arg direction="out" type="b"/></method>
+</interface>
+<interface name="org.a11y.atspi.EditableText">
+<method name="SetTextContents"><arg direction="in" name="newContents" type="s"/><arg direction="out" type="b"/></method>
+<method name="InsertText"><arg direction="in" name="position" type="i"/><arg direction="in" name="text" type="s"/><arg direction="in" name="length" type="i"/><arg direction="out" type="b"/></method>
+<method name="CopyText"><arg direction="in" name="startPos" type="i"/><arg direction="in" name="endPos" type="i"/></method>
+<method name="CutText"><arg direction="in" name="startPos" type="i"/><arg direction="in" name="endPos" type="i"/><arg direction="out" type="b"/></method>
+<method name="DeleteText"><arg direction="in" name="startPos" type="i"/><arg direction="in" name="endPos" type="i"/><arg direction="out" type="b"/></method>
+<method name="PasteText"><arg direction="in" name="position" type="i"/><arg direction="out" type="b"/></method>
 </interface>
 <interface name="org.a11y.atspi.Cache">
 <method name="GetItems"><arg direction="out" type="a((so)(so)(so)iiassusau)"/></method>
@@ -254,6 +292,7 @@ class LinuxAccessibility final {
     [[nodiscard]] static std::vector<const char*> getInterfaces(const Object& object);
     [[nodiscard]] static std::string getName(const Object& object);
     [[nodiscard]] static std::string getDescription(const Object& object);
+    [[nodiscard]] static std::string getDescription(const AccessibilityElement& element);
     [[nodiscard]] static std::uint32_t getRole(const Object& object);
     [[nodiscard]] static std::string_view getRoleName(const Object& object);
     [[nodiscard]] static std::array<std::uint32_t, 2> getStates(const Object& object);
@@ -267,11 +306,19 @@ class LinuxAccessibility final {
     static void answerAccessible(const Object& object, const char* method, void* parameters, void* invocation);
     static void answerComponent(const Object& object, const char* method, void* parameters, void* invocation);
     static void answerAction(const Object& object, const char* method, void* parameters, void* invocation);
+    static void answerText(const Object& object, const char* method, void* parameters, void* invocation);
+    static void answerTextUnit(const LinuxTextOffsets& content, std::string_view method, void* parameters, void* invocation);
+    static void answerSelection(const Object& object, const AccessibilityElement& element, std::string_view method, void* parameters, void* invocation);
+    static void answerEditableText(const Object& object, const char* method, void* parameters, void* invocation);
     static void perform(const Object& object, AccessibilityElement::Action action);
+    static void performText(const Object& object, AccessibilityElement::Action action, std::uint32_t first, std::uint32_t last, std::string replacement);
+    [[nodiscard]] static void* newRectangle(const math::Rect& area);
+    [[nodiscard]] static void* newEmptyList(const char* type);
 
     static void emit(const Object& object, const char* interface, const char* signal, const char* detail, int first, int second, void* data);
     static void announceChild(const LinuxToldElements::ChildChange& change);
     static void announceProperties(const AccessibilityElement& before, const AccessibilityElement& after);
+    static void announceText(const Object& object, const AccessibilityElement& before, const AccessibilityElement& after);
     static void announceFocus(std::uint64_t focusedBefore);
 };
 

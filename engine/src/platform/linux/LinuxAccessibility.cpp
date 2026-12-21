@@ -281,10 +281,7 @@ const void* LinuxAccessibility::dispatch(void*, const char*, const char*, const 
 void LinuxAccessibility::answerCache(void*, const char*, const char*, const char*, const char*, void*, void* invocation, void*) {
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
-        void* builder = newBuilder("a((so)(so)(so)iiassusau)");
-        void* items = endBuilder(builder);
-        unrefBuilder(builder);
-        returnValue(invocation, newVariant("(@a((so)(so)(so)iiassusau))", items));
+        returnValue(invocation, newVariant("(@a((so)(so)(so)iiassusau))", newEmptyList("a((so)(so)(so)iiassusau)")));
     });
     // clang-format on
 }
@@ -304,6 +301,10 @@ void LinuxAccessibility::answer(void*, const char*, const char* path, const char
             answerComponent(object, method, parameters, invocation);
         } else if (std::strcmp(interface, kAction) == 0) {
             answerAction(object, method, parameters, invocation);
+        } else if (std::strcmp(interface, kText) == 0) {
+            answerText(object, method, parameters, invocation);
+        } else if (std::strcmp(interface, kEditableText) == 0) {
+            answerEditableText(object, method, parameters, invocation);
         } else if (std::strcmp(interface, kApplication) == 0) {
             returnValue(invocation, newVariant("(s)", ""));
         } else {
@@ -353,10 +354,7 @@ void LinuxAccessibility::answerAccessible(const Object& object, const char* meth
 
         returnValue(invocation, newVariant("(i)", object.kind == Object::Kind::Root ? -1 : index));
     } else if (name == "GetRelationSet") {
-        void* builder = newBuilder("a(ua(so))");
-        void* relations = endBuilder(builder);
-        unrefBuilder(builder);
-        returnValue(invocation, newVariant("(@a(ua(so)))", relations));
+        returnValue(invocation, newVariant("(@a(ua(so)))", newEmptyList("a(ua(so))")));
     } else if (name == "GetRole") {
         returnValue(invocation, newVariant("(u)", getRole(object)));
     } else if (name == "GetRoleName" || name == "GetLocalizedRoleName") {
@@ -419,7 +417,7 @@ void LinuxAccessibility::answerComponent(const Object& object, const char* metho
             return;
         }
 
-        returnValue(invocation, newVariant("((iiii))", x, y, static_cast<int>(std::lround(area.width)), static_cast<int>(std::lround(area.height))));
+        returnValue(invocation, newVariant("(@(iiii))", newRectangle(area)));
     } else if (name == "GetSize") {
         const math::Rect area = getBounds(object, 1);
         returnValue(invocation, newVariant("(ii)", static_cast<int>(std::lround(area.width)), static_cast<int>(std::lround(area.height))));
@@ -531,6 +529,16 @@ void* LinuxAccessibility::readProperty(void*, const char*, const char* path, con
             return newVariant("d", name == "MinimumIncrement" ? 0.0 : readNumber(text));
         }
 
+        if (std::strcmp(interface, kText) == 0) {
+            const std::optional<AccessibilityElement> element = findElement(object.id);
+            if (!element) {
+                return newVariant("i", 0);
+            }
+
+            const LinuxTextOffsets content(*element);
+            return newVariant("i", name == "CharacterCount" ? content.getLength() : content.getCaret());
+        }
+
         if (std::strcmp(interface, kApplication) == 0) {
             if (name == "Id") {
                 return newVariant("i", applicationId);
@@ -582,10 +590,190 @@ int LinuxAccessibility::writeProperty(void*, const char*, const char* path, cons
     // clang-format on
 }
 
+// The places of AT-SPI count the code points of the text, which the element turns into its characters.
+void LinuxAccessibility::answerText(const Object& object, const char* method, void* parameters, void* invocation) {
+    const std::string_view name = method;
+    const AccessibilityElement element = findElement(object.id).value();
+    const LinuxTextOffsets content(element);
+    if (name == "GetText") {
+        int from = 0;
+        int to = 0;
+        unpack(parameters, "(ii)", &from, &to);
+        returnValue(invocation, newVariant("(s)", content.getText({.start = from, .end = to}).c_str()));
+    } else if (name == "GetTextBeforeOffset" || name == "GetTextAtOffset" || name == "GetTextAfterOffset" || name == "GetStringAtOffset") {
+        answerTextUnit(content, name, parameters, invocation);
+    } else if (name == "GetCharacterAtOffset") {
+        int place = 0;
+        unpack(parameters, "(i)", &place);
+        returnValue(invocation, newVariant("(i)", static_cast<std::int32_t>(content.getCodePoint(place))));
+    } else if (name == "GetNSelections") {
+        const LinuxTextOffsets::Range selection = content.getSelection();
+        returnValue(invocation, newVariant("(i)", selection.start != selection.end ? 1 : 0));
+    } else if (name == "GetSelection") {
+        int index = 0;
+        unpack(parameters, "(i)", &index);
+        const LinuxTextOffsets::Range selection = content.getSelection();
+        const bool selected = index == 0 && selection.start != selection.end;
+        returnValue(invocation, newVariant("(ii)", selected ? selection.start : 0, selected ? selection.end : 0));
+    } else if (name == "SetCaretOffset" || name == "AddSelection" || name == "RemoveSelection" || name == "SetSelection") {
+        answerSelection(object, element, name, parameters, invocation);
+    } else if (name == "GetCharacterExtents" || name == "GetRangeExtents") {
+        // The engine knows where the element lies and not where each of its characters lies, so every range of its text lies in the frame of the element.
+        int from = 0;
+        int to = 0;
+        std::uint32_t coordinates = 0;
+        if (name == "GetCharacterExtents") {
+            unpack(parameters, "(iu)", &from, &coordinates);
+        } else {
+            unpack(parameters, "(iiu)", &from, &to, &coordinates);
+        }
+
+        returnValue(invocation, newRectangle(getBounds(object, coordinates)));
+    } else if (name == "GetOffsetAtPoint") {
+        returnValue(invocation, newVariant("(i)", -1));
+    } else if (name == "GetAttributes" || name == "GetAttributeRun") {
+        returnValue(invocation, newVariant("(@a{ss}ii)", newEmptyList("a{ss}"), 0, content.getLength()));
+    } else if (name == "GetAttributeValue") {
+        returnValue(invocation, newVariant("(s)", ""));
+    } else if (name == "GetDefaultAttributes" || name == "GetDefaultAttributeSet") {
+        returnValue(invocation, newVariant("(@a{ss})", newEmptyList("a{ss}")));
+    } else if (name == "GetBoundedRanges") {
+        returnValue(invocation, newVariant("(@a(iisv))", newEmptyList("a(iisv)")));
+    } else if (name == "ScrollSubstringTo" || name == "ScrollSubstringToPoint") {
+        returnValue(invocation, newVariant("(b)", 0));
+    } else {
+        returnError(invocation, "org.freedesktop.DBus.Error.UnknownMethod", "The element has no such method.");
+    }
+}
+
+// The text of the unit that holds a place, or of the unit before or after it, with its range.
+void LinuxAccessibility::answerTextUnit(const LinuxTextOffsets& content, std::string_view method, void* parameters, void* invocation) {
+    int place = 0;
+    std::uint32_t kind = 0;
+    unpack(parameters, "(iu)", &place, &kind);
+    const std::optional<LinuxTextOffsets::Unit> unit = method == "GetStringAtOffset" ? LinuxTextOffsets::fromGranularity(kind) : LinuxTextOffsets::fromBoundary(kind);
+    if (!unit) {
+        returnError(invocation, "org.freedesktop.DBus.Error.InvalidArgs", "The text has no such unit.");
+        return;
+    }
+
+    int shift = 0;
+    if (method == "GetTextBeforeOffset") {
+        shift = -1;
+    } else if (method == "GetTextAfterOffset") {
+        shift = 1;
+    }
+
+    const LinuxTextOffsets::Range range = content.getRange(*unit, place, shift);
+    returnValue(invocation, newVariant("(sii)", content.getText(range).c_str(), range.start, range.end));
+}
+
+// The text of an element has one selection, which is its caret when it selects nothing, and an element that takes a selection takes the one that a reader sets.
+void LinuxAccessibility::answerSelection(const Object& object, const AccessibilityElement& element, std::string_view method, void* parameters, void* invocation) {
+    const LinuxTextOffsets content(element);
+    const LinuxTextOffsets::Range selection = content.getSelection();
+    const bool selected = selection.start != selection.end;
+    LinuxTextOffsets::Range wanted = selection;
+    bool valid = false;
+    if (method == "SetCaretOffset") {
+        int place = 0;
+        unpack(parameters, "(i)", &place);
+        wanted = {.start = place, .end = place};
+        valid = true;
+    } else if (method == "AddSelection") {
+        unpack(parameters, "(ii)", &wanted.start, &wanted.end);
+        valid = !selected;
+    } else if (method == "SetSelection") {
+        int index = 0;
+        unpack(parameters, "(iii)", &index, &wanted.start, &wanted.end);
+        valid = index == 0;
+    } else {
+        int index = 0;
+        unpack(parameters, "(i)", &index);
+        wanted = {.start = selection.end, .end = selection.end};
+        valid = index == 0 && selected;
+    }
+
+    const bool taken = valid && element.can(AccessibilityElement::SetSelection);
+    if (taken) {
+        const std::uint32_t first = content.toCharacter(wanted.start);
+        const std::uint32_t last = wanted.start == wanted.end ? first : content.toCharacterAfter(wanted.end);
+        performText(object, AccessibilityElement::SetSelection, std::min(first, last), std::max(first, last), {});
+    }
+
+    returnValue(invocation, newVariant("(b)", taken ? 1 : 0));
+}
+
+// A reader replaces the whole text, inserts at a place or deletes a range, which the element takes as a new text of its characters. The engine does not reach the clipboard of the reader, so it neither copies, cuts nor pastes.
+void LinuxAccessibility::answerEditableText(const Object& object, const char* method, void* parameters, void* invocation) {
+    const std::string_view name = method;
+    const AccessibilityElement element = findElement(object.id).value();
+    const LinuxTextOffsets content(element);
+    if (name == "CopyText") {
+        returnValue(invocation, nullptr);
+        return;
+    }
+
+    if (name == "CutText" || name == "PasteText") {
+        returnValue(invocation, newVariant("(b)", 0));
+        return;
+    }
+
+    std::uint32_t first = 0;
+    std::uint32_t last = 0;
+    std::string replacement;
+    if (name == "SetTextContents") {
+        const char* contents = nullptr;
+        unpack(parameters, "(&s)", &contents);
+        last = content.getCharacterCount();
+        replacement = contents;
+    } else if (name == "InsertText") {
+        // Some readers count the length of the text in bytes and others in characters, so the element takes the whole text.
+        int place = 0;
+        const char* inserted = nullptr;
+        int size = 0;
+        unpack(parameters, "(i&si)", &place, &inserted, &size);
+        first = content.toCharacter(place);
+        last = first;
+        replacement = inserted;
+    } else if (name == "DeleteText") {
+        int from = 0;
+        int to = 0;
+        unpack(parameters, "(ii)", &from, &to);
+        first = content.toCharacter(std::min(from, to));
+        last = content.toCharacterAfter(std::max(from, to));
+    } else {
+        returnError(invocation, "org.freedesktop.DBus.Error.UnknownMethod", "The element has no such method.");
+        return;
+    }
+
+    const bool editable = element.can(AccessibilityElement::ReplaceText);
+    if (editable) {
+        performText(object, AccessibilityElement::ReplaceText, first, last, std::move(replacement));
+    }
+
+    returnValue(invocation, newVariant("(b)", editable ? 1 : 0));
+}
+
 void LinuxAccessibility::perform(const Object& object, AccessibilityElement::Action action) {
     if (object.kind == Object::Kind::Element) {
         SystemStateService::reportAccessibilityAction({.element = object.id, .action = action});
     }
+}
+
+void LinuxAccessibility::performText(const Object& object, AccessibilityElement::Action action, std::uint32_t first, std::uint32_t last, std::string replacement) {
+    SystemStateService::reportAccessibilityAction({.element = object.id, .action = action, .selectionStart = first, .selectionEnd = last, .text = std::move(replacement)});
+}
+
+void* LinuxAccessibility::newRectangle(const math::Rect& area) {
+    return newVariant("(iiii)", static_cast<int>(std::lround(area.x)), static_cast<int>(std::lround(area.y)), static_cast<int>(std::lround(area.width)), static_cast<int>(std::lround(area.height)));
+}
+
+void* LinuxAccessibility::newEmptyList(const char* type) {
+    void* builder = newBuilder(type);
+    void* list = endBuilder(builder);
+    unrefBuilder(builder);
+    return list;
 }
 
 LinuxAccessibility::Object LinuxAccessibility::findObject(const char* path) {
@@ -698,6 +886,14 @@ std::vector<const char*> LinuxAccessibility::getInterfaces(const Object& object)
         interfaces.push_back(kValue);
     }
 
+    if (LinuxTextOffsets::hasText(element)) {
+        interfaces.push_back(kText);
+    }
+
+    if (element.can(AccessibilityElement::ReplaceText)) {
+        interfaces.push_back(kEditableText);
+    }
+
     return interfaces;
 }
 
@@ -710,18 +906,18 @@ std::string LinuxAccessibility::getName(const Object& object) {
     return element ? core::Utf8::toValid(element->label) : std::string();
 }
 
-// The value of an element that serves no value interface, such as the text of a field, comes before its hint.
 std::string LinuxAccessibility::getDescription(const Object& object) {
     const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
-    if (!element) {
-        return {};
+    return element ? getDescription(*element) : std::string();
+}
+
+// The value of an element that serves neither a value nor a text interface, such as the choice of a combo box, comes before its hint.
+std::string LinuxAccessibility::getDescription(const AccessibilityElement& element) {
+    if (hasValue(element) || LinuxTextOffsets::hasText(element) || element.value.empty()) {
+        return core::Utf8::toValid(element.hint);
     }
 
-    if (hasValue(*element) || element->value.empty()) {
-        return core::Utf8::toValid(element->hint);
-    }
-
-    return core::Utf8::toValid(element->hint.empty() ? element->value : element->value + ". " + element->hint);
+    return core::Utf8::toValid(element.hint.empty() ? element.value : element.value + ". " + element.hint);
 }
 
 std::uint32_t LinuxAccessibility::getRole(const Object& object) {
@@ -786,8 +982,9 @@ std::array<std::uint32_t, 2> LinuxAccessibility::getStates(const AccessibilityEl
     set(kStateExpandable, element.role == Role::ComboBox || element.has(AccessibilityElement::Expanded));
     set(kStateExpanded, element.has(AccessibilityElement::Expanded));
     set(kStateBusy, element.has(AccessibilityElement::Busy));
-    set(kStateEditable, element.role == Role::TextField);
+    set(kStateEditable, element.role == Role::TextField || element.can(AccessibilityElement::ReplaceText));
     set(kStateSingleLine, element.role == Role::TextField);
+    set(kStateSelectableText, LinuxTextOffsets::hasText(element) && element.can(AccessibilityElement::SetSelection));
     return states;
 }
 
@@ -853,10 +1050,7 @@ double LinuxAccessibility::readNumber(std::string_view text) noexcept {
 }
 
 void LinuxAccessibility::emit(const Object& object, const char* interface, const char* signal, const char* detail, int first, int second, void* data) {
-    void* builder = newBuilder("a{sv}");
-    void* properties = endBuilder(builder);
-    unrefBuilder(builder);
-    emitSignal(bus, nullptr, getPath(object).c_str(), interface, signal, newVariant("(siiv@a{sv})", detail, first, second, data, properties), nullptr);
+    emitSignal(bus, nullptr, getPath(object).c_str(), interface, signal, newVariant("(siiv@a{sv})", detail, first, second, data, newEmptyList("a{sv}")), nullptr);
 }
 
 void LinuxAccessibility::announceChild(const LinuxToldElements::ChildChange& change) {
@@ -865,7 +1059,7 @@ void LinuxAccessibility::announceChild(const LinuxToldElements::ChildChange& cha
     emit(parent, kObjectEvents, "ChildrenChanged", change.added ? "add" : "remove", static_cast<int>(change.index), 0, newReference(child));
 }
 
-// An element tells what changed in its name, description, value and states.
+// An element tells what changed in its name, description, value, text and states.
 void LinuxAccessibility::announceProperties(const AccessibilityElement& before, const AccessibilityElement& after) {
     const Object object{.kind = Object::Kind::Element, .id = after.id};
     if (after.label != before.label) {
@@ -876,8 +1070,13 @@ void LinuxAccessibility::announceProperties(const AccessibilityElement& before, 
         emit(object, kObjectEvents, "PropertyChange", "accessible-value", 0, 0, newVariant("d", readNumber(after.value)));
     }
 
-    if (after.hint != before.hint || (!hasValue(after) && after.value != before.value)) {
-        emit(object, kObjectEvents, "PropertyChange", "accessible-description", 0, 0, newVariant("s", getDescription(object).c_str()));
+    const std::string description = getDescription(after);
+    if (description != getDescription(before)) {
+        emit(object, kObjectEvents, "PropertyChange", "accessible-description", 0, 0, newVariant("s", description.c_str()));
+    }
+
+    if (LinuxTextOffsets::hasText(after)) {
+        announceText(object, before, after);
     }
 
     const std::array<std::uint32_t, 2> states = getStates(after, false);
@@ -887,6 +1086,26 @@ void LinuxAccessibility::announceProperties(const AccessibilityElement& before, 
         if (on != ((statesBefore[state / 32] & (1U << (state % 32))) != 0)) {
             emit(object, kObjectEvents, "StateChanged", name, on ? 1 : 0, 0, newVariant("i", 0));
         }
+    }
+}
+
+// A text tells the code points that left and joined it, as a field of the desktop does when a person types, and then where its caret went and that its selection changed.
+void LinuxAccessibility::announceText(const Object& object, const AccessibilityElement& before, const AccessibilityElement& after) {
+    const LinuxTextOffsets::Change change = LinuxTextOffsets::compare(before, after);
+    if (change.removed) {
+        emit(object, kObjectEvents, "TextChanged", "delete", change.removed->start, change.removed->length, newVariant("s", change.removed->text.c_str()));
+    }
+
+    if (change.inserted) {
+        emit(object, kObjectEvents, "TextChanged", "insert", change.inserted->start, change.inserted->length, newVariant("s", change.inserted->text.c_str()));
+    }
+
+    if (change.caret) {
+        emit(object, kObjectEvents, "TextCaretMoved", "", *change.caret, 0, newVariant("i", 0));
+    }
+
+    if (change.selectionChanged) {
+        emit(object, kObjectEvents, "TextSelectionChanged", "", 0, 0, newVariant("s", ""));
     }
 }
 

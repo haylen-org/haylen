@@ -309,6 +309,7 @@ set(HAYLEN_TEST_SOURCES
   platform/LinuxBatteryReaderTests.cpp
   platform/LinuxLanguagesReaderTests.cpp
   platform/LinuxSystemReaderTests.cpp
+  platform/LinuxTextOffsetsTests.cpp
   platform/LinuxTimeZoneReaderTests.cpp
   platform/WaylandInputRegionTests.cpp
   platform/LinuxVisualColorTests.cpp
