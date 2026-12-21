@@ -152,6 +152,65 @@ export class NativeDemoPicture {
     }
 }
 
+// The native views of the demo that the nodes `nativeView` of the GUIs show: `video`, the moving island drawn into a canvas, which a node of the `layered` mode shows as the element and a node of the `stream` mode as the frames of a video stream, and `page`, a page of the plugin in a frame, which shows only in the `layered` mode. A tap on either view sends the event `tapped`.
+export class NativeDemoViews {
+    static add(context) {
+        context.views.add("video", (request) => NativeDemoViews.video(request));
+        context.views.add("page", (request) => NativeDemoViews.page(request));
+    }
+
+    // The island moves while the view shows, and its node hears every tap with where it landed in fractions of the view.
+    static video(request) {
+        const canvas = Object.assign(document.createElement("canvas"), { width: 640, height: 360 });
+        const animation = { frame: 0, timer: null };
+        const play = () => {
+            NativeDemoPicture.draw(canvas, animation.frame++ / NativeDemoShared.kFramesPerSecond);
+            if (request.stream !== null) {
+                request.stream.push(canvas);
+            }
+        };
+        const setVisible = (visible) => {
+            clearInterval(animation.timer);
+            animation.timer = visible ? setInterval(play, 1000 / NativeDemoShared.kFramesPerSecond) : null;
+        };
+        setVisible(true);
+        play();
+
+        const view = { setVisible, dispose: () => setVisible(false) };
+        if (request.mode === "stream") {
+            view.pointer = (event) => event.kind === "up" && request.send("tapped", { mode: request.mode });
+            return view;
+        }
+
+        canvas.style.display = "block";
+        canvas.addEventListener("click", () => request.send("tapped", { mode: request.mode }));
+        view.element = canvas;
+        return view;
+    }
+
+    // The page lies on the same origin, so the module counts the taps on its button.
+    static page(request) {
+        if (request.mode !== "layered") {
+            throw NativeDemoShared.failure('The view "page" shows only in the layered mode, since a page cannot read the pixels of a frame.', "unsupported");
+        }
+
+        const frame = document.createElement("iframe");
+        frame.src = new URL("view.html", import.meta.url).href;
+        frame.title = "A page of the native demo";
+        frame.style.border = "0";
+        frame.style.display = "block";
+        const taps = { count: 0 };
+        frame.addEventListener("load", () => {
+            frame.contentDocument.getElementById("tap").addEventListener("click", () => {
+                taps.count += 1;
+                request.send("tapped", { mode: request.mode, count: taps.count });
+            });
+            request.send("loaded", { title: frame.contentDocument.title });
+        });
+        return { element: frame };
+    }
+}
+
 // The Native Demo plugin on the web, which holds what an app of the page left running, so the next app ends it.
 export class NativeDemo {
     static kToneRate = 44100;
@@ -159,6 +218,7 @@ export class NativeDemo {
 
     static load(context) {
         new NativeDemo(context).register();
+        NativeDemoViews.add(context);
     }
 
     constructor(context) {

@@ -144,7 +144,7 @@ A view of the `texture` mode fails, since a page cannot read the pixels of its e
 
 | Limit | Why |
 | --- | --- |
-| A frame of another origin keeps every drag that starts on it, even with `cooperative`. | The browser hands the pointer inside such a frame to the frame alone, so the page never sees the drag pass the slop. |
+| A frame keeps every drag that starts on it, even with `cooperative`. | The browser hands the pointer inside a frame to the document of the frame alone, so the page never sees the drag pass the slop. |
 | With WebGL2, the content that the GUI draws under a view never shows through the transparent pixels of the view. | The node of the view erases what the GUI drew under it, so the view shows through the canvas. |
 | A view takes the keys while one of its elements holds the focus, and the tab key moves the focus as the page orders its elements. | The keys go to the element with the focus of the page. |
 
