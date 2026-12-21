@@ -19,7 +19,7 @@ Widgets::Interaction ListRow::interact(Context& context, const math::Rect2D& bou
 
 std::array<float, 4> ListRow::getRadii(Context& context, const math::Rect2D& bounds, float radius) {
     if (radius >= 0.0F) {
-        return Surfaces::getRadii(radius, ImDrawFlags_RoundAll);
+        return Surfaces::getRadii(radius);
     }
 
     return context.getInnerRadii(bounds, context.getMetric(Theme::Metric::ControlRadius) * 0.5F);

@@ -9,9 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Signal.hpp"
@@ -201,8 +198,7 @@ TEST_F(TextInputTest, PublishesTheFocusedFieldWithItsKeyboard) {
     EXPECT_TRUE(field.bounds.contains(field.caret.getCenter()));
     EXPECT_FALSE(fixture.device().isKeyboardVisible()) << "Fields of the UI never open the plain keyboard.";
 
-    getUi().getContext().getBackend().makeCurrent();
-    ImGui::ClearActiveID();
+    getUi().getContext().getItems().clearActive();
     fixture.frames(1);
     EXPECT_FALSE(getInput().isEditing());
 }
@@ -246,8 +242,7 @@ TEST_F(TextInputTest, TakesTheKeyboardFromTheFieldOfTheAppAndGivesItBack) {
     EXPECT_EQ(getInput().getPublished().size(), published);
 
     // Once the UI lets go, the field of the app edits again with what the app gave last.
-    getUi().getContext().getBackend().makeCurrent();
-    ImGui::ClearActiveID();
+    getUi().getContext().getItems().clearActive();
     fixture.frames(1);
     EXPECT_TRUE(getInput().isEditing());
     EXPECT_EQ(getPublished().id, haylen::input::AppTextField::kField);
@@ -817,7 +812,7 @@ TEST_F(TextInputTest, KeepsTheNativeInputWhenAFingerTapsAnotherField) {
     EXPECT_EQ(getPublished().options.keyboard, TextInput::Keyboard::Number);
 }
 
-// A finger that presses and lifts at once reaches ImGui as a press in one frame and a release in the next, and the native field of the first field reports its dismiss as the second one takes the focus of the page, after that press. The dismiss ends only the editing of its own field, so the tap still moves the editing to the field it tapped.
+// A finger that presses and lifts at once reaches the pointer of the UI as a press in one frame and a release in the next, and the native field of the first field reports its dismiss as the second one takes the focus of the page, after that press. The dismiss ends only the editing of its own field, so the tap still moves the editing to the field it tapped.
 TEST_F(TextInputTest, MovesTheEditingWhenTheFieldThatEditedHearsItsDismissDuringAnInstantTap) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name"}, {"kind": "secretField", "id": "crew"}]})");
     const std::vector<TextInput::Field> fields = getInput().getVisibleFields();
@@ -865,8 +860,7 @@ TEST_F(TextInputTest, KeepsTheFieldThatAClickChoseBeforeTheFocusThatTheGuiAskedF
     send({.type = haylen::platform::Event::Type::MouseMove, .position = crew});
 
     for (int framesBeforeClick = 0; framesBeforeClick < 2; ++framesBeforeClick) {
-        getUi().getContext().getBackend().makeCurrent();
-        ImGui::ClearActiveID();
+        getUi().getContext().getItems().clearActive();
         fixture.frames(2);
         ASSERT_FALSE(getInput().isEditing());
 
@@ -987,7 +981,7 @@ TEST_F(TextInputTest, BlinksTheCaretWithoutRecordingTheText) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Harbor"}]})");
     focus(*gui, "name");
 
-    // ImGui activates the field in the frame after the focus reaches it, and the field records its focused look then.
+    // The field starts to edit in the frame after the focus reaches it, and records its focused look then.
     fixture.frames(1);
     const haylen::ui::Component& field = test::LuaUiFixture::getComponent(*gui, "name");
     const std::uint64_t records = field.getPaintRecords();

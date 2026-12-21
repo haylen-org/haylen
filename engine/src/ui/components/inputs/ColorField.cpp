@@ -7,9 +7,6 @@
 #include <optional>
 #include <string>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/math/Math.hpp"

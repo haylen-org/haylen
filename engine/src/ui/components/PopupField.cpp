@@ -1,7 +1,5 @@
 #include "ui/components/PopupField.hpp"
 
-#include <imgui.h>
-
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -42,7 +40,7 @@ void PopupField::paint(Painter& painter, Context& context, const math::Rect2D& c
     const math::Rect2D label = context.mirror({inner.x + padding, inner.y, inner.width - padding * 2.0F - chevron, inner.height}, inner);
     Typography::drawAligned(painter, context, Theme::Font::Body, label, context.getColor(empty ? Theme::Color::TextMuted : Theme::Color::Text), shown, Alignment::Start);
     const math::Vec2 center = context.mirror({inner.getRight() - padding - chevron, inner.y, chevron, inner.height}, inner).getCenter();
-    Widgets::arrow(painter, context, center, chevron * 0.5F, ImGuiDir_Down, context.getColor(Theme::Color::TextMuted));
+    Widgets::arrow(painter, context, center, chevron * 0.5F, FocusDirection::Down, context.getColor(Theme::Color::TextMuted));
 }
 
 void PopupField::paintHighlight(Painter& painter, Context& context, const math::Rect2D& bounds, bool hovering) const {

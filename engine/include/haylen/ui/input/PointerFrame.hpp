@@ -12,23 +12,21 @@
 
 namespace haylen::ui {
 
-// The primary pointer of the UI in one frame, in UI units: the mouse or a pen, or the first finger down until it lifts. The UI backend takes the inputs of each frame from its queue and hands the same inputs to the frame and to Dear ImGui, so the press, the drag and the release that the components read agree with the items of ImGui.
+// The primary pointer of the UI in one frame, in UI units: the mouse or a pen, or the first finger down until it lifts. The UI backend takes the inputs of each frame from its queue, so a press and its release reach the components in two frames.
 class PointerFrame final {
   public:
     static constexpr std::size_t kButtonCount = input::Controls::kMouseButtonCount;
 
-    // One input of the pointer in the order it came: where the pointer stands, which is unset once it leaves, a button that goes down or up, or a turn of the wheel in the steps of ImGui.
+    // One input of the pointer in the order it came: where the pointer stands, which is unset once it leaves, or a button that goes down or up.
     struct Input {
         enum class Kind : std::uint8_t {
             Position,
             Button,
-            Wheel,
         };
 
         Kind kind = Kind::Position;
         PointerEvent::Device device = PointerEvent::Device::Mouse;
         std::optional<math::Vec2> position{};
-        math::Vec2 wheel{};
         input::MouseButton button = input::MouseButton::Left;
         bool down = false;
     };
@@ -49,7 +47,7 @@ class PointerFrame final {
     static constexpr float kClickSeconds = 0.30F;
     static constexpr float kClickDistance = 6.0F;
 
-    // Where the pointer stands on whole units, as Dear ImGui keeps it, or nothing while it is away.
+    // Where the pointer stands, or nothing while it is away.
     [[nodiscard]] std::optional<math::Vec2> getPosition() const noexcept {
         return position;
     }

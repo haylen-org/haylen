@@ -4,13 +4,10 @@
 #include <cmath>
 #include <format>
 #include <iterator>
-#include <limits>
 #include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
-
-#include <imgui.h>
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
@@ -23,7 +20,6 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/Presentation.hpp"
 #include "haylen/ui/Screen.hpp"
@@ -37,6 +33,7 @@
 #include "haylen/ui/paint/Panes.hpp"
 #include "ui/MessageView.hpp"
 #include "ui/PresentationView.hpp"
+#include "ui/Typography.hpp"
 #include "ui/editing/TextEditMenuView.hpp"
 #include "ui/editing/TextHandlesView.hpp"
 #include "ui/layers/DebugLayer.hpp"
@@ -329,13 +326,12 @@ void GuiHost::drawScreenGui(const Mounted& entry, const Navigation::Look& look, 
 
     const std::optional<math::Rect2D> liftedClip = clip ? std::optional(clip->translated({0.0F, -lift})) : std::nullopt;
     if (liftedClip) {
-        ImGui::PushClipRect(ImGuiConverter::toImVec2(liftedClip->getMin()), ImGuiConverter::toImVec2(liftedClip->getMax()), true);
+        backend.pushClip(*liftedClip);
     }
 
     const bool still = inert || look.inert;
     const bool suspended = focus.areTargetsSuspended();
     if (still) {
-        backend.beginInert();
         focus.suspendTargets(true);
     }
 
@@ -351,10 +347,10 @@ void GuiHost::drawScreenGui(const Mounted& entry, const Navigation::Look& look, 
 
     if (still) {
         focus.suspendTargets(suspended);
-        backend.endInert();
     }
+
     if (liftedClip) {
-        ImGui::PopClipRect();
+        backend.popClip();
     }
 
     shownGuis.push_back(entry.gui.get());
@@ -507,7 +503,7 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
         drawSafeArea();
     }
 
-    // Every layer draws from the bottom, the layers of plugins under the GUIs first, the ImGui layer with the GUIs, the layers of plugins over them and the debug tools last.
+    // Every layer draws from the bottom, the layers of plugins under the GUIs first, the layer of the GUIs, the layers of plugins over them and the debug tools last.
     graphics2d::Camera camera;
     camera.anchor = graphics2d::Camera::Anchor::TopLeft;
     camera.setZoom({backend.getScale(), backend.getScale()});
@@ -515,48 +511,57 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
     layers.draw({.renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), .camera = camera});
 }
 
+// The bands outside the safe area and its outline draw over every GUI and every debug window, in a pane of the debug layer that takes no input.
 void GuiHost::drawSafeArea() {
     const math::Rect2D display = backend.getDisplayRect();
     const math::Rect2D safe = backend.getSafeRect();
-    const ImU32 shade = ImGuiConverter::toImU32(context.getColor(Theme::Color::Danger).withAlpha(0.28F));
-    const ImU32 line = ImGuiConverter::toImU32(context.getColor(Theme::Color::Warning));
-    ImDrawList& list = *ImGui::GetForegroundDrawList();
-    list.AddRectFilled({display.x, display.y}, {display.getRight(), safe.y}, shade);
-    list.AddRectFilled({display.x, safe.getBottom()}, {display.getRight(), display.getBottom()}, shade);
-    list.AddRectFilled({display.x, safe.y}, {safe.x, safe.getBottom()}, shade);
-    list.AddRectFilled({safe.getRight(), safe.y}, {display.getRight(), safe.getBottom()}, shade);
-    list.AddRect({safe.x, safe.y}, {safe.getRight(), safe.getBottom()}, line, 0.0F, 3.0F);
-    drawSafeAreaLabel(list, display, safe, line);
+    const math::Color shade = context.getColor(Theme::Color::Danger).withAlpha(0.28F);
+    const math::Color line = context.getColor(Theme::Color::Warning);
+    context.beginPane({.id = kSafeAreaPane, .area = display, .input = false, .group = &debugLayer});
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    painter.drawShape({.bounds = math::Rect2D::fromMinMax(display.getMin(), {display.getRight(), safe.y}), .color = shade});
+    painter.drawShape({.bounds = math::Rect2D::fromMinMax({display.x, safe.getBottom()}, display.getMax()), .color = shade});
+    painter.drawShape({.bounds = math::Rect2D::fromMinMax({display.x, safe.y}, {safe.x, safe.getBottom()}), .color = shade});
+    painter.drawShape({.bounds = math::Rect2D::fromMinMax({safe.getRight(), safe.y}, {display.getRight(), safe.getBottom()}), .color = shade});
+    painter.drawOutline(safe, 0.0F, kSafeAreaLineWidth, line);
+    drawSafeAreaLabel(painter, display, safe, line);
+    context.play(list);
+    context.endPane();
 }
 
 // The insets read in the widest band outside the safe area that holds them, on one line in the top or bottom band or a line per edge in a side band, so the label never covers the interface. Without such a band they read on a dark pill at the bottom of the screen.
-void GuiHost::drawSafeAreaLabel(ImDrawList& list, const math::Rect2D& display, const math::Rect2D& safe, ImU32 color) {
+void GuiHost::drawSafeAreaLabel(Painter& painter, const math::Rect2D& display, const math::Rect2D& safe, math::Color color) {
     const float top = safe.y - display.y;
     const float right = display.getRight() - safe.getRight();
     const float bottom = display.getBottom() - safe.getBottom();
     const float left = safe.x - display.x;
-    ImFont* font = ImGui::GetFont();
-    const float size = kSafeAreaLabelSize;
-    const float padding = size * 0.5F;
+    const float padding = kSafeAreaLabelSize * 0.5F;
+    text::Style style = Typography::getStyle(context, Theme::Font::Caption);
+    style.size = kSafeAreaLabelSize;
+    style.color = color;
+
     const std::string line = std::format("Safe area: top {:.0f}, right {:.0f}, bottom {:.0f}, left {:.0f}", top, right, bottom, left);
-    const ImVec2 lineSize = font->CalcTextSizeA(size, std::numeric_limits<float>::max(), 0.0F, line.c_str());
+    const math::Vec2 lineSize = Typography::layout(context, Theme::Font::Caption, line, style)->size;
     if (std::max(top, bottom) >= lineSize.y + padding) {
         const float y = bottom >= lineSize.y + padding ? safe.getBottom() + (bottom - lineSize.y) * 0.5F : display.y + (top - lineSize.y) * 0.5F;
-        list.AddText(font, size, {std::floor(display.getCenter().x - lineSize.x * 0.5F), std::floor(y)}, color, line.c_str());
+        Typography::drawLayout(painter, context, Theme::Font::Caption, line, style, {std::floor(display.getCenter().x - lineSize.x * 0.5F), std::floor(y)});
         return;
     }
 
     const std::string lines = std::format("Safe area\ntop {:.0f}\nright {:.0f}\nbottom {:.0f}\nleft {:.0f}", top, right, bottom, left);
-    const ImVec2 linesSize = font->CalcTextSizeA(size, std::numeric_limits<float>::max(), 0.0F, lines.c_str());
+    const math::Vec2 linesSize = Typography::layout(context, Theme::Font::Caption, lines, style)->size;
     if (std::max(left, right) >= linesSize.x + padding * 2.0F) {
         const float x = left >= linesSize.x + padding * 2.0F ? display.x + (left - linesSize.x) * 0.5F : safe.getRight() + (right - linesSize.x) * 0.5F;
-        list.AddText(font, size, {std::floor(x), std::floor(safe.getCenter().y - linesSize.y * 0.5F)}, color, lines.c_str());
+        Typography::drawLayout(painter, context, Theme::Font::Caption, lines, style, {std::floor(x), std::floor(safe.getCenter().y - linesSize.y * 0.5F)});
         return;
     }
 
-    const ImVec2 corner{std::floor(display.getCenter().x - lineSize.x * 0.5F), std::floor(display.getBottom() - lineSize.y - padding * 3.0F)};
-    list.AddRectFilled({corner.x - padding, corner.y - padding * 0.5F}, {corner.x + lineSize.x + padding, corner.y + lineSize.y + padding * 0.5F}, IM_COL32(0, 0, 0, 200), lineSize.y);
-    list.AddText(font, size, corner, color, line.c_str());
+    const math::Vec2 corner{std::floor(display.getCenter().x - lineSize.x * 0.5F), std::floor(display.getBottom() - lineSize.y - padding * 3.0F)};
+    const math::Rect2D pill = math::Rect2D::fromMinMax({corner.x - padding, corner.y - padding * 0.5F}, {corner.x + lineSize.x + padding, corner.y + lineSize.y + padding * 0.5F});
+    const float radius = pill.height * 0.5F;
+    painter.drawShape({.bounds = pill, .radii = {radius, radius, radius, radius}, .color = math::Color::black().withAlpha(0.78F)});
+    Typography::drawLayout(painter, context, Theme::Font::Caption, line, style, corner);
 }
 
 const GuiHost::Mounted& GuiHost::findRegionHost(const Region& region) const {

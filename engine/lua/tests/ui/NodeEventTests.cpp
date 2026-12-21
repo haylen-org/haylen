@@ -8,8 +8,6 @@
 #include <string_view>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -253,16 +251,14 @@ TEST_F(NodeEventTest, ReportsThePointerOverANode) {
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"inner:blur"}));
 }
 
-// The press, the drag and the release of a node come from the pointer of the UI alone, so a node reports them while Dear ImGui hears none of them.
-TEST_F(NodeEventTest, ReportsAPressADragAndAReleaseThatImGuiNeverHears) {
+// The press, the drag and the release of a node come from the pointer of the UI, which reports the distance of the drag.
+TEST_F(NodeEventTest, ReportsAPressADragAndARelease) {
     auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "card", "id": "card", "width": 300, "height": 200}]})", {{"card", {Notice::Press, Notice::Drag, Notice::Release}}});
     const haylen::math::Vec2 center = getBounds(*gui, "card").getCenter();
     const haylen::math::Vec2 moved = center + haylen::math::Vec2{30.0F, 0.0F};
     pointer(haylen::platform::Event::Type::MouseMove, center);
     frames(2);
 
-    getUi().getBackend().makeCurrent();
-    ImGui::GetIO().AppAcceptingEvents = false;
     clearEvents();
     pointer(haylen::platform::Event::Type::MouseDown, center);
     frames(2);

@@ -8,8 +8,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include <imgui_internal.h>
-
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
@@ -236,7 +234,7 @@ math::Rect2D Gui::place(const Context& context, const Component& component, math
     return {context.alignHorizontally(component.getAlignment(), area.x, area.width, size.x), Component::align(component.getAlignment(), area.y, area.height, size.y), size.x, size.y};
 }
 
-// A node of the same kind that the GUI builds again in the same place among its siblings names its ImGui items as before and keeps their state, such as the focus and the editing of a field, and a node with an id of the app names them by that id wherever it moves. The ids that start with "#" are those the engine gives nodes with handlers, which change whenever a tree is built again.
+// A node of the same kind that the GUI builds again in the same place among its siblings names its items as before and keeps their state, such as the focus and the editing of a field, and a node with an id of the app names them by that id wherever it moves. The ids that start with "#" are those the engine gives nodes with handlers, which change whenever a tree is built again.
 Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& count, NodeKey parentKey, std::size_t siblingIndex) const {
     if (!node.is_object()) {
         throw std::invalid_argument("A UI node must be an object with a kind.");
@@ -564,7 +562,7 @@ void Gui::draw(Context& context, const math::Rect2D& area, float opacity) {
         context.popReshape();
     }
 
-    inspector.drawLayoutBounds(firstRecorded);
+    inspector.drawLayoutBounds(context, firstRecorded);
 
     root->noticeStoppedDrawing(context);
     context.setAreaConditions(outerArea);

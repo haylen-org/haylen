@@ -3,23 +3,16 @@
 #include <algorithm>
 #include <utility>
 
-#include <imgui_internal.h>
-
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NavigationInput.hpp"
+#include "haylen/ui/input/KeyState.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 #include "ui/FocusSearch.hpp"
 #include "ui/Scroller.hpp"
 
 namespace haylen::ui {
-
-const ImGuiInputFlags FocusNavigator::kRepeat = static_cast<ImGuiInputFlags>(ImGuiInputFlags_Repeat) | static_cast<ImGuiInputFlags>(ImGuiInputFlags_RepeatRateNavMove);
-
-bool FocusNavigator::isManaged(const ImGuiWindow* window) noexcept {
-    return window != nullptr && (window->Flags & ImGuiWindowFlags_NoNavInputs) != 0;
-}
 
 std::uint8_t FocusNavigator::toBit(FocusDirection direction) noexcept {
     return static_cast<std::uint8_t>(1U << static_cast<unsigned>(direction));
@@ -30,18 +23,7 @@ bool FocusNavigator::wrapsAlong(FocusWrap wrap, FocusDirection direction) noexce
     return wrap == FocusWrap::Both || wrap == (horizontal ? FocusWrap::Horizontal : FocusWrap::Vertical);
 }
 
-// Focus that moves from a window of `haylen.imgui` into the GUIs takes the keyboard from it, like a click would, and the areas that scroll around the item bring it into view as they draw, through `revealIn`. A floating window that holds the focus comes to the front as it draws.
-void FocusNavigator::setFocus(TargetId item, ImGuiWindow* window) {
-    const ImGuiWindow* current = GImGui->NavWindow;
-    if (current == nullptr || current->RootWindow != window->RootWindow) {
-        ImGui::FocusWindow(window);
-    }
-
-    focusId = item;
-}
-
-void FocusNavigator::update(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer) {
-    ImGuiContext& g = *GImGui;
+void FocusNavigator::update(const NavigationInput& navigation, const KeyState& keys, const std::bitset<NavigationInput::kActionCount>& withheld, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer) {
     lastInput = lastDevice;
     pointerAvailable = hasPointerDevice;
     pendingDirection.reset();
@@ -58,36 +40,33 @@ void FocusNavigator::update(const NavigationInput& navigation, const std::bitset
     }
 
     // An item that accept pressed stays held until accept goes up, and nothing else moves meanwhile, as while a control edits.
-    if (heldId != 0 && !ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown, ImGuiKeyOwner_NoOwner)) {
+    if (heldId != 0 && !keys.isDown(NavigationInput::Action::Accept)) {
         heldId = 0;
     }
 
-    const TargetId active = g.ActiveId != 0 ? g.ActiveId : heldId;
+    const TargetId active = items.getActive() != 0 ? items.getActive() : heldId;
     const Target* current = find(drawn, focusId);
     cancelPressed = false;
     menuPressed = false;
 
-    if (g.NavWindow != nullptr && !isManaged(g.NavWindow)) {
-        return;
-    }
-
-    // ImGui hears accept, cancel and the directions as gamepad keys that a taken action leaves up, while the other actions come from the navigation.
+    // The keys hold accept, cancel and the directions up while a node or a layer above took them, while the other actions come from the navigation.
     const auto pressed = [&navigation, &withheld](NavigationInput::Action action) { return navigation.isPressed(action) && !withheld.test(static_cast<std::size_t>(action)); };
     menuPressed = activeAtEnd == 0 && active == 0 && pressed(NavigationInput::Action::Menu);
 
-    // Cancel belongs to a control being edited when the frame starts with one, which ImGui already let go of.
-    cancelPressed = activeAtEnd == 0 && active == 0 && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, ImGuiInputFlags_None, ImGuiKeyOwner_NoOwner);
-    const bool accept = ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, ImGuiInputFlags_None, ImGuiKeyOwner_NoOwner);
+    // Cancel belongs to a control being edited when the frame starts with one, which already let go of it.
+    cancelPressed = activeAtEnd == 0 && active == 0 && keys.isPressed(NavigationInput::Action::Cancel);
+    const bool accept = keys.isPressed(NavigationInput::Action::Accept);
 
-    // Tab walks the controls and the play areas in the order they draw, also out of a text field being edited, the way ImGui tabs through a window.
-    const bool tabbing = !g.IO.KeyCtrl && !g.IO.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Tab, ImGuiInputFlags_Repeat, ImGuiKeyOwner_NoOwner);
+    // Tab walks the controls and the play areas in the order they draw, also out of a text field being edited.
+    const input::KeyModifiers& modifiers = keys.getModifiers();
+    const bool tabbing = !modifiers.control && !modifiers.alt && keys.isPressed(input::Key::Tab, true);
     if (tabbing && current != nullptr && (active == 0 || active == current->id)) {
-        tab(*current, g.IO.KeyShift);
+        tab(*current, modifiers.shift);
         return;
     }
 
     if (tabbing && current == nullptr && active == 0) {
-        enter(g.IO.KeyShift);
+        enter(modifiers.shift);
         return;
     }
 
@@ -115,7 +94,7 @@ void FocusNavigator::update(const NavigationInput& navigation, const std::bitset
     }
 
     // The directions, accept and menu of a play area belong to the game, which reads them from the action map.
-    if (current == nullptr || current->play || takeRevealing(*current, accept)) {
+    if (current == nullptr || current->play || takeRevealing(*current, keys, accept)) {
         return;
     }
 
@@ -129,21 +108,21 @@ void FocusNavigator::update(const NavigationInput& navigation, const std::bitset
         return;
     }
 
-    for (const auto& [key, direction] : kDirectionKeys) {
-        if (ImGui::IsKeyPressed(key, kRepeat, ImGuiKeyOwner_NoOwner)) {
+    for (const auto& [action, direction] : kDirectionActions) {
+        if (keys.isPressed(action, true)) {
             move(*current, direction);
             return;
         }
     }
 }
 
-// A direction or accept while the focused control lies outside the clip of its window, such as an item a collection scrolled away, brings it back into view instead of moving or pressing.
-bool FocusNavigator::takeRevealing(const Target& current, bool accept) {
+// A direction or accept while the focused control lies outside the clip of its pane, such as an item a collection scrolled away, brings it back into view instead of moving or pressing.
+bool FocusNavigator::takeRevealing(const Target& current, const KeyState& keys, bool accept) {
     if (current.shown) {
         return false;
     }
 
-    const bool pressed = accept || std::ranges::any_of(kDirectionKeys, [](const auto& entry) { return ImGui::IsKeyPressed(entry.first, kRepeat, ImGuiKeyOwner_NoOwner); });
+    const bool pressed = accept || std::ranges::any_of(kDirectionActions, [&keys](const auto& entry) { return keys.isPressed(entry.first, true); });
     if (!pressed) {
         return false;
     }
@@ -151,7 +130,7 @@ bool FocusNavigator::takeRevealing(const Target& current, bool accept) {
     ringVisible = true;
     reveal = current.id;
     revealMoved = {};
-    setFocus(current.id, current.window);
+    focusId = current.id;
     return true;
 }
 
@@ -243,9 +222,9 @@ void FocusNavigator::addTextTarget(TargetId item, const math::Rect2D& bounds) {
     addItem(item, bounds, false, isInClip(bounds), true);
 }
 
-bool FocusNavigator::isInClip(const math::Rect2D& bounds) {
-    const ImRect& clip = ImGui::GetCurrentWindow()->ClipRect;
-    return bounds.x < clip.Max.x && bounds.getRight() > clip.Min.x && bounds.y < clip.Max.y && bounds.getBottom() > clip.Min.y;
+bool FocusNavigator::isInClip(const math::Rect2D& bounds) const {
+    const math::Rect2D clip = panes.getClip();
+    return bounds.x < clip.getRight() && bounds.getRight() > clip.x && bounds.y < clip.getBottom() && bounds.getBottom() > clip.y;
 }
 
 void FocusNavigator::addPlayArea(TargetId item, const math::Rect2D& bounds) {
@@ -267,7 +246,7 @@ void FocusNavigator::addItem(TargetId item, const math::Rect2D& bounds, bool pla
         level.node = addNode(level);
     }
 
-    building.targets.push_back({.id = item, .window = ImGui::GetCurrentWindow(), .pane = panes.getCurrent(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
+    building.targets.push_back({.id = item, .pane = panes.getCurrent(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
 }
 
 // The nodes of a frame take the slots of the frame before the last one, so their names reuse the storage those names had.
@@ -380,7 +359,7 @@ bool FocusNavigator::focusFirstSince(std::size_t first) {
 }
 
 void FocusNavigator::endDraw() {
-    ImGuiContext& g = *GImGui;
+    const TargetId active = items.getActive();
     std::swap(drawn, building);
     levels.clear();
     notices.clear();
@@ -397,12 +376,12 @@ void FocusNavigator::endDraw() {
     }
 
     // A target that starts to edit takes the focus, such as a text field that a press or a script started to edit.
-    if (g.ActiveId != 0 && g.ActiveId != editedAtEnd && find(drawn, g.ActiveId) != nullptr) {
-        focusId = g.ActiveId;
+    if (active != 0 && active != editedAtEnd && find(drawn, active) != nullptr) {
+        focusId = active;
     }
 
-    editedAtEnd = g.ActiveId;
-    activeAtEnd = g.ActiveId != 0 ? g.ActiveId : heldId;
+    editedAtEnd = active;
+    activeAtEnd = active != 0 ? active : heldId;
 
     if (find(drawn, focusId) == nullptr && focusedItem != 0 && (focusId == focusedItem || focusId == 0)) {
         if (!hasTargets(focusedGui)) {
@@ -443,7 +422,7 @@ void FocusNavigator::endDraw() {
     focusedPane = focused != nullptr ? focused->pane : std::nullopt;
     focusedBounds = focused != nullptr ? focused->bounds : math::Rect2D{};
 
-    editing = heldId != 0 || (g.ActiveId != 0 && (g.ActiveIdWindow == nullptr || g.ActiveId != g.ActiveIdWindow->MoveId));
+    editing = heldId != 0 || active != 0;
     cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || drag.isCarried() || std::ranges::find(cancelPanes, focusedPane) != cancelPanes.end();
     acceptAnswered = editing || (focusedItem != 0 && !focusedPlay);
     focusAnswered = focusedItem != 0 || std::ranges::any_of(drawn.targets, &Target::play);
@@ -458,7 +437,6 @@ FocusNavigator::Owner FocusNavigator::getOwner() const noexcept {
 }
 
 void FocusNavigator::focus(TargetId item, const math::Rect2D& bounds) {
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
     reveal = item;
     revealMoved = {};
     ringVisible = ringVisible || lastInput == input::InputDevice::Gamepad || !pointerAvailable;
@@ -468,20 +446,18 @@ void FocusNavigator::focus(TargetId item, const math::Rect2D& bounds) {
         keepControl(*target);
     }
 
-    setFocus(item, window);
+    focusId = item;
     focusedGui = currentGui;
     focusedPane = panes.getCurrent();
     focusedBounds = bounds;
 }
 
 void FocusNavigator::focusPressed(TargetId item, const math::Rect2D& bounds) {
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
     if (const Target* target = find(building, item)) {
         remember(building, *target);
         keepControl(*target);
     }
 
-    ImGui::FocusWindow(window, ImGuiFocusRequestFlags_RestoreFocusedChild);
     focusId = item;
     focusedGui = currentGui;
     focusedPane = panes.getCurrent();
@@ -878,7 +854,7 @@ void FocusNavigator::apply(const Target& target) {
     revealMoved = {};
     remember(drawn, target);
     keepControl(target);
-    setFocus(target.id, target.window);
+    focusId = target.id;
     focusedGui = drawn.nodes[target.node].gui;
     focusedPane = target.pane;
     focusedBounds = target.bounds;
@@ -1008,7 +984,7 @@ void FocusNavigator::restore() {
         history.pop_back();
 
         if (const Target* target = find(drawn, item)) {
-            setFocus(target->id, target->window);
+            focusId = target->id;
             revealNext = target->id;
             return;
         }
@@ -1031,7 +1007,7 @@ void FocusNavigator::unpark() {
 
         const Target* target = find(drawn, entry->second);
         if (target != nullptr && find(drawn, focusId) == nullptr) {
-            setFocus(target->id, target->window);
+            focusId = target->id;
             revealNext = target->id;
         }
 

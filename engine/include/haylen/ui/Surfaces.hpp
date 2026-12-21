@@ -3,8 +3,6 @@
 #include <array>
 #include <optional>
 
-#include <imgui.h>
-
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
@@ -21,8 +19,8 @@ class Painter;
 // Paints theme surfaces, shapes and pictures into the draw list of a painter. A surface uses the theme image when the theme has one, and otherwise a rounded rectangle in the flat colors, drawn like every curve of the UI as a shape whose edges fade over one pixel of the screen.
 class Surfaces final {
   public:
-    // Paints a surface, whose flat colors round the corners the flags name, all of them by default, with the border inside the same edge.
-    static void draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect2D& bounds, math::Color fill, std::optional<math::Color> border = std::nullopt, float radius = -1.0F, ImDrawFlags corners = ImDrawFlags_RoundAll);
+    // Paints a surface, whose flat colors round every corner by the radius, with the border inside the same edge.
+    static void draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect2D& bounds, math::Color fill, std::optional<math::Color> border = std::nullopt, float radius = -1.0F);
 
     // Draws the resolved box of a node or of a part: the framed image of its theme surface in its background color when it has one, with its image cover painted over it inside the corners of the box, a shape when it only rounds its corners alike with one solid border inside its edge, as the surfaces of the built-in themes do, and otherwise a box with every value of its style.
     static void drawBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part);
@@ -30,8 +28,11 @@ class Surfaces final {
     // Draws a surface whose corners round by their own radii, each at most half the shorter side, top-left first and clockwise.
     static void draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect2D& bounds, math::Color fill, std::optional<math::Color> border, const std::array<float, 4>& radii);
 
-    // Fills a rectangle whose corners the flags name round by the radius, up to half its shorter side, such as the highlight of a row.
-    static void fill(Painter& painter, const math::Rect2D& bounds, math::Color color, float radius, ImDrawFlags corners = ImDrawFlags_RoundAll);
+    // Fills a rectangle whose corners round by the radius, up to half its shorter side, such as the highlight of a row.
+    static void fill(Painter& painter, const math::Rect2D& bounds, math::Color color, float radius);
+
+    // Fills a rectangle whose corners round by their own radii, each at most half the shorter side, top-left first and clockwise.
+    static void fill(Painter& painter, const math::Rect2D& bounds, math::Color color, const std::array<float, 4>& radii);
 
     // Draws a border of the width inside a rectangle whose corners round by the radius, up to half its shorter side, such as the outline of the target of a drag.
     static void outline(Painter& painter, const math::Rect2D& bounds, math::Color color, float radius, float width);
@@ -39,11 +40,11 @@ class Surfaces final {
     // Paints a surface of glass with the look of the theme, the theme `glass` color as its tint and the border inside its edge, over what lies behind it. A theme whose glass color is opaque, as reduced transparency makes it, paints a plain surface of that color instead, which shows nothing behind it.
     static void drawGlass(Painter& painter, Context& context, const math::Rect2D& bounds, std::optional<math::Color> border, float radius);
 
-    // Paints the soft shadow of the theme under a floating surface, such as a dialog or a menu, reaching past the clip of its window. A lift below one casts a smaller, nearer and lighter shadow for a surface that floats lower.
+    // Paints the soft shadow of the theme under a floating surface, such as a dialog or a menu, reaching past the clip of its pane. A lift below one casts a smaller, nearer and lighter shadow for a surface that floats lower.
     static void drawShadow(Painter& painter, Context& context, const math::Rect2D& bounds, float radius, float lift = 1.0F);
 
-    // Returns the radius of each corner, from the top-left one clockwise, for the corners the flags round.
-    [[nodiscard]] static std::array<float, 4> getRadii(float radius, ImDrawFlags corners) noexcept;
+    // Returns the radii of a rectangle that rounds every corner alike, from the top-left one clockwise.
+    [[nodiscard]] static std::array<float, 4> getRadii(float radius) noexcept;
 
     // Returns the radius of a rounded rectangle inside a rounded container, an inset away from its edges, so the two curves stay parallel.
     [[nodiscard]] static float getInnerRadius(float radius, float inset) noexcept;

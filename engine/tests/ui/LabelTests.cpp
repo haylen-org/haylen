@@ -15,8 +15,8 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/UiFixture.hpp"
@@ -163,7 +163,7 @@ TEST_F(LabelTest, DrawsTheMonospaceRoleWithAMonospaceFont) {
         {"kind": "label", "id": "digits", "font": "monospace", "text": "11111111"}
     ]})");
     // clang-format on
-    EXPECT_EQ(getUi().getTheme().getFont(Theme::Font::Monospace).font, Backend::kMonospaceFontName);
+    EXPECT_EQ(getUi().getTheme().getFont(Theme::Font::Monospace).font, text::FontLibrary::kMonospaceName);
     EXPECT_EQ(getBounds(*gui, "narrow").width, getBounds(*gui, "wide").width);
     EXPECT_EQ(getBounds(*gui, "digits").width, getBounds(*gui, "wide").width);
 }

@@ -76,7 +76,7 @@ class AppleProjectTest:
         assert any(dependency.get("framework", "").endswith("HaylenLua.xcframework") for dependency in scripted_target["dependencies"])
         assert {"path": str(cpp / "src"), "group": "App", "type": "syncedFolder"} in cpp_target["sources"]
         assert cpp_target["settings"]["base"]["HEADER_SEARCH_PATHS"] == ["$(inherited)", f'"{cpp / "include"}"']
-        assert cpp_target["settings"]["base"]["GCC_PREPROCESSOR_DEFINITIONS"] == ["$(inherited)", *AppleFixture.DEFINITIONS, "GAME=1"]
+        assert cpp_target["settings"]["base"]["GCC_PREPROCESSOR_DEFINITIONS"] == ["$(inherited)", "GAME=1"]
 
     @staticmethod
     def plugin_parts(target: dict) -> tuple:

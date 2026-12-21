@@ -6,9 +6,6 @@
 #include <optional>
 #include <string>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/core/Utf8.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -285,7 +282,7 @@ void EditableText::begin(Context& context, ItemStack::Id id, const math::Rect2D&
         context.getFocus().focus(id, bounds);
     }
 
-    ImGui::SetActiveID(id, ImGui::GetCurrentWindow());
+    context.getItems().setActive(id);
     original.assign(value);
     blinkStart = now;
     editingNow = true;
@@ -296,9 +293,10 @@ void EditableText::begin(Context& context, ItemStack::Id id, const math::Rect2D&
     }
 }
 
-void EditableText::end() {
-    if (ImGui::GetActiveID() == item) {
-        ImGui::ClearActiveID();
+void EditableText::end(Context& context) {
+    ItemStack& items = context.getItems();
+    if (items.getActive() == item) {
+        items.clearActive();
     }
 
     editingNow = false;
@@ -365,7 +363,7 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
         const bool word = pressed && pressed->word;
         const math::Vec2 point = pressed ? pressed->position : frame.getLastPosition();
         const int clicks = word ? 2 : (pressed ? pressed->clicks : std::max(1, button.clicks));
-        const bool extend = !finger && clicks == 1 && ImGui::GetIO().KeyShift;
+        const bool extend = !finger && clicks == 1 && context.getBackend().getKeys().getModifiers().shift;
         note(context, editing.press(hitTest(point), clicks, extend));
         if (word) {
             session.requestEditMenu(std::nullopt);
@@ -374,7 +372,7 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
         return;
     }
 
-    const bool dragged = !frame.isTouch() && button.down && frame.isDragging(input::MouseButton::Left, ImGui::GetIO().MouseDragThreshold) && bounds.contains(button.start);
+    const bool dragged = !frame.isTouch() && button.down && frame.isDragging(input::MouseButton::Left, kMouseDragDistance) && bounds.contains(button.start);
     if (dragged) {
         handles.hide();
         note(context, editing.drag(hitTest(frame.getLastPosition())));
@@ -518,13 +516,9 @@ bool EditableText::keepCaret(Context& context, TextSession& session, math::Vec2 
             caret.x = *placeholderEdge + (rightToLeft ? width * 1.5F : -width * 1.5F);
         }
 
-        const bool blinking = ImGui::GetIO().ConfigInputTextCursorBlink;
-        if (blinking) {
-            context.requestFrame();
-        }
-
+        context.requestFrame();
         const double lit = now - blinkStart - kBlinkPause;
-        if (!blinking || lit <= 0.0 || std::fmod(lit, kBlinkCycle) <= kBlinkShown) {
+        if (lit <= 0.0 || std::fmod(lit, kBlinkCycle) <= kBlinkShown) {
             shown = math::Rect2D{caret.x - width * 0.5F, caret.y, width, caret.height}.translated(math::Vec2{} - offset);
         }
 
@@ -550,7 +544,7 @@ bool EditableText::keepComposition(Context& context, const TextSession& session,
         }
     }
 
-    const float thickness = std::max(1.0F, ImGui::GetFontSize() / 14.0F);
+    const float thickness = std::max(1.0F, look.style.size / 14.0F);
     if (boxes == look.composition && thickness == look.compositionWidth) {
         return false;
     }
@@ -611,7 +605,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     textChanged = false;
     rightToLeft = context.isRightToLeft();
     const bool wasEditing = editingNow;
-    editingNow = ImGui::GetActiveID() == id;
+    editingNow = context.getItems().getActive() == id;
     TextSession& session = context.getBackend().getTextSession();
     session.addField(id, bounds, context.getKeyboardLift(), options.input);
     editing.setOptions({.multiline = multiline, .secret = secret, .maxLength = static_cast<std::size_t>(std::max(0, options.input.maxLength))});
@@ -640,7 +634,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     const Component* node = context.getDrawingNode();
     const bool hovered = node != nullptr && node->getPointerState().getHoveredPart() == id;
     if (hovered) {
-        ImGui::SetMouseCursor(ImGuiMouseCursor_TextInput);
+        context.getBackend().setCursor(platform::Window::Cursor::IBeam);
     }
 
     const PointerFrame& pointer = context.getBackend().getPointer();
@@ -651,7 +645,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     const TargetId target = context.getFocus().getFocusedTarget();
     const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began);
     if (editingNow && (pressedOutside || (target != 0 && target != id))) {
-        end();
+        end(context);
     }
 
     std::optional<EditingPress> pressed = findEditingPress(context, id);
@@ -678,7 +672,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     }
 
     if (editingNow) {
-        ImGui::KeepAliveID(id);
+        context.getItems().keepActive(id);
     }
 
     // The scroll bar that a field of many lines asks for shows from the frame after its text grew taller than its area, so the area never changes while the text lays out.
@@ -703,7 +697,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
         if (const std::optional<platform::TextInput::Action> action = session.takeAction(id)) {
             submitted = submitted || action == platform::TextInput::Action::Submit;
             cancelled = cancelled || action == platform::TextInput::Action::Cancel;
-            end();
+            end(context);
         }
     }
 
@@ -712,7 +706,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
 
     // The return key ends the editing of a field of one line, as the escape key and the cancel of a gamepad end the editing of every field.
     if (submitted || cancelled) {
-        end();
+        end(context);
     }
 
     if (viewStale) {

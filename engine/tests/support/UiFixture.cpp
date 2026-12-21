@@ -5,9 +5,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/GamepadState.hpp"
@@ -200,16 +197,6 @@ ui::Component& UiFixture::getComponent(const ui::Gui& gui, std::string_view id) 
 
 const math::Rect2D& UiFixture::getBounds(const ui::Gui& gui, std::string_view id) const {
     return getComponent(gui, id).getBounds();
-}
-
-const ImDrawData& UiFixture::getDrawData(ui::UiPlugin& ui) {
-    ui.getBackend().makeCurrent();
-    const ImDrawData* data = ImGui::GetDrawData();
-    if (data == nullptr) {
-        throw std::logic_error("The UI drew no frame.");
-    }
-
-    return *data;
 }
 
 bool UiFixture::isFocused(const ui::Gui& gui, std::string_view id) {

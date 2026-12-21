@@ -4,8 +4,6 @@
 #include <string>
 #include <utility>
 
-#include <imgui.h>
-
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/Context.hpp"
@@ -279,7 +277,7 @@ void TreeTable::paintCell(Painter& painter, Context& context, const CollectionCe
 
     const CollectionTree::Row& row = rows[index];
     const math::Rect2D arrow = getArrow(context, rect, row.depth);
-    Widgets::arrow(painter, context, arrow.getCenter(), indent * 0.4F, Widgets::mirror(context, row.open ? ImGuiDir_Down : ImGuiDir_Right), context.getColor(Theme::Color::TextMuted));
+    Widgets::arrow(painter, context, arrow.getCenter(), indent * 0.4F, Widgets::mirror(context, row.open ? FocusDirection::Down : FocusDirection::Right), context.getColor(Theme::Color::TextMuted));
 }
 
 void TreeTable::toggle(Context& context, const std::string& item) {

@@ -1071,11 +1071,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Gui.cpp
   src/ui/GuiHandover.cpp
   src/ui/GuiHost.cpp
-  src/ui/ImGuiConverter.cpp
-  src/ui/ImGuiFontLoader.cpp
   src/ui/ImageLibrary.cpp
   src/ui/input/GestureArena.cpp
   src/ui/input/InputRouter.cpp
+  src/ui/input/KeyState.cpp
   src/ui/input/PointerFrame.cpp
   src/ui/input/PointerQueue.cpp
   src/ui/input/PointerState.cpp
@@ -1083,7 +1082,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/KindDescriptor.cpp
   src/ui/layers/DebugLayer.cpp
   src/ui/layers/GuiLayer.cpp
-  src/ui/layers/ImGuiLayer.cpp
   src/ui/layers/Layer.cpp
   src/ui/layers/LayerStack.cpp
   src/ui/layout/Constraints.cpp
@@ -1094,7 +1092,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/paint/DrawListPlayer.cpp
   src/ui/paint/Painter.cpp
   src/ui/paint/Panes.cpp
-  src/ui/paint/WindowPaint.cpp
   src/ui/Message.cpp
   src/ui/MessageStack.cpp
   src/ui/MessageView.cpp
@@ -1237,7 +1234,7 @@ target_include_directories(haylen-engine
 )
 
 target_link_libraries(haylen-engine
-  PUBLIC nlohmann_json::nlohmann_json varn-runtime haylen-imgui
+  PUBLIC nlohmann_json::nlohmann_json varn-runtime
   PRIVATE box2d::box2d Jolt Clipper2 haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
 )
 

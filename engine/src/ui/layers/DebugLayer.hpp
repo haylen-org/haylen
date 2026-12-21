@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "haylen/input/Key.hpp"
@@ -34,7 +35,7 @@ class DebugLayer final : public Layer {
     // Adds the GUI of a surface of the debug tools that shows in this frame, once, which covers the safe area under their windows and takes every pointer that lands on it and on no window.
     void addSurface(std::shared_ptr<Gui> gui);
 
-    // The UI draws the GUIs that the frame added between these calls, in the frame of ImGui, and the begin returns `false` when no GUI was added, which then needs no end.
+    // The UI draws the GUIs that the frame added between these calls, in the frame of the backend, and the begin returns `false` when no GUI was added, which then needs no end.
     [[nodiscard]] bool beginWindows();
     void endWindows();
 
@@ -75,9 +76,9 @@ class DebugLayer final : public Layer {
     std::vector<std::shared_ptr<Gui>> addedSurfaces;
     std::vector<std::shared_ptr<Gui>> drawnSurfaces;
 
-    // The areas of the panes that the GUIs of the debug tools drew with input in the frame of ImGui that the count names, which the input of the next frame lands on.
+    // The areas of the panes that the GUIs of the debug tools drew with input in the frame of the backend that the count names, which the input of the next frame lands on.
     std::vector<math::Rect2D> windows;
-    int windowsFrame = -1;
+    std::optional<std::uint64_t> windowsFrame;
 
     // The pointers, keys and actions that are down, and whether this layer took them, since a press that the game keeps reaches every layer without being theirs.
     std::vector<Pointer> pointers;

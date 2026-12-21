@@ -10,11 +10,10 @@
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "haylen/ui/paint/WindowPaint.hpp"
 
 namespace haylen::ui {
 
-// The panes that the GUIs paint into in a frame, which stack the paint of the UI, clip it and tell which part of the screen takes the pointer, so no GUI needs a window of Dear ImGui of its own. A pane is the GUIs of a layer, the GUIs under a modal presentation, a sheet that is not modal, an overlay such as a popup or a tooltip, a floating window, a message or the flight of a shared element. A pane that begins while another is open lies inside it: it takes its group and its input, and it draws where its stack places it. Each pane keeps its paint in the order the GUIs recorded it, with the clip at that point, and a frame replays the panes of a group in the order they stack. The storage of the panes and their commands is reused by the next frames, so a frame that paints what the frame before painted allocates nothing.
+// The panes that the GUIs paint into in a frame, which stack the paint of the UI, clip it and tell which part of the screen takes the pointer. A pane is the GUIs of a layer, the GUIs under a modal presentation, a sheet that is not modal, an overlay such as a popup or a tooltip, a floating window, a message or the flight of a shared element. A pane that begins while another is open lies inside it: it takes its group and its input, and it draws where its stack places it. Each pane keeps its paint in the order the GUIs recorded it, with the clip at that point, and a frame replays the panes of a group in the order they stack. The storage of the panes and their commands is reused by the next frames, so a frame that paints what the frame before painted allocates nothing.
 class Panes final {
   public:
     using Id = std::uint32_t;
@@ -38,6 +37,23 @@ class Panes final {
         const void* group = nullptr;
     };
 
+    // A command of the paint of a pane: a segment of a draw list to replay, a fade or a group of what follows until its pop, or the clip of an effect, with the place of its segment, fade or effect among those of the frame and the clip of the paint where it was recorded, in UI coordinates.
+    struct Command {
+        enum class Kind : std::uint8_t {
+            Segment,
+            PushFade,
+            PopFade,
+            PushGroup,
+            PopGroup,
+            PushEffectClip,
+            PopEffectClip,
+        };
+
+        Kind kind = Kind::Segment;
+        std::size_t index = 0;
+        math::Rect2D clip{};
+    };
+
     struct Pane {
         Id id = 0;
         math::Rect2D area{};
@@ -48,7 +64,7 @@ class Panes final {
         const void* group = nullptr;
         std::size_t order = 0;
         bool drawn = false;
-        std::vector<WindowPaint::Command> commands;
+        std::vector<Command> commands;
     };
 
     // The id of a pane named by a word and a key, such as the pane of the overlay of a node, which stays the same in every frame. The id hashes the name and then the key in two halves with FNV-1a.
@@ -60,8 +76,8 @@ class Panes final {
         return hash.getValue();
     }
 
-    // Keeps the panes that the last frame drew, which the pointer finds while the next frame builds, and forgets their paint.
-    void beginFrame();
+    // Keeps the panes that the last frame drew, which the pointer finds while the next frame builds, and forgets their paint. The display is the clip outside every pane, in UI coordinates.
+    void beginFrame(const math::Rect2D& display);
 
     // Closes the panes that a frame which failed while it drew left open.
     void recover() noexcept;
@@ -78,7 +94,16 @@ class Panes final {
     [[nodiscard]] std::optional<Id> getCurrent() const noexcept;
 
     // Adds a command to the pane that is open.
-    void record(const WindowPaint::Command& command);
+    void record(const Command& command);
+
+    // Clips what the GUIs paint from here until `popClip` to an area in UI coordinates within the clip around it. A pane clips its paint to its own clip, or to its area without one, whatever clips the paint around it.
+    void pushClip(const math::Rect2D& area);
+    void popClip();
+
+    // The clip of the paint at this point, which is the display outside every pane.
+    [[nodiscard]] math::Rect2D getClip() const noexcept {
+        return clips.empty() ? display : clips.back();
+    }
 
     // The panes that began in this frame, in the order they began.
     [[nodiscard]] std::span<const Pane> getPanes() const noexcept {
@@ -109,6 +134,8 @@ class Panes final {
     std::vector<Pane> panes;
     std::size_t used = 0;
     std::vector<std::size_t> open;
+    std::vector<math::Rect2D> clips;
+    math::Rect2D display;
     std::uint64_t lastRank = 0;
 
     // The panes in the order they drew in the frame being built and in the last frame, from the bottom.

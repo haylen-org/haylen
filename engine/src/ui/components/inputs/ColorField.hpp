@@ -7,8 +7,6 @@
 #include <string>
 #include <string_view>
 
-#include <imgui.h>
-
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"

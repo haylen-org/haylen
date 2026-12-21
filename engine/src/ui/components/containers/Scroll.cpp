@@ -9,9 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -214,7 +211,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         }
     }
 
-    const bool touched = (underPointer && (wheeled || context.getBackend().getPointer().isDown())) || ImGui::GetActiveID() != 0;
+    const bool touched = (underPointer && (wheeled || context.getBackend().getPointer().isDown())) || context.getItems().getActive() != 0;
     idle = touched ? 0.0F : idle + context.getDeltaSeconds();
     scroller.update(context.getDeltaSeconds());
 

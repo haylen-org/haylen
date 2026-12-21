@@ -7,9 +7,6 @@
 #include <string_view>
 #include <utility>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DragSession.hpp"

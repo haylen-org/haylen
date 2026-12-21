@@ -8,8 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"

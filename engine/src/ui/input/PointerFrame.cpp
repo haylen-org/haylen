@@ -35,8 +35,6 @@ void PointerFrame::apply(const Input& input) noexcept {
     case Input::Kind::Button:
         buttons[static_cast<std::size_t>(input.button)].down = input.down;
         break;
-    case Input::Kind::Wheel:
-        break;
     }
 }
 
@@ -49,7 +47,6 @@ void PointerFrame::clear() noexcept {
     }
 }
 
-// Follows how Dear ImGui advances its mouse in a frame, so both read the same press.
 void PointerFrame::advance(float seconds) noexcept {
     time += seconds;
     motion = position && previous ? *position - *previous : math::Vec2{};

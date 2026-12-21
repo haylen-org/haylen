@@ -5,13 +5,9 @@
 #include <cmath>
 #include <optional>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"

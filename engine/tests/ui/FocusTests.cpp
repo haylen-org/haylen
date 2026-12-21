@@ -5,9 +5,6 @@
 #include <string>
 #include <vector>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/input/ActionMap.hpp"
@@ -430,37 +427,6 @@ TEST_F(FocusTest, OpensPopoversWithTheFocusInsideAndTheBackClosesThem) {
     EXPECT_TRUE(isFocused(*gui, "help"));
 }
 
-// The west button of a gamepad, the square of some controllers, and Ctrl+Tab never open the window switcher of ImGui, which belongs to the tools of ImGui and not to an app.
-TEST_F(FocusTest, NeverOpensTheWindowSwitcherOfImGui) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "play", "text": "Play"}, {"kind": "button", "id": "quit", "text": "Quit"}]})");
-    gui->command(getUi().getContext(), "play", "focus", core::Json::object());
-    frames(2);
-
-    input::GamepadState held{.connected = true};
-    held.buttons[static_cast<std::size_t>(input::GamepadButton::West)] = true;
-    getFixture().device().setGamepad(0, held);
-    frames(60);
-    getUi().getBackend().makeCurrent();
-    EXPECT_EQ(GImGui->NavWindowingTarget, nullptr);
-    getFixture().device().setGamepad(0, input::GamepadState{.connected = true});
-    frames(2);
-
-    platform::Event event;
-    event.modifiers.control = true;
-    for (const input::Key code : {input::Key::LeftControl, input::Key::Tab}) {
-        event.type = platform::Event::Type::KeyDown;
-        event.key = code;
-        getEngine().handleEvent(event);
-    }
-
-    frames(30);
-    getUi().getBackend().makeCurrent();
-    EXPECT_EQ(GImGui->NavWindowingTarget, nullptr);
-
-    // Ctrl+Tab leaves the focus where it is, except on a Mac, where Control+Tab moves the focus to the next control as in the windows of macOS, once, since the held keys of the test repeat nothing.
-    EXPECT_TRUE(isFocused(*gui, GImGui->IO.ConfigMacOSXBehaviors ? "quit" : "play"));
-}
-
 TEST_F(FocusTest, ScrollsTheFocusedControlIntoView) {
     std::string buttons;
     for (int index = 0; index < 12; ++index) {
@@ -618,7 +584,6 @@ TEST_F(FocusTest, LetsTheAppKeepTheBackButton) {
 TEST_F(FocusTest, ClearsTheFocus) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "play", "text": "Play", "autofocus": true}]})");
     ASSERT_TRUE(isFocused(*gui, "play"));
-    getUi().getBackend().makeCurrent();
     getUi().getFocus().clear();
     frames();
     EXPECT_EQ(getUi().getFocus().getFocusedGui(), nullptr);

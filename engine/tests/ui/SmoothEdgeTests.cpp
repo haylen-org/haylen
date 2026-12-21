@@ -7,8 +7,6 @@
 #include <optional>
 #include <span>
 
-#include <imgui.h>
-
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
@@ -147,7 +145,7 @@ TEST_F(SmoothEdgeTest, RoundsTheCornersOfARowConcentricWithTheCardAroundIt) {
     EXPECT_EQ(plain, (std::array<float, 4>{row, row, row, row}));
 }
 
-// Every curved control draws through shapes whose edges the shader covers exactly, so a frame of them uploads no vertices of ImGui at all.
+// Every curved control draws through shapes whose edges the shader covers exactly, so a frame of them uploads no vertices at all.
 TEST_F(SmoothEdgeTest, DrawsTheCurvesOfControlsAsShapes) {
     // clang-format off
     mount(R"({"kind": "column", "padding": 20, "gap": 12, "children": [

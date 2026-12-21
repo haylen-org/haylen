@@ -5,8 +5,6 @@
 #include <numbers>
 #include <optional>
 
-#include <imgui.h>
-
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/ui/Backend.hpp"

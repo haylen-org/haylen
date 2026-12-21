@@ -7,17 +7,15 @@
 #include <numbers>
 #include <optional>
 
-#include <imgui_internal.h>
-
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Alignment.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/input/PointerRegion.hpp"
@@ -94,19 +92,18 @@ Widgets::ToneColors Widgets::getToneColors(Tone tone) noexcept {
     return {Theme::Color::BorderStrong, Theme::Color::Text, Theme::Color::Hover, Theme::Color::TextMuted};
 }
 
-Widgets::Interaction Widgets::interact(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, ImGuiButtonFlags flags) {
-    return interactPart(context, bounds, radius, label, flags, false);
+Widgets::Interaction Widgets::interact(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, bool navigable) {
+    return interactPart(context, bounds, radius, label, navigable, false);
 }
 
-Widgets::Interaction Widgets::drag(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, ImGuiButtonFlags flags) {
-    return interactPart(context, bounds, radius, label, flags, true);
+Widgets::Interaction Widgets::drag(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, bool navigable) {
+    return interactPart(context, bounds, radius, label, navigable, true);
 }
 
-Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, ImGuiButtonFlags flags, bool claims) {
+Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, bool navigable, bool claims) {
     const ItemStack::Id id = context.getId(label);
 
     // Parts scrolled out of view still register, so navigation can reach them and scroll them in. Parts that never take the focus, such as the arrows of a stepper, stay out of navigation.
-    const bool navigable = (flags & ImGuiButtonFlags_NoNavFocus) == 0;
     if (navigable) {
         context.getFocus().addTarget(id, bounds);
     }
@@ -170,7 +167,7 @@ Widgets::Interaction Widgets::interactRegion(Context& context, GuiLayer& layer, 
 
 bool Widgets::isVisible(const Context& context, const math::Rect2D& bounds) {
     const math::Rect2D shown = context.getPaneReshape().apply(bounds);
-    return ImGui::IsRectVisible(ImGuiConverter::toImVec2(shown.getMin()), ImGuiConverter::toImVec2(shown.getMax()));
+    return shown.intersects(context.getBackend().getClip());
 }
 
 // The line runs a gap away from the edge of the control, and it may reach past the clip of a scrolled area so an item at the edge still shows it whole. The layers of a node lie under the overlays it opens, so an overlay shows the focus of its controls itself.
@@ -504,9 +501,9 @@ math::Vec2 Widgets::measureToggle(Context& context, std::string_view label, floa
     return measureChoiceRow(context, label, context.getMetric(Theme::Metric::ToggleWidth), context.getMetric(Theme::Metric::ToggleHeight), availableWidth);
 }
 
-// The knob slides toward its side over the transition duration of the theme, and ImGui storage keeps where it was.
+// The knob slides toward its side over the transition duration of the theme, and the item stack keeps where it was.
 float Widgets::slideToggle(Context& context, ItemStack::Id item, bool value) {
-    float& position = *ImGui::GetStateStorage()->GetFloatRef(item, value ? 1.0F : 0.0F);
+    float& position = context.getItems().getValue(item, value ? 1.0F : 0.0F);
     const float target = value ? 1.0F : 0.0F;
     const float duration = context.getMetric(Theme::Metric::TransitionDuration);
     const float step = duration > 0.0F ? context.getDeltaSeconds() / duration : 1.0F;
@@ -584,16 +581,15 @@ Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect2D&
         const float start = bounds.x + padding + grab * 0.5F;
         const double from = context.isRightToLeft() ? maximum : minimum;
         const double to = context.isRightToLeft() ? minimum : maximum;
-        ImGuiStorage& storage = *ImGui::GetStateStorage();
+        float& grabOffset = context.getItems().getValue(id, 0.0F);
         if (press->began) {
             const double ratio = to != from ? (std::clamp(value, minimum, maximum) - from) / (to - from) : 0.0;
             const float knobAt = start + usable * static_cast<float>(ratio);
             const bool onKnob = std::abs(press->start.x - knobAt) <= grab * 0.5F + 1.0F;
-            storage.SetFloat(id, onKnob ? press->start.x - knobAt : 0.0F);
+            grabOffset = onKnob ? press->start.x - knobAt : 0.0F;
         }
 
-        const float offset = storage.GetFloat(id);
-        const float ratio = usable > 0.0F ? std::clamp((press->position.x - offset - start) / usable, 0.0F, 1.0F) : 0.0F;
+        const float ratio = usable > 0.0F ? std::clamp((press->position.x - grabOffset - start) / usable, 0.0F, 1.0F) : 0.0F;
         value = from + (to - from) * static_cast<double>(ratio);
     }
 
@@ -665,7 +661,7 @@ void Widgets::paintSpinner(Painter& painter, Context& context, math::Vec2 center
     painter.drawShape({.bounds = math::Rect2D::fromCenter(center, {outer * 2.0F, outer * 2.0F}), .radii = {outer, outer, outer, outer}, .startAngle = start, .sweep = kArc, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = color});
 }
 
-// The mark is the corner of a rectangle turned by an eighth of a turn, whose border along two sides forms the two strokes, with the quarter of the rectangle around that corner kept. The short stroke runs a third of the size up and to the left of the corner and the long one twice as far up and to the right, the way ImGui draws its check mark.
+// The mark is the corner of a rectangle turned by an eighth of a turn, whose border along two sides forms the two strokes, with the quarter of the rectangle around that corner kept. The short stroke runs a third of the size up and to the left of the corner and the long one twice as far up and to the right, as check marks are drawn.
 void Widgets::checkMark(Painter& painter, math::Vec2 origin, float size, math::Color color) {
     constexpr float kTurn = std::numbers::pi_v<float> * 0.25F;
     const float stroke = std::max(size / 5.0F, 1.0F);
@@ -707,12 +703,12 @@ bool Widgets::closeImage(Painter& painter, Context& context, const math::Rect2D&
     return true;
 }
 
-ImGuiDir Widgets::mirror(const Context& context, ImGuiDir direction) noexcept {
-    if (!context.isRightToLeft() || (direction != ImGuiDir_Left && direction != ImGuiDir_Right)) {
+FocusDirection Widgets::mirror(const Context& context, FocusDirection direction) noexcept {
+    if (!context.isRightToLeft() || (direction != FocusDirection::Left && direction != FocusDirection::Right)) {
         return direction;
     }
 
-    return direction == ImGuiDir_Left ? ImGuiDir_Right : ImGuiDir_Left;
+    return direction == FocusDirection::Left ? FocusDirection::Right : FocusDirection::Left;
 }
 
 int Widgets::getStep(const Context& context, FocusDirection direction) noexcept {
@@ -720,14 +716,14 @@ int Widgets::getStep(const Context& context, FocusDirection direction) noexcept 
 }
 
 // The chevron is two strokes with round ends that meet at the tip, a quarter of the size ahead of the center, and spread to the full size across it.
-void Widgets::arrow(Painter& painter, Context& context, math::Vec2 center, float size, ImGuiDir direction, math::Color color) {
+void Widgets::arrow(Painter& painter, Context& context, math::Vec2 center, float size, FocusDirection direction, math::Color color) {
     constexpr float kPi = std::numbers::pi_v<float>;
     float pointing = 0.0F;
-    if (direction == ImGuiDir_Down) {
+    if (direction == FocusDirection::Down) {
         pointing = kPi * 0.5F;
-    } else if (direction == ImGuiDir_Up) {
+    } else if (direction == FocusDirection::Up) {
         pointing = -kPi * 0.5F;
-    } else if (direction == ImGuiDir_Left) {
+    } else if (direction == FocusDirection::Left) {
         pointing = kPi;
     }
 

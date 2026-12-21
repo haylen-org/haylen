@@ -12,8 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ScopedConnection.hpp"
@@ -368,7 +366,7 @@ class Collection : public Component {
   private:
     friend class Context;
 
-    // The ImGui label of the focus target of an interactive cell, which the element of the cell reaches too.
+    // The label of the focus target of an interactive cell, which the element of the cell reaches too.
     static constexpr std::string_view kCellTarget = "##cell";
 
     // A part of the content kept in place while the items or their sizes change: an item and how far its start lies from the start of the view, or the end of the content.

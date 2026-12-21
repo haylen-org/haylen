@@ -9,25 +9,22 @@
 #include <string_view>
 #include <vector>
 
-#include <imgui.h>
-
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "text/FontFile.hpp"
-#include "ui/ImGuiFontLoader.hpp"
 
 namespace haylen::text {
 
-// Reads each input as a TrueType or OpenType font file, or as the first faces of a collection, the two ways the engine draws fonts: it lays out text in every script with its distance field atlas, and it draws the same characters at two sizes through the font loader of ImGui. A file that is not a font may fail only with the error of data that is not a font, and a glyph or an atlas too large for the device only with its own error.
+// Reads each input as a TrueType or OpenType font file, or as the first faces of a collection, the two ways the engine reads fonts: it lays out text in every script with its distance field atlas, and it asks a face which glyphs it maps characters to. A file that is not a font may fail only with the error of data that is not a font, and a glyph or an atlas too large for the device only with its own error.
 class FontFuzzer final {
   public:
     static void read(std::span<const std::uint8_t> bytes) {
         const unsigned int faces = std::clamp(FontFile::countFaces(bytes), 1U, kMaxFaces);
         for (unsigned int face = 0; face < faces; ++face) {
             layOut(bytes, face);
-            drawWithImGui(bytes, face);
+            readFace(bytes, face);
         }
     }
 
@@ -64,31 +61,16 @@ class FontFuzzer final {
         } catch (const std::runtime_error&) {}
     }
 
-    // The UI hands ImGui only the files that read as fonts, and the engine asks each face of the system whether it draws its tables. Each input gets an atlas and a context of its own, which no renderer serves, so the textures of the atlas end with them.
-    static void drawWithImGui(std::span<const std::uint8_t> bytes, unsigned int face) {
+    // The engine asks each face of the system whether it draws its tables and which glyphs it maps characters to.
+    static void readFace(std::span<const std::uint8_t> bytes, unsigned int face) {
         const std::optional<FontFile> file = FontFile::read(bytes, face);
         if (!file) {
             return;
         }
 
         (void)file->isDrawable();
-        std::vector<std::uint8_t> copy(bytes.begin(), bytes.end());
-        ImFontAtlas atlas;
-        atlas.TexMaxWidth = kLargestTexture;
-        atlas.TexMaxHeight = kLargestTexture;
-        atlas.SetFontLoader(&ui::ImGuiFontLoader::get());
-        const std::unique_ptr<ImGuiContext, decltype(&ImGui::DestroyContext)> context(ImGui::CreateContext(&atlas), &ImGui::DestroyContext);
-        ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
-
-        ImFontConfig config;
-        config.FontDataOwnedByAtlas = false;
-        config.FontNo = face;
-        ImFont* font = atlas.AddFontFromMemoryTTF(copy.data(), static_cast<int>(copy.size()), 24.0F, &config);
-        for (const float size : {13.0F, 40.0F}) {
-            ImFontBaked* baked = font->GetFontBaked(size);
-            for (const char32_t character : kCharacters) {
-                (void)baked->FindGlyph(static_cast<ImWchar>(character));
-            }
+        for (const char32_t character : kCharacters) {
+            (void)file->findGlyph(character);
         }
     }
 };

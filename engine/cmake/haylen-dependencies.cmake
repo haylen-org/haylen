@@ -261,19 +261,6 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
-# Dear ImGui repeats a held key itself, at most once a frame, so a patch lets the backend report each repeat that the system makes and lets a text field apply every press of the frame.
-set(imgui_patches "${CMAKE_CURRENT_LIST_DIR}/patches/imgui-key-repeats.patch")
-set(imgui_hash f7bf6bc76e5d79d40d751096663e6c5d18daf08129dd52e7f7b09e4251c8eeee)
-haylen_patched_package_key(imgui_cache_key ${imgui_hash} ${imgui_patches})
-CPMAddPackage(
-  NAME imgui
-  URL "https://github.com/ocornut/imgui/archive/refs/tags/v1.93.0.tar.gz"
-  URL_HASH SHA256=${imgui_hash}
-  PATCHES ${imgui_patches}
-  CUSTOM_CACHE_KEY ${imgui_cache_key}
-  DOWNLOAD_ONLY YES
-)
-
 CPMAddPackage(
   NAME miniaudio
   URL "https://github.com/mackron/miniaudio/archive/refs/tags/0.11.26.tar.gz"
@@ -551,7 +538,7 @@ target_include_directories(haylen-nanosvg SYSTEM PUBLIC "${nanosvg_SOURCE_DIR}/s
 add_library(haylen-fast-float INTERFACE)
 target_include_directories(haylen-fast-float SYSTEM INTERFACE "${fast_float_SOURCE_DIR}/include")
 
-# The amalgamated source of HarfBuzz builds its OpenType shaper alone, without the shapers of legacy and AAT fonts. It reads every font file of the engine, and its rasterizers draw the glyphs of Dear ImGui and paint the color glyphs of COLR fonts. The readers of bitmap and SVG glyphs stay out, since the engine draws neither.
+# The amalgamated source of HarfBuzz builds its OpenType shaper alone, without the shapers of legacy and AAT fonts. It reads every font file of the engine, and its rasterizer paints the color glyphs of COLR fonts. The readers of bitmap and SVG glyphs stay out, since the engine draws neither.
 add_library(haylen-harfbuzz STATIC "${harfbuzz_SOURCE_DIR}/src/harfbuzz.cc" "${harfbuzz_SOURCE_DIR}/src/hb-raster-draw.cc" "${harfbuzz_SOURCE_DIR}/src/hb-raster-image.cc" "${harfbuzz_SOURCE_DIR}/src/hb-raster-paint.cc")
 target_include_directories(haylen-harfbuzz SYSTEM PUBLIC "${harfbuzz_SOURCE_DIR}/src")
 target_compile_definitions(haylen-harfbuzz PRIVATE HB_MINI HB_NO_BITMAP HB_NO_SVG)
@@ -567,20 +554,6 @@ target_include_directories(haylen-unibreak SYSTEM PUBLIC "${unibreak_dir}")
 # The optional file of Monocypher holds Ed25519 with SHA-512, the signature scheme of manifests.
 add_library(haylen-monocypher STATIC "${monocypher_SOURCE_DIR}/src/monocypher.c" "${monocypher_SOURCE_DIR}/src/optional/monocypher-ed25519.c")
 target_include_directories(haylen-monocypher SYSTEM PUBLIC "${monocypher_SOURCE_DIR}/src" "${monocypher_SOURCE_DIR}/src/optional")
-
-add_library(haylen-imgui STATIC
-  "${imgui_SOURCE_DIR}/imgui.cpp"
-  "${imgui_SOURCE_DIR}/imgui_demo.cpp"
-  "${imgui_SOURCE_DIR}/imgui_draw.cpp"
-  "${imgui_SOURCE_DIR}/imgui_tables.cpp"
-  "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
-  "${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/../src/ui/ImGuiAssert.cpp"
-)
-target_include_directories(haylen-imgui SYSTEM PUBLIC "${imgui_SOURCE_DIR}" "${imgui_SOURCE_DIR}/misc/cpp")
-# Dear ImGui includes its configuration of the engine by the path inside the public include folder, which the SDK installs at the same path, so no compile definition carries a folder of the tree.
-target_include_directories(haylen-imgui PUBLIC "${CMAKE_CURRENT_LIST_DIR}/../include")
-target_compile_definitions(haylen-imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_DEFINE_MATH_OPERATORS IMGUI_USE_WCHAR32 "IMGUI_USER_CONFIG=\"haylen/ui/ImGuiConfig.hpp\"")
 
 add_library(haylen-miniaudio STATIC "${CMAKE_CURRENT_LIST_DIR}/../src/audio/MiniaudioImpl.c")
 target_include_directories(haylen-miniaudio SYSTEM PUBLIC "${miniaudio_SOURCE_DIR}")

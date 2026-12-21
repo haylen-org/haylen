@@ -6,8 +6,6 @@
 #include <string>
 #include <string_view>
 
-#include <imgui.h>
-
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -107,7 +105,7 @@ void RadioGroup::paintHighlight(PaintContext& paintContext, Painter& painter) {
     paintOptions(paintContext, painter, true);
 }
 
-// The options lie where `render` placed them, and an option that cannot be picked fades by the alpha that ImGui gives disabled items.
+// The options lie where `render` placed them, and an option that cannot be picked fades by the disabled opacity of the theme.
 void RadioGroup::paintOptions(PaintContext& paintContext, Painter& painter, bool marks) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();

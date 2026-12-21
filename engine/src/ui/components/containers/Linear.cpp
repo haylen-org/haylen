@@ -5,8 +5,6 @@
 #include <optional>
 #include <utility>
 
-#include <imgui.h>
-
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"

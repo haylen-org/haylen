@@ -57,14 +57,14 @@ Surfaces::Frame Surfaces::rasterSlice(Context& context, const Theme::Image& imag
 }
 
 // The border runs inside the edge of the surface, so it never reaches past its bounds and follows its corners exactly.
-void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect2D& bounds, math::Color fill, std::optional<math::Color> border, float radius, ImDrawFlags corners) {
+void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect2D& bounds, math::Color fill, std::optional<math::Color> border, float radius) {
     if (const Theme::Image* image = context.getSurface(role)) {
         drawNineSlice(painter, context, *image, bounds, fill);
         return;
     }
 
     const float rounding = std::min(radius < 0.0F ? context.getMetric(Theme::Metric::ControlRadius) : radius, std::min(bounds.width, bounds.height) * 0.5F);
-    draw(painter, context, role, bounds, fill, border, getRadii(rounding, corners));
+    draw(painter, context, role, bounds, fill, border, getRadii(rounding));
 }
 
 void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect2D& bounds, math::Color fill, std::optional<math::Color> border, const std::array<float, 4>& radii) {
@@ -142,15 +142,19 @@ std::array<float, 4> Surfaces::getShapeRadii(const math::Rect2D& bounds, const s
 }
 
 // A shape rounds each corner by at most half its shorter side, so the radius needs no limit here.
-void Surfaces::fill(Painter& painter, const math::Rect2D& bounds, math::Color color, float radius, ImDrawFlags corners) {
+void Surfaces::fill(Painter& painter, const math::Rect2D& bounds, math::Color color, float radius) {
+    fill(painter, bounds, color, getRadii(radius));
+}
+
+void Surfaces::fill(Painter& painter, const math::Rect2D& bounds, math::Color color, const std::array<float, 4>& radii) {
     if (color.a > 0.0F) {
-        painter.drawShape({.bounds = bounds, .radii = getRadii(radius, corners), .color = color});
+        painter.drawShape({.bounds = bounds, .radii = radii, .color = color});
     }
 }
 
 void Surfaces::outline(Painter& painter, const math::Rect2D& bounds, math::Color color, float radius, float width) {
     if (color.a > 0.0F && width > 0.0F) {
-        painter.drawShape({.bounds = bounds, .radii = getRadii(radius, ImDrawFlags_RoundAll), .color = math::Color::transparent(), .borderWidth = width, .borderColor = color});
+        painter.drawShape({.bounds = bounds, .radii = getRadii(radius), .color = math::Color::transparent(), .borderWidth = width, .borderColor = color});
     }
 }
 
@@ -178,9 +182,8 @@ void Surfaces::drawGlass(Painter& painter, Context& context, const math::Rect2D&
     painter.drawGlass(shape, glass);
 }
 
-std::array<float, 4> Surfaces::getRadii(float radius, ImDrawFlags corners) noexcept {
-    const auto rounded = [radius, corners](ImDrawFlags corner) { return (corners & corner) != 0 ? radius : 0.0F; };
-    return {rounded(ImDrawFlags_RoundTopLeft), rounded(ImDrawFlags_RoundTopRight), rounded(ImDrawFlags_RoundBottomRight), rounded(ImDrawFlags_RoundBottomLeft)};
+std::array<float, 4> Surfaces::getRadii(float radius) noexcept {
+    return {radius, radius, radius, radius};
 }
 
 float Surfaces::getInnerRadius(float radius, float inset) noexcept {

@@ -5,10 +5,8 @@
 #include <optional>
 #include <utility>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ItemStack.hpp"
@@ -264,12 +262,9 @@ void GridCollection::drawTitles(Context& context, const math::Rect2D& titles) {
         }
 
         // Only a sortable title takes the focus, since a drag moves the others.
-        ImGuiButtonFlags flags = ImGuiButtonFlags_None;
-        if (!entry.sortable) {
-            flags |= ImGuiButtonFlags_NoNavFocus;
-        }
+        const bool navigable = entry.sortable;
 
-        const Widgets::Interaction state = Widgets::interact(context, area, 0.0F, "##title", flags);
+        const Widgets::Interaction state = Widgets::interact(context, area, 0.0F, "##title", navigable);
         if (accessibility.isEnabled() && entry.sortable) {
             const std::uint8_t states = sort && sort->column == column ? platform::AccessibilityElement::Selected : 0;
             accessibility.addPart(context, state.id, area, platform::AccessibilityElement::Role::Button, context.getText(entry.text), states);
@@ -297,10 +292,10 @@ void GridCollection::drawTitles(Context& context, const math::Rect2D& titles) {
         }
 
         context.pushId(entry.key);
-        const Widgets::Interaction state = Widgets::drag(context, handle, 0.0F, "##resize", ImGuiButtonFlags_NoNavFocus);
+        const Widgets::Interaction state = Widgets::drag(context, handle, 0.0F, "##resize", false);
         context.popId();
         if (state.isHovered() || state.isPressed()) {
-            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+            context.getBackend().setCursor(platform::Window::Cursor::ResizeHorizontal);
         }
 
         static_cast<void>(followTitle(context, titles, column, true, state));

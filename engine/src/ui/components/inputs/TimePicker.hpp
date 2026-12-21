@@ -5,8 +5,6 @@
 #include <string_view>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"

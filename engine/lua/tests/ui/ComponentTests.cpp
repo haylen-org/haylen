@@ -21,7 +21,6 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionSource.hpp"
 #include "haylen/ui/UiPlugin.hpp"
@@ -196,7 +195,6 @@ TEST_F(ComponentTest, SelectsInContainersAndCollections) {
     const float row = getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ListRowHeight);
 
     const haylen::math::Rect2D tabs = getBounds(*gui, "tabs");
-    getUi().getBackend().makeCurrent();
     const float tab = haylen::ui::Typography::measure(getUi().getContext(), haylen::ui::Theme::Font::Button, "Same").x + getUi().getTheme().getMetric(haylen::ui::Theme::Metric::TabPaddingX) * 2.0F;
     click({tabs.x + tab * 1.5F, tabs.y + 10.0F});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"item", "two"}}));
@@ -316,7 +314,7 @@ TEST_F(ComponentTest, ScrollsTheContentOfDialogsTallerThanTheScreen) {
     EXPECT_LE(getBounds(*gui, "b29").getBottom(), dialog.getBottom());
 }
 
-// ImGui gives a child window without a size the rest of its window, which an empty scroll must not take.
+// An empty scroll takes no room, so the pointer reaches what lies under it.
 TEST_F(ComponentTest, LetsThePointerThroughAnEmptyScroll) {
     auto gui = mount(R"({"kind": "stack", "children": [{"kind": "button", "id": "play", "text": "Play", "align": "stretch"}, {"kind": "scroll", "align": "start"}]})");
     click(*gui, "play");
@@ -1253,7 +1251,7 @@ TEST_F(ComponentTest, DragsASliderOverASmallRangeToEveryDigit) {
     EXPECT_GT(std::fabs(value * 1e4 - std::round(value * 1e4)), 1e-6);
 }
 
-// Left and right land on the step as well, the shown value takes the room of the wider end of the track, and the ends stay finite numbers ImGui can drag between.
+// Left and right land on the step as well, the shown value takes the room of the wider end of the track, and the ends stay finite numbers a drag moves between.
 TEST_F(ComponentTest, StepsSlidersWithTheKeyboardAndBoundsTheirEnds) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
@@ -1270,7 +1268,6 @@ TEST_F(ComponentTest, StepsSlidersWithTheKeyboardAndBoundsTheirEnds) {
     EXPECT_NEAR(value / 0.05, std::round(value / 0.05), 1e-9);
 
     events.clear();
-    getUi().getBackend().makeCurrent();
     const float label = haylen::ui::Typography::measure(getUi().getContext(), haylen::ui::Theme::Font::Body, "-1000").x + getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ItemSpacing);
     const haylen::math::Rect2D depth = getBounds(*gui, "depth");
     click({depth.getRight() - label * 0.5F, depth.getCenter().y});

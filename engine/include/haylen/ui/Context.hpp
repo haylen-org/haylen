@@ -16,8 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -76,7 +74,7 @@ class NodeTable;
 // Everything a component reads while it measures and draws, so no component reaches a global or another component.
 class Context final {
   public:
-    // How the transforms of the nodes being drawn move, scale and color a point, composed from the outermost node in, for draws that go around the ImGui vertices of a node.
+    // How the transforms of the nodes being drawn move, scale and color a point, composed from the outermost node in, for draws that go around the vertices of a node.
     struct Reshape {
         math::Vec2 scale{1.0F, 1.0F};
         math::Vec2 offset{};
@@ -259,9 +257,6 @@ class Context final {
     // Returns whether the finger that drags belongs to an area that it pressed and that can scroll along `horizontal`. The finger goes to the innermost such area once it travels past the slop along that axis more than across it, or at once to an area whose gliding content it caught, and stays with it until it lifts.
     [[nodiscard]] bool takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal);
 
-    // Keeps the finger that holds `item` when it travels or shares the screen, for a control that follows the pointer while held, such as a slider. A finger lets go of every other item then, so a swipe or a pinch never clicks it.
-    void keepDrag(ItemStack::Id item);
-
     // Returns how far an area scrolls in this frame, toward its bottom or right end when positive, while the player drags an item near one of its ends: within a quarter of its length or the theme metric `listRowHeight`, whichever is shorter, in the innermost area that can move that way, faster the closer the item gets to the edge. The `position` is how far the area shows from its top or left end, out of `maximum`.
     [[nodiscard]] float takeEdgeScroll(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum);
 
@@ -332,10 +327,6 @@ class Context final {
     [[nodiscard]] bool isFontBold(Theme::Font role) const noexcept;
     [[nodiscard]] bool isFontItalic(Theme::Font role) const noexcept;
     [[nodiscard]] bool hasLigatures(Theme::Font role) const noexcept;
-    [[nodiscard]] ImFont* getFont(Theme::Font role) const;
-
-    // The height of the face of a font role from its ascent to its descent at the size of the role, which is the size ImGui draws the role at.
-    [[nodiscard]] float getFontHeight(Theme::Font role) const;
 
     // Returns the text a value shows: its literal, or its key translated into the current language, which the context keeps until the next frame begins.
     [[nodiscard]] std::string_view getText(const TextValue& value);
@@ -366,7 +357,6 @@ class Context final {
     [[nodiscard]] const std::shared_ptr<text::RichTextRegistry>& getTextRegistry() const noexcept {
         return textRegistry;
     }
-    [[nodiscard]] ImTextureRef getTextureReference(const graphics::Texture& texture) const;
 
     [[nodiscard]] Backend& getBackend() const noexcept {
         return backend;
@@ -619,10 +609,10 @@ class Context final {
     // Returns the transforms of the nodes that began drawing in the current pane. The clip rectangles of the pane lie where they apply, since the nodes around the pane move its whole paint onto the screen once they drew it, while the vertices of the node itself move only with the node.
     [[nodiscard]] Reshape getPaneReshape() const;
 
-    // Returns the clip of the current pane in the units of the nodes being drawn, which is the part of the screen where they show, or nothing while the transforms drawn in the window scale them to nothing.
+    // Returns the clip of the current pane in the units of the nodes being drawn, which is the part of the screen where they show, or nothing while the transforms drawn in the pane scale them to nothing.
     [[nodiscard]] std::optional<math::Rect2D> getClip() const;
 
-    // Clips what the node draws next to a rectangle in its units until `popClip`, which the display list of the GUI being drawn records too, for the window it draws in.
+    // Clips what the node draws next to a rectangle in its units until `popClip`, which the display list of the GUI being drawn records too, for the pane it draws in.
     void pushClip(const math::Rect2D& bounds);
     void popClip() const;
 

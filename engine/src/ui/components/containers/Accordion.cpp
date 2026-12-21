@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <array>
 
-#include <imgui.h>
-
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -159,7 +157,7 @@ void Accordion::paint(PaintContext& paintContext, Painter& painter) {
             painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
 
-        Widgets::arrow(painter, context, context.mirror({row.x + padding, row.y, arrow, row.height}, row).getCenter(), arrow * 0.4F, Widgets::mirror(context, open ? ImGuiDir_Down : ImGuiDir_Right), context.getColor(Theme::Color::TextMuted));
+        Widgets::arrow(painter, context, context.mirror({row.x + padding, row.y, arrow, row.height}, row).getCenter(), arrow * 0.4F, Widgets::mirror(context, open ? FocusDirection::Down : FocusDirection::Right), context.getColor(Theme::Color::TextMuted));
         Typography::drawAligned(painter, context, Theme::Font::Button, context.mirror(math::Rect2D::fromMinMax({row.x + padding * 2.0F + arrow, row.y}, row.getMax()), row), context.getColor(Theme::Color::Text), context.getText(item.text), Alignment::Start);
 
         if (!item.enabled) {

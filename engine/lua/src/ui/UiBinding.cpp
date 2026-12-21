@@ -1335,7 +1335,6 @@ int UiBinding::focusOwner(lua_State* L) {
 
 int UiBinding::clearFocus(lua_State* L) {
     haylen::ui::UiPlugin& plugin = getPlugin(L);
-    plugin.getBackend().makeCurrent();
     plugin.getFocus().clear();
     return 0;
 }

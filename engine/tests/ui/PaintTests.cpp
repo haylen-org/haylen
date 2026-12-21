@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -10,8 +9,6 @@
 #include <string_view>
 #include <variant>
 #include <vector>
-
-#include <imgui_internal.h>
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Json.hpp"
@@ -116,21 +113,15 @@ TEST_F(PaintTest, KeepsThePaintListOfANodeUntilAPropertyChanges) {
     EXPECT_EQ(findPaintedText(title.getPaint()), "Lighthouse");
 }
 
-// The GUIs paint into the pane they draw in, which reaches the screen where the window of the GUIs stacks among the windows of ImGui, and the draw list of that window holds nothing of theirs.
+// The GUIs paint into the pane they draw in, which reaches the screen with what they painted.
 TEST_F(PaintTest, PaintsTheGuisIntoTheirPanes) {
     auto gui = mountControls();
     frames(2);
 
-    Backend& backend = getUi().getBackend();
+    const Backend& backend = getUi().getBackend();
     const Panes::Pane* pane = backend.findPane(GuiHost::kGuisPane);
     ASSERT_NE(pane, nullptr);
     EXPECT_FALSE(pane->commands.empty());
-    backend.makeCurrent();
-    const ImGuiWindow* window = ImGui::FindWindowByName(Backend::kGuiWindowName);
-    ASSERT_NE(window, nullptr);
-    EXPECT_TRUE(backend.getPaint(*window->DrawList).empty());
-    EXPECT_EQ(window->DrawList->VtxBuffer.Size, 0);
-    EXPECT_TRUE(std::ranges::none_of(window->DrawList->CmdBuffer, [](const ImDrawCmd& command) { return command.UserCallback != nullptr; }));
     EXPECT_EQ(findDrawnText(getUi(), "Harbor").content, "Harbor");
 }
 

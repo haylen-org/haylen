@@ -8,8 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -184,6 +182,7 @@ class EditableText final {
     static constexpr double kBlinkCycle = 1.2;
     static constexpr double kBlinkShown = 0.8;
     static constexpr double kBlinkPause = 0.3;
+    static constexpr float kMouseDragDistance = 6.0F;
 
     [[nodiscard]] static Geometry place(Context& context, const math::Rect2D& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown);
     [[nodiscard]] static text::Style getTextStyle(Context& context, const Geometry& geometry, bool multiline);
@@ -211,7 +210,7 @@ class EditableText final {
 
     // Starts the editing of the field and gives it the focus, as a press of the pointer does when `pressed` and as the navigation or the app does otherwise.
     void begin(Context& context, ItemStack::Id id, const math::Rect2D& bounds, std::string_view value, bool pressed);
-    void end();
+    void end(Context& context);
 
     // Applies the presses of the pointer, the handles of touch editing and the menu of a right click to the field being edited.
     void press(Context& context, const math::Rect2D& bounds, const std::optional<EditingPress>& pressed, std::optional<math::Vec2> menuPoint, bool menuStarts);

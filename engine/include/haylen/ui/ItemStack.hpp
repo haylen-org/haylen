@@ -10,7 +10,7 @@
 
 namespace haylen::ui {
 
-// The scopes of the items that the GUIs draw in a frame: the ids that every node, row and part pushes, so an item keeps its id from frame to frame while its place among its scopes stays, and the scopes whose items are disabled. It also keeps the values that items carry from frame to frame, such as where the knob of a toggle slides. Its storage is reused by the next frames, so a frame that draws what the frame before drew allocates nothing.
+// The scopes of the items that the GUIs draw in a frame: the ids that every node, row and part pushes, so an item keeps its id from frame to frame while its place among its scopes stays, and the scopes whose items are disabled. It also keeps the values that items carry from frame to frame, such as where the knob of a toggle slides, and the item that is active. Its storage is reused by the next frames, so a frame that draws what the frame before drew allocates nothing.
 class ItemStack final {
   public:
     using Id = std::uint32_t;
@@ -51,6 +51,14 @@ class ItemStack final {
     // The value that an item keeps from frame to frame, which starts at `initial` the first time the item asks for it. The reference stays valid until another item asks for a value it has not kept yet.
     [[nodiscard]] float& getValue(Id item, float initial);
 
+    // The item that holds the keyboard while it edits, such as a text field, or 0 without one. An item stays active while it calls `keepActive` in every frame it draws, and a frame that begins after one where it did not lets it go.
+    void setActive(Id item) noexcept;
+    void keepActive(Id item) noexcept;
+    void clearActive() noexcept;
+    [[nodiscard]] Id getActive() const noexcept {
+        return active;
+    }
+
   private:
     struct DisabledScope {
         bool disabled = false;
@@ -65,6 +73,8 @@ class ItemStack final {
     std::vector<Id> idScopes;
     std::vector<DisabledScope> disabledScopes;
     std::vector<std::pair<Id, float>> values;
+    Id active = 0;
+    bool activeKept = false;
 };
 
 } // namespace haylen::ui

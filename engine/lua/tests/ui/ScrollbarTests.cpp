@@ -11,9 +11,6 @@
 #include <string>
 #include <vector>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -71,11 +68,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
     // Design units on a desktop, twice as large, a window so small that the theme gap spans fewer than four points, a dense screen in the physical mode, the physical mode at half its size, and a design area that is not scaled on a dense screen.
     static const std::array<Display, 6> kScreens;
 
-    ScrollbarTest() : LuaUiFixture({{"content/ui/thumb.png", test::TestFiles::toText(test::TestFiles::pngImage(12, 12, 0xFFFFFFFFU))}, {"content/ui/groove.png", test::TestFiles::toText(test::TestFiles::pngImage(12, 12, 0x808080FFU))}}) {
-        // Without antialiasing every vertex of a bar lies on its outline, so the box of its vertices is the bar.
-        getUi().getBackend().makeCurrent();
-        ImGui::GetStyle().AntiAliasedFill = false;
-    }
+    ScrollbarTest() : LuaUiFixture({{"content/ui/thumb.png", test::TestFiles::toText(test::TestFiles::pngImage(12, 12, 0xFFFFFFFFU))}, {"content/ui/groove.png", test::TestFiles::toText(test::TestFiles::pngImage(12, 12, 0x808080FFU))}}) {}
 
     [[nodiscard]] static std::string marked(const std::string& node) {
         return R"({"kind": "column", )" + std::string(kMarks) + R"(, "children": [)" + node + "]}";

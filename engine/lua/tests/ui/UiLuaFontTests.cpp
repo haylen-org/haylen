@@ -4,11 +4,7 @@
 #include <filesystem>
 #include <string>
 
-#include <imgui.h>
-
 #include "haylen/core/Engine.hpp"
-#include "haylen/ui/Backend.hpp"
-#include "haylen/ui/UiPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -57,15 +53,14 @@ TEST_F(UiLuaFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
     EXPECT_NE(fixture.lua("return screen:bounds('heading').width"), bold);
     EXPECT_NE(fixture.lua("ui.addTheme({name = 'odd', fonts = {body = {bold = 'yes'}}})").find("The theme font \"body\" must set \"bold\" to \"true\" or \"false\"."), std::string::npos);
 
-    // ImGui draws with the TrueType faces of the family that answers a name, the family that covers it while its owner lives and the one before it once that owner ends.
-    const haylen::ui::Backend& backend = fixture.engine().getService<haylen::ui::UiPlugin>().getBackend();
-    const int story = backend.getFont("story")->Sources[0]->FontDataSize;
+    // The text of the UI draws with the family that answers a name, the family that covers it while its owner lives and the one before it once that owner ends.
+    const std::string story = fixture.lua("return screen:bounds('heading').width");
     fixture.runLua("cover = {} graphics.addFontFamily('story', assets.font('fonts/bold.ttf'), {owner = cover})");
     fixture.frames(2);
-    EXPECT_NE(backend.getFont("story")->Sources[0]->FontDataSize, story);
+    EXPECT_NE(fixture.lua("return screen:bounds('heading').width"), story);
     fixture.runLua("cover = nil collectgarbage() collectgarbage()");
     fixture.frames(2);
-    EXPECT_EQ(backend.getFont("story")->Sources[0]->FontDataSize, story);
+    EXPECT_EQ(fixture.lua("return screen:bounds('heading').width"), story);
 }
 
 // Labels, fields and rich text take color emoji from the fallback of their family, which draw as rasters that frames reuse, so a GUI with emoji allocates nothing more once it has drawn.
@@ -139,11 +134,6 @@ TEST_F(UiLuaFontTest, SizesFontRolesByTheirEmSquare) {
     EXPECT_NEAR(std::stof(fixture.lua("return screen:bounds('sans').height")), 24.0F * 2400.0F / 2048.0F, 1.0F);
     EXPECT_NEAR(std::stof(fixture.lua("return screen:bounds('serif').height")), 24.0F * 1331.0F / 1024.0F, 1.0F);
     EXPECT_EQ(fixture.lua("return ui.themeFont('caption').size"), "24.0");
-
-    // The windows of ImGui draw the body at its size too, which ImGui measures from ascent to descent.
-    haylen::ui::Backend& backend = fixture.engine().getService<haylen::ui::UiPlugin>().getBackend();
-    backend.makeCurrent();
-    EXPECT_NEAR(ImGui::GetStyle().FontSizeBase, 24.0F * 2400.0F / 2048.0F, 0.01F);
 }
 
 } // namespace haylen::lua::ui

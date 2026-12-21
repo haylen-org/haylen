@@ -57,7 +57,6 @@ namespace haylen::ui {
 class DebugLayer;
 class GuiHost;
 class GuiLayer;
-class ImGuiLayer;
 class ImageLibrary;
 class MessageView;
 class PresentationView;
@@ -65,7 +64,7 @@ class SoundLibrary;
 class TextEditMenuView;
 class TextHandlesView;
 
-// Runs the app UI: the layer stack with the GUIs the app mounts, which Dear ImGui still draws in the ImGui layer, the layers of plugins and the debug tools on top, the input router that hands them the input of the player, the themes and the component kinds.
+// Runs the app UI: the layer stack with the GUIs the app mounts in the layer of the GUIs, the layers of plugins and the debug tools on top, the input router that hands them the input of the player, the themes and the component kinds.
 class UiPlugin final : public core::Plugin {
   public:
     // A GUI that mounted or unmounted, which the plugin registers when it starts.
@@ -264,7 +263,7 @@ class UiPlugin final : public core::Plugin {
     // Whether the UI takes the next press of the back button, while a popup is open or the navigation can go back.
     [[nodiscard]] bool isTakingBack() const;
 
-    // Whether the UI still moves or waits for time to pass, as `ui::Context::requestFrame` asks, a transition or a presentation of the navigation moves, ImGui settles, or events of the GUIs and requests of the person wait for the next update.
+    // Whether the UI still moves or waits for time to pass, as `ui::Context::requestFrame` asks, a transition or a presentation of the navigation moves, the backend settles, or events of the GUIs and requests of the person wait for the next update.
     [[nodiscard]] bool isMoving() const;
 
     friend class ui::Navigation;
@@ -322,17 +321,8 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] bool answers(ui::NavigationInput::Action action) const;
     static void addCapture(input::ActionMap::Capture& capture, const std::vector<input::ActionMap::Binding>& bindings);
 
-    // Returns the file of a TrueType face, or nothing for a bitmap face or a style the family has no face for.
-    [[nodiscard]] static std::vector<std::uint8_t> getTrueTypeData(const std::shared_ptr<text::Font>& face);
-
-    // The TrueType files of the faces and fallbacks of a family that ImGui draws, without fallbacks for a family whose regular face is no TrueType font.
-    [[nodiscard]] static ui::Backend::FontFiles readFamilyFiles(const text::FontFamily& family);
-
-    // Follows the families of the font library: ImGui takes the TrueType faces of a name that starts answering at once, and of a name whose family or fonts changed between its frames. A name that stops answering keeps its faces in ImGui, while the text of the UI no longer finds it.
+    // Follows the families of the font library: the name that starts answering and the revision of the fonts of each family it shows, which reach the sources of the layout of the GUIs.
     void syncFonts(core::Engine& engine);
-
-    // Hands ImGui the fonts that changed, between its frames, and applies the theme again for the faces that took their place.
-    void replaceChangedFonts();
 
     // Tells the GUIs to measure again when what their nodes show changed size: a picture that arrived, a named image that changed or a font family that found a face.
     void noticeLayoutSources();
@@ -353,12 +343,11 @@ class UiPlugin final : public core::Plugin {
     std::unique_ptr<ui::MessageView> messageView;
     ui::LayerStack layers;
     ui::InputRouter router{layers};
-    std::shared_ptr<ui::ImGuiLayer> imguiLayer;
     std::shared_ptr<ui::GuiLayer> guiLayer;
     std::shared_ptr<ui::DebugLayer> debugLayer;
 
-    // The backend of the ImGui layer, while the plugin runs.
-    ui::Backend* backend = nullptr;
+    // The backend of the layer of the GUIs, while the plugin runs.
+    std::unique_ptr<ui::Backend> backend;
     std::unique_ptr<ui::Context> context;
     std::map<std::string, ui::Theme, std::less<>> themes;
     std::string themeName = "dark";
@@ -382,18 +371,14 @@ class UiPlugin final : public core::Plugin {
     // The base of every theme file that `loadTheme` read, by its asset path.
     std::map<std::string, std::string, std::less<>> themeFiles;
 
-    // The family of each name of the font library as the UI last saw it with the revision of its fonts, the revision of the library then, and the fonts that changed since the last frame of ImGui.
+    // The family of each name of the font library as the UI last saw it with the revision of its fonts, and the revision of the library then.
     std::map<std::string, ShownFamily, std::less<>> shownFamilies;
     std::optional<std::uint64_t> libraryRevision;
-    std::vector<std::pair<std::string, ui::Backend::FontFiles>> changedFonts;
     std::uint64_t layoutSources = 0;
     double elapsed = 0.0;
     text::Direction direction = text::Direction::LeftToRight;
     bool safeAreaVisible = false;
     ui::Scaling scaling;
-
-    // The points per UI unit the ImGui style took its scroll bar gap at, so a change of scale styles it again.
-    float styledPoints = 0.0F;
     bool drawBegun = false;
     bool currentDrawn = false;
     core::Engine* owner = nullptr;

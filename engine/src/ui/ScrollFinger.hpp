@@ -1,7 +1,5 @@
 #pragma once
 
-#include <imgui.h>
-
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/ItemStack.hpp"
 

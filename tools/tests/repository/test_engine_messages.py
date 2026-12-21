@@ -10,7 +10,7 @@ class EngineMessagesTest:
     # The calls whose texts reach a person: a thrown exception, a Lua error and a line of the log.
     CALL = re.compile(r"\bthrow\s+[\w:]+\s*[({]|\bluaL_error\s*\(|\bLog::(?:error|warning|info|debug)\s*\(")
     # An index of a list after a name, with a number or a value that the message fills in, the root of a JSON path, a constant of the code, a code of an enum, a name of the standard library, a method of the Java code of the engine and a library that the engine uses.
-    INTERNAL = re.compile(r"\w\[(?:\d+|\{\})\]|\$\.|\bk[A-Z][A-Za-z0-9]+\b|\bCode::|\bstd::|\bdev\.haylen\.\w+\.\w+|\b(?:SDL|Dear ImGui|Varn|nlohmann)\b")
+    INTERNAL = re.compile(r"\w\[(?:\d+|\{\})\]|\$\.|\bk[A-Z][A-Za-z0-9]+\b|\bCode::|\bstd::|\bdev\.haylen\.\w+\.\w+|\b(?:SDL|Varn|nlohmann)\b")
     # The texts that the audio library and the window system write for their failures, which no message of the engine repeats.
     LIBRARY_TEXT = re.compile(r"\b(?:ma_result_description|SDL_GetError)\s*\(")
     # A failure of a GPU device that describes a broken contract in words instead of throwing the rule that the call breaks.

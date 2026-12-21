@@ -8,8 +8,6 @@
 #include <format>
 #include <utility>
 
-#include <imgui.h>
-
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/localization/Calendar.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -321,7 +319,7 @@ void DatePicker::paintCalendar(Painter& painter, Context& context, const Places&
     for (std::size_t index = 0; index < buttons.size(); ++index) {
         const auto& [area, item] = buttons[index];
         const bool backward = index == 0;
-        const ImGuiDir direction = backward != mirrored ? ImGuiDir_Left : ImGuiDir_Right;
+        const FocusDirection direction = backward != mirrored ? FocusDirection::Left : FocusDirection::Right;
         const bool enabled = isMonthShown(getMonth(backward ? -1 : 1));
         const math::Color color = context.getColor(enabled ? Theme::Color::Text : Theme::Color::TextDisabled);
         Widgets::arrow(painter, context, area->getCenter(), area->height * 0.2F, direction, color);

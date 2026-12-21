@@ -5,9 +5,7 @@
 #include <numeric>
 #include <optional>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -325,13 +323,10 @@ void Splitter::followHandles(Context& context, const math::Rect2D& bounds) {
     std::optional<std::size_t> pressed;
     bool hovered = false;
     for (std::size_t index = 0; index < handleCount; ++index) {
-        ImGuiButtonFlags flags = ImGuiButtonFlags_None;
-        if (index != focusedHandle) {
-            flags |= ImGuiButtonFlags_NoNavFocus;
-        }
+        const bool navigable = index == focusedHandle;
 
         context.pushId(static_cast<int>(index));
-        const Widgets::Interaction state = Widgets::drag(context, getHandleRect(context, bounds, index, reach), 0.0F, "##handle", flags);
+        const Widgets::Interaction state = Widgets::drag(context, getHandleRect(context, bounds, index, reach), 0.0F, "##handle", navigable);
         context.popId();
 
         if (index == focusedHandle && focusMoved) {
@@ -346,7 +341,7 @@ void Splitter::followHandles(Context& context, const math::Rect2D& bounds) {
 
     focusMoved = false;
     if (hovered || pressed) {
-        ImGui::SetMouseCursor(isVertical() ? ImGuiMouseCursor_ResizeNS : ImGuiMouseCursor_ResizeEW);
+        context.getBackend().setCursor(isVertical() ? platform::Window::Cursor::ResizeVertical : platform::Window::Cursor::ResizeHorizontal);
     }
 
     const std::optional<PointerState::Press>& press = getPointerState().getPress();

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 
@@ -120,10 +121,6 @@ void TrueTypeFont::replace(std::vector<std::uint8_t> ttf) {
     changed.reset();
     texture = device.createDynamicDistanceTexture(atlasWidth, atlasHeight, atlas, {.filter = graphics::Texture::Filter::Linear});
     change(fresh);
-}
-
-std::span<const std::uint8_t> TrueTypeFont::getData() const noexcept {
-    return face->file.getBytes();
 }
 
 const graphics::Texture& TrueTypeFont::getPage(std::size_t index) const {

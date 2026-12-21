@@ -1,54 +1,38 @@
 #pragma once
 
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
-#include <string_view>
-#include <unordered_map>
 #include <vector>
 
-#include <bitset>
-
-#include <imgui.h>
-
 #include "haylen/2d/graphics/Box2D.hpp"
-#include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
-#include "haylen/graphics/Texture.hpp"
-#include "haylen/input/Key.hpp"
-#include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/text/Style.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/PopupPlacement.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
+#include "haylen/ui/input/KeyState.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/NodeEffect.hpp"
 #include "haylen/ui/paint/Panes.hpp"
-#include "haylen/ui/paint/WindowPaint.hpp"
-
-struct ImGuiWindow;
 
 namespace haylen::platform {
 class System;
 }
 
 namespace haylen::graphics {
-class Device;
-class Image;
 class Viewport;
-} // namespace haylen::graphics
+}
 
 namespace haylen::input {
 class Input;
@@ -60,49 +44,31 @@ class PointerQueue;
 class ScrollArbiter;
 class TextSession;
 
-// Runs one Dear ImGui context in design coordinates. It feeds input, keeps the ImGui textures on the GPU and turns the draw lists into meshes of a screen canvas drawn over the app. The ImGui layer of the UI owns it and hands it the input that the input router gives that layer, so ImGui hears input through that layer alone.
+// Runs the frame of the UI in design coordinates: it takes the pointer, the keys and the text that the GUI layer hands it, keeps the panes that the GUIs paint into with their clips, and replays the paint of the panes into a screen canvas drawn over the app.
 class Backend final {
   public:
-    // The names of the fonts the UI starts with: the default font of the engine and the monospace font that code and other text with columns draw with.
-    static constexpr std::string_view kDefaultFontName = "default";
-    static constexpr std::string_view kMonospaceFontName = "monospace";
-
-    // The TrueType or OpenType files of a UI font: its regular face, the bold, italic and bold italic faces it may add, left empty when it has none, and the fallback fonts that draw the characters its faces lack, in order.
-    struct FontFiles {
-        std::vector<std::uint8_t> regular;
-        std::vector<std::uint8_t> bold{};
-        std::vector<std::uint8_t> italic{};
-        std::vector<std::uint8_t> boldItalic{};
-        std::vector<std::vector<std::uint8_t>> fallbacks{};
-    };
-
-    // The window of ImGui that holds the ids of every GUI, whose paint the panes draw.
-    static constexpr const char* kGuiWindowName = "##haylen-guis";
-
-    Backend(Panes& framePanes, graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData);
+    Backend(Panes& framePanes, platform::Window& hostWindow, platform::System& hostSystem);
     ~Backend();
 
     Backend(const Backend&) = delete;
     Backend& operator=(const Backend&) = delete;
 
-    // Feed ImGui a pointer, a key or text that the input router handed the ImGui layer. The mouse and a pen drive the pointer of the UI, and the first finger down drives it until it lifts. Each frame takes the pointer inputs that ImGui reads in it, which fill the pointer frame too.
+    // Hears a pointer, a key or text that reached the GUI layer. The mouse and a pen drive the pointer of the UI, and the first finger down drives it until it lifts. Each frame takes the pointer inputs that it reads, which fill the pointer frame.
     void handlePointer(const PointerEvent& event);
-
-    // Feeds the pointer frame alone with a pointer that a GUI took, while ImGui sees the pointer away, so only the nodes of the GUIs hear its press, its drag and its release.
-    void recordPointer(const PointerEvent& event);
     void handleKey(const KeyEvent& event);
     void handleText(const TextEvent& event);
 
-    // Whether a window of ImGui takes the pointer at a point in UI units, such as a window of `haylen.imgui`, or whether an open popup of ImGui keeps the pointer from what lies there, which ImGui then hears so it closes the popup. The GUIs answer for the panes they drew in.
-    [[nodiscard]] bool coversPoint(math::Vec2 point) const;
+    // Returns the pane that takes the pointer at a point in UI units, the topmost pane with input that drew there in the last frame.
+    [[nodiscard]] std::optional<Panes::Id> findPointerPane(math::Vec2 point) const {
+        return panes.findAt(point, frameActive);
+    }
 
-    // Returns the pane that takes the pointer at a point in UI units, the topmost pane with input that drew there in the last frame, or nothing where a window of ImGui or an open popup of ImGui keeps the pointer.
-    [[nodiscard]] std::optional<Panes::Id> findPointerPane(math::Vec2 point) const;
-
-    // Begins a pane that the GUIs paint into until `endPane`, over the window of ImGui that holds the ids of every GUI, and the pane that the GUIs paint into, which is nothing outside every pane.
+    // Begins a pane that the GUIs paint into until `endPane`, and the pane that the GUIs paint into, which is nothing outside every pane.
     void beginPane(const Panes::Options& options);
     void endPane();
-    [[nodiscard]] std::optional<Panes::Id> getPane() const noexcept;
+    [[nodiscard]] std::optional<Panes::Id> getPane() const noexcept {
+        return panes.getCurrent();
+    }
 
     // Takes the next rank of a floating pane, such as a window that comes to the front.
     [[nodiscard]] std::uint64_t takePaneRank() noexcept {
@@ -118,19 +84,30 @@ class Backend final {
         return panes.find(id);
     }
 
+    // Clips what the GUIs paint from here until `popClip` to an area in UI coordinates within the clip around it, and the clip at this point.
+    void pushClip(const math::Rect2D& area) {
+        panes.pushClip(area);
+    }
+    void popClip() {
+        panes.popClip();
+    }
+    [[nodiscard]] math::Rect2D getClip() const noexcept {
+        return panes.getClip();
+    }
+
     // Follows the focus of the window, which the engine publishes as `windowFocusGained` and `windowFocusLost`.
     void setFocused(bool value);
 
     // Follows the area of the on-screen keyboard in design units, empty while it is hidden, which the engine publishes as `keyboardShown` and `keyboardHidden`.
     void setKeyboardArea(const math::Rect2D& designArea);
 
-    // Starts a frame over the visible area of the viewport. A frame the app left open, which happens when a script fails halfway, is closed first. The navigation actions that another layer of the UI holds stay up for ImGui.
+    // Starts a frame over the visible area of the viewport. A frame the app left open, which happens when a script fails halfway, is closed first. The navigation actions that `withheld` marks, which a node or a layer above the GUIs holds, read as up in the keys of the frame.
     void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld = {});
 
     // Takes the safe area of the viewport again, which the frame may change after it began, such as a scene that simulates the safe area of a device as it starts, so the GUIs lay out in the safe area of the frame they draw in.
     void noticeSafeArea(const graphics::Viewport& viewport) noexcept;
 
-    // Ends the frame and draws it with the renderer, the panes without a group where the window of the GUIs stacks among the windows of ImGui.
+    // Ends the frame and draws the panes without a group with the renderer.
     void render(graphics2d::Renderer2D& renderer);
 
     // Draws the panes of a group that have not drawn yet in the order they stack, such as the GUIs of a scene that leaves through a transition into an image of its own, the GUIs of no scene above a transition or the GUIs of the debug tools in the debug layer.
@@ -138,6 +115,11 @@ class Backend final {
 
     [[nodiscard]] bool isFrameActive() const noexcept {
         return frameActive;
+    }
+
+    // The count of the frames that began, which tells a frame from the one before it.
+    [[nodiscard]] std::uint64_t getFrame() const noexcept {
+        return frame;
     }
 
     // The design units one UI unit spans, which the next frame takes, so the interface grows or shrinks without changing its layout in UI units.
@@ -158,7 +140,7 @@ class Backend final {
         return pointer;
     }
 
-    // Whether the pointer stands inside an area in UI units and inside the clip of the window being built, which hides what a scroll area scrolled out of sight.
+    // Whether the pointer stands inside an area in UI units and inside the clip of the paint at this point, which hides what a scroll area scrolled out of sight.
     [[nodiscard]] bool isPointerIn(const math::Rect2D& area) const;
 
     // Returns the frame of a tooltip of a size by the pointer of the UI inside the popup area: above a finger, and below and after a mouse or a pen, or on the other side where the room is short, keeping the side of the frame before. Without a pointer there is no frame.
@@ -190,22 +172,25 @@ class Backend final {
         return uiPoint * scale + origin;
     }
 
-    // The visible and safe areas in ImGui coordinates, whose origin is the top left of the visible area.
-    [[nodiscard]] math::Rect2D getDisplayRect() const noexcept;
+    // The visible and safe areas in UI coordinates, whose origin is the top left of the visible area.
+    [[nodiscard]] math::Rect2D getDisplayRect() const noexcept {
+        return {0.0F, 0.0F, displaySize.x, displaySize.y};
+    }
     [[nodiscard]] math::Rect2D getSafeRect() const noexcept {
         return safeRect;
     }
 
-    // True while the mouse is over a window of ImGui that holds no GUI or ImGui holds an item, so the app can ignore that input. It is false while a finger drives the pointer of ImGui, as the input router answers for each finger. The GUIs answer for the mouse over what they drew.
-    [[nodiscard]] bool isUsingPointer() const;
-    [[nodiscard]] bool isUsingKeyboard() const;
+    // The keys and the navigation actions of the frame.
+    [[nodiscard]] const KeyState& getKeys() const noexcept {
+        return keys;
+    }
 
     // How many presses of the mouse and of fingers the UI received, so a focus that a GUI asks for yields to a press that came after it.
     [[nodiscard]] std::uint64_t getPressCount() const noexcept {
         return pressCount;
     }
 
-    // Whether ImGui or the input of the UI has still to settle in the next frames: input that ImGui keeps in its queue for the next frame, a press of the mouse that waits for ImGui to move the pointer to it, a move of the focus whose result ImGui applies in the next frame, a text field that edits and blinks its caret, the UI that glides above the keyboard or a gesture of a wheel that waits for its pause.
+    // Whether the input of the UI has still to settle in the next frames: pointer inputs that the queue keeps for the next frame, the UI that glides above the keyboard or a gesture of a wheel that waits for its pause.
     [[nodiscard]] bool isSettling() const;
 
     // A touch control marks its area in UI coordinates every frame it draws, and the UI plugin hands the areas of the frame to the input, so a finger that lands on one belongs to the touch controls until it lifts and the app never sees it.
@@ -214,21 +199,12 @@ class Backend final {
         return touchControls;
     }
 
-    // Shows a cursor shape for this frame while the UI has the pointer, such as the cursor a node asks for, in place of the one ImGui chooses.
+    // Shows a cursor shape for this frame while the UI has the pointer, such as the cursor a node asks for, in place of the arrow.
     void setCursor(platform::Window::Cursor value) noexcept {
         requestedCursor = value;
     }
 
-    // Tells that the item that holds the pointer follows it while held, such as a slider, so a finger that travels keeps it. Every other item lets go of a finger that travels past the slop or shares the screen with another finger, so a swipe or a pinch never clicks it. The windows of `haylen.imgui` keep every finger.
-    void keepDrag(ImGuiID item) noexcept {
-        dragKeeper = item;
-    }
-    void markImmediateWindow();
-
-    // Returns an ImGui reference for an app texture, valid until the end of the frame.
-    [[nodiscard]] ImTextureRef getTextureReference(const graphics::Texture& texture);
-
-    // Replays a part of the draw list of a node at this point of the draw list of the window being built, inside the clip of the items around it, once the frame renders, in a canvas whose coordinates are UI coordinates.
+    // Replays a part of the draw list of a node at this point of the paint of the pane being built, inside the clip at this point, once the frame renders, in a canvas whose coordinates are UI coordinates.
     void addSegment(const DrawListPlayer::Segment& segment);
 
     // An area in UI coordinates whose content fades out toward its edges.
@@ -237,15 +213,15 @@ class Backend final {
         graphics2d::Renderer2D::Fade edges;
     };
 
-    // Fades the alpha of what the window being built draws from here until `popFade` out toward the edges of the area, the child windows it begins included, so whatever lies below shows through, as the renderer fades its draws.
+    // Fades the alpha of what the pane being built paints from here until `popFade` out toward the edges of the area, the panes it begins included, so whatever lies below shows through, as the renderer fades its draws.
     void pushFade(const Fade& fade);
     void popFade();
 
-    // Keeps the effects of a node for the frame and returns their place among those of the frame. Effects that group draw what the window being built draws from here until `popEffect` as one image, the child windows it begins included, within the clip of the window.
+    // Keeps the effects of a node for the frame and returns their place among those of the frame. Effects that group draw what the pane being built paints from here until `popEffect` as one image, the panes it begins included, within the clip at this point.
     std::size_t pushEffect(std::shared_ptr<const NodeEffect> effect);
     void popEffect(std::size_t index);
 
-    // Clips what the window being built draws from here until `popEffectClip` by the clip of the effects at the place `index`, the child windows it begins included.
+    // Clips what the pane being built paints from here until `popEffectClip` by the clip of the effects at the place `index`, the panes it begins included.
     void pushEffectClip(std::size_t index);
     void popEffectClip(std::size_t index);
 
@@ -259,44 +235,15 @@ class Backend final {
         return fades;
     }
 
-    // The paint that the GUIs recorded into a window in this frame, whose draw list names it, such as for checks of which windows the GUIs drew in.
-    [[nodiscard]] std::span<const WindowPaint::Command> getPaint(const ImDrawList& list) const noexcept {
-        return paint.find(&list);
-    }
-
     // What the draw lists of the frame draw, in UI coordinates, such as for checks of where a component draws.
     [[nodiscard]] DrawListPlayer::Drawn inspect() const {
         return player.inspect();
     }
 
-    // Draws what follows without input until `endInert`: its items take no pointer or keyboard, such as those of the GUIs under a presentation.
-    void beginInert();
-    void endInert();
-
-    // Adds a font under a name and returns its regular face. Fonts are sized when drawn, so one font serves every size, and a fallback draws the characters a face lacks with its em square as large as the em square of that face.
-    ImFont* addFont(const std::string& name, FontFiles files);
-
-    // Puts the files of a font that changed, such as one that hot reload saw saved, in place of the files its faces read. It runs between frames of ImGui, whose atlas a frame holds, and a broken file keeps the font as it was.
-    void replaceFont(const std::string& name, FontFiles files);
-
-    // Returns the face of a font for a style, which is the regular face for a style the font has no face for.
-    [[nodiscard]] ImFont* getFont(std::string_view name, bool bold = false, bool italic = false) const;
-
-    // ImGui sizes a font by the height of a face from its ascent to its descent, so this returns that height for the face of a style at the size of its em square, which is the size ImGui draws it at.
-    [[nodiscard]] float getFontHeight(std::string_view name, float size, bool bold = false, bool italic = false) const;
-    [[nodiscard]] bool hasFont(std::string_view name) const {
-        return fonts.contains(name);
-    }
-
-    [[nodiscard]] ImGuiContext* getImGuiContext() const noexcept {
-        return imguiContext;
-    }
-    void makeCurrent() const;
-
     // The text fields of the UI edit through this session, which keeps the focused field in step with the text input of the window.
     [[nodiscard]] TextSession& getTextSession() noexcept;
 
-    // Whether a text field of the UI or an input of an ImGui window of the app takes text, so the keys that type it press nothing else.
+    // Whether a text field of the UI takes text, so the keys that type it press nothing else.
     [[nodiscard]] bool isEditingText() const noexcept;
 
     // The system the UI runs on, whose clipboard the text fields read and write and whose conventions their keys follow.
@@ -324,32 +271,8 @@ class Backend final {
     [[nodiscard]] math::Rect2D getPopupArea() const noexcept;
 
   private:
-    struct Recovery;
-
-    // A face of a UI font and its height from ascent to descent in em squares.
-    struct Face {
-        ImFont* font = nullptr;
-        float height = 1.0F;
-    };
-
-    // The faces of a UI font, without a font for a style it has no face for, and the files they and their fallbacks read.
-    struct Typeface {
-        Face regular;
-        Face bold{};
-        Face italic{};
-        Face boldItalic{};
-        std::vector<const std::uint8_t*> files{};
-    };
-
-    // App textures shown by the UI get identifiers with the top bit set, so they never collide with the atlas textures ImGui asks for.
-    static constexpr ImTextureID kAppTextureBit = ImTextureID{1} << 63U;
-    static constexpr float kBaseFontSize = 28.0F;
-
-    // ImGui windows of the app scroll by this many font sizes for each step of a wheel.
-    static constexpr float kImGuiScrollFonts = 5.0F;
-
-    // The farthest in pixels of the screen that ImGui lets the segments of a curve stray from the true curve.
-    static constexpr float kCurveTolerance = 0.2F;
+    // How far popups, menus and tooltips keep from the edges of the safe area and from the top of the on-screen keyboard, in UI units.
+    static constexpr float kPopupMargin = 3.0F;
 
     // How far a tooltip keeps after and below a mouse in points of the cursor and above a finger, and how far above the tip of a mouse it keeps clear when it lies above the mouse.
     static constexpr float kTooltipMouseGapX = 16.0F;
@@ -358,20 +281,7 @@ class Backend final {
     static constexpr float kTooltipClearBeforeY = 8.0F;
     static constexpr float kTooltipHoverShift = 1.0F;
 
-    [[nodiscard]] std::optional<ImVec2> getTooltipReference() const;
-    [[nodiscard]] static ImGuiKey toImGuiKey(input::Key key) noexcept;
-    [[nodiscard]] static platform::Window::Cursor toCursor(ImGuiMouseCursor value) noexcept;
-    [[nodiscard]] static graphics::Image toImage(ImTextureData& texture);
-    [[nodiscard]] static math::Color toColor(ImU32 value) noexcept;
-    [[nodiscard]] static float readHeight(const std::string& name, std::span<const std::uint8_t> data);
-
-    // Checks every file of a font before any reaches ImGui, so a broken one registers nothing.
-    static void checkFiles(const std::string& name, const FontFiles& files);
-    [[nodiscard]] static Backend& getOwner(ImGuiContext* context);
-    [[nodiscard]] static math::Rect2D getClip(const ImDrawCmd& command) noexcept;
-    [[nodiscard]] static const char* getClipboardText(ImGuiContext* context);
-    static void setClipboardText(ImGuiContext* context, const char* text);
-    static void resetRenderState(const ImDrawList* list, const ImDrawCmd* command);
+    [[nodiscard]] std::optional<math::Vec2> getTooltipReference() const;
 
     // Clips what follows by the clip of an effect until the pop, through the rounded clip of the renderer or a mask of its shape.
     static void pushEffectClip(graphics2d::Renderer2D& renderer, const NodeEffect& effect);
@@ -380,101 +290,55 @@ class Backend final {
     // Whether every corner of the shape of a clip rounds alike along both axes, which the rounded clip of the renderer draws.
     [[nodiscard]] static bool isRoundClip(const graphics2d::Box2D& shape) noexcept;
 
-    [[nodiscard]] Face addFace(const std::string& name, std::vector<std::uint8_t> bytes, std::span<const std::span<std::uint8_t>> fallbacks);
-    [[nodiscard]] const Face& findFace(std::string_view name, bool bold, bool italic) const;
     void handleMouse(const PointerEvent& event);
     void handleTouch(const PointerEvent& event);
-    void pushPointer(const PointerFrame::Input& input, bool tap = false);
-    void queuePointer(const PointerEvent& event, bool imgui);
+    void pushPointer(const PointerFrame::Input& input);
     void takePointerInputs(float seconds);
     void handleTextAction(const TextEvent& event);
-    void feedGamepad(const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld);
 
-    // Closes every popup that no component drew in the last frame, such as the dialog of a node that was hidden or of a GUI that was unmounted, so it never keeps the pointer and cancel from the windows under it.
-    static void closeAbandonedPopups();
+    // Marks the navigation actions that read as up in the keys of the frame: those that `withheld` marks, and while a text field takes text, those whose keys type it, so Space types a space and Enter starts a new line while gamepad buttons still accept and cancel.
+    [[nodiscard]] std::bitset<NavigationInput::kActionCount> findUpActions(const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld) const;
 
-    [[nodiscard]] bool isFollowingTouch() const;
-    void releaseTravelledTouch();
-    void releaseLiftedTouch();
-    void yieldFocusToPress();
-    void updateAtlas(ImTextureData& texture);
-    void updateTextures(ImDrawData& data);
-    static void collectLists(const ImGuiWindow& window, std::vector<const ImDrawList*>& lists);
-    void collectFrame(std::vector<const ImDrawList*>& lists) const;
-    void drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists, std::span<const Panes::Pane* const> stacked);
-    void drawList(const ImDrawList& list);
-    void drawPanes(std::span<const Panes::Pane* const> stacked);
+    // Adds a command of the paint of the GUIs to the pane that is open, with the clip at this point.
+    void record(Panes::Command::Kind kind, std::size_t index);
+    void replay(const Panes::Command& command);
+    void drawPanes(graphics2d::Renderer2D& renderer, std::span<const Panes::Pane* const> stacked);
 
-    // Adds a command of the paint of the GUIs to the window being built, with the clip it has at this point and the indices that ImGui drew into the window before it.
-    void record(WindowPaint::Kind kind, std::size_t index);
-    void replay(const WindowPaint::Command& command);
-
-    // Draws the triangles that ImGui drew into a list from the index `first` up to the index `end`, so the paint recorded between them draws in its place.
-    void drawMeshes(const ImDrawList& list, std::size_t first, std::size_t end);
-    [[nodiscard]] const graphics::Texture* findTexture(ImTextureID id) const;
-
-    graphics::Device& device;
     platform::Window& window;
     platform::System& system;
-    std::unique_ptr<Recovery> recovery;
+    KeyState keys;
     std::unique_ptr<TextSession> textSession;
     std::unique_ptr<ScrollArbiter> scrollArbiter;
     std::unique_ptr<PointerQueue> pointerQueue;
     PointerFrame pointer;
-
-    // Whether the finger that lifted in this frame taps, which a finger that travelled past the slop or shared the screen never does.
-    std::optional<bool> liftedTap;
-    ImGuiContext* imguiContext = nullptr;
-    std::vector<std::vector<std::uint8_t>> fontData;
-    std::map<std::string, Typeface, std::less<>> fonts;
-    std::unordered_map<ImTextureID, graphics::Texture> atlasTextures;
-
-    // The app textures the frame shows, few enough to find by a walk, in storage that frames reuse.
-    std::vector<graphics::Texture> frameTextures;
     DrawListPlayer player;
-    WindowPaint paint;
     Panes& panes;
     std::vector<const Panes::Pane*> stackedPanes;
     std::vector<Fade> fades;
     std::vector<std::shared_ptr<const NodeEffect>> effects;
-    std::vector<const ImDrawList*> frameLists;
-    std::vector<graphics2d::MeshVertex> meshVertices;
-    std::vector<std::uint32_t> meshIndices;
     graphics2d::Renderer2D* rendering = nullptr;
-    ImTextureID nextAtlasTexture = 1;
     math::Vec2 origin;
+    math::Vec2 displaySize;
     float scale = 1.0F;
     float pointsPerUnit = 1.0F;
     math::Vec2 density{1.0F, 1.0F};
     math::Rect2D safeRect;
     std::vector<math::Rect2D> touchControls;
-    [[nodiscard]] const ImGuiWindow* findWindowAt(math::Vec2 point) const;
-
-    // Whether a window is one of Dear ImGui alone, such as one of `haylen.imgui`, which is not the window that holds the ids of the GUIs.
-    [[nodiscard]] bool isImGuiWindow(const ImGuiWindow* candidate) const;
-
-    // Whether an open popup of ImGui keeps the pointer from a window that it is not.
-    [[nodiscard]] bool isHeldByPopup(const ImGuiWindow& hovered) const;
-
-    // The window of ImGui that holds the ids of every GUI, while the panes draw its paint.
-    ImGuiID guiWindow = 0;
-
-    // Whether the inputs that the queue takes next reach ImGui, which a pointer that a GUI took never does.
-    bool queueingForImGui = true;
-    ImGuiID dragKeeper = 0;
-    std::vector<ImGuiID> immediateWindows;
     std::optional<std::uint64_t> primaryTouch;
     bool touchShared = false;
-    bool touchReachesImGui = false;
     bool fingerOnEditingControl = false;
+    bool focusLost = false;
+
+    // A left press with the Control key held on a Mac reads as a right press, and so does its release.
+    bool controlClick = false;
     std::uint64_t pressCount = 0;
     std::optional<math::Vec2> pointerPosition;
-    std::string clipboard;
     platform::Window::Cursor cursor = platform::Window::Cursor::Default;
     std::optional<platform::Window::Cursor> requestedCursor;
     bool frameActive = false;
+    std::uint64_t frame = 0;
     std::optional<PopupPlacement::Side> tooltipSide;
-    int tooltipFrame = -1;
+    std::uint64_t tooltipFrame = 0;
 
     // Ends with the backend, so a read of the clipboard that the system answers later pastes into no field of a UI that is gone.
     core::LifetimeSource lifetime;

@@ -7,7 +7,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class DependenciesTest:
-    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the convex decomposition stays in the content tool, and no sample, template or plugin of the repository brings a library, SDK or script of a third party besides the AndroidX libraries of Google, which are APIs of Android at an exact version."""
+    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the convex decomposition stays in the content tool, the user interface of the engine depends on no library of immediate GUIs, the public headers include no header of a third party beyond the ones that the API of the engine is made of, and no sample, template or plugin of the repository brings a library, SDK or script of a third party besides the AndroidX libraries of Google, which are APIs of Android at an exact version."""
 
     DEPENDENCIES = Repository.ENGINE / "cmake" / "haylen-dependencies.cmake"
     PATCHES = Repository.ENGINE / "cmake" / "patches"
@@ -21,6 +21,14 @@ class DependenciesTest:
     # An AndroidX library of Google, which the Android module of a local plugin of a sample takes at an exact version, as every dependency is pinned.
     ANDROIDX = re.compile(r"androidx\.[a-z0-9.]+:[a-z0-9-]+:[0-9]+(?:\.[0-9]+)*(?:-[a-z]+[0-9]+)?")
     GRADLE_DEPENDENCY = re.compile(r"""\b(?:implementation|api|compileOnly|runtimeOnly|testImplementation|androidTestImplementation|ksp|kapt|classpath)\s*\(\s*["']([^"']+)["']""")
+    # The user interface of the engine draws through a backend of its own, and an immediate GUI reaches an app only through a plugin.
+    IMMEDIATE_GUI = re.compile(rb"imgui", re.IGNORECASE)
+    PUBLIC_INCLUDE = re.compile(r'^\s*#\s*(?:include|import)\s*[<"]([^>"]+)[>"]', re.MULTILINE)
+    # The headers of third parties that the public headers include: the C headers of fixed-width types, nlohmann/json and the data view of Varn, which are part of the API of the engine.
+    PUBLIC_THIRD_PARTY = frozenset({"stdbool.h", "stddef.h", "stdint.h", "nlohmann/json.hpp", "varn/dataview/DataView.h"})
+    # The headers of the native parts of plugins on Apple platforms also include the frameworks of Apple and the data view of Varn for Objective-C.
+    APPLE_HEADERS = "engine/include/haylen/platform/apple/"
+    APPLE_THIRD_PARTY = frozenset({"AppKit/AppKit.h", "CoreVideo/CoreVideo.h", "Foundation/Foundation.h", "TargetConditionals.h", "UIKit/UIKit.h", "VarnDataView.h"})
     DOWNLOADS = re.compile(
         r"\b(?:CPMAddPackage|FetchContent_Declare|ExternalProject_Add|file\s*\(\s*DOWNLOAD)\b|\bimport\b[^;\n]*['\"]https?://|<script[^>]+src=['\"]https?://|\bimportScripts\s*\(\s*['\"]https?://"
     )
@@ -95,6 +103,29 @@ class DependenciesTest:
         assert [name for name in including if not name.startswith("engine/tools/content/")] == []
         linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if "haylen-vhacd" in (Repository.ROOT / name).read_text(encoding="utf-8")]
         assert linking == ["engine/tools/content/CMakeLists.txt"]
+
+    def test_no_file_of_the_engine_names_a_library_of_immediate_guis(self):
+        naming = [name for name in TrackedFiles.names("engine") if DependenciesTest.IMMEDIATE_GUI.search((Repository.ROOT / name).read_bytes())]
+        assert naming == []
+
+    @staticmethod
+    def foreign_includes(name: str, text: str) -> list[str]:
+        """The headers of third parties that a public header includes beyond the ones that the API of the engine is made of, where a name without a folder or an extension is a header of the C++ standard library."""
+        allowed = DependenciesTest.PUBLIC_THIRD_PARTY | (DependenciesTest.APPLE_THIRD_PARTY if name.startswith(DependenciesTest.APPLE_HEADERS) else frozenset())
+        included = DependenciesTest.PUBLIC_INCLUDE.findall(text)
+        return [header for header in included if not header.startswith("haylen/") and ("/" in header or "." in header) and header not in allowed]
+
+    def test_the_public_headers_include_only_the_third_parties_of_the_api(self):
+        including = []
+        for name in TrackedFiles.names("engine/include"):
+            if PurePosixPath(name).suffix in (".h", ".hpp"):
+                including += [f"{name}: {header}" for header in DependenciesTest.foreign_includes(name, (Repository.ROOT / name).read_text(encoding="utf-8"))]
+        assert including == []
+
+    def test_the_scan_finds_a_public_header_that_includes_a_third_party(self):
+        assert DependenciesTest.foreign_includes("engine/include/haylen/ui/Gui.hpp", "#include <SDL3/SDL.h>\n#include <vector>\n") == ["SDL3/SDL.h"]
+        assert DependenciesTest.foreign_includes("engine/include/haylen/ui/Gui.hpp", "#import <UIKit/UIKit.h>\n") == ["UIKit/UIKit.h"]
+        assert DependenciesTest.foreign_includes("engine/include/haylen/platform/apple/HaylenPlugin.h", "#import <UIKit/UIKit.h>\n") == []
 
     @staticmethod
     def is_platform(coordinates: str) -> bool:

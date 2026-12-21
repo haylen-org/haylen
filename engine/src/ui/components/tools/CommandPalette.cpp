@@ -8,9 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -391,7 +388,7 @@ void CommandPalette::drawRows(Context& context, const math::Rect2D& list) {
         const Command& command = commands[shown[place]];
         const math::Rect2D area = row.intersection(list);
         context.pushId(command.id);
-        const Widgets::Interaction state = Widgets::interact(context, area, radius, "##row", ImGuiButtonFlags_NoNavFocus);
+        const Widgets::Interaction state = Widgets::interact(context, area, radius, "##row", false);
         context.popId();
 
         if (command.enabled && !state.state.isEmpty()) {

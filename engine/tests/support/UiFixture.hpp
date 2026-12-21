@@ -20,9 +20,6 @@
 #include "support/EngineFixture.hpp"
 #include "support/RecordedEvent.hpp"
 
-struct ImDrawData;
-struct ImDrawList;
-
 namespace haylen::test {
 
 // A running engine with GUIs mounted from JSON, the input a player would give them and the events they report.
@@ -86,9 +83,6 @@ class UiFixture {
     // The component of a GUI with an id, which throws when the GUI holds none, so a test never reads a component that is missing.
     [[nodiscard]] static ui::Component& getComponent(const ui::Gui& gui, std::string_view id);
     [[nodiscard]] const math::Rect2D& getBounds(const ui::Gui& gui, std::string_view id) const;
-
-    // What the UI drew in its last frame, which throws before the UI drew, so a test never reads a frame that is missing.
-    [[nodiscard]] static const ImDrawData& getDrawData(ui::UiPlugin& ui);
     [[nodiscard]] bool isFocused(const ui::Gui& gui, std::string_view id);
 
     // The id of the collection item that holds the focus, empty outside collections.

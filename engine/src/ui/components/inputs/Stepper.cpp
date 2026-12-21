@@ -4,9 +4,6 @@
 #include <optional>
 #include <utility>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
@@ -88,7 +85,7 @@ void Stepper::render(Context& context, const math::Rect2D& bounds) {
     int stepped = 0;
     for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
         context.pushId(direction);
-        const Widgets::Interaction arrow = Widgets::interact(context, area, radius, "##arrow", ImGuiButtonFlags_NoNavFocus);
+        const Widgets::Interaction arrow = Widgets::interact(context, area, radius, "##arrow", false);
         context.popId();
 
         InteractionState& kept = direction < 0 ? previousState : nextState;
@@ -127,7 +124,7 @@ void Stepper::paint(PaintContext& paintContext, Painter& painter) {
 
     for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
         const math::Color color = context.getColor(canStep(direction) ? Theme::Color::TextMuted : Theme::Color::TextDisabled);
-        Widgets::arrow(painter, context, area.getCenter(), side * 0.28F, Widgets::mirror(context, direction < 0 ? ImGuiDir_Left : ImGuiDir_Right), color);
+        Widgets::arrow(painter, context, area.getCenter(), side * 0.28F, Widgets::mirror(context, direction < 0 ? FocusDirection::Left : FocusDirection::Right), color);
     }
 
     const math::Rect2D shownArea{content.x + side, content.y, std::max(0.0F, content.width - side * 2.0F), content.height};

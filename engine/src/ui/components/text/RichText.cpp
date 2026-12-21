@@ -5,8 +5,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/Utf8.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -15,7 +13,6 @@
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
@@ -162,13 +159,8 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
         const bool first = !reachedLinks[area.index];
         reachedLinks[area.index] = true;
 
-        ImGuiButtonFlags flags = ImGuiButtonFlags_None;
-        if (!first) {
-            flags = ImGuiButtonFlags_NoNavFocus;
-        }
-
         context.pushId(static_cast<int>(index));
-        const Widgets::Interaction state = Widgets::interact(context, area.rect.translated(origin), context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##link", flags);
+        const Widgets::Interaction state = Widgets::interact(context, area.rect.translated(origin), context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##link", first);
         context.popId();
 
         if (first) {
@@ -181,7 +173,7 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
 
         if (state.isHovered()) {
             pointed = area.index;
-            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            context.getBackend().setCursor(platform::Window::Cursor::PointingHand);
         }
 
         if (state.clicked) {

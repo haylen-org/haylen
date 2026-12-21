@@ -9,9 +9,8 @@
 #include <string>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -36,6 +35,7 @@ class GuiLayer;
 class ImageLibrary;
 class LayerStack;
 class MessageView;
+class Painter;
 class Presentation;
 class PresentationView;
 class Screen;
@@ -54,6 +54,7 @@ class GuiHost final {
     static constexpr Panes::Id kLeavingPane = Panes::makeId("leaving");
     static constexpr Panes::Id kAbovePane = Panes::makeId("above");
     static constexpr Panes::Id kDebugPane = Panes::makeId("debug");
+    static constexpr Panes::Id kSafeAreaPane = Panes::makeId("safe-area");
 
     // A mounted GUI, with the owner whose end unmounts it, the scene it belongs to, its layer and the order it mounted in.
     struct Mounted {
@@ -130,6 +131,7 @@ class GuiHost final {
   private:
     // The size of the text of the insets that the safe area overlay shows.
     static constexpr float kSafeAreaLabelSize = 24.0F;
+    static constexpr float kSafeAreaLineWidth = 3.0F;
 
     // The radius of the dot at the end of a leader of an anchored GUI, as a share of the width of its line.
     static constexpr float kLeaderDotScale = 1.75F;
@@ -149,7 +151,7 @@ class GuiHost final {
     void drawDebugWindows();
     void drawDebugGuis(const std::vector<std::shared_ptr<Gui>>& tools, const math::Rect2D& safe);
     void drawSafeArea();
-    static void drawSafeAreaLabel(ImDrawList& list, const math::Rect2D& display, const math::Rect2D& safe, ImU32 color);
+    void drawSafeAreaLabel(Painter& painter, const math::Rect2D& display, const math::Rect2D& safe, math::Color color);
     [[nodiscard]] static float getLookOpacity(const Navigation::Look& look) noexcept;
     [[nodiscard]] math::Vec2 getLookOffset(const Navigation::Look& look, const math::Rect2D& area, float riseRoom) const;
     [[nodiscard]] std::optional<math::Rect2D> findArea(const Mounted& entry) const;

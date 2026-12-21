@@ -42,7 +42,6 @@ class AppleFixture:
         "macOS": ["Cocoa.framework", "Metal.framework"],
     }
     XCODEGEN = Path("/tools/xcodegen")
-    DEFINITIONS: ClassVar[list[str]] = ["IMGUI_DEFINE_MATH_OPERATORS", 'IMGUI_USER_CONFIG="haylen/ui/ImGuiConfig.hpp"']
     COMPILE_OPTIONS: ClassVar[list[str]] = ["-ffp-contract=off"]
 
     def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch, environment: dict[str, str] | None = None) -> None:
@@ -73,7 +72,7 @@ class AppleFixture:
         engine = Repository.ENGINE / "platform" / "apple"
         shutil.copy(engine / AppleSdkFiles.PRIVACY_NAME, folder / AppleSdkFiles.PRIVACY_NAME)
         shutil.copytree(engine / AppleSdkFiles.SWIFT_HELPERS_NAME, folder / AppleSdkFiles.SWIFT_HELPERS_NAME)
-        settings = {"frameworks": AppleFixture.FRAMEWORKS, "definitions": AppleFixture.DEFINITIONS, "compileOptions": AppleFixture.COMPILE_OPTIONS}
+        settings = {"frameworks": AppleFixture.FRAMEWORKS, "compileOptions": AppleFixture.COMPILE_OPTIONS}
         (folder / AppleSdkFiles.SETTINGS_NAME).write_text(json.dumps(settings), encoding="utf-8")
         slices = []
         for target in ApplePlatform.ALL:

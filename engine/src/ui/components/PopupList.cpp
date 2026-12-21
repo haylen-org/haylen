@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <array>
 
-#include <imgui.h>
-
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -36,7 +34,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const
 
     // The rows record again every frame the menu shows, in the coordinates of the menu, and a disabled row fades as a disabled item does.
     const float rowRadius = Surfaces::getInnerRadius(context.getMetric(Theme::Metric::PanelRadius), padding);
-    const std::array<float, 4> radii = Surfaces::getRadii(rowRadius, ImDrawFlags_RoundAll);
+    const std::array<float, 4> radii = Surfaces::getRadii(rowRadius);
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
     std::optional<std::string> picked;

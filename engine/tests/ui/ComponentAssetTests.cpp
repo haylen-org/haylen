@@ -303,7 +303,7 @@ TEST_F(ComponentAssetTest, PaintsTooltipsWithTheThemeSurface) {
     auto gui = mount(R"({"kind": "stack", "children": [{"kind": "label", "id": "hint", "text": "Axe", "tooltip": "Chops trees", "align": "start"}]})");
     EXPECT_FALSE(drawFrame().contains("ui/panel.png"));
 
-    // Only the tooltip draws with the surface, so the surface shows once the tooltip opens over the label, below and after the mouse, which Dear ImGui sees away from the GUIs.
+    // Only the tooltip draws with the surface, so the surface shows once the tooltip opens over the label, below and after the mouse.
     const math::Vec2 mouse = getBounds(*gui, "hint").getCenter();
     pointer(platform::Event::Type::MouseMove, mouse);
     frames(45);
@@ -381,7 +381,7 @@ TEST_F(ComponentAssetTest, FramesTheTitlesOfWindowsAndDialogsWithTheTitleBar) {
     const float padding = getUi().getTheme().getMetric(Theme::Metric::PanelPadding);
     const float title = Typography::measureParagraph(getUi().getContext(), Theme::Font::Heading, "Quit?", dialog.width).y;
 
-    // The body of a card in the middle of the screen starts at the whole unit that ImGui places its child window at.
+    // The body of a card in the middle of the screen starts at a whole unit.
     const math::Rect2D bar = drawFrame().at("ui/bar.png");
     EXPECT_EQ(bar.x, dialog.x + padding);
     EXPECT_NEAR(bar.y, dialog.y + padding, 0.5F);

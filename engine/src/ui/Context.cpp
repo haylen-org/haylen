@@ -11,9 +11,6 @@
 #include <utility>
 #include <variant>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/core/Utf8.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/localization/Catalog.hpp"
@@ -25,7 +22,6 @@
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/DragSession.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 #include "ui/ScrollArbiter.hpp"
@@ -185,10 +181,6 @@ Context::WheelScroll Context::takeWheel(ItemStack::Id area, const math::Rect2D& 
     const float pointsPerUnit = getBackend().getPointsPerUnit();
     const float distance = wheel.lines * getMetric(Theme::Metric::ScrollLine) + wheel.points / pointsPerUnit;
     return {.distance = distance, .momentum = wheel.momentum / pointsPerUnit, .motion = motion, .touched = wheel.touched, .lifted = wheel.lifted};
-}
-
-void Context::keepDrag(ItemStack::Id item) {
-    getBackend().keepDrag(item);
 }
 
 bool Context::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal) {
@@ -351,14 +343,6 @@ bool Context::hasLigatures(Theme::Font role) const noexcept {
     return resolve<bool>([role](const Style& style) { return style.getFont(role).ligatures; }, [role](const Theme& theme) { return theme.getFont(role).ligatures; });
 }
 
-ImFont* Context::getFont(Theme::Font role) const {
-    return backend.getFont(getFontName(role), isFontBold(role), isFontItalic(role));
-}
-
-float Context::getFontHeight(Theme::Font role) const {
-    return backend.getFontHeight(getFontName(role), getFontSize(role), isFontBold(role), isFontItalic(role));
-}
-
 std::string_view Context::getText(const TextValue& value) {
     if (value.key.empty()) {
         return value.literal;
@@ -426,10 +410,6 @@ std::shared_ptr<text::FontFamily> Context::getFontFamily(std::string_view name) 
     }
 
     return family;
-}
-
-ImTextureRef Context::getTextureReference(const graphics::Texture& texture) const {
-    return backend.getTextureReference(texture);
 }
 
 math::Vec2 Context::toUi(math::Vec2 designPoint) const noexcept {
@@ -733,19 +713,19 @@ std::optional<math::Rect2D> Context::getClip() const {
     }
 
     const Reshape toNodes{.scale = math::Vec2{1.0F, 1.0F} / shape.scale, .offset = math::Vec2{} - shape.offset / shape.scale};
-    return toNodes.apply(ImGuiConverter::toRect(ImGui::GetCurrentWindow()->ClipRect));
+    return toNodes.apply(backend.getClip());
 }
 
 void Context::pushClip(const math::Rect2D& bounds) {
     const math::Rect2D clip = getPaneReshape().apply(bounds);
-    ImGui::PushClipRect(ImGuiConverter::toImVec2(clip.getMin()), ImGuiConverter::toImVec2(clip.getMax()), true);
+    backend.pushClip(clip);
     if (displayList != nullptr) {
         displayList->pushClip(bounds, getPointerPane());
     }
 }
 
 void Context::popClip() const {
-    ImGui::PopClipRect();
+    backend.popClip();
     if (displayList != nullptr) {
         displayList->popClip();
     }

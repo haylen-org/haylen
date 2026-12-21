@@ -14,12 +14,8 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
-#include "haylen/ui/Backend.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
-#include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/motion/Interpolation.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 
@@ -222,7 +218,7 @@ Theme Theme::dark() {
 
     // Code and columns of numbers keep a glyph for every letter.
     FontStyle& monospace = theme.fonts[static_cast<std::size_t>(Font::Monospace)];
-    monospace.font = Backend::kMonospaceFontName;
+    monospace.font = text::FontLibrary::kMonospaceName;
     monospace.ligatures = false;
     return theme;
 }
@@ -454,79 +450,6 @@ void Theme::setSound(Sound role, std::optional<Cue> value) {
     }
 
     sounds[static_cast<std::size_t>(role)] = std::move(value);
-}
-
-// ImGui insets the grab of a scroll bar by the same padding on every side, which it rounds down to whole units, so the padding is the gap rounded up, and a child window without padding keeps its content that far from the grab too.
-void Theme::applyTo(ImGuiStyle& style, float pointsPerUnit) const {
-    const float barSize = getMetric(Metric::ScrollbarSize);
-    const float barPadding = std::ceil(std::max(Scrollbar::getGap(getMetric(Metric::ScrollbarGap), pointsPerUnit), getMetric(Metric::ScrollbarInset)));
-    style.WindowRounding = getMetric(Metric::PanelRadius);
-    style.ChildRounding = getMetric(Metric::ControlRadius);
-    style.PopupRounding = getMetric(Metric::PanelRadius);
-    style.DisabledAlpha = getMetric(Metric::DisabledOpacity);
-    style.FrameRounding = getMetric(Metric::ControlRadius) * 0.5F;
-    style.GrabRounding = getMetric(Metric::ControlRadius) * 0.5F;
-    style.TabRounding = getMetric(Metric::ControlRadius) * 0.5F;
-    style.ScrollbarRounding = barSize * 0.5F;
-    style.ScrollbarSize = barSize + barPadding * 2.0F;
-    style.ScrollbarPadding = barPadding;
-    style.WindowPadding = {getMetric(Metric::PanelPadding), getMetric(Metric::PanelPadding)};
-    style.FramePadding = {getMetric(Metric::ControlPaddingX) * 0.5F, getMetric(Metric::ControlPaddingY) * 0.5F};
-    style.ItemSpacing = {getMetric(Metric::ItemSpacing), getMetric(Metric::ItemSpacing) * 0.5F};
-    style.WindowBorderSize = getMetric(Metric::BorderWidth) * 0.5F;
-    style.FrameBorderSize = 0.0F;
-    style.InputTextCursorSize = getMetric(Metric::CaretWidth);
-
-    // Windows keep their title bar for the title and the close button, as the windows of the UI do, and fold with a double press on it.
-    style.WindowMenuButtonPosition = ImGuiDir_None;
-
-    ImVec4* imguiColors = style.Colors;
-    imguiColors[ImGuiCol_Text] = ImGuiConverter::toImVec4(getColor(Color::Text));
-    imguiColors[ImGuiCol_TextDisabled] = ImGuiConverter::toImVec4(getColor(Color::TextDisabled));
-    imguiColors[ImGuiCol_WindowBg] = ImGuiConverter::toImVec4(getColor(Color::Window));
-    imguiColors[ImGuiCol_ChildBg] = ImGuiConverter::toImVec4(math::Color::transparent());
-    imguiColors[ImGuiCol_PopupBg] = ImGuiConverter::toImVec4(getColor(Color::Raised));
-    imguiColors[ImGuiCol_Border] = ImGuiConverter::toImVec4(getColor(Color::Border));
-    imguiColors[ImGuiCol_FrameBg] = ImGuiConverter::toImVec4(getColor(Color::Raised));
-    imguiColors[ImGuiCol_FrameBgHovered] = ImGuiConverter::toImVec4(getColor(Color::BorderStrong));
-    imguiColors[ImGuiCol_FrameBgActive] = ImGuiConverter::toImVec4(getColor(Color::AccentBackground));
-    imguiColors[ImGuiCol_TitleBg] = ImGuiConverter::toImVec4(getColor(Color::Panel));
-    imguiColors[ImGuiCol_TitleBgActive] = ImGuiConverter::toImVec4(getColor(Color::Raised));
-    imguiColors[ImGuiCol_TitleBgCollapsed] = ImGuiConverter::toImVec4(getColor(Color::Panel));
-    imguiColors[ImGuiCol_MenuBarBg] = ImGuiConverter::toImVec4(getColor(Color::Panel));
-    imguiColors[ImGuiCol_ScrollbarBg] = ImGuiConverter::toImVec4(math::Color::transparent());
-    imguiColors[ImGuiCol_ScrollbarGrab] = ImGuiConverter::toImVec4(getColor(Color::Scrollbar));
-    imguiColors[ImGuiCol_ScrollbarGrabHovered] = ImGuiConverter::toImVec4(getColor(Color::ScrollbarHover));
-    imguiColors[ImGuiCol_ScrollbarGrabActive] = ImGuiConverter::toImVec4(getColor(Color::ScrollbarHover));
-    imguiColors[ImGuiCol_CheckMark] = ImGuiConverter::toImVec4(getColor(Color::Accent));
-    imguiColors[ImGuiCol_SliderGrab] = ImGuiConverter::toImVec4(getColor(Color::Accent));
-    imguiColors[ImGuiCol_SliderGrabActive] = ImGuiConverter::toImVec4(getColor(Color::AccentStrong));
-    imguiColors[ImGuiCol_Button] = ImGuiConverter::toImVec4(getColor(Color::Raised));
-    imguiColors[ImGuiCol_ButtonHovered] = ImGuiConverter::toImVec4(getColor(Color::BorderStrong));
-    imguiColors[ImGuiCol_ButtonActive] = ImGuiConverter::toImVec4(getColor(Color::Accent));
-    imguiColors[ImGuiCol_Header] = ImGuiConverter::toImVec4(getColor(Color::Selection));
-    imguiColors[ImGuiCol_HeaderHovered] = ImGuiConverter::toImVec4(getColor(Color::AccentBackground));
-    imguiColors[ImGuiCol_HeaderActive] = ImGuiConverter::toImVec4(getColor(Color::Selection));
-    imguiColors[ImGuiCol_Separator] = ImGuiConverter::toImVec4(getColor(Color::Border));
-    imguiColors[ImGuiCol_SeparatorHovered] = ImGuiConverter::toImVec4(getColor(Color::Accent));
-    imguiColors[ImGuiCol_SeparatorActive] = ImGuiConverter::toImVec4(getColor(Color::AccentStrong));
-    imguiColors[ImGuiCol_ResizeGrip] = ImGuiConverter::toImVec4(getColor(Color::Border));
-    imguiColors[ImGuiCol_ResizeGripHovered] = ImGuiConverter::toImVec4(getColor(Color::Accent));
-    imguiColors[ImGuiCol_ResizeGripActive] = ImGuiConverter::toImVec4(getColor(Color::AccentStrong));
-    imguiColors[ImGuiCol_Tab] = ImGuiConverter::toImVec4(getColor(Color::Panel));
-    imguiColors[ImGuiCol_TabHovered] = ImGuiConverter::toImVec4(getColor(Color::AccentBackground));
-    imguiColors[ImGuiCol_TabSelected] = ImGuiConverter::toImVec4(getColor(Color::Raised));
-    imguiColors[ImGuiCol_TabSelectedOverline] = ImGuiConverter::toImVec4(getColor(Color::Accent));
-    imguiColors[ImGuiCol_PlotLines] = ImGuiConverter::toImVec4(getColor(Color::Accent));
-    imguiColors[ImGuiCol_PlotHistogram] = ImGuiConverter::toImVec4(getColor(Color::Accent));
-    imguiColors[ImGuiCol_TableHeaderBg] = ImGuiConverter::toImVec4(getColor(Color::Raised));
-    imguiColors[ImGuiCol_TableBorderStrong] = ImGuiConverter::toImVec4(getColor(Color::BorderStrong));
-    imguiColors[ImGuiCol_TableBorderLight] = ImGuiConverter::toImVec4(getColor(Color::Border));
-    imguiColors[ImGuiCol_TableRowBgAlt] = ImGuiConverter::toImVec4(getColor(Color::Hover));
-    imguiColors[ImGuiCol_TextSelectedBg] = ImGuiConverter::toImVec4(getColor(Color::Selection));
-    imguiColors[ImGuiCol_InputTextCursor] = ImGuiConverter::toImVec4(getColor(Color::Caret));
-    imguiColors[ImGuiCol_NavCursor] = ImGuiConverter::toImVec4(getColor(Color::Focus));
-    imguiColors[ImGuiCol_ModalWindowDimBg] = ImGuiConverter::toImVec4(getColor(Color::Overlay));
 }
 
 // A kind maps to its style, whose `variants` maps the names of its variants to their styles, and the errors of a style name the place in the theme, such as `components.button.variants.primary`.

@@ -26,8 +26,6 @@
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
 
-struct ImGuiStyle;
-
 namespace haylen::ui {
 
 class ComponentStyle;
@@ -668,9 +666,6 @@ class Theme final {
     [[nodiscard]] const std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>>& getClasses() const noexcept {
         return classes;
     }
-
-    // Copies the colors and shapes into an ImGui style, so immediate windows match the retained components, at a scale where one UI unit spans the given points of the screen.
-    void applyTo(ImGuiStyle& style, float pointsPerUnit) const;
 
   private:
     // A color role with its name and its colors in the dark and light themes and in their high contrast variants, as `0xRRGGBBAA`.

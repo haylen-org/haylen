@@ -7,9 +7,6 @@
 #include <string>
 #include <vector>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ItemStack.hpp"
@@ -126,7 +123,7 @@ void Tree::paintItems(PaintContext& paintContext, Painter& painter, const std::v
         } else {
             if (!item.children.empty()) {
                 const math::Rect2D arrow = context.mirror({left, area.y, indent, height}, area);
-                Widgets::arrow(painter, context, arrow.getCenter(), indent * 0.4F, Widgets::mirror(context, open ? ImGuiDir_Down : ImGuiDir_Right), context.getColor(Theme::Color::TextMuted));
+                Widgets::arrow(painter, context, arrow.getCenter(), indent * 0.4F, Widgets::mirror(context, open ? FocusDirection::Down : FocusDirection::Right), context.getColor(Theme::Color::TextMuted));
             }
 
             ListRow::paintContent(painter, context, context.mirror(math::Rect2D::fromMinMax({left + indent - context.getMetric(Theme::Metric::RowPadding), area.y}, area.getMax()), area), item);
@@ -199,7 +196,7 @@ void Tree::drawItems(Context& context, const math::Rect2D& bounds, const std::ve
         // The arrow lies above the row, so it takes the pointer over it, and only the row takes the focus, where left and right close and open the item.
         const Widgets::Interaction state = ListRow::interact(context, area);
         const math::Rect2D arrow = context.mirror({left, area.y, indent, height}, area);
-        bool toggled = !item.children.empty() && Widgets::interact(context, arrow, context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##toggle", ImGuiButtonFlags_NoNavFocus).clicked;
+        bool toggled = !item.children.empty() && Widgets::interact(context, arrow, context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##toggle", false).clicked;
         shown.show(index, state);
         addPart(context, state.id, item, area, open);
 
@@ -207,7 +204,7 @@ void Tree::drawItems(Context& context, const math::Rect2D& bounds, const std::ve
             Widgets::focusItem(context, state.id, state.bounds);
         }
 
-        if (pressedDirection && state.id == ImGui::GetFocusID() && !item.children.empty() && open == (Widgets::getStep(context, *pressedDirection) < 0)) {
+        if (pressedDirection && state.id == context.getFocus().getFocusedTarget() && !item.children.empty() && open == (Widgets::getStep(context, *pressedDirection) < 0)) {
             toggled = true;
             pressedDirection.reset();
         }

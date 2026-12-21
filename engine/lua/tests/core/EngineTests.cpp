@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
-#include <imgui_internal.h>
 
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -41,6 +41,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/UiPlugin.hpp"
 #include "platform/EmbeddingService.hpp"
 #include "platform/LaunchStack.hpp"
@@ -360,20 +361,20 @@ TEST_F(EngineTest, PublishesWindowAndGamepadChanges) {
     EXPECT_EQ(log[1].rfind("windowSafeAreaChanged", 0), 0U);
 }
 
-// A window without area, such as a canvas that its page hides, draws nothing, lays nothing out and hands no size to the GPU device or to ImGui, while the app runs on, and draws at the right size once it has an area again.
+// A window without area, such as a canvas that its page hides, draws nothing, lays nothing out and hands no size to the GPU device or to the UI, while the app runs on, and draws at the right size once it has an area again.
 TEST_F(EngineTest, DrawsNothingWhileTheWindowHasNoArea) {
     test::LuaFixture fixture({{"source/main.lua", "count = 0 sizes = {} require('haylen.events').on('windowResized', function(event) sizes[#sizes + 1] = string.format('%dx%d', event.width, event.height) end) require('haylen.ui').mount(require('haylen.ui').column{require('haylen.ui').button{text = 'Play'}}) require('haylen.scene').push({update = function() count = count + 1 end})"}});
     haylen::core::Engine& engine = fixture.engine();
-    const ImGuiContext& imgui = *engine.getService<haylen::ui::UiPlugin>().getBackend().getImGuiContext();
+    const haylen::ui::Backend& ui = engine.getService<haylen::ui::UiPlugin>().getBackend();
     fixture.frames(2);
-    const int drawnFrames = imgui.FrameCount;
+    const std::uint64_t drawnFrames = ui.getFrame();
     const haylen::math::Rect2D mapped = engine.getService<haylen::graphics::Viewport>().getPixelRect();
     const std::string before = fixture.lua("return count");
 
     fixture.device().resize({0.0F, 0.0F});
     fixture.frames(3);
     EXPECT_FALSE(engine.isDrawing());
-    EXPECT_EQ(imgui.FrameCount, drawnFrames);
+    EXPECT_EQ(ui.getFrame(), drawnFrames);
     EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getPixelRect(), mapped);
     EXPECT_EQ(fixture.device().getGpu().getSurfaceSize().width, 1920);
     EXPECT_EQ(fixture.lua("return #sizes"), "0");
@@ -382,7 +383,7 @@ TEST_F(EngineTest, DrawsNothingWhileTheWindowHasNoArea) {
     fixture.device().resize({1280.0F, 720.0F});
     fixture.frames(1);
     EXPECT_TRUE(engine.isDrawing());
-    EXPECT_EQ(imgui.FrameCount, drawnFrames + 1);
+    EXPECT_EQ(ui.getFrame(), drawnFrames + 1);
     EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getPixelRect().getSize(), (haylen::math::Vec2{1280.0F, 720.0F}));
     EXPECT_EQ(fixture.device().getGpu().getSurfaceSize().width, 1280);
     EXPECT_EQ(fixture.lua("return table.concat(sizes, ',')"), "1280x720");

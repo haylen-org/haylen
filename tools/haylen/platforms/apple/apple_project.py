@@ -261,7 +261,7 @@ class AppleProject:
         target = self.target
         architectures = " ".join(project.target.architecture for project in self.product.projects)
         sdk_settings = json.loads(self.sdk.file(AppleSdkFiles.SETTINGS).read_text(encoding="utf-8"))
-        definitions = [*sdk_settings["definitions"], *(self.product.app.cpp.definitions if self.product.app.cpp else ())]
+        definitions = list(self.product.app.cpp.definitions) if self.product.app.cpp else []
         settings: dict[str, object] = {
             "PRODUCT_NAME": "$(HAYLEN_PRODUCT_NAME)",
             "PRODUCT_BUNDLE_IDENTIFIER": "$(HAYLEN_BUNDLE_IDENTIFIER)",

@@ -12,10 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
@@ -51,7 +47,6 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/TextPlugin.hpp"
-#include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
@@ -75,7 +70,6 @@
 #include "ui/editing/TextHandlesView.hpp"
 #include "ui/editing/TextSession.hpp"
 #include "ui/layers/DebugLayer.hpp"
-#include "ui/layers/ImGuiLayer.hpp"
 
 namespace haylen::ui {
 
@@ -123,13 +117,11 @@ void UiPlugin::start(core::Engine& engine) {
     ui::BuiltInComponents::registerAll(*components);
     owner = &engine;
 
-    // Dear ImGui hears input only through its layer, at the order of the GUIs of the app, and the debug tools draw on top of every layer.
-    imguiLayer = std::make_shared<ui::ImGuiLayer>(panes, engine.getGraphics(), engine.getWindow(), engine.getSystem(), core::EmbeddedFiles::getDefaultFont(), core::EmbeddedFiles::getMonospaceFont());
-    imguiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
-    backend = &imguiLayer->getBackend();
-    guiLayer = std::make_shared<ui::GuiLayer>(*imguiLayer, focus);
+    // The backend hears input only through the layer of the GUIs, at the order of the GUIs of the app, and the debug tools draw on top of every layer.
+    backend = std::make_unique<ui::Backend>(panes, engine.getWindow(), engine.getSystem());
+    guiLayer = std::make_shared<ui::GuiLayer>(*backend, focus);
+    guiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
     debugLayer = std::make_shared<ui::DebugLayer>(*guiLayer, *backend);
-    layers.add(imguiLayer);
     layers.add(guiLayer);
     layers.add(debugLayer);
     router.setMapping(&engine.getService<graphics::Viewport>(), backend->getOrigin(), backend->getScale());
@@ -137,10 +129,10 @@ void UiPlugin::start(core::Engine& engine) {
     // The UI follows the focus of the window and the on-screen keyboard before the listeners of the app hear of them.
     core::EventBus& bus = engine.getEvents();
     const core::EventBus::Options first{.priority = core::EventBus::kBeforeApp};
-    listeners.add(bus.on<core::Engine::WindowFocusGained>([this](const core::Engine::WindowFocusGained&, core::EventBus::Event&) { imguiLayer->setFocused(true); }, first));
-    listeners.add(bus.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { imguiLayer->setFocused(false); }, first));
-    listeners.add(bus.on<core::Engine::KeyboardShown>([this](const core::Engine::KeyboardShown& keyboard, core::EventBus::Event&) { imguiLayer->setKeyboardArea({keyboard.x, keyboard.y, keyboard.width, keyboard.height}); }, first));
-    listeners.add(bus.on<core::Engine::KeyboardHidden>([this](const core::Engine::KeyboardHidden&, core::EventBus::Event&) { imguiLayer->setKeyboardArea({}); }, first));
+    listeners.add(bus.on<core::Engine::WindowFocusGained>([this](const core::Engine::WindowFocusGained&, core::EventBus::Event&) { backend->setFocused(true); }, first));
+    listeners.add(bus.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { backend->setFocused(false); }, first));
+    listeners.add(bus.on<core::Engine::KeyboardShown>([this](const core::Engine::KeyboardShown& keyboard, core::EventBus::Event&) { backend->setKeyboardArea({keyboard.x, keyboard.y, keyboard.width, keyboard.height}); }, first));
+    listeners.add(bus.on<core::Engine::KeyboardHidden>([this](const core::Engine::KeyboardHidden&, core::EventBus::Event&) { backend->setKeyboardArea({}); }, first));
     listeners.add(bus.on<core::Engine::PackageChanged>([this, &engine](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { reloadChangedFiles(engine, changed.paths); }, first));
 
     // The UI takes the back before the app hears it, while a popup is open or the navigation can go back.
@@ -176,10 +168,6 @@ void UiPlugin::start(core::Engine& engine) {
     for (const auto& [name, theme] : themes) {
         sounds->load(theme);
     }
-
-    // ImGui starts with the faces of the fonts that the engine embeds, which are the fonts of the two families that the library always holds.
-    shownFamilies.emplace(ui::Backend::kDefaultFontName, ShownFamily{.family = library.getDefaultFamily(), .revision = library.getDefaultFamily()->getRevision()});
-    shownFamilies.emplace(ui::Backend::kMonospaceFontName, ShownFamily{.family = library.getMonospaceFamily(), .revision = library.getMonospaceFamily()->getRevision()});
 
     setTheme(themeName);
     navigation = std::make_unique<ui::Navigation>(engine, *this);
@@ -229,7 +217,6 @@ void UiPlugin::stop(core::Engine& engine) {
     themeFiles.clear();
     shownFamilies.clear();
     libraryRevision.reset();
-    changedFonts.clear();
 
     // No GUI is left to report events, and listeners holding functions of scripts let go before their runtime closes.
     if (navigation) {
@@ -256,8 +243,7 @@ void UiPlugin::stop(core::Engine& engine) {
     layers.clear();
     debugLayer.reset();
     guiLayer.reset();
-    backend = nullptr;
-    imguiLayer.reset();
+    backend.reset();
     engine.getService<input::AppTextField>().setTakenOver(false);
     owner = nullptr;
 }
@@ -280,8 +266,8 @@ void UiPlugin::addLayer(std::shared_ptr<ui::Layer> layer, core::Lifetime lifetim
 }
 
 bool UiPlugin::removeLayer(const ui::Layer& layer) {
-    if (&layer == imguiLayer.get() || &layer == guiLayer.get()) {
-        throw std::invalid_argument("The layers of the GUIs of the app stay in the layer stack while the UI runs.");
+    if (&layer == guiLayer.get()) {
+        throw std::invalid_argument("The layer of the GUIs of the app stays in the layer stack while the UI runs.");
     }
 
     if (&layer == debugLayer.get()) {
@@ -344,13 +330,12 @@ ui::Context& UiPlugin::getContext() {
 }
 
 void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
-    // The UI runs a frame of ImGui only when the frame draws, since ImGui lets go of the windows that a frame leaves out, and with them the focus that the remote of a TV moves on from, such as while native UI covers the app.
+    // The UI runs a frame only when the frame draws, so a frame that draws nothing, such as while native UI covers the app, keeps the GUIs and the focus that the remote of a TV moves on from.
     if (!engine.isDrawing()) {
         return;
     }
 
     syncFonts(engine);
-    replaceChangedFonts();
 
     // The UI keeps real time, so menus still animate while the time scale pauses the world.
     const auto delta = static_cast<float>(engine.getClock().getUnscaledDelta());
@@ -377,17 +362,13 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     const ui::StyleKey forcing = shownForcedColors ? ui::StyleKey::of(ui::StyleKey::Condition::ForcedColors) : ui::StyleKey();
     context->setSystemConditions(getSystemConditions(engine) | forcing);
     router.handleActions(navigationInput);
-    imguiLayer->beginFrame(delta, viewport, engine.getService<input::Input>(), navigationInput, router);
+    guiLayer->beginFrame(delta, viewport, engine.getService<input::Input>(), navigationInput, router);
     guiLayer->trackPointer(backend->getPointer().getPosition(), backend->getPointer().isTouch());
     context->noticeScreen(backend->getDensity(), backend->getPointsPerUnit());
     router.setMapping(&viewport, backend->getOrigin(), backend->getScale());
     router.setTime(elapsed);
 
     guiLayer->configure(backend->getPointsPerUnit(), getTheme().getMetric(ui::Theme::Metric::LongPressDuration));
-    if (backend->getPointsPerUnit() != styledPoints) {
-        styledPoints = backend->getPointsPerUnit();
-        getTheme().applyTo(ImGui::GetStyle(), styledPoints);
-    }
 
     noticeLayoutSources();
     context->beginFrame(elapsed, delta);
@@ -398,7 +379,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     const bool known = !catalog.getLanguage().empty();
     const text::Direction resolved = direction == text::Direction::Auto ? (known ? catalog.getDirection(catalog.getLanguage()) : text::Direction::LeftToRight) : direction;
     context->setBaseWriting(resolved, catalog.getLanguage());
-    focus.update(navigationInput, imguiLayer->getWithheldActions(), engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
+    focus.update(navigationInput, backend->getKeys(), guiLayer->getWithheldActions(), engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
 
     // The actions of screen readers reach the elements of the last frame, which the tree forgets once it starts the elements of this one.
     platform::Accessibility& accessibility = engine.getAccessibility();
@@ -593,10 +574,9 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
 // A text field that edits takes every key, and a control that listens for a binding takes every key and gamepad button. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself.
 input::ActionMap::Capture UiPlugin::getCapture() const {
     using Action = ui::NavigationInput::Action;
-    const ImGuiContext& state = *backend->getImGuiContext();
     const ui::GuiLayer::Focused focused = guiLayer->findFocused();
     const bool holding = focused.node != nullptr && focused.node->holdsInput();
-    input::ActionMap::Capture capture{.keyboard = holding || state.PlatformImeData.WantTextInput || backend->isEditingText()};
+    input::ActionMap::Capture capture{.keyboard = holding || backend->isEditingText()};
     // A node that holds the input, such as a key capture that listens, hears every gamepad, and the navigation the gamepads that the UI hears.
     if (holding) {
         capture.buttons.set();
@@ -967,20 +947,7 @@ ui::Theme UiPlugin::buildShownTheme() const {
 }
 
 void UiPlugin::showTheme(const ui::Theme::Changes& changes) {
-    const ui::Theme& theme = shownTheme;
-    for (std::size_t index = 0; index < ui::Theme::kFontCount; ++index) {
-        (void)backend->getFont(theme.getFont(static_cast<ui::Theme::Font>(index)).font);
-    }
-
-    backend->makeCurrent();
-    styledPoints = backend->getPointsPerUnit();
-    theme.applyTo(ImGui::GetStyle(), styledPoints);
-
-    // The windows of ImGui draw in the body font at the size of its em square, which ImGui measures from the ascent to the descent of the face.
-    const ui::Theme::FontStyle& body = theme.getFont(ui::Theme::Font::Body);
-    ImGui::GetIO().FontDefault = backend->getFont(body.font);
-    ImGui::GetStyle().FontSizeBase = backend->getFontHeight(body.font, body.size);
-    context->setTheme(theme);
+    context->setTheme(shownTheme);
     if (components) {
         context->changeTheme(changes, *components);
     }
@@ -1045,12 +1012,10 @@ std::string UiPlugin::addTheme(core::Engine& engine, const core::JsonReader& def
         }
     }
 
-    // ImGui draws a role with the TrueType faces of its family, so a role names a family whose regular face is a TrueType font.
-    syncFonts(engine);
     for (std::size_t index = 0; index < ui::Theme::kFontCount; ++index) {
         const std::string& font = theme.getFont(static_cast<ui::Theme::Font>(index)).font;
-        if (!library.findFamily(font) || !getBackend().hasFont(font)) {
-            throw std::invalid_argument("The theme \"" + theme.getName() + "\" uses the font \"" + font + "\", which is neither a TrueType family of \"graphics.addFontFamily\" nor listed in \"fontFiles\".");
+        if (!library.findFamily(font)) {
+            throw std::invalid_argument("The theme \"" + theme.getName() + "\" uses the font \"" + font + "\", which is neither a family of \"graphics.addFontFamily\" nor listed in \"fontFiles\".");
         }
     }
 
@@ -1105,83 +1070,25 @@ void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::str
     }
 }
 
-std::vector<std::uint8_t> UiPlugin::getTrueTypeData(const std::shared_ptr<text::Font>& face) {
-    const auto* font = dynamic_cast<const text::TrueTypeFont*>(face.get());
-    return font != nullptr ? std::vector<std::uint8_t>(font->getData().begin(), font->getData().end()) : std::vector<std::uint8_t>();
-}
-
-// The library lists its names only when one starts or stops answering, so a frame that changes no family reads only the revisions of the families it shows. A family that hot reload read again or a name that another family took hands ImGui its new files.
+// The library lists its names only when one starts or stops answering, so a frame that changes no family reads only the revisions of the families it shows. A family that hot reload read again or a name that another family took lays the GUIs out again, through the sources of their layout.
 void UiPlugin::syncFonts(core::Engine& engine) {
     text::FontLibrary& library = engine.getService<text::FontLibrary>();
     if (library.getRevision() != libraryRevision) {
         libraryRevision = library.getRevision();
         for (const std::string& name : library.getFamilyNames()) {
             const std::shared_ptr<text::FontFamily> family = library.findFamily(name);
-            const auto [shown, added] = shownFamilies.try_emplace(name);
-            if (!added && shown->second.family.lock() == family) {
-                continue;
-            }
-
-            shown->second = ShownFamily{.family = family, .revision = family->getRevision()};
-            ui::Backend::FontFiles files = readFamilyFiles(*family);
-            if (files.regular.empty()) {
-                continue;
-            }
-
-            if (getBackend().hasFont(name)) {
-                changedFonts.emplace_back(name, std::move(files));
-            } else {
-                getBackend().addFont(name, std::move(files));
+            ShownFamily& shown = shownFamilies[name];
+            if (shown.family.lock() != family) {
+                shown = ShownFamily{.family = family, .revision = family->getRevision()};
             }
         }
     }
 
     for (auto& [name, shown] : shownFamilies) {
-        const std::shared_ptr<text::FontFamily> family = shown.family.lock();
-        if (!family || family->getRevision() == shown.revision) {
-            continue;
-        }
-
-        shown.revision = family->getRevision();
-        if (ui::Backend::FontFiles files = readFamilyFiles(*family); !files.regular.empty()) {
-            changedFonts.emplace_back(name, std::move(files));
+        if (const std::shared_ptr<text::FontFamily> family = shown.family.lock()) {
+            shown.revision = family->getRevision();
         }
     }
-}
-
-ui::Backend::FontFiles UiPlugin::readFamilyFiles(const text::FontFamily& family) {
-    const text::FontFamily::Faces& faces = family.getFaces();
-    ui::Backend::FontFiles files{.regular = getTrueTypeData(faces.regular), .bold = getTrueTypeData(faces.bold), .italic = getTrueTypeData(faces.italic), .boldItalic = getTrueTypeData(faces.boldItalic)};
-    if (files.regular.empty()) {
-        return files;
-    }
-
-    for (const std::shared_ptr<text::Font>& fallback : faces.fallbacks) {
-        if (std::vector<std::uint8_t> data = getTrueTypeData(fallback); !data.empty()) {
-            files.fallbacks.push_back(std::move(data));
-        }
-    }
-
-    return files;
-}
-
-// A file that is still being written keeps the font as it was until the next save.
-void UiPlugin::replaceChangedFonts() {
-    if (changedFonts.empty()) {
-        return;
-    }
-
-    for (auto& [name, files] : std::exchange(changedFonts, {})) {
-        try {
-            backend->replaceFont(name, std::move(files));
-            context->changeLayoutEnvironment();
-            core::Log::info("Reloaded the UI font \"{}\".", name);
-        } catch (const std::exception& error) {
-            core::Log::warning("The UI font \"{}\" could not be reloaded yet: {}", name, error.what());
-        }
-    }
-
-    showTheme({});
 }
 
 // Back closes the overlay on top or a dialog, which the UI does itself, and goes back in the navigation of the app while it can.

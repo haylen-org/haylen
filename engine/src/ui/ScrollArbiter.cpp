@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "haylen/ui/ItemStack.hpp"
-#include <imgui.h>
 
 namespace haylen::ui {
 

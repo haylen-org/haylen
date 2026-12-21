@@ -5,8 +5,6 @@
 #include <string_view>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"

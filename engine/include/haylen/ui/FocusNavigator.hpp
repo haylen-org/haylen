@@ -11,8 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/input/InputDevice.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -25,9 +23,9 @@
 #include "haylen/ui/TargetId.hpp"
 #include "haylen/ui/paint/Panes.hpp"
 
-struct ImGuiWindow;
-
 namespace haylen::ui {
+
+class KeyState;
 
 class Component;
 class DragSession;
@@ -70,15 +68,15 @@ class FocusNavigator final {
 
     FocusNavigator(DragSession& dragSession, const Panes& framePanes, const ItemStack& itemStack) : drag(dragSession), panes(framePanes), items(itemStack) {}
 
-    // Reads the navigation actions, which the backend hands ImGui as gamepad keys, and moves, presses or cancels among the targets of the last frame, leaving alone the actions that `withheld` marks, which a node or a layer above took. It runs after ImGui starts the frame and before GUIs draw.
-    void update(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer);
+    // Reads the navigation actions and the keys of the frame and moves, presses or cancels among the targets of the last frame, leaving alone the actions that `withheld` marks, which a node or a layer above took. It runs after the backend starts the frame and before GUIs draw.
+    void update(const NavigationInput& navigation, const KeyState& keys, const std::bitset<NavigationInput::kActionCount>& withheld, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer);
 
     void beginDraw();
     void beginGui(const Gui& gui);
     void enter(const Component& component, TargetId node, const math::Rect2D& bounds);
     void leave();
 
-    // Registers an item of the component being drawn as a place the focus can go, unless it or a node around it cannot take the focus or it is disabled. A target outside the clip of its window did not show, so a direction or accept while it has the focus brings it into view first.
+    // Registers an item of the component being drawn as a place the focus can go, unless it or a node around it cannot take the focus or it is disabled. A target outside the clip of its pane did not show, so a direction or accept while it has the focus brings it into view first.
     void addTarget(TargetId item, const math::Rect2D& bounds);
 
     // Registers a text field as `addTarget` does, which starts editing when tab reaches it.
@@ -152,10 +150,10 @@ class FocusNavigator final {
         return suspended;
     }
 
-    // Gives the focus to an item of the window being drawn, as a script or a component asks. The ring shows when the player already navigates, last used a gamepad or has no pointer device.
+    // Gives the focus to an item of the pane being drawn, as a script or a component asks. The ring shows when the player already navigates, last used a gamepad or has no pointer device.
     void focus(TargetId item, const math::Rect2D& bounds);
 
-    // Gives the focus to an item of the window being drawn that a pointer pressed, the way a click focuses an item: its window comes to the front, nothing scrolls into view, and the ring stays hidden until the player navigates.
+    // Gives the focus to an item of the pane being drawn that a pointer pressed, the way a click focuses an item: its pane comes to the front, nothing scrolls into view, and the ring stays hidden until the player navigates.
     void focusPressed(TargetId item, const math::Rect2D& bounds);
     void clear();
 
@@ -168,10 +166,10 @@ class FocusNavigator final {
     // Whether the component being drawn and every node around it can take the focus.
     [[nodiscard]] bool isFocusable() const noexcept;
 
-    // Whether the focus is on a control of the GUI and ImGui window being drawn, which autofocus leaves alone.
+    // Whether the focus is on a control of the GUI and pane being drawn, which autofocus leaves alone.
     [[nodiscard]] bool hasFocusHere() const;
 
-    // Returns where the focused control of the ImGui window being drawn lies when it lies inside the area, such as the child of a context menu.
+    // Returns where the focused control of the pane being drawn lies when it lies inside the area, such as the child of a context menu.
     [[nodiscard]] std::optional<math::Rect2D> findFocusIn(const math::Rect2D& area) const;
 
     [[nodiscard]] bool isRingVisible() const noexcept {
@@ -205,7 +203,7 @@ class FocusNavigator final {
 
     [[nodiscard]] Owner getOwner() const noexcept;
 
-    // Whether an item was being edited when the frame ended, such as a text field or a dragged slider. A press on empty space holds the move id of its window, which edits nothing.
+    // Whether an item was being edited when the frame ended, such as a text field or a dragged slider.
     [[nodiscard]] bool isEditing() const noexcept {
         return editing;
     }
@@ -224,7 +222,7 @@ class FocusNavigator final {
         bool held = false;
     };
 
-    // Takes the activation of an item of the window being drawn, which accept presses while the item has the focus and holds until accept goes up, and gives the item the focus when it takes it. A disabled item takes nothing.
+    // Takes the activation of an item of the pane being drawn, which accept presses while the item has the focus and holds until accept goes up, and gives the item the focus when it takes it. A disabled item takes nothing.
     [[nodiscard]] Activation takeActivation(TargetId item, bool takesFocus);
 
     // The target with the focus, which the navigator keeps itself, or 0, and whether accept pressed a target in this frame, for the items that answer accept without taking it, such as the rows of a list.
@@ -245,7 +243,7 @@ class FocusNavigator final {
     [[nodiscard]] const Gui* getFocusedGui() const noexcept;
     [[nodiscard]] std::string_view getFocusedName() const noexcept;
 
-    // A target of the last frame as the search of the focus sees it, for the tools: the node and the item and part of a collection cell it belongs to, its GUI, which is only compared, its bounds on the screen, and whether it holds the focus, is a play area, showed inside the clip of its window and takes text.
+    // A target of the last frame as the search of the focus sees it, for the tools: the node and the item and part of a collection cell it belongs to, its GUI, which is only compared, its bounds on the screen, and whether it holds the focus, is a play area, showed inside the clip of its pane and takes text.
     struct DrawnTarget {
         std::string_view node;
         std::string_view item;
@@ -294,7 +292,6 @@ class FocusNavigator final {
 
     struct Target {
         TargetId id = 0;
-        ImGuiWindow* window = nullptr;
         std::optional<Panes::Id> pane;
         math::Rect2D bounds;
         std::size_t node = 0;
@@ -332,21 +329,17 @@ class FocusNavigator final {
         std::optional<std::size_t> scope{};
     };
 
-    // Directions repeat while held at the rate ImGui moves its own navigation.
-    static const ImGuiInputFlags kRepeat;
-    static constexpr std::array<std::pair<ImGuiKey, FocusDirection>, 4> kDirectionKeys{{
-        {ImGuiKey_GamepadDpadLeft, FocusDirection::Left},
-        {ImGuiKey_GamepadDpadRight, FocusDirection::Right},
-        {ImGuiKey_GamepadDpadUp, FocusDirection::Up},
-        {ImGuiKey_GamepadDpadDown, FocusDirection::Down},
+    static constexpr std::array<std::pair<NavigationInput::Action, FocusDirection>, 4> kDirectionActions{{
+        {NavigationInput::Action::Left, FocusDirection::Left},
+        {NavigationInput::Action::Right, FocusDirection::Right},
+        {NavigationInput::Action::Up, FocusDirection::Up},
+        {NavigationInput::Action::Down, FocusDirection::Down},
     }};
 
-    [[nodiscard]] static bool isManaged(const ImGuiWindow* window) noexcept;
-    [[nodiscard]] static bool isInClip(const math::Rect2D& bounds);
+    [[nodiscard]] bool isInClip(const math::Rect2D& bounds) const;
     [[nodiscard]] static std::uint8_t toBit(FocusDirection direction) noexcept;
     [[nodiscard]] static bool wrapsAlong(FocusWrap wrap, FocusDirection direction) noexcept;
     [[nodiscard]] static bool isSameSpace(const Gui* first, const Gui* second) noexcept;
-    void setFocus(TargetId item, ImGuiWindow* window);
 
     [[nodiscard]] const Target* find(const Frame& frame, TargetId item) const noexcept;
     [[nodiscard]] const Target* findNamed(const Gui* gui, std::string_view name) const noexcept;
@@ -362,7 +355,7 @@ class FocusNavigator final {
     [[nodiscard]] const Target* findControl(const Target& playArea) const noexcept;
     [[nodiscard]] std::optional<std::size_t> findCollection(std::optional<std::size_t> scope) const noexcept;
     [[nodiscard]] const Target& prefer(const Target& source, const Target& target) const noexcept;
-    [[nodiscard]] bool takeRevealing(const Target& current, bool accept);
+    [[nodiscard]] bool takeRevealing(const Target& current, const KeyState& keys, bool accept);
     [[nodiscard]] bool takePageAction(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, const Target& current);
 
     void addItem(TargetId item, const math::Rect2D& bounds, bool play, bool shown, bool inputable);
@@ -416,7 +409,7 @@ class FocusNavigator final {
     OverlayCollector overlays;
     std::vector<TargetId> drawingOverlays;
 
-    // The target with the focus, the target that accept pressed in this frame and the one it holds until it goes up, and the item that ImGui edited when the last frame ended.
+    // The target with the focus, the target that accept pressed in this frame and the one it holds until it goes up, and the item that was active when the last frame ended.
     TargetId focusId = 0;
     TargetId activatedId = 0;
     TargetId heldId = 0;

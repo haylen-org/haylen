@@ -7,9 +7,6 @@
 #include <optional>
 #include <utility>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -179,7 +176,7 @@ void SegmentedControl::render(Context& context, const math::Rect2D& bounds) {
         offset += widths[index];
         context.pushId(item.id.c_str());
         context.beginDisabled(!item.enabled);
-        const Widgets::Interaction state = Widgets::interact(context, segment, radius, "##segment", ImGuiButtonFlags_NoNavFocus);
+        const Widgets::Interaction state = Widgets::interact(context, segment, radius, "##segment", false);
         segmentStates[index] = state.state;
         context.endDisabled();
         context.popId();

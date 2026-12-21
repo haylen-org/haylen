@@ -10,9 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/input/Controls.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -21,7 +18,6 @@
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/NodeTable.hpp"
@@ -1128,12 +1124,10 @@ void Component::drawDeparting(Context& context) {
     FocusNavigator& focus = context.getFocus();
     const bool suspended = focus.areTargetsSuspended();
     focus.suspendTargets(true);
-    context.getBackend().beginInert();
     for (const std::unique_ptr<Component>& child : departing) {
         child->draw(context);
     }
 
-    context.getBackend().endInert();
     focus.suspendTargets(suspended);
     std::erase_if(departing, [this](const std::unique_ptr<Component>& child) { return motions->hasDeparted(*child); });
 }
@@ -1470,8 +1464,8 @@ void Component::drawTooltip(Context& context) {
 // The tooltip takes the size of the text, and the theme paints the tooltip surface behind it, keeping the text inside the padding of a surface image. It takes no input, so the pointer reaches what lies under it.
 void Component::showTooltip(Context& context, std::string_view text) {
     const math::Insets padding = Surfaces::getPadding(context, Theme::Surface::Tooltip);
-    const ImVec2 spacing = ImGui::GetStyle().WindowPadding;
-    const math::Vec2 inset{spacing.x + std::max(padding.left, padding.right), spacing.y + std::max(padding.top, padding.bottom)};
+    const float spacing = context.getMetric(Theme::Metric::PanelPadding);
+    const math::Vec2 inset{spacing + std::max(padding.left, padding.right), spacing + std::max(padding.top, padding.bottom)};
     const math::Vec2 measured = Typography::measureParagraph(context, Theme::Font::Caption, text, context.getMetric(Theme::Metric::TooltipWidth));
     const std::optional<math::Rect2D> placed = context.getBackend().placeTooltip({measured.x + inset.x * 2.0F, measured.y + inset.y * 2.0F});
     if (!placed) {

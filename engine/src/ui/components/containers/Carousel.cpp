@@ -6,8 +6,6 @@
 #include <ranges>
 #include <utility>
 
-#include <imgui_internal.h>
-
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
@@ -75,12 +73,9 @@ void Carousel::render(Context& context, const math::Rect2D& bounds) {
     const math::Rect2D area = getPageArea(context, bounds);
 
     // The swipe takes the area of the pages under their content, the arrows and the dots, which win the pointer over it. A drag over the pages follows the finger, also once the carousel takes a finger that went down on the content of a page and travelled along the pages, and a release past a fifth of the width turns the page.
-    ImGuiButtonFlags swiping = ImGuiButtonFlags_None;
-    if (indicators) {
-        swiping |= ImGuiButtonFlags_NoNavFocus;
-    }
+    const bool swipeNavigable = !indicators;
 
-    const Widgets::Interaction swipe = Widgets::interact(context, area, 0.0F, "##swipe", swiping);
+    const Widgets::Interaction swipe = Widgets::interact(context, area, 0.0F, "##swipe", swipeNavigable);
 
     if (!indicators && takeFocusRequest()) {
         Widgets::focusItem(context, swipe.id, swipe.bounds);
@@ -213,7 +208,7 @@ int Carousel::interactArrows(Context& context, const math::Rect2D& area, std::si
         }
 
         context.pushId(direction);
-        const Widgets::Interaction state = Widgets::interact(context, getArrow(context, area, direction), radius, "##arrow", ImGuiButtonFlags_NoNavFocus);
+        const Widgets::Interaction state = Widgets::interact(context, getArrow(context, area, direction), radius, "##arrow", false);
         context.popId();
         kept = state.state;
 
@@ -240,7 +235,7 @@ int Carousel::interactIndicators(Context& context, const math::Rect2D& bounds, s
 
     for (std::size_t index = 0; index < count; ++index) {
         context.pushId(static_cast<int>(index));
-        const Widgets::Interaction state = Widgets::interact(context, getDot(context, dots, index).expanded(size * 0.5F), size, "##dot", ImGuiButtonFlags_NoNavFocus);
+        const Widgets::Interaction state = Widgets::interact(context, getDot(context, dots, index).expanded(size * 0.5F), size, "##dot", false);
         context.popId();
 
         if (state.isHovered()) {
@@ -287,7 +282,7 @@ void Carousel::paintHighlight(PaintContext& paintContext, Painter& painter) {
         }
 
         Surfaces::draw(painter, context, Theme::Surface::Button, button, fill, context.getColor(Theme::Color::Border), radius);
-        Widgets::arrow(painter, context, button.getCenter(), radius * 0.7F, Widgets::mirror(context, direction < 0 ? ImGuiDir_Left : ImGuiDir_Right), context.getColor(Theme::Color::Text));
+        Widgets::arrow(painter, context, button.getCenter(), radius * 0.7F, Widgets::mirror(context, direction < 0 ? FocusDirection::Left : FocusDirection::Right), context.getColor(Theme::Color::Text));
     }
 
     if (!indicators) {

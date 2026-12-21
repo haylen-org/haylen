@@ -7,8 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Backend.hpp"

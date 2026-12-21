@@ -15,8 +15,6 @@ class BoundaryEntriesTest:
     JAVA_CALL = re.compile(r"(?:->|\.)(?:Call\w*Method\w*|NewObject\w*)\s*\(")
     # The callbacks with the signature of a C callback that C++ code calls, with the reason.
     OUTSIDE: ClassVar[dict[str, str]] = {
-        "ImGuiFontLoader::initBaked": "Dear ImGui, a library of C++ that the engine compiles with exceptions, calls it.",
-        "ImGuiFontLoader::loadGlyph": "Dear ImGui, a library of C++ that the engine compiles with exceptions, calls it.",
         "Library::allocate": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
         "Library::allocateAligned": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
         "Library::reallocate": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",

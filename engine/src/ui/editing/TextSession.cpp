@@ -363,8 +363,7 @@ std::optional<std::pair<int, int>> TextSession::getComposition(ItemStack::Id id)
     return std::pair{compositionStart, compositionEnd};
 }
 
-// Without a field that edits, the other ImGui inputs, such as those of `haylen.imgui`, type through the plain keyboard, which holds the native input like a field.
-void TextSession::publish(bool plainKeyboard) {
+void TextSession::publish() {
     const bool composing = compositionStart >= 0 && compositionEnd > compositionStart;
     if (!activeThisFrame) {
         active = 0;
@@ -378,11 +377,7 @@ void TextSession::publish(bool plainKeyboard) {
         compositionEnd = -1;
 
         // A field that a tap or the return key moves the editing to starts in the frame that the field before it stops, so the native input ends only once no field edits.
-        const bool keyboardPublished = published && published->id == platform::TextInput::kKeyboardField;
-        if (plainKeyboard && !keyboardPublished) {
-            published = platform::TextInput::getKeyboardField();
-            input.edit(*published);
-        } else if (!plainKeyboard && published) {
+        if (published) {
             published.reset();
             input.finish();
         }
@@ -421,7 +416,8 @@ void TextSession::publish(bool plainKeyboard) {
 // A field that the accept of a keyboard, a gamepad or a remote opens reaches the platform once the press ends, as native controls act on the release, so the release never types into the keyboard of the system, such as the key under the focus of the keyboard of the Apple TV.
 bool TextSession::isOpenedByAHeldPress() const {
     const bool opening = !published || published->id != active;
-    return opening && std::ranges::any_of(kAcceptKeys, [](ImGuiKey key) { return ImGui::IsKeyDown(key); });
+    const bool keyHeld = keys.isDown(input::Key::Enter) || keys.isDown(input::Key::KeypadEnter) || keys.isDown(input::Key::Space);
+    return opening && (keyHeld || keys.isDown(NavigationInput::Action::Accept));
 }
 
 math::Rect2D TextSession::toFramebuffer(const math::Rect2D& rect) const noexcept {

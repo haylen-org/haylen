@@ -7,9 +7,6 @@
 #include <string>
 #include <utility>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -1424,8 +1421,8 @@ void Collection::takeFinger(Context& context) {
         return;
     }
 
-    if (GImGui->ActiveId != 0 && !context.getBackend().isEditingText()) {
-        ImGui::ClearActiveID();
+    if (context.getItems().getActive() != 0 && !context.getBackend().isEditingText()) {
+        context.getItems().clearActive();
     }
 
     dragging = true;
@@ -1786,7 +1783,7 @@ bool Collection::drawSticky(Context& context, std::size_t index, ItemStack::Id r
     return drawCell(context, *cell, rect, reveal);
 }
 
-// A cell draws between the id of its item, so the ImGui state of its controls follows the item, with its events turned into events of the collection. An interactive cell is one focus target that paints its state behind its parts. Returns whether the cell holds the focus.
+// A cell draws between the id of its item, so the state of its controls follows the item, with its events turned into events of the collection. An interactive cell is one focus target that paints its state behind its parts. Returns whether the cell holds the focus.
 bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Rect2D& layoutRect, ItemStack::Id reveal) {
     FocusNavigator& focus = context.getFocus();
     const math::Rect2D rect = layoutRect.translated(cell.slide);

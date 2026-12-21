@@ -5,8 +5,6 @@
 #include <string_view>
 #include <utility>
 
-#include <imgui.h>
-
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/ItemStack.hpp"

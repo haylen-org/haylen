@@ -5,8 +5,6 @@
 #include <cstddef>
 #include <optional>
 
-#include <imgui.h>
-
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ItemStack.hpp"
@@ -55,7 +53,7 @@ void TextEditMenuView::draw(const math::Rect2D& screen) {
     const math::Vec2 content = menu.atPoint ? math::Vec2{widest, height * count} : math::Vec2{total, height};
     const math::Rect2D frame = place(screen, content + math::Vec2{padding * 2.0F, padding * 2.0F}, menu);
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
-    const std::array<float, 4> rowRadii = Surfaces::getRadii(Surfaces::getInnerRadius(radius, padding), ImDrawFlags_RoundAll);
+    const std::array<float, 4> rowRadii = Surfaces::getRadii(Surfaces::getInnerRadius(radius, padding));
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
     Surfaces::drawShadow(painter, context, frame, radius);

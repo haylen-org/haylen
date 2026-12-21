@@ -4,8 +4,6 @@
 #include <cmath>
 #include <optional>
 
-#include <imgui_internal.h>
-
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"

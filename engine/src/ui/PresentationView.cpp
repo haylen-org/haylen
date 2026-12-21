@@ -6,8 +6,6 @@
 #include <optional>
 #include <utility>
 
-#include <imgui_internal.h>
-
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"

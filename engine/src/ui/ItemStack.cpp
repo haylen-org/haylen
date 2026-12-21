@@ -10,6 +10,11 @@ namespace haylen::ui {
 void ItemStack::beginFrame() noexcept {
     idScopes.clear();
     disabledScopes.clear();
+    if (!activeKept) {
+        active = 0;
+    }
+
+    activeKept = false;
 }
 
 void ItemStack::pushId(std::string_view name) {
@@ -74,6 +79,20 @@ float& ItemStack::getValue(Id item, float initial) {
     }
 
     return values.insert(found, {item, initial})->second;
+}
+
+void ItemStack::setActive(Id item) noexcept {
+    active = item;
+    activeKept = item != 0;
+}
+
+void ItemStack::keepActive(Id item) noexcept {
+    activeKept = activeKept || (item != 0 && item == active);
+}
+
+void ItemStack::clearActive() noexcept {
+    active = 0;
+    activeKept = false;
 }
 
 core::Fnv1a<ItemStack::Id> ItemStack::getSeed() const noexcept {

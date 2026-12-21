@@ -1,7 +1,5 @@
 #include "ui/ScrollFinger.hpp"
 
-#include <imgui_internal.h>
-
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ItemStack.hpp"
@@ -55,8 +53,8 @@ bool ScrollFinger::take(Context& context, Scroller& scroller, ItemStack::Id id, 
         return false;
     }
 
-    if (GImGui->ActiveId != 0 && !context.getBackend().isEditingText()) {
-        ImGui::ClearActiveID();
+    if (context.getItems().getActive() != 0 && !context.getBackend().isEditingText()) {
+        context.getItems().clearActive();
     }
 
     dragging = true;

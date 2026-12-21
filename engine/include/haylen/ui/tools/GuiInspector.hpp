@@ -123,7 +123,7 @@ class GuiInspector final {
     [[nodiscard]] std::size_t getRecordedCount() const noexcept {
         return recording.size();
     }
-    void drawLayoutBounds(std::size_t first) const;
+    void drawLayoutBounds(Context& context, std::size_t first) const;
 
     // Adds an event that a node of the kind reported to the log while it inspects.
     void logEvent(std::uint64_t frame, std::string_view kind, const NodeEvent& event);
@@ -151,6 +151,8 @@ class GuiInspector final {
     static constexpr math::Color kPaddingColor = math::Color::fromRgba8(102, 204, 85, 85);
     static constexpr math::Color kBorderColor = math::Color::fromRgba8(51, 153, 255, 255);
     static constexpr math::Color kClipColor = math::Color::fromRgba8(238, 51, 51, 255);
+    static constexpr float kBorderWidth = 1.0F;
+    static constexpr float kClipWidth = 2.0F;
 
     [[nodiscard]] const Drawn* findDrawn(const Component& node) const noexcept;
     void collectNode(const Component& node, std::size_t depth, bool rightToLeft, std::vector<Node>& out) const;

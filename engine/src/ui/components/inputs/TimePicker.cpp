@@ -5,8 +5,6 @@
 #include <cstddef>
 #include <cstdint>
 
-#include <imgui.h>
-
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/localization/Calendar.hpp"
 #include "haylen/localization/DateFormat.hpp"

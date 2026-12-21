@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <optional>
 
-#include <imgui_internal.h>
-
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ItemStack.hpp"

@@ -160,16 +160,13 @@ endforeach()
 add_custom_target(haylen-sdk ALL DEPENDS "${engine_library}" "${runtime_library}" "${lua_library}")
 add_dependencies(haylen-sdk haylen-player)
 
-# The package config receives what the engine target carries for its users, and names the ImGui configuration itself by its path in the include folder, whose quotes the list of definitions cannot carry.
+# The package config receives what the engine target carries for its users.
 set(HAYLEN_SDK_DEPENDENCIES "")
 if("Threads::Threads" IN_LIST engine_externals)
   set(HAYLEN_SDK_DEPENDENCIES "find_dependency(Threads)")
 endif()
 list(JOIN engine_externals ";" HAYLEN_SDK_EXTERNALS)
 list(JOIN lua_externals ";" HAYLEN_SDK_LUA_EXTERNALS)
-get_target_property(imgui_definitions haylen-imgui INTERFACE_COMPILE_DEFINITIONS)
-list(FILTER imgui_definitions EXCLUDE REGEX "^IMGUI_USER_CONFIG=")
-list(JOIN imgui_definitions ";" HAYLEN_SDK_DEFINITIONS)
 get_target_property(HAYLEN_SDK_COMPILE_OPTIONS haylen-engine INTERFACE_COMPILE_OPTIONS)
 get_target_property(HAYLEN_SDK_LINK_OPTIONS haylen-engine INTERFACE_LINK_OPTIONS)
 # The GPU devices hand their users the options of their graphics APIs, such as the port of WebGPU and the version of WebGL on the web, which the runtime of the SDK carries.
@@ -237,7 +234,7 @@ install(FILES "${engine_library}" "${runtime_library}" "${lua_library}" DESTINAT
 install(FILES "$<TARGET_OBJECTS:haylen-player>" DESTINATION "${CMAKE_INSTALL_LIBDIR}" RENAME "${HAYLEN_SDK_PLAYER_FILE}" COMPONENT haylen-sdk)
 install(FILES "${sdk}/haylen-config.cmake" "${sdk}/haylen-config-version.cmake" DESTINATION "${HAYLEN_SDK_CONFIG_DIR}" COMPONENT haylen-sdk)
 install(DIRECTORY "${HAYLEN_ENGINE_DIR}/include/" "${HAYLEN_ENGINE_DIR}/lua/include/" "${HAYLEN_GENERATED_INCLUDE_DIR}/" "${nlohmann_json_SOURCE_DIR}/include/" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)
-install(FILES "${imgui_SOURCE_DIR}/imgui.h" "${imgui_SOURCE_DIR}/imconfig.h" "${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.h" "${lua_include}/lua.h" "${lua_include}/luaconf.h" "${lua_include}/lualib.h" "${lua_include}/lauxlib.h" "${varn_SOURCE_DIR}/include/lua.hpp"
+install(FILES "${lua_include}/lua.h" "${lua_include}/luaconf.h" "${lua_include}/lualib.h" "${lua_include}/lauxlib.h" "${varn_SOURCE_DIR}/include/lua.hpp"
   DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)
 # The data views of the bridge are those of Varn, so C++ apps, native libraries and the Objective-C and Swift of apps include the headers of Varn that describe them.
 install(FILES "${varn_SOURCE_DIR}/modules/api/include/varn/varn.h" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/varn" COMPONENT haylen-sdk)

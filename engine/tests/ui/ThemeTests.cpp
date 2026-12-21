@@ -6,8 +6,6 @@
 #include <string_view>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -165,32 +163,6 @@ TEST_F(ThemeTest, RejectsBrokenThemes) {
     EXPECT_THROW(theme.setFont(Theme::Font::Body, {.font = "default", .size = 0.0F}), std::invalid_argument);
     EXPECT_THROW(theme.setSound(Theme::Sound::Press, Theme::Cue{}), std::invalid_argument);
     EXPECT_THROW(theme.setSound(Theme::Sound::Press, Theme::Cue{.sound = "ui/tap.wav", .volume = -1.0F}), std::invalid_argument);
-}
-
-TEST_F(ThemeTest, SyncsTheImGuiStyle) {
-    ImGuiContext* context = ImGui::CreateContext();
-    const Theme theme = Theme::light();
-    ImGuiStyle style;
-    theme.applyTo(style, 1.0F);
-    const math::Color text = theme.getColor(Theme::Color::Text);
-    EXPECT_EQ(style.Colors[ImGuiCol_Text].x, text.r);
-    EXPECT_EQ(style.Colors[ImGuiCol_Text].w, text.a);
-    EXPECT_EQ(style.Colors[ImGuiCol_CheckMark].z, theme.getColor(Theme::Color::Accent).b);
-    EXPECT_EQ(style.WindowRounding, theme.getMetric(Theme::Metric::PanelRadius));
-    EXPECT_EQ(style.DisabledAlpha, theme.getMetric(Theme::Metric::DisabledOpacity));
-    EXPECT_EQ(style.InputTextCursorSize, theme.getMetric(Theme::Metric::CaretWidth));
-    EXPECT_EQ(style.WindowMenuButtonPosition, ImGuiDir_None);
-
-    // ImGui pads the grab of a scroll bar by the gap on every side, and a scale that shrinks the gap below four points widens it.
-    const float size = theme.getMetric(Theme::Metric::ScrollbarSize);
-    const float gap = theme.getMetric(Theme::Metric::ScrollbarGap);
-    EXPECT_EQ(style.ScrollbarPadding, gap);
-    EXPECT_EQ(style.ScrollbarSize, size + gap * 2.0F);
-    EXPECT_EQ(style.ScrollbarRounding, size * 0.5F);
-    theme.applyTo(style, 0.25F);
-    EXPECT_EQ(style.ScrollbarPadding, 16.0F);
-    EXPECT_EQ(style.ScrollbarSize, size + 32.0F);
-    ImGui::DestroyContext(context);
 }
 
 } // namespace haylen::ui

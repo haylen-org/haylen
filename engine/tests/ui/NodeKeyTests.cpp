@@ -107,7 +107,6 @@ TEST_F(NodeKeyTest, KeepsItsKeysFromTheGame) {
     EXPECT_FALSE(actions->isDown("rename"));
     sendKey(platform::Event::Type::KeyUp, input::Key::F2);
 
-    getUi().getBackend().makeCurrent();
     getUi().getFocus().clear();
     frames(2);
     sendKey(platform::Event::Type::KeyDown, input::Key::F2);

@@ -5,8 +5,6 @@
 #include <string>
 #include <utility>
 
-#include <imgui.h>
-
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/ui/Context.hpp"
@@ -403,7 +401,7 @@ void GridColumns::paintTitles(Painter& painter, Context& context, const math::Re
 
         if (sorted == column) {
             const math::Rect2D arrow = context.mirror({cell.getRight() - padding - arrowSize, cell.y, arrowSize, cell.height}, cell);
-            Widgets::arrow(painter, context, arrow.getCenter(), arrowSize * 0.3F, descending ? ImGuiDir_Down : ImGuiDir_Up, context.getColor(Theme::Color::Text));
+            Widgets::arrow(painter, context, arrow.getCenter(), arrowSize * 0.3F, descending ? FocusDirection::Down : FocusDirection::Up, context.getColor(Theme::Color::Text));
         }
     };
     // clang-format on

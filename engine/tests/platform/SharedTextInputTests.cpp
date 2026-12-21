@@ -59,7 +59,7 @@ TEST_F(SharedTextInputTest, KeepsAFieldEditingWhateverTheAppAsksOfThePlainKeyboa
     EXPECT_FALSE(platformInput.isEditing());
 }
 
-// The plain keyboard that an editor holds, such as the one of the ImGui inputs of the UI, stays when the app closes its own, and asking for the keyboard again opens a new one.
+// The plain keyboard that an editor holds, such as the one of a text editor of a plugin, stays when the app closes its own, and asking for the keyboard again opens a new one.
 TEST_F(SharedTextInputTest, KeepsThePlainKeyboardOfAnEditorAndOpensANewOneWhenAskedAgain) {
     input.setKeyboardVisible(true);
     const std::uint64_t opened = getShown().revision;

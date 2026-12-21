@@ -11,8 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Json.hpp"
@@ -473,7 +471,7 @@ class Component {
         return handle;
     }
 
-    // The key that names the node and its ImGui items, which a node that its GUI builds again in the same place takes too.
+    // The key that names the node and its items, which a node that its GUI builds again in the same place takes too.
     [[nodiscard]] NodeKey getKey() const noexcept {
         return key;
     }
@@ -918,7 +916,7 @@ class Component {
     std::shared_ptr<Transform> transform = std::make_shared<Transform>();
     ItemStack::Id drawId = 0;
 
-    // Names the ImGui items of the node, so a node that its GUI builds again keeps the state of its items: its id, or its kind and its place among its siblings, and in the template of a collection cell its place in the template, so the items follow the item the cell shows.
+    // Names the items of the node, so a node that its GUI builds again keeps the state of its items: its id, or its kind and its place among its siblings, and in the template of a collection cell its place in the template, so the items follow the item the cell shows.
     NodeKey key;
     NodeHandle handle;
 

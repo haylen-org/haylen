@@ -7,8 +7,6 @@
 #include <string_view>
 #include <utility>
 
-#include <imgui.h>
-
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -33,7 +31,7 @@ class PointerRegion;
 
 class Painter;
 
-// The one implementation of every control the components draw, so each kind looks the same wherever it appears. The items of a control take the pointer, the keyboard and the focus in UI coordinates, which are ImGui screen coordinates, while the kind draws, and its paint records into the draw list of a painter in the coordinates its node paints in. A part whose look follows the pointer and the presses, such as the fill of a button, paints in the highlight of the node, so a hover records no text.
+// The one implementation of every control the components draw, so each kind looks the same wherever it appears. The items of a control take the pointer, the keyboard and the focus in UI coordinates while the kind draws, and its paint records into the draw list of a painter in the coordinates its node paints in. A part whose look follows the pointer and the presses, such as the fill of a button, paints in the highlight of the node, so a hover records no text.
 class Widgets final {
   public:
     enum class ButtonVariant : std::uint8_t {
@@ -92,16 +90,16 @@ class Widgets final {
 
     [[nodiscard]] static ToneColors getToneColors(Tone tone) noexcept;
 
-    // Adds a part of the node being drawn that the pointer presses, and registers it as a focus target unless the flags keep it out of navigation. The part reads the pointer from the state of its node, where the GUI layer hands the node the pointer that hovers it and the press that goes down on it: the pointer hovers the part while it lies over it, a press holds it while it is down, and a press that ends over the part as a tap clicks it, while accept presses and holds it through the focus. A press gives the part the focus when it takes the focus. Its state folds into the highlight of the node, which gets the focus ring around the part while it has the visible focus. The radius is the corner radius of the control. Parts outside the visible clip report nothing.
-    [[nodiscard]] static Interaction interact(Context& context, const math::Rect2D& bounds, float radius, std::string_view label = "##item", ImGuiButtonFlags flags = ImGuiButtonFlags_None);
+    // Adds a part of the node being drawn that the pointer presses, and registers it as a focus target unless `navigable` keeps it out of navigation. The part reads the pointer from the state of its node, where the GUI layer hands the node the pointer that hovers it and the press that goes down on it: the pointer hovers the part while it lies over it, a press holds it while it is down, and a press that ends over the part as a tap clicks it, while accept presses and holds it through the focus. A press gives the part the focus when it takes the focus. Its state folds into the highlight of the node, which gets the focus ring around the part while it has the visible focus. The radius is the corner radius of the control. Parts outside the visible clip report nothing.
+    [[nodiscard]] static Interaction interact(Context& context, const math::Rect2D& bounds, float radius, std::string_view label = "##item", bool navigable = true);
 
-    // Shows a region that is no node to the GUI layer for the frame, in the window being drawn, such as a button of a message, and reads what the pointer did to it the way `interact` reads a part, which settles the state of the region for the next frame. The region keeps the gestures its owner gave it.
+    // Shows a region that is no node to the GUI layer for the frame, in the pane being drawn, such as a button of a message, and reads what the pointer did to it the way `interact` reads a part, which settles the state of the region for the next frame. The region keeps the gestures its owner gave it.
     [[nodiscard]] static Interaction interactRegion(Context& context, GuiLayer& layer, const std::shared_ptr<PointerRegion>& region, const math::Rect2D& area, ItemStack::Id id);
 
     // Adds a part that the pointer drags, such as the handle of a splitter or the title bar of a window, which claims the pointer of a press at once, so the press holds it wherever the pointer moves and nothing around it scrolls, and otherwise works as `interact`.
-    [[nodiscard]] static Interaction drag(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, ImGuiButtonFlags flags = ImGuiButtonFlags_None);
+    [[nodiscard]] static Interaction drag(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, bool navigable = true);
 
-    // Whether any part of the bounds shows inside the clip of the window being drawn, where the transforms of the nodes around them move and scale them, so long collections skip drawing what is scrolled out of view.
+    // Whether any part of the bounds shows inside the clip of the pane being drawn, where the transforms of the nodes around them move and scale them, so long collections skip drawing what is scrolled out of view.
     [[nodiscard]] static bool isVisible(const Context& context, const math::Rect2D& bounds);
 
     // Hands the node being drawn the focus ring of its `focusRing` part, the offset of its outline outside the bounds, while the item has the visible focus, with corners concentric to the corners of the control.
@@ -145,7 +143,7 @@ class Widgets final {
 
     [[nodiscard]] static math::Vec2 measureToggle(Context& context, std::string_view label, float availableWidth = Constraints::kUnbounded);
 
-    // Moves the knob of a toggle toward the side of its value over the transition duration of the theme, kept in the ImGui storage of the item, and returns where it stands eased from 0 off to 1 on, asking for frames while it moves.
+    // Moves the knob of a toggle toward the side of its value over the transition duration of the theme, kept in the item stack, and returns where it stands eased from 0 off to 1 on, asking for frames while it moves.
     [[nodiscard]] static float slideToggle(Context& context, ItemStack::Id item, bool value);
 
     // What a slider did in a frame: whether the value changed, and the state of its knob, which the pointer is over or drags, with the id and the bounds of its part.
@@ -184,10 +182,10 @@ class Widgets final {
     static bool closeImage(Painter& painter, Context& context, const math::Rect2D& area, const InteractionState& state);
 
     // Paints a chevron of two strokes with round ends pointing in a direction, as long across as the size in design units and centered on a point.
-    static void arrow(Painter& painter, Context& context, math::Vec2 center, float size, ImGuiDir direction, math::Color color);
+    static void arrow(Painter& painter, Context& context, math::Vec2 center, float size, FocusDirection direction, math::Color color);
 
     // Returns the direction an arrow points in the direction of the UI, which swaps left and right in a right-to-left UI, so an arrow that means forward points the way the UI reads.
-    [[nodiscard]] static ImGuiDir mirror(const Context& context, ImGuiDir direction) noexcept;
+    [[nodiscard]] static FocusDirection mirror(const Context& context, FocusDirection direction) noexcept;
 
     // Returns the step a horizontal direction the player pressed takes along a control that grows toward the end of the UI: one forward when it points toward the end and one back otherwise.
     [[nodiscard]] static int getStep(const Context& context, FocusDirection direction) noexcept;
@@ -217,7 +215,7 @@ class Widgets final {
     [[nodiscard]] static SurfaceSet getSurfaces(ButtonVariant variant) noexcept;
 
   private:
-    [[nodiscard]] static Interaction interactPart(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, ImGuiButtonFlags flags, bool claims);
+    [[nodiscard]] static Interaction interactPart(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, bool navigable, bool claims);
 
     // Where the icon and the label of a button lie before the direction of the UI mirrors them, whether the label wraps and whether it shows.
     struct ButtonParts {

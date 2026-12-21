@@ -6,15 +6,13 @@
 #include <stdexcept>
 #include <string>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
@@ -154,23 +152,12 @@ TEST_F(AnchorTest, WritesTheInsetsOfTheSafeAreaOutsideIt) {
     auto gui = mount(R"({"kind": "button", "id": "back", "text": "Back", "anchor": "topLeft"})", haylen::ui::Placement::Safe);
     getUi().setSafeAreaVisible(true);
     frames(2);
-    getUi().getBackend().makeCurrent();
     const haylen::math::Rect2D safe = getEngine().getService<haylen::graphics::Viewport>().getSafeRect().translated(-getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin());
-    const ImU32 color = ImGui::ColorConvertFloat4ToU32({getUi().getTheme().getColor(haylen::ui::Theme::Color::Warning).r, getUi().getTheme().getColor(haylen::ui::Theme::Color::Warning).g, getUi().getTheme().getColor(haylen::ui::Theme::Color::Warning).b, 1.0F});
-    const ImVec2 white = ImGui::GetDrawListSharedData()->TexUvWhitePixel;
-    int glyphs = 0;
-    for (const ImDrawList* list : getDrawData(getUi()).CmdLists) {
-        for (const ImDrawVert& vertex : list->VtxBuffer) {
-            if (vertex.col != color || (vertex.uv.x == white.x && vertex.uv.y == white.y)) {
-                continue;
-            }
-
-            ++glyphs;
-            EXPECT_FALSE(safe.inset({4.0F, 4.0F, 4.0F, 4.0F}).contains(haylen::math::Vec2{vertex.pos.x, vertex.pos.y}));
-        }
-    }
-
-    EXPECT_GT(glyphs, 0);
+    const haylen::ui::DrawListPlayer::Drawn drawn = getUi().getBackend().inspect();
+    const auto label = std::ranges::find_if(drawn.texts, [](const haylen::ui::DrawListPlayer::DrawnText& text) { return text.content.starts_with("Safe area"); });
+    ASSERT_NE(label, drawn.texts.end());
+    EXPECT_EQ(label->style.color, getUi().getTheme().getColor(haylen::ui::Theme::Color::Warning));
+    EXPECT_FALSE(safe.inset({4.0F, 4.0F, 4.0F, 4.0F}).contains(label->origin));
     EXPECT_FALSE(getBounds(*gui, "back").isEmpty());
 }
 

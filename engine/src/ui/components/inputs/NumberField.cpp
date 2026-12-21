@@ -5,7 +5,6 @@
 #include <system_error>
 
 #include <fast_float/fast_float.h>
-#include <imgui.h>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"

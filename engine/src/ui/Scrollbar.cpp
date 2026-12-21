@@ -3,9 +3,6 @@
 #include <algorithm>
 #include <optional>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"

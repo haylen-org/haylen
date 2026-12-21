@@ -2,8 +2,6 @@
 
 #include <cstdint>
 
-#include <imgui.h>
-
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ItemStack.hpp"

@@ -8,9 +8,12 @@ namespace haylen::ui {
 
 void Panes::recover() noexcept {
     open.clear();
+    clips.clear();
 }
 
-void Panes::beginFrame() {
+void Panes::beginFrame(const math::Rect2D& area) {
+    display = area;
+    clips.clear();
     std::swap(shown, drawing);
     drawing.clear();
     for (std::size_t index = 0; index < used; ++index) {
@@ -23,6 +26,7 @@ void Panes::beginFrame() {
 void Panes::begin(const Options& options) {
     const std::span<Pane> begun(panes.data(), used);
     const auto found = std::ranges::find(begun, options.id, &Pane::id);
+    clips.push_back(options.clip.value_or(options.area));
     if (found != begun.end()) {
         open.push_back(static_cast<std::size_t>(std::distance(begun.begin(), found)));
         return;
@@ -50,6 +54,15 @@ void Panes::begin(const Options& options) {
 
 void Panes::end() {
     open.pop_back();
+    clips.pop_back();
+}
+
+void Panes::pushClip(const math::Rect2D& area) {
+    clips.push_back(area.intersection(getClip()));
+}
+
+void Panes::popClip() {
+    clips.pop_back();
 }
 
 std::optional<Panes::Id> Panes::getCurrent() const noexcept {
@@ -60,7 +73,7 @@ std::optional<Panes::Id> Panes::getCurrent() const noexcept {
     return panes[open.back()].id;
 }
 
-void Panes::record(const WindowPaint::Command& command) {
+void Panes::record(const Command& command) {
     panes[open.back()].commands.push_back(command);
 }
 

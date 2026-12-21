@@ -1,6 +1,4 @@
 #include <gtest/gtest.h>
-#include <imgui.h>
-#include <imgui_internal.h>
 
 #include <lua.hpp>
 
@@ -71,7 +69,7 @@ class HotReloadPluginTest : public PackageEditTest {
     };
 };
 
-// A changed font file and a changed sound file change in place: the font asset takes the new file and lays its text out again, the UI draws the family of the font library that holds it with the new file from its next frame of ImGui, and the sound plays the new samples from its next voice on.
+// A changed font file and a changed sound file change in place: the font asset takes the new file and lays its text out again, and the sound plays the new samples from its next voice on.
 TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     test::LuaFixture fixture({{"source/main.lua", ""}}, nullptr, {.development = true});
     fixture.package().setFile("content/fonts/title.ttf", test::FontCollection::read("lilita-one-regular.ttf"));
@@ -81,7 +79,6 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     haylen::core::Engine& engine = fixture.engine();
     const std::shared_ptr<haylen::text::Font> font = engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", "fonts/title.ttf");
     const haylen::math::Vec2 before = font->measure("Hello", {.size = 32.0F});
-    const int uiFontSize = engine.getService<haylen::ui::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize;
     haylen::core::Json report;
     const haylen::core::Connection connection = engine.getService<haylen::platform::HotReloadPlugin>().reloaded.connect([&report](const haylen::platform::HotReloadPlugin::Report& value) { report = value.toJson(); });
 
@@ -100,7 +97,6 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     EXPECT_EQ(font->getRevision(), 1U);
     EXPECT_EQ(engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", "fonts/title.ttf"), font);
     EXPECT_NE(font->measure("Hello", {.size = 32.0F}).x, before.x);
-    EXPECT_NE(engine.getService<haylen::ui::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize, uiFontSize);
     EXPECT_EQ(fixture.lua("return string.format('%.1f', beep.duration)"), "1.0");
 }
 

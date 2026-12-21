@@ -88,7 +88,6 @@ TEST_F(LayoutEngineTest, AnswersARepeatedMeasureFromTheCacheOfTheNode) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "title", "text": "Haylen Island"}]})");
     frames(2);
     Component& title = getComponent(*gui, "title");
-    getUi().getBackend().makeCurrent();
     LayoutContext layout(getUi().getContext());
     const LayoutStats& stats = layout.getStats();
     const Constraints room = Constraints::forWidth(123.0F);

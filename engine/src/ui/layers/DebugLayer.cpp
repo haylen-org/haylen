@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <utility>
 
-#include <imgui_internal.h>
-
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
@@ -47,12 +45,12 @@ void DebugLayer::endWindows() {
         }
     }
 
-    windowsFrame = backend.getImGuiContext()->FrameCount;
+    windowsFrame = backend.getFrame();
 }
 
-// The input of a frame lands on what the frame before it showed, so windows that the last frame of ImGui left out take nothing.
+// The input of a frame lands on what the frame before it showed, so windows that the last frame of the backend left out take nothing.
 bool DebugLayer::hasWindows() const {
-    return windowsFrame == backend.getImGuiContext()->FrameCount && !windows.empty();
+    return windowsFrame == backend.getFrame() && !windows.empty();
 }
 
 bool DebugLayer::hitTest(math::Vec2 point) const {

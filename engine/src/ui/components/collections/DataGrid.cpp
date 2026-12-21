@@ -5,7 +5,6 @@
 #include <utility>
 
 #include <fast_float/fast_float.h>
-#include <imgui.h>
 
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/CollectionCell.hpp"

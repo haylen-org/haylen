@@ -1,5 +1,4 @@
 #include <gtest/gtest.h>
-#include <imgui.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -141,7 +140,7 @@ TEST_F(GuiLayerTest, AStickClaimsItsFingerWhileASecondFingerTapsAButton) {
     frames();
     EXPECT_GT(getEngine().getService<input::VirtualInput>().getStick("move").x, 0.9F);
 
-    // A finger reaches Dear ImGui a frame after it lands, so its tap clicks in the second frame after it lifts and the app hears the click in the third.
+    // A tap clicks in the second frame after it lifts and the app hears the click in the third.
     touch(platform::Event::Type::TouchBegan, 2, save);
     frames();
     touch(platform::Event::Type::TouchEnded, 2, save);
@@ -275,25 +274,6 @@ TEST_F(GuiLayerTest, ASecondFingerCancelsThePressOfAButton) {
     touch(platform::Event::Type::TouchEnded, 2, load);
     frames(3);
     EXPECT_FALSE(hasEvent("save:click"));
-}
-
-// Dear ImGui hears nothing of a pointer over a GUI, whose nodes hear it through the layer and whose areas read it from the pointer of the UI.
-TEST_F(GuiLayerTest, DearImGuiHearsNothingOfAPointerOverAGui) {
-    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "button", "id": "save", "text": "Save", "width": 200, "height": 80}]})");
-    frames(2);
-    const math::Vec2 save = getBounds(*gui, "save").getCenter();
-    pointer(platform::Event::Type::MouseMove, save);
-    pointer(platform::Event::Type::MouseDown, save);
-    frames(2);
-    EXPECT_TRUE(getComponent(*gui, "save").getPointerState().isPressed());
-    EXPECT_TRUE(getUi().getBackend().getPointer().isDown());
-    EXPECT_FALSE(ImGui::IsMousePosValid());
-    EXPECT_FALSE(ImGui::IsMouseDown(ImGuiMouseButton_Left));
-    EXPECT_TRUE(getUi().isUsingPointer());
-
-    pointer(platform::Event::Type::MouseUp, save);
-    frames(3);
-    EXPECT_TRUE(hasEvent("save:click"));
 }
 
 // A press on a window of the UI brings it to the front, so the next press where it overlaps another window reaches the window that came to the front.

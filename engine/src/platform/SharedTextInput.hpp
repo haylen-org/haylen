@@ -7,7 +7,7 @@
 
 namespace haylen::platform {
 
-// The one native text input of the platform, which the editors of the engine and the plain keyboard of the window share. An editor, a text field of the UI, the field of the app or the plain keyboard that the UI opens for its ImGui inputs, holds it from its edit until its finish. The plain keyboard that the app asks for with `Window::setKeyboardVisible` shows while no editor holds the input, so it opens once the editor finishes, and asking for it or closing it while an editor holds the input never takes the input from the editor. Every plain keyboard reaches the platform with a revision of its own, so the platform starts it empty.
+// The one native text input of the platform, which the editors of the engine and the plain keyboard of the window share. An editor, a text field of the UI or the field of the app, holds it from its edit until its finish. The plain keyboard that the app asks for with `Window::setKeyboardVisible` shows while no editor holds the input, so it opens once the editor finishes, and asking for it or closing it while an editor holds the input never takes the input from the editor. Every plain keyboard reaches the platform with a revision of its own, so the platform starts it empty.
 class SharedTextInput final : public TextInput {
   public:
     explicit SharedTextInput(TextInput& platformInput) noexcept : input(platformInput) {}

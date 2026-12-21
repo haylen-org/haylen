@@ -7,15 +7,15 @@
 #include <string>
 #include <tuple>
 
-#include <imgui.h>
-
 #include "core/VariantJson.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/NodeEvent.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 #include "haylen/ui/style/PartStyle.hpp"
 #include "ui/motion/MotionSet.hpp"
@@ -204,31 +204,31 @@ const GuiInspector::Drawn* GuiInspector::findDrawn(const Component& node) const 
     return &*found;
 }
 
-// The bands of the margin and of the padding shade between the boxes, the border box outlines, and a clip that cuts the node outlines where it cuts.
-void GuiInspector::drawLayoutBounds(std::size_t first) const {
+// The bands of the margin and of the padding shade between the boxes, the border box outlines, and a clip that cuts the node outlines where it cuts. The bounds lie on the screen already, so they draw without the transforms of the nodes around the GUI.
+void GuiInspector::drawLayoutBounds(Context& context, std::size_t first) const {
     if (!layoutBoundsVisible) {
         return;
     }
 
-    ImDrawList& list = *ImGui::GetForegroundDrawList();
-    const ImU32 marginColor = ImGuiConverter::toImU32(kMarginColor);
-    const ImU32 paddingColor = ImGuiConverter::toImU32(kPaddingColor);
-    const ImU32 borderColor = ImGuiConverter::toImU32(kBorderColor);
-    const ImU32 clipColor = ImGuiConverter::toImU32(kClipColor);
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
     for (std::size_t index = first; index < recording.size(); ++index) {
         const Drawn& drawn = recording[index];
-        for (const auto& [outer, inner, color] : {std::tuple{drawn.margin, drawn.border, marginColor}, std::tuple{drawn.border, drawn.content, paddingColor}}) {
-            list.AddRectFilled({outer.x, outer.y}, {outer.getRight(), inner.y}, color);
-            list.AddRectFilled({outer.x, inner.getBottom()}, {outer.getRight(), outer.getBottom()}, color);
-            list.AddRectFilled({outer.x, inner.y}, {inner.x, inner.getBottom()}, color);
-            list.AddRectFilled({inner.getRight(), inner.y}, {outer.getRight(), inner.getBottom()}, color);
+        for (const auto& [outer, inner, color] : {std::tuple{drawn.margin, drawn.border, kMarginColor}, std::tuple{drawn.border, drawn.content, kPaddingColor}}) {
+            painter.drawShape({.bounds = math::Rect2D::fromMinMax(outer.getMin(), {outer.getRight(), inner.y}), .color = color});
+            painter.drawShape({.bounds = math::Rect2D::fromMinMax({outer.x, inner.getBottom()}, outer.getMax()), .color = color});
+            painter.drawShape({.bounds = math::Rect2D::fromMinMax({outer.x, inner.y}, {inner.x, inner.getBottom()}), .color = color});
+            painter.drawShape({.bounds = math::Rect2D::fromMinMax({inner.getRight(), inner.y}, {outer.getRight(), inner.getBottom()}), .color = color});
         }
 
-        list.AddRect({drawn.border.x, drawn.border.y}, {drawn.border.getRight(), drawn.border.getBottom()}, borderColor);
+        painter.drawOutline(drawn.border, 0.0F, kBorderWidth, kBorderColor);
         if (drawn.screenClip && !drawn.screenClip->contains(drawn.border)) {
-            const math::Rect2D& clip = *drawn.screenClip;
-            list.AddRect({clip.x, clip.y}, {clip.getRight(), clip.getBottom()}, clipColor, 0.0F, 2.0F);
+            painter.drawOutline(*drawn.screenClip, 0.0F, kClipWidth, kClipColor);
         }
+    }
+
+    if (!list.empty()) {
+        context.getBackend().addSegment({.list = &list});
     }
 }
 

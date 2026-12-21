@@ -431,6 +431,7 @@ set(HAYLEN_TEST_SOURCES
   ui/GuiHandoverTests.cpp
   ui/GuiLayerTests.cpp
   ui/GuiTests.cpp
+  ui/ImmediateGuiTests.cpp
   ui/InspectorTests.cpp
   ui/LabelTests.cpp
   ui/LayerTests.cpp
@@ -503,6 +504,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/FakeVideoDecoder.cpp
   support/GltfFiles.cpp
   support/HttpHead.cpp
+  support/ImmediateGuiPlugin.cpp
   support/MaterialShaders.cpp
   support/MeshChecks3D.cpp
   support/ReadRecordingPackage.cpp

@@ -7,8 +7,6 @@
 #include <string_view>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/localization/DateFormat.hpp"
 #include "haylen/math/Rect2D.hpp"

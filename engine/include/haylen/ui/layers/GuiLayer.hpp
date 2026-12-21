@@ -4,13 +4,17 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/FunctionRef.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Controls.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -25,11 +29,12 @@
 
 namespace haylen::ui {
 
+class Backend;
 class FocusNavigator;
-class ImGuiLayer;
 class InputContext;
+class InputRouter;
 
-// The layer of the GUIs of the app, which lies over the layer of Dear ImGui and hit tests what the GUIs drew in the last frame, from the top, in the pane that the pointer is over, so a popup or a sheet takes the pointer from the GUIs under it. A pointer that goes down on a GUI opens a gesture arena with the gestures that the nodes under it want, from the innermost node out, and the areas of the UI that are no node, such as the surface of a sheet or a message, take the pointer through their pointer regions where they lie on top. A node that wins the pointer at once, such as a touch control or a slider that claims it, hears every later event of the pointer until it goes up. A press goes down on the innermost node that wants a press, which hears the pointer until it goes up or until the arena gives it to another member, such as an area that scrolls once the finger travels past the slop, which cancels the press. Every other pointer over what the GUIs drew reaches the pointer frame of the UI alone, which the areas that scroll read, and Dear ImGui hears only the pointers over its own windows, such as those of `haylen.imgui`. A pointer that slides onto a node that takes sliding pointers goes to that node until it slides off, and the mouse and a pen that hover tell the nodes under them that they enter and leave, from the common ancestor of where they were and where they are, and tell the innermost node which of its parts they are over. Keys, text and navigation actions go to the node with the focus and out from it to the root of its GUI, and a node that takes a key or an action that goes down hears it until it goes up.
+// The layer of the GUIs of the app, which owns the input of the backend of the UI, so the backend hears every event that reaches the layer once, and hit tests what the GUIs drew in the last frame, from the top, in the pane that the pointer is over, so a popup or a sheet takes the pointer from the GUIs under it. A pointer that goes down on a GUI opens a gesture arena with the gestures that the nodes under it want, from the innermost node out, and the areas of the UI that are no node, such as the surface of a sheet or a message, take the pointer through their pointer regions where they lie on top. A node that wins the pointer at once, such as a touch control or a slider that claims it, hears every later event of the pointer until it goes up. A press goes down on the innermost node that wants a press, which hears the pointer until it goes up or until the arena gives it to another member, such as an area that scrolls once the finger travels past the slop, which cancels the press. Every other pointer reaches the pointer frame of the UI, which the areas that scroll read, and the layer takes it only over what the GUIs drew. A pointer that slides onto a node that takes sliding pointers goes to that node until it slides off, and the mouse and a pen that hover tell the nodes under them that they enter and leave, from the common ancestor of where they were and where they are, and tell the innermost node which of its parts they are over. Keys, text and navigation actions go to the node with the focus and out from it to the root of its GUI, and a node that takes a key or an action that goes down hears it until it goes up. The keys and the text that no node takes reach the backend, which keeps them while a field edits.
 class GuiLayer final : public Layer {
   public:
     // How an arena ended, the GUI and node of the member that won, and the real time of the UI when it ended.
@@ -51,7 +56,22 @@ class GuiLayer final : public Layer {
         bool alone = false;
     };
 
-    GuiLayer(ImGuiLayer& imguiLayer, FocusNavigator& focusNavigator);
+    // Tells whether the UI answers a navigation action itself, such as accept while a control has the focus.
+    using ActionAnswer = std::function<bool(NavigationInput::Action action)>;
+
+    GuiLayer(Backend& uiBackend, FocusNavigator& focusNavigator);
+
+    void setActionAnswer(ActionAnswer value) {
+        actionAnswer = std::move(value);
+    }
+
+    // Starts the frame of the backend, where the navigation actions that a node or a layer above this one holds stay up.
+    void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const InputRouter& router);
+
+    // The navigation actions that a node or a layer above this one held when the frame began, which the focus navigator leaves alone too.
+    [[nodiscard]] const std::bitset<NavigationInput::kActionCount>& getWithheldActions() const noexcept {
+        return withheld;
+    }
 
     [[nodiscard]] int getOrder() const noexcept override {
         return kGuiOrder;
@@ -95,6 +115,8 @@ class GuiLayer final : public Layer {
     bool handleAction(const ActionEvent& event) override;
     [[nodiscard]] bool isUsingPointer(bool held) const override;
     [[nodiscard]] bool isUsingPress(const PointerEvent& down) const override;
+    [[nodiscard]] bool isUsingKeyboard(bool held) const override;
+    void draw(const DrawContext& context) override;
     [[nodiscard]] bool isAnimating() const override;
 
   private:
@@ -113,7 +135,7 @@ class GuiLayer final : public Layer {
         [[nodiscard]] bool isSame(const Target& other) const noexcept;
     };
 
-    // A pointer that went down on the layer: the targets of the members of its arena, the target that claimed it or that it slid onto, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone, whether it went down on a window of Dear ImGui that holds no GUI, which then hears it, and where it is now. The pointer frame of the UI hears every other pointer the layer took, which Dear ImGui sees away from its windows.
+    // A pointer that went down on the layer: the targets of the members of its arena, the target that claimed it or that it slid onto, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone, and where it is now. The pointer frame of the UI hears every other pointer.
     struct Press {
         bool active = false;
         PointerEvent::Device device = PointerEvent::Device::Mouse;
@@ -127,7 +149,6 @@ class GuiLayer final : public Layer {
         bool appPress = false;
         bool taken = false;
         bool native = false;
-        bool imgui = false;
         math::Vec2 position;
         double time = 0.0;
     };
@@ -184,10 +205,10 @@ class GuiLayer final : public Layer {
     bool end(const PointerEvent& event);
     bool wheel(const PointerEvent& event);
 
-    // Hands an event that no node holds to Dear ImGui where it drew in the last frame, and returns whether it took it.
+    // Hands an event that no node holds to the pointer frame of the UI and leaves it to the layers under this one.
     bool passOn(const PointerEvent& event);
 
-    // Hands an event of a pointer that the layer took on to Dear ImGui, when the press went down on a window of its own, or to the pointer frame of the UI.
+    // Hands an event of a pointer that no target holds alone to the pointer frame of the UI.
     void forward(const Press& record, const PointerEvent& event);
 
     // Whether a press is the UI's, and whether a target is a play area, whose presses stay the app's.
@@ -218,8 +239,10 @@ class GuiLayer final : public Layer {
     // Follows and keeps the decisions the arena made since the last call, with the node of the member that won each one.
     void collectDecisions(double time);
 
-    ImGuiLayer& below;
+    Backend& backend;
     FocusNavigator& focus;
+    ActionAnswer actionAnswer;
+    std::bitset<NavigationInput::kActionCount> withheld;
     GestureArena arena;
     std::vector<Shown> shown;
     std::array<Press, GestureArena::kMaxPointers> presses{};

@@ -1,10 +1,8 @@
 #include "ui/components/overlays/Window.hpp"
 
 #include <algorithm>
+#include <array>
 #include <utility>
-
-#include <imgui.h>
-#include <imgui_internal.h>
 
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
@@ -188,7 +186,8 @@ void Window::paintTitle(Painter& painter, Context& context, const math::Rect2D& 
     } else {
         const float border = context.getMetric(Theme::Metric::BorderWidth);
         const math::Rect2D fill = math::Rect2D::fromMinMax({bar.x + border, bar.y + border}, {bar.getRight() - border, bar.getBottom()});
-        Surfaces::fill(painter, fill, context.getColor(Theme::Color::Raised), Surfaces::getInnerRadius(context.getMetric(Theme::Metric::PanelRadius), border), ImDrawFlags_RoundTop);
+        const float top = Surfaces::getInnerRadius(context.getMetric(Theme::Metric::PanelRadius), border);
+        Surfaces::fill(painter, fill, context.getColor(Theme::Color::Raised), std::array<float, 4>{top, top, 0.0F, 0.0F});
         Widgets::line(painter, {bar.x, bar.getBottom()}, {bar.getRight(), bar.getBottom()}, border, context.getColor(Theme::Color::Border));
     }
 
@@ -213,7 +212,7 @@ void Window::drawTitle(Context& context, const math::Rect2D& bar) {
     }
 
     // The title bar moves the window while the pointer holds it, and the new place is reported once it lets go.
-    const Widgets::Interaction drag = Widgets::drag(context, grip, 0.0F, "##title", ImGuiButtonFlags_NoNavFocus);
+    const Widgets::Interaction drag = Widgets::drag(context, grip, 0.0F, "##title", false);
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
     if (drag.isPressed() && press) {
         if (!dragging) {
@@ -222,7 +221,7 @@ void Window::drawTitle(Context& context, const math::Rect2D& bar) {
 
         position = press->position + grabbed;
         dragging = true;
-        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+        context.getBackend().setCursor(platform::Window::Cursor::ResizeAll);
     } else if (std::exchange(dragging, false)) {
         // The place the person dragged the window to becomes the place it reads back as, so its properties put it there again.
         const math::Vec2 moved = context.toDesign(*position);

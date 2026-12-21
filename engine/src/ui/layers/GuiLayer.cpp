@@ -2,20 +2,33 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <utility>
 
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/input/InputContext.hpp"
-#include "ui/layers/ImGuiLayer.hpp"
+#include "haylen/ui/input/InputRouter.hpp"
 
 namespace haylen::ui {
 
-GuiLayer::GuiLayer(ImGuiLayer& imguiLayer, FocusNavigator& focusNavigator) : below(imguiLayer), focus(focusNavigator) {
+GuiLayer::GuiLayer(Backend& uiBackend, FocusNavigator& focusNavigator) : backend(uiBackend), focus(focusNavigator) {
     decisions.reserve(kKeptDecisions);
+}
+
+// A layer of an order above this one, or of the same order added after it, lies above it, and the actions that it or a node of this layer holds never reach the navigation of the UI.
+void GuiLayer::beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const InputRouter& router) {
+    for (std::size_t index = 0; index < NavigationInput::kActionCount; ++index) {
+        const Layer* holder = router.getActionHolder(static_cast<NavigationInput::Action>(index));
+        const bool heldAbove = holder != nullptr && holder != this && holder->getOrder() >= getOrder();
+        withheld.set(index, heldAbove || !actionHolders[index].isEmpty());
+    }
+
+    backend.beginFrame(deltaSeconds, viewport, input, navigation, withheld);
 }
 
 void GuiLayer::configure(float pointsPerUnit, float longPressDuration) noexcept {
@@ -113,26 +126,26 @@ void GuiLayer::trackPointer(const std::optional<math::Vec2>& position, bool touc
     }
 }
 
-// The mouse that hovers what the GUIs drew is the UI's unless it lies on a play area, and so is the mouse whose press a node holds or that this layer handed Dear ImGui, while a press on a surface that no node holds leaves the mouse to the game once it moves off the GUIs.
+// The mouse that hovers what the GUIs drew is the UI's unless it lies on a play area, and so is the mouse whose press a node holds, while a press on a surface that no node holds leaves the mouse to the game once it moves off the GUIs.
 bool GuiLayer::isUsingPointer(bool) const {
     // clang-format off
     const auto holds = [](const Press& record) {
         const bool held = !record.pressed.isEmpty() || !record.holder.isEmpty();
-        return record.active && record.device == PointerEvent::Device::Mouse && (record.native || record.imgui || (held && !record.appPress));
+        return record.active && record.device == PointerEvent::Device::Mouse && (record.native || (held && !record.appPress));
     };
     // clang-format on
     const bool hovering = !trackedTouch && trackedCount > 0 && !isPlayArea(tracked[0]);
     return hovering || std::ranges::any_of(presses, holds);
 }
 
-// A press that a node holds, or that this layer handed Dear ImGui, is the UI's, unless a play area holds it, which keeps it the app's.
+// A press that a node holds is the UI's, unless a play area holds it, which keeps it the app's.
 bool GuiLayer::isUsingPress(const PointerEvent& down) const {
     const auto holds = [this, &down](const Press& record) { return record.active && record.device == down.device && record.id == down.id && isUsingPress(record); };
-    return std::ranges::any_of(presses, holds) || below.isUsingPress(down);
+    return std::ranges::any_of(presses, holds);
 }
 
 bool GuiLayer::isUsingPress(const Press& record) const {
-    if (record.native || record.imgui) {
+    if (record.native) {
         return true;
     }
 
@@ -143,8 +156,17 @@ bool GuiLayer::isPlayArea(const Target& target) const {
     return getInterest(target, {}).appPress;
 }
 
+// A field that edits keeps the keyboard, so the keys that no node takes stay with the UI meanwhile.
+bool GuiLayer::isUsingKeyboard(bool held) const {
+    return held || backend.isEditingText();
+}
+
+void GuiLayer::draw(const DrawContext& context) {
+    backend.render(context.renderer);
+}
+
 bool GuiLayer::isAnimating() const {
-    return arena.isWaiting();
+    return arena.isWaiting() || backend.isSettling();
 }
 
 void GuiLayer::reset() noexcept {
@@ -196,7 +218,12 @@ bool GuiLayer::handleKey(const KeyEvent& event) {
     const auto take = [&event](Component& node, InputContext& input) { return node.handleKey(input, event) || node.takeNamedKey(input, event); };
     const bool taken = route(keyHolders[index], event.down && !event.repeat, !event.down, take);
     heldKeys.set(index, !keyHolders[index].isEmpty());
-    return taken;
+    if (taken) {
+        return true;
+    }
+
+    backend.handleKey(event);
+    return backend.isEditingText();
 }
 
 // Text goes to the first node from the focus out that takes it and is held by no node, since every character stands alone.
@@ -209,12 +236,18 @@ bool GuiLayer::handleText(const TextEvent& event) {
         }
     }
 
-    return false;
+    backend.handleText(event);
+    return backend.isEditingText();
 }
 
 bool GuiLayer::handleAction(const ActionEvent& event) {
     const auto take = [&event](Component& node, InputContext& input) { return node.handleAction(input, event) || node.takeNamedAction(input, event); };
-    return route(actionHolders[static_cast<std::size_t>(event.action)], event.down, !event.down, take);
+    if (route(actionHolders[static_cast<std::size_t>(event.action)], event.down, !event.down, take)) {
+        return true;
+    }
+
+    // The backend reads the actions as the state of the navigation at the start of its frame, so only the presses that the UI answers stay with the layer.
+    return event.down && actionAnswer && actionAnswer(event.action);
 }
 
 bool GuiLayer::route(Target& holder, bool press, bool release, core::FunctionRef<bool(Component&, InputContext&)> take) {
@@ -257,29 +290,22 @@ bool GuiLayer::handlePointer(const PointerEvent& event) {
     case PointerEvent::Kind::Wheel:
         return wheel(event);
     case PointerEvent::Kind::Enter:
-        return false;
+        return passOn(event);
     case PointerEvent::Kind::Leave:
         break;
     }
 
-    // A pointer that this layer took moved the pointer of the UI, so it leaves from this layer too.
-    Hover* record = findHover(event.device, event.id);
-    if (record == nullptr) {
-        return false;
+    // A pointer that leaves leaves the nodes it hovered and the pointer of the UI.
+    if (Hover* record = findHover(event.device, event.id)) {
+        leaveHover(*record, event);
     }
 
-    const bool taken = record->taken;
-    leaveHover(*record, event);
-    if (taken) {
-        below.feed(event);
-    }
-
-    return false;
+    return passOn(event);
 }
 
 // What the GUIs and regions show lies from the bottom, so the topmost one that a point reaches in the pane under it is the one the person saw there. A GUI without input, such as one under a presentation, lets the pointer through, and a region that a GUI lies on, such as the surface of a sheet, takes the points where no node of that GUI takes the pointer. Only the nodes in the pane under the point hold it, so the nodes around a control whose popup the point lies on, such as the list that holds a combo box, never take the pointer from the popup, and while an overlay is open no pane but an overlay takes it.
 std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const {
-    const std::optional<Panes::Id> pane = below.findPointerPane(point);
+    const std::optional<Panes::Id> pane = backend.findPointerPane(point);
     const OverlayCollector& overlays = focus.getOverlays();
     if (!pane || (!overlays.isEmpty() && !overlays.isOverlayPane(*pane))) {
         return 0;
@@ -394,7 +420,7 @@ std::size_t GuiLayer::addMembers(const GestureInterest& interest, const Target& 
     return count;
 }
 
-// A press opens the arena of its pointer with what the targets under it want, from the innermost out, where a node inside a disabled one wants nothing. A target that claims the pointer holds it from now on, and otherwise the innermost target that wants a press hears it go down. Every press that no target claimed goes on to Dear ImGui where it drew, or to the game where it did not.
+// A press opens the arena of its pointer with what the targets under it want, from the innermost out, where a node inside a disabled one wants nothing. A target that claims the pointer holds it from now on, and otherwise the innermost target that wants a press hears it go down. Every press that no target claimed reaches the pointer frame of the UI, and the game where the GUIs drew nothing.
 bool GuiLayer::press(const PointerEvent& event) {
     Press* found = findPress(event.device, event.id);
     if (found == nullptr) {
@@ -462,20 +488,10 @@ bool GuiLayer::press(const PointerEvent& event) {
         record.pressed = {};
     }
 
-    // A press on what the GUIs drew reaches the pointer frame of the UI alone, and a press on a window of Dear ImGui that holds no GUI reaches Dear ImGui.
+    // A press on what the GUIs drew is the UI's alone, while a press elsewhere moves the pointer of the UI and goes on to the game.
     collectDecisions(event.time);
-    if (depth > 0) {
-        record.taken = true;
-        below.record(event);
-        return true;
-    }
-
-    record.imgui = below.hitTest(event.position);
-    record.taken = record.imgui;
-    if (record.imgui) {
-        below.feed(event);
-    }
-
+    record.taken = depth > 0;
+    backend.handlePointer(event);
     return record.taken;
 }
 
@@ -499,18 +515,14 @@ bool GuiLayer::holdFocused(Press& record, const PointerEvent& event) {
     return true;
 }
 
-// A pointer that moves over what the GUIs drew reaches the pointer frame of the UI alone, and elsewhere Dear ImGui hears it where it drew.
+// A pointer that moves reaches the pointer frame of the UI, and over what the GUIs drew it is the UI's alone.
 bool GuiLayer::move(const PointerEvent& event) {
     Press* record = findPress(event.device, event.id);
     if (record == nullptr) {
         const std::size_t depth = findPath(event.position, path);
-        if (depth > 0) {
-            below.record(event);
-        }
-
-        const bool taken = depth > 0 || passOn(event);
-        hover(event, depth, taken);
-        return taken;
+        backend.handlePointer(event);
+        hover(event, depth, depth > 0);
+        return depth > 0;
     }
 
     record->position = event.position;
@@ -536,10 +548,8 @@ bool GuiLayer::move(const PointerEvent& event) {
 }
 
 void GuiLayer::forward(const Press& record, const PointerEvent& event) {
-    if (record.imgui) {
-        below.feed(event);
-    } else if (record.taken && !record.native) {
-        below.record(event);
+    if (!record.native) {
+        backend.handlePointer(event);
     }
 }
 
@@ -547,7 +557,7 @@ void GuiLayer::forward(const Press& record, const PointerEvent& event) {
 bool GuiLayer::end(const PointerEvent& event) {
     Press* record = findPress(event.device, event.id);
     if (record == nullptr) {
-        return false;
+        return passOn(event);
     }
 
     arena.close(event);
@@ -566,7 +576,7 @@ bool GuiLayer::end(const PointerEvent& event) {
     *record = Press{};
     if (event.kind == PointerEvent::Kind::Up && event.device != PointerEvent::Device::Touch) {
         const std::size_t depth = findPath(event.position, path);
-        hover(event, depth, depth > 0 || below.hitTest(event.position));
+        hover(event, depth, depth > 0);
     }
 
     return taken;
@@ -578,20 +588,16 @@ bool GuiLayer::wheel(const PointerEvent& event) {
         return passOn(event);
     }
 
-    below.record(event);
+    backend.handlePointer(event);
     return true;
 }
 
 bool GuiLayer::passOn(const PointerEvent& event) {
-    if (!below.hitTest(event.position)) {
-        return false;
-    }
-
-    below.feed(event);
-    return true;
+    backend.handlePointer(event);
+    return false;
 }
 
-// A pointer that a node claimed stays with it wherever it moves, while a pointer that a node holds as a sliding pointer, or that no node holds, goes to the node under it that takes sliding pointers, and Dear ImGui hears no more of a pointer that it held once a node takes it. A press that slides onto such a node ends.
+// A pointer that a node claimed stays with it wherever it moves, while a pointer that a node holds as a sliding pointer, or that no node holds, goes to the node under it that takes sliding pointers. A press that slides onto such a node ends.
 void GuiLayer::slide(Press& record, const PointerEvent& event) {
     if (!record.holder.isEmpty() && !record.slides) {
         return;

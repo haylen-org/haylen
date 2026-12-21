@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -8,13 +7,12 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/ItemStack.hpp"
+#include "haylen/ui/input/KeyState.hpp"
 #include "ui/editing/EditableText.hpp"
 #include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextHandles.hpp"
@@ -40,7 +38,7 @@ class TextSession final {
         std::string text;
     };
 
-    explicit TextSession(platform::TextInput& platformInput) : input(platformInput) {}
+    TextSession(platform::TextInput& platformInput, const KeyState& keyState) : input(platformInput), keys(keyState) {}
     ~TextSession();
 
     TextSession(const TextSession&) = delete;
@@ -196,8 +194,8 @@ class TextSession final {
         return (handles.isShown() && handles.hitTest(point).has_value()) || (editMenu && editMenuArea.contains(point));
     }
 
-    // Publishes the focused field and the fields on screen to the platform at the end of the frame. Without a focused field, it publishes the plain keyboard when `plainKeyboard` asks for it and ends editing otherwise.
-    void publish(bool plainKeyboard);
+    // Publishes the focused field and the fields on screen to the platform at the end of the frame, and ends editing without a focused field.
+    void publish();
 
     [[nodiscard]] bool isActive() const noexcept {
         return activeThisFrame;
@@ -255,9 +253,6 @@ class TextSession final {
     static constexpr float kKeyboardMargin = 16.0F;
     static constexpr float kKeyboardSpeed = 14.0F;
 
-    // The keys and buttons that open the field that the focus is on, as the navigation of the UI reads them.
-    static constexpr std::array<ImGuiKey, 4> kAcceptKeys{ImGuiKey_Enter, ImGuiKey_KeypadEnter, ImGuiKey_Space, ImGuiKey_GamepadFaceDown};
-
     // Every session of the process draws its revisions from one sequence, so an edit made for an app that restarted never matches the field of the new one.
     static std::uint64_t lastRevision;
 
@@ -274,6 +269,7 @@ class TextSession final {
     void publishVisibleFields();
 
     platform::TextInput& input;
+    const KeyState& keys;
     graphics::Viewport viewport;
     math::Vec2 origin;
     float scale = 1.0F;
