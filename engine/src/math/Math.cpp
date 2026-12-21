@@ -35,6 +35,45 @@ float Math::cos(float angle) noexcept {
     }
 }
 
+// A value within half of zero takes the arcsine near zero, and a larger one takes it from the arcsine of the square root of half its distance to 1, through the identity of the half angle, so every value keeps the precision of the ratio.
+float Math::asin(float value) noexcept {
+    static constexpr double kQuarterHigh = 1.57079632679489655800e+00;
+    static constexpr double kQuarterLow = 6.12323399573676603587e-17;
+
+    if (std::isnan(value) || value > 1.0F || value < -1.0F) {
+        return std::numeric_limits<float>::quiet_NaN();
+    }
+
+    const double input = value;
+    const double magnitude = std::fabs(input);
+    if (magnitude < 0.5) {
+        const double square = input * input;
+        return static_cast<float>(input + input * asinRatio(square));
+    }
+
+    const double half = (1.0 - magnitude) * 0.5;
+    const double root = std::sqrt(half);
+    const double angle = kQuarterHigh - (2.0 * (root + root * asinRatio(half)) - kQuarterLow);
+    return static_cast<float>(input < 0.0 ? -angle : angle);
+}
+
+double Math::asinRatio(double square) noexcept {
+    static constexpr double kP0 = 1.66666666666666657415e-01;
+    static constexpr double kP1 = -3.25565818622400915405e-01;
+    static constexpr double kP2 = 2.01212532134862925881e-01;
+    static constexpr double kP3 = -4.00555345006794114027e-02;
+    static constexpr double kP4 = 7.91534994289814532176e-04;
+    static constexpr double kP5 = 3.47933107596021167570e-05;
+    static constexpr double kQ1 = -2.40339491173441421878e+00;
+    static constexpr double kQ2 = 2.02094576023350569471e+00;
+    static constexpr double kQ3 = -6.88283971605453293030e-01;
+    static constexpr double kQ4 = 7.70381505559019352791e-02;
+
+    const double numerator = square * (kP0 + square * (kP1 + square * (kP2 + square * (kP3 + square * (kP4 + square * kP5)))));
+    const double denominator = 1.0 + square * (kQ1 + square * (kQ2 + square * (kQ3 + square * kQ4)));
+    return numerator / denominator;
+}
+
 // The power splits into whole steps of the natural logarithm of 2, which scale the result exactly, and a remainder within half a step, whose exponential a rational approximation gives.
 float Math::exp(float power) noexcept {
     static constexpr double kLn2High = 6.93147180369123816490e-01;

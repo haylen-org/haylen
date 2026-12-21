@@ -35,6 +35,20 @@ TEST(MathTest, FollowsTheCLibraryAcrossManyTurns) {
     }
 }
 
+// The arcsine rounds to the nearest float of the exact value on both sides of half, where it changes its method, and refuses values beyond 1.
+TEST(MathTest, GivesTheNearestFloatOfTheArcsine) {
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(Math::asin(0.25F)), 0x3E815F4EU);
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(Math::asin(0.5F)), 0x3F060A92U);
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(Math::asin(-0.7F)), 0xBF468073U);
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(Math::asin(1.0F)), 0x3FC90FDBU);
+    EXPECT_EQ(Math::asin(0.0F), 0.0F);
+    EXPECT_TRUE(std::isnan(Math::asin(1.5F)));
+    for (int step = -1000; step <= 1000; ++step) {
+        const float value = static_cast<float>(step) / 1000.0F;
+        EXPECT_EQ(Math::asin(value), static_cast<float>(std::asin(static_cast<double>(value)))) << value;
+    }
+}
+
 TEST(MathTest, ExponentialReachesInfinityAndZeroAtTheEndsOfTheFloats) {
     EXPECT_EQ(Math::exp(100.0F), std::numeric_limits<float>::infinity());
     EXPECT_EQ(Math::exp(-200.0F), 0.0F);

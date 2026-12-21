@@ -77,15 +77,18 @@ class Math final {
         return 1.0F - exp(-rate * deltaSeconds);
     }
 
-    // The sine, cosine and exponential of the engine, which give the same result to the bit on every platform and compiler, unlike those of the C library. Physics and everything that feeds a step use them, so worlds step alike everywhere.
+    // The sine, cosine, arcsine and exponential of the engine, which give the same result to the bit on every platform and compiler, unlike those of the C library. Physics, easing and everything that feeds a step use them, so worlds step alike everywhere. The arcsine of a value outside [-1, 1] is not a number.
     [[nodiscard]] static float sin(float angle) noexcept;
     [[nodiscard]] static float cos(float angle) noexcept;
+    [[nodiscard]] static float asin(float value) noexcept;
     [[nodiscard]] static float exp(float power) noexcept;
 
   private:
     // The sine and cosine of an angle within a quarter turn of zero.
     [[nodiscard]] static double sinNearZero(double angle) noexcept;
     [[nodiscard]] static double cosNearZero(double angle) noexcept;
+    // The ratio by which the arcsine of a value within half of zero exceeds the value, of the square of the value.
+    [[nodiscard]] static double asinRatio(double square) noexcept;
     // The angle reduced to within a quarter turn of zero, and the quarter turns taken from it.
     [[nodiscard]] static double reduce(double angle, std::int64_t& quarters) noexcept;
 };

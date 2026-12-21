@@ -491,9 +491,9 @@ scene.push({
 })
 ```
 
-#### m.sin(radians), m.cos(radians) and m.exp(power)
+#### m.sin(radians), m.cos(radians), m.asin(value) and m.exp(power)
 
-Return the sine and the cosine of an angle and e raised to a power, like `math.sin`, `math.cos` and `math.exp`, which come from the C library of each platform and may differ in their last bit from one system to another. These give the same number to the bit on every platform, as a float, so a game whose players step the same 3D physics world, such as a game with rollback, computes what it feeds the world with them. The physics, `m.dampFactor` and the quaternions that `m.quat` builds from an axis and an angle or from Euler angles use them too.
+Return the sine and the cosine of an angle, the angle whose sine is a value and e raised to a power, like `math.sin`, `math.cos`, `math.asin` and `math.exp`, which come from the C library of each platform and may differ in their last bit from one system to another. These give the same number to the bit on every platform, as a float, so a game whose players step the same 3D physics world, such as a game with rollback, computes what it feeds the world with them. The arcsine of a value outside `-1` to `1` is not a number. The physics, the easing curves of `m.ease` and of tweens, `m.dampFactor` and the quaternions that `m.quat` builds from an axis and an angle or from Euler angles use them too.
 
 ```lua
 local m = require('haylen.math')
@@ -501,6 +501,7 @@ local m = require('haylen.math')
 local heading = 0.25
 local push = m.vec3(m.sin(heading), 0, m.cos(heading)) * 40
 print(m.exp(0)) -- 1.0
+print(m.asin(1)) -- 1.5707963705063
 ```
 
 #### m.radians(degrees)

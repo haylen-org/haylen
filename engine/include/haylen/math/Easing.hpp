@@ -83,6 +83,8 @@ class Easing final {
   private:
     using Curve = float (*)(float) noexcept;
 
+    static constexpr float kLn2 = 0.693147180559945309F;
+
     // Shapes an in curve as the in, out or in-out variant that the type names.
     template <typename In> [[nodiscard]] static float shape(Type curve, float t, In in) noexcept {
         const int variant = (static_cast<int>(curve) - 1) % 3;
@@ -105,6 +107,8 @@ class Easing final {
     [[nodiscard]] static float out(float t, Curve curve) noexcept;
     [[nodiscard]] static float inOut(float t, Curve curve) noexcept;
     [[nodiscard]] static float power(float t, int exponent) noexcept;
+    // Two to the power, through the exponential of the engine.
+    [[nodiscard]] static float exp2(float power) noexcept;
     [[nodiscard]] static float sineIn(float t) noexcept;
     [[nodiscard]] static float quadIn(float t) noexcept;
     [[nodiscard]] static float cubicIn(float t) noexcept;

@@ -2,12 +2,15 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <span>
 #include <stdexcept>
 #include <vector>
 
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -25,6 +28,21 @@ TEST(EasingTest, EveryCurveStartsAtZeroAndEndsAtOne) {
         EXPECT_NEAR(Easing::apply(curve, -1.0F), 0.0F, 1e-4F) << index;
         EXPECT_NEAR(Easing::apply(curve, 2.0F), 1.0F, 1e-4F) << index;
     }
+}
+
+// Every curve gives the same bits on every platform, so the tweens of the steps of a simulation write the same values on every machine, and a platform whose curves drift fails here.
+TEST(EasingTest, EveryCurveGivesTheSameBitsOnEveryPlatform) {
+    core::Fnv1a<std::uint64_t> hash;
+    for (int index = 0; index <= static_cast<int>(Easing::Type::BounceInOut); ++index) {
+        for (int point = 0; point <= 16; ++point) {
+            const float value = Easing::apply(static_cast<Easing::Type>(index), static_cast<float>(point) / 16.0F);
+            hash.mix(std::bit_cast<std::uint32_t>(value));
+        }
+    }
+
+    EXPECT_EQ(hash.getValue(), 0x6B31797CEC6E51B7ULL);
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(Easing::apply(Easing::Type::SineInOut, 0.3F)), 0x3E530DD2U);
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(Easing::apply(Easing::Type::ElasticOut, 0.3F)), 0x3F600000U);
 }
 
 TEST(EasingTest, CurvesHaveTheirCharacteristicShape) {

@@ -38,12 +38,22 @@ float Easing::out(float t, Curve curve) noexcept {
     return 1.0F - curve(1.0F - t);
 }
 
+// Whole powers multiply, so every curve of the engine gives the same bits on every platform, as the steps of a simulation need.
 float Easing::power(float t, int exponent) noexcept {
-    return std::pow(t, static_cast<float>(exponent));
+    float result = 1.0F;
+    for (int factor = 0; factor < exponent; ++factor) {
+        result *= t;
+    }
+
+    return result;
+}
+
+float Easing::exp2(float power) noexcept {
+    return Math::exp(power * kLn2);
 }
 
 float Easing::sineIn(float t) noexcept {
-    return 1.0F - std::cos(t * Math::kHalfPi);
+    return 1.0F - Math::cos(t * Math::kHalfPi);
 }
 
 float Easing::quadIn(float t) noexcept {
@@ -63,7 +73,7 @@ float Easing::quintIn(float t) noexcept {
 }
 
 float Easing::expoIn(float t) noexcept {
-    return t <= 0.0F ? 0.0F : std::pow(2.0F, 10.0F * t - 10.0F);
+    return t <= 0.0F ? 0.0F : exp2(10.0F * t - 10.0F);
 }
 
 float Easing::circIn(float t) noexcept {
@@ -82,9 +92,9 @@ float Easing::elasticIn(float t, float amplitude, float period) noexcept {
 
     const float safePeriod = std::max(period, 1e-4F);
     const float safeAmplitude = std::max(amplitude, 1.0F);
-    const float shift = safePeriod / Math::kTau * std::asin(1.0F / safeAmplitude);
+    const float shift = safePeriod / Math::kTau * Math::asin(1.0F / safeAmplitude);
     const float x = t - 1.0F;
-    return -(safeAmplitude * std::pow(2.0F, 10.0F * x) * std::sin((x - shift) * Math::kTau / safePeriod));
+    return -(safeAmplitude * exp2(10.0F * x) * Math::sin((x - shift) * Math::kTau / safePeriod));
 }
 
 float Easing::bezierComponent(float u, float first, float second) noexcept {
