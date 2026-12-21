@@ -30,6 +30,7 @@
 #include "gpu/d3d11/GpuTimer.hpp"
 #include "gpu/d3d11/UploadRing.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
+#include "gpu/direct3d/Formats.hpp"
 #include "gpu/direct3d/ShaderRegisters.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -50,7 +51,7 @@ class Device final : public gpu::Device {
     // Starts the device on the first GPU that runs it, drawing into the surface or offscreen. Throws `std::runtime_error` saying why when no GPU of the machine runs it.
     [[nodiscard]] static std::unique_ptr<gpu::Device> create(const std::optional<Surface>& target, const DeviceOptions& options);
 
-    Device(Microsoft::WRL::ComPtr<IDXGIFactory6> dxgiFactory, Microsoft::WRL::ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, bool validation);
+    Device(Microsoft::WRL::ComPtr<IDXGIFactory6> dxgiFactory, Microsoft::WRL::ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options);
     ~Device() override;
 
     [[nodiscard]] Language getLanguage() const noexcept override;
@@ -250,6 +251,10 @@ class Device final : public gpu::Device {
         std::optional<Surface> surface{};
         std::unique_ptr<direct3d::Swapchain> swapchain{};
         Microsoft::WRL::ComPtr<ID3D11RenderTargetView> backBufferView{};
+        // The image that the passes of a swapchain of extended range draw into, which the pass of `direct3d::ExtendedRange` shows on the swapchain.
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> extendedColor{};
+        Microsoft::WRL::ComPtr<ID3D11RenderTargetView> extendedView{};
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> extendedSource{};
         Microsoft::WRL::ComPtr<ID3D11Texture2D> multisampleColor{};
         Microsoft::WRL::ComPtr<ID3D11RenderTargetView> multisampleView{};
         Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depthView{};
@@ -261,6 +266,8 @@ class Device final : public gpu::Device {
     void readCapabilities();
     void openFrame();
     void loseDevice(HRESULT reason);
+    void makeExtendedRangePass();
+    void showExtendedRange(SurfaceChain& chain);
     [[nodiscard]] SurfaceChain* findChain(int number) const noexcept;
     [[nodiscard]] SurfaceChain& requireChain(int number) const;
     [[nodiscard]] SurfaceChain& requireAddedChain(int number) const;
@@ -332,6 +339,13 @@ class Device final : public gpu::Device {
     // The swapchains of the surfaces at their numbers, the window at 0, with an empty place for a surface that went away, and the samples of the window, which every surface draws with, so the pipelines of the swapchain draw into each of them.
     std::vector<std::unique_ptr<SurfaceChain>> chains;
     int swapchainSampleCount = 1;
+
+    // Whether the swapchains hold extended range, which the device settles when it is made, with the format that their passes draw into and the shaders and constants of the pass that shows what they drew.
+    bool extendedRange = false;
+    DXGI_FORMAT swapchainColor = direct3d::Formats::kSwapchainColor;
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> extendedVertex;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> extendedFragment;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> extendedConstants;
 
     ContextState bound;
     FrameRules rules;

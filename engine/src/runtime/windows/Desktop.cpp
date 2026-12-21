@@ -96,7 +96,7 @@ void Desktop::setFrame(const math::Rect2D& value) {
     SetWindowPos(window, nullptr, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-// The paths of the display configuration join the source that a monitor of the desktop draws from to the monitor itself, whose device path stays the same across runs and reconnections, whose friendly name the settings of Windows show and whose SDR white the settings of high dynamic range set. A source without a path, such as the display of a remote session, keeps the name of its device as its id, and a monitor without a friendly name keeps it as its name.
+// The paths of the display configuration join the source that a monitor of the desktop draws from to the monitor itself, whose device path stays the same across runs and reconnections, and whose friendly name the settings of Windows show. A source without a path, such as the display of a remote session, keeps the name of its device as its id, and a monitor without a friendly name keeps it as its name.
 Desktop::Identity Desktop::identify(std::wstring_view device) {
     Identity identity{.id = core::WideText::toUtf8(device), .name = core::WideText::toUtf8(device)};
     UINT32 pathCount = 0;
@@ -128,13 +128,6 @@ Desktop::Identity Desktop::identify(std::wstring_view device) {
         identity.id = core::WideText::toUtf8(target.monitorDevicePath);
         if (target.monitorFriendlyDeviceName[0] != L'\0') {
             identity.name = core::WideText::toUtf8(target.monitorFriendlyDeviceName);
-        }
-
-        // Windows gives the SDR white in thousandths of 80 nits.
-        DISPLAYCONFIG_SDR_WHITE_LEVEL white{};
-        white.header = {.type = DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL, .size = static_cast<UINT32>(sizeof(white)), .adapterId = path.targetInfo.adapterId, .id = path.targetInfo.id};
-        if (DisplayConfigGetDeviceInfo(&white.header) == ERROR_SUCCESS) {
-            identity.sdrWhite = static_cast<float>(white.SDRWhiteLevel) / 1000.0F * 80.0F;
         }
 
         return identity;
@@ -176,7 +169,7 @@ BOOL CALLBACK Desktop::addDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM list) {
         const auto toPoints = [scale](const RECT& area) { return math::Rect2D{static_cast<float>(area.left) / scale, static_cast<float>(area.top) / scale, static_cast<float>(area.right - area.left) / scale, static_cast<float>(area.bottom - area.top) / scale}; };
         Identity identity = identify(info.szDevice);
         const float monitorScale = getScale(monitor);
-        found.displays.push_back({.id = std::move(identity.id), .name = std::move(identity.name), .bounds = toPoints(info.rcMonitor), .workArea = toPoints(info.rcWork), .scale = monitorScale, .refreshRate = rate, .headroom = gpu::DisplayHeadroom::find(monitor, identity.sdrWhite), .primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0, .modes = getModes(info.szDevice, monitorScale)});
+        found.displays.push_back({.id = std::move(identity.id), .name = std::move(identity.name), .bounds = toPoints(info.rcMonitor), .workArea = toPoints(info.rcWork), .scale = monitorScale, .refreshRate = rate, .headroom = gpu::DisplayHeadroom::find(monitor), .primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0, .modes = getModes(info.szDevice, monitorScale)});
         return TRUE;
     });
     // clang-format on

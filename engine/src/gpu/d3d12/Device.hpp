@@ -31,11 +31,13 @@
 #include "gpu/d3d12/Capturer.hpp"
 #include "gpu/d3d12/DescriptorHeap.hpp"
 #include "gpu/d3d12/DescriptorRing.hpp"
+#include "gpu/d3d12/ExtendedRangePass.hpp"
 #include "gpu/d3d12/GpuTimer.hpp"
 #include "gpu/d3d12/MipmapGenerator.hpp"
 #include "gpu/d3d12/RootSignatures.hpp"
 #include "gpu/d3d12/UploadMemory.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
+#include "gpu/direct3d/Formats.hpp"
 #include "gpu/direct3d/Swapchain.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -55,7 +57,7 @@ class Device final : public gpu::Device {
     // Starts the device on the first GPU that runs it, drawing into the surface or offscreen. Throws `std::runtime_error` saying why when no GPU of the machine runs it.
     [[nodiscard]] static std::unique_ptr<gpu::Device> create(const std::optional<Surface>& target, const DeviceOptions& options);
 
-    Device(Microsoft::WRL::ComPtr<IDXGIFactory6> dxgiFactory, Microsoft::WRL::ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, bool validation);
+    Device(Microsoft::WRL::ComPtr<IDXGIFactory6> dxgiFactory, Microsoft::WRL::ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options);
     ~Device() override;
 
     [[nodiscard]] Language getLanguage() const noexcept override;
@@ -268,6 +270,10 @@ class Device final : public gpu::Device {
         std::array<D3D12_CPU_DESCRIPTOR_HANDLE, direct3d::Swapchain::kBufferCount> backBufferViews{};
         Microsoft::WRL::ComPtr<ID3D12Resource> multisampleColor{};
         D3D12_CPU_DESCRIPTOR_HANDLE multisampleView{};
+        // The image that the passes of a swapchain of extended range draw into, which rests in the state of a render target and which `ExtendedRangePass` shows on the swapchain.
+        Microsoft::WRL::ComPtr<ID3D12Resource> extendedColor{};
+        D3D12_CPU_DESCRIPTOR_HANDLE extendedView{};
+        D3D12_CPU_DESCRIPTOR_HANDLE extendedSource{};
         Microsoft::WRL::ComPtr<ID3D12Resource> depth{};
         D3D12_CPU_DESCRIPTOR_HANDLE depthView{};
         UINT backBufferIndex = 0;
@@ -299,6 +305,7 @@ class Device final : public gpu::Device {
     static void releaseSwapchainTargets(SurfaceChain& chain);
     void releaseChainViews(const SurfaceChain& chain);
     void rebuildSwapchainPipelines();
+    void showExtendedRange(SurfaceChain& chain, ID3D12Resource& backBuffer);
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
     void beginSwapchainPass(const PassDesc& desc);
@@ -350,6 +357,9 @@ class Device final : public gpu::Device {
     std::string adapterName;
     Capabilities capabilities;
     bool dred = false;
+    // Whether the swapchains hold extended range, which the device settles when it is made, with the format that their pipelines draw into.
+    bool extendedRange = false;
+    DXGI_FORMAT swapchainColor = direct3d::Formats::kSwapchainColor;
     bool lost = false;
 
     std::unique_ptr<DescriptorHeap> textureViews;
@@ -365,6 +375,7 @@ class Device final : public gpu::Device {
     std::unique_ptr<BufferArena> bufferArena;
     std::unique_ptr<RootSignatures> rootSignatures;
     std::unique_ptr<MipmapGenerator> mipmaps;
+    std::unique_ptr<ExtendedRangePass> extendedPass;
     std::unique_ptr<GpuTimer> timer;
 
     HandleTable<BufferRecord> buffers{"buffer"};

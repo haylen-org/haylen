@@ -103,25 +103,26 @@ float4 main() : SV_Target0 { return color; }
     using Pipeline = Device::Pipeline;
     using Program = Device::Program;
 
-    void start(const std::optional<Surface>& surface = std::nullopt) {
+    void start(const std::optional<Surface>& surface = std::nullopt, bool extendedRange = false) {
+        const DeviceOptions options{.validation = true, .extendedRange = extendedRange};
         Microsoft::WRL::ComPtr<IDXGIFactory6> factory = Adapter::createFactory(true);
         Microsoft::WRL::ComPtr<IDXGIAdapter1> warp = Adapter::getSoftware(*factory.Get());
 #if defined(HAYLEN_GPU_DIRECT3D11)
         if (GetParam() == Device::Api::Direct3D11) {
-            device = std::make_unique<d3d11::Device>(factory, warp, surface, true);
+            device = std::make_unique<d3d11::Device>(factory, warp, surface, options);
         }
 #endif
 #if defined(HAYLEN_GPU_DIRECT3D12)
         if (GetParam() == Device::Api::Direct3D12) {
-            device = std::make_unique<d3d12::Device>(factory, warp, surface, true);
+            device = std::make_unique<d3d12::Device>(factory, warp, surface, options);
         }
 #endif
     }
 
     // Starts the device on a window, or skips the test where Windows gives the process no desktop, as it does for a service.
-    void startOnWindow(const Surface& surface) {
+    void startOnWindow(const Surface& surface, bool extendedRange = false) {
         try {
-            start(surface);
+            start(surface, extendedRange);
         } catch (const std::runtime_error& error) {
             if (std::string(error.what()).find("no desktop") == std::string::npos) {
                 throw;
@@ -265,6 +266,41 @@ TEST_P(Direct3DDeviceTest, PresentsThroughResizesMinimizingAndNewSurfaces) {
     surface.vsync = false;
     device->attachSurface(surface);
     drawFrames(pipeline, vertices, 3);
+    EXPECT_FALSE(device->isLost());
+}
+
+// The passes draw extended sRGB into an image of half floats, which the pass of extended range shows on the swapchain of linear light, with and without samples, in a transparent window and on a surface beyond the window, which the debug layer checks.
+TEST_P(Direct3DDeviceTest, ShowsExtendedRangeThroughItsPassIntoSwapchainsOfLinearLight) {
+    Surface surface = openWindow(160, 90, false);
+    surface.sampleCount = 4;
+    startOnWindow(surface, true);
+
+    if (IsSkipped()) {
+        return;
+    }
+
+    ASSERT_TRUE(device->getDynamicRange().extended);
+    EXPECT_TRUE(device->getDynamicRange().missing.empty());
+
+    const int output = device->addSurface(openWindow(64, 48, true));
+    const Pipeline pipeline = makePipeline(true);
+    const Buffer vertices = makeTriangle({-0.5F, -0.5F, 0.0F, 0.5F, 0.5F, -0.5F});
+    for (const int samples : {4, 1}) {
+        device->detachSurface();
+        surface.sampleCount = samples;
+        device->attachSurface(surface);
+
+        for (int frame = 0; frame < 3; ++frame) {
+            drawPass(pipeline, vertices, 0);
+            drawPass(pipeline, vertices, output);
+            device->commit();
+        }
+    }
+
+    device->resizeSurface({.width = 200, .height = 120, .windowWidth = 200, .windowHeight = 120});
+    drawFrames(pipeline, vertices, 3);
+    device->removeSurface(output);
+    device->commit();
     EXPECT_FALSE(device->isLost());
 }
 

@@ -17,6 +17,7 @@
 #include "gpu/d3d11/Staging.hpp"
 #include "gpu/d3d11/StateObjects.hpp"
 #include "gpu/direct3d/Adapter.hpp"
+#include "gpu/direct3d/ExtendedRange.hpp"
 #include "gpu/direct3d/Formats.hpp"
 #include "gpu/direct3d/HResult.hpp"
 #include "gpu/direct3d/MipLevels.hpp"
@@ -39,7 +40,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target
     for (ComPtr<IDXGIAdapter1>& card : direct3d::Adapter::choose(*dxgiFactory.Get(), options.software, options.lowPower)) {
         const std::string name = direct3d::Adapter::getName(*card.Get());
         try {
-            return std::make_unique<Device>(dxgiFactory, std::move(card), target, options.validation);
+            return std::make_unique<Device>(dxgiFactory, std::move(card), target, options);
         } catch (const std::runtime_error& error) {
             reasons += std::format(" On \"{}\": {}", name, error.what());
         }
@@ -48,24 +49,27 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target
     throw std::runtime_error(std::format("Direct3D 11 runs on no GPU of this machine.{}", reasons.empty() ? " Windows lists no GPU." : reasons));
 }
 
-Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, bool validation) : factory(std::move(dxgiFactory)), adapter(std::move(card)) {
-    createDevice(validation);
+Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), extendedRange(options.extendedRange) {
+    createDevice(options.validation);
     capture = FrameCapture(renderdoc::Capturer::find(device.Get()), renderdoc::Capturer::kMissing);
     readCapabilities();
     direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 11");
-    compiler = std::make_unique<direct3d::ShaderCompiler>(validation);
+    compiler = std::make_unique<direct3d::ShaderCompiler>(options.validation);
     uniforms = std::make_unique<UploadRing>(*device.Get(), kUniformRingSize, D3D11_BIND_CONSTANT_BUFFER, kUniformAlignment, "haylen-uniform-ring");
 
     // The ring of uploads only feeds copies, and it binds as a vertex buffer because Direct3D 11 maps dynamic buffers without waiting only when they bind as vertex, index or constant buffers.
     uploads = std::make_unique<UploadRing>(*device.Get(), kUploadRingSize, D3D11_BIND_VERTEX_BUFFER, 16, "haylen-upload-ring");
     timer = std::make_unique<GpuTimer>(*device.Get());
+    if (extendedRange) {
+        makeExtendedRangePass();
+    }
 
     // A window that has a drawable takes its swapchain now, so a window that Direct3D 11 cannot draw into fails the device while the platform can still try another API.
     chains.push_back(std::make_unique<SurfaceChain>(SurfaceChain{.surface = target}));
     swapchainSampleCount = target ? std::max(1, target->sampleCount) : 1;
     SurfaceChain& window = *chains.front();
     if (target && target->size.width > 0 && target->size.height > 0) {
-        window.swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *device.Get(), *target);
+        window.swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *device.Get(), *target, extendedRange);
         makeSwapchainTargets(window);
     }
 }
@@ -717,7 +721,7 @@ bool Device::prepareSwapchain(SurfaceChain& chain) {
     }
 
     if (chain.swapchain == nullptr) {
-        chain.swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *device.Get(), *chain.surface);
+        chain.swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *device.Get(), *chain.surface, extendedRange);
         makeSwapchainTargets(chain);
         return true;
     }
@@ -747,6 +751,60 @@ bool Device::prepareSwapchain(SurfaceChain& chain) {
     return true;
 }
 
+// The pass of extended range compiles once, when the device is made, and keeps the scale of the white in a constant buffer that each swapchain writes before its pass.
+void Device::makeExtendedRangePass() {
+    swapchainColor = direct3d::ExtendedRange::kColor;
+    const ComPtr<ID3DBlob> vertexCode = compiler->compile(direct3d::ExtendedRange::getVertexStage(), direct3d::ExtendedRange::kLabel);
+    const ComPtr<ID3DBlob> fragmentCode = compiler->compile(direct3d::ExtendedRange::getFragmentStage(), direct3d::ExtendedRange::kLabel);
+    HResult::check(device->CreateVertexShader(vertexCode->GetBufferPointer(), vertexCode->GetBufferSize(), nullptr, extendedVertex.GetAddressOf()), "create the vertex shader of the pass of extended range");
+    HResult::check(device->CreatePixelShader(fragmentCode->GetBufferPointer(), fragmentCode->GetBufferSize(), nullptr, extendedFragment.GetAddressOf()), "create the pixel shader of the pass of extended range");
+
+    D3D11_BUFFER_DESC desc{};
+    desc.ByteWidth = direct3d::ExtendedRange::kConstants * sizeof(float);
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    HResult::check(device->CreateBuffer(&desc, nullptr, extendedConstants.GetAddressOf()), "create the constants of the pass of extended range");
+    setName(*extendedConstants.Get(), "haylen-extended-range");
+}
+
+// The pass sets its own shaders, states and views, and the bound state records them, so the next draws of the device set theirs again.
+void Device::showExtendedRange(SurfaceChain& chain) {
+    chain.swapchain->followMonitor();
+    const std::array<float, direct3d::ExtendedRange::kConstants> constants{chain.swapchain->getWhiteScale(), 0.0F, 0.0F, 0.0F};
+    context->UpdateSubresource(extendedConstants.Get(), 0, nullptr, constants.data(), 0, 0);
+
+    unbindTextures();
+    ID3D11RenderTargetView* backBuffer = chain.backBufferView.Get();
+    context->OMSetRenderTargets(1, &backBuffer, nullptr);
+    setViewportAndScissor(chain.swapchain->getSize().width, chain.swapchain->getSize().height);
+
+    bound.pipeline = 0;
+    bound.layout = nullptr;
+    bound.topology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+    bound.vertex = extendedVertex.Get();
+    bound.fragment = extendedFragment.Get();
+    bound.blend = nullptr;
+    bound.rasterizer = nullptr;
+    bound.depthStencil = nullptr;
+    context->IASetInputLayout(nullptr);
+    context->IASetPrimitiveTopology(bound.topology);
+    context->VSSetShader(bound.vertex, nullptr, 0);
+    context->PSSetShader(bound.fragment, nullptr, 0);
+    context->OMSetBlendState(nullptr, blendColor.data(), D3D11_DEFAULT_SAMPLE_MASK);
+    context->RSSetState(nullptr);
+    context->OMSetDepthStencilState(nullptr, stencilReference);
+
+    ID3D11Buffer* buffer = extendedConstants.Get();
+    ID3D11ShaderResourceView* source = chain.extendedSource.Get();
+    context->PSSetConstantBuffers(0, 1, &buffer);
+    context->PSSetShaderResources(0, 1, &source);
+    context->Draw(3, 0);
+
+    ID3D11ShaderResourceView* none = nullptr;
+    context->PSSetShaderResources(0, 1, &none);
+    context->OMSetRenderTargets(0, nullptr, nullptr);
+}
+
 void Device::makeSwapchainTargets(SurfaceChain& chain) {
     ComPtr<ID3D11Texture2D> backBuffer;
     HResult::check(chain.swapchain->get().GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf())), "reach the buffer of the swapchain");
@@ -757,12 +815,23 @@ void Device::makeSwapchainTargets(SurfaceChain& chain) {
     desc.Height = static_cast<UINT>(chain.swapchain->getSize().height);
     desc.MipLevels = 1;
     desc.ArraySize = 1;
-    desc.SampleDesc.Count = static_cast<UINT>(swapchainSampleCount);
+    desc.SampleDesc.Count = 1;
     desc.Usage = D3D11_USAGE_DEFAULT;
 
+    // A swapchain of extended range shows the image that its passes draw into, or that their samples resolve into, through the pass of extended range.
+    if (extendedRange) {
+        desc.Format = direct3d::ExtendedRange::kColor;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        HResult::check(device->CreateTexture2D(&desc, nullptr, chain.extendedColor.GetAddressOf()), "create the color of extended range of the swapchain");
+        HResult::check(device->CreateRenderTargetView(chain.extendedColor.Get(), nullptr, chain.extendedView.GetAddressOf()), "create the view of the color of extended range of the swapchain");
+        HResult::check(device->CreateShaderResourceView(chain.extendedColor.Get(), nullptr, chain.extendedSource.GetAddressOf()), "create the source of the color of extended range of the swapchain");
+        setName(*chain.extendedColor.Get(), "haylen-swapchain-extended");
+    }
+
     // Flip model swapchains hold one sample, so a multisampled window draws into a texture of its own that resolves into the swapchain when the frame is presented.
+    desc.SampleDesc.Count = static_cast<UINT>(swapchainSampleCount);
     if (desc.SampleDesc.Count > 1) {
-        desc.Format = Formats::kSwapchainColor;
+        desc.Format = swapchainColor;
         desc.BindFlags = D3D11_BIND_RENDER_TARGET;
         HResult::check(device->CreateTexture2D(&desc, nullptr, chain.multisampleColor.GetAddressOf()), "create the multisampled color of the swapchain");
         HResult::check(device->CreateRenderTargetView(chain.multisampleColor.Get(), nullptr, chain.multisampleView.GetAddressOf()), "create the view of the multisampled color of the swapchain");
@@ -779,6 +848,9 @@ void Device::makeSwapchainTargets(SurfaceChain& chain) {
 
 void Device::releaseSwapchainTargets(SurfaceChain& chain) {
     chain.backBufferView.Reset();
+    chain.extendedSource.Reset();
+    chain.extendedView.Reset();
+    chain.extendedColor.Reset();
     chain.multisampleView.Reset();
     chain.multisampleColor.Reset();
     chain.depthView.Reset();
@@ -877,7 +949,8 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     }
 
     chain.presentPending = true;
-    pass.colors[0] = chain.multisampleView != nullptr ? chain.multisampleView.Get() : chain.backBufferView.Get();
+    ID3D11RenderTargetView* drawn = chain.extendedView != nullptr ? chain.extendedView.Get() : chain.backBufferView.Get();
+    pass.colors[0] = chain.multisampleView != nullptr ? chain.multisampleView.Get() : drawn;
     pass.colorCount = 1;
     pass.depthStencil = chain.depthView.Get();
     context->OMSetRenderTargets(1, pass.colors.data(), pass.depthStencil);
@@ -1366,10 +1439,19 @@ void Device::commit() {
     openFrame();
 
     for (const std::unique_ptr<SurfaceChain>& chain : chains) {
-        if (chain != nullptr && chain->presentPending && chain->multisampleColor != nullptr) {
+        if (chain == nullptr || !chain->presentPending) {
+            continue;
+        }
+
+        if (chain->multisampleColor != nullptr) {
             ComPtr<ID3D11Resource> backBuffer;
             chain->backBufferView->GetResource(backBuffer.GetAddressOf());
-            context->ResolveSubresource(backBuffer.Get(), 0, chain->multisampleColor.Get(), 0, Formats::kSwapchainColor);
+            ID3D11Resource* resolved = chain->extendedColor != nullptr ? chain->extendedColor.Get() : backBuffer.Get();
+            context->ResolveSubresource(resolved, 0, chain->multisampleColor.Get(), 0, swapchainColor);
+        }
+
+        if (chain->extendedColor != nullptr) {
+            showExtendedRange(*chain);
         }
     }
 
@@ -1585,7 +1667,7 @@ int Device::addSurface(const Surface& added) {
     rules.requireNoPass();
     auto chain = std::make_unique<SurfaceChain>(SurfaceChain{.surface = added});
     if (added.size.width > 0 && added.size.height > 0) {
-        chain->swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *device.Get(), added);
+        chain->swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *device.Get(), added, extendedRange);
         makeSwapchainTargets(*chain);
     }
 
@@ -1619,7 +1701,7 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 }
 
 gpu::Device::DynamicRange Device::getDynamicRange() const {
-    return {.missing = "The Direct3D 11 device makes no swapchain of extended range, so its windows show standard range."};
+    return {.extended = extendedRange};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

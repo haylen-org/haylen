@@ -18,6 +18,7 @@
 #include "gpu/d3d12/Staging.hpp"
 #include "gpu/d3d12/StateDescriptions.hpp"
 #include "gpu/direct3d/Adapter.hpp"
+#include "gpu/direct3d/ExtendedRange.hpp"
 #include "gpu/direct3d/Formats.hpp"
 #include "gpu/direct3d/HResult.hpp"
 #include "gpu/direct3d/MipLevels.hpp"
@@ -39,7 +40,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target
     for (ComPtr<IDXGIAdapter1>& card : direct3d::Adapter::choose(*dxgiFactory.Get(), options.software, options.lowPower)) {
         const std::string name = direct3d::Adapter::getName(*card.Get());
         try {
-            return std::make_unique<Device>(dxgiFactory, std::move(card), target, options.validation);
+            return std::make_unique<Device>(dxgiFactory, std::move(card), target, options);
         } catch (const std::runtime_error& error) {
             reasons += std::format(" On \"{}\": {}", name, error.what());
         }
@@ -69,12 +70,12 @@ void Device::enableDebugLayers(bool validation) {
     }
 }
 
-Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, bool validation) : factory(std::move(dxgiFactory)), adapter(std::move(card)), dred(validation) {
-    createDevice(validation);
+Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), dred(options.validation), extendedRange(options.extendedRange) {
+    createDevice(options.validation);
     captureFrames();
     readCapabilities();
     direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 12");
-    compiler = std::make_unique<direct3d::ShaderCompiler>(validation);
+    compiler = std::make_unique<direct3d::ShaderCompiler>(options.validation);
 
     textureViews = std::make_unique<DescriptorHeap>(*device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1024);
     samplerViews = std::make_unique<DescriptorHeap>(*device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, 256);
@@ -87,6 +88,11 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     bufferArena = std::make_unique<BufferArena>(*device.Get());
     rootSignatures = std::make_unique<RootSignatures>(*device.Get());
     mipmaps = std::make_unique<MipmapGenerator>(*device.Get(), *compiler);
+    if (extendedRange) {
+        swapchainColor = direct3d::ExtendedRange::kColor;
+        extendedPass = std::make_unique<ExtendedRangePass>(*device.Get(), *compiler);
+    }
+
     timer = std::make_unique<GpuTimer>(*device.Get(), *queue.Get(), kFramesInFlight);
     chains.push_back(makeChain(target));
     pipelineSampleCount = getSwapchainSampleCount();
@@ -94,7 +100,7 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     // A window that has a drawable takes its swapchain now, so a window that Direct3D 12 cannot draw into fails the device while the platform can still try another API.
     SurfaceChain& window = *chains.front();
     if (target && target->size.width > 0 && target->size.height > 0) {
-        window.swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *queue.Get(), *target);
+        window.swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *queue.Get(), *target, extendedRange);
         makeSwapchainTargets(window);
     }
 }
@@ -761,7 +767,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
 
     if (desc.swapchain) {
         state.NumRenderTargets = 1;
-        state.RTVFormats[0] = Formats::kSwapchainColor;
+        state.RTVFormats[0] = swapchainColor;
         state.DSVFormat = Formats::getDepthFormat(Formats::kSwapchainDepthFormat);
         state.SampleDesc.Count = static_cast<UINT>(pipelineSampleCount);
     } else {
@@ -1050,6 +1056,28 @@ void Device::generateMipmaps(Image image) {
     bound.tableCounts = {};
 }
 
+// The drawn image moves into the state that shaders read and the buffer of the swapchain into the state of a render target for the pass, and both return to where they rest. The pass sets its own pipeline, root signature and table, which the next draws of the frame set again.
+void Device::showExtendedRange(SurfaceChain& chain, ID3D12Resource& backBuffer) {
+    chain.swapchain->followMonitor();
+    const D3D12_GPU_DESCRIPTOR_HANDLE source = writeTextureTable(chain.extendedSource);
+    const std::array<D3D12_RESOURCE_BARRIER, 2> toDraw{makeTransition(chain.extendedColor.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE), makeTransition(&backBuffer, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET)};
+    commands->ResourceBarrier(static_cast<UINT>(toDraw.size()), toDraw.data());
+
+    const Surface::Size& size = chain.swapchain->getSize();
+    const ExtendedRangePass::Target target{.view = chain.backBufferViews[chain.backBufferIndex], .source = source, .width = static_cast<UINT>(size.width), .height = static_cast<UINT>(size.height), .whiteScale = chain.swapchain->getWhiteScale()};
+    extendedPass->draw(*commands.Get(), target);
+
+    const std::array<D3D12_RESOURCE_BARRIER, 2> toRest{makeTransition(chain.extendedColor.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET), makeTransition(&backBuffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT)};
+    commands->ResourceBarrier(static_cast<UINT>(toRest.size()), toRest.data());
+
+    bound.pipeline = 0;
+    bound.state = nullptr;
+    bound.signature = nullptr;
+    bound.topology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
+    bound.tablesSet = {};
+    bound.tableCounts = {};
+}
+
 std::unique_ptr<Device::SurfaceChain> Device::makeChain(const std::optional<Surface>& target) {
     auto chain = std::make_unique<SurfaceChain>(SurfaceChain{.surface = target});
     for (D3D12_CPU_DESCRIPTOR_HANDLE& view : chain->backBufferViews) {
@@ -1057,6 +1085,8 @@ std::unique_ptr<Device::SurfaceChain> Device::makeChain(const std::optional<Surf
     }
 
     chain->multisampleView = targetViews->allocate();
+    chain->extendedView = targetViews->allocate();
+    chain->extendedSource = textureViews->allocate();
     chain->depthView = depthViews->allocate();
     return chain;
 }
@@ -1083,7 +1113,7 @@ bool Device::prepareSwapchain(SurfaceChain& chain) {
     }
 
     if (chain.swapchain == nullptr) {
-        chain.swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *queue.Get(), *chain.surface);
+        chain.swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *queue.Get(), *chain.surface, extendedRange);
         makeSwapchainTargets(chain);
         return true;
     }
@@ -1120,13 +1150,24 @@ void Device::makeSwapchainTargets(SurfaceChain& chain) {
     desc.Height = static_cast<UINT>(chain.swapchain->getSize().height);
     desc.DepthOrArraySize = 1;
     desc.MipLevels = 1;
-    desc.SampleDesc.Count = static_cast<UINT>(pipelineSampleCount);
+    desc.SampleDesc.Count = 1;
     desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
     const D3D12_HEAP_PROPERTIES heap = StateDescriptions::makeHeap(D3D12_HEAP_TYPE_DEFAULT);
 
+    // A swapchain of extended range shows the image that its passes draw into, or that their samples resolve into, through the pass of extended range.
+    if (extendedRange) {
+        desc.Format = direct3d::ExtendedRange::kColor;
+        desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+        HResult::check(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr, IID_PPV_ARGS(chain.extendedColor.GetAddressOf())), "create the color of extended range of the swapchain");
+        device->CreateRenderTargetView(chain.extendedColor.Get(), nullptr, chain.extendedView);
+        device->CreateShaderResourceView(chain.extendedColor.Get(), nullptr, chain.extendedSource);
+        chain.extendedColor->SetName(L"haylen-swapchain-extended");
+    }
+
     // Flip model swapchains hold one sample, so a multisampled window draws into a texture of its own that resolves into the swapchain when the frame is presented.
+    desc.SampleDesc.Count = static_cast<UINT>(pipelineSampleCount);
     if (desc.SampleDesc.Count > 1) {
-        desc.Format = Formats::kSwapchainColor;
+        desc.Format = swapchainColor;
         desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
         HResult::check(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr, IID_PPV_ARGS(chain.multisampleColor.GetAddressOf())), "create the multisampled color of the swapchain");
         device->CreateRenderTargetView(chain.multisampleColor.Get(), nullptr, chain.multisampleView);
@@ -1146,6 +1187,7 @@ void Device::releaseSwapchainTargets(SurfaceChain& chain) {
     }
 
     chain.multisampleColor.Reset();
+    chain.extendedColor.Reset();
     chain.depth.Reset();
 }
 
@@ -1209,7 +1251,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     if (!chain.presentPending) {
         chain.presentPending = true;
         chain.backBufferIndex = chain.swapchain->get().GetCurrentBackBufferIndex();
-        if (chain.multisampleColor == nullptr) {
+        if (chain.multisampleColor == nullptr && chain.extendedColor == nullptr) {
             const D3D12_RESOURCE_BARRIER barrier = makeTransition(chain.backBuffers[chain.backBufferIndex].Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
             commands->ResourceBarrier(1, &barrier);
         }
@@ -1217,9 +1259,10 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 
     const D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE begin = desc.load == Load::Clear ? D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_CLEAR : (desc.load == Load::Keep ? D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_PRESERVE : D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_DISCARD);
     D3D12_RENDER_PASS_RENDER_TARGET_DESC color{};
-    color.cpuDescriptor = chain.multisampleColor != nullptr ? chain.multisampleView : chain.backBufferViews[chain.backBufferIndex];
+    const D3D12_CPU_DESCRIPTOR_HANDLE drawn = chain.extendedColor != nullptr ? chain.extendedView : chain.backBufferViews[chain.backBufferIndex];
+    color.cpuDescriptor = chain.multisampleColor != nullptr ? chain.multisampleView : drawn;
     color.BeginningAccess.Type = begin;
-    color.BeginningAccess.Clear.ClearValue = {.Format = Formats::kSwapchainColor, .Color = {desc.clear.r, desc.clear.g, desc.clear.b, desc.clear.a}};
+    color.BeginningAccess.Clear.ClearValue = {.Format = swapchainColor, .Color = {desc.clear.r, desc.clear.g, desc.clear.b, desc.clear.a}};
     color.EndingAccess.Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE;
 
     D3D12_RENDER_PASS_DEPTH_STENCIL_DESC depth{};
@@ -1738,16 +1781,24 @@ void Device::commit() {
             continue;
         }
 
+        // The samples resolve into the image of extended range, which rests as a render target, or into the buffer of the swapchain, which rests ready to present.
         ID3D12Resource* backBuffer = chain->backBuffers[chain->backBufferIndex].Get();
+        const bool extended = chain->extendedColor != nullptr;
         if (chain->multisampleColor != nullptr) {
-            const std::array<D3D12_RESOURCE_BARRIER, 2> toResolve{makeTransition(chain->multisampleColor.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_RESOLVE_SOURCE), makeTransition(backBuffer, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RESOLVE_DEST)};
+            ID3D12Resource* resolved = extended ? chain->extendedColor.Get() : backBuffer;
+            const D3D12_RESOURCE_STATES resting = extended ? D3D12_RESOURCE_STATE_RENDER_TARGET : D3D12_RESOURCE_STATE_PRESENT;
+            const std::array<D3D12_RESOURCE_BARRIER, 2> toResolve{makeTransition(chain->multisampleColor.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_RESOLVE_SOURCE), makeTransition(resolved, resting, D3D12_RESOURCE_STATE_RESOLVE_DEST)};
             commands->ResourceBarrier(static_cast<UINT>(toResolve.size()), toResolve.data());
-            commands->ResolveSubresource(backBuffer, 0, chain->multisampleColor.Get(), 0, Formats::kSwapchainColor);
-            const std::array<D3D12_RESOURCE_BARRIER, 2> toPresent{makeTransition(chain->multisampleColor.Get(), D3D12_RESOURCE_STATE_RESOLVE_SOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET), makeTransition(backBuffer, D3D12_RESOURCE_STATE_RESOLVE_DEST, D3D12_RESOURCE_STATE_PRESENT)};
-            commands->ResourceBarrier(static_cast<UINT>(toPresent.size()), toPresent.data());
-        } else {
+            commands->ResolveSubresource(resolved, 0, chain->multisampleColor.Get(), 0, swapchainColor);
+            const std::array<D3D12_RESOURCE_BARRIER, 2> toRest{makeTransition(chain->multisampleColor.Get(), D3D12_RESOURCE_STATE_RESOLVE_SOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET), makeTransition(resolved, D3D12_RESOURCE_STATE_RESOLVE_DEST, resting)};
+            commands->ResourceBarrier(static_cast<UINT>(toRest.size()), toRest.data());
+        } else if (!extended) {
             const D3D12_RESOURCE_BARRIER barrier = makeTransition(backBuffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
             commands->ResourceBarrier(1, &barrier);
+        }
+
+        if (extended) {
+            showExtendedRange(*chain, *backBuffer);
         }
     }
 
@@ -1961,7 +2012,7 @@ int Device::addSurface(const Surface& added) {
     std::unique_ptr<SurfaceChain> chain = makeChain(added);
     try {
         if (added.size.width > 0 && added.size.height > 0) {
-            chain->swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *queue.Get(), added);
+            chain->swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *queue.Get(), added, extendedRange);
             makeSwapchainTargets(*chain);
         }
     } catch (...) {
@@ -2004,6 +2055,8 @@ void Device::releaseChainViews(const SurfaceChain& chain) {
     }
 
     targetViews->free(chain.multisampleView);
+    targetViews->free(chain.extendedView);
+    textureViews->free(chain.extendedSource);
     depthViews->free(chain.depthView);
 }
 
@@ -2022,7 +2075,7 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 }
 
 gpu::Device::DynamicRange Device::getDynamicRange() const {
-    return {.missing = "The Direct3D 12 device makes no swapchain of extended range, so its windows show standard range."};
+    return {.extended = extendedRange};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

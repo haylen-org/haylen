@@ -3,14 +3,16 @@
 #include <stdexcept>
 
 #include "gpu/direct3d/Adapter.hpp"
+#include "gpu/direct3d/ExtendedRange.hpp"
 #include "gpu/direct3d/Formats.hpp"
 #include "gpu/direct3d/HResult.hpp"
+#include "gpu/windows/DisplayHeadroom.hpp"
 
 namespace haylen::gpu::direct3d {
 
 using Microsoft::WRL::ComPtr;
 
-Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface& surface) : vsync(surface.vsync), size(surface.size) {
+Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface& surface, bool extended) : vsync(surface.vsync), size(surface.size) {
     LARGE_INTEGER frequency{};
     QueryPerformanceFrequency(&frequency);
     ticksPerSecond = frequency.QuadPart;
@@ -19,7 +21,7 @@ Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface&
         throw std::runtime_error("Direct3D draws only into the window of a surface of Windows.");
     }
 
-    const auto window = static_cast<HWND>(surface.window);
+    window = static_cast<HWND>(surface.window);
 
     // Composition swapchains never tear, so only the swapchains of windows take the flag of tearing, and every resize repeats the flags.
     tearing = !surface.transparent && Adapter::canTear(factory);
@@ -28,7 +30,7 @@ Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface&
     DXGI_SWAP_CHAIN_DESC1 desc{};
     desc.Width = static_cast<UINT>(size.width);
     desc.Height = static_cast<UINT>(size.height);
-    desc.Format = Formats::kSwapchainColor;
+    desc.Format = extended ? ExtendedRange::kColor : Formats::kSwapchainColor;
     desc.SampleDesc.Count = 1;
     desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     desc.BufferCount = kBufferCount;
@@ -48,6 +50,10 @@ Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface&
     }
 
     HResult::check(made.As(&swapchain), "reach the swapchain of DXGI 1.4");
+    if (extended) {
+        showExtendedRange();
+    }
+
     HResult::check(swapchain->SetMaximumFrameLatency(kFrameLatency), "set how many frames of the swapchain wait to be shown");
     frameReady.Attach(swapchain->GetFrameLatencyWaitableObject());
     if (!frameReady.IsValid()) {
@@ -55,15 +61,38 @@ Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface&
     }
 
     if (surface.transparent) {
-        compose(window);
+        compose();
     }
 
     // The first frame waits like every later one, so one frame at most waits to be shown from the start.
     waitForFrame();
 }
 
+// Windows shows half floats of linear light on every monitor, above white only on a monitor that it drives in high dynamic range, and a driver that refuses the color space fails the swapchain with the reason.
+void Swapchain::showExtendedRange() {
+    UINT support = 0;
+    HResult::check(swapchain->CheckColorSpaceSupport(ExtendedRange::kColorSpace, &support), "check the color space of extended range");
+    if ((support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) == 0) {
+        throw std::runtime_error("The driver of the GPU shows no swapchain of extended range in this window, so the window can show only standard range. Leave \"window.dynamicRange\" of \"haylen.json\" at \"standard\" on this machine.");
+    }
+
+    HResult::check(swapchain->SetColorSpace1(ExtendedRange::kColorSpace), "set the color space of extended range");
+    followMonitor();
+}
+
+void Swapchain::followMonitor() {
+    HMONITOR showing = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+    if (showing == monitor) {
+        return;
+    }
+
+    monitor = showing;
+    const float sdrWhite = DisplayHeadroom::findSdrWhite(monitor);
+    whiteScale = sdrWhite > 0.0F ? sdrWhite / DisplayHeadroom::kLinearWhite : 1.0F;
+}
+
 // DirectComposition loads at run time, since only transparent windows need it. The visual shows the swapchain over the window, which the platform makes without a redirection bitmap so nothing else draws behind it.
-void Swapchain::compose(HWND window) {
+void Swapchain::compose() {
     compositionLibrary.reset(LoadLibraryExW(L"dcomp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32));
     if (compositionLibrary == nullptr) {
         throw std::runtime_error("The transparent window needs DirectComposition, and \"dcomp.dll\" is missing from the system.");
