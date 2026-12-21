@@ -1,3 +1,5 @@
+namespace test_port_greeter {
+
 // The part of the plugin for the test port, which its backend compiles into the app and registers under the id of the plugin, so Lua calls it through "native.load".
 class TestPortGreeter final {
   public:
@@ -6,6 +8,8 @@ class TestPortGreeter final {
     }
 };
 
+} // namespace test_port_greeter
+
 extern "C" const char* test_port_greeter_greeting() {
-    return TestPortGreeter::getGreeting();
+    return test_port_greeter::TestPortGreeter::getGreeting();
 }

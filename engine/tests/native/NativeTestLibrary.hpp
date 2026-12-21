@@ -13,6 +13,8 @@
 
 #include "haylen/platform/native/HaylenNative.h"
 
+namespace native_test {
+
 // The part of the test library that works through the `HaylenNativeApi` of the engine: bridge handlers that answer from threads of the library, byte buffers, batched and retained events, video and audio streams, a screen, the window of the app, covers and the errors that stop apps. The library keeps one instance for the whole process, and each init hands it the interface of the engine that loaded it. Its handlers, its screen and its error handler run on the frame thread, and its threads carry the interface that started them, because a later init replaces the one the library keeps.
 class NativeTestLibrary final {
   public:
@@ -85,3 +87,5 @@ class NativeTestLibrary final {
     std::string lastError;
     std::uint64_t screen = 0;
 };
+
+} // namespace native_test

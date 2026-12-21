@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <thread>
 
+namespace native_test {
+
 const std::array<std::pair<std::string_view, NativeTestLibrary::Handler>, 5> NativeTestLibrary::kHandlers{{
     {"native_test.echo", &NativeTestLibrary::echo},
     {"native_test.echoBytes", &NativeTestLibrary::echoBytes},
@@ -227,3 +229,5 @@ void NativeTestLibrary::closeScreen(const HaylenNativeApi* engine, std::uint64_t
     const std::string result = write({{"closed", true}, {"thread", true}});
     engine->finishScreen(screenId, 1, result.c_str(), nullptr, 0);
 }
+
+} // namespace native_test

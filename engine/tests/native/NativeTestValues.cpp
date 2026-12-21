@@ -4,6 +4,8 @@
 
 #include "haylen/core/Fnv1a.hpp"
 
+namespace native_test {
+
 std::int32_t NativeTestValues::add(std::int32_t a, std::int32_t b) {
     return a + b;
 }
@@ -57,3 +59,5 @@ void NativeTestValues::report(Reporter reporter, std::int32_t value) {
     const std::array<std::uint8_t, 4> bytes{1, 2, 3, 4};
     reporter(value, bytes.data(), bytes.size());
 }
+
+} // namespace native_test
