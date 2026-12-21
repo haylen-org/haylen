@@ -15,6 +15,7 @@ class Fuzzers:
         "haylen-messagepack-fuzzer",
         "haylen-message-framing-fuzzer",
         "haylen-webtransport-wire-fuzzer",
+        "haylen-qpack-fuzzer",
         "haylen-highlight-rules-fuzzer",
         "haylen-placeholder-fuzzer",
         "haylen-image-fuzzer",
