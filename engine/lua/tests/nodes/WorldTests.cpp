@@ -95,4 +95,31 @@ TEST_F(WorldLuaTest, EndsTheWorldsThatScriptsMakeWithTheirOwner) {
     EXPECT_EQ(fixture.lua("return tostring(first.destroyed) .. ' ' .. tostring(second.destroyed) .. ' ' .. tostring(rawequal(first, second))"), "true false false");
 }
 
+// A scene table that owns a world it made before it was pushed keeps it while it runs and ends it as it unloads, whether a pop or a replace takes it off the stack, while scripts still hold the table.
+TEST_F(WorldLuaTest, EndsTheWorldsOfASceneTableAsTheSceneUnloads) {
+    // clang-format off
+    fixture.runLua(R"(
+        Stage = {}
+        function Stage.new()
+            local self = {}
+            self.place = nodes.newWorld({owner = self})
+            self.physics = physics2d.world(self.place)
+            return self
+        end
+        first = Stage.new()
+        scene.push(first)
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(first.place.destroyed) .. ' ' .. tostring(first.physics.destroyed)"), "false false");
+
+    fixture.runLua("second = Stage.new() scene.replace(second)");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(first.place.destroyed) .. ' ' .. tostring(first.physics.destroyed) .. ' ' .. tostring(second.place.destroyed)"), "true true false");
+
+    fixture.runLua("scene.pop()");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(second.place.destroyed) .. ' ' .. tostring(second.physics.destroyed)"), "true true");
+}
+
 } // namespace haylen::lua::nodes
