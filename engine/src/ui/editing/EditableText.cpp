@@ -34,8 +34,8 @@ bool EditableText::handleKey(const KeyEvent& event) {
         return true;
     }
 
-    // The native field types and moves the caret itself, and reports its return key, tab and escape as actions of the platform.
-    if (nativeInput) {
+    // The native field types and moves the caret itself, and reports its return key, tab and escape as actions of the platform, while the keys that the app posts never reach it.
+    if (nativeInput && !event.posted) {
         return TextEditing::isNativeKey(event.key);
     }
 
@@ -66,9 +66,9 @@ bool EditableText::handleKey(const KeyEvent& event) {
     return true;
 }
 
-// Characters below the space and delete are no text, such as the control characters that some systems report next to the keys that type them.
+// Characters below the space and delete are no text, such as the control characters that some systems report next to the keys that type them. A native field types its own characters, while the characters that the app posts never reach it.
 bool EditableText::handleText(const TextEvent& event) {
-    if (!editingNow || nativeInput || event.kind != TextEvent::Kind::Character) {
+    if (!editingNow || (nativeInput && !event.posted) || event.kind != TextEvent::Kind::Character) {
         return false;
     }
 

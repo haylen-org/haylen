@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "core/ErrorScreen.hpp"
 #include "core/kernel/EventsService.hpp"
@@ -37,6 +38,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "io/FileSystemsService.hpp"
@@ -105,6 +107,10 @@ struct EngineState {
 
     // Whether an error left a lifecycle scope since the frame began, which makes the error the engine reports next a lifecycle error.
     bool lifecycleFailed = false;
+
+    // The input that the app and plugins posted for the next frame, and the input that the frame hands the player, which reuse their storage.
+    std::vector<platform::Event> postedInput;
+    std::vector<platform::Event> handedInput;
 
     // The requests of frames and the marks of incomplete frames that plugins push.
     Frames frames;

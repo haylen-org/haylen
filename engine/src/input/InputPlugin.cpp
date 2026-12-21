@@ -22,9 +22,9 @@
 #include "haylen/input/GlyphSetsClient.hpp"
 #include "haylen/input/RecognizersClient.hpp"
 #include "haylen/input/UsersClient.hpp"
+#include "haylen/input/VirtualGamepadsClient.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
-#include "platform/ContractGamepads.hpp"
 
 namespace haylen::input {
 
@@ -39,11 +39,13 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(pointerEmulation);
     definition.provide(appTextField);
     definition.provide(gamepadMotion);
+    definition.provide(gamepads);
     definition.provide(input::DevicesClient::kName, devices.getObject());
     definition.provide(input::FiltersClient::kName, filters.getObject());
     definition.provide(input::RecognizersClient::kName, recognizers.getObject());
     definition.provide(input::GlyphSetsClient::kName, glyphSets.getObject());
     definition.provide(input::UsersClient::kName, users.getObject());
+    definition.provide(input::VirtualGamepadsClient::kName, virtualGamepads.getObject());
     definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&InputPlugin::takeInput>(core::Stages::kInput);
@@ -54,6 +56,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
 void InputPlugin::start(core::Engine& owner) {
     engine = &owner;
     devices.start(owner.getKernel().getLifetimes());
+    virtualGamepads.start(owner.getKernel().getLifetimes());
     filters.start(owner);
     recognizers.start(owner);
     glyphSets.start(owner);
@@ -66,12 +69,13 @@ void InputPlugin::start(core::Engine& owner) {
     pointerEmulation.setTouchAsMouse(config.touchAsMouse);
     input.setScrollSpeed(config.scrollSpeed);
     gamepadMotion.setGamepads(platform::GamepadsClient(gamepadsObject));
+    gamepads.setPlatform(platform::GamepadsClient(gamepadsObject));
 
     core::EventBus& events = owner.getEvents();
     const core::EventBus::Options first{.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}};
-    events.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { releaseHeld(); }, first);
-    events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { releaseHeld(); }, first);
-    events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { releaseHeld(); }, first);
+    events.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { leaveInput(); }, first);
+    events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { leaveInput(); }, first);
+    events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { leaveInput(); }, first);
 
     const storage::SettingsSectionsClient sections(sectionsObject);
     if (sections.isPresent()) {
@@ -93,8 +97,10 @@ void InputPlugin::applyActions(const core::Json& stored) {
     }
 }
 
-// The listeners, filters, recognizers and sets of glyphs hold values of the scripts of the app, which they let go of before the plugin that runs the scripts closes their runtime, and the sensors of the gamepads stop with the app.
+// The listeners, filters, recognizers and sets of glyphs hold values of the scripts of the app, which they let go of before the plugin that runs the scripts closes their runtime, as the virtual gamepads do, and the sensors and the motors of the gamepads stop with the app.
 void InputPlugin::stop(core::Engine&) {
+    gamepads.stopRumbles();
+    gamepads.clear();
     input.removeAll();
     gamepadMotion.clear();
     if (settings) {
@@ -182,8 +188,8 @@ void InputPlugin::deliverInput(core::Engine& owner) {
 // The sensors run only while the app is in the foreground. The buttons that are already down when an engine first reads the gamepads, such as the ones that ended the hold of a launched app, stay hidden from the app until they are released.
 void InputPlugin::readGamepads(core::Engine& owner) {
     gamepadMotion.update(owner.getAppState() != core::Engine::AppState::Background);
-    platform::ContractGamepads::read(platform::GamepadsClient(gamepadsObject).poll(), gamepads);
-    input.updateGamepads(gamepads);
+    gamepads.update(gamepadStates);
+    input.updateGamepads(gamepadStates);
     if (!std::exchange(gamepadsRead, true)) {
         input.hideHeldButtons();
     }
@@ -192,8 +198,8 @@ void InputPlugin::readGamepads(core::Engine& owner) {
 // Gamepads count from one in the event, as haylen.input counts them, and the gamepads of the start are announced in the first frame.
 void InputPlugin::publishGamepadChanges(core::Engine& owner) {
     core::EventBus& events = owner.getEvents();
-    for (std::size_t index = 0; index < gamepads.size(); ++index) {
-        const input::GamepadState& gamepad = gamepads[index];
+    for (std::size_t index = 0; index < gamepadStates.size(); ++index) {
+        const input::GamepadState& gamepad = gamepadStates[index];
         std::optional<std::string>& known = gamepadNames[index];
         if (gamepad.connected == known.has_value()) {
             continue;
@@ -229,7 +235,9 @@ void InputPlugin::addGestures() {
     (void)list.add(std::move(recognizer), input::Gesture::kBuiltInTypes, getLifetime());
 }
 
-void InputPlugin::releaseHeld() {
+// What is held lets go and the gamepads stop rumbling while the app is away.
+void InputPlugin::leaveInput() {
+    gamepads.stopRumbles();
     input.releaseAll();
     input.getFilters().releaseAll();
     pointerEmulation.releaseAll();

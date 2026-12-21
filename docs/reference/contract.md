@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 91 of the contract.
+The engine follows version 92 of the contract.
 
 ## The context content
 
@@ -905,6 +905,14 @@ The control whose glyph a prompt shows.
 | `labels` | `enum<GamepadLabels>` | How that gamepad labels its face buttons. |
 | `gamepadName` | `string` | The name of that gamepad, or an empty text without one. |
 
+### `haylen.input.VirtualGamepad`
+
+An interface. A virtual gamepad that a plugin adds, which receives the rumbles that the app sends it. The C++ layer calls it through `input::VirtualGamepadClient` and implements it through `input::VirtualGamepadProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `rumble(low: f32, high: f32, seconds: f32)` | Nothing | `frame` | `unsupported`, `failed` | Runs the motors of the gamepad for a while, where both motors at 0 stop them. |
+
 ### `haylen.input.Devices`
 
 A registry service. The devices that plugins add under a layout, which the paths of the input name, such as `wheel` in `<wheel>/steer`. A plugin writes the values of the controls of its device from any thread, and the app reads them from the next stage `haylen.stage.input` on. The C++ layer calls it through `input::DevicesClient` and implements it through `input::DevicesProvider`.
@@ -1025,6 +1033,35 @@ A registry service. The sets of glyphs that plugins and the app add. A prompt as
 | --- | --- | --- | --- | --- |
 | `add(set: object<GlyphSet>, owner: owner)` | `handle<GlyphSet>` | `frame` | `stale` | Adds a set of glyphs under an owner, whose end removes it, before the sets that are already there. |
 | `remove(set: handle<GlyphSet>)` | Nothing | `frame` | `stale` | Removes a set of glyphs. |
+
+### `haylen.input.VirtualGamepads`
+
+A registry service. The virtual gamepads that plugins and the app add, which the app reads as any gamepad of `haylen.input`, such as the controller of a remote control over the network or of a tutorial that plays by itself. Each one takes the first gamepad that no gamepad of the platform and no other virtual gamepad holds, from the next stage `haylen.stage.input` on, and keeps it while it stays, and its plugin writes its buttons and axes from any thread. The C++ layer calls it through `input::VirtualGamepadsClient` and implements it through `input::VirtualGamepadsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(gamepad: object<VirtualGamepad>, description: struct<Description>, owner: owner)` | `handle<VirtualGamepad>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a virtual gamepad under an owner, whose end removes it, and the app reads it from the next stage `haylen.stage.input` on with every button up and every axis at 0. |
+| `remove(gamepad: handle<VirtualGamepad>)` | Nothing | `frame` | `stale` | Removes a virtual gamepad, which the app reads as a gamepad that left from the next stage `haylen.stage.input` on. |
+| `write(gamepad: handle<VirtualGamepad>, state: struct<State>)` | Nothing | `any` | `invalid`, `stale`, `unsupported` | Writes the buttons and axes of a virtual gamepad, which the app reads from the next stage `haylen.stage.input` on. |
+| `getGamepad(gamepad: handle<VirtualGamepad>)` | `u32` | `frame` | `stale` | Returns the gamepad of `haylen.input` that a virtual gamepad is. |
+
+#### The struct `VirtualGamepads.Description` of input
+
+What a virtual gamepad is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the gamepad that people read, which the app reads as the name of the gamepad. |
+| `labels` | `enum<GamepadLabels>` | How the gamepad labels its face buttons. |
+
+#### The struct `VirtualGamepads.State` of input
+
+The buttons and axes of a virtual gamepad.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `buttons` | `list<bool>` | Whether each button is down, in the order of the buttons of `haylen.input`: south, east, west, north, the shoulders, back, start, guide, the sticks and the four directions of the pad, and the buttons past the end of the list are up. |
+| `axes` | `list<f32>` | Each axis in the order of `haylen.input`: the left and right sticks from -1 to 1, then the left and right triggers from 0 to 1, and the axes past the end of the list are at 0. |
 
 ## The context io
 

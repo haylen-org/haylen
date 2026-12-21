@@ -441,6 +441,9 @@ class Engine final {
     void start();
     void frame(double frameSeconds);
     void handleEvent(const platform::Event& event);
+
+    // Queues input of the player that the engine handles at the start of its next frame as the input of the platform, so the filters, the UI, the gestures, the listeners and the action map read it, such as the input of a test, of a tutorial that plays by itself or of a remote control over the network. Throws `std::invalid_argument` for an event that is no input of the player.
+    void postInput(const platform::Event& event);
     void stop();
 
     // Gives the engine the observer of the calls of the host into it, which outlives the engine, or none.
@@ -698,6 +701,8 @@ class Engine final {
     void startApplication();
     void leaveErrorScreen();
     void showError(const core::AppError& error, bool resumable);
+    void handPostedInput();
+    void takeEvent(const platform::Event& event);
     void dispatchEvent(const platform::Event& event);
 
     // The frames of the engine start the app once its holds ended and leave the error screen once the app recovered.

@@ -26,6 +26,7 @@
 #include "haylen/input/DeviceState.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/GamepadState.hpp"
+#include "haylen/input/Gamepads.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/input/GlyphSets.hpp"
 #include "haylen/input/Input.hpp"
@@ -39,12 +40,13 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/platform/System.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "input/ActionMapBinding.hpp"
 #include "input/GamepadMotionBinding.hpp"
+#include "input/InputEventsBinding.hpp"
 #include "input/InputRecordingBinding.hpp"
 #include "input/UserBinding.hpp"
+#include "input/VirtualGamepadBinding.hpp"
 #include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua::input {
@@ -353,7 +355,7 @@ InputBinding::Rumble InputBinding::readRumble(lua_State* L, int index) {
 int InputBinding::rumble(lua_State* L) {
     const std::size_t index = readGamepadIndex(L, 1);
     const Rumble motors = readRumble(L, 2);
-    lua::Runtime::getEngine(L).getSystem().rumbleGamepad(index, motors.low, motors.high, motors.seconds);
+    lua::Runtime::getEngine(L).getService<haylen::input::Gamepads>().rumble(index, motors.low, motors.high, motors.seconds);
     return 0;
 }
 
@@ -834,6 +836,8 @@ int InputBinding::open(lua_State* L) {
     InputRecordingBinding::addFunctions(L);
     GamepadMotionBinding::addFunctions(L);
     UserBinding::addFunctions(L);
+    InputEventsBinding::addFunctions(L);
+    VirtualGamepadBinding::addFunctions(L);
     return 1;
 }
 
@@ -842,6 +846,7 @@ void InputBinding::install(lua_State* L) {
     InputRecordingBinding::install(L);
     GamepadMotionBinding::install(L);
     UserBinding::install(L);
+    VirtualGamepadBinding::install(L);
     lua::Binding::preload(L, "haylen.input", &open);
 }
 

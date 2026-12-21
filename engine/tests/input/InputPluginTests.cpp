@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <stdexcept>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
@@ -52,6 +54,27 @@ TEST_F(InputPluginTest, AsksAnAppThatRedrawsOnChangeForTheFramesWhileSomethingIs
     press(engine, platform::Event::Type::KeyUp);
     fixture.frames(core::Engine::kSettleFrames + 2);
     EXPECT_FALSE(engine.isDrawing());
+}
+
+// The input that the app posts reaches the state and the listeners at the start of the next frame, marked as posted, as the input of the platform does, and an event that is no input of the player is refused.
+TEST_F(InputPluginTest, HandsTheInputThatTheAppPostsAtTheStartOfTheNextFrame) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const input::Input& input = engine.getService<input::Input>();
+    core::LifetimeSource owner;
+    std::vector<bool> heard;
+    const core::ScopedConnection listener(engine.getService<input::Input>().listen([&heard](const platform::Event& event) { heard.push_back(event.posted); }, owner.getLifetime()));
+
+    engine.postInput({.type = platform::Event::Type::KeyDown, .key = Key::A});
+    EXPECT_FALSE(input.isKeyDown(Key::A));
+    fixture.frames(1);
+    EXPECT_TRUE(input.isKeyDown(Key::A));
+    EXPECT_EQ(heard, (std::vector<bool>{true}));
+
+    engine.postInput({.type = platform::Event::Type::KeyUp, .key = Key::A});
+    fixture.frames(1);
+    EXPECT_FALSE(input.isKeyDown(Key::A));
+    EXPECT_THROW(engine.postInput({.type = platform::Event::Type::Resized}), std::invalid_argument);
 }
 
 } // namespace haylen::input

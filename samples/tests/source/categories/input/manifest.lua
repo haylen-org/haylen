@@ -2,7 +2,7 @@
 return {
     prefix = 'INP',
     title = 'Input',
-    description = 'The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, the action map, remapping, touch controls and a hero that every device moves.',
+    description = 'The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, virtual gamepads and emitted input, the action map, remapping, touch controls and a hero that every device moves.',
     tests = {
         {code = 'INP-001', dimension = '2d', title = 'Keyboard', description = 'Keys held, pressed and released, modifiers, key events with repeats and the text typed with the layout of the platform.', module = 'keyboard'},
         {code = 'INP-002', dimension = '2d', title = 'Mouse', description = 'Buttons, the wheel and the trackpad with their units and the scroll speed, the movement of a frame, cursor shapes, the modes of the mouse with their refusals, the raw movement of a locked mouse and a finger acting as the mouse.', module = 'mouse', platforms = {'macos', 'windows', 'linux', 'ios', 'android', 'web', 'headless'}, unsupported = {tvos = 'Apple TV has no mouse or pointer, so there are no buttons, wheel, cursor or mouse modes to show.'}},
@@ -19,5 +19,6 @@ return {
         {code = 'INP-014', dimension = '2d', title = 'Gamepad motion', description = 'A ball that rolls with the tilt of a gamepad through the action map, the raw readings of the accelerometer, the gyroscope and the attitude of a gamepad, and the fingers on its touchpads.', module = 'gamepad-motion'},
         {code = 'INP-015', dimension = '2d', title = 'Stick focus', description = 'A compass of buttons whose focus the left stick moves in four directions, a push up with a sideways lean moving up, and the virtual controller of iPhones and iPads.', module = 'stick-focus'},
         {code = 'INP-016', dimension = '2d', title = 'Pens and hover', description = 'Strokes whose width follows the pressure of a pen in the ink it picks and whose shade follows its tilt, the point where a pen hovers above the screen with the lean of its top and the turn of its barrel, a list of inks that a pen scrolls as a finger does, and pads whose area turns the scrolling of pens off so a pen presses them at once.', module = 'pens', platforms = {'macos', 'windows', 'linux', 'ios', 'android', 'web', 'headless'}, unsupported = {tvos = 'Apple TV has no touch screen or pen.'}},
+        {code = 'INP-017', dimension = '2d', title = 'Autopilot', description = 'A virtual gamepad that the test writes in every frame, which flies a ship in loops through the action map and hears the rumbles that the app sends it, and a greeting that characters emitted one by one type into a text field.', module = 'autopilot'},
     },
 }

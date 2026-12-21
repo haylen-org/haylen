@@ -706,6 +706,7 @@ The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, 
 | `INP-014` | Gamepad motion | A ball that rolls with the tilt of a gamepad through the action map, the raw readings of the accelerometer, the gyroscope and the attitude of a gamepad, and the fingers on its touchpads. |  |
 | `INP-015` | Stick focus | A compass of buttons whose focus the left stick moves in four directions, a push up with a sideways lean moving up, and the virtual controller of iPhones and iPads. |  |
 | `INP-016` | Pens and hover | Strokes whose width follows the pressure of a pen in the ink it picks and whose shade follows its tilt, the point where a pen hovers above the screen with the lean of its top and the turn of its barrel, a list of inks that a pen scrolls as a finger does, and pads whose area turns the scrolling of pens off so a pen presses them at once. | tvos |
+| `INP-017` | Autopilot | A virtual gamepad that the test writes in every frame, which flies a ship in loops through the action map and hears the rumbles that the app sends it, and a greeting that characters emitted one by one type into a text field. |  |
 
 #### Physics (PHY)
 

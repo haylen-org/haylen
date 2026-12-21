@@ -1,0 +1,79 @@
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `264603b7c3f0b3f41fd04f74853796ed88b685ba89a420ace05872c175ff5221`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/input/VirtualGamepadClient.hpp"
+#include "haylen/input/VirtualGamepadsClient.hpp"
+
+namespace haylen::input {
+
+// The base of an implementation of `haylen.input.VirtualGamepads`, whose object fills the table of the contract with the functions of the class.
+class VirtualGamepadsProvider {
+  public:
+    virtual ~VirtualGamepadsProvider() = default;
+
+    VirtualGamepadsProvider(const VirtualGamepadsProvider&) = delete;
+    VirtualGamepadsProvider& operator=(const VirtualGamepadsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] VirtualGamepadsClient getClient() noexcept {
+        return VirtualGamepadsClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(VirtualGamepadClient gamepad, const VirtualGamepadsClient::Description& description, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle gamepad) = 0;
+    virtual void write(HaylenHandle gamepad, const VirtualGamepadsClient::State& state) = 0;
+    [[nodiscard]] virtual std::uint32_t getGamepad(HaylenHandle gamepad) = 0;
+
+  protected:
+    VirtualGamepadsProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenObject gamepad, const HaylenInputVirtualGamepadsDescription* description, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_INPUT_VIRTUAL_GAMEPADS_DESCRIPTION_TYPE, "haylen.input.VirtualGamepads.Description"}}}, [&] {
+            core::ContractChain::requireKnown(description->header.next, static_cast<VirtualGamepadsProvider*>(self)->getKnownChains(), VirtualGamepadsClient::kName, "add");
+            *result = static_cast<VirtualGamepadsProvider*>(self)->add(VirtualGamepadClient(gamepad), VirtualGamepadsClient::Description::fromC(*description), owner);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle gamepad, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "remove", {}}, [&] { static_cast<VirtualGamepadsProvider*>(self)->remove(gamepad); });
+    }
+
+    static HaylenResult writeEntry(void* self, HaylenHandle gamepad, const HaylenInputVirtualGamepadsState* state, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, VirtualGamepadsClient::kName, "write", {{state == nullptr ? nullptr : &state->header, HAYLEN_INPUT_VIRTUAL_GAMEPADS_STATE_TYPE, "haylen.input.VirtualGamepads.State"}}}, [&] {
+            core::ContractChain::requireKnown(state->header.next, static_cast<VirtualGamepadsProvider*>(self)->getKnownChains(), VirtualGamepadsClient::kName, "write");
+            static_cast<VirtualGamepadsProvider*>(self)->write(gamepad, VirtualGamepadsClient::State::fromC(*state));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult getGamepadEntry(void* self, HaylenHandle gamepad, uint32_t* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "getGamepad", {}}, [&] { *result = static_cast<VirtualGamepadsProvider*>(self)->getGamepad(gamepad); });
+    }
+
+    [[nodiscard]] static const HaylenInputVirtualGamepadsTable& getTable() noexcept {
+        static constexpr HaylenInputVirtualGamepadsTable table{.add = &VirtualGamepadsProvider::addEntry, .remove = &VirtualGamepadsProvider::removeEntry, .write = &VirtualGamepadsProvider::writeEntry, .getGamepad = &VirtualGamepadsProvider::getGamepadEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::input

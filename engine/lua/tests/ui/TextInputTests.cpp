@@ -388,6 +388,19 @@ TEST_F(TextInputTest, LeavesTypingToTheNativeField) {
     EXPECT_EQ(getPublished().text, "abc");
 }
 
+// The keys and the characters that the app emits type into the field while the native field of the platform edits it, which receives the new text.
+TEST_F(TextInputTest, TypesTheInputThatTheAppEmitsWhileTheNativeFieldEdits) {
+    auto gui = mount(R"({"kind": "textField", "id": "name"})");
+    focus(*gui, "name");
+
+    fixture.runLua("require('haylen.input').emit({{type = 'character', character = 'o'}, {type = 'character', character = 'x'}})");
+    fixture.frames(2);
+    fixture.runLua("require('haylen.input').emit({{type = 'keyDown', key = 'backspace'}, {type = 'keyUp', key = 'backspace'}, {type = 'character', character = 'i'}})");
+    fixture.frames(3);
+    EXPECT_EQ(getLastEvent(), R"(name:change {"value":"oi"})");
+    EXPECT_EQ(getPublished().text, "oi");
+}
+
 // A platform with a native field may send the keys and the characters of a keystroke next to the edit of the field, and the field types each keystroke once.
 TEST_F(TextInputTest, TypesEachKeystrokeOnceNextToItsKeys) {
     auto gui = mount(R"({"kind": "textField", "id": "name"})");

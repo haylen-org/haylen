@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `189c6adf102adcde7c5f1eebe30ad0bd4168fc175f76027340c601b87edfdcac`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `ecb33a554a57ad374fbe07c599f15dbeafdcdd2104a8fa0abc4ec837bf1249c0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -167,6 +167,28 @@ typedef struct HaylenInputRecognizersGesture {
 // The id of the type of `HaylenInputRecognizersGesture`, the hash of `haylen.input.Recognizers.Gesture`.
 static const uint64_t HAYLEN_INPUT_RECOGNIZERS_GESTURE_TYPE = 0x94B01C1443CCAE0AULL;
 
+// What a virtual gamepad is.
+typedef struct HaylenInputVirtualGamepadsDescription {
+    HaylenStruct header;
+    HaylenString name;
+    uint32_t labels;
+} HaylenInputVirtualGamepadsDescription;
+
+// The id of the type of `HaylenInputVirtualGamepadsDescription`, the hash of `haylen.input.VirtualGamepads.Description`.
+static const uint64_t HAYLEN_INPUT_VIRTUAL_GAMEPADS_DESCRIPTION_TYPE = 0x9F6D24D7E723EBD7ULL;
+
+// The buttons and axes of a virtual gamepad.
+typedef struct HaylenInputVirtualGamepadsState {
+    HaylenStruct header;
+    const bool* buttons;
+    size_t buttonsCount;
+    const float* axes;
+    size_t axesCount;
+} HaylenInputVirtualGamepadsState;
+
+// The id of the type of `HaylenInputVirtualGamepadsState`, the hash of `haylen.input.VirtualGamepads.State`.
+static const uint64_t HAYLEN_INPUT_VIRTUAL_GAMEPADS_STATE_TYPE = 0x61B413083A61CA94ULL;
+
 // A device that a plugin adds, which receives what the app sends it.
 typedef struct HaylenInputDeviceTable {
     // Runs the motors of the device for a while, where both motors at 0 stop them.
@@ -192,6 +214,12 @@ typedef struct HaylenInputGlyphSetTable {
     // Returns the picture of a control.
     HaylenResult (*find)(void* self, const HaylenInputGlyphSetRequest* request, HaylenString* result, HaylenError* error);
 } HaylenInputGlyphSetTable;
+
+// A virtual gamepad that a plugin adds, which receives the rumbles that the app sends it.
+typedef struct HaylenInputVirtualGamepadTable {
+    // Runs the motors of the gamepad for a while, where both motors at 0 stop them.
+    HaylenResult (*rumble)(void* self, float low, float high, float seconds, HaylenError* error);
+} HaylenInputVirtualGamepadTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputDevicesTable`.
 static const char HAYLEN_INPUT_DEVICES_SERVICE[] = "haylen.input.Devices";
@@ -259,6 +287,21 @@ typedef struct HaylenInputGlyphSetsTable {
     // Removes a set of glyphs.
     HaylenResult (*remove)(void* self, HaylenHandle set, HaylenError* error);
 } HaylenInputGlyphSetsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputVirtualGamepadsTable`.
+static const char HAYLEN_INPUT_VIRTUAL_GAMEPADS_SERVICE[] = "haylen.input.VirtualGamepads";
+
+// The virtual gamepads that plugins and the app add, which the app reads as any gamepad of `haylen.input`, such as the controller of a remote control over the network or of a tutorial that plays by itself. Each one takes the first gamepad that no gamepad of the platform and no other virtual gamepad holds, from the next stage `haylen.stage.input` on, and keeps it while it stays, and its plugin writes its buttons and axes from any thread.
+typedef struct HaylenInputVirtualGamepadsTable {
+    // Adds a virtual gamepad under an owner, whose end removes it, and the app reads it from the next stage `haylen.stage.input` on with every button up and every axis at 0.
+    HaylenResult (*add)(void* self, HaylenObject gamepad, const HaylenInputVirtualGamepadsDescription* description, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a virtual gamepad, which the app reads as a gamepad that left from the next stage `haylen.stage.input` on.
+    HaylenResult (*remove)(void* self, HaylenHandle gamepad, HaylenError* error);
+    // Writes the buttons and axes of a virtual gamepad, which the app reads from the next stage `haylen.stage.input` on.
+    HaylenResult (*write)(void* self, HaylenHandle gamepad, const HaylenInputVirtualGamepadsState* state, HaylenError* error);
+    // Returns the gamepad of `haylen.input` that a virtual gamepad is.
+    HaylenResult (*getGamepad)(void* self, HaylenHandle gamepad, uint32_t* result, HaylenError* error);
+} HaylenInputVirtualGamepadsTable;
 
 #ifdef __cplusplus
 }

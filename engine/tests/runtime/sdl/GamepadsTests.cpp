@@ -17,8 +17,8 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
+#include "haylen/input/Gamepads.hpp"
 #include "haylen/input/Input.hpp"
-#include "haylen/platform/System.hpp"
 #include "runtime/headless/Device.hpp"
 #include "runtime/sdl/Gamepads.hpp"
 #include "support/EngineFixture.hpp"
@@ -312,7 +312,7 @@ TEST_F(GamepadsTest, RumblesAndReadsTheMotionOfEachControllerOnItsOwn) {
 
     play();
     for (std::size_t slot = 0; slot < pads.size(); ++slot) {
-        session.engine().getSystem().rumbleGamepad(slot, 0.25F * static_cast<float>(slot + 1), 0.0F, 0.5F);
+        session.engine().getService<input::Gamepads>().rumble(slot, 0.25F * static_cast<float>(slot + 1), 0.0F, 0.5F);
     }
 
     // The engine hands each rumble to the platform with its index, which the controllers of SDL play in their slots.

@@ -54,6 +54,31 @@ input.addFilter(function(event)
 end, {owner = overlay})
 ```
 
+#### input.emit(inputs)
+
+Posts a list of inputs of the player, which the engine handles in order at the start of the next frame as if the platform reported them. The filters, the state of the devices, the UI, the gestures, the listeners of [`input.on`](#inputontype-fn-options) and the action map all read them, so a tutorial that plays by itself, an automated playtest or a remote control drives the app through its normal paths. Each input is a table with the fields that the [events](#events) list for its `type`, which is one of `keyDown`, `keyUp`, `character`, `mouseDown`, `mouseUp`, `mouseMove`, `mouseScroll`, `mouseEnter`, `mouseLeave`, `touchBegan`, `touchMoved`, `touchEnded` and `touchCancelled`. Positions are in design coordinates.
+
+- A key input names its `key`, a character input its `character` and a touch input its `touches`, a list of 1 to 10 fingers with `id`, `x`, `y` and `changed`, which is `true` when it is left out.
+- A mouse input without `x` and `y` happens where the mouse is, and a `mouseMove` without `dx` and `dy` moves from there.
+- An input without `modifiers` holds the modifier keys that the real keyboard holds and that the keys before it in the list press or release.
+- A character that the app emits types into the text field of the UI that has the focus, also while the native text field of the platform edits it, which then receives the new text.
+
+The whole list is read before any input is posted, so a list with a mistake posts nothing.
+
+```lua
+local input = require('haylen.input')
+
+-- Selects every item of a list as a person does, with Control and A, and then taps the middle of the screen.
+input.emit({
+    {type = 'keyDown', key = 'leftControl'},
+    {type = 'keyDown', key = 'a'},
+    {type = 'keyUp', key = 'a'},
+    {type = 'keyUp', key = 'leftControl'},
+    {type = 'touchBegan', touches = {{id = 1, x = 960, y = 540}}},
+    {type = 'touchEnded', touches = {{id = 1, x = 960, y = 540}}},
+})
+```
+
 ### Keyboard
 
 Keys have the names that [Key names](#key-names) lists, such as `'space'`, `'leftShift'` or `'f3'`. An unknown name raises a bad argument error with `unknown value '<name>'`.
@@ -638,7 +663,7 @@ Runs the motors of a gamepad. The table `options` holds these keys.
 | `high` | number | `0` | The strength of the high frequency motor, from `0` to `1`. |
 | `seconds` | number | `0.2` | How long the rumble lasts, above `0`. |
 
-Both motors at `0` stop the gamepad. A new rumble replaces the one that runs. The engine stops every gamepad when the app loses the focus or stops. A strength out of range raises `The motors of a rumble run from 0 to 1.`, seconds that are not positive raise `A rumble lasts a positive number of seconds.`, and an unknown key raises `Unknown option "<key>".`.
+Both motors at `0` stop the gamepad. A new rumble replaces the one that runs. The engine stops every gamepad when the app loses the focus, leaves the foreground or stops. A [virtual gamepad](#inputaddgamepadoptions) hands its rumbles to its `onRumble`. A strength out of range raises `The motors of a rumble run from 0 to 1.`, seconds that are not positive raise `A rumble lasts a positive number of seconds.`, and an unknown key raises `Unknown option "<key>".`.
 
 | Platform | How it rumbles |
 | --- | --- |
@@ -810,6 +835,30 @@ scene.push({
         end
     end,
 })
+```
+
+#### input.addGamepad(options)
+
+Adds a virtual gamepad and returns a [`VirtualGamepad`](#virtualgamepad). From the next frame on, the app reads it as any other gamepad, with every function of this section, the action map, the users and the focus of the UI. It takes the first free index, so it never moves a gamepad of the platform that is connected. The app writes its whole state once in every frame that it changes, such as from the messages of a phone that serves as a remote control or from the moves of a tutorial. The table `options` is optional and takes these keys.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | `'Virtual Gamepad'` | The name that [`input.gamepadName`](#inputgamepadnameindex) returns. |
+| `labels` | string | `'unknown'` | How its face buttons are labeled, one of the names of [`input.gamepadLabels`](#inputgamepadlabelsindex). |
+| `onRumble` | function | none | Hears `onRumble(low, high, seconds)` for every rumble that the app sends the gamepad, and `0, 0, 0` when the engine stops it. Without it, the gamepad does not rumble. |
+| `owner` | table or userdata | the default owner | The owner whose end removes the gamepad, as [owners](events.md#owners) describe. |
+
+```lua
+local input = require('haylen.input')
+
+local Remote = {gamepad = input.addGamepad({name = 'Phone Remote'})}
+
+-- The network code of the app hands it each message of the phone, with the buttons it holds and the lean of its stick.
+function Remote.receive(message)
+    Remote.gamepad:write({buttons = {south = message.jump}, axes = {leftX = message.x, leftY = message.y}})
+end
+
+return Remote
 ```
 
 ### Gamepad motion
@@ -1846,6 +1895,54 @@ user.devices = {keyboard = true, mouse = true}
 print(user.devices.keyboard, user.lost) -- true false
 ```
 
+## VirtualGamepad
+
+A `VirtualGamepad`, named `haylen.VirtualGamepad` in messages, is a gamepad that [`input.addGamepad`](#inputaddgamepadoptions) added. Once it is removed or its owner ended, its methods and properties raise `The virtual gamepad was removed or its owner ended.`.
+
+### gamepad:write(state)
+
+Sets the whole state of the gamepad, which the app reads from the start of the next frame. The table `state` takes the keys `buttons`, a table of the buttons by their [names](#gamepad-names) that are `true` while they are down, and `axes`, a table of the axes by their names. Every button and axis that the state leaves out is up or at `0`. Sticks run from `-1` to `1` and triggers from `0` to `1`. The engine reads the state written last at the start of each frame, so a state that does not change needs no new write.
+
+```lua
+local input = require('haylen.input')
+
+local pad = input.addGamepad()
+pad:write({buttons = {south = true, dpadLeft = true}, axes = {leftX = -1, rightTrigger = 0.5}})
+```
+
+### gamepad:remove()
+
+Removes the gamepad, which the app hears leave at the next frame as a gamepad that disconnects.
+
+```lua
+local input = require('haylen.input')
+
+local pad = input.addGamepad()
+pad:remove()
+```
+
+### Properties
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `index` | integer or `nil` | The index of the gamepad, from `1` to `8`, or `nil` before the next frame and while all eight indices are taken. Read-only. |
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.remote = input.addGamepad({owner = self})
+    end,
+    update = function(self, dt)
+        if self.remote.index and input.gamepadPressed('start', self.remote.index) then
+            print('The remote pressed start.')
+        end
+    end,
+})
+```
+
 ## ActionMap
 
 An `ActionMap`, named `haylen.ActionMap` in messages, is an action map that reads only the devices it names. Each player of a local multiplayer game gets one, so each player reads their own gamepad or touch layout. Make one with [`input.newActionMap`](#inputnewactionmapoptions). The default map, which the functions of the [action map](#action-map) section read, is an `ActionMap` too, and [`input.actions`](#inputactions) returns it.
@@ -2532,13 +2629,25 @@ scene.push({
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
 | `expected left or right` | The function `input.gamepadStick` got another side. It comes inside a bad argument error. |
-| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecorder`. |
+| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.emit`, `input.addGamepad`, `gamepad:write`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecorder`. |
 | `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` got a distance or a time that is negative or not finite. |
 | `The scroll speed must be a positive number.` | The function `input.setScrollSpeed` got `0` or less. |
 | `The motors of a rumble run from 0 to 1.` | The `low` or `high` of `input.rumble` or `input.rumbleDevice` is out of range. |
 | `The gamepad <n> is paired with user <id> already.` | The function `input.addUser` or the property `user.devices` named a gamepad that another user holds. The keyboard and the mouse raise the same sentence with their names. |
 | `The user <id> was removed or its owner ended.` | A property of a `User` was read after the user was removed. |
+| `The input <n> of "input.emit" is no table. Post each input as a table, such as {type = 'keyDown', key = 'space'}.` | An entry of the list of `input.emit` is not a table. |
+| `Every input of "input.emit" names its "type", such as "keyDown", "mouseMove" or "touchBegan".` | An input of `input.emit` has no `type` string. |
+| `An app posts the inputs "keyDown", "keyUp", ... and the type of an input names none of them.` | The `type` of an input of `input.emit` is no input of the player. |
+| `The input "<type>" takes no field "<field>".` | An input of `input.emit` has a field of another type, such as `x` on a key. |
+| `The input "<type>" names its "<field>", ...` | An input of `input.emit` lacks its `key` or its `touches`, or a `character` input lacks its `character`. |
+| `The input "<type>" names "x" and "y" together, and "dx" and "dy" together.` | An input of `input.emit` has only one of a pair. |
+| `The places, moves and scrolls of the input "<type>" are finite numbers.` | A place, move or scroll of `input.emit` is not finite. |
+| `An input of fingers holds from 1 to 10 fingers.` | The `touches` of an input of `input.emit` are empty or hold more than 10 fingers. |
+| `The field "character" of an input is a text of one character, such as "a" or "é".` | The `character` of an input of `input.emit` is not one character. |
+| `A gamepad has no button "<name>". ...` | The `buttons` of `gamepad:write` name a button that does not exist. The axes raise the same sentence with `axis`. |
+| `The axis "<name>" of a virtual gamepad runs from <lowest> to 1.` | An axis of `gamepad:write` is out of range. |
+| `The virtual gamepad was removed or its owner ended.` | A method or property of a `VirtualGamepad` ran after it was removed. |
 | `A rumble lasts a positive number of seconds.` | The `seconds` of `input.rumble` or `input.rumbleDevice` are not positive. |
 | `The path "<path>" names no control. Write a path as "<layout>/control", such as "<wheel>/steer".` | A path of `input.control`, `input.controlDown`, `input.controlPressed` or `input.controlReleased` is not a layout in angle brackets and a control. |
 | `The device <id> was removed or its owner ended.` | The device of `input.rumbleDevice` left. |

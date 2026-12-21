@@ -714,10 +714,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/Filters.cpp
   src/input/GestureRecognizer.cpp
   src/input/GlyphSets.cpp
+  src/input/Gamepads.cpp
   src/input/Input.cpp
   src/input/Playback.cpp
   src/input/Recording.cpp
   src/input/DevicesService.cpp
+  src/input/VirtualGamepadsService.cpp
   src/input/FiltersService.cpp
   src/input/GamepadMotion.cpp
   src/input/GlyphSetsService.cpp

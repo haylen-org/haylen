@@ -1,12 +1,10 @@
 #include "haylen/platform/System.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <ctime>
 #include <format>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -23,7 +21,7 @@
 namespace haylen::platform {
 
 // The app starts with what the platform reported last, so only what changes while it runs reaches it as an event.
-System::System(core::Kernel& kernel, core::EventBus& bus, std::string gpuName) : events(bus), reports(RuntimeServices::require<SystemStateClient>(kernel)), clipboard(RuntimeServices::find<ClipboardClient>(kernel)), gamepads(RuntimeServices::find<GamepadsClient>(kernel)), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(kernel).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
+System::System(core::Kernel& kernel, core::EventBus& bus, std::string gpuName) : events(bus), reports(RuntimeServices::require<SystemStateClient>(kernel)), clipboard(RuntimeServices::find<ClipboardClient>(kernel)), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(kernel).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
     info.gpuName = std::move(gpuName);
 }
 
@@ -101,33 +99,6 @@ std::function<void(SystemAnswer)> System::awaitAnswer(std::function<void(SystemA
     Callback reply = awaitReply(callback ? Callback([callback = std::move(callback)](SystemAnswer answer, std::string) { callback(std::move(answer)); }) : Callback());
     // clang-format on
     return [reply = std::move(reply)](SystemAnswer answer) { reply(std::move(answer), {}); };
-}
-
-void System::rumbleGamepad(std::size_t index, float low, float high, float seconds) {
-    if (index >= input::Input::kMaxGamepads) {
-        throw std::invalid_argument("A rumble needs a gamepad from 1 to " + std::to_string(input::Input::kMaxGamepads) + ".");
-    }
-
-    if (!(low >= 0.0F && low <= 1.0F) || !(high >= 0.0F && high <= 1.0F)) {
-        throw std::invalid_argument("The motors of a rumble run from 0 to 1.");
-    }
-
-    if (!std::isfinite(seconds) || seconds <= 0.0F) {
-        throw std::invalid_argument("A rumble lasts a positive number of seconds.");
-    }
-
-    rumbling.set(index);
-    gamepads.rumble(static_cast<std::uint32_t>(index), low, high, seconds);
-}
-
-void System::stopRumbles() {
-    for (std::size_t index = 0; index < rumbling.size(); ++index) {
-        if (rumbling.test(index)) {
-            gamepads.rumble(static_cast<std::uint32_t>(index), 0.0F, 0.0F, 0.0F);
-        }
-    }
-
-    rumbling.reset();
 }
 
 bool System::pump() {

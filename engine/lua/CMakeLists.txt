@@ -220,8 +220,10 @@ set(HAYLEN_LUA_SOURCES
   src/input/ActionMapBinding.cpp
   src/input/GamepadMotionBinding.cpp
   src/input/InputBinding.cpp
+  src/input/InputEventsBinding.cpp
   src/input/InputRecordingBinding.cpp
   src/input/UserBinding.cpp
+  src/input/VirtualGamepadBinding.cpp
   src/localization/LocalizationBinding.cpp
   src/math/ChoiceBinding.cpp
   src/math/ColorSpaceBinding.cpp

@@ -221,9 +221,8 @@ void EnginePlatform::receive(const Event& event) {
         break;
     }
     case Event::Type::FocusLost:
-        // The input plugin lets go of what is held as the app hears the loss, also in an app that something else made inactive before, and the gamepads stop rumbling.
+        // The input plugin lets go of what is held and stops the rumbles of the gamepads as the app hears the loss, also in an app that something else made inactive before.
         focused = false;
-        system->stopRumbles();
         events.emit(core::Engine::WindowFocusLost{});
         refreshForegroundState();
         break;
@@ -345,11 +344,7 @@ void EnginePlatform::setAppState(core::Engine::AppState value) {
     const bool wasHalted = isHalted();
     appState = value;
 
-    // Leaving the foreground stops the rumbles of the gamepads, while the input plugin lets go of what is held and the audio plugin stops the output as the app hears the change. Coming back skips the time the app was away. The platform may have dropped the surface of an app in the background, so a covered app draws its frame again when it comes back.
-    if (value != core::Engine::AppState::Active) {
-        system->stopRumbles();
-    }
-
+    // The input plugin lets go of what is held and stops the rumbles of the gamepads and the audio plugin stops the output as the app hears that it left the foreground. Coming back skips the time the app was away. The platform may have dropped the surface of an app in the background, so a covered app draws its frame again when it comes back.
     if (previous == core::Engine::AppState::Background) {
         state.clock.skipNextDelta();
         coveredFrameDrawn = false;
@@ -516,12 +511,11 @@ void EnginePlatform::cancelNative(std::uint64_t id, std::string_view method) {
     }
 }
 
-// The services of the platform go once their replies can no longer reach the app, and the rumbles of the gamepads stop before the system goes.
+// The services of the platform go once their replies can no longer reach the app.
 void EnginePlatform::shutdown() {
     screens.reset();
     bridge.reset();
     accessibility.reset();
-    system->stopRumbles();
     system.reset();
     outputs.reset();
     displays.reset();

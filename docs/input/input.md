@@ -412,7 +412,7 @@ Each platform reads gamepads through the API that knows its controllers best:
 - Android reads the input events of GameActivity, which reach the app wherever the focus is inside its window. Android sends the sticks and the triggers only to the window with the focus, such as a dialog over the app. So they come to rest when the window of the app loses the focus, and the next movement of a stick brings its position back.
 - Browsers reveal a gamepad to the page only after one of its buttons is pressed. The browser names no layout of the face buttons, so the page labels them by the maker of the controller, which the browser writes into its `id`, as `Vendor: 054c` in Chromium and as the number before the first dash in Firefox and Safari. It reads the labels from the same table of makers as Android, and a controller that the browser names by XInput alone has letters. The page reads them so in both of its modes, on the page and in the worker of the Worker mode.
 
-Browsers report as many gamepads as they expose, usually four. The other platforms fill all eight slots. Every platform keeps a gamepad at its index for as long as it stays connected. So a gamepad that disconnects never moves the others, and a gamepad that connects takes the lowest free index.
+Browsers report as many gamepads as they expose, usually four. The other platforms fill all eight slots. Every platform keeps a gamepad at its slot for as long as it stays connected, and the app reads it at the index of its slot. So a gamepad that disconnects never moves the others, and a gamepad that connects takes the lowest free index. A [virtual gamepad](#virtual-gamepads) takes the lowest index that no gamepad holds, and a gamepad of the platform whose index a virtual one holds takes the lowest free index instead. An index that a gamepad leaves stays empty for one frame, so the app always hears a gamepad leave before another one takes its index.
 
 ### TV remotes
 
@@ -600,6 +600,89 @@ void report(const haylen::input::DevicesClient& devices, HaylenHandle wheel, flo
 ```
 
 A layout that is no word in camel case, a device without controls, a control named twice or a kind that the contract does not know fails `add` with `invalid`. A value of a control that the device does not have or a value that is not finite fails `write` with `invalid`, and a device that left fails every call with `stale`.
+
+### Virtual gamepads
+
+A virtual gamepad is a gamepad that code writes instead of a controller. The app reads it as any gamepad, so the action map, the users, the focus of the UI and every function of gamepads work with it unchanged. It suits a phone that serves as the controller of a game on a TV, a controller that arrives over the network, a tutorial or a demo that plays by itself and a playtest that runs on the headless player. Lua adds one with [`input.addGamepad`](../lua-api/input.md#inputaddgamepadoptions), and a plugin of any language through the service `haylen.input.VirtualGamepads` of the [contract](../reference/contract.md).
+
+The writer sets the whole state of the gamepad at once, its buttons and its axes, from any thread. The engine takes the state written last at the start of each frame, so a frame always reads one whole state, and the writer sends a state only when it changes. A rumble that the app sends a virtual gamepad reaches the function or the object of its writer, which runs it on its device or sends it over the network. The engine stops it with the others when the app loses the focus.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+-- A demo that walks right and jumps every second, which the gameplay reads as player 1.
+scene.push({
+    enter = function(self)
+        self.demo = input.addGamepad({name = 'Demo', owner = self})
+        self.clock = 0
+    end,
+    update = function(self, dt)
+        self.clock = self.clock + dt
+        local jumping = self.clock % 1 < 0.1
+        self.demo:write({buttons = {south = jumping}, axes = {leftX = 1}})
+    end,
+})
+```
+
+A plugin of C++ adds its gamepad with the client of the service and an object of its own class, which derives from `haylen::input::VirtualGamepadProvider` and runs the rumble:
+
+```cpp
+#include <array>
+#include <cstddef>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/input/GamepadButton.hpp"
+#include "haylen/input/GamepadLabels.hpp"
+#include "haylen/input/VirtualGamepadProvider.hpp"
+#include "haylen/input/VirtualGamepadsClient.hpp"
+
+// A controller that a phone drives over the network.
+class PhoneController final : public haylen::input::VirtualGamepadProvider {
+  public:
+    void rumble(float low, float high, float seconds) override {
+        connection.sendRumble(low, high, seconds);
+    }
+
+    PhoneConnection connection;
+};
+
+HaylenHandle addController(haylen::core::Engine& engine, PhoneController& controller, HaylenOwner owner) {
+    using haylen::input::VirtualGamepadsClient;
+
+    const VirtualGamepadsClient gamepads(engine.findObject(haylen::core::Names::intern(VirtualGamepadsClient::kName)));
+    return gamepads.add(controller.getClient(), {.name = "Phone", .labels = haylen::input::GamepadLabels::Letters}, owner);
+}
+
+// Runs on the thread of the connection with every message of the phone.
+void report(const haylen::input::VirtualGamepadsClient& gamepads, HaylenHandle controller, bool jump, float x) {
+    std::array<bool, 15> buttons{};
+    buttons[static_cast<std::size_t>(haylen::input::GamepadButton::South)] = jump;
+    const std::array<float, 6> axes{x, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F};
+    gamepads.write(controller, {.buttons = buttons, .axes = axes});
+}
+```
+
+A state with more buttons or axes than a gamepad has, or an axis out of its range, fails `write` with `invalid`, and a gamepad that left fails every call with `stale`. The function `getGamepad` of the service answers the index of the gamepad from `1`, or `0` before the next frame and while every index is taken.
+
+### Input that the app emits
+
+The app posts input of the player with [`input.emit`](../lua-api/input.md#inputemitinputs), a list of keys, characters, mouse inputs and touches with their places in design units. The engine handles the list at the start of the next frame in its order, exactly as the input of the platform, so the filters, the UI, the gestures, the listeners and the action map cannot tell them apart. A character that the app emits types into the field that has the focus, also while the native field of the platform edits it, as a keyboard on the screen of the app does. C++ posts each input with `Engine::postInput`, which marks it as posted.
+
+```lua
+local input = require('haylen.input')
+
+-- A tour of the app that drags a card from the left to the right with a finger.
+input.emit({
+    {type = 'touchBegan', touches = {{id = 1, x = 300, y = 500}}},
+    {type = 'touchMoved', touches = {{id = 1, x = 900, y = 500}}},
+    {type = 'touchMoved', touches = {{id = 1, x = 1500, y = 500}}},
+    {type = 'touchEnded', touches = {{id = 1, x = 1500, y = 500}}},
+})
+```
+
+Input of the platform that the app posts in one frame arrives together in the next, as a burst. A drag that the gestures or the UI should follow as a person moves sends one input in each frame instead.
 
 ## Touch controls and virtual inputs
 
@@ -1098,6 +1181,8 @@ C++ code reaches the same input through these classes. The plugin `haylen.input`
 - The sequences of an `ActionMap` read its `setDirections`, `setFacing` and `setFrozen`, and its `play(playback, player)` plays a player of an `input::Playback` of `haylen/input/Playback.hpp` into the map.
 - The service `haylen::input::VirtualInput` holds what touch controls write, and the service `haylen::input::GestureRecognizer` recognizes the gestures.
 - The class `haylen::input::Users` of `haylen/input/Users.hpp`, which `getUsers()` of `ActionMaps` returns, pairs the users with their devices. Its `add` takes an action map that `ActionMaps::create` made, whose devices are the pairing of the user, with the owner of the user. Plugins of every language reach the users through `haylen.input.Users` of the contract, whose events `UserDeviceLost` and `UserDeviceRegained` reach the bus.
+- The class `haylen::input::Gamepads` of `haylen/input/Gamepads.hpp`, which `engine.getService<haylen::input::Gamepads>()` returns, places the gamepads of the platform and the virtual gamepads at the indices of the app and runs their rumbles with `rumble(index, low, high, seconds)`. The service `haylen.input.VirtualGamepads` of the contract, whose client is `haylen::input::VirtualGamepadsClient` of `haylen/input/VirtualGamepadsClient.hpp`, adds virtual gamepads through it.
+- The method `postInput` of `haylen::core::Engine` posts input of the player that the engine handles at the start of the next frame.
 - The service `haylen.input.Devices` of the contract, whose client is `haylen::input::DevicesClient` of `haylen/input/DevicesClient.hpp`, adds the devices of plugins, and `Input` reads their controls with `findControl`, `isControlDown`, `isControlPressed` and `isControlReleased` by their paths and lists them with `getDevices`.
 - The class `haylen::input::Controls` of `haylen/input/Controls.hpp` turns keys, mouse buttons, gamepad buttons and gamepad axes into the names that bindings and Lua use, and back.
 

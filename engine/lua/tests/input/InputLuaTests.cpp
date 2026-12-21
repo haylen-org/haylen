@@ -723,6 +723,7 @@ TEST_F(InputLuaTest, GivesEachPlayerAnActionMapWithItsOwnDevices) {
 TEST_F(InputLuaTest, RumblesGamepadsAndNamesTheirFaceButtons) {
     haylen::input::GamepadState pad{.connected = true, .name = "Pad", .labels = haylen::input::GamepadLabels::Shapes};
     fixture.device().setGamepad(1, pad);
+    fixture.device().setGamepad(2, {.connected = true, .name = "Other"});
     fixture.frames(1);
     EXPECT_EQ(lua("return input.gamepadLabels(2) .. ' ' .. input.gamepadLabels(1)"), "shapes unknown");
 
@@ -746,6 +747,104 @@ TEST_F(InputLuaTest, RumblesGamepadsAndNamesTheirFaceButtons) {
     EXPECT_NE(lua("input.rumble(1, {seconds = 0})").find("A rumble lasts a positive number of seconds."), std::string::npos);
     EXPECT_NE(lua("input.rumble(1, {strong = 1})").find("Unknown option \"strong\"."), std::string::npos);
     EXPECT_NE(lua("input.rumble(9)").find("gamepad index out of range"), std::string::npos);
+}
+
+// The input that the app emits reaches it at the start of the next frame as the input of the player, with its places in design units and the modifiers that the keys before it in the list hold.
+TEST_F(InputLuaTest, HandsTheInputThatTheAppEmitsToTheNextFrame) {
+    fixture.device().resize({960.0F, 540.0F});
+    fixture.frames(1);
+    // clang-format off
+    fixture.runLua(R"(
+        heard = {}
+        input.on('keyDown', function(e) heard[#heard + 1] = e.key .. ' ' .. tostring(e.modifiers.shift) end)
+        input.on('mouseDown', function(e) heard[#heard + 1] = e.button .. ' ' .. e.x .. ',' .. e.y end)
+        input.on('character', function(e) heard[#heard + 1] = e.character end)
+        input.on('touchBegan', function(e) heard[#heard + 1] = e.touches[1].id .. ' ' .. e.touches[1].x .. ',' .. e.touches[1].y end)
+        input.emit({
+            {type = 'keyDown', key = 'leftShift'},
+            {type = 'keyDown', key = 'a'},
+            {type = 'mouseMove', x = 200, y = 100},
+            {type = 'mouseDown', button = 'right'},
+            {type = 'character', character = 'é'},
+            {type = 'touchBegan', touches = {{id = 3, x = 40, y = 60}}},
+        })
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return #heard .. ' ' .. tostring(input.keyDown('a'))"), "0 false");
+
+    fixture.frames(1);
+    EXPECT_EQ(lua("return table.concat(heard, '|')"), "leftShift false|a true|right 200.0,100.0|é|3 40.0,60.0");
+    EXPECT_EQ(lua("local x, y = input.mousePosition() return tostring(input.keyDown('a')) .. ' ' .. tostring(input.mouseDown('right')) .. ' ' .. x .. ',' .. y"), "true true 200.0,100.0");
+}
+
+// A list with a mistake posts none of its inputs, and the error names the mistake.
+TEST_F(InputLuaTest, RefusesTheInputThatTheAppEmitsWithAMistake) {
+    fixture.runLua("heard = 0 input.on('keyDown', function() heard = heard + 1 end)");
+    EXPECT_NE(lua("input.emit({{type = 'keyDown', key = 'a'}, {type = 'keyDown'}})").find("The input \"keyDown\" names its \"key\", such as \"space\"."), std::string::npos);
+    fixture.frames(1);
+    EXPECT_EQ(lua("return heard"), "0");
+
+    EXPECT_NE(lua("input.emit({{type = 'focusLost'}})").find("An app posts the inputs \"keyDown\""), std::string::npos);
+    EXPECT_NE(lua("input.emit({'keyDown'})").find("The input 1 of \"input.emit\" is no table."), std::string::npos);
+    EXPECT_NE(lua("input.emit({{type = 'keyDown', key = 'a', x = 1}})").find("The input \"keyDown\" takes no field \"x\"."), std::string::npos);
+    EXPECT_NE(lua("input.emit({{type = 'keyDown', key = 'a', strength = 1}})").find("Unknown option \"strength\"."), std::string::npos);
+    EXPECT_NE(lua("input.emit({{type = 'mouseMove', x = 1}})").find("names \"x\" and \"y\" together"), std::string::npos);
+    EXPECT_NE(lua("input.emit({{type = 'mouseMove', x = 0 / 0, y = 1}})").find("are finite numbers."), std::string::npos);
+    EXPECT_NE(lua("input.emit({{type = 'character', character = 'ab'}})").find("a text of one character"), std::string::npos);
+    EXPECT_NE(lua("input.emit({{type = 'touchBegan', touches = {}}})").find("An input of fingers holds from 1 to 10 fingers."), std::string::npos);
+    EXPECT_NE(lua("input.emit({{type = 'touchBegan'}})").find("The input \"touchBegan\" names its \"touches\""), std::string::npos);
+}
+
+// A virtual gamepad that the app adds is a gamepad from the next frame on, next to the gamepads of the platform, with the whole state that the app writes, and hears the rumbles that the app sends it.
+TEST_F(InputLuaTest, ReadsAVirtualGamepadThatTheAppWrites) {
+    fixture.device().setGamepad(0, {.connected = true, .name = "Pad"});
+    fixture.frames(1);
+    // clang-format off
+    fixture.runLua(R"(
+        rumbles = {}
+        pad = input.addGamepad({name = 'Remote', labels = 'shapes', onRumble = function(low, high, seconds)
+            rumbles[#rumbles + 1] = low .. ' ' .. high .. ' ' .. seconds
+        end})
+        pad:write({buttons = {south = true}, axes = {leftX = -1}})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return tostring(pad.index)"), "nil");
+
+    fixture.frames(1);
+    EXPECT_EQ(lua("return pad.index .. ' ' .. input.gamepadName(2) .. ' ' .. input.gamepadLabels(2)"), "2 Remote shapes");
+    EXPECT_EQ(lua("return tostring(input.gamepadDown('south', 2)) .. ' ' .. input.gamepadAxis('leftX', 2)"), "true -1.0");
+
+    lua("pad:write({buttons = {east = true}})");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return tostring(input.gamepadDown('south', 2)) .. ' ' .. tostring(input.gamepadDown('east', 2)) .. ' ' .. input.gamepadAxis('leftX', 2)"), "false true 0.0");
+
+    lua("input.rumble(2, {low = 0.5, high = 0.25, seconds = 1})");
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::FocusLost});
+    EXPECT_EQ(lua("return table.concat(rumbles, '|')"), "0.5 0.25 1.0|0.0 0.0 0.0");
+    EXPECT_TRUE(fixture.device().getRumbles().empty());
+
+    EXPECT_NE(lua("pad:write({buttons = {jump = true}})").find("A gamepad has no button \"jump\"."), std::string::npos);
+    EXPECT_NE(lua("pad:write({axes = {leftX = 2}})").find("The axis \"leftX\" of a virtual gamepad runs from -1 to 1."), std::string::npos);
+    EXPECT_NE(lua("pad:write({axes = {leftTrigger = -1}})").find("The axis \"leftTrigger\" of a virtual gamepad runs from 0 to 1."), std::string::npos);
+    EXPECT_NE(lua("input.addGamepad({labels = 'runes'})").find("unknown value 'runes'"), std::string::npos);
+
+    lua("pad:remove()");
+    EXPECT_NE(lua("return pad.index").find("The virtual gamepad was removed or its owner ended."), std::string::npos);
+    EXPECT_NE(lua("pad:write({})").find("The virtual gamepad was removed or its owner ended, so it takes no state."), std::string::npos);
+    fixture.frames(1);
+    EXPECT_EQ(lua("return tostring(input.gamepadConnected(2)) .. ' ' .. tostring(input.gamepadConnected(1))"), "false true");
+}
+
+// A virtual gamepad leaves with its owner.
+TEST_F(InputLuaTest, RemovesAVirtualGamepadWithItsOwner) {
+    fixture.runLua("holder = {} pad = input.addGamepad({owner = holder})");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return pad.index .. ' ' .. input.gamepadName(1)"), "1 Virtual Gamepad");
+
+    fixture.runLua("holder = nil collectgarbage()");
+    fixture.frames(2);
+    EXPECT_EQ(lua("return tostring(input.gamepadConnected(1))"), "false");
+    EXPECT_NE(lua("return pad.index").find("The virtual gamepad was removed or its owner ended."), std::string::npos);
 }
 
 // A device that a plugin adds reaches Lua by the paths of its controls from the next frame on, with as many numbers as each kind of control uses, and the app runs its motors through its plugin.

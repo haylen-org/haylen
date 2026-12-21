@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <bitset>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -18,10 +17,8 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
-#include "haylen/input/Input.hpp"
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/ClipboardClient.hpp"
-#include "haylen/platform/GamepadsClient.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/SystemStateClient.hpp"
@@ -122,12 +119,6 @@ class System final {
     // Puts the text on the clipboard of the system and calls back at a later pump with `Granted` once it got there, or with `Denied` or `Unsupported` and the sentence that says why. A browser refuses a page outside a secure context or without a recent input of the person, such as a click or a key.
     void setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback);
 
-    // Runs the low and the high frequency motors of a gamepad, each from 0 to 1, for the seconds, where the gamepad and the platform rumble. Throws `std::invalid_argument` for a gamepad outside `input::Input::kMaxGamepads`, an intensity outside 0 to 1 or seconds that are not positive.
-    void rumbleGamepad(std::size_t index, float low, float high, float seconds);
-
-    // Stops every gamepad that rumbles, which the engine does when the app loses the focus or stops.
-    void stopRumbles();
-
     // Keeps the callback of a call that a platform may gate until its answer, and returns what the platform calls with the answer from any thread, which reaches the callback at the next pump, such as the answers of the fullscreen of the window.
     [[nodiscard]] std::function<void(SystemAnswer)> awaitAnswer(std::function<void(SystemAnswer)> callback);
 
@@ -160,7 +151,6 @@ class System final {
     core::EventBus& events;
     SystemStateClient reports;
     ClipboardClient clipboard;
-    GamepadsClient gamepads;
     SystemInfo info;
     std::uint64_t revision = 0;
     Theme theme;
@@ -169,7 +159,6 @@ class System final {
     ThermalState thermalState;
     std::string timeZone;
     std::vector<std::string> languages;
-    std::bitset<input::Input::kMaxGamepads> rumbling;
     std::uint64_t nextRequest = 1;
     std::unordered_map<std::uint64_t, Callback> pending;
     std::shared_ptr<Inbox> inbox = std::make_shared<Inbox>();

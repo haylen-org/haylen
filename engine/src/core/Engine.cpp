@@ -314,6 +314,7 @@ void Engine::frame(double frameSeconds) {
 
     FrameRunner& runner = *current.frameRunner;
     platform::EnginePlatform& platform = *current.platform;
+    handPostedInput();
 
     // The failures of realtime entries, such as the callbacks of the audio device, reach the log from the frame, since their threads cannot allocate.
     platform::BoundaryGuard::reportRealtime();
@@ -402,6 +403,30 @@ void Engine::frame(double frameSeconds) {
 // The input of the player turns the mouse and the fingers into the device the app asked for, which may turn one event into several. An engine without a provider of `input::PlayerInput` takes no input of the player.
 void Engine::handleEvent(const platform::Event& event) {
     const EntryScope entry(*this, "event");
+    takeEvent(event);
+}
+
+void Engine::postInput(const platform::Event& event) {
+    if (!event.isInput()) {
+        throw std::invalid_argument(std::format("The event \"{}\" is no input of the player, so the app cannot post it.", EnumNames<platform::Event::Type>::name(event.type)));
+    }
+
+    state->postedInput.push_back(event);
+    state->postedInput.back().posted = true;
+}
+
+// The input posted since the last frame reaches the player as the input of the platform does before a frame, also input that its handling posts for the next one.
+void Engine::handPostedInput() {
+    EngineState& current = *state;
+    std::swap(current.postedInput, current.handedInput);
+    for (const platform::Event& event : current.handedInput) {
+        takeEvent(event);
+    }
+
+    current.handedInput.clear();
+}
+
+void Engine::takeEvent(const platform::Event& event) {
     input::PlayerInput* input = findService<input::PlayerInput>();
     if (input == nullptr) {
         dispatchEvent(event);

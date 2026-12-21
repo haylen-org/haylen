@@ -97,9 +97,9 @@ bool InputRouter::handle(const platform::Event& event) {
     switch (event.type) {
     case Type::KeyDown:
     case Type::KeyUp:
-        return handle(KeyEvent{.key = event.key, .down = event.type == Type::KeyDown, .repeat = event.repeat, .modifiers = event.modifiers, .typedOnScreen = event.typedOnScreen, .fromBackButton = event.fromBackButton});
+        return handle(KeyEvent{.key = event.key, .down = event.type == Type::KeyDown, .repeat = event.repeat, .modifiers = event.modifiers, .typedOnScreen = event.typedOnScreen, .fromBackButton = event.fromBackButton, .posted = event.posted});
     case Type::Character:
-        return handle(TextEvent{.kind = TextEvent::Kind::Character, .character = event.character});
+        return handle(TextEvent{.kind = TextEvent::Kind::Character, .character = event.character, .posted = event.posted});
     case Type::TextEdited:
         return handle(TextEvent{.kind = TextEvent::Kind::Edit, .edit = event.textEdit});
     case Type::TextAction:

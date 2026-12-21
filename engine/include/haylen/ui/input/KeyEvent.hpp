@@ -16,6 +16,9 @@ struct KeyEvent {
     bool typedOnScreen = false;
     bool fromBackButton = false;
 
+    // Whether the app or a plugin posted the key instead of the platform, so it edits the field that edits also where a native field edits the text.
+    bool posted = false;
+
     // Whether the router takes the key away from a layer that heard it go down, since a layer below took the press. The key reads as up.
     bool cancelled = false;
 };

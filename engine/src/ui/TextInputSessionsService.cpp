@@ -123,9 +123,9 @@ bool TextInputSessionsService::hear(const TextEvent& event) {
         return false;
     }
 
-    // Characters below the space and delete are no text, such as the control characters that some systems report next to the keys that type them.
+    // Characters below the space and delete are no text, such as the control characters that some systems report next to the keys that type them. A native field types its own characters, while the characters that the app posts never reach it.
     if (event.kind == TextEvent::Kind::Character) {
-        if (getInput().isNative() || event.character < U' ' || event.character == U'\x7F') {
+        if ((getInput().isNative() && !event.posted) || event.character < U' ' || event.character == U'\x7F') {
             return false;
         }
 
@@ -161,7 +161,7 @@ bool TextInputSessionsService::hear(const TextEvent& event) {
     return false;
 }
 
-// A key goes up wherever the focus went. A native field types and moves the caret itself and reports its return key, tab and escape as actions, and elsewhere the session edits by the keys, where escape ends the editing and return submits a field of one line.
+// A key goes up wherever the focus went. A native field types and moves the caret itself and reports its return key, tab and escape as actions, and elsewhere and for the keys that the app posts the session edits by the keys, where escape ends the editing and return submits a field of one line.
 bool TextInputSessionsService::hearKey(const KeyEvent& event) {
     const Session* session = sessions.find(current);
     if (session == nullptr) {
@@ -172,7 +172,7 @@ bool TextInputSessionsService::hearKey(const KeyEvent& event) {
         return true;
     }
 
-    if (getInput().isNative()) {
+    if (getInput().isNative() && !event.posted) {
         return TextEditing::isNativeKey(event.key);
     }
 

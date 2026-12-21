@@ -419,6 +419,38 @@
           }
         }
       ]
+    },
+    {
+      "name": "VirtualGamepad",
+      "documentation": "A virtual gamepad that a plugin adds, which receives the rumbles that the app sends it.",
+      "functions": [
+        {
+          "name": "rumble",
+          "documentation": "Runs the motors of the gamepad for a while, where both motors at 0 stop them.",
+          "thread": "frame",
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "low",
+              "type": "f32",
+              "documentation": "The strength of the low frequency motor, from 0 to 1."
+            },
+            {
+              "name": "high",
+              "type": "f32",
+              "documentation": "The strength of the high frequency motor, from 0 to 1."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "How long the motors run, or 0 with both motors at 0."
+            }
+          ]
+        }
+      ]
     }
   ],
   "services": [
@@ -952,6 +984,134 @@
               "documentation": "The handle of the set."
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "VirtualGamepads",
+      "kind": "registry",
+      "documentation": "The virtual gamepads that plugins and the app add, which the app reads as any gamepad of `haylen.input`, such as the controller of a remote control over the network or of a tutorial that plays by itself. Each one takes the first gamepad that no gamepad of the platform and no other virtual gamepad holds, from the next stage `haylen.stage.input` on, and keeps it while it stays, and its plugin writes its buttons and axes from any thread.",
+      "structs": [
+        {
+          "name": "Description",
+          "documentation": "What a virtual gamepad is.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the gamepad that people read, which the app reads as the name of the gamepad."
+            },
+            {
+              "name": "labels",
+              "type": "enum<GamepadLabels>",
+              "documentation": "How the gamepad labels its face buttons."
+            }
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "The buttons and axes of a virtual gamepad.",
+          "fields": [
+            {
+              "name": "buttons",
+              "type": "list<bool>",
+              "documentation": "Whether each button is down, in the order of the buttons of `haylen.input`: south, east, west, north, the shoulders, back, start, guide, the sticks and the four directions of the pad, and the buttons past the end of the list are up."
+            },
+            {
+              "name": "axes",
+              "type": "list<f32>",
+              "documentation": "Each axis in the order of `haylen.input`: the left and right sticks from -1 to 1, then the left and right triggers from 0 to 1, and the axes past the end of the list are at 0."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a virtual gamepad under an owner, whose end removes it, and the app reads it from the next stage `haylen.stage.input` on with every button up and every axis at 0.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "gamepad",
+              "type": "object<VirtualGamepad>",
+              "documentation": "The gamepad."
+            },
+            {
+              "name": "description",
+              "type": "struct<Description>",
+              "documentation": "What the gamepad is."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the gamepad, or 0 for a gamepad that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<VirtualGamepad>",
+            "documentation": "The handle of the gamepad in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a virtual gamepad, which the app reads as a gamepad that left from the next stage `haylen.stage.input` on.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gamepad",
+              "type": "handle<VirtualGamepad>",
+              "documentation": "The handle of the gamepad."
+            }
+          ]
+        },
+        {
+          "name": "write",
+          "documentation": "Writes the buttons and axes of a virtual gamepad, which the app reads from the next stage `haylen.stage.input` on.",
+          "thread": "any",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "gamepad",
+              "type": "handle<VirtualGamepad>",
+              "documentation": "The handle of the gamepad."
+            },
+            {
+              "name": "state",
+              "type": "struct<State>",
+              "documentation": "The buttons and axes."
+            }
+          ]
+        },
+        {
+          "name": "getGamepad",
+          "documentation": "Returns the gamepad of `haylen.input` that a virtual gamepad is.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gamepad",
+              "type": "handle<VirtualGamepad>",
+              "documentation": "The handle of the gamepad."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The gamepad, from 1, or 0 until the next stage `haylen.stage.input` and while every gamepad is taken."
+          }
         }
       ]
     }

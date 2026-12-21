@@ -120,6 +120,9 @@ struct Event {
     // The output whose report changed, or that the pointer of the event is over, or 0 for the window of the app. The position of a pointer over an output is in its points.
     std::uint32_t output = 0;
 
+    // Whether the app or a plugin posted the input through `core::Engine::postInput` instead of the platform, so its keys and characters edit the field of the UI that edits also where a native field edits the text, which never hears them.
+    bool posted = false;
+
     // The display that a plugin provides and that received the input, such as the car display of CarPlay, or an empty text for the window of the app. The input of such a display reaches the app with the input of the window, its keys join the keyboard and its pointer keeps positions in the points of its display.
     std::string display{};
 
