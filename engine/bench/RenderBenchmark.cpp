@@ -70,7 +70,7 @@
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Placement.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "platform/SdkShaders.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
@@ -968,7 +968,7 @@ class RenderBenchmark final {
 
     // A settings screen with a component of every common kind.
     static void measureInterface(core::Engine& engine, BenchmarkGpu& gpu) {
-        auto& plugin = engine.getService<ui::UiPlugin>();
+        auto& plugin = engine.getService<ui::Ui>();
         // clang-format off
         const std::shared_ptr<ui::Gui> gui = plugin.createGui(core::Json::parse(R"({"kind": "scroll", "children": [{"kind": "column", "padding": 20, "gap": 8, "children": [
             {"kind": "pageHeader", "title": "Settings of the whole app", "caption": "Everything that the app lets you change"},

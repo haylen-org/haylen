@@ -11,7 +11,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/InteractionState.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/motion/Transition.hpp"
 #include "haylen/ui/style/StyleLayer.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
@@ -19,7 +19,7 @@
 namespace haylen::debug {
 
 // Each node takes one line, indented by its depth, with its kind, its id, its bounds in UI units, the states it holds and how many times it recorded its paint.
-std::string GuiCommands::describeTree(ui::UiPlugin& ui) {
+std::string GuiCommands::describeTree(ui::Ui& ui) {
     std::vector<std::shared_ptr<ui::Gui>> guis;
     ui.collectMounted(guis);
     if (guis.empty()) {
@@ -51,7 +51,7 @@ std::string GuiCommands::describeTree(ui::UiPlugin& ui) {
 }
 
 // Every value of every layer, in the order they apply, with the layer, the block and whether a later value sets the key over it.
-std::string GuiCommands::describeStyle(ui::UiPlugin& ui, std::string_view id) {
+std::string GuiCommands::describeStyle(ui::Ui& ui, std::string_view id) {
     std::vector<std::shared_ptr<ui::Gui>> guis;
     ui.collectMounted(guis);
     for (const std::shared_ptr<ui::Gui>& gui : guis) {
@@ -80,7 +80,7 @@ std::string GuiCommands::describeStyle(ui::UiPlugin& ui, std::string_view id) {
 }
 
 // The nodes from the root of the GUI to the one with the focus, then the targets of the last frame that the search of the focus saw.
-std::string GuiCommands::describeFocus(ui::UiPlugin& ui) {
+std::string GuiCommands::describeFocus(ui::Ui& ui) {
     const ui::FocusNavigator& focus = ui.getFocus();
     const std::shared_ptr<ui::Gui> gui = ui.findMounted(focus.getFocusedGui());
     std::string text;
@@ -109,7 +109,7 @@ std::string GuiCommands::describeFocus(ui::UiPlugin& ui) {
     return text;
 }
 
-std::string GuiCommands::describeEvents(ui::UiPlugin& ui) {
+std::string GuiCommands::describeEvents(ui::Ui& ui) {
     const ui::GuiInspector& inspector = ui.getContext().getInspector();
     if (inspector.getEvents().empty()) {
         return inspector.isInspecting() ? "No node reported an event yet." : "The log of the events is off. Turn it on with \"guiEvents true\".";

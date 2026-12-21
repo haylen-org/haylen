@@ -11,7 +11,7 @@
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "platform/headless/HeadlessTextInput.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/editing/TextHandles.hpp"

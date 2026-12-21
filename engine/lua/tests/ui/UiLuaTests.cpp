@@ -16,7 +16,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/ui/Backend.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "support/AllocationTracker.hpp"
@@ -196,10 +196,10 @@ TEST_F(UiLuaTest, PublishesMountsAndEndsWhatGuisOwn) {
     EXPECT_NE(ticks, "0");
 
     // GUIs mounted from C++ reach C++ listeners with their pointer and Lua listeners with a table without a GUI.
-    haylen::ui::UiPlugin& plugin = getEngine().getService<haylen::ui::UiPlugin>();
+    haylen::ui::Ui& plugin = getEngine().getService<haylen::ui::Ui>();
     std::shared_ptr<haylen::ui::Gui> received;
     // clang-format off
-    const haylen::core::ScopedConnection listener(getEngine().getEvents().on<haylen::ui::UiPlugin::GuiMounted>([&](const haylen::ui::UiPlugin::GuiMounted& mounted, haylen::core::EventBus::Event&) {
+    const haylen::core::ScopedConnection listener(getEngine().getEvents().on<haylen::ui::Ui::GuiMounted>([&](const haylen::ui::Ui::GuiMounted& mounted, haylen::core::EventBus::Event&) {
         received = mounted.gui;
     }));
     // clang-format on
@@ -421,7 +421,7 @@ TEST_F(UiLuaTest, SwitchesThemesAndReadsInputCapture) {
 TEST_F(UiLuaTest, AnswersWhetherALayerOfAPluginUsesThePointerAndTheKeyboard) {
     fixture.runLua("ui = require('haylen.ui')");
     haylen::core::LifetimeSource owner;
-    getEngine().getService<haylen::ui::UiPlugin>().addLayer(std::make_shared<PanelLayer>(haylen::math::Rect2D{1400.0F, 800.0F, 200.0F, 200.0F}), owner.getLifetime());
+    getEngine().getService<haylen::ui::Ui>().addLayer(std::make_shared<PanelLayer>(haylen::math::Rect2D{1400.0F, 800.0F, 200.0F, 200.0F}), owner.getLifetime());
     pointer(haylen::platform::Event::Type::MouseMove, {200.0F, 200.0F});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer()) .. tostring(ui.usingKeyboard())"), "falsefalse");

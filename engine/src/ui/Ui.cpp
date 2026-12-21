@@ -1,4 +1,4 @@
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -81,32 +81,32 @@
 
 namespace haylen::ui {
 
-void UiPlugin::define(core::PluginDefinition& definition) {
+void Ui::define(core::PluginDefinition& definition) {
     definition.setId("haylen.ui");
     definition.setName("UI");
     definition.provide(*this);
     definition.provide(ui::GuisClient::kName, guisService->getObject());
     definition.provide(ui::ThemesClient::kName, themesService->getObject());
     definition.provide(ui::NavigationClient::kName, navigationService->getObject());
-    definition.hook<&UiPlugin::requestFrames>(core::Stages::kPlatform);
-    definition.hook<&UiPlugin::handleInput>(core::Stages::kInput);
-    definition.hook<&UiPlugin::beginFrame>(core::Stages::kPreUpdate);
-    definition.hook<&UiPlugin::update>(core::Stages::kUpdate);
-    definition.hook<&UiPlugin::render>(core::Stages::kRender);
-    definition.hook<&UiPlugin::renderUi>(core::Stages::kUi);
-    definition.hook<&UiPlugin::endFrame>(core::Stages::kEndFrame);
+    definition.hook<&Ui::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&Ui::handleInput>(core::Stages::kInput);
+    definition.hook<&Ui::beginFrame>(core::Stages::kPreUpdate);
+    definition.hook<&Ui::update>(core::Stages::kUpdate);
+    definition.hook<&Ui::render>(core::Stages::kRender);
+    definition.hook<&Ui::renderUi>(core::Stages::kUi);
+    definition.hook<&Ui::endFrame>(core::Stages::kEndFrame);
 }
 
-UiPlugin::UiPlugin() : guisService(std::make_unique<ui::GuisService>(*this)), themesService(std::make_unique<ui::ThemesService>(*this)), navigationService(std::make_unique<ui::NavigationService>(*this)) {
+Ui::Ui() : guisService(std::make_unique<ui::GuisService>(*this)), themesService(std::make_unique<ui::ThemesService>(*this)), navigationService(std::make_unique<ui::NavigationService>(*this)) {
     for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast(), ui::Theme::debug()}) {
         const std::string name = theme.getName();
         themes.emplace(name, std::move(theme));
     }
 }
 
-UiPlugin::~UiPlugin() = default;
+Ui::~Ui() = default;
 
-ui::ComponentRegistry& UiPlugin::getComponents() const {
+ui::ComponentRegistry& Ui::getComponents() const {
     if (!components) {
         throw std::logic_error("The kinds of UI nodes exist once the UI plugin started.");
     }
@@ -114,7 +114,7 @@ ui::ComponentRegistry& UiPlugin::getComponents() const {
     return *components;
 }
 
-void UiPlugin::start(core::Engine& engine) {
+void Ui::start(core::Engine& engine) {
     guisService->start(engine.getKernel().getLifetimes());
     engine.getTypes().add<GuiMounted>();
     engine.getTypes().add<GuiUnmounted>();
@@ -213,7 +213,7 @@ void UiPlugin::start(core::Engine& engine) {
     // clang-format on
 }
 
-void UiPlugin::stop(core::Engine& engine) {
+void Ui::stop(core::Engine& engine) {
     listeners.clear();
     guisService->clear();
     if (context) {
@@ -261,7 +261,7 @@ void UiPlugin::stop(core::Engine& engine) {
     owner = nullptr;
 }
 
-ui::Backend& UiPlugin::getBackend() {
+ui::Backend& Ui::getBackend() {
     if (!backend) {
         throw std::logic_error("The UI plugin has not started.");
     }
@@ -269,7 +269,7 @@ ui::Backend& UiPlugin::getBackend() {
     return *backend;
 }
 
-void UiPlugin::addLayer(std::shared_ptr<ui::Layer> layer, core::Lifetime lifetime) {
+void Ui::addLayer(std::shared_ptr<ui::Layer> layer, core::Lifetime lifetime) {
     if (owner == nullptr) {
         throw std::logic_error("The UI plugin has not started.");
     }
@@ -278,7 +278,7 @@ void UiPlugin::addLayer(std::shared_ptr<ui::Layer> layer, core::Lifetime lifetim
     owner->requestRedraw();
 }
 
-bool UiPlugin::removeLayer(const ui::Layer& layer) {
+bool Ui::removeLayer(const ui::Layer& layer) {
     if (&layer == guiLayer.get()) {
         throw std::invalid_argument("The layer of the GUIs of the app stays in the layer stack while the UI runs.");
     }
@@ -295,7 +295,7 @@ bool UiPlugin::removeLayer(const ui::Layer& layer) {
     return removed;
 }
 
-const ui::GuiLayer& UiPlugin::getGuiLayer() const {
+const ui::GuiLayer& Ui::getGuiLayer() const {
     if (!guiLayer) {
         throw std::logic_error("The UI plugin has not started.");
     }
@@ -303,7 +303,7 @@ const ui::GuiLayer& UiPlugin::getGuiLayer() const {
     return *guiLayer;
 }
 
-ui::DebugLayer& UiPlugin::getDebugLayer() {
+ui::DebugLayer& Ui::getDebugLayer() {
     if (!debugLayer) {
         throw std::logic_error("The UI plugin has not started.");
     }
@@ -311,18 +311,18 @@ ui::DebugLayer& UiPlugin::getDebugLayer() {
     return *debugLayer;
 }
 
-void UiPlugin::event(const platform::Event& input) {
+void Ui::event(const platform::Event& input) {
     router.queue(input);
 }
 
 // The layers whose owner ended leave before the input reaches them, and the input of every frame reaches the layers, a frame that draws nothing included, as it reaches the game.
-void UiPlugin::handleInput(core::Engine&, const core::Plugin::StageContext&) {
+void Ui::handleInput(core::Engine&, const core::Plugin::StageContext&) {
     layers.removeEnded();
     router.handleQueued();
     guiLayer->advance(elapsed);
 }
 
-ui::Navigation& UiPlugin::getNavigation() {
+ui::Navigation& Ui::getNavigation() {
     if (!navigation) {
         throw std::logic_error("The UI plugin has not started.");
     }
@@ -330,11 +330,11 @@ ui::Navigation& UiPlugin::getNavigation() {
     return *navigation;
 }
 
-ui::ImageLibrary& UiPlugin::getImages() {
+ui::ImageLibrary& Ui::getImages() {
     return *images;
 }
 
-ui::Context& UiPlugin::getContext() {
+ui::Context& Ui::getContext() {
     if (!context) {
         throw std::logic_error("The UI plugin has not started.");
     }
@@ -342,7 +342,7 @@ ui::Context& UiPlugin::getContext() {
     return *context;
 }
 
-void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     // The UI runs a frame only when the frame draws, so a frame that draws nothing, such as while native UI covers the app, keeps the GUIs and the focus that the remote of a TV moves on from.
     if (!engine.isDrawing()) {
         return;
@@ -408,7 +408,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
 }
 
 // A button that takes no focus hears its press while it draws, and the actions on the other elements reach their focus targets. A selection and a new text reach a field as it draws next, as a value that the system filled into it does.
-void UiPlugin::perform(const platform::Accessibility::Request& request) {
+void Ui::perform(const platform::Accessibility::Request& request) {
     using Element = platform::AccessibilityElement;
     ui::AccessibilityTree& tree = context->getAccessibility();
     if (tree.performProvided(request.element, request.action)) {
@@ -449,7 +449,7 @@ void UiPlugin::perform(const platform::Accessibility::Request& request) {
 }
 
 // The tree goes to the platform once every plugin drew its UI, so the windows of the debug tools join the GUIs of the app in it. A frame that showed a GUI for the first time or left a place of a picture that is still loading empty is incomplete, so the splash screen stays until the next frame.
-void UiPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+void Ui::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     if (std::exchange(currentDrawn, false)) {
         publishAccessibility(engine);
     }
@@ -460,7 +460,7 @@ void UiPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&)
 }
 
 // The tree goes to the platform in framebuffer pixels, which screen readers outline on the screen, and the offsets of the areas that scroll take the same scale without the move of the origin.
-void UiPlugin::publishAccessibility(core::Engine& engine) {
+void Ui::publishAccessibility(core::Engine& engine) {
     ui::AccessibilityTree& tree = context->getAccessibility();
     if (!tree.isEnabled()) {
         return;
@@ -478,14 +478,14 @@ void UiPlugin::publishAccessibility(core::Engine& engine) {
     engine.getAccessibility().publish(tree.getElements(), tree.getFocused());
 }
 
-math::Rect2D UiPlugin::toFramebuffer(const graphics::Viewport& viewport, const math::Rect2D& rect) const {
+math::Rect2D Ui::toFramebuffer(const graphics::Viewport& viewport, const math::Rect2D& rect) const {
     const math::Vec2 min = viewport.toFramebuffer(backend->toDesign(rect.getMin()));
     const math::Vec2 max = viewport.toFramebuffer(backend->toDesign(rect.getMax()));
     return math::Rect2D::fromMinMax(min, max);
 }
 
 // The navigation moves on with the real time of the UI, after the events of the GUIs, so a screen that a handler pushes starts its transition in this frame.
-void UiPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
+void Ui::update(core::Engine& engine, const core::Plugin::StageContext&) {
     unmountEnded();
     deliverEvents();
     if (std::exchange(backRequested, false)) {
@@ -509,7 +509,7 @@ void UiPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
 }
 
 // The screens draw their world in the view of the current scenes alone, so a view that shows other scenes, such as the scenes that a transition leaves, draws none of them again.
-void UiPlugin::render(core::Engine&, const core::Plugin::StageContext& stage) {
+void Ui::render(core::Engine&, const core::Plugin::StageContext& stage) {
     if (!stage.view->current) {
         return;
     }
@@ -517,7 +517,7 @@ void UiPlugin::render(core::Engine&, const core::Plugin::StageContext& stage) {
     navigation->render();
 }
 
-void UiPlugin::deliverEvents() {
+void Ui::deliverEvents() {
     // Handlers may mount or unmount GUIs, so the loop walks a copy and skips GUIs that are gone.
     delivering.clear();
     for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
@@ -535,17 +535,17 @@ void UiPlugin::deliverEvents() {
     delivering.clear();
 }
 
-void UiPlugin::deliver(ui::Gui& gui, const ui::NodeEvent& event) {
+void Ui::deliver(ui::Gui& gui, const ui::NodeEvent& event) {
     events.emit(gui, event);
 }
 
 // An event delivered at once runs inside whatever changed the GUI, so a failing handler goes to the error screen instead of stopping that change halfway.
-void UiPlugin::deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event) {
+void Ui::deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event) {
     owner->runReporting([&] { deliver(gui, event); });
 }
 
 // Every view draws the GUIs of its scenes, a view that leaves through a transition into its own image before the frame ends, and the current view also the GUIs that belong to no scene, which ends the frame. During an effect that shows both scenes, such as a slide, the GUIs of no scene wait for the view of the effect, which draws them on the screen above it, so the bars of an app stay in place while its pages change. The profiler measures the layout and drawing of the GUIs of every view in the scope `ui` under `render`.
-void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage) {
+void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage) {
     const debug::ProfileScope scope(engine.getProfiler(), "ui");
     const core::SceneView& view = *stage.view;
     ui::Backend& drawing = getBackend();
@@ -570,7 +570,7 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
     }
 }
 
-void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
+void Ui::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     host->drawCurrent(engine, view, safeAreaVisible);
     currentDrawn = true;
 
@@ -585,7 +585,7 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
 }
 
 // A text field that edits takes every key, and a control that listens for a binding takes every key and gamepad button. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself.
-input::ActionMap::Capture UiPlugin::getCapture() const {
+input::ActionMap::Capture Ui::getCapture() const {
     using Action = ui::NavigationInput::Action;
     const ui::GuiLayer::Focused focused = guiLayer->findFocused();
     const bool holding = focused.node != nullptr && focused.node->holdsInput();
@@ -626,7 +626,7 @@ input::ActionMap::Capture UiPlugin::getCapture() const {
 }
 
 // A control with the focus answers every navigation action, and otherwise the focus answers the actions it acts on and the navigation the cancel that goes back.
-bool UiPlugin::answers(ui::NavigationInput::Action action) const {
+bool Ui::answers(ui::NavigationInput::Action action) const {
     using Action = ui::NavigationInput::Action;
     const bool control = focus.getOwner() == ui::FocusNavigator::Owner::Control;
     switch (action) {
@@ -651,7 +651,7 @@ bool UiPlugin::answers(ui::NavigationInput::Action action) const {
     return false;
 }
 
-void UiPlugin::addCapture(input::ActionMap::Capture& capture, const std::vector<input::ActionMap::Binding>& bindings) {
+void Ui::addCapture(input::ActionMap::Capture& capture, const std::vector<input::ActionMap::Binding>& bindings) {
     for (const input::ActionMap::Binding& binding : bindings) {
         switch (binding.source) {
         case input::ActionMap::Binding::Source::Key:
@@ -673,11 +673,11 @@ void UiPlugin::addCapture(input::ActionMap::Capture& capture, const std::vector<
     }
 }
 
-std::shared_ptr<ui::Gui> UiPlugin::createGui(const core::Json& tree, ui::Placement placement) const {
+std::shared_ptr<ui::Gui> Ui::createGui(const core::Json& tree, ui::Placement placement) const {
     return std::make_shared<ui::Gui>(getComponents(), tree, placement);
 }
 
-void UiPlugin::mount(std::shared_ptr<ui::Gui> gui, int layer, const std::shared_ptr<const core::Scene>& scene, core::Lifetime lifetime) {
+void Ui::mount(std::shared_ptr<ui::Gui> gui, int layer, const std::shared_ptr<const core::Scene>& scene, core::Lifetime lifetime) {
     if (gui && gui->getPlacement() == ui::Placement::Region) {
         throw std::invalid_argument("Only the navigation mounts a GUI of the region placement, as the GUI of a screen.");
     }
@@ -689,7 +689,7 @@ void UiPlugin::mount(std::shared_ptr<ui::Gui> gui, int layer, const std::shared_
 }
 
 // Unmounting runs listeners that may mount and unmount GUIs, so the GUIs that leave are taken first, into storage that the next update reuses.
-void UiPlugin::unmountEnded() {
+void Ui::unmountEnded() {
     for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
         if (entry.lifetime.isEnded()) {
             ended.push_back(entry.gui);
@@ -704,7 +704,7 @@ void UiPlugin::unmountEnded() {
 }
 
 // The GUI of a screen of a stack belongs to the scene of the GUI of its area and draws right after that GUI, and the GUI of a presentation belongs to no scene and draws above every other GUI.
-void UiPlugin::mountScreen(const ui::Screen& screen, const ui::Region* region) {
+void Ui::mountScreen(const ui::Screen& screen, const ui::Region* region) {
     const std::shared_ptr<ui::Gui> gui = screen.getGui();
     checkMountable(gui);
     if (region == nullptr) {
@@ -718,11 +718,11 @@ void UiPlugin::mountScreen(const ui::Screen& screen, const ui::Region* region) {
     attach(gui);
 }
 
-void UiPlugin::moveScreen(const ui::Gui& gui, const ui::Region& region) {
+void Ui::moveScreen(const ui::Gui& gui, const ui::Region& region) {
     host->moveScreen(gui, region);
 }
 
-void UiPlugin::checkMountable(const std::shared_ptr<ui::Gui>& gui) const {
+void Ui::checkMountable(const std::shared_ptr<ui::Gui>& gui) const {
     if (owner == nullptr) {
         throw std::logic_error("The UI plugin has not started.");
     }
@@ -733,14 +733,14 @@ void UiPlugin::checkMountable(const std::shared_ptr<ui::Gui>& gui) const {
 }
 
 // A GUI that comes or goes changes the screen, so an app that redraws on change draws the next frame.
-void UiPlugin::attach(const std::shared_ptr<ui::Gui>& gui) {
+void Ui::attach(const std::shared_ptr<ui::Gui>& gui) {
     gui->attach([this](ui::Gui& target, const ui::NodeEvent& event) { deliverAtOnce(target, event); });
     owner->requestRedraw();
     owner->getEvents().emit(GuiMounted{.gui = gui});
 }
 
 // GUIs are only mounted while the plugin runs, so a GUI that is found has an engine to report to.
-bool UiPlugin::unmount(const ui::Gui& gui) {
+bool Ui::unmount(const ui::Gui& gui) {
     const std::shared_ptr<ui::Gui> unmounted = host ? host->remove(gui) : nullptr;
     if (!unmounted) {
         return false;
@@ -762,23 +762,23 @@ bool UiPlugin::unmount(const ui::Gui& gui) {
     return true;
 }
 
-void UiPlugin::checkRegion(const ui::Region& region) const {
+void Ui::checkRegion(const ui::Region& region) const {
     static_cast<void>(host->findRegionHost(region));
 }
 
-bool UiPlugin::isMounted(const ui::Gui& gui) const {
+bool Ui::isMounted(const ui::Gui& gui) const {
     return host && host->isMounted(gui);
 }
 
-std::shared_ptr<ui::Gui> UiPlugin::findMounted(const ui::Gui* gui) const {
+std::shared_ptr<ui::Gui> Ui::findMounted(const ui::Gui* gui) const {
     return host ? host->findMounted(gui) : nullptr;
 }
 
-std::size_t UiPlugin::countMounted() const noexcept {
+std::size_t Ui::countMounted() const noexcept {
     return host ? host->getGuis().size() : 0;
 }
 
-void UiPlugin::collectMounted(std::vector<std::shared_ptr<ui::Gui>>& out) const {
+void Ui::collectMounted(std::vector<std::shared_ptr<ui::Gui>>& out) const {
     out.clear();
     if (!host) {
         return;
@@ -789,11 +789,11 @@ void UiPlugin::collectMounted(std::vector<std::shared_ptr<ui::Gui>>& out) const 
     }
 }
 
-bool UiPlugin::isComplete(const ui::Gui& gui) const {
+bool Ui::isComplete(const ui::Gui& gui) const {
     return host->isComplete(gui);
 }
 
-ui::StyleKey UiPlugin::getSystemConditions(core::Engine& engine) {
+ui::StyleKey Ui::getSystemConditions(core::Engine& engine) {
     using Condition = ui::StyleKey::Condition;
     const platform::System& system = engine.getSystem();
     const platform::AccessibilitySettings& settings = engine.getAccessibility().getSettings();
@@ -818,7 +818,7 @@ ui::StyleKey UiPlugin::getSystemConditions(core::Engine& engine) {
     return conditions | getPlatformConditions(system.getInfo());
 }
 
-ui::StyleKey UiPlugin::getPlatformConditions(const platform::SystemInfo& info) {
+ui::StyleKey Ui::getPlatformConditions(const platform::SystemInfo& info) {
     using Condition = ui::StyleKey::Condition;
     using Kind = platform::SystemInfo::DeviceKind;
 
@@ -854,7 +854,7 @@ ui::StyleKey UiPlugin::getPlatformConditions(const platform::SystemInfo& info) {
     return conditions;
 }
 
-void UiPlugin::checkComponentStyles(const ui::Theme& theme) const {
+void Ui::checkComponentStyles(const ui::Theme& theme) const {
     for (const auto& [kind, styles] : theme.getComponentStyles()) {
         const ui::KindDescriptor* descriptor = components->findKind(kind);
         if (descriptor == nullptr) {
@@ -872,7 +872,7 @@ void UiPlugin::checkComponentStyles(const ui::Theme& theme) const {
     }
 }
 
-void UiPlugin::addTheme(ui::Theme theme) {
+void Ui::addTheme(ui::Theme theme) {
     if (theme.getName() == ui::Theme::kDebugName) {
         throw std::invalid_argument("The theme name \"debug\" belongs to the windows of the debug tools. Give the theme another name.");
     }
@@ -900,7 +900,7 @@ void UiPlugin::addTheme(ui::Theme theme) {
     }
 }
 
-void UiPlugin::setTheme(std::string_view name, const ThemeTransition& transition) {
+void Ui::setTheme(std::string_view name, const ThemeTransition& transition) {
     const auto found = themes.find(name);
     if (found == themes.end()) {
         throw std::invalid_argument("The UI has no theme named \"" + std::string(name) + "\".");
@@ -916,7 +916,7 @@ void UiPlugin::setTheme(std::string_view name, const ThemeTransition& transition
     applyTheme(settings, transition);
 }
 
-void UiPlugin::noticeLayoutSources() {
+void Ui::noticeLayoutSources() {
     std::uint64_t sources = images->getRevision() + images->getArrivals() + libraryRevision.value_or(0);
     for (const auto& [name, shown] : shownFamilies) {
         sources += shown.revision;
@@ -928,7 +928,7 @@ void UiPlugin::noticeLayoutSources() {
     }
 }
 
-void UiPlugin::applyTheme(const platform::AccessibilitySettings& settings, const ThemeTransition& transition) {
+void Ui::applyTheme(const platform::AccessibilitySettings& settings, const ThemeTransition& transition) {
     shownHighContrast = settings.highContrast;
     shownOpaque = settings.reducedTransparency;
     shownForcedColors = settings.forcedColors;
@@ -951,7 +951,7 @@ void UiPlugin::applyTheme(const platform::AccessibilitySettings& settings, const
     showTheme(changes);
 }
 
-ui::Theme UiPlugin::buildShownTheme() const {
+ui::Theme Ui::buildShownTheme() const {
     const ui::Theme& chosen = themes.find(themeName)->second;
     const auto variant = shownHighContrast && !chosen.getHighContrast().empty() ? themes.find(chosen.getHighContrast()) : themes.end();
     ui::Theme built = variant != themes.end() ? variant->second : chosen;
@@ -974,7 +974,7 @@ ui::Theme UiPlugin::buildShownTheme() const {
     return built;
 }
 
-void UiPlugin::showTheme(const ui::Theme::Changes& changes) {
+void Ui::showTheme(const ui::Theme::Changes& changes) {
     context->setTheme(shownTheme);
     if (components) {
         context->changeTheme(changes, *components);
@@ -982,7 +982,7 @@ void UiPlugin::showTheme(const ui::Theme::Changes& changes) {
 }
 
 // Each frame of a transition shows the theme between its two ends at the eased share of its time, and repaints the kinds that read a value that moves. The values that cannot move switch once the share passes the middle, and the last frame shows the new theme exactly.
-void UiPlugin::advanceThemeMotion(float delta) {
+void Ui::advanceThemeMotion(float delta) {
     if (!themeMotion) {
         return;
     }
@@ -1007,12 +1007,12 @@ void UiPlugin::advanceThemeMotion(float delta) {
     context->requestFrame();
 }
 
-const ui::Theme* UiPlugin::findTheme(std::string_view name) const {
+const ui::Theme* Ui::findTheme(std::string_view name) const {
     const auto found = themes.find(name);
     return found != themes.end() ? &found->second : nullptr;
 }
 
-std::vector<std::string> UiPlugin::getThemes() const {
+std::vector<std::string> Ui::getThemes() const {
     std::vector<std::string> names;
     for (const auto& [name, theme] : themes) {
         names.push_back(name);
@@ -1021,7 +1021,7 @@ std::vector<std::string> UiPlugin::getThemes() const {
     return names;
 }
 
-std::string UiPlugin::addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base) {
+std::string Ui::addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base) {
     const auto baseTheme = themes.find(base);
     if (baseTheme == themes.end()) {
         throw std::invalid_argument("The UI has no theme named \"" + std::string(base) + "\" to start from.");
@@ -1059,7 +1059,7 @@ std::string UiPlugin::addTheme(core::Engine& engine, const core::JsonReader& def
     return name;
 }
 
-std::string UiPlugin::loadTheme(core::Engine& engine, std::string_view path, std::string_view base) {
+std::string Ui::loadTheme(core::Engine& engine, std::string_view path, std::string_view base) {
     const std::shared_ptr<const core::Json> document = engine.getAssets().load<std::shared_ptr<const core::Json>>("json", path);
     std::string name = addTheme(engine, core::JsonReader(*document, path), base);
     themeFiles.insert_or_assign(io::Path::normalize(path), std::string(base));
@@ -1068,7 +1068,7 @@ std::string UiPlugin::loadTheme(core::Engine& engine, std::string_view path, std
 
 // An editor may still be writing a file when it is seen, so a theme that fails to build waits for the next save.
 // The code that a hot reload runs next may mount the GUIs again, so the GUIs that show now keep what the person did to them for the GUIs that take their place.
-void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths) {
+void Ui::reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths) {
     for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
         if (entry.screen == nullptr) {
             context->getHandover().keep(*entry.gui);
@@ -1099,7 +1099,7 @@ void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::str
 }
 
 // The library lists its names only when one starts or stops answering, so a frame that changes no family reads only the revisions of the families it shows. A family that hot reload read again or a name that another family took lays the GUIs out again, through the sources of their layout.
-void UiPlugin::syncFonts(core::Engine& engine) {
+void Ui::syncFonts(core::Engine& engine) {
     text::FontLibrary& library = engine.getService<text::FontLibrary>();
     if (library.getRevision() != libraryRevision) {
         libraryRevision = library.getRevision();
@@ -1120,18 +1120,18 @@ void UiPlugin::syncFonts(core::Engine& engine) {
 }
 
 // Back closes the overlay on top or a dialog, which the UI does itself, and goes back in the navigation of the app while it can.
-bool UiPlugin::isTakingBack() const {
+bool Ui::isTakingBack() const {
     return !focus.getOverlays().isEmpty() || navigation->canGoBack();
 }
 
-void UiPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+void Ui::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
     if (isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }
 
 // A GUI lays out as it draws for the first time, so the code of the app that places the world around its nodes finds their bounds only from the next frame. A picture that is still loading leaves its place empty.
-bool UiPlugin::isMoving() const {
+bool Ui::isMoving() const {
     if (!backend) {
         return false;
     }
@@ -1143,7 +1143,7 @@ bool UiPlugin::isMoving() const {
     return std::ranges::any_of(host->getGuis(), [](const ui::GuiHost::Mounted& entry) { return entry.gui->hasEvents(); });
 }
 
-bool UiPlugin::isUsingPointer() const {
+bool Ui::isUsingPointer() const {
     if (backend == nullptr) {
         return false;
     }
@@ -1152,11 +1152,11 @@ bool UiPlugin::isUsingPointer() const {
     return finger ? router.isUsingPointer(*finger) : router.isUsingPointer();
 }
 
-bool UiPlugin::isUsingPointer(std::uint64_t touchId) const {
+bool Ui::isUsingPointer(std::uint64_t touchId) const {
     return backend != nullptr && router.isUsingPointer(touchId);
 }
 
-bool UiPlugin::isUsingKeyboard() const {
+bool Ui::isUsingKeyboard() const {
     return backend != nullptr && router.isUsingKeyboard();
 }
 

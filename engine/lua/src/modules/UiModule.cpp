@@ -3,7 +3,7 @@
 #include <limits>
 
 #include "haylen/core/Engine.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "ui/UiBinding.hpp"
 
 namespace haylen::lua::modules {
@@ -12,7 +12,7 @@ namespace haylen::lua::modules {
 void UiModule::install(haylen::core::Engine& engine, lua_State* L) {
     lua::ui::UiBinding::install(L);
 
-    haylen::ui::UiPlugin& plugin = engine.getService<haylen::ui::UiPlugin>();
+    haylen::ui::Ui& plugin = engine.getService<haylen::ui::Ui>();
     handlers = haylen::core::ScopedConnection(plugin.events.connect([L](haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event) { lua::ui::UiBinding::deliverEvent(L, gui, event); }, {.priority = std::numeric_limits<int>::min()}));
     unmounted = haylen::core::ScopedConnection(plugin.guiUnmounted.connect([L](const haylen::ui::Gui& gui) { lua::ui::UiBinding::forgetGui(L, gui); }));
 }

@@ -47,7 +47,7 @@
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Style.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
 #include "platform/ConsoleRelay.hpp"
 
@@ -485,7 +485,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
         picker.clear();
     }
 
-    ui::UiPlugin& uiPlugin = engine.getService<ui::UiPlugin>();
+    ui::Ui& uiPlugin = engine.getService<ui::Ui>();
     if (surface) {
         selectionOverlay->show(picker, *inspectorWindow, uiPlugin, engine.getService<input::Input>(), static_cast<float>(engine.getClock().getUnscaledDelta()));
     }
@@ -494,7 +494,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
     showWindows(uiPlugin, static_cast<float>(engine.getClock().getUnscaledDelta()));
 }
 
-void DebugPlugin::showWindows(ui::UiPlugin& ui, double seconds) {
+void DebugPlugin::showWindows(ui::Ui& ui, double seconds) {
     removeWindows([](const WindowEntry& entry) { return entry.owner.isEnded(); });
     windowSnapshot.assign(windows.begin(), windows.end());
     for (const std::shared_ptr<WindowEntry>& entry : windowSnapshot) {
@@ -813,16 +813,16 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
         return std::string(inspectorVisible ? "The inspector shows." : "The inspector is hidden.");
     }}));
     builtInCommands.push_back(console.addCommand({.name = "guiTree", .help = "Lists the nodes of every mounted GUI with their place, their states and how many times they painted.", .parameters = {}, .handler = [&engine](const core::Json&) {
-        return debug::GuiCommands::describeTree(engine.getService<ui::UiPlugin>());
+        return debug::GuiCommands::describeTree(engine.getService<ui::Ui>());
     }}));
     builtInCommands.push_back(console.addCommand({.name = "guiStyle", .help = "Lists the style of the node with the id, every value with the layer that gave it, such as \"guiStyle play\".", .parameters = {{.kind = Kind::String}}, .handler = [&engine](const core::Json& arguments) {
-        return debug::GuiCommands::describeStyle(engine.getService<ui::UiPlugin>(), arguments[0].get_ref<const std::string&>());
+        return debug::GuiCommands::describeStyle(engine.getService<ui::Ui>(), arguments[0].get_ref<const std::string&>());
     }}));
     builtInCommands.push_back(console.addCommand({.name = "guiFocus", .help = "Shows the path of the focus and the targets that the search of the focus saw in the last frame.", .parameters = {}, .handler = [&engine](const core::Json&) {
-        return debug::GuiCommands::describeFocus(engine.getService<ui::UiPlugin>());
+        return debug::GuiCommands::describeFocus(engine.getService<ui::Ui>());
     }}));
     builtInCommands.push_back(console.addCommand({.name = "guiEvents", .help = "Lists the events that the nodes reported in the last frames, or turns the log of the events on or off.", .parameters = {{.kind = Kind::Boolean, .optional = true}}, .handler = [&engine](const core::Json& arguments) {
-        ui::UiPlugin& ui = engine.getService<ui::UiPlugin>();
+        ui::Ui& ui = engine.getService<ui::Ui>();
         if (arguments.empty()) {
             return debug::GuiCommands::describeEvents(ui);
         }
@@ -831,7 +831,7 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
         return std::string(arguments[0].get<bool>() ? "The log of the events is on." : "The log of the events is off.");
     }}));
     builtInCommands.push_back(console.addCommand({.name = "layoutBounds", .help = "Draws the bounds, the margins, the paddings and the clips of the nodes of every GUI, or switches them when the line leaves the state out.", .parameters = {{.kind = Kind::Boolean, .optional = true}}, .handler = [&engine](const core::Json& arguments) {
-        ui::GuiInspector& inspector = engine.getService<ui::UiPlugin>().getContext().getInspector();
+        ui::GuiInspector& inspector = engine.getService<ui::Ui>().getContext().getInspector();
         inspector.setLayoutBoundsVisible(arguments.empty() ? !inspector.isLayoutBoundsVisible() : arguments[0].get<bool>());
         return std::string(inspector.isLayoutBoundsVisible() ? "The layout bounds show." : "The layout bounds are hidden.");
     }}));

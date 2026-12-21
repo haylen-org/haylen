@@ -15,7 +15,7 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/NavigationInput.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/input/ActionEvent.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
@@ -27,12 +27,12 @@ namespace haylen::test {
 void ImmediateGuiPlugin::define(core::PluginDefinition& definition) {
     definition.setId("test.immediate-gui");
     definition.setName("Immediate GUI");
-    definition.require(ui::UiPlugin::kService, uiObject);
+    definition.require(ui::Ui::kService, uiObject);
     definition.provide(*this);
 }
 
 void ImmediateGuiPlugin::start(core::Engine& engine) {
-    engine.getService<ui::UiPlugin>().addLayer(std::make_shared<Gui>(engine, state), getLifetime());
+    engine.getService<ui::Ui>().addLayer(std::make_shared<Gui>(engine, state), getLifetime());
 }
 
 // A GUI that ends while its field edits hands the keyboard back.
@@ -158,7 +158,7 @@ void ImmediateGuiPlugin::Gui::describeAccessibility(ui::AccessibilityTree& tree,
 
 // The field asks the platform for its native text field, in framebuffer pixels, with a revision that grows whenever the GUI itself changes the text.
 void ImmediateGuiPlugin::Gui::startEditing() {
-    const math::Rect2D design = engine.getService<ui::UiPlugin>().getContext().toDesign(kField);
+    const math::Rect2D design = engine.getService<ui::Ui>().getContext().toDesign(kField);
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Rect2D bounds = math::Rect2D::fromMinMax(viewport.toFramebuffer(design.getMin()), viewport.toFramebuffer(design.getMax()));
     ++revision;

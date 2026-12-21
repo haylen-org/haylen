@@ -17,7 +17,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NodeEvent.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "ui/components/buttons/Button.hpp"

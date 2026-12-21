@@ -26,7 +26,7 @@ class Input;
 namespace haylen::ui {
 class Backend;
 class Gui;
-class UiPlugin;
+class Ui;
 } // namespace haylen::ui
 
 namespace haylen::debug {
@@ -64,11 +64,11 @@ class SelectionOverlay final {
     SelectionOverlay();
 
     // Follows what the surface heard of the pointers since it last drew, the bar of modes, the keys of the modes and, while the surface holds the focus, the aim and the steering of the keys and the gamepad over the time of the frame in seconds, turns a press on the surface outside the gizmo or an accept at the aim into a pick of the next frame, and shows the GUI of the pick with the outline and the gizmo of the selection in the debug layer of the UI, under the windows of the debug tools. The debug plugin calls it before the UI draws its GUIs.
-    void show(Picking& picking, InspectorWindow& inspector, ui::UiPlugin& ui, const input::Input& devices, float deltaTime);
+    void show(Picking& picking, InspectorWindow& inspector, ui::Ui& ui, const input::Input& devices, float deltaTime);
 
   private:
     // Creates the GUI of the pick, with the kind of its surface, the first time it shows.
-    void create(ui::UiPlugin& ui);
+    void create(ui::Ui& ui);
     [[nodiscard]] core::Json buildTree() const;
 
     // Takes the modes and the space that the bar picked, which a drag that runs leaves as they are.

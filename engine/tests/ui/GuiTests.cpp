@@ -18,7 +18,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/components/BuiltInComponents.hpp"
@@ -295,8 +295,8 @@ TEST(ComponentRegistryTest, DescribesEveryKindInTheTypeRegistry) {
     EXPECT_EQ(&visible->getOwner(), &registry.getCommon().getType());
 }
 
-TEST(UiPluginTest, RequiresAStartedEngine) {
-    ui::UiPlugin plugin;
+TEST(UiTest, RequiresAStartedEngine) {
+    ui::Ui plugin;
     EXPECT_THROW((void)plugin.getBackend(), std::logic_error);
     EXPECT_THROW((void)plugin.getContext(), std::logic_error);
     EXPECT_THROW(plugin.mount(plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Idle"})"))), std::logic_error);
@@ -306,9 +306,9 @@ TEST(UiPluginTest, RequiresAStartedEngine) {
     EXPECT_EQ(plugin.getTheme().getName(), "light");
 }
 
-TEST(UiPluginTest, UnmountsAGuiWhoseOwnerEndedAtTheNextUpdate) {
+TEST(UiTest, UnmountsAGuiWhoseOwnerEndedAtTheNextUpdate) {
     test::EngineFixture fixture;
-    ui::UiPlugin& plugin = fixture.engine().getService<ui::UiPlugin>();
+    ui::Ui& plugin = fixture.engine().getService<ui::Ui>();
     core::LifetimeSource owner;
     const std::shared_ptr<Gui> owned = plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Owned"})"));
     const std::shared_ptr<Gui> kept = plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Kept"})"));

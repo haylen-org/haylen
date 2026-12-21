@@ -5,7 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/core/ContractError.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 
 namespace haylen::ui {
 
@@ -19,7 +19,7 @@ void ThemesService::setActive(std::string_view name, const ThemesClient::Change&
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The UI has no theme named \"{}\". Add the theme first.", name));
     }
 
-    const UiPlugin::ThemeTransition transition{.duration = options.seconds, .easing = ui.getTheme().getEasing(Theme::Easing::Standard)};
+    const Ui::ThemeTransition transition{.duration = options.seconds, .easing = ui.getTheme().getEasing(Theme::Easing::Standard)};
     try {
         ui.setTheme(name, transition);
     } catch (const std::invalid_argument& failure) {

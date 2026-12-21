@@ -7,7 +7,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/ui/Navigation.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 
 namespace haylen::ui {
 

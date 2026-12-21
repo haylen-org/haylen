@@ -8,13 +8,13 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Presentation.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "ui/components/buttons/Button.hpp"
 #include "ui/components/overlays/Dialog.hpp"
 
 namespace haylen::ui {
 
-AlertScreen::AlertScreen(UiPlugin& plugin, Navigation::Alert shown) : ui(plugin), alert(std::move(shown)) {
+AlertScreen::AlertScreen(Ui& plugin, Navigation::Alert shown) : ui(plugin), alert(std::move(shown)) {
     if (alert.actions.empty()) {
         throw std::invalid_argument("An alert needs at least one action.");
     }

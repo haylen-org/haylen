@@ -53,7 +53,7 @@ class DevelopmentSession;
 
 namespace haylen::ui {
 class Gui;
-class UiPlugin;
+class Ui;
 } // namespace haylen::ui
 
 namespace haylen::debug {
@@ -392,7 +392,7 @@ class DebugPlugin final : public core::Plugin {
     void removeWindows(const std::function<bool(const WindowEntry&)>& matches);
 
     // Shows the windows of the debug tools that are shown, `seconds` of real time after the last frame, from a snapshot, since a window may add or remove windows.
-    void showWindows(ui::UiPlugin& ui, double seconds);
+    void showWindows(ui::Ui& ui, double seconds);
 
     mutable std::mutex linesMutex;
     std::deque<debug::LogLine> lines;

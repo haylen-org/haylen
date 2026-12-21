@@ -28,7 +28,7 @@
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/text/TextPlugin.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "input/InputPlugin.hpp"
 #include "platform/LaunchStack.hpp"
 #include "platform/NativeRepliesService.hpp"
@@ -69,7 +69,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<platform::HotReloadPlugin>(setup.launches.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<physics2d::Physics2DPlugin>());
     set.addBuiltIn(std::make_unique<physics3d::Physics3DPlugin>());
-    set.addBuiltIn(std::make_unique<ui::UiPlugin>());
+    set.addBuiltIn(std::make_unique<ui::Ui>());
     set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));
     set.addBuiltIn(std::make_unique<net::NetPlugin>());
     set.addBuiltIn(std::make_unique<platform::PlatformPlugin>(setup.systemState.getAccessibilityRelay(), setup.nativeReplies.getBridgeRelay(), setup.nativeApi, setup.nativeLibraries, setup.pluginStreams));

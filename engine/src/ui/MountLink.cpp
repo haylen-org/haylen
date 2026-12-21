@@ -3,11 +3,11 @@
 #include <utility>
 
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 
 namespace haylen::ui {
 
-MountLink::MountLink(UiPlugin& owner, std::weak_ptr<Gui> value) : plugin(owner), gui(std::move(value)) {}
+MountLink::MountLink(Ui& owner, std::weak_ptr<Gui> value) : plugin(owner), gui(std::move(value)) {}
 
 void MountLink::disconnect() {
     if (const std::shared_ptr<Gui> mounted = gui.lock()) {

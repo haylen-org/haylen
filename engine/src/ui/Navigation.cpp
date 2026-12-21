@@ -12,14 +12,14 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/Screen.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "ui/AlertScreen.hpp"
 #include "ui/MessageContent.hpp"
 
 namespace haylen::ui {
 
 // clang-format off
-Navigation::Navigation(core::Engine& owner, UiPlugin& plugin) : engine(owner), ui(plugin) {
+Navigation::Navigation(core::Engine& owner, Ui& plugin) : engine(owner), ui(plugin) {
     linkConnection = core::ScopedConnection(engine.getEvents().on<core::Engine::LinkOpened>([this](const core::Engine::LinkOpened& link, core::EventBus::Event&) {
         launchLink = link.url;
     }));

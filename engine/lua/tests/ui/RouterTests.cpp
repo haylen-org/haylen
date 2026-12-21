@@ -16,7 +16,7 @@
 #include "haylen/ui/NavigationTabs.hpp"
 #include "haylen/ui/Router.hpp"
 #include "haylen/ui/Screen.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/RecordingScreen.hpp"
 
@@ -28,7 +28,7 @@ class RouterTest : public ::testing::Test, public test::LuaUiFixture {
     // A screen that creates a split of its list and detail the first time it shows, as the screen of a tab of messages does.
     class SplitScreen final : public haylen::ui::Screen {
       public:
-        SplitScreen(haylen::ui::UiPlugin& owner, std::shared_ptr<haylen::ui::Screen> list) : ui(owner), root(std::move(list)) {}
+        SplitScreen(haylen::ui::Ui& owner, std::shared_ptr<haylen::ui::Screen> list) : ui(owner), root(std::move(list)) {}
 
         [[nodiscard]] std::shared_ptr<haylen::ui::Gui> build(haylen::core::Engine&, haylen::ui::Placement placement) override {
             return ui.createGui(haylen::core::Json::parse(R"({"kind": "row", "children": [{"kind": "column", "id": "list", "grow": 1}, {"kind": "column", "id": "detail", "grow": 1}]})"), placement);
@@ -43,7 +43,7 @@ class RouterTest : public ::testing::Test, public test::LuaUiFixture {
         std::shared_ptr<haylen::ui::NavigationSplit> split;
 
       private:
-        haylen::ui::UiPlugin& ui;
+        haylen::ui::Ui& ui;
         std::shared_ptr<haylen::ui::Screen> root;
     };
 

@@ -20,7 +20,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/headless/HeadlessTextInput.hpp"
 #include "support/EngineFixture.hpp"

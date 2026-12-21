@@ -9,7 +9,7 @@
 
 namespace haylen::ui {
 class Gui;
-class UiPlugin;
+class Ui;
 } // namespace haylen::ui
 
 namespace haylen::debug {
@@ -23,7 +23,7 @@ class DebugWindowFrame final {
     explicit DebugWindowFrame(std::shared_ptr<DebugWindow> shown) noexcept : window(std::move(shown)) {}
 
     // Hands the window the events of its nodes, updates it `seconds` after the frame that updated it last and adds its GUI to the debug layer, while the window is shown.
-    void show(ui::UiPlugin& ui, double seconds);
+    void show(ui::Ui& ui, double seconds);
 
     [[nodiscard]] DebugWindow& getWindow() const noexcept {
         return *window;
@@ -40,7 +40,7 @@ class DebugWindowFrame final {
     }
 
   private:
-    [[nodiscard]] core::Json buildTree(ui::UiPlugin& ui) const;
+    [[nodiscard]] core::Json buildTree(ui::Ui& ui) const;
 
     // Hands the window the events of its nodes, and returns `false` once the person closed it.
     bool deliver();

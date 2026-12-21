@@ -15,7 +15,7 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/tools/PropertyEditors.hpp"
 #include "support/ComponentFixture.hpp"
 #include "ui/components/collections/CellTemplate.hpp"

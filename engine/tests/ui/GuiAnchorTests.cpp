@@ -23,7 +23,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/Scaling.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"

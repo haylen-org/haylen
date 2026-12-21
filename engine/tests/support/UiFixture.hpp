@@ -15,7 +15,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordedEvent.hpp"
@@ -40,7 +40,7 @@ class UiFixture {
     [[nodiscard]] EngineFixture& getFixture() noexcept {
         return *fixture;
     }
-    [[nodiscard]] ui::UiPlugin& getUi();
+    [[nodiscard]] ui::Ui& getUi();
 
     std::shared_ptr<ui::Gui> mount(const std::string& json, ui::Placement placement = ui::Placement::Screen, int layer = 0);
     void frames(int count = 1);
@@ -73,13 +73,13 @@ class UiFixture {
     [[nodiscard]] static std::string labels(int count);
 
     // What the draw lists of the GUIs drew in the last frame, in UI coordinates after the transforms and tints of their nodes.
-    [[nodiscard]] static ui::DrawListPlayer::Drawn inspect(ui::UiPlugin& ui);
+    [[nodiscard]] static ui::DrawListPlayer::Drawn inspect(ui::Ui& ui);
 
     // Whether a draw list of the last frame replayed inside a clip cut to the area, within a distance, in UI coordinates.
-    [[nodiscard]] static bool hasClip(ui::UiPlugin& ui, const math::Rect2D& area, float tolerance = 0.0F);
+    [[nodiscard]] static bool hasClip(ui::Ui& ui, const math::Rect2D& area, float tolerance = 0.0F);
 
     // The first text of the last frame whose characters are the content, which throws when none drew, so a test never reads a text that is missing.
-    [[nodiscard]] static ui::DrawListPlayer::DrawnText findDrawnText(ui::UiPlugin& ui, std::string_view content);
+    [[nodiscard]] static ui::DrawListPlayer::DrawnText findDrawnText(ui::Ui& ui, std::string_view content);
 
     // The component of a GUI with an id, which throws when the GUI holds none, so a test never reads a component that is missing.
     [[nodiscard]] static ui::Component& getComponent(const ui::Gui& gui, std::string_view id);

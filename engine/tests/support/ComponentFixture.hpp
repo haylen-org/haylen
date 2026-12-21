@@ -17,7 +17,7 @@
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordedEvent.hpp"
 #include "support/UiFixture.hpp"
@@ -48,8 +48,8 @@ class ComponentFixture {
     core::Engine& getEngine() {
         return fixture->engine();
     }
-    ui::UiPlugin& getUi() {
-        return getEngine().getService<ui::UiPlugin>();
+    ui::Ui& getUi() {
+        return getEngine().getService<ui::Ui>();
     }
 
     std::shared_ptr<ui::Gui> mount(const std::string& json) {

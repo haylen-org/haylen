@@ -22,7 +22,7 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -400,7 +400,7 @@ require('hud')
     EXPECT_EQ(lua("return #require('haylen.debug').monitors()"), "1");
     EXPECT_EQ(lua("return unmounted"), "1");
     // The handlers of the nodes listen to the events of the GUIs next to the listener that the module registers again.
-    EXPECT_EQ(fixture->engine().getService<haylen::ui::UiPlugin>().events.size(), 2U);
+    EXPECT_EQ(fixture->engine().getService<haylen::ui::Ui>().events.size(), 2U);
 }
 
 // A text effect and an easing curve that a module registers without an owner belong to the module, so a reload that no longer registers them leaves none behind.

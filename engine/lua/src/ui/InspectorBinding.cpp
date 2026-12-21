@@ -16,7 +16,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
 #include "ui/UiBinding.hpp"
 
@@ -182,7 +182,7 @@ int InspectorBinding::setLayoutBoundsVisible(lua_State* L) {
 
 // Returns the GUI that holds the focus and its nodes from the root to the focused node as `{gui, nodes, item, part}`, each node `{kind, id}`, or `nil` while no node holds the focus.
 int InspectorBinding::focusPath(lua_State* L) {
-    haylen::ui::UiPlugin& plugin = UiBinding::getPlugin(L);
+    haylen::ui::Ui& plugin = UiBinding::getPlugin(L);
     const haylen::ui::FocusNavigator& focus = plugin.getFocus();
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.findMounted(focus.getFocusedGui());
     if (!gui) {
@@ -222,7 +222,7 @@ int InspectorBinding::focusPath(lua_State* L) {
 
 // Returns the targets that the search of the focus saw in the last frame, each `{gui, id, item, part, bounds, focused, playArea, shown, editable}`.
 int InspectorBinding::focusTargets(lua_State* L) {
-    haylen::ui::UiPlugin& plugin = UiBinding::getPlugin(L);
+    haylen::ui::Ui& plugin = UiBinding::getPlugin(L);
     const haylen::ui::Context& context = plugin.getContext();
     std::vector<haylen::ui::FocusNavigator::DrawnTarget> targets;
     plugin.getFocus().collectTargets(targets);

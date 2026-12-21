@@ -19,7 +19,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "platform/headless/HeadlessTextInput.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/UiFixture.hpp"

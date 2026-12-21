@@ -4,7 +4,7 @@
 #include <string_view>
 
 namespace haylen::ui {
-class UiPlugin;
+class Ui;
 } // namespace haylen::ui
 
 namespace haylen::debug {
@@ -14,11 +14,11 @@ class GuiCommands final {
   public:
     GuiCommands() = delete;
 
-    [[nodiscard]] static std::string describeTree(ui::UiPlugin& ui);
+    [[nodiscard]] static std::string describeTree(ui::Ui& ui);
     // Throws `std::invalid_argument` when no mounted GUI has a node with the id.
-    [[nodiscard]] static std::string describeStyle(ui::UiPlugin& ui, std::string_view id);
-    [[nodiscard]] static std::string describeFocus(ui::UiPlugin& ui);
-    [[nodiscard]] static std::string describeEvents(ui::UiPlugin& ui);
+    [[nodiscard]] static std::string describeStyle(ui::Ui& ui, std::string_view id);
+    [[nodiscard]] static std::string describeFocus(ui::Ui& ui);
+    [[nodiscard]] static std::string describeEvents(ui::Ui& ui);
 
   private:
     static void appendLine(std::string& text, std::string_view line);

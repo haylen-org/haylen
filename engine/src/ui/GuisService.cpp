@@ -9,7 +9,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 
 namespace haylen::ui {
 

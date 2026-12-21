@@ -22,7 +22,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/input/PointerState.hpp"
 #include "ui/components/buttons/Button.hpp"
 #include "ui/components/choices/SegmentedControl.hpp"
@@ -33,7 +33,7 @@ namespace haylen::debug {
 // The selection lies on a plane, so the gizmo moves it along `x` and `y` and on their plane, turns it around `z` and scales it along `x` and `y`.
 SelectionOverlay::SelectionOverlay() : gizmo(graphics::Gizmo::Options{.moveAxes = {.x = true, .y = true, .z = false}, .rotateAxes = {.x = false, .y = false, .z = true}, .scaleAxes = {.x = true, .y = true, .z = false}, .viewRotate = false, .size = kGizmoSize, .hitRadius = kHitRadius, .touchHitRadius = kTouchHitRadius}) {}
 
-void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::UiPlugin& ui, const input::Input& devices, float deltaTime) {
+void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::Ui& ui, const input::Input& devices, float deltaTime) {
     if (!gui) {
         create(ui);
     }
@@ -104,7 +104,7 @@ void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::Ui
 }
 
 // The kind of the surface belongs to the debug plugin and joins the UI of the engine with the first GUI of the pick, which lasts as long as the engine.
-void SelectionOverlay::create(ui::UiPlugin& ui) {
+void SelectionOverlay::create(ui::Ui& ui) {
     ui.getComponents().add<SelectionSurface>(std::string(SelectionSurface::kKind));
     shownMode = gizmo.getMode();
     shownSpace = gizmo.getSpace();

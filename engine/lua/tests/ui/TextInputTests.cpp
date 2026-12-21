@@ -27,7 +27,7 @@
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
@@ -61,8 +61,8 @@ class TextInputTest : public ::testing::Test {
     haylen::core::Engine& getEngine() {
         return fixture.engine();
     }
-    haylen::ui::UiPlugin& getUi() {
-        return getEngine().getService<haylen::ui::UiPlugin>();
+    haylen::ui::Ui& getUi() {
+        return getEngine().getService<haylen::ui::Ui>();
     }
     haylen::platform::HeadlessTextInput& getInput() {
         return fixture.device().getPlatformTextInput();

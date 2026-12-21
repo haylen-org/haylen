@@ -25,7 +25,7 @@ Every app defines the static function `haylen::core::Application::create()`, whi
 
 ## Source layout
 
-Public headers live in `engine/include/haylen/<module>/`, and the code that implements them lives in `engine/src/<module>/`, with the same folder names. The namespace of a context follows its folder. So `engine/include/haylen/core/Engine.hpp` declares `haylen::core::Engine`, and `engine/include/haylen/ui/UiPlugin.hpp` declares `haylen::ui::UiPlugin`.
+Public headers live in `engine/include/haylen/<module>/`, and the code that implements them lives in `engine/src/<module>/`, with the same folder names. The namespace of a context follows its folder. So `engine/include/haylen/core/Engine.hpp` declares `haylen::core::Engine`, and `engine/include/haylen/ui/Ui.hpp` declares `haylen::ui::Ui`.
 
 Everything specific to 2D sits under a `2d` folder on both sides. Each folder under `2d` maps to a namespace with the suffix `2d`, which is also the name of its Lua module. So `engine/include/haylen/2d/graphics/Renderer2D.hpp` declares `haylen::graphics2d::Renderer2D`.
 
@@ -72,7 +72,7 @@ This table names the main classes of each folder. The headers of a folder list a
 | `3d/nodes` | The retained tree of 3D nodes: `NodeTree3D` with its contiguous arrays of transforms, its updates of the changed subtrees on the job system, the `Node3D` handles that watch it, `NodeProperties3D` and `Inheritance3D`, the parts of its parent that a node takes. |
 | `3d/spatial` | The spatial structures `HashGrid`, `Octree`, `AabbTree`, `Bvh` and `KdTree`, the `MeshBvh` of the triangles of a mesh, `BvhNodes`, the nodes and walks that the hierarchies share, and `GridRay`, the walk of the cells of a grid of boxes. |
 
-The Lua layer lives in `engine/lua/`. Its public toolkit of bindings, with `lua::Application`, `lua::Module` and `lua::ScriptPlugin`, lives in `engine/lua/include/haylen/lua/`, and the projects that extend the engine use it. The sources of its headers sit in `engine/lua/src/toolkit/`, one for each header, next to the private helpers of every binding, and `engine/lua/src/runtime/` holds only the runtime of the scripts of an app: its environment, its autoloads, its jobs, the owners of what scripts register, its settings and its errors. The folders of the layer mirror the contexts of `engine/src/`, so the binding of a module sits in the folder of its context, such as `engine/lua/src/2d/physics/Physics2DBinding.cpp`, in the namespace `haylen::lua::<context>`, such as `haylen::lua::physics2d::Physics2DBinding`. Plugins that apps or other folders reach have public headers in the folder of their subsystem, such as `engine/include/haylen/ui/UiPlugin.hpp`. The other plugins keep their headers in the folder and namespace of their subsystem, such as `engine/src/timers/TimersPlugin.hpp` in `haylen::timers`.
+The Lua layer lives in `engine/lua/`. Its public toolkit of bindings, with `lua::Application`, `lua::Module` and `lua::ScriptPlugin`, lives in `engine/lua/include/haylen/lua/`, and the projects that extend the engine use it. The sources of its headers sit in `engine/lua/src/toolkit/`, one for each header, next to the private helpers of every binding, and `engine/lua/src/runtime/` holds only the runtime of the scripts of an app: its environment, its autoloads, its jobs, the owners of what scripts register, its settings and its errors. The folders of the layer mirror the contexts of `engine/src/`, so the binding of a module sits in the folder of its context, such as `engine/lua/src/2d/physics/Physics2DBinding.cpp`, in the namespace `haylen::lua::<context>`, such as `haylen::lua::physics2d::Physics2DBinding`. Plugins that apps or other folders reach have public headers in the folder of their subsystem, such as `engine/include/haylen/ui/Ui.hpp`. The other plugins keep their headers in the folder and namespace of their subsystem, such as `engine/src/timers/TimersPlugin.hpp` in `haylen::timers`.
 
 The folders of `engine/lua/src/` that are no context hold the parts of Lua alone:
 
@@ -150,7 +150,7 @@ Every subsystem of the engine is a plugin of the plugin contract, which the [plu
 
 The class `plugins::BuiltInPlugins` in `engine/src/plugins/BuiltInPlugins.cpp` adds the built-in plugins to the plugin set of each engine in the order they depend on each other. They use exactly the contract that other plugins use, and each one provides the source-only service of its class, which `Engine::getService` finds. Then the engine lets its `core::Application` change the set in `Application::configurePlugins`, so the plugins of the app start after the plugins of the engine.
 
-Each plugin lives in the folder and namespace of the subsystem that it wires in, such as `audio::AudioPlugin` in `engine/src/audio/`, and the folder `plugins` holds only the plugin set. A plugin that only its own folder reaches keeps its header there, such as `viewport::ViewportPlugin` in `engine/src/viewport/`, and a plugin that other folders or apps reach has a public header, such as `ui::UiPlugin`. Other folders reach a plugin through its service, never through the private header of its folder. The test `PluginBoundaryTest` of `tools/tests/repository/test_plugin_boundary.py` fails on a plugin in the folder `plugins`, on a file of a subsystem that includes a header of that folder and on a file that includes the private header of a plugin of another folder, besides the places that add plugins to a set and the engine, which hands the events of the player to the input plugin.
+Each plugin lives in the folder and namespace of the subsystem that it wires in, such as `audio::AudioPlugin` in `engine/src/audio/`, and the folder `plugins` holds only the plugin set. A plugin that only its own folder reaches keeps its header there, such as `viewport::ViewportPlugin` in `engine/src/viewport/`, and a plugin that other folders or apps reach has a public header, such as `ui::Ui`. Other folders reach a plugin through its service, never through the private header of its folder. The test `PluginBoundaryTest` of `tools/tests/repository/test_plugin_boundary.py` fails on a plugin in the folder `plugins`, on a file of a subsystem that includes a header of that folder and on a file that includes the private header of a plugin of another folder, besides the places that add plugins to a set and the engine, which hands the events of the player to the input plugin.
 
 | Plugin | Duties |
 | --- | --- |
@@ -238,14 +238,14 @@ The `ui` plugin draws and hears the interface as a stack of layers, `ui::LayerSt
 
 The internal `ui::GuiHost` of the UI plugin holds the mounted GUIs and draws them in every view of a frame: the GUIs of the scenes of the view and of no scene in layer order, the screens of the navigation where their transitions place them, the presentations over their backdrops and surfaces, the anchored GUIs, the messages and the GUIs of the debug tools on top. Then it draws every layer of the stack from the bottom.
 
-`UiPlugin::addLayer(layer, lifetime)` adds a layer once the UI started, and the layer leaves the stack when the lifetime of its owner ends or `UiPlugin::removeLayer` removes it. The `ui::InputRouter` of `UiPlugin::getInputRouter` queues the events of the platform that `UiPlugin::event` receives and hands them to the layers in `haylen.stage.input`, from the top, as [the UI guide](../ui/ui.md#layers-and-the-input-router) describes, and its `handle(const platform::Event&)` answers whether the UI took an event. `UiPlugin::isUsingPointer()`, `isUsingPointer(touchId)` and `isUsingKeyboard`, which `ui.usingPointer()`, `ui.usingPointer(id)` and `ui.usingKeyboard()` return, ask the layers through the router, for the mouse of the app, for one finger and for the keyboard.
+`Ui::addLayer(layer, lifetime)` adds a layer once the UI started, and the layer leaves the stack when the lifetime of its owner ends or `Ui::removeLayer` removes it. The `ui::InputRouter` of `Ui::getInputRouter` queues the events of the platform that `Ui::event` receives and hands them to the layers in `haylen.stage.input`, from the top, as [the UI guide](../ui/ui.md#layers-and-the-input-router) describes, and its `handle(const platform::Event&)` answers whether the UI took an event. `Ui::isUsingPointer()`, `isUsingPointer(touchId)` and `isUsingKeyboard`, which `ui.usingPointer()`, `ui.usingPointer(id)` and `ui.usingKeyboard()` return, ask the layers through the router, for the mouse of the app, for one finger and for the keyboard.
 
 ```cpp
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 
 // A canvas under the GUIs of the app that the person paints on where no control lies, with dots as large as the pressure of a pen.
@@ -290,7 +290,7 @@ class PaintLayer final : public haylen::ui::Layer {
 };
 
 void PaintPlugin::start(haylen::core::Engine& engine) {
-    engine.getService<haylen::ui::UiPlugin>().addLayer(std::make_shared<PaintLayer>(), getLifetime());
+    engine.getService<haylen::ui::Ui>().addLayer(std::make_shared<PaintLayer>(), getLifetime());
 }
 ```
 
@@ -728,7 +728,7 @@ Other threads hand their results to the frame thread:
 - Each voice of a streamed sound decodes on the I/O pool, in fills that the mixer posts from the frame thread, into a ring of decoded frames that the thread that mixes reads without a lock. So the thread that mixes never reads a package, decrypts or waits.
 - Log listeners receive lines on whatever thread wrote them.
 
-Code on the frame thread never iterates a container while the loop body can run Lua or a user callback. It copies the container first, into storage it reuses, the way `UiPlugin` copies the mounted GUIs whose events it delivers. Or it reaches the elements by index up to the count they had before the loop, the way `Engine::frame` reaches the plugins, whose registry only grows while the app runs.
+Code on the frame thread never iterates a container while the loop body can run Lua or a user callback. It copies the container first, into storage it reuses, the way `Ui` copies the mounted GUIs whose events it delivers. Or it reaches the elements by index up to the count they had before the loop, the way `Engine::frame` reaches the plugins, whose registry only grows while the app runs.
 
 The engine creates some static objects with `new` and never destroys them. Among them are the log listeners, the object counters and their registry, the default options and empty values that methods hand out, the state of the process that `platform::Player` keeps, and the platform state behind the bridge, native calls and text input. The reason is that a process can end with an `exit()` on a thread other than the frame thread, as the iOS simulator does on a background queue when its render server dies. `exit()` runs the destructors of static objects on that thread while the frame thread still logs, counts objects and plays the app.
 

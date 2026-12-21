@@ -1167,7 +1167,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/tools/PropertyEditors.cpp
   src/ui/tools/UndoStack.cpp
   src/ui/Typography.cpp
-  src/ui/UiPlugin.cpp
+  src/ui/Ui.cpp
   src/ui/Widgets.cpp
   src/viewport/ViewportPlugin.cpp
   src/viewport/ViewportService.cpp

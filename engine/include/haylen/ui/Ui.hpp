@@ -68,7 +68,7 @@ class TextHandlesView;
 class ThemesService;
 
 // Runs the app UI: the layer stack with the GUIs the app mounts in the layer of the GUIs, the layers of plugins and the debug tools on top, the input router that hands them the input of the player, the themes and the component kinds.
-class UiPlugin final : public core::Plugin {
+class Ui final : public core::Plugin {
   public:
     // A GUI that mounted or unmounted, which the plugin registers when it starts.
     struct GuiMounted {
@@ -86,8 +86,8 @@ class UiPlugin final : public core::Plugin {
         }
     };
 
-    UiPlugin();
-    ~UiPlugin() override;
+    Ui();
+    ~Ui() override;
 
     static constexpr std::string_view kService = "haylen.ui.Ui";
 

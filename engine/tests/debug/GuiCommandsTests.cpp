@@ -8,7 +8,7 @@
 #include "haylen/debug/ConsoleClient.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
 #include "support/UiFixture.hpp"
 

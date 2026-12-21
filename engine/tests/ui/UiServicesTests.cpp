@@ -13,7 +13,7 @@
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/ThemesClient.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {

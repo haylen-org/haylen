@@ -31,12 +31,12 @@ namespace haylen::ui {
 class Gui;
 class NavigationStack;
 class Screen;
-class UiPlugin;
+class Ui;
 
 // The navigation of the app: the stacks, tabs and splits that show screens in the areas of GUIs, the presentations over everything, among them the alerts and action sheets that the engine builds, and the messages above them all, the toasts, snackbars and banners that come and go on their own. A stack, tabs or a split lives until it closes, its owner ends or the GUI of its area unmounts, and a presentation until it is dismissed. Screens may hold areas of their own, so a stack can live in a screen of another stack, such as a split inside a tab. The system back goes through the layers from the top, the presentations and then the app under them. In each layer it pops the innermost stack that shows and can pop, then goes to the first tab, and then a modal presentation is dismissed and keeps the back from the layers under it, while a sheet that is not modal goes down to its lowest detent. Only then does the back reach the app.
 class Navigation final {
   public:
-    Navigation(core::Engine& engine, UiPlugin& ui);
+    Navigation(core::Engine& engine, Ui& ui);
     ~Navigation();
 
     Navigation(const Navigation&) = delete;
@@ -128,7 +128,7 @@ class Navigation final {
 
   private:
     friend class GuiHost;
-    friend class UiPlugin;
+    friend class Ui;
     friend class NavigationStack;
     friend class NavigationTabs;
     friend class NavigationSplit;
@@ -233,7 +233,7 @@ class Navigation final {
     void forget(const Router& router);
 
     core::Engine& engine;
-    UiPlugin& ui;
+    Ui& ui;
     std::vector<std::shared_ptr<NavigationStack>> stacks;
     std::vector<std::shared_ptr<NavigationTabs>> tabs;
     std::vector<std::shared_ptr<NavigationSplit>> splits;

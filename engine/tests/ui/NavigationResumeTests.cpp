@@ -21,7 +21,7 @@
 #include "haylen/ui/NavigationTabs.hpp"
 #include "haylen/ui/Router.hpp"
 #include "haylen/ui/Screen.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordingScreen.hpp"
 #include "support/TestApplication.hpp"
@@ -85,13 +85,13 @@ class NavigationResumeTest : public ::testing::Test {
     }) {}
     // clang-format on
 
-    [[nodiscard]] UiPlugin& getUi() {
-        return fixture.engine().getService<UiPlugin>();
+    [[nodiscard]] Ui& getUi() {
+        return fixture.engine().getService<Ui>();
     }
 
     // Mounts a frame with tabs for the home and the search and a router of their routes that restores its state.
     void open() {
-        UiPlugin& ui = getUi();
+        Ui& ui = getUi();
         frame = ui.createGui(core::Json::parse(R"({"kind": "column", "children": [{"kind": "column", "id": "middle", "grow": 1, "align": "stretch"}]})"));
         ui.mount(frame);
         // clang-format off

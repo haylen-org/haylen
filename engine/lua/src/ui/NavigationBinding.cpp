@@ -35,7 +35,7 @@
 #include "haylen/ui/NavigationTabs.hpp"
 #include "haylen/ui/Presentation.hpp"
 #include "haylen/ui/Screen.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "runtime/Owners.hpp"
 #include "ui/ScriptedScreen.hpp"
 #include "ui/UiBinding.hpp"

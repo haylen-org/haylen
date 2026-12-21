@@ -10,13 +10,13 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "ui/components/overlays/Window.hpp"
 #include "ui/layers/DebugLayer.hpp"
 
 namespace haylen::debug {
 
-void DebugWindowFrame::show(ui::UiPlugin& ui, double seconds) {
+void DebugWindowFrame::show(ui::Ui& ui, double seconds) {
     if (!window->isShown()) {
         open = false;
         return;
@@ -39,7 +39,7 @@ void DebugWindowFrame::show(ui::UiPlugin& ui, double seconds) {
 }
 
 // The window first shows along its edge of the safe area at the size it asks for, which the safe area bounds, and the place of the window node is in design units.
-core::Json DebugWindowFrame::buildTree(ui::UiPlugin& ui) const {
+core::Json DebugWindowFrame::buildTree(ui::Ui& ui) const {
     const math::Rect2D safe = ui.getBackend().getSafeRect();
     const math::Vec2 requested = window->getSize();
     const float width = std::max(0.0F, std::min(requested.x, safe.width - kMargin * 2.0F));

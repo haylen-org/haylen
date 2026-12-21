@@ -23,7 +23,7 @@
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionSource.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"

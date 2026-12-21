@@ -22,8 +22,8 @@ UiFixture::UiFixture(std::unique_ptr<EngineFixture> engineFixture) : fixture(std
     // clang-format on
 }
 
-ui::UiPlugin& UiFixture::getUi() {
-    return getEngine().getService<ui::UiPlugin>();
+ui::Ui& UiFixture::getUi() {
+    return getEngine().getService<ui::Ui>();
 }
 
 std::shared_ptr<ui::Gui> UiFixture::mount(const std::string& json, ui::Placement placement, int layer) {
@@ -54,11 +54,11 @@ std::string UiFixture::labels(int count) {
     return list;
 }
 
-ui::DrawListPlayer::Drawn UiFixture::inspect(ui::UiPlugin& ui) {
+ui::DrawListPlayer::Drawn UiFixture::inspect(ui::Ui& ui) {
     return ui.getBackend().inspect();
 }
 
-bool UiFixture::hasClip(ui::UiPlugin& ui, const math::Rect2D& area, float tolerance) {
+bool UiFixture::hasClip(ui::Ui& ui, const math::Rect2D& area, float tolerance) {
     const ui::DrawListPlayer::Drawn drawn = inspect(ui);
     for (const math::Rect2D& clip : drawn.clips) {
         const bool near = std::fabs(clip.x - area.x) <= tolerance && std::fabs(clip.y - area.y) <= tolerance && std::fabs(clip.getRight() - area.getRight()) <= tolerance && std::fabs(clip.getBottom() - area.getBottom()) <= tolerance;
@@ -70,7 +70,7 @@ bool UiFixture::hasClip(ui::UiPlugin& ui, const math::Rect2D& area, float tolera
     return false;
 }
 
-ui::DrawListPlayer::DrawnText UiFixture::findDrawnText(ui::UiPlugin& ui, std::string_view content) {
+ui::DrawListPlayer::DrawnText UiFixture::findDrawnText(ui::Ui& ui, std::string_view content) {
     const ui::DrawListPlayer::Drawn drawn = inspect(ui);
     for (const ui::DrawListPlayer::DrawnText& text : drawn.texts) {
         if (text.content == content) {

@@ -19,12 +19,12 @@ class LifetimesService;
 namespace haylen::ui {
 
 class Gui;
-class UiPlugin;
+class Ui;
 
 // The provider of `haylen.ui.Guis`, which mounts the GUIs that plugins build from trees of nodes into the UI plugin. The handle of a GUI goes stale once the GUI unmounted, whoever unmounted it.
 class GuisService final : public GuisProvider {
   public:
-    explicit GuisService(UiPlugin& owner) noexcept : ui(owner) {}
+    explicit GuisService(Ui& owner) noexcept : ui(owner) {}
 
     // Takes the owners of the kernel once the engine starts the plugin.
     void start(core::LifetimesService& owners) noexcept {
@@ -44,7 +44,7 @@ class GuisService final : public GuisProvider {
     [[nodiscard]] std::shared_ptr<Gui> find(HaylenHandle gui) const;
     [[nodiscard]] static core::Json toJson(const core::Variant& value, std::string_view what);
 
-    UiPlugin& ui;
+    Ui& ui;
     core::LifetimesService* lifetimes = nullptr;
     std::unordered_map<HaylenHandle, std::weak_ptr<Gui>> made;
     HaylenHandle next = 1;

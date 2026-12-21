@@ -15,7 +15,7 @@
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/LuaFixture.hpp"
@@ -32,7 +32,7 @@ class UiTransformTest : public ::testing::Test {
         std::uint32_t green = 0;
     };
 
-    [[nodiscard]] static Drawn getDrawn(haylen::ui::UiPlugin& plugin) {
+    [[nodiscard]] static Drawn getDrawn(haylen::ui::Ui& plugin) {
         const haylen::ui::DrawListPlayer::Drawn painted = test::LuaUiFixture::inspect(plugin);
         haylen::math::Vec2 lowest{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
         haylen::math::Vec2 highest{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
@@ -82,7 +82,7 @@ class UiTransformTest : public ::testing::Test {
 // The offset moves the node where input finds it, while scale, opacity and tint reshape only what it drew.
 TEST_F(UiTransformTest, MovesScalesFadesAndTintsANode) {
     test::LuaFixture fixture;
-    haylen::ui::UiPlugin& plugin = fixture.engine().getService<haylen::ui::UiPlugin>();
+    haylen::ui::Ui& plugin = fixture.engine().getService<haylen::ui::Ui>();
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.createGui({{"kind", "button"}, {"id", "title"}, {"text", "Hello there"}}, haylen::ui::Placement::Screen);
     plugin.mount(gui, 0);
     fixture.frames(2);
@@ -111,7 +111,7 @@ TEST_F(UiTransformTest, MovesScalesFadesAndTintsANode) {
 // A node fades, tints and scales what the scroll areas inside it draw in their own windows like the rest of what it draws.
 TEST_F(UiTransformTest, ReshapesWhatTheScrollAreasInsideTheNodeDraw) {
     test::LuaFixture fixture({{"content/icons/square.svg", R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3366FF"/></svg>)"}});
-    haylen::ui::UiPlugin& plugin = fixture.engine().getService<haylen::ui::UiPlugin>();
+    haylen::ui::Ui& plugin = fixture.engine().getService<haylen::ui::Ui>();
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.createGui(haylen::core::Json::parse(R"({"kind": "column", "id": "panel", "children": [{"kind": "scroll", "height": 200, "children": [{"kind": "image", "id": "icon", "image": "icons/square.svg", "width": 64, "height": 64}]}]})"), haylen::ui::Placement::Screen);
     plugin.mount(gui, 0);
     fixture.frames(1);
@@ -125,7 +125,7 @@ TEST_F(UiTransformTest, ReshapesWhatTheScrollAreasInsideTheNodeDraw) {
 // A node scales the clips that the nodes inside it draw with once, both in its own window and in the windows of the scroll areas inside it, which it reshapes whole.
 TEST_F(UiTransformTest, ScalesTheClipsOfTheNodesInsideItOnce) {
     test::LuaFixture fixture;
-    haylen::ui::UiPlugin& plugin = fixture.engine().getService<haylen::ui::UiPlugin>();
+    haylen::ui::Ui& plugin = fixture.engine().getService<haylen::ui::Ui>();
     // clang-format off
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.createGui(haylen::core::Json::parse(R"({"kind": "column", "id": "panel", "children": [
         {"kind": "card", "id": "outside", "width": 100, "height": 40, "children": [{"kind": "label", "text": "Outside"}]},
@@ -150,7 +150,7 @@ TEST_F(UiTransformTest, ScalesTheClipsOfTheNodesInsideItOnce) {
 // A negative scale mirrors the node, and its corners and borders keep the size of the magnitude of the scale.
 TEST_F(UiTransformTest, MirrorsANodeWithANegativeScale) {
     test::LuaFixture fixture;
-    haylen::ui::UiPlugin& plugin = fixture.engine().getService<haylen::ui::UiPlugin>();
+    haylen::ui::Ui& plugin = fixture.engine().getService<haylen::ui::Ui>();
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.createGui({{"kind", "button"}, {"id", "title"}, {"text", "Hello there"}}, haylen::ui::Placement::Screen);
     plugin.mount(gui, 0);
     fixture.frames(2);
