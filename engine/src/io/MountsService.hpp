@@ -1,11 +1,13 @@
 #pragma once
 
+#include <memory>
 #include <string_view>
 
+#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/io/MountsProvider.hpp"
+#include "haylen/io/Package.hpp"
 #include "haylen/io/PackageClient.hpp"
-#include "io/MountEntries.hpp"
 
 namespace haylen::core {
 class LifetimesService;
@@ -26,7 +28,7 @@ class MountsService final : public MountsProvider {
   private:
     MountedPackage& package;
     const core::LifetimesService& lifetimes;
-    MountEntries entries;
+    core::OwnedEntries<std::shared_ptr<const Package>> entries;
 };
 
 } // namespace haylen::io

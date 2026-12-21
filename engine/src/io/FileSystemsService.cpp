@@ -14,7 +14,7 @@
 
 namespace haylen::io {
 
-FileSystemsService::FileSystemsService(MountedPackage& target, const core::LifetimesService& owners) : package(target), lifetimes(owners), entries([&target](const Package& fileSystem) { target.unmountFileSystem(fileSystem); }) {}
+FileSystemsService::FileSystemsService(MountedPackage& target, const core::LifetimesService& owners) : package(target), lifetimes(owners), entries([&target](const std::shared_ptr<const Package>& fileSystem) { target.unmountFileSystem(*fileSystem); }) {}
 
 HaylenHandle FileSystemsService::add(std::string_view scheme, PackageClient files, HaylenOwner owner) {
     if (!files.isPresent()) {

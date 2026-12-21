@@ -13,7 +13,7 @@
 
 namespace haylen::io {
 
-MountsService::MountsService(MountedPackage& target, const core::LifetimesService& owners) : package(target), lifetimes(owners), entries([&target](const Package& layer) { target.unmount(layer); }) {}
+MountsService::MountsService(MountedPackage& target, const core::LifetimesService& owners) : package(target), lifetimes(owners), entries([&target](const std::shared_ptr<const Package>& layer) { target.unmount(*layer); }) {}
 
 HaylenHandle MountsService::add(std::string_view name, PackageClient files, HaylenOwner owner) {
     if (name.empty()) {
