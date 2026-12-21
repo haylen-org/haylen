@@ -28,8 +28,8 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/WindowClient.hpp"
 #include "platform/GraphicsStartup.hpp"
-#include "platform/NativeHost.hpp"
 #include "platform/ReportedState.hpp"
+#include "platform/ServiceWindow.hpp"
 
 namespace haylen::gpu {
 class Device;
@@ -61,10 +61,10 @@ class Player final {
         bool canHaltFrames = false;
     };
 
-    Player(std::unique_ptr<NativeHost> nativeHost, const Options& options);
+    Player(std::unique_ptr<ServiceWindow> nativeHost, const Options& options);
 
     // Creates the player of the process for the command line with the host of the platform layer and what its runtime allows. A process that a link launched, with `--link`, hands the link to the instance of the app that runs already where the platform starts a process for every link, and then plays nothing, as `isLaunchForwarded` tells.
-    static void create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options);
+    static void create(int argc, char* argv[], std::unique_ptr<ServiceWindow> nativeHost, const Options& options);
     [[nodiscard]] static bool isLaunchForwarded() noexcept;
 
     // What the runtime of the player that plays allows.
@@ -174,7 +174,7 @@ class Player final {
     static void requestRedraw() noexcept;
 
   private:
-    static void prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options);
+    static void prepare(int argc, char* argv[], std::unique_ptr<ServiceWindow> nativeHost, const Options& options);
 
     // Stands in for the app when its package cannot be opened or its `haylen.json` is invalid, so the window explains the problem instead of closing.
     class FailedApplication final : public core::Application {
@@ -228,7 +228,7 @@ class Player final {
     void returnToLauncher();
     void deliver(const Event& event);
 
-    std::unique_ptr<NativeHost> host;
+    std::unique_ptr<ServiceWindow> host;
     Options allowed;
     DesktopClient desktop;
     WindowClient window;

@@ -33,9 +33,9 @@ class Engine;
 namespace haylen::platform {
 
 // The host of every platform layer on a real device, which reaches the system and the window through the services of the platform that the runtime provides and hands the engine the GPU device that the player started. A platform layer that does something as the player starts, plays and stops its apps derives its host from it.
-class NativeHost : public Host {
+class ServiceWindow : public Host {
   public:
-    NativeHost();
+    ServiceWindow();
 
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept override;
     [[nodiscard]] float getDpiScale() const noexcept override;

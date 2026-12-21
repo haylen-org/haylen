@@ -47,13 +47,13 @@
 #include "haylen/platform/LinksProvider.hpp"
 #include "haylen/platform/WindowProvider.hpp"
 #include "haylen/port/Provision.hpp"
-#include "platform/NativeHost.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "platform/RuntimeServices.hpp"
+#include "platform/ServiceWindow.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
@@ -134,7 +134,7 @@ class PlayerTest : public ::testing::Test {
     static constexpr int kPlayedFrames = 5;
 
     // The host of a port, which tells the test when the player let go of it.
-    class TrackedHost final : public NativeHost {
+    class TrackedHost final : public ServiceWindow {
       public:
         explicit TrackedHost(bool& gone) noexcept : destroyed(gone) {}
 
@@ -172,7 +172,7 @@ class PlayerTest : public ::testing::Test {
     // Creates the player for the command line on a port whose GPU devices the function makes.
     static void create(std::span<char*> arguments, std::function<std::unique_ptr<gpu::Device>()> make) {
         gpu::Devices::add(gpu::Device::Api::Port, std::make_unique<PortDevices>(std::move(make)), devices.getLifetime());
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<NativeHost>(), {});
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<ServiceWindow>(), {});
     }
 
     // The native window of a platform whose framebuffer holds a number of pixels in each unit of the window that the test changes.

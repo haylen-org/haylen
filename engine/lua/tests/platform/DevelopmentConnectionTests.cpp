@@ -14,7 +14,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "platform/ConsoleRelay.hpp"
-#include "platform/NativeHost.hpp"
+#include "platform/ServiceWindow.hpp"
 #include "platform/headless/HeadlessPlayer.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLoop.hpp"
@@ -187,7 +187,7 @@ TEST(DevelopmentConnectionTest, PlaysALaunchedAppInDevelopmentWithTheServerItNam
 TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
     PushingServer server;
     test::EngineFixture fixture;
-    haylen::platform::NativeHost host;
+    haylen::platform::ServiceWindow host;
     (void)haylen::platform::ConsoleRelay::take();
     (void)haylen::platform::ConsoleRelay::takeCommandRequests();
 

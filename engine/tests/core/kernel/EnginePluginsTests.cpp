@@ -27,7 +27,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
-#include "platform/NativeHost.hpp"
+#include "platform/ServiceWindow.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
@@ -191,7 +191,7 @@ TEST_F(EnginePluginsTest, RunsAPluginOfCThroughTheContract) {
 
 TEST_F(EnginePluginsTest, RefusesTwoProvidersOfAServiceWithoutAChoice) {
     test::EngineFixture fixture;
-    platform::NativeHost host;
+    platform::ServiceWindow host;
     test::TestApplication application(nullptr, [](PluginSet& set) { set.add(std::make_unique<Network>()); });
     const PluginSet set = Engine::createPlugins(host, application);
 
@@ -252,7 +252,7 @@ TEST_F(EnginePluginsTest, RemovesAndChoosesThePluginsThatTheEngineSectionOfHayle
 
     // A removal of a plugin that neither the engine nor the app adds stops the app with the key of "haylen.json".
     test::TestApplication emptyApplication(nullptr, {});
-    platform::NativeHost host;
+    platform::ServiceWindow host;
     try {
         (void)Engine::createPlugins(host, emptyApplication, {.remove = {"test.missing"}, .choose = {}});
         FAIL() << "The set removed a plugin that it does not hold.";

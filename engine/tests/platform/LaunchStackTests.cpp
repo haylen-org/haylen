@@ -12,7 +12,7 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/ReturnOverlayStyle.hpp"
 #include "platform/LaunchStack.hpp"
-#include "platform/NativeHost.hpp"
+#include "platform/ServiceWindow.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::platform {
@@ -31,7 +31,7 @@ class LaunchStackTest : public ::testing::Test {
     }
 
     test::EngineFixture fixture;
-    NativeHost host;
+    ServiceWindow host;
     LaunchStack stack;
 };
 

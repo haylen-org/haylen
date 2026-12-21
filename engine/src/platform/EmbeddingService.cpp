@@ -10,8 +10,8 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
-#include "platform/NativeHost.hpp"
 #include "platform/Player.hpp"
+#include "platform/ServiceWindow.hpp"
 
 namespace haylen::platform {
 
@@ -41,7 +41,7 @@ void EmbeddingService::create(const core::EmbeddingClient::Options& options) {
     }
 
     const Player::Options allowed{.audioDevice = options.audioDevice, .keepsWindowAfterFailure = options.keepsWindowAfterFailure, .overlaysEveryPackage = options.overlaysEveryPackage, .canHaltFrames = options.canHaltFrames};
-    Player::create(static_cast<int>(argv.size()), argv.data(), std::make_unique<NativeHost>(), allowed);
+    Player::create(static_cast<int>(argv.size()), argv.data(), std::make_unique<ServiceWindow>(), allowed);
 }
 
 void EmbeddingService::start() {

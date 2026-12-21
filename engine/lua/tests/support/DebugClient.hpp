@@ -11,7 +11,7 @@
 
 namespace haylen::platform {
 class DevelopmentSession;
-class NativeHost;
+class ServiceWindow;
 } // namespace haylen::platform
 
 namespace haylen::test {
@@ -55,7 +55,7 @@ class DebugClient final {
   private:
     void pump();
 
-    std::unique_ptr<platform::NativeHost> host;
+    std::unique_ptr<platform::ServiceWindow> host;
     std::unique_ptr<platform::DevelopmentSession> session;
     std::unique_ptr<lua::development::Debugger> debugger;
     std::vector<core::Json> received;

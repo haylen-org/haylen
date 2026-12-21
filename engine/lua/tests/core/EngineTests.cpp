@@ -44,9 +44,9 @@
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/EmbeddingService.hpp"
 #include "platform/LinkRelay.hpp"
-#include "platform/NativeHost.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/Process.hpp"
+#include "platform/ServiceWindow.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
@@ -871,7 +871,7 @@ TEST_F(EngineTest, ConstructorRejectsMissingParts) {
     haylen::platform::EmbeddingService& embedding = process.getEmbedding();
     ASSERT_TRUE(embedding.launch(haylen::core::EmbeddingClient::Phase::Early));
     ASSERT_TRUE(embedding.launch(haylen::core::EmbeddingClient::Phase::Platform));
-    haylen::platform::NativeHost host;
+    haylen::platform::ServiceWindow host;
     haylen::core::Kernel& kernel = process.getKernel();
     EXPECT_THROW(haylen::core::Engine(host, nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>(), haylen::core::PluginSet(kernel)), std::invalid_argument);
     EXPECT_THROW(haylen::core::Engine(host, std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr, haylen::core::PluginSet(kernel)), std::invalid_argument);

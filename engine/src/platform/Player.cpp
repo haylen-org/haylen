@@ -50,7 +50,7 @@
 
 namespace haylen::platform {
 
-Player::Player(std::unique_ptr<NativeHost> nativeHost, const Options& options) : host(std::move(nativeHost)), allowed(options), desktop(RuntimeServices::find<DesktopClient>(getKernel())), window(RuntimeServices::require<WindowClient>(getKernel())) {}
+Player::Player(std::unique_ptr<ServiceWindow> nativeHost, const Options& options) : host(std::move(nativeHost)), allowed(options), desktop(RuntimeServices::find<DesktopClient>(getKernel())), window(RuntimeServices::require<WindowClient>(getKernel())) {}
 
 const Player::Options& Player::getOptions() noexcept {
     return getCurrent().allowed;
@@ -61,7 +61,7 @@ int Player::getExitStatus() noexcept {
 }
 
 // A player that fails to start leaves no player behind, so the process ends without a player to clean up.
-void Player::create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options) {
+void Player::create(int argc, char* argv[], std::unique_ptr<ServiceWindow> nativeHost, const Options& options) {
     try {
         prepare(argc, argv, std::move(nativeHost), options);
     } catch (...) {
@@ -70,7 +70,7 @@ void Player::create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHo
     }
 }
 
-void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options) {
+void Player::prepare(int argc, char* argv[], std::unique_ptr<ServiceWindow> nativeHost, const Options& options) {
     Process& process = Process::getCurrent();
     process.setPlayer(std::make_unique<Player>(std::move(nativeHost), options));
     Player& runtime = getCurrent();
