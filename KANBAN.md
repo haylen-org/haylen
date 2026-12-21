@@ -1436,6 +1436,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+- **Progress:** O lado do compilador está pronto e fixado (9a8c4be24): estágio de compute `@cs`, buffers e imagens de armazenamento, reflexão do tamanho do grupo e o formato 11 dos pacotes. Falta o lado dos dispositivos de GPU: pipelines de compute, despacho e recursos de armazenamento em cada API, com a capacidade ausente no WebGL2 e no OpenGL ES 3.0.
 
 #### Description
 
