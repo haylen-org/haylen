@@ -111,6 +111,12 @@ class JsonReader final {
         return static_cast<Whole>(number);
     }
 
+    // The whole number of a key of an object, or the fallback when the object lacks the key.
+    template <std::integral Whole> [[nodiscard]] Whole readWhole(std::string_view key, Whole fallback) const {
+        const std::optional<JsonReader> found = find(key);
+        return found ? found->readWhole<Whole>() : fallback;
+    }
+
     // Reads a key that the object may lack into the target, which keeps its value without the key, by the type of the target: a whole number that the type holds, a number, true or false, a text, a color, a list of two or three numbers or a name of an enum.
     template <typename Value> void readInto(std::string_view key, Value& target) const {
         const std::optional<JsonReader> found = find(key);

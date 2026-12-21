@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "haylen/core/Json.hpp"
-#include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "platform/native/LibraryLoader.hpp"
 
 namespace haylen::platform {
@@ -24,7 +24,7 @@ void PluginLibraries::load(const std::filesystem::path& list) {
     }
 }
 
-// The list is `{"plugins": [{"id", "library", "entry"}]}`, which the tooling writes into the build folder of the app, and a library without a folder of its own sits next to the list.
+// The list is `{"plugins": [{"id", "library", "entry"}]}`, which the tooling writes into the build folder of the app, and a library without a folder of its own sits next to the list. A list that breaks this form is outdated or damaged, so its error says how to write it again.
 std::vector<PluginLibraries::Listed> PluginLibraries::read(const std::filesystem::path& list) {
     std::ifstream stream(list, std::ios::binary);
     if (!stream) {
@@ -33,31 +33,34 @@ std::vector<PluginLibraries::Listed> PluginLibraries::read(const std::filesystem
 
     const std::string text{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
     const std::string file = list.generic_string();
-    const core::Json document = core::JsonValidator::parse(text, file);
-    core::JsonValidator::requireKnownKeys(document, {"plugins"}, file);
-    const auto plugins = document.find("plugins");
-    if (plugins == document.end() || !plugins->is_array()) {
-        throw std::runtime_error(std::format("The key \"plugins\" of \"{}\" must be a list of plugins. Run the app again with \"haylen app run\", which writes it.", file));
+    try {
+        const core::Json document = core::JsonReader::parse(text, file);
+        return readList(core::JsonReader(document, file), list.parent_path());
+    } catch (const std::invalid_argument& error) {
+        throw std::runtime_error(std::string(error.what()) + " Run the app again with \"haylen app run\", which writes the list again.");
     }
+}
 
+std::vector<PluginLibraries::Listed> PluginLibraries::readList(const core::JsonReader& document, const std::filesystem::path& folder) {
+    const core::JsonReader plugins = document.requireObject({"plugins"}).at("plugins").requireList();
     std::vector<Listed> listed;
-    listed.reserve(plugins->size());
-    for (const core::Json& plugin : *plugins) {
-        core::JsonValidator::requireKnownKeys(plugin, {"id", "library", "entry"}, file);
-        const std::filesystem::path library = readText(plugin, "library", file);
-        listed.push_back({.id = readText(plugin, "id", file), .library = library.is_absolute() ? library : list.parent_path() / library, .entry = readText(plugin, "entry", file)});
+    listed.reserve(plugins.size());
+    for (std::size_t index = 0; index < plugins.size(); ++index) {
+        const core::JsonReader plugin = plugins.item(index).requireObject({"id", "library", "entry"});
+        const std::filesystem::path library = readNonEmpty(plugin.at("library"));
+        listed.push_back({.id = readNonEmpty(plugin.at("id")), .library = library.is_absolute() ? library : folder / library, .entry = readNonEmpty(plugin.at("entry"))});
     }
 
     return listed;
 }
 
-std::string PluginLibraries::readText(const core::Json& plugin, std::string_view key, std::string_view file) {
-    const auto found = plugin.find(key);
-    if (found == plugin.end() || !found->is_string() || found->get_ref<const std::string&>().empty()) {
-        throw std::runtime_error(std::format("Every plugin of \"{}\" needs the text \"{}\". Run the app again with \"haylen app run\", which writes the list.", file, key));
+std::string PluginLibraries::readNonEmpty(const core::JsonReader& value) {
+    std::string name = value.readText();
+    if (name.empty()) {
+        value.fail("a text that is not empty");
     }
 
-    return found->get<std::string>();
+    return name;
 }
 
 HaylenPluginEntry PluginLibraries::open(const Listed& plugin) {

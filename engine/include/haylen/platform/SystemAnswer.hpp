@@ -10,6 +10,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 
 namespace haylen::platform {
 
@@ -41,8 +42,7 @@ struct SystemAnswer {
     [[nodiscard]] core::Json missingToJson() const;
 
   private:
-    // Returns the text of a key of a JSON object, or an empty text when it holds something else.
-    [[nodiscard]] static std::string readText(const core::Json& object, const char* key);
+    [[nodiscard]] static SystemAnswer read(const core::JsonReader& answer);
 };
 
 } // namespace haylen::platform

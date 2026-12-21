@@ -26,8 +26,8 @@ class StyleReader final {
     // Reads a style table at the path of the property that holds it, such as `button.style`.
     static void read(const core::Json& value, std::string_view path, ComponentStyle& style);
 
-    // Reads a color: a color such as `#FF2E7D32`, `#F80` or `oklch(0.7 0.15 250)`, a table `{r, g, b, a}` from 0 to 1, or the name of a theme color role.
-    [[nodiscard]] static std::optional<Style::Color> readColor(const core::Json& value);
+    // Parses a color of the style grammar: a color such as `#FF2E7D32`, `#F80` or `oklch(0.7 0.15 250)`, a table `{r, g, b, a}` from 0 to 1, the name of a theme color role or a color of the palette, and answers nothing for any other value.
+    [[nodiscard]] static std::optional<Style::Color> parseColor(const core::Json& value);
 
     // The keys of a style table that hold values, in the order the docs list them.
     static constexpr std::array<std::string_view, 31> kValueKeys{

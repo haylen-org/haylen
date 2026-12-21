@@ -10,7 +10,7 @@ The engine runs the debugger itself, inside the development session of the app. 
 editor ── TCP port 4711 ── haylen app run ── development connection ── app
 ```
 
-The app answers a request whose field has another type than the protocol gives it with an error that names the field, such as `The field "line" of the request must be an integer of 32 bits.`, and nothing of that request takes effect.
+The app answers a request whose field has another type than the protocol gives it with an error that names the field, such as `The key "arguments.breakpoints[0].line" of the request of the debugger needs a whole number, not "3".`, and nothing of that request takes effect.
 
 The same path reaches every platform: the desktop player, the iOS, tvOS and visionOS simulators, Mac Catalyst, the Android emulator through the `adb reverse` that the Android backend already sets up, iPhones, iPads, Apple TVs and Android devices on your network, and the web page. So you never forward a port yourself.
 

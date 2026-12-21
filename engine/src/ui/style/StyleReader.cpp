@@ -653,7 +653,7 @@ bool StyleReader::isRoleKey(std::string_view key) noexcept {
     return std::ranges::find(kRoleKeys, key) != kRoleKeys.end();
 }
 
-std::optional<Style::Color> StyleReader::readColor(const core::Json& value) {
+std::optional<Style::Color> StyleReader::parseColor(const core::Json& value) {
     if (value.is_string()) {
         const std::string& text = value.get_ref<const std::string&>();
         if (const std::optional<Theme::Color> role = Theme::colorFromName(text)) {
@@ -758,7 +758,7 @@ std::optional<math::Color> StyleReader::parseOklch(std::string_view text) noexce
 }
 
 Style::Color StyleReader::requireColor(const PropertyReader& reader, std::string_view key, const core::Json& value) {
-    const std::optional<Style::Color> color = readColor(value);
+    const std::optional<Style::Color> color = parseColor(value);
     if (!color) {
         reader.fail(key, kColorProblem);
     }
@@ -797,7 +797,7 @@ Paint StyleReader::readPaint(const PropertyReader& reader, std::string_view key,
         return Paint(*surface);
     }
 
-    std::optional<Style::Color> color = readColor(value);
+    std::optional<Style::Color> color = parseColor(value);
     if (!color) {
         reader.fail(key, "must be a paint or a list of paints: a color such as \"#FF2E7D32\" or \"accent\", a gradient such as {gradient = \"linear\", stops = {\"accent\", \"accentStrong\"}}, or a theme surface such as {surface = \"card\"}");
     }

@@ -309,7 +309,7 @@ TEST_F(SystemTest, WritesAndReadsTheClipboardWithAnswersOnALaterFrame) {
 }
 
 TEST_F(SystemTest, ReadsTheAnswersOfNativeCode) {
-    const SystemAnswer answer = SystemAnswer::fromJson(haylen::core::Json::parse(R"json({"state": "unsupported", "message": "The page needs a feature.", "missing": [{"kind": "permissionsPolicy", "name": "clipboard-read", "file": "", "snippet": "Permissions-Policy: clipboard-read=(self)"}, 3]})json"));
+    const SystemAnswer answer = SystemAnswer::fromJson(haylen::core::Json::parse(R"json({"state": "unsupported", "message": "The page needs a feature.", "missing": [{"kind": "permissionsPolicy", "name": "clipboard-read", "file": "", "snippet": "Permissions-Policy: clipboard-read=(self)"}]})json"));
     EXPECT_EQ(answer.state, SystemAnswer::State::Unsupported);
     EXPECT_EQ(answer.message, "The page needs a feature.");
     ASSERT_EQ(answer.missing.size(), 1U);
@@ -320,7 +320,8 @@ TEST_F(SystemTest, ReadsTheAnswersOfNativeCode) {
     EXPECT_EQ(SystemAnswer::fromJson(haylen::core::Json::parse(R"({"state": 5})")).state, SystemAnswer::State::Unsupported);
     EXPECT_EQ(SystemAnswer::fromJson(haylen::core::Json::parse(R"({"state": "unknown"})")).state, SystemAnswer::State::Unsupported);
     EXPECT_EQ(SystemAnswer::fromJson(haylen::core::Json::array()).state, SystemAnswer::State::Unsupported);
-    EXPECT_FALSE(SystemAnswer::fromJson(haylen::core::Json::array()).message.empty());
+    EXPECT_EQ(SystemAnswer::fromJson(haylen::core::Json::array()).message, "The answer of the platform needs an object, not [].");
+    EXPECT_EQ(SystemAnswer::fromJson(haylen::core::Json::parse(R"({"state": "denied", "missing": [3]})")).message, "The key \"missing[0]\" of the answer of the platform needs an object, not 3.");
 }
 
 // Platforms report their tags as they write them, and the engine keeps the canonical form of each once, leaves out what is no tag and publishes only a list that changed.

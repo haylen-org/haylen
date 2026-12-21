@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <exception>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <tuple>
@@ -106,7 +107,13 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
     }
 
     const core::Json message = core::Json::parse(data, nullptr, false);
-    const std::string type = readText(message, "type");
+    if (!message.is_object()) {
+        core::Log::warning("The development server sent a message that is not a JSON object.");
+        return;
+    }
+
+    const core::JsonReader reader = core::JsonReader::fromSubject(message, "message of the development server");
+    const std::string type = reader.readText("type", "");
     if (type == "debug" && message.contains("message")) {
         if (DevelopmentSession::Extension* extension = session.getExtension()) {
             extension->receive(message.at("message"));
@@ -121,12 +128,12 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
     }
 
     if (type == "shaderError") {
-        core::Log::error("The shader \"{}\" did not compile: {}", readText(message, "path"), readText(message, "message"));
+        core::Log::error("The shader \"{}\" did not compile: {}", reader.readText("path", ""), reader.readText("message", ""));
         return;
     }
 
     if (type == "console") {
-        submitLine(message);
+        submitLine(reader);
         return;
     }
 
@@ -154,10 +161,11 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
 }
 
 // The developer types a line of the console on the machine that runs the development server, and the result goes back with the identifier of the line. The output of a command of the app may hold bytes that are not UTF-8, which the server receives replaced.
-void DevelopmentConnection::submitLine(const core::Json& message) {
-    core::Json id = message.contains("id") ? message.at("id") : core::Json();
+void DevelopmentConnection::submitLine(const core::JsonReader& message) {
+    const std::optional<core::JsonReader> found = message.find("id");
+    core::Json id = found ? found->getValue() : core::Json();
     // clang-format off
-    ConsoleRelay::submit(readText(message, "line"), [this, id = std::move(id)](const debug::Console::Result& result) {
+    ConsoleRelay::submit(message.readText("line", ""), [this, id = std::move(id)](const debug::Console::Result& result) {
         if (socket->getState() == net::WebSocket::State::Open) {
             socket->send(core::Json{{"type", "consoleResult"}, {"id", id}, {"ok", result.ok}, {"output", result.output}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
         }
@@ -174,15 +182,6 @@ void DevelopmentConnection::listCommands() {
         }
     }, this);
     // clang-format on
-}
-
-std::string DevelopmentConnection::readText(const core::Json& message, const char* key) {
-    if (!message.is_object()) {
-        return {};
-    }
-
-    const auto found = message.find(key);
-    return found != message.end() && found->is_string() ? found->get<std::string>() : std::string();
 }
 
 // A batch lists files with their paths, and may list removed paths, the session of the server and its revision.

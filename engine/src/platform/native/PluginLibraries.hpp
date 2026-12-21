@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "haylen/core/AppPlugins.hpp"
-#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 
 namespace haylen::platform {
 
@@ -30,7 +30,8 @@ class PluginLibraries final {
     };
 
     [[nodiscard]] static std::vector<Listed> read(const std::filesystem::path& list);
-    [[nodiscard]] static std::string readText(const core::Json& plugin, std::string_view key, std::string_view file);
+    [[nodiscard]] static std::vector<Listed> readList(const core::JsonReader& document, const std::filesystem::path& folder);
+    [[nodiscard]] static std::string readNonEmpty(const core::JsonReader& value);
     [[nodiscard]] static HaylenPluginEntry open(const Listed& plugin);
 
     // The ids live in a deque, whose elements never move, so the entries keep pointing at them.

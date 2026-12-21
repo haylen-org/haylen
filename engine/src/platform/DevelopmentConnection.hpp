@@ -10,6 +10,7 @@
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/platform/WebSocketsClient.hpp"
 
@@ -43,13 +44,11 @@ class DevelopmentConnection final {
 
     static void reportFailure(const std::string& message);
 
-    // Returns the text of a key of a message, or an empty text when the message or the key holds something else.
-    [[nodiscard]] static std::string readText(const core::Json& message, const char* key);
     [[nodiscard]] static bool isBatch(const core::Json& message);
 
     void sendHello();
     void receive(std::string_view data, bool binary);
-    void submitLine(const core::Json& message);
+    void submitLine(const core::JsonReader& message);
     void listCommands();
     void apply();
 

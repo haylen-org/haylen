@@ -236,9 +236,9 @@ TEST_F(DebuggerTest, AnswersAMalformedRequestWithAnErrorThatNamesTheField) {
     client.getDebugger().update(fixture.lua());
 
     EXPECT_FALSE(client.getResponse(line).at("success").get<bool>());
-    EXPECT_EQ(client.getResponse(line).at("message"), "The field \"line\" of the request must be an integer of 32 bits.");
-    EXPECT_EQ(client.getResponse(arguments).at("message"), "The field \"filters\" of the request must be an array.");
-    EXPECT_EQ(client.getResponse(wide).at("message"), "The field \"line\" of the request must be an integer of 32 bits.");
+    EXPECT_EQ(client.getResponse(line).at("message"), "The key \"arguments.breakpoints[0].line\" of the request of the debugger needs a whole number, not \"3\".");
+    EXPECT_EQ(client.getResponse(arguments).at("message"), "The key \"arguments.filters\" of the request of the debugger needs a list, not \"uncaught\".");
+    EXPECT_EQ(client.getResponse(wide).at("message"), "The key \"arguments.breakpoints[0].line\" of the request of the debugger needs a whole number from -2147483648 to 2147483647, not 4294967301.");
     EXPECT_EQ(client.getResponse(set).at("body").at("breakpoints").at(0).at("verified"), true);
 }
 

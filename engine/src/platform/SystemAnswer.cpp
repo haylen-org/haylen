@@ -1,35 +1,18 @@
 #include "haylen/platform/SystemAnswer.hpp"
 
-#include <algorithm>
+#include <stdexcept>
+
+#include "haylen/core/JsonReader.hpp"
 
 namespace haylen::platform {
 
-// A field of the wrong type reads as missing, and an answer that is no object or names no state fails as unsupported, so a broken answer of native code fails the call instead of the engine.
+// An answer of native code that breaks its form fails as unsupported with the sentence that says what is wrong, so a broken answer fails the call instead of the engine.
 SystemAnswer SystemAnswer::fromJson(const core::Json& value) {
-    SystemAnswer answer;
-    if (!value.is_object()) {
-        answer.message = "The platform answered with something that is not an answer.";
-        return answer;
+    try {
+        return read(core::JsonReader::fromSubject(value, "answer of the platform"));
+    } catch (const std::invalid_argument& error) {
+        return {.state = State::Unsupported, .missing = {}, .message = error.what()};
     }
-
-    const std::optional<State> state = core::EnumNames<State>::fromName(readText(value, "state"));
-    answer.message = readText(value, "message");
-    if (!state) {
-        answer.message = "The platform answered with a state that is none of \"granted\", \"prompt\", \"denied\" and \"unsupported\".";
-        return answer;
-    }
-
-    answer.state = *state;
-    const auto missing = value.find("missing");
-    if (missing != value.end() && missing->is_array()) {
-        for (const core::Json& entry : *missing) {
-            if (entry.is_object()) {
-                answer.missing.push_back({.kind = readText(entry, "kind"), .name = readText(entry, "name"), .file = readText(entry, "file"), .snippet = readText(entry, "snippet")});
-            }
-        }
-    }
-
-    return answer;
 }
 
 core::Json SystemAnswer::missingToJson() const {
@@ -41,9 +24,25 @@ core::Json SystemAnswer::missingToJson() const {
     return list;
 }
 
-std::string SystemAnswer::readText(const core::Json& object, const char* key) {
-    const auto found = object.find(key);
-    return found != object.end() && found->is_string() ? found->get<std::string>() : std::string();
+SystemAnswer SystemAnswer::read(const core::JsonReader& answer) {
+    answer.requireObject({"state", "message", "missing", "text"});
+
+    SystemAnswer result;
+    result.state = answer.at("state").readName<State>();
+    result.message = answer.readText("message", "");
+    const std::optional<core::JsonReader> missing = answer.find("missing");
+    if (!missing) {
+        return result;
+    }
+
+    missing->requireList();
+    for (std::size_t index = 0; index < missing->size(); ++index) {
+        const core::JsonReader entry = missing->item(index);
+        entry.requireObject({"kind", "name", "file", "snippet"});
+        result.missing.push_back({.kind = entry.readText("kind", ""), .name = entry.readText("name", ""), .file = entry.readText("file", ""), .snippet = entry.readText("snippet", "")});
+    }
+
+    return result;
 }
 
 } // namespace haylen::platform

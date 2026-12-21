@@ -8,9 +8,12 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
+#include "development/Breakpoints.hpp"
 #include "development/Tracer.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 
 namespace haylen::platform {
 class DevelopmentSession;
@@ -94,23 +97,20 @@ class Debugger final {
     // Handles the requests of the client until it tells the halted app what to do next, and returns whether the platform released the halt instead.
     [[nodiscard]] bool waitForResume(lua_State* thread);
     void handle(const haylen::core::Json& request, lua_State* L);
-    void dispatch(const haylen::core::Json& request, const haylen::core::Json& arguments, lua_State* L);
+    void dispatch(const haylen::core::Json& request, const haylen::core::JsonReader& arguments, lua_State* L);
     void respond(const haylen::core::Json& request, haylen::core::Json body = haylen::core::Json::object());
     void fail(const haylen::core::Json& request, const std::string& message);
     void sendEvent(const std::string& event, haylen::core::Json body = haylen::core::Json::object());
 
     [[nodiscard]] haylen::core::Json getCapabilities() const;
-    void setBreakpoints(const haylen::core::Json& request, const haylen::core::Json& arguments, lua_State* L);
-    void setExceptionBreakpoints(const haylen::core::Json& request, const haylen::core::Json& arguments, lua_State* L);
-    void evaluate(const haylen::core::Json& request, const haylen::core::Json& arguments, lua_State* L);
+    void setBreakpoints(const haylen::core::Json& request, const haylen::core::JsonReader& arguments, lua_State* L);
+    void setExceptionBreakpoints(const haylen::core::Json& request, const haylen::core::JsonReader& arguments, lua_State* L);
+    void evaluate(const haylen::core::Json& request, const haylen::core::JsonReader& arguments, lua_State* L);
     void resume(const haylen::core::Json& request, Resume value);
     void pause(const haylen::core::Json& request, lua_State* L);
 
-    // Reads a field of an object of a request, or an empty value or the fallback when it is missing. A field of another type than the protocol gives it throws `std::invalid_argument` with a message that names it, which fails the request.
-    [[nodiscard]] static haylen::core::Json readObject(const haylen::core::Json& object, const char* key);
-    [[nodiscard]] static haylen::core::Json readArray(const haylen::core::Json& object, const char* key);
-    [[nodiscard]] static int readInt(const haylen::core::Json& object, const char* key, int fallback);
-    [[nodiscard]] static std::string readText(const haylen::core::Json& object, const char* key);
+    // A field of another type than the protocol gives it throws `std::invalid_argument` with a sentence that names it, which fails the request.
+    [[nodiscard]] static std::vector<Breakpoints::Request> readBreakpoints(const haylen::core::JsonReader& arguments);
 
     haylen::platform::DevelopmentSession& session;
     Send send;
