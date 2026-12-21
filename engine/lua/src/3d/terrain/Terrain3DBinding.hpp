@@ -9,6 +9,7 @@
 
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/RayHit3D.hpp"
 
@@ -33,6 +34,9 @@ namespace haylen::lua::terrain3d {
 // Installs `haylen.terrain3d` with the `Terrain3D` class and the edits of its brushes. Samples count from 0 along x and z like the coordinates of a grid, while paint layers and density maps count from 1 like a Lua array.
 class Terrain3DBinding final {
   public:
+    // What the bytes of `setHeights` hold: samples of 16 bits, whose 65535 reaches the height of the terrain, or floats of 32 bits in meters.
+    enum class HeightFormat { Uint16, Float32 };
+
     static void install(lua_State* L);
 
     // Reads the options of a terrain from the table at the index.
@@ -109,3 +113,11 @@ class Terrain3DBinding final {
 };
 
 } // namespace haylen::lua::terrain3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::terrain3d::Terrain3DBinding::HeightFormat> : EnumTable<haylen::lua::terrain3d::Terrain3DBinding::HeightFormat> {
+    static constexpr std::array<Entry, 2> kNames{{{"uint16", Value::Uint16}, {"float32", Value::Float32}}};
+};
+
+} // namespace haylen::core

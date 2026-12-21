@@ -41,7 +41,8 @@ TEST_F(Terrain3DLuaTest, AnswersHeightsNormalsAndRays) {
 TEST_F(Terrain3DLuaTest, TakesSixteenBitHeightsFromBytes) {
     EXPECT_EQ(lua("local t = terrain3d.newTerrain({resolution = 3, size = 2, height = 10, chunkCells = 2}) t:setHeights(string.pack('<' .. string.rep('I2', 9), 0, 0, 0, 0, 65535, 0, 0, 0, 0)) return t:sample(1, 1)"), "10.0");
     EXPECT_EQ(lua("local t = terrain3d.newTerrain({resolution = 3, size = 2, chunkCells = 2}) t:setHeights(string.pack('<' .. string.rep('f', 9), 0, 0, 0, 0, 2.5, 0, 0, 0, 0), {format = 'float32'}) return t:sample(1, 1)"), "2.5");
-    EXPECT_EQ(lua("local ok, message = pcall(terrain.setHeights, terrain, 'ab', {format = 'half'}) return message"), "The \"format\" of the bytes of heights is \"uint16\" or \"float32\", and \"half\" is neither.");
+    EXPECT_NE(lua("local ok, message = pcall(terrain.setHeights, terrain, 'ab', {format = 'half'}) return message").find("unknown value 'half'"), std::string::npos);
+    EXPECT_EQ(lua("local ok, message = pcall(terrain3d.newTerrain, {resolution = 3, roughness = 1}) return message:match('Unknown option.*')"), "Unknown option \"roughness\".");
 }
 
 TEST_F(Terrain3DLuaTest, EditsWithBrushesAndUndoes) {

@@ -191,7 +191,7 @@ int Terrain3DBinding::setHeights(lua_State* L) {
         return 0;
     }
 
-    std::string format = "uint16";
+    HeightFormat format = HeightFormat::Uint16;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         const lua::Options fields(L, 3, {kHeightFields});
@@ -199,20 +199,17 @@ int Terrain3DBinding::setHeights(lua_State* L) {
     }
 
     const std::string_view bytes = lua::TypeConverter::readBytes(L, 2);
-    if (format == "uint16") {
+    if (format == HeightFormat::Uint16) {
         std::vector<std::uint16_t> samples(bytes.size() / sizeof(std::uint16_t));
         std::memcpy(samples.data(), bytes.data(), samples.size() * sizeof(std::uint16_t));
         terrain.setHeights(samples);
         return 0;
     }
-    if (format == "float32") {
-        std::vector<float> meters(bytes.size() / sizeof(float));
-        std::memcpy(meters.data(), bytes.data(), meters.size() * sizeof(float));
-        terrain.setHeights(meters);
-        return 0;
-    }
 
-    throw std::invalid_argument(std::format("The \"format\" of the bytes of heights is \"uint16\" or \"float32\", and \"{}\" is neither.", format));
+    std::vector<float> meters(bytes.size() / sizeof(float));
+    std::memcpy(meters.data(), bytes.data(), meters.size() * sizeof(float));
+    terrain.setHeights(meters);
+    return 0;
 }
 
 int Terrain3DBinding::getHeights(lua_State* L) {
