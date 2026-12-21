@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <cstring>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -296,25 +297,37 @@ void Simulation2D::readOwnJoints(b2BodyId body) const {
 
 // The image of Box2D comes first, after its size, with every body, part, contact, joint, island and tree of the broad phase, and the simulation adds its settings, the length of the last step and the time left of the bodies that drop through one-way platforms.
 void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
-    const int size = b2World_GetSnapshot(world, nullptr, 0);
-    writeValue(bytes, static_cast<std::int32_t>(size));
-    const std::size_t start = bytes.size();
-    bytes.resize(start + static_cast<std::size_t>(size));
-    b2World_GetSnapshot(world, reinterpret_cast<std::uint8_t*>(bytes.data() + start), size);
+    const std::size_t start = bytes.size() + sizeof(std::int32_t);
+    const std::int32_t size = writeImage(bytes, start);
+    std::memcpy(bytes.data() + start - sizeof(std::int32_t), &size, sizeof(std::int32_t));
 
-    writeValue(bytes, settings);
-    writeValue(bytes, lastStep);
-    writeValue(bytes, static_cast<std::uint64_t>(droppingBodies.size()));
+    StateBytes2D::write(bytes, settings);
+    StateBytes2D::write(bytes, lastStep);
+    StateBytes2D::write(bytes, static_cast<std::uint64_t>(droppingBodies.size()));
     for (const auto& [body, seconds] : droppingBodies) {
-        writeValue(bytes, toLocalId(body));
-        writeValue(bytes, seconds);
+        StateBytes2D::write(bytes, toLocalId(body));
+        StateBytes2D::write(bytes, seconds);
     }
+}
+
+// The patch of the snapshots writes the image of Box2D into the bytes in place, so bytes that kept their memory from an earlier save take the image in one pass without allocating. An image that outgrew them is written again once they grew.
+std::int32_t Simulation2D::writeImage(std::vector<std::byte>& bytes, std::size_t start) const {
+    bytes.resize(std::max(bytes.capacity(), start));
+    const auto write = [&] { return b2World_GetSnapshot(world, reinterpret_cast<std::uint8_t*>(bytes.data() + start), static_cast<int>(bytes.size() - start)); };
+    const int size = write();
+    if (static_cast<std::size_t>(size) > bytes.size() - start) {
+        bytes.resize(start + static_cast<std::size_t>(size));
+        write();
+    }
+
+    bytes.resize(start + static_cast<std::size_t>(size));
+    return size;
 }
 
 // Box2D keeps the ids of its bodies, parts and joints through a restore, so the handles of the world and what the simulation keeps by id stay valid. The threads and the interpolation belong to the world that restores, which may differ from the one that saved.
 bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
     std::int32_t size = 0;
-    if (!readValue(bytes, size) || size <= 0 || bytes.size() < static_cast<std::size_t>(size)) {
+    if (!StateBytes2D::read(bytes, size) || size <= 0 || bytes.size() < static_cast<std::size_t>(size)) {
         return false;
     }
 
@@ -322,7 +335,7 @@ bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
     bytes = bytes.subspan(static_cast<std::size_t>(size));
     WorldSettings2D saved;
     float step = 0.0F;
-    if (!readValue(bytes, saved) || !readValue(bytes, step)) {
+    if (!StateBytes2D::read(bytes, saved) || !StateBytes2D::read(bytes, step)) {
         return false;
     }
 
@@ -365,7 +378,7 @@ void Simulation2D::giveBackParts() {
 
 bool Simulation2D::readDroppingBodies(std::span<const std::byte> bytes) {
     std::uint64_t count = 0;
-    if (!readValue(bytes, count)) {
+    if (!StateBytes2D::read(bytes, count)) {
         return false;
     }
 
@@ -373,7 +386,7 @@ bool Simulation2D::readDroppingBodies(std::span<const std::byte> bytes) {
     for (std::uint64_t index = 0; index < count; ++index) {
         std::uint64_t body = 0;
         float seconds = 0.0F;
-        if (!readValue(bytes, body) || !readValue(bytes, seconds)) {
+        if (!StateBytes2D::read(bytes, body) || !StateBytes2D::read(bytes, seconds)) {
             return false;
         }
 

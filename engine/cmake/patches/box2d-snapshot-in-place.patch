@@ -1,0 +1,64 @@
+--- a/include/box2d/box2d.h
++++ b/include/box2d/box2d.h
+@@ -343,7 +343,8 @@
+ /// @param worldId The world to snapshot
+ /// @param image Destination buffer, or NULL to query the size
+ /// @param capacity Size of image in bytes, ignored when querying
+-/// @return The number of bytes the snapshot needs. If it exceeds capacity nothing is written.
++/// @return The number of bytes the snapshot needs. If it exceeds capacity only the first capacity
++///         bytes are written, and the image is incomplete.
+ ///         Returns 0 if the world is mid-step.
+ B2_API int b2World_GetSnapshot( b2WorldId worldId, uint8_t* image, int capacity );
+ 
+--- a/src/recording.c
++++ b/src/recording.c
+@@ -33,6 +33,13 @@
+ 		return;
+ 	}
+ 
++	if ( buf->fixed && buf->size + size > buf->capacity )
++	{
++		buf->countOnly = true;
++		buf->size += size;
++		return;
++	}
++
+ 	if ( buf->size + size > buf->capacity )
+ 	{
+ 		int newCap = buf->capacity * 2;
+--- a/src/recording.h
++++ b/src/recording.h
+@@ -76,6 +76,8 @@
+ 	int capacity;
+ 	int size;
+ 	bool countOnly;
++	// The data belongs to the caller and never grows: once it is full, the rest is only counted.
++	bool fixed;
+ } b2RecBuffer;
+ 
+ // User-owned recording buffer. The world appends into it while recording; the user saves and
+--- a/src/snapshot.c
++++ b/src/snapshot.c
+@@ -1001,17 +1001,13 @@
+ 		return counter.size;
+ 	}
+ 
++	// The image is written in place, so a caller that keeps its buffer saves without allocating.
+ 	b2RecBuffer buf = { 0 };
++	buf.data = image;
++	buf.capacity = capacity;
++	buf.fixed = true;
+ 	b2SerializeWorld( world, &buf );
+-	int size = buf.size;
+-
+-	if ( size <= capacity )
+-	{
+-		memcpy( image, buf.data, size );
+-	}
+-
+-	b2RecBufFree( &buf );
+-	return size;
++	return buf.size;
+ }
+ 
+ static uint64_t b2FnvMixBytes( uint64_t hash, const void* data, int n )

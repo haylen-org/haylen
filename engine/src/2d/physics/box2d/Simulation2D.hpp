@@ -4,11 +4,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <optional>
 #include <span>
-#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -18,6 +16,7 @@
 #include "2d/physics/box2d/Queries2D.hpp"
 #include "2d/physics/box2d/StepTasks2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
+#include "haylen/2d/physics/StateBytes2D.hpp"
 
 namespace haylen::physics2d::box2d {
 
@@ -193,23 +192,8 @@ class Simulation2D final : public physics2d::Simulation2D {
     }
     [[nodiscard]] std::uint64_t toWorldId(std::uint64_t local) const noexcept;
 
-    template <typename Value> static void writeValue(std::vector<std::byte>& bytes, const Value& value) {
-        static_assert(std::is_trivially_copyable_v<Value>, "A saved state holds only values that copy as bytes.");
-        const std::span<const std::byte> raw = std::as_bytes(std::span(&value, 1));
-        bytes.insert(bytes.end(), raw.begin(), raw.end());
-    }
-
-    // Reads a value from the front of the bytes and moves past it, or returns false when the bytes end first.
-    template <typename Value> [[nodiscard]] static bool readValue(std::span<const std::byte>& bytes, Value& value) {
-        static_assert(std::is_trivially_copyable_v<Value>, "A saved state holds only values that copy as bytes.");
-        if (bytes.size() < sizeof(Value)) {
-            return false;
-        }
-
-        std::memcpy(&value, bytes.data(), sizeof(Value));
-        bytes = bytes.subspan(sizeof(Value));
-        return true;
-    }
+    // Writes the image of Box2D into the bytes from `start` on and returns its size.
+    [[nodiscard]] std::int32_t writeImage(std::vector<std::byte>& bytes, std::size_t start) const;
 
     // Fills `hashedBodies` with the bodies in the order of their ids, and `hashedJoints` with the joints whose second Box2D body is the body, so each joint goes once with one body.
     void sortBodies() const;
