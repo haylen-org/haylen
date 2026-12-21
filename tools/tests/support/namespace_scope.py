@@ -17,6 +17,8 @@ class NamespaceScope:
     ALLOWED_HEADS = re.compile(r"^(?:using|typedef|static_assert|concept|template\s+(?:class|struct)|extern\s+template)\b|[-+@]")
     REQUIRES_CLAUSE = re.compile(r"^requires\s*(?:requires\s*(?:\([^()]*\))?\s*\{\}|\([^()]*\)|[\w:]+\s*<[^;{}()]*?>)\s*")
     REQUIRES_EXPRESSION = re.compile(r"\brequires\s*(?:\([^()]*\))?\s*$")
+    # A return type that `decltype` computes, such as `decltype(auto)`, names no function itself.
+    DECLTYPE = re.compile(r"\bdecltype\s*\((?:[^()]|\([^()]*\))*\)")
     MACRO_WORD = re.compile(r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]*\b(?:\s*\([^()]*\))?")
     QUALIFIER = re.compile(r"((?:[A-Za-z_]\w*(?:\s*<[^;{}()]*?>)?\s*::\s*)+)$")
     CLASS_HEAD = re.compile(r"^(?:class|struct|union|enum)\b")
@@ -146,6 +148,7 @@ class NamespaceScope:
 
         # Macros that annotate a declaration, such as the ones of nullability and of the names that Swift sees, declare nothing themselves.
         head = " ".join(NamespaceScope.MACRO_WORD.sub("", head).split())
+        head = " ".join(NamespaceScope.DECLTYPE.sub("auto", head).split())
         if not head or head == "{}" or NamespaceScope.NAMESPACE.match(head) or NamespaceScope.ALLOWED_HEADS.match(head):
             return None
         if NamespaceScope.CLASS_HEAD.match(head) or linkage or NamespaceScope.LINKAGE.match(head):
