@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/WideText.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
@@ -22,7 +23,6 @@
 #include "gpu/direct3d/MipLevels.hpp"
 #include "gpu/direct3d/ShaderCompiler.hpp"
 #include "gpu/direct3d/ShaderRegisters.hpp"
-#include "gpu/direct3d/WideText.hpp"
 #include "gpu/direct3d/WindowSamples.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -274,7 +274,7 @@ void Device::describeRemoval() {
         for (const D3D12_AUTO_BREADCRUMB_NODE* node = breadcrumbs.pHeadAutoBreadcrumbNode; node != nullptr; node = node->pNext) {
             const UINT finished = node->pLastBreadcrumbValue != nullptr ? *node->pLastBreadcrumbValue : 0;
             if (finished < node->BreadcrumbCount) {
-                const std::string list = node->pCommandListDebugNameW != nullptr ? direct3d::WideText::toUtf8(node->pCommandListDebugNameW) : std::string("unnamed");
+                const std::string list = node->pCommandListDebugNameW != nullptr ? core::WideText::toUtf8(node->pCommandListDebugNameW) : std::string("unnamed");
                 core::Log::error("The command list \"{}\" of Direct3D 12 finished {} of its {} operations, and stopped at the operation {}.", list, finished, node->BreadcrumbCount, static_cast<int>(node->pCommandHistory[finished]));
             }
         }
@@ -288,7 +288,7 @@ void Device::describeRemoval() {
 
 void Device::setName(ID3D12Object& object, std::string_view label) {
     if (!label.empty()) {
-        object.SetName(direct3d::WideText::toWide(label).c_str());
+        object.SetName(core::WideText::toWide(label).c_str());
     }
 }
 

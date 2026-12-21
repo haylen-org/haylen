@@ -4,8 +4,9 @@
 #include <format>
 #include <utility>
 
+#include "core/WideText.hpp"
 #include "gpu/direct3d/HResult.hpp"
-#include "gpu/direct3d/WideText.hpp"
+#include "haylen/core/Fnv1a.hpp"
 
 namespace haylen::gpu::d3d12 {
 
@@ -17,7 +18,7 @@ void DescriptorRing::make(UINT size) {
     const D3D12_DESCRIPTOR_HEAP_DESC desc{.Type = type, .NumDescriptors = size, .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, .NodeMask = 0};
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> made;
     direct3d::HResult::check(device.CreateDescriptorHeap(&desc, IID_PPV_ARGS(made.GetAddressOf())), std::format("create a heap of {} descriptors for the shaders", size));
-    made->SetName(direct3d::WideText::toWide(name).c_str());
+    made->SetName(core::WideText::toWide(name).c_str());
     heap = std::move(made);
     start = heap->GetGPUDescriptorHandleForHeapStart();
     capacity = size;
@@ -95,12 +96,12 @@ void DescriptorRing::release(std::uint64_t completedValue) {
 }
 
 std::size_t DescriptorRing::hash(std::span<const D3D12_CPU_DESCRIPTOR_HANDLE> sources) noexcept {
-    std::size_t code = 14695981039346656037ULL;
+    core::Fnv1a<std::uint64_t> code;
     for (const D3D12_CPU_DESCRIPTOR_HANDLE& source : sources) {
-        code = (code ^ source.ptr) * 1099511628211ULL;
+        code.mix(static_cast<std::uint64_t>(source.ptr));
     }
 
-    return code;
+    return static_cast<std::size_t>(code.getValue());
 }
 
 bool DescriptorRing::matches(const Entry& entry, std::span<const D3D12_CPU_DESCRIPTOR_HANDLE> sources) noexcept {

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <bit>
 
+#include "haylen/core/Fnv1a.hpp"
+
 namespace haylen::gpu::webgpu {
 
 BindGroupCache::~BindGroupCache() {
@@ -13,22 +15,21 @@ BindGroupCache::~BindGroupCache() {
 
 // The hash of FNV-1a over the layout and the ids.
 std::size_t BindGroupCache::KeyHash::operator()(const Key& key) const noexcept {
-    constexpr std::uint64_t kPrime = 1099511628211ULL;
-    std::uint64_t hash = 14695981039346656037ULL;
-    hash = (hash ^ static_cast<std::uint64_t>(std::bit_cast<std::uintptr_t>(key.layout))) * kPrime;
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(static_cast<std::uint64_t>(std::bit_cast<std::uintptr_t>(key.layout)));
     for (const std::uint64_t id : key.buffers) {
-        hash = (hash ^ id) * kPrime;
+        hash.mix(id);
     }
 
     for (const std::uint64_t id : key.images) {
-        hash = (hash ^ id) * kPrime;
+        hash.mix(id);
     }
 
     for (const std::uint64_t id : key.samplers) {
-        hash = (hash ^ id) * kPrime;
+        hash.mix(id);
     }
 
-    return static_cast<std::size_t>(hash);
+    return static_cast<std::size_t>(hash.getValue());
 }
 
 WGPUBindGroup BindGroupCache::find(const Key& key, std::uint64_t frame) noexcept {

@@ -11,7 +11,6 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/ShaderCompiler.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/ShaderRegisters.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Swapchain.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/WideText.cpp"
 )
 target_link_libraries(haylen-gpu PRIVATE dxgi dxguid)
 

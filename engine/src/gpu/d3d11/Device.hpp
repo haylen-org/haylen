@@ -17,6 +17,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/WideText.hpp"
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
@@ -30,7 +31,6 @@
 #include "gpu/d3d11/UploadRing.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
 #include "gpu/direct3d/ShaderRegisters.hpp"
-#include "gpu/direct3d/WideText.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/Devices.hpp"
@@ -339,7 +339,7 @@ class Device final : public gpu::Device {
     bool skipping = false;
     std::array<float, 4> blendColor{};
     UINT stencilReference = 0;
-    direct3d::WideText markerText;
+    core::WideText markerText;
 };
 
 } // namespace haylen::gpu::d3d11

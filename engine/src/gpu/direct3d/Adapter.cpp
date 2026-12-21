@@ -1,7 +1,7 @@
 #include "gpu/direct3d/Adapter.hpp"
 
+#include "core/WideText.hpp"
 #include "gpu/direct3d/HResult.hpp"
-#include "gpu/direct3d/WideText.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::gpu::direct3d {
@@ -69,7 +69,7 @@ ComPtr<IDXGIAdapter1> Adapter::getSoftware(IDXGIFactory6& factory) {
 std::string Adapter::getName(IDXGIAdapter1& adapter) {
     DXGI_ADAPTER_DESC1 desc{};
     adapter.GetDesc1(&desc);
-    return WideText::toUtf8(desc.Description);
+    return core::WideText::toUtf8(desc.Description);
 }
 
 bool Adapter::canTear(IDXGIFactory6& factory) noexcept {

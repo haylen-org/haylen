@@ -4,6 +4,7 @@
 
 #include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Conversions.hpp"
+#include "haylen/core/Fnv1a.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -19,14 +20,16 @@ RenderPassCache::~RenderPassCache() {
 }
 
 std::size_t RenderPassCache::FramebufferHash::operator()(const FramebufferKey& key) const noexcept {
-    std::uint64_t hash = 14695981039346656037ULL ^ Context::toHandle(key.pass);
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(Context::toHandle(key.pass));
     for (std::uint32_t index = 0; index < key.viewCount; ++index) {
-        hash = (hash ^ Context::toHandle(key.views[index])) * 1099511628211ULL;
+        hash.mix(Context::toHandle(key.views[index]));
     }
 
-    hash = (hash ^ key.width) * 1099511628211ULL;
-    hash = (hash ^ key.height) * 1099511628211ULL;
-    return static_cast<std::size_t>(hash ^ (hash >> 32));
+    hash.mix(key.width);
+    hash.mix(key.height);
+    const std::uint64_t value = hash.getValue();
+    return static_cast<std::size_t>(value ^ (value >> 32));
 }
 
 VkRenderPass RenderPassCache::getRenderPass(const PassKey& key) {

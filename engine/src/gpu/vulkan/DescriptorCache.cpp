@@ -4,6 +4,7 @@
 #include <array>
 
 #include "gpu/vulkan/Context.hpp"
+#include "haylen/core/Fnv1a.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -14,25 +15,22 @@ DescriptorCache::~DescriptorCache() {
 }
 
 std::size_t DescriptorCache::KeyHash::operator()(const ResourceKey& key) const noexcept {
-    std::uint64_t hash = 14695981039346656037ULL ^ Context::toHandle(key.layout);
-    // clang-format off
-    const auto mix = [&hash](std::uint64_t value) {
-        hash = (hash ^ value) * 1099511628211ULL;
-    };
-    // clang-format on
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(Context::toHandle(key.layout));
     for (std::uint64_t buffer : key.buffers) {
-        mix(buffer);
+        hash.mix(buffer);
     }
 
     for (std::uint64_t image : key.images) {
-        mix(image);
+        hash.mix(image);
     }
 
     for (std::uint64_t sampler : key.samplers) {
-        mix(sampler);
+        hash.mix(sampler);
     }
 
-    return static_cast<std::size_t>(hash ^ (hash >> 32));
+    const std::uint64_t value = hash.getValue();
+    return static_cast<std::size_t>(value ^ (value >> 32));
 }
 
 VkDescriptorSet DescriptorCache::findResourceSet(const ResourceKey& key, std::uint64_t serial) {
