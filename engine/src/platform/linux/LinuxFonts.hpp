@@ -7,13 +7,13 @@
 
 namespace haylen::platform {
 
-// Finds the faces of the system that draw characters through fontconfig, which the engine loads at run time, so apps also run on systems without it, where they find no font of the system. The lookups use a configuration of fontconfig that the finder owns, never the implicit one of the process, so `release` frees everything fontconfig allocated for them.
+// Finds the faces of the system that draw characters through fontconfig, which the engine loads at run time, so apps also run on systems without it, where they find no font of the system. The lookups use a configuration of fontconfig that the finder owns, never the implicit one of the process, so `release` frees everything fontconfig allocated for them. The fonts service and the end of the process hold it.
 class LinuxFonts final {
   public:
-    [[nodiscard]] static std::optional<SystemFont> find(char32_t codePoint);
+    [[nodiscard]] std::optional<SystemFont> find(char32_t codePoint);
 
     // Destroys the configuration, which the next lookup loads again. Fontconfig itself stays loaded while the process runs, since it keeps caches of the process that only its own end frees.
-    static void release() noexcept;
+    void release() noexcept;
 
   private:
     // The functions of fontconfig the lookup calls, with its types as opaque pointers.
@@ -41,14 +41,15 @@ class LinuxFonts final {
     static constexpr int kResultMatch = 0;
 
     // Loads fontconfig the first time and its configuration the first time after a release, and returns null on systems without it, with the lock held.
-    [[nodiscard]] static const Library* open();
+    [[nodiscard]] const Library* open();
     [[nodiscard]] static std::optional<Library> load();
-    static void fillDefaults(const Library& fontconfig, void* pattern);
+    void fillDefaults(const Library& fontconfig, void* pattern) const;
 
-    static std::mutex& lock;
-    static bool loaded;
-    static std::optional<Library>& library;
-    static void* config;
+    // The lookups run on the I/O pool, one at a time.
+    std::mutex lock;
+    bool loaded = false;
+    std::optional<Library> library;
+    void* config = nullptr;
 };
 
 } // namespace haylen::platform

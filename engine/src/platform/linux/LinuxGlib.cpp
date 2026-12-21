@@ -2,27 +2,25 @@
 
 namespace haylen::platform {
 
-void* LinuxGlib::library = nullptr;
-bool LinuxGlib::opened = false;
-int (*LinuxGlib::iterateContext)(void*, int) = nullptr;
+LinuxGlib::Library& LinuxGlib::library = *new Library();
 
 void* LinuxGlib::open() {
-    if (opened) {
-        return library;
+    if (library.opened) {
+        return library.handle;
     }
 
-    opened = true;
+    library.opened = true;
     void* loaded = dlopen("libgio-2.0.so.0", RTLD_NOW | RTLD_LOCAL);
-    if (loaded != nullptr && find(loaded, iterateContext, "g_main_context_iteration")) {
-        library = loaded;
+    if (loaded != nullptr && find(loaded, library.iterateContext, "g_main_context_iteration")) {
+        library.handle = loaded;
     }
 
-    return library;
+    return library.handle;
 }
 
 void LinuxGlib::iterate() {
-    if (iterateContext != nullptr) {
-        iterateContext(nullptr, 0);
+    if (library.iterateContext != nullptr) {
+        library.iterateContext(nullptr, 0);
     }
 }
 

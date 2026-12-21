@@ -21,7 +21,6 @@ class LinuxServices final {
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
 
   private:
-    static void endProcess();
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
     static void updateWindow();

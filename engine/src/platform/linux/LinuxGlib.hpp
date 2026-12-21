@@ -20,9 +20,14 @@ class LinuxGlib final {
     static void iterate();
 
   private:
-    static void* library;
-    static bool opened;
-    static int (*iterateContext)(void* context, int mayBlock);
+    // GIO with the function that runs its main context, which stays loaded for the process, since the objects of GLib that the services hold live as long.
+    struct Library {
+        void* handle = nullptr;
+        bool opened = false;
+        int (*iterateContext)(void* context, int mayBlock) = nullptr;
+    };
+
+    static Library& library;
 };
 
 } // namespace haylen::platform

@@ -8,11 +8,6 @@
 
 namespace haylen::platform {
 
-std::mutex& LinuxFonts::lock = *new std::mutex();
-bool LinuxFonts::loaded = false;
-std::optional<LinuxFonts::Library>& LinuxFonts::library = *new std::optional<Library>();
-void* LinuxFonts::config = nullptr;
-
 // The pattern asks for the character alone, so fontconfig fills in the languages of the person and the family of the system and picks the face that draws it best, and the face counts only when its character set holds the character.
 std::optional<SystemFont> LinuxFonts::find(char32_t codePoint) {
     const std::scoped_lock guard(lock);
@@ -111,7 +106,7 @@ std::optional<LinuxFonts::Library> LinuxFonts::load() {
 }
 
 // The default substitution of recent versions of fontconfig reads a configuration, and without one it loads the implicit configuration of the process, which nothing frees, so the lookup hands it its own.
-void LinuxFonts::fillDefaults(const Library& fontconfig, void* pattern) {
+void LinuxFonts::fillDefaults(const Library& fontconfig, void* pattern) const {
     if (fontconfig.substituteConfigDefaults != nullptr) {
         fontconfig.substituteConfigDefaults(config, pattern);
         return;

@@ -35,32 +35,40 @@ class LinuxLinks final : public LinksProvider {
         std::array<void*, 8> padding{};
     };
 
-    static void* (*getBus)(int type, void* cancellable, void** error);
-    static void* (*callSync)(void* connection, const char* name, const char* path, const char* interface, const char* method, void* parameters, const char* replyType, int flags, int timeout, void* cancellable, void** error);
-    static void* (*parseNode)(const char* xml, void** error);
-    static void* (*findInterface)(void* node, const char* name);
-    static unsigned int (*registerObject)(void* connection, const char* path, void* interface, const VTable* table, void* data, void (*release)(void*), void** error);
-    static void (*returnValue)(void* invocation, void* value);
-    static void* (*newStrings)(const char* const* strings, std::ptrdiff_t length);
-    static void* (*newString)(const char* text);
-    static void* (*newUint32)(std::uint32_t value);
-    static void* (*newParsed)(const char* text, ...);
-    static void* (*newTuple)(void* const* children, std::size_t count);
-    static void* (*getChild)(void* variant, std::size_t index);
-    static std::size_t (*countChildren)(void* variant);
-    static const char* (*getString)(void* variant, std::size_t* length);
-    static std::uint32_t (*getUint32)(void* variant);
-    static void (*unref)(void* variant);
-    static VTable table;
-    static void* bus;
+    // The functions of GIO that the links call, which the first connection loads.
+    struct Gio {
+        void* (*getBus)(int type, void* cancellable, void** error) = nullptr;
+        void* (*callSync)(void* connection, const char* name, const char* path, const char* interface, const char* method, void* parameters, const char* replyType, int flags, int timeout, void* cancellable, void** error) = nullptr;
+        void* (*parseNode)(const char* xml, void** error) = nullptr;
+        void* (*findInterface)(void* node, const char* name) = nullptr;
+        unsigned int (*registerObject)(void* connection, const char* path, void* interface, const VTable* table, void* data, void (*release)(void*), void** error) = nullptr;
+        void (*returnValue)(void* invocation, void* value) = nullptr;
+        void* (*newStrings)(const char* const* strings, std::ptrdiff_t length) = nullptr;
+        void* (*newString)(const char* text) = nullptr;
+        void* (*newUint32)(std::uint32_t value) = nullptr;
+        void* (*newParsed)(const char* text, ...) = nullptr;
+        void* (*newTuple)(void* const* children, std::size_t count) = nullptr;
+        void* (*getChild)(void* variant, std::size_t index) = nullptr;
+        std::size_t (*countChildren)(void* variant) = nullptr;
+        const char* (*getString)(void* variant, std::size_t* length) = nullptr;
+        std::uint32_t (*getUint32)(void* variant) = nullptr;
+        void (*unref)(void* variant) = nullptr;
+    };
 
     // Loads GIO and returns the session bus, or null without GIO or a session bus.
-    [[nodiscard]] static void* connect();
-    [[nodiscard]] static bool load(void* library);
+    [[nodiscard]] void* connect();
+    [[nodiscard]] bool load(void* library);
 
     // The object path of the app, its identifier with slashes for the dots and underscores for the dashes.
     [[nodiscard]] static std::string getPath(std::string_view identifier);
     static void methodCalled(void* connection, const char* sender, const char* path, const char* interface, const char* method, void* parameters, void* invocation, void* data);
+    void open(void* parameters) const;
+
+    Gio gio;
+    VTable table{.methodCall = &LinuxLinks::methodCalled};
+
+    // The session bus, which opens once and stays open for the process, as the links that the services hold do.
+    void* bus = nullptr;
 };
 
 } // namespace haylen::platform
