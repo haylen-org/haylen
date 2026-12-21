@@ -51,12 +51,12 @@ void TextPlugin::define(core::PluginDefinition& definition) {
 }
 
 struct TextPlugin::DecodedFont {
-    text::BitmapFont::Description description;
+    BitmapFont::Description description;
     std::vector<std::string> paths;
 };
 
 // Grid options travel as `{"characters": "ABC", "cellWidth": 8, "cellHeight": 8, "spacing": [1, 1], "margin": [0, 0], "advance": 0, "lineHeight": 0, "baseline": 0}` with the texture options of the image.
-text::BitmapFont::Grid TextPlugin::readGrid(const core::Json& options) {
+BitmapFont::Grid TextPlugin::readGrid(const core::Json& options) {
     if (!options.contains("characters") || !options.at("characters").is_string() || !options.contains("cellWidth") || !options.at("cellWidth").is_number() || !options.contains("cellHeight") || !options.at("cellHeight").is_number()) {
         throw std::invalid_argument("A grid font needs its characters as a string and a \"cellWidth\" and \"cellHeight\".");
     }
@@ -100,7 +100,7 @@ text::BitmapFont::Grid TextPlugin::readGrid(const core::Json& options) {
 }
 
 core::Json TextPlugin::normalizeGrid(const core::Json& options) {
-    const text::BitmapFont::Grid grid = readGrid(options);
+    const BitmapFont::Grid grid = readGrid(options);
     core::Json normalized = graphics::TextureAssetOptions::write(graphics::TextureAssetOptions::read(graphics::TextureAssetOptions::pick(options)));
     normalized.update({{"characters", grid.characters}, {"cellWidth", core::JsonNumber::fromFloat(grid.cellWidth)}, {"cellHeight", core::JsonNumber::fromFloat(grid.cellHeight)}, {"spacing", {core::JsonNumber::fromFloat(grid.spacing.x), core::JsonNumber::fromFloat(grid.spacing.y)}}, {"margin", {core::JsonNumber::fromFloat(grid.margin.x), core::JsonNumber::fromFloat(grid.margin.y)}}, {"advance", core::JsonNumber::fromFloat(grid.advance)}, {"lineHeight", core::JsonNumber::fromFloat(grid.lineHeight)}, {"baseline", core::JsonNumber::fromFloat(grid.baseline)}});
     return normalized;
@@ -112,49 +112,49 @@ void TextPlugin::start(core::Engine& engine) {
     graphics::Device& device = engine.getGraphics();
     const std::span<const std::uint8_t> regular = core::EmbeddedFiles::getDefaultFont();
     const std::span<const std::uint8_t> monospace = core::EmbeddedFiles::getMonospaceFont();
-    std::shared_ptr<text::Font> defaultFont = std::make_shared<text::TrueTypeFont>(device, std::vector<std::uint8_t>(regular.begin(), regular.end()));
-    std::shared_ptr<text::Font> monospaceFont = std::make_shared<text::TrueTypeFont>(device, std::vector<std::uint8_t>(monospace.begin(), monospace.end()));
+    std::shared_ptr<Font> defaultFont = std::make_shared<TrueTypeFont>(device, std::vector<std::uint8_t>(regular.begin(), regular.end()));
+    std::shared_ptr<Font> monospaceFont = std::make_shared<TrueTypeFont>(device, std::vector<std::uint8_t>(monospace.begin(), monospace.end()));
     library.setBuiltInFonts(std::move(defaultFont), std::move(monospaceFont));
     systemFontsService = platform::SystemFontsClient(systemFontsObject);
     running.restart();
-    registry = std::make_shared<text::RichTextRegistry>();
+    registry = std::make_shared<RichTextRegistry>();
 
     // clang-format off
-    manager.addType<std::shared_ptr<text::Font>, std::vector<std::uint8_t>, text::Font>({
+    manager.addType<std::shared_ptr<Font>, std::vector<std::uint8_t>, Font>({
         .name = "font",
         .extensions = {".ttf", ".otf", ".ttc"},
-        .options = {text::FontAssetOptions::kKeys.begin(), text::FontAssetOptions::kKeys.end()},
-        .normalize = [](const core::Json& options) { return text::FontAssetOptions::write(text::FontAssetOptions::read(options)); },
+        .options = {FontAssetOptions::kKeys.begin(), FontAssetOptions::kKeys.end()},
+        .normalize = [](const core::Json& options) { return FontAssetOptions::write(FontAssetOptions::read(options)); },
         .decode = [](assets::Manager::Request& request) { return std::move(request.bytes); },
-        .finalize = [&device](std::vector<std::uint8_t> data, const assets::Manager::Request& request) -> std::shared_ptr<text::Font> {
-            return std::make_shared<text::TrueTypeFont>(device, std::move(data), text::FontAssetOptions::read(request.options));
+        .finalize = [&device](std::vector<std::uint8_t> data, const assets::Manager::Request& request) -> std::shared_ptr<Font> {
+            return std::make_shared<TrueTypeFont>(device, std::move(data), FontAssetOptions::read(request.options));
         },
-        .reload = [](const std::shared_ptr<text::Font>& font, assets::Manager::Request& request) {
-            static_cast<text::TrueTypeFont&>(*font).replace(std::move(request.bytes));
+        .reload = [](const std::shared_ptr<Font>& font, assets::Manager::Request& request) {
+            static_cast<TrueTypeFont&>(*font).replace(std::move(request.bytes));
         },
     }, getLifetime());
 
     // Page images of a BMFont sit next to the file and load as textures with the options of the font, so they share the texture cache.
-    manager.addType<std::shared_ptr<text::Font>, DecodedFont, text::Font>({
+    manager.addType<std::shared_ptr<Font>, DecodedFont, Font>({
         .name = "bitmapFont",
         .extensions = {".fnt"},
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
         .normalize = [&manager](const core::Json& options) { return manager.normalizeOptions("texture", options); },
         .decode = [](assets::Manager::Request& request) {
-            DecodedFont decoded{.description = text::BitmapFont::parse(request.bytes)};
+            DecodedFont decoded{.description = BitmapFont::parse(request.bytes)};
             for (const std::string& page : decoded.description.pages) {
                 decoded.paths.push_back(io::Path::join(io::Path::directory(request.path), page));
             }
 
             return decoded;
         },
-        .finalize = [&manager](DecodedFont decoded, const assets::Manager::Request& request) -> std::shared_ptr<text::Font> {
+        .finalize = [&manager](DecodedFont decoded, const assets::Manager::Request& request) -> std::shared_ptr<Font> {
             std::vector<graphics::Texture> pages;
             for (const std::string& path : decoded.paths) {
                 pages.push_back(manager.load<graphics::Texture>("texture", path, request.options));
             }
 
-            return std::make_shared<text::BitmapFont>(decoded.description, std::move(pages));
+            return std::make_shared<BitmapFont>(decoded.description, std::move(pages));
         },
         .dependencies = [](const DecodedFont& decoded, const assets::Manager::Request& request) {
             std::vector<assets::Manager::Dependency> needed;
@@ -167,32 +167,32 @@ void TextPlugin::start(core::Engine& engine) {
     }, getLifetime());
 
     // The image of a grid font loads as a texture with the texture options of the font, so it shares the texture cache. The font reads nothing of the file itself, so it takes the reader of a streamed asset and leaves the file to the texture.
-    manager.addType<std::shared_ptr<text::Font>, text::BitmapFont::Grid, text::Font>({
+    manager.addType<std::shared_ptr<Font>, BitmapFont::Grid, Font>({
         .name = "gridFont",
         .options = {"characters", "cellWidth", "cellHeight", "spacing", "margin", "advance", "lineHeight", "baseline", "filter", "wrap"},
         .normalize = &normalizeGrid,
         .decode = [](assets::Manager::Request& request) { return readGrid(request.options); },
-        .finalize = [&manager](text::BitmapFont::Grid grid, const assets::Manager::Request& request) -> std::shared_ptr<text::Font> {
+        .finalize = [&manager](BitmapFont::Grid grid, const assets::Manager::Request& request) -> std::shared_ptr<Font> {
             const graphics::Texture page = manager.load<graphics::Texture>("texture", request.path, graphics::TextureAssetOptions::pick(request.options));
-            return std::make_shared<text::BitmapFont>(text::BitmapFont::describeGrid(grid, page.getSize()), std::vector<graphics::Texture>{page});
+            return std::make_shared<BitmapFont>(BitmapFont::describeGrid(grid, page.getSize()), std::vector<graphics::Texture>{page});
         },
         .streams = [](const core::Json&) { return true; },
-        .dependencies = [](const text::BitmapFont::Grid&, const assets::Manager::Request& request) {
+        .dependencies = [](const BitmapFont::Grid&, const assets::Manager::Request& request) {
             return std::vector<assets::Manager::Dependency>{{.type = "texture", .path = request.path, .options = graphics::TextureAssetOptions::pick(request.options)}};
         },
     }, getLifetime());
 
     // A family file names the font of each face by its path, and the fonts load as assets of the types of their extensions, so families that share a font share one.
-    manager.addType<std::shared_ptr<text::FontFamily>, FamilyFile, text::FontFamily>({
+    manager.addType<std::shared_ptr<FontFamily>, FamilyFile, FontFamily>({
         .name = "fontFamily",
         .extensions = {".fontfamily"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return readFamily(request); },
         .finalize = [this, &manager](FamilyFile file, const assets::Manager::Request&) {
-            const auto load = [&manager](const std::string& path) -> std::shared_ptr<text::Font> {
-                return path.empty() ? nullptr : manager.load<std::shared_ptr<text::Font>>(manager.getTypeForPath(path), path);
+            const auto load = [&manager](const std::string& path) -> std::shared_ptr<Font> {
+                return path.empty() ? nullptr : manager.load<std::shared_ptr<Font>>(manager.getTypeForPath(path), path);
             };
-            text::FontFamily::Faces faces{.regular = load(file.regular), .bold = load(file.bold), .italic = load(file.italic), .boldItalic = load(file.boldItalic), .mono = load(file.mono)};
+            FontFamily::Faces faces{.regular = load(file.regular), .bold = load(file.bold), .italic = load(file.italic), .boldItalic = load(file.boldItalic), .mono = load(file.mono)};
             for (const std::string& fallback : file.fallbacks) {
                 faces.fallbacks.push_back(load(fallback));
             }
@@ -201,7 +201,7 @@ void TextPlugin::start(core::Engine& engine) {
                 faces.systemFonts = library.getSystemFonts();
             }
 
-            return std::make_shared<text::FontFamily>(std::move(faces));
+            return std::make_shared<FontFamily>(std::move(faces));
         },
         .dependencies = [&manager](const FamilyFile& file, const assets::Manager::Request& request) {
             std::vector<assets::Manager::Dependency> fonts;
@@ -276,7 +276,7 @@ void TextPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageConte
 
 // The lookup runs on the I/O pool, one at a time, and skips the faces that arrived or were refused before.
 void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
-    text::SystemFonts& systemFonts = *library.getSystemFonts();
+    SystemFonts& systemFonts = *library.getSystemFonts();
     systemFonts.takeRequests(requested);
 
     if (requested.empty()) {
@@ -320,7 +320,7 @@ TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFonts
         }
 
         const int index = static_cast<int>(face.index);
-        const std::optional<text::FontFile> file = text::FontFile::read(std::span<const std::uint8_t>(bytes), static_cast<unsigned int>(index));
+        const std::optional<FontFile> file = FontFile::read(std::span<const std::uint8_t>(bytes), static_cast<unsigned int>(index));
         const bool drawn = file && file->isDrawable() && file->findGlyph(codePoint) != 0;
         if (!drawn) {
             lookup.refused.push_back(name);
@@ -335,7 +335,7 @@ TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFonts
 
 // A face that the system did not hand over logs why, and the characters of the faces that were refused draw the missing glyph of their font.
 void TextPlugin::addSystemFonts(core::Engine& engine, core::JobSystem::Result<SystemLookup> lookup) {
-    text::SystemFonts& systemFonts = *library.getSystemFonts();
+    SystemFonts& systemFonts = *library.getSystemFonts();
     lookingUp = false;
 
     if (!lookup.isOk()) {
@@ -354,8 +354,8 @@ void TextPlugin::addSystemFonts(core::Engine& engine, core::JobSystem::Result<Sy
     }
 
     for (SystemLookup::Found& found : lookup.value->faces) {
-        const text::TrueTypeFont::Options options{.face = found.face};
-        systemFonts.add({.name = found.name, .font = std::make_shared<text::TrueTypeFont>(engine.getGraphics(), std::move(found.bytes), options)});
+        const TrueTypeFont::Options options{.face = found.face};
+        systemFonts.add({.name = found.name, .font = std::make_shared<TrueTypeFont>(engine.getGraphics(), std::move(found.bytes), options)});
     }
 
     systemFonts.finish(requested);
@@ -369,7 +369,7 @@ void TextPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
     }
 }
 
-std::size_t TextPlugin::hashDrawn(std::string_view markup, const text::RichTextOptions& options) noexcept {
+std::size_t TextPlugin::hashDrawn(std::string_view markup, const RichTextOptions& options) noexcept {
     std::size_t hash = std::hash<std::string_view>{}(markup);
     for (const std::size_t part : {std::hash<const void*>{}(options.family.get()), std::hash<float>{}(options.size), std::hash<float>{}(options.maxWidth), std::hash<float>{}(options.scale), std::hash<std::string_view>{}(options.language)}) {
         hash ^= part + std::size_t{0x9E3779B9U} + (hash << 6U) + (hash >> 2U);
@@ -378,8 +378,8 @@ std::size_t TextPlugin::hashDrawn(std::string_view markup, const text::RichTextO
     return hash;
 }
 
-bool TextPlugin::isSameDrawn(const DrawnText& drawn, std::string_view markup, const text::RichTextOptions& options, std::span<const FontName> fonts) noexcept {
-    const text::RichTextOptions& kept = drawn.options;
+bool TextPlugin::isSameDrawn(const DrawnText& drawn, std::string_view markup, const RichTextOptions& options, std::span<const FontName> fonts) noexcept {
+    const RichTextOptions& kept = drawn.options;
     const bool sameOptions = kept.family == options.family && kept.size == options.size && kept.bold == options.bold && kept.italic == options.italic && kept.color == options.color && kept.maxWidth == options.maxWidth && kept.align == options.align && kept.direction == options.direction && kept.language == options.language && kept.lineSpacing == options.lineSpacing && kept.lineHeight == options.lineHeight && kept.scale == options.scale && kept.revealSpeed == options.revealSpeed && kept.underlineLinks == options.underlineLinks && kept.balance == options.balance && kept.ligatures == options.ligatures && kept.code == options.code;
     // clang-format off
     const bool sameFonts = std::ranges::equal(drawn.fonts, fonts, [](const auto& drawnFont, const FontName& given) {
@@ -389,21 +389,21 @@ bool TextPlugin::isSameDrawn(const DrawnText& drawn, std::string_view markup, co
     return sameOptions && sameFonts && drawn.markup == markup;
 }
 
-std::function<std::shared_ptr<text::FontFamily>(std::string_view)> TextPlugin::makeFontLookup(std::span<const FontName> fonts) {
-    std::map<std::string, std::shared_ptr<text::FontFamily>, std::less<>> families;
+std::function<std::shared_ptr<FontFamily>(std::string_view)> TextPlugin::makeFontLookup(std::span<const FontName> fonts) {
+    std::map<std::string, std::shared_ptr<FontFamily>, std::less<>> families;
     for (const auto& [name, family] : fonts) {
         families.insert_or_assign(std::string(name), family);
     }
 
     // clang-format off
-    return [this, families = std::move(families)](std::string_view name) -> std::shared_ptr<text::FontFamily> {
+    return [this, families = std::move(families)](std::string_view name) -> std::shared_ptr<FontFamily> {
         const auto found = families.find(name);
         return found != families.end() ? found->second : library.findFamily(name);
     };
     // clang-format on
 }
 
-text::RichText& TextPlugin::getDrawnText(std::string_view markup, const text::RichTextOptions& options, std::span<const FontName> fonts, double seconds) {
+RichText& TextPlugin::getDrawnText(std::string_view markup, const RichTextOptions& options, std::span<const FontName> fonts, double seconds) {
     const std::size_t hash = hashDrawn(markup, options);
     const std::uint64_t revision = library.getRevision();
     auto [first, last] = drawnTexts.equal_range(hash);
@@ -411,13 +411,13 @@ text::RichText& TextPlugin::getDrawnText(std::string_view markup, const text::Ri
 
     // A text whose `[font]` tags name families of the library lays out again once the library changes.
     if (found == last) {
-        text::RichTextOptions kept = options;
+        RichTextOptions kept = options;
         if (!fonts.empty() || !kept.fonts) {
             kept.fonts = makeFontLookup(fonts);
         }
 
-        auto made = std::make_unique<text::RichText>(std::string(markup), kept, getRegistry());
-        std::vector<std::pair<std::string, std::shared_ptr<text::FontFamily>>> names(fonts.begin(), fonts.end());
+        auto made = std::make_unique<RichText>(std::string(markup), kept, getRegistry());
+        std::vector<std::pair<std::string, std::shared_ptr<FontFamily>>> names(fonts.begin(), fonts.end());
         found = drawnTexts.emplace(hash, DrawnText{.markup = std::string(markup), .options = std::move(kept), .fonts = std::move(names), .text = std::move(made), .revision = revision});
     }
 
@@ -441,7 +441,7 @@ bool TextPlugin::isMoving() const {
     return std::ranges::any_of(drawnTexts, [](const auto& entry) { return entry.second.text->isAnimating(); });
 }
 
-const std::shared_ptr<text::RichTextRegistry>& TextPlugin::getRegistry() const {
+const std::shared_ptr<RichTextRegistry>& TextPlugin::getRegistry() const {
     if (!registry) {
         throw std::logic_error("The text plugin has not started.");
     }
