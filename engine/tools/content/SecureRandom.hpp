@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <span>
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 // Fills buffers from the random generator of the operating system, where the keys of apps come from.
 class SecureRandom final {
@@ -15,4 +15,4 @@ class SecureRandom final {
     static constexpr std::size_t kMaximumRequest = 256;
 };
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

@@ -10,7 +10,7 @@
 #include "content/ReleaseInspector.hpp"
 #include "haylen/core/AppConfig.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 // Splits a protected release into what a platform ships inside an app and what it leaves to a server or a store: the manifests, the shards of the app domain and the shards that the required files use go with the app, the shards of each named pack go to the store that delivers the pack, and the shards that only prefetched and on-demand files use stay behind, so an app starts with everything it needs and downloads the rest when the app asks for it.
 class ReleaseStager final {
@@ -45,4 +45,4 @@ class ReleaseStager final {
     core::AppConfig::Content settings;
 };
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

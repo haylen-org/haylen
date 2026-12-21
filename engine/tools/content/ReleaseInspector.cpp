@@ -16,46 +16,46 @@
 #include "haylen/content/Error.hpp"
 #include "haylen/io/Package.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
-ReleaseInspector::ReleaseInspector(std::shared_ptr<const KeyRing> contentKeys, std::vector<VerifyingKey> trustedKeys) : keys(std::move(contentKeys)), trusted(std::move(trustedKeys)) {}
+ReleaseInspector::ReleaseInspector(std::shared_ptr<const haylen::content::KeyRing> contentKeys, std::vector<haylen::content::VerifyingKey> trustedKeys) : keys(std::move(contentKeys)), trusted(std::move(trustedKeys)) {}
 
-Manifest ReleaseInspector::readManifest(const std::filesystem::path& folder, Manifest::Domain domain) const {
-    const std::filesystem::path file = folder / ReleasePackage::getManifestFile(domain);
+haylen::content::Manifest ReleaseInspector::readManifest(const std::filesystem::path& folder, haylen::content::Manifest::Domain domain) const {
+    const std::filesystem::path file = folder / haylen::content::ReleasePackage::getManifestFile(domain);
     std::ifstream stream(file, std::ios::binary);
     if (!stream) {
         throw std::runtime_error("The release folder \"" + folder.generic_string() + "\" has no \"" + file.filename().generic_string() + "\".");
     }
 
-    std::optional<Manifest> read;
+    std::optional<haylen::content::Manifest> read;
     try {
-        read = Manifest::read({std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()}, trusted);
-    } catch (const Error& failure) {
-        throw Error(failure.getCode(), "The manifest \"" + file.generic_string() + "\" could not be read. " + failure.what(), failure.getDetails());
+        read = haylen::content::Manifest::read({std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()}, trusted);
+    } catch (const haylen::content::Error& failure) {
+        throw haylen::content::Error(failure.getCode(), "The manifest \"" + file.generic_string() + "\" could not be read. " + failure.what(), failure.getDetails());
     }
 
-    Manifest& manifest = *read;
+    haylen::content::Manifest& manifest = *read;
     if (manifest.getEnvelope().domain != domain) {
-        throw Error(Error::Code::CorruptManifest, "The manifest \"" + file.generic_string() + "\" belongs to the other domain.");
+        throw haylen::content::Error(haylen::content::Error::Code::CorruptManifest, "The manifest \"" + file.generic_string() + "\" belongs to the other domain.");
     }
 
     return std::move(manifest);
 }
 
-ReleaseInspector::Domain ReleaseInspector::inspectDomain(const std::filesystem::path& folder, Manifest::Domain domain) const {
-    const Manifest manifest = readManifest(folder, domain);
-    const Catalog catalog = manifest.decryptCatalog(*keys);
+ReleaseInspector::Domain ReleaseInspector::inspectDomain(const std::filesystem::path& folder, haylen::content::Manifest::Domain domain) const {
+    const haylen::content::Manifest manifest = readManifest(folder, domain);
+    const haylen::content::Catalog catalog = manifest.decryptCatalog(*keys);
     Domain result{.manifest = manifest.getId(), .envelope = manifest.getEnvelope()};
     for (std::uint64_t index = 0; index < catalog.getChunkCount(); ++index) {
-        const Catalog::Chunk chunk = catalog.getChunk(index);
+        const haylen::content::Catalog::Chunk chunk = catalog.getChunk(index);
         result.chunks.emplace(chunk.storedId, Chunk{.storedId = chunk.storedId, .contentId = chunk.contentId, .plainSize = chunk.plainSize, .encodedSize = chunk.encodedSize, .shard = chunk.shard});
     }
 
     for (std::uint64_t index = 0; index < catalog.getFileCount(); ++index) {
-        const Catalog::File entry = catalog.getFile(index);
+        const haylen::content::Catalog::File entry = catalog.getFile(index);
         File file{.path = std::string(entry.path), .kind = entry.kind, .delivery = entry.delivery, .size = entry.size};
         for (std::uint64_t part = entry.firstPart; part < entry.firstPart + entry.partCount; ++part) {
-            const Catalog::Part piece = catalog.getPart(part);
+            const haylen::content::Catalog::Part piece = catalog.getPart(part);
             Chunk chunk = result.chunks.at(catalog.getChunk(piece.chunk).storedId);
             chunk.offset = piece.offset;
             file.chunks.push_back(chunk);
@@ -68,27 +68,27 @@ ReleaseInspector::Domain ReleaseInspector::inspectDomain(const std::filesystem::
 }
 
 ReleaseInspector::Report ReleaseInspector::inspect(const std::filesystem::path& folder) const {
-    return {.app = inspectDomain(folder, Manifest::Domain::App), .content = inspectDomain(folder, Manifest::Domain::Content)};
+    return {.app = inspectDomain(folder, haylen::content::Manifest::Domain::App), .content = inspectDomain(folder, haylen::content::Manifest::Domain::Content)};
 }
 
 ReleaseInspector::Verification ReleaseInspector::verify(const std::filesystem::path& folder) const {
-    const Manifest app = readManifest(folder, Manifest::Domain::App);
-    const Manifest content = readManifest(folder, Manifest::Domain::Content);
-    std::set<std::string> expected = {std::string(ReleasePackage::kAppManifestFile), std::string(ReleasePackage::kContentManifestFile)};
+    const haylen::content::Manifest app = readManifest(folder, haylen::content::Manifest::Domain::App);
+    const haylen::content::Manifest content = readManifest(folder, haylen::content::Manifest::Domain::Content);
+    std::set<std::string> expected = {std::string(haylen::content::ReleasePackage::kAppManifestFile), std::string(haylen::content::ReleasePackage::kContentManifestFile)};
     Verification verification;
-    for (const Manifest* manifest : {&app, &content}) {
-        for (const ShardReference& shard : manifest->getEnvelope().shards) {
+    for (const haylen::content::Manifest* manifest : {&app, &content}) {
+        for (const haylen::content::ShardReference& shard : manifest->getEnvelope().shards) {
             if (!expected.insert(shard.getFileName()).second) {
                 continue;
             }
 
             const std::filesystem::path file = folder / shard.getFileName();
             if (!std::filesystem::is_regular_file(file)) {
-                throw Error(Error::Code::MissingShard, "The release folder has no shard \"" + shard.getFileName() + "\", which its manifests name.");
+                throw haylen::content::Error(haylen::content::Error::Code::MissingShard, "The release folder has no shard \"" + shard.getFileName() + "\", which its manifests name.");
             }
 
-            if (std::filesystem::file_size(file) != shard.fileSize || Digest::ofFile(file) != shard.fileDigest) {
-                throw Error(Error::Code::CorruptHeader, "The shard \"" + shard.getFileName() + "\" is not the file its manifest signs.");
+            if (std::filesystem::file_size(file) != shard.fileSize || haylen::content::Digest::ofFile(file) != shard.fileDigest) {
+                throw haylen::content::Error(haylen::content::Error::Code::CorruptHeader, "The shard \"" + shard.getFileName() + "\" is not the file its manifest signs.");
             }
 
             ++verification.shards;
@@ -102,10 +102,10 @@ ReleaseInspector::Verification ReleaseInspector::verify(const std::filesystem::p
     }
 
     // Reading every file whole checks every chunk, with the build range and profile the manifests themselves name.
-    const Manifest::Envelope& envelope = app.getEnvelope();
-    const Compatibility compatibility{.application = envelope.application, .appBuild = envelope.minimumAppBuild, .profile = envelope.profile, .luaAbi = envelope.luaAbi};
-    const std::unique_ptr<io::Package> package = ReleasePackage::open(io::Package::openDirectory(folder), keys, trusted, compatibility);
-    std::vector<std::uint8_t> buffer(ChunkRecord::kMaximumPlainSize);
+    const haylen::content::Manifest::Envelope& envelope = app.getEnvelope();
+    const haylen::content::Compatibility compatibility{.application = envelope.application, .appBuild = envelope.minimumAppBuild, .profile = envelope.profile, .luaAbi = envelope.luaAbi};
+    const std::unique_ptr<io::Package> package = haylen::content::ReleasePackage::open(io::Package::openDirectory(folder), keys, trusted, compatibility);
+    std::vector<std::uint8_t> buffer(haylen::content::ChunkRecord::kMaximumPlainSize);
     for (const std::string& path : package->list("")) {
         const std::unique_ptr<io::PackageReader> reader = package->openReader(path);
         for (std::uint64_t offset = 0; offset < reader->getSize();) {
@@ -133,7 +133,7 @@ ReleaseInspector::Difference ReleaseInspector::compare(const Domain& before, con
 
         ++difference.newChunks;
         difference.newBytes += chunk.plainSize;
-        difference.downloadBytes += ChunkRecord::kHeaderSize + chunk.encodedSize;
+        difference.downloadBytes += haylen::content::ChunkRecord::kHeaderSize + chunk.encodedSize;
     }
 
     for (const auto& [storedId, chunk] : before.chunks) {
@@ -143,7 +143,7 @@ ReleaseInspector::Difference ReleaseInspector::compare(const Domain& before, con
         }
     }
 
-    for (const ShardReference& shard : after.envelope.shards) {
+    for (const haylen::content::ShardReference& shard : after.envelope.shards) {
         if (std::ranges::find(before.envelope.shards, shard) == before.envelope.shards.end()) {
             difference.newShards.push_back(shard);
         }
@@ -202,10 +202,10 @@ std::uint64_t ReleaseInspector::getChunkBytes(const Domain& domain) noexcept {
 std::uint64_t ReleaseInspector::getStoredBytes(const Domain& domain) noexcept {
     std::uint64_t total = 0;
     for (const auto& [storedId, chunk] : domain.chunks) {
-        total += ChunkRecord::kHeaderSize + chunk.encodedSize;
+        total += haylen::content::ChunkRecord::kHeaderSize + chunk.encodedSize;
     }
 
     return total;
 }
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

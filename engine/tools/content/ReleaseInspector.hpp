@@ -15,14 +15,14 @@
 #include "content/format/Manifest.hpp"
 #include "haylen/content/Delivery.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 // Reads a protected release folder with the keys of its app, where releases are built: the envelope and the catalog of each manifest, the files with their chunks and shards, and what two releases share. It also checks every byte of a release, so a release that verifies is one the app opens.
 class ReleaseInspector final {
   public:
     struct Chunk {
-        Digest storedId;
-        Digest contentId;
+        haylen::content::Digest storedId;
+        haylen::content::Digest contentId;
         std::uint64_t offset = 0;
         std::uint64_t plainSize = 0;
         std::uint64_t encodedSize = 0;
@@ -31,19 +31,19 @@ class ReleaseInspector final {
 
     struct File {
         std::string path;
-        Catalog::Kind kind = Catalog::Kind::File;
-        Delivery delivery = Delivery::Required;
+        haylen::content::Catalog::Kind kind = haylen::content::Catalog::Kind::File;
+        haylen::content::Delivery delivery = haylen::content::Delivery::Required;
         std::uint64_t size = 0;
         std::vector<Chunk> chunks{};
     };
 
     struct Domain {
-        Digest manifest;
-        Manifest::Envelope envelope;
+        haylen::content::Digest manifest;
+        haylen::content::Manifest::Envelope envelope;
         std::vector<File> files{};
 
         // Every chunk the domain stores once, by its stored ID.
-        std::map<Digest, Chunk> chunks{};
+        std::map<haylen::content::Digest, Chunk> chunks{};
     };
 
     struct Report {
@@ -54,8 +54,8 @@ class ReleaseInspector final {
     // A file of both releases whose delivery changed, such as content that became on demand, which changes what the app downloads before it starts even when no chunk changed.
     struct Redelivery {
         std::string path;
-        Delivery before = Delivery::Required;
-        Delivery after = Delivery::Required;
+        haylen::content::Delivery before = haylen::content::Delivery::Required;
+        haylen::content::Delivery after = haylen::content::Delivery::Required;
     };
 
     struct Difference {
@@ -68,7 +68,7 @@ class ReleaseInspector final {
 
         // The bytes an app that holds the earlier release downloads: the stored records of the new chunks.
         std::uint64_t downloadBytes = 0;
-        std::vector<ShardReference> newShards;
+        std::vector<haylen::content::ShardReference> newShards;
         std::vector<std::string> addedFiles;
         std::vector<std::string> changedFiles;
         std::vector<std::string> removedFiles;
@@ -81,7 +81,7 @@ class ReleaseInspector final {
         std::uint64_t bytes = 0;
     };
 
-    ReleaseInspector(std::shared_ptr<const KeyRing> contentKeys, std::vector<VerifyingKey> trustedKeys);
+    ReleaseInspector(std::shared_ptr<const haylen::content::KeyRing> contentKeys, std::vector<haylen::content::VerifyingKey> trustedKeys);
 
     [[nodiscard]] Report inspect(const std::filesystem::path& folder) const;
 
@@ -96,11 +96,11 @@ class ReleaseInspector final {
     [[nodiscard]] static std::uint64_t getStoredBytes(const Domain& domain) noexcept;
 
   private:
-    [[nodiscard]] Manifest readManifest(const std::filesystem::path& folder, Manifest::Domain domain) const;
-    [[nodiscard]] Domain inspectDomain(const std::filesystem::path& folder, Manifest::Domain domain) const;
+    [[nodiscard]] haylen::content::Manifest readManifest(const std::filesystem::path& folder, haylen::content::Manifest::Domain domain) const;
+    [[nodiscard]] Domain inspectDomain(const std::filesystem::path& folder, haylen::content::Manifest::Domain domain) const;
 
-    std::shared_ptr<const KeyRing> keys;
-    std::vector<VerifyingKey> trusted;
+    std::shared_ptr<const haylen::content::KeyRing> keys;
+    std::vector<haylen::content::VerifyingKey> trusted;
 };
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

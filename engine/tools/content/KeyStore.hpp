@@ -15,7 +15,7 @@
 #include "content/crypto/SigningKey.hpp"
 #include "haylen/content/EmbeddedKeyProvider.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 // The keys of one app on the machines that build its releases: its content keys, the last of which encrypts new content, and the seed of its signing key, in a folder that only its owner reads. The folder lives outside every repository and build folder, and continuous integration receives a copy of it as a secret. Keys are never printed, and only their IDs and the public key leave the folder.
 class KeyStore final {
@@ -35,16 +35,16 @@ class KeyStore final {
     [[nodiscard]] const std::string& getIdentifier() const noexcept {
         return identifier;
     }
-    [[nodiscard]] std::shared_ptr<const KeyRing> getContentKeys() const noexcept {
+    [[nodiscard]] std::shared_ptr<const haylen::content::KeyRing> getContentKeys() const noexcept {
         return ring;
     }
-    [[nodiscard]] const std::vector<Digest>& getContentKeyIds() const noexcept {
+    [[nodiscard]] const std::vector<haylen::content::Digest>& getContentKeyIds() const noexcept {
         return contentKeyIds;
     }
-    [[nodiscard]] const Digest& getActiveKeyId() const noexcept {
+    [[nodiscard]] const haylen::content::Digest& getActiveKeyId() const noexcept {
         return contentKeyIds.back();
     }
-    [[nodiscard]] const std::shared_ptr<const SigningKey>& getSigningKey() const noexcept {
+    [[nodiscard]] const std::shared_ptr<const haylen::content::SigningKey>& getSigningKey() const noexcept {
         return signingKey;
     }
 
@@ -52,23 +52,23 @@ class KeyStore final {
     static void writePrivate(const std::filesystem::path& file, std::span<const std::uint8_t> bytes);
 
     // Reads every content key and seals it for the bootstrap of the app, wiping the key once it is sealed.
-    [[nodiscard]] std::vector<EmbeddedKeyProvider::SealedKey> sealContentKeys() const;
+    [[nodiscard]] std::vector<haylen::content::EmbeddedKeyProvider::SealedKey> sealContentKeys() const;
 
   private:
-    using Secret = std::array<std::uint8_t, ContentKey::kSize>;
+    using Secret = std::array<std::uint8_t, haylen::content::ContentKey::kSize>;
 
     KeyStore(std::filesystem::path keyFolder, std::string appIdentifier);
 
-    [[nodiscard]] static std::string getContentKeyFile(const Digest& id);
+    [[nodiscard]] static std::string getContentKeyFile(const haylen::content::Digest& id);
     [[nodiscard]] static Secret readSecret(const std::filesystem::path& file);
     static void restrictToOwner(const std::filesystem::path& path, bool folder);
     void writeIndex() const;
 
     std::filesystem::path folder;
     std::string identifier;
-    std::shared_ptr<KeyRing> ring = std::make_shared<KeyRing>();
-    std::vector<Digest> contentKeyIds;
-    std::shared_ptr<const SigningKey> signingKey;
+    std::shared_ptr<haylen::content::KeyRing> ring = std::make_shared<haylen::content::KeyRing>();
+    std::vector<haylen::content::Digest> contentKeyIds;
+    std::shared_ptr<const haylen::content::SigningKey> signingKey;
 };
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

@@ -7,7 +7,7 @@
 #include "content/ReleasePackage.hpp"
 #include "haylen/io/Path.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 ReleaseStager::ReleaseStager(const ReleaseInspector& releaseInspector, core::AppConfig::Content rules) : inspector(releaseInspector), settings(std::move(rules)) {}
 
@@ -21,18 +21,18 @@ ReleaseStager::Layout ReleaseStager::plan(const std::filesystem::path& release, 
         for (const ReleaseInspector::Chunk& chunk : file.chunks) {
             owners[chunk.shard].insert(pack);
 
-            if (content == Content::Required && file.delivery == Delivery::Required && pack.empty()) {
+            if (content == Content::Required && file.delivery == haylen::content::Delivery::Required && pack.empty()) {
                 required.insert(chunk.shard);
             }
         }
     }
 
-    Layout layout{.shipped = {std::string(ReleasePackage::kAppManifestFile), std::string(ReleasePackage::kContentManifestFile)}};
-    for (const ShardReference& shard : report.app.envelope.shards) {
+    Layout layout{.shipped = {std::string(haylen::content::ReleasePackage::kAppManifestFile), std::string(haylen::content::ReleasePackage::kContentManifestFile)}};
+    for (const haylen::content::ShardReference& shard : report.app.envelope.shards) {
         layout.shipped.push_back(shard.getFileName());
     }
 
-    const std::vector<ShardReference>& shards = report.content.envelope.shards;
+    const std::vector<haylen::content::ShardReference>& shards = report.content.envelope.shards;
     for (std::uint32_t index = 0; index < shards.size(); ++index) {
         const std::set<std::string>& packs = owners[index];
         if (required.contains(index)) {
@@ -89,4 +89,4 @@ void ReleaseStager::place(const std::filesystem::path& source, const std::filesy
     }
 }
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

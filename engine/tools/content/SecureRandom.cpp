@@ -13,7 +13,7 @@
 #include <unistd.h>
 #endif
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 void SecureRandom::fill(std::span<std::uint8_t> target) {
 #if defined(_WIN32)
@@ -31,4 +31,4 @@ void SecureRandom::fill(std::span<std::uint8_t> target) {
 #endif
 }
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

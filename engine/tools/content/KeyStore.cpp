@@ -17,11 +17,11 @@
 #include "content/SecureRandom.hpp"
 #include "haylen/core/Json.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 KeyStore::KeyStore(std::filesystem::path keyFolder, std::string appIdentifier) : folder(std::move(keyFolder)), identifier(std::move(appIdentifier)) {}
 
-std::string KeyStore::getContentKeyFile(const Digest& id) {
+std::string KeyStore::getContentKeyFile(const haylen::content::Digest& id) {
     return "content-" + id.toHex() + ".key";
 }
 
@@ -42,7 +42,7 @@ KeyStore KeyStore::create(const std::filesystem::path& folder, std::string ident
     Secret seed{};
     SecureRandom::fill(seed);
     writePrivate(folder / kSigningKeyFile, seed);
-    store.signingKey = std::make_shared<const SigningKey>(seed);
+    store.signingKey = std::make_shared<const haylen::content::SigningKey>(seed);
     crypto_wipe(seed.data(), seed.size());
     store.rotate();
     return store;
@@ -67,7 +67,7 @@ KeyStore KeyStore::open(const std::filesystem::path& folder) {
 
     KeyStore store(folder, index["identifier"].get<std::string>());
     for (const core::Json& entry : index["contentKeys"]) {
-        const std::optional<Digest> id = entry.is_string() ? Digest::fromHex(entry.get<std::string>()) : std::nullopt;
+        const std::optional<haylen::content::Digest> id = entry.is_string() ? haylen::content::Digest::fromHex(entry.get<std::string>()) : std::nullopt;
         if (!id) {
             throw std::runtime_error("The key folder \"" + folder.generic_string() + "\" is damaged or was not made by Haylen. Restore it from a backup, since every release of the app needs its keys.");
         }
@@ -83,7 +83,7 @@ KeyStore KeyStore::open(const std::filesystem::path& folder) {
     }
 
     Secret seed = readSecret(folder / kSigningKeyFile);
-    store.signingKey = std::make_shared<const SigningKey>(seed);
+    store.signingKey = std::make_shared<const haylen::content::SigningKey>(seed);
     crypto_wipe(seed.data(), seed.size());
 
     if (store.signingKey->getVerifyingKey().getId().toHex() != index["signingKey"].get<std::string>()) {
@@ -96,20 +96,20 @@ KeyStore KeyStore::open(const std::filesystem::path& folder) {
 void KeyStore::rotate() {
     Secret master{};
     SecureRandom::fill(master);
-    const Digest& id = ring->add(master);
+    const haylen::content::Digest& id = ring->add(master);
     writePrivate(folder / getContentKeyFile(id), master);
     crypto_wipe(master.data(), master.size());
     contentKeyIds.push_back(id);
     writeIndex();
 }
 
-std::vector<EmbeddedKeyProvider::SealedKey> KeyStore::sealContentKeys() const {
-    std::vector<EmbeddedKeyProvider::SealedKey> sealed;
-    for (const Digest& id : contentKeyIds) {
+std::vector<haylen::content::EmbeddedKeyProvider::SealedKey> KeyStore::sealContentKeys() const {
+    std::vector<haylen::content::EmbeddedKeyProvider::SealedKey> sealed;
+    for (const haylen::content::Digest& id : contentKeyIds) {
         Secret master = readSecret(folder / getContentKeyFile(id));
-        EmbeddedKeyProvider::KeyId keyId{};
+        haylen::content::EmbeddedKeyProvider::KeyId keyId{};
         std::ranges::copy(id.getBytes(), keyId.begin());
-        sealed.push_back(EmbeddedKeyProvider::seal(keyId, master));
+        sealed.push_back(haylen::content::EmbeddedKeyProvider::seal(keyId, master));
         crypto_wipe(master.data(), master.size());
     }
 
@@ -189,7 +189,7 @@ void KeyStore::restrictToOwner(const std::filesystem::path& path, bool folder) {
 
 void KeyStore::writeIndex() const {
     core::Json ids = core::Json::array();
-    for (const Digest& id : contentKeyIds) {
+    for (const haylen::content::Digest& id : contentKeyIds) {
         ids.push_back(id.toHex());
     }
 
@@ -203,4 +203,4 @@ void KeyStore::writeIndex() const {
     std::filesystem::rename(partial, folder / kIndexFile);
 }
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

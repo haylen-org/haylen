@@ -27,7 +27,7 @@
 #include "haylen/io/Path.hpp"
 #include "haylen/lua/Application.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 ContentTool::Arguments::Arguments(std::span<const std::string> words) {
     for (std::size_t index = 0; index < words.size(); ++index) {
@@ -210,22 +210,22 @@ void ContentTool::runKeys(Arguments& arguments) {
 void ContentTool::printKeys(const KeyStore& store) {
     output << "App \"" << store.getIdentifier() << "\".\n";
 
-    for (const Digest& id : store.getContentKeyIds()) {
+    for (const haylen::content::Digest& id : store.getContentKeyIds()) {
         output << "Content key \"" << id.toHex() << "\"" << (id == store.getActiveKeyId() ? ", which encrypts new content.\n" : ".\n");
     }
 
-    const VerifyingKey& verifying = store.getSigningKey()->getVerifyingKey();
-    output << "Signing key \"" << verifying.getId().toHex() << "\" with the public key \"" << Digest(verifying.getBytes()).toHex() << "\".\n";
+    const haylen::content::VerifyingKey& verifying = store.getSigningKey()->getVerifyingKey();
+    output << "Signing key \"" << verifying.getId().toHex() << "\" with the public key \"" << haylen::content::Digest(verifying.getBytes()).toHex() << "\".\n";
 }
 
 void ContentTool::runBuild(Arguments& arguments) {
     const std::filesystem::path app = arguments.takePositional("app folder");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
-    ReleaseBuilder::Options options{.profile = arguments.takeOption("profile"), .appBuild = arguments.takeNumber("build"), .sections = lua::Application::kSections};
+    haylen::content::ReleaseBuilder::Options options{.profile = arguments.takeOption("profile"), .appBuild = arguments.takeNumber("build"), .sections = lua::Application::kSections};
     const std::filesystem::path folder = arguments.takeOption("output");
     const std::optional<std::string> earlier = arguments.takeOptional("previous");
     const std::optional<std::string> cache = arguments.takeOptional("cache");
-    options.shardTarget = arguments.takeOptionalNumber("shard-target").value_or(ContentBuilder::kDefaultShardTarget);
+    options.shardTarget = arguments.takeOptionalNumber("shard-target").value_or(haylen::content::ContentBuilder::kDefaultShardTarget);
     arguments.finish();
 
     if (options.shardTarget == 0) {
@@ -239,19 +239,19 @@ void ContentTool::runBuild(Arguments& arguments) {
     }
 
     const lua::content::BytecodeCompiler compiler;
-    const ReleaseBuilder builder(store.getContentKeys(), store.getActiveKeyId(), store.getSigningKey(), cache ? std::make_shared<const RecordCache>(*cache) : nullptr);
+    const haylen::content::ReleaseBuilder builder(store.getContentKeys(), store.getActiveKeyId(), store.getSigningKey(), cache ? std::make_shared<const haylen::content::RecordCache>(*cache) : nullptr);
     const std::optional<std::filesystem::path> previous = earlier ? std::optional<std::filesystem::path>(*earlier) : std::nullopt;
-    const ReleaseBuilder::Result result = builder.build(*package, compiler, folder, previous, options);
+    const haylen::content::ReleaseBuilder::Result result = builder.build(*package, compiler, folder, previous, options);
     output << "Built the release of \"" << config.identifier << "\" for the profile \"" << options.profile << "\" in \"" << folder.generic_string() << "\".\n";
-    printStatistics(Manifest::Domain::App, result.app.statistics);
-    printStatistics(Manifest::Domain::Content, result.content.statistics);
+    printStatistics(haylen::content::Manifest::Domain::App, result.app.statistics);
+    printStatistics(haylen::content::Manifest::Domain::Content, result.content.statistics);
 }
 
-void ContentTool::printStatistics(Manifest::Domain domain, const ContentBuilder::Statistics& statistics) {
-    output << std::format("The {} domain stores {} new chunks of {} bytes in {} bytes, {} of them from the build cache, and reuses {} chunks of {} bytes, while {} earlier shards leave it.\n", core::EnumNames<Manifest::Domain>::name(domain), statistics.newChunks, statistics.newBytes, statistics.storedBytes, statistics.cachedChunks, statistics.reusedChunks, statistics.reusedBytes, statistics.droppedShards);
+void ContentTool::printStatistics(haylen::content::Manifest::Domain domain, const haylen::content::ContentBuilder::Statistics& statistics) {
+    output << std::format("The {} domain stores {} new chunks of {} bytes in {} bytes, {} of them from the build cache, and reuses {} chunks of {} bytes, while {} earlier shards leave it.\n", core::EnumNames<haylen::content::Manifest::Domain>::name(domain), statistics.newChunks, statistics.newBytes, statistics.storedBytes, statistics.cachedChunks, statistics.reusedChunks, statistics.reusedBytes, statistics.droppedShards);
 
     if (statistics.missingShards > 0) {
-        output << std::format("The folder of the previous release lacks {} of its shards of the {} domain, so their content was built again.\n", statistics.missingShards, core::EnumNames<Manifest::Domain>::name(domain));
+        output << std::format("The folder of the previous release lacks {} of its shards of the {} domain, so their content was built again.\n", statistics.missingShards, core::EnumNames<haylen::content::Manifest::Domain>::name(domain));
     }
 }
 
@@ -302,8 +302,8 @@ void ContentTool::runInspect(Arguments& arguments) {
 }
 
 void ContentTool::printDomain(const ReleaseInspector::Domain& domain, bool chunks) {
-    const Manifest::Envelope& envelope = domain.envelope;
-    output << std::format("The {} domain has the manifest \"{}\", generation {} of the profile \"{}\" for app builds {} to {}, with {} shards.\n", core::EnumNames<Manifest::Domain>::name(envelope.domain), domain.manifest.toHex(), envelope.generation, envelope.profile, envelope.minimumAppBuild, envelope.maximumAppBuild, envelope.shards.size());
+    const haylen::content::Manifest::Envelope& envelope = domain.envelope;
+    output << std::format("The {} domain has the manifest \"{}\", generation {} of the profile \"{}\" for app builds {} to {}, with {} shards.\n", core::EnumNames<haylen::content::Manifest::Domain>::name(envelope.domain), domain.manifest.toHex(), envelope.generation, envelope.profile, envelope.minimumAppBuild, envelope.maximumAppBuild, envelope.shards.size());
 
     if (!envelope.luaAbi.empty()) {
         output << "  Its Lua bytecode has the ABI \"" << envelope.luaAbi << "\".\n";
@@ -329,7 +329,7 @@ void ContentTool::printDomain(const ReleaseInspector::Domain& domain, bool chunk
             places += (places.empty() ? "" : ", ") + std::to_string(shard);
         }
 
-        output << std::format("  File \"{}\" holds {} bytes of {}, {}, in {} chunks stored in {} bytes{}.\n", file.path, file.size, describeKind(file.kind), core::EnumNames<content::Delivery>::name(file.delivery), file.chunks.size(), stored, places.empty() ? "" : " in shard " + places);
+        output << std::format("  File \"{}\" holds {} bytes of {}, {}, in {} chunks stored in {} bytes{}.\n", file.path, file.size, describeKind(file.kind), core::EnumNames<haylen::content::Delivery>::name(file.delivery), file.chunks.size(), stored, places.empty() ? "" : " in shard " + places);
 
         if (!chunks) {
             continue;
@@ -357,7 +357,7 @@ void ContentTool::runDiff(Arguments& arguments) {
     std::uint64_t download = 0;
     for (const auto& [older, newer] : {std::pair{&earlier.app, &later.app}, std::pair{&earlier.content, &later.content}}) {
         const ReleaseInspector::Difference difference = ReleaseInspector::compare(*older, *newer);
-        output << std::format("The {} domain adds {} chunks of {} bytes, reuses {} chunks of {} bytes and drops {} chunks of {} bytes, with {} new shards and {} added, {} changed and {} removed files.\n", core::EnumNames<Manifest::Domain>::name(newer->envelope.domain), difference.newChunks, difference.newBytes, difference.reusedChunks, difference.reusedBytes, difference.removedChunks, difference.removedBytes, difference.newShards.size(), difference.addedFiles.size(), difference.changedFiles.size(), difference.removedFiles.size());
+        output << std::format("The {} domain adds {} chunks of {} bytes, reuses {} chunks of {} bytes and drops {} chunks of {} bytes, with {} new shards and {} added, {} changed and {} removed files.\n", core::EnumNames<haylen::content::Manifest::Domain>::name(newer->envelope.domain), difference.newChunks, difference.newBytes, difference.reusedChunks, difference.reusedBytes, difference.removedChunks, difference.removedBytes, difference.newShards.size(), difference.addedFiles.size(), difference.changedFiles.size(), difference.removedFiles.size());
 
         for (const auto& [label, paths] : {std::pair{"Added", &difference.addedFiles}, std::pair{"Changed", &difference.changedFiles}, std::pair{"Removed", &difference.removedFiles}}) {
             for (const std::string& path : *paths) {
@@ -366,10 +366,10 @@ void ContentTool::runDiff(Arguments& arguments) {
         }
 
         for (const ReleaseInspector::Redelivery& file : difference.redeliveredFiles) {
-            output << std::format("  Delivered \"{}\" as \"{}\" instead of \"{}\".\n", file.path, core::EnumNames<content::Delivery>::name(file.after), core::EnumNames<content::Delivery>::name(file.before));
+            output << std::format("  Delivered \"{}\" as \"{}\" instead of \"{}\".\n", file.path, core::EnumNames<haylen::content::Delivery>::name(file.after), core::EnumNames<haylen::content::Delivery>::name(file.before));
         }
 
-        download += difference.downloadBytes + std::filesystem::file_size(after / ReleasePackage::getManifestFile(newer->envelope.domain));
+        download += difference.downloadBytes + std::filesystem::file_size(after / haylen::content::ReleasePackage::getManifestFile(newer->envelope.domain));
     }
 
     output << std::format("An app that holds the earlier release downloads about {} bytes to reach the later one.\n", download);
@@ -389,15 +389,15 @@ void ContentTool::runPublish(Arguments& arguments) {
         throw std::invalid_argument("The app cannot publish with the keys of \"" + store.getIdentifier() + "\".");
     }
 
-    const ChannelPublisher publisher(store.getContentKeys(), store.getActiveKeyId(), store.getSigningKey(), cache ? std::make_shared<const RecordCache>(*cache) : nullptr);
+    const ChannelPublisher publisher(store.getContentKeys(), store.getActiveKeyId(), store.getSigningKey(), cache ? std::make_shared<const haylen::content::RecordCache>(*cache) : nullptr);
     const ChannelPublisher::Publication publication = publisher.publish(*package, tree, options);
     std::uint64_t bytes = 0;
-    for (const ShardReference& pack : publication.newPacks) {
+    for (const haylen::content::ShardReference& pack : publication.newPacks) {
         bytes += pack.fileSize;
     }
 
     output << std::format("Published generation {} of the channel \"{}\" in \"{}\" with the manifest \"{}\" and {} new packs of {} bytes.\n", publication.generation, options.channel, tree.generic_string(), publication.manifest.toHex(), publication.newPacks.size(), bytes);
-    printStatistics(Manifest::Domain::Content, publication.statistics);
+    printStatistics(haylen::content::Manifest::Domain::Content, publication.statistics);
 }
 
 void ContentTool::runCompact(Arguments& arguments) {
@@ -546,15 +546,15 @@ std::string ContentTool::describeFileSystem(const std::filesystem::filesystem_er
     return "The file system refused to work with \"" + error.path1().generic_string() + "\": " + reason + ".";
 }
 
-std::string_view ContentTool::describeKind(Catalog::Kind kind) noexcept {
+std::string_view ContentTool::describeKind(haylen::content::Catalog::Kind kind) noexcept {
     switch (kind) {
-    case Catalog::Kind::File:
+    case haylen::content::Catalog::Kind::File:
         return "data";
-    case Catalog::Kind::LuaBytecode:
+    case haylen::content::Catalog::Kind::LuaBytecode:
         return "Lua bytecode";
     }
 
     return "data";
 }
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

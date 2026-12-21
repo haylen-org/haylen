@@ -19,7 +19,7 @@
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 // The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, inspect, compare, publish and compact their protected releases with the format library of the engine, to tell the features of the shaders of 3D that an app leaves out, and to bake the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
 class ContentTool final {
@@ -70,7 +70,7 @@ class ContentTool final {
 
     void printKeys(const KeyStore& store);
     void printDomain(const ReleaseInspector::Domain& domain, bool chunks);
-    void printStatistics(Manifest::Domain domain, const ContentBuilder::Statistics& statistics);
+    void printStatistics(haylen::content::Manifest::Domain domain, const haylen::content::ContentBuilder::Statistics& statistics);
 
     [[nodiscard]] static ReleaseInspector makeInspector(const KeyStore& store);
 
@@ -80,10 +80,10 @@ class ContentTool final {
     // A failure of the file system in plain words, with the path it concerns and the reason of the system, without the name of the operation of the standard library.
     [[nodiscard]] static std::string describeFileSystem(const std::filesystem::filesystem_error& error);
     // Names the kind of a file of a catalog in reports, such as `Lua bytecode`.
-    [[nodiscard]] static std::string_view describeKind(Catalog::Kind kind) noexcept;
+    [[nodiscard]] static std::string_view describeKind(haylen::content::Catalog::Kind kind) noexcept;
 
     std::ostream& output;
     std::ostream& errors;
 };
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

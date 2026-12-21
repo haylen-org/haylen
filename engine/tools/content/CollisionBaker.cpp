@@ -13,7 +13,7 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/io/Package.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 std::vector<CollisionBaker::Split> CollisionBaker::bake(const std::filesystem::path& app, std::string_view model, std::string_view output, const Options& options) {
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app);
@@ -130,4 +130,4 @@ void CollisionBaker::writeHulls(GltfFileWriter& writer, std::size_t node, const 
     }
 }
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

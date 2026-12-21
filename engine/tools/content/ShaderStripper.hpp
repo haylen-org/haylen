@@ -9,7 +9,7 @@
 
 #include "haylen/3d/graphics/Features3D.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 // Writes the shader packages of 3D that an app carries in the folder `haylen-shaders` of its package, from the full packages of the SDK: every package that the features of 3D of the app need, each with the variants whose features the app declares, and none for an app whose list is empty. An app without the key carries every package as it is. A Debug and a Release build of the app strip alike.
 class ShaderStripper final {
@@ -33,4 +33,4 @@ class ShaderStripper final {
     static void writeFile(const std::filesystem::path& path, const std::vector<std::uint8_t>& bytes);
 };
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

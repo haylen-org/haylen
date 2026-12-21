@@ -20,7 +20,7 @@
 #include "content/format/ShardReference.hpp"
 #include "haylen/io/Package.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 // Publishes the content of an app to update channels as a tree of static files that any web server or content delivery network serves, all named by opaque IDs: `channels/<channel>.hchannel`, the signed pointer of a channel to its current content manifest, `manifests/<id>.hmanifest` and `packs/<ab>/<id>.hpak`. Manifests and packs are immutable, so a publish only adds files and stops before it would write different bytes under a name that exists, and the pointer moves last, after the new content verifies, so a publish that fails leaves every channel as it was. Only the content domain is published, since the code of an app belongs to the build that ships it.
 class ChannelPublisher final {
@@ -29,7 +29,7 @@ class ChannelPublisher final {
         std::string profile;
         std::uint64_t appBuild = 0;
         std::string channel;
-        std::uint64_t shardTarget = ContentBuilder::kDefaultShardTarget;
+        std::uint64_t shardTarget = haylen::content::ContentBuilder::kDefaultShardTarget;
 
         // The sections of `haylen.json` that the application of the app reads itself, such as the `lua` section of a Lua app.
         std::span<const std::string_view> sections{};
@@ -40,9 +40,9 @@ class ChannelPublisher final {
 
     struct Publication {
         std::uint64_t generation = 0;
-        Digest manifest{};
-        std::vector<ShardReference> newPacks{};
-        ContentBuilder::Statistics statistics;
+        haylen::content::Digest manifest{};
+        std::vector<haylen::content::ShardReference> newPacks{};
+        haylen::content::ContentBuilder::Statistics statistics;
     };
 
     struct Compaction {
@@ -51,7 +51,7 @@ class ChannelPublisher final {
         std::uint64_t bytes = 0;
     };
 
-    ChannelPublisher(std::shared_ptr<const KeyRing> contentKeys, const Digest& activeKeyId, std::shared_ptr<const SigningKey> signing, std::shared_ptr<const RecordCache> recordCache = nullptr);
+    ChannelPublisher(std::shared_ptr<const haylen::content::KeyRing> contentKeys, const haylen::content::Digest& activeKeyId, std::shared_ptr<const haylen::content::SigningKey> signing, std::shared_ptr<const haylen::content::RecordCache> recordCache = nullptr);
 
     // Builds the content of an app as the next generation of a channel of the tree, reusing the packs of the current generation, or of the release that ships with the app for the first one, and moves the channel to it. The content serves the given app build and every later one.
     Publication publish(const io::Package& app, const std::filesystem::path& tree, const Options& options) const;
@@ -62,15 +62,15 @@ class ChannelPublisher final {
   private:
     static constexpr std::string_view kStagingFolder = "staging";
 
-    [[nodiscard]] std::optional<ChannelDescriptor> readChannel(const std::filesystem::path& tree, std::string_view channel) const;
-    [[nodiscard]] Manifest readManifest(const std::filesystem::path& tree, const Digest& manifest) const;
-    void verify(const std::filesystem::path& tree, const Manifest& manifest) const;
+    [[nodiscard]] std::optional<haylen::content::ChannelDescriptor> readChannel(const std::filesystem::path& tree, std::string_view channel) const;
+    [[nodiscard]] haylen::content::Manifest readManifest(const std::filesystem::path& tree, const haylen::content::Digest& manifest) const;
+    void verify(const std::filesystem::path& tree, const haylen::content::Manifest& manifest) const;
     static void placeImmutable(const std::filesystem::path& source, const std::filesystem::path& destination);
     static void writeFile(const std::filesystem::path& file, std::span<const std::uint8_t> bytes);
 
-    std::shared_ptr<const KeyRing> keys;
-    std::shared_ptr<const SigningKey> signingKey;
-    ReleaseBuilder builder;
+    std::shared_ptr<const haylen::content::KeyRing> keys;
+    std::shared_ptr<const haylen::content::SigningKey> signingKey;
+    haylen::content::ReleaseBuilder builder;
 };
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

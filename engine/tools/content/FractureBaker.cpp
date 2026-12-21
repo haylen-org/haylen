@@ -11,7 +11,7 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/io/Package.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 FractureBaker::Result FractureBaker::bake(const std::filesystem::path& app, std::string_view model, std::string_view output, std::string_view node, const Options& options) {
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app);
@@ -83,4 +83,4 @@ void FractureBaker::writePieces(GltfFileWriter& writer, const gltf::Document& do
     json["scenes"].push_back({{"name", std::format("{} pieces", name)}, {"nodes", roots}, {"extras", {{"fracture", {{"node", node}}}}}});
 }
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

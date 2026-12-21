@@ -11,7 +11,7 @@
 #include "graphics/ShaderPackageWriter.hpp"
 #include "haylen/io/Path.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 std::vector<ShaderStripper::Package> ShaderStripper::strip(const std::filesystem::path& sdk, const graphics3d::Features3D& features, const std::optional<std::filesystem::path>& output) {
     std::optional<std::filesystem::path> folder;
@@ -83,4 +83,4 @@ void ShaderStripper::writeFile(const std::filesystem::path& path, const std::vec
     }
 }
 
-} // namespace haylen::content
+} // namespace haylen::tools::content

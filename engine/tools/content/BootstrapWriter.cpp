@@ -5,7 +5,7 @@
 
 #include "content/crypto/VerifyingKey.hpp"
 
-namespace haylen::content {
+namespace haylen::tools::content {
 
 std::string BootstrapWriter::writeBytes(std::span<const std::uint8_t> bytes) {
     std::string text = "{";
@@ -33,11 +33,11 @@ std::string BootstrapWriter::writeText(std::string_view text) {
 
 std::string BootstrapWriter::write(const KeyStore& keys, std::string_view profile, std::uint64_t appBuild, std::string_view luaAbi) {
     std::string sealed;
-    for (const EmbeddedKeyProvider::SealedKey& key : keys.sealContentKeys()) {
+    for (const haylen::content::EmbeddedKeyProvider::SealedKey& key : keys.sealContentKeys()) {
         sealed += std::format("        {{.id = {}, .mask = {}, .sealed = {}}},\n", writeBytes(key.id), writeBytes(key.mask), writeBytes(key.sealed));
     }
 
-    const VerifyingKey& verifying = keys.getSigningKey()->getVerifyingKey();
+    const haylen::content::VerifyingKey& verifying = keys.getSigningKey()->getVerifyingKey();
     return std::format(R"(// Written by the content tool from the key folder of the app for its release builds. It opens the protected release of the app, holds no key in plain form and never belongs in a repository.
 #include <memory>
 #include <utility>
@@ -65,4 +65,4 @@ const bool HaylenBootstrap::kInstalled = HaylenBootstrap::install();
                        sealed, writeText(keys.getIdentifier()), appBuild, writeText(profile), writeText(luaAbi), writeBytes(verifying.getBytes()));
 }
 
-} // namespace haylen::content
+} // namespace haylen::tools::content
