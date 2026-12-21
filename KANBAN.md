@@ -9867,7 +9867,7 @@ O `gpu::Device::Api` fica com o [KB-372](#kb-372), e o `nodes3d::ComponentType3D
 - **Complexity:** 9
 - **Dependencies:** a varredura de vocabulário do physics3d ([KB-173](#kb-173), [KB-176](#kb-176), [KB-177](#kb-177)), que fixa as palavras; [KB-367](#kb-367), pelas camadas do 2D; [KB-373](#kb-373), pelas tabelas de enum. O commit dos componentes 2D do [KB-357](#kb-357) espera este cartão, porque o componente de corpo nasce no modelo novo.
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
-- **Progress:** Etapas 1 a 4 no `main`: os tipos do 2D com a dimensão, e a física 2D atrás de um `Backend2D` com o Box2D como backend embutido em `engine/src/2d/physics/box2d/`, escolhido por `newWorld({backend})`, com `world:raycastBatchAsync`. Seguem as etapas 5 a 7.
+- **Progress:** Etapas 1 a 6 no `main`: os tipos do 2D com a dimensão, a física 2D atrás de um `Backend2D` com o Box2D embutido, as juntas com as palavras do 3D (`hinge`, `slider`, `fixed`, `target`, `first` e `second`, limites, molas e motores) com o hash do estado do mundo, e o componente de nó `body2d` com `sync`. Falta a etapa 7, os valores de matemática do Lua e o teste do vocabulário.
 
 #### Description
 
@@ -17118,6 +17118,7 @@ O `PoseSampler3D::sampleAdditive` do KB-612 soma um clipe aditivo sobre uma pose
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 8
+- **Progress:** Corpos articulados em coordenadas reduzidas no `main`: `physics3d::Articulation3D` e `world:addArticulation`, com raiz livre ou fixa, juntas fixas, de rotação, prismáticas e esféricas com limites, amortecimento e molas até alvos, contato nos dois sentidos e foto, volta e hash. Faltam vários pontos de contato por par, o sono das articulações, a raiz presa a um corpo dinâmico e a pose de uma raiz livre.
 - **Parent:** KB-031
 
 #### Description
