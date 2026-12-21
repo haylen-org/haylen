@@ -31,7 +31,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/HotReloadPlugin.hpp"
+#include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "platform/Player.hpp"
@@ -83,7 +83,7 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     const haylen::math::Vec2 before = font->measure("Hello", {.size = 32.0F});
     const int uiFontSize = engine.getService<haylen::plugins::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize;
     haylen::core::Json report;
-    const haylen::core::Connection connection = engine.getService<haylen::plugins::HotReloadPlugin>().reloaded.connect([&report](const haylen::plugins::HotReloadPlugin::Report& value) { report = value.toJson(); });
+    const haylen::core::Connection connection = engine.getService<haylen::platform::HotReloadPlugin>().reloaded.connect([&report](const haylen::platform::HotReloadPlugin::Report& value) { report = value.toJson(); });
 
     fixture.package().setFile("content/fonts/title.ttf", test::FontCollection::read("crimson-text-regular.ttf"));
     fixture.package().setFile("content/sounds/beep.wav", test::TestFiles::wav(22050, 1, std::vector<float>(22050, 0.5F)));
@@ -125,7 +125,7 @@ TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
 
     WatchedEngine watched(directory.getPath() / "hot");
     haylen::core::Engine& engine = watched.get();
-    EXPECT_TRUE(engine.getService<haylen::plugins::HotReloadPlugin>().isActive());
+    EXPECT_TRUE(engine.getService<haylen::platform::HotReloadPlugin>().isActive());
     const haylen::graphics::Texture tile = engine.getAssets().load<haylen::graphics::Texture>("texture", "tile.png");
     directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(6, 6, 0xFFFFFFFFU)));
     touch(directory.getPath() / "hot/content/tile.png", 5);
@@ -215,7 +215,7 @@ TEST_F(HotReloadPluginTest, ScansWhileTheAppIsHalted) {
 
 TEST_F(HotReloadPluginTest, StaysIdleForShippedApps) {
     test::LuaFixture fixture;
-    EXPECT_FALSE(fixture.engine().getService<haylen::plugins::HotReloadPlugin>().isActive());
+    EXPECT_FALSE(fixture.engine().getService<haylen::platform::HotReloadPlugin>().isActive());
     EXPECT_EQ(haylen::platform::Player::getDevelopmentSession(), nullptr);
     EXPECT_FALSE(fixture.engine().isRestartRequested());
     fixture.engine().requestRestart();
@@ -248,7 +248,7 @@ TEST_F(HotReloadPluginTest, RestartsFromAFailedAppWhenHaylenJsonChanges) {
     WatchedEngine watched(directory.getPath() / "broken");
     haylen::core::Engine& engine = watched.get();
     ASSERT_NE(engine.getError(), nullptr);
-    EXPECT_TRUE(engine.getService<haylen::plugins::HotReloadPlugin>().isActive());
+    EXPECT_TRUE(engine.getService<haylen::platform::HotReloadPlugin>().isActive());
 
     directory.write("broken/haylen.json", R"({"name": "Broken", "window": {"width": 100}})");
     touch(directory.getPath() / "broken/haylen.json", 5);

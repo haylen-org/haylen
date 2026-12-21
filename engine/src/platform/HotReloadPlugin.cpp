@@ -1,4 +1,4 @@
-#include "haylen/plugins/HotReloadPlugin.hpp"
+#include "haylen/platform/HotReloadPlugin.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -17,7 +17,7 @@
 #include "haylen/io/Path.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 
-namespace haylen::plugins {
+namespace haylen::platform {
 
 void HotReloadPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.development");
@@ -68,14 +68,14 @@ void HotReloadPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stage
 
     const auto now = std::chrono::steady_clock::now();
     if (now - lastScan >= kScanInterval) {
-        if (const std::shared_ptr<platform::DevelopmentSession::Scan> scan = session->beginScan()) {
+        if (const std::shared_ptr<DevelopmentSession::Scan> scan = session->beginScan()) {
             lastScan = now;
             engine.getJobs().schedule([scan] { scan->run(); }, {.pool = core::JobSystem::Pool::Io});
         }
     }
 
     // What a reload changed shows in the next frame, also in an app that redraws on change.
-    const platform::DevelopmentSession::Changes changes = session->takeChanges();
+    const DevelopmentSession::Changes changes = session->takeChanges();
     if (!changes.paths.empty()) {
         apply(engine, changes);
         engine.requestRedraw();
@@ -179,7 +179,7 @@ void HotReloadPlugin::restart(core::Engine& engine, const Batch& batch, Report& 
     finish(report);
 }
 
-void HotReloadPlugin::apply(core::Engine& engine, const platform::DevelopmentSession::Changes& changes) {
+void HotReloadPlugin::apply(core::Engine& engine, const DevelopmentSession::Changes& changes) {
     const auto started = std::chrono::steady_clock::now();
     Report report{.revision = changes.revision};
     const Batch batch = classify(engine, changes.paths, report);
@@ -280,4 +280,4 @@ void HotReloadPlugin::finish(const Report& report) {
     session->report(report.toJson());
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::platform

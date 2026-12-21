@@ -21,7 +21,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
-#include "haylen/plugins/HotReloadPlugin.hpp"
+#include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -63,7 +63,7 @@ class ModuleReloadTest : public ::testing::Test {
     haylen::core::Json applyAndReport(const std::map<std::string, std::string>& files, const std::vector<std::string>& removed = {}) {
         haylen::core::Json report;
         const haylen::core::LifetimeSource reporting;
-        const haylen::core::Connection connection = fixture->engine().getService<haylen::plugins::HotReloadPlugin>().reloaded.connect([&report](const haylen::plugins::HotReloadPlugin::Report& value) { report = value.toJson(); }, {.owner = reporting.getLifetime()});
+        const haylen::core::Connection connection = fixture->engine().getService<haylen::platform::HotReloadPlugin>().reloaded.connect([&report](const haylen::platform::HotReloadPlugin::Report& value) { report = value.toJson(); }, {.owner = reporting.getLifetime()});
         std::vector<std::string> paths;
         for (const auto& [path, source] : files) {
             fixture->package().setFile(path, test::TestFiles::bytes(source));
@@ -824,8 +824,8 @@ TEST_F(ModuleReloadTest, ResumesOnceAModuleWhoseFirstLoadFailedIsFixed) {
 // An editor that undoes a broken save writes the exact bytes of the code that runs, which no reload needs, and the batch still leaves the error screen and says so.
 TEST_F(ModuleReloadTest, LeavesTheErrorOnceAModuleHoldsTheCodeThatRunsAgain) {
     start({{"source/settings.lua", "return {speed = function() return 1 end}"}, {"source/main.lua", "settings = require('settings')"}});
-    std::vector<haylen::plugins::HotReloadPlugin::Report> reports;
-    const haylen::core::Connection connection = fixture->engine().getService<haylen::plugins::HotReloadPlugin>().reloaded.connect([&reports](const haylen::plugins::HotReloadPlugin::Report& report) { reports.push_back(report); });
+    std::vector<haylen::platform::HotReloadPlugin::Report> reports;
+    const haylen::core::Connection connection = fixture->engine().getService<haylen::platform::HotReloadPlugin>().reloaded.connect([&reports](const haylen::platform::HotReloadPlugin::Report& report) { reports.push_back(report); });
     const std::string working = "return {speed = function() return 2 end}";
     edit({{"source/settings.lua", working}});
     edit({{"source/settings.lua", "return {speed = function() return 3 end"}});
@@ -1162,7 +1162,7 @@ TEST_F(ModuleReloadTest, ReportsTheOutcomeOfEachRevision) {
 }
 
 TEST_F(ModuleReloadTest, RestartsWhenASaveTouchesMoreModulesThanReloadInPlace) {
-    const std::size_t count = haylen::plugins::HotReloadPlugin::kRestartModules + 1;
+    const std::size_t count = haylen::platform::HotReloadPlugin::kRestartModules + 1;
     std::map<std::string, std::string> files{{"source/main.lua", "for index = 1, " + std::to_string(count) + " do require('part' .. index) end"}};
     std::map<std::string, std::string> edits;
     for (std::size_t index = 1; index <= count; ++index) {
@@ -1175,7 +1175,7 @@ TEST_F(ModuleReloadTest, RestartsWhenASaveTouchesMoreModulesThanReloadInPlace) {
     recordLog();
     edit(edits);
     EXPECT_TRUE(restarted());
-    EXPECT_TRUE(logged("The change touches " + std::to_string(count) + " loaded modules, more than the " + std::to_string(haylen::plugins::HotReloadPlugin::kRestartModules) + " that reload in place, so the app restarts."));
+    EXPECT_TRUE(logged("The change touches " + std::to_string(count) + " loaded modules, more than the " + std::to_string(haylen::platform::HotReloadPlugin::kRestartModules) + " that reload in place, so the app restarts."));
 }
 // clang-format on
 

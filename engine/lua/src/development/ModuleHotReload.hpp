@@ -10,14 +10,14 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
-#include "haylen/plugins/HotReloadPlugin.hpp"
+#include "haylen/platform/HotReloadPlugin.hpp"
 
 struct lua_State;
 
 namespace haylen::lua::development {
 
 // Reloads the Lua modules of an app in development for the hot reload plugin: its module graph replaces `require` of the Lua state, so it records every module that the app loads, and a changed module reloads in place with the state of the app, in the order the modules require each other.
-class ModuleHotReload final : public haylen::plugins::HotReloadPlugin::Scripts {
+class ModuleHotReload final : public haylen::platform::HotReloadPlugin::Scripts {
   public:
     // A module that reloaded in place, with the name it is required by and its path in the package. The reload finishes before its listeners hear it, at the end of the frame.
     struct ModuleReloaded {
@@ -36,7 +36,7 @@ class ModuleHotReload final : public haylen::plugins::HotReloadPlugin::Scripts {
     [[nodiscard]] bool isLoaded(std::string_view path) const override;
     [[nodiscard]] std::string findRestartReason(haylen::core::Engine& engine, const std::string& path) const override;
     void remove(haylen::core::Engine& engine, const std::string& path) override;
-    [[nodiscard]] bool reload(haylen::core::Engine& engine, const std::vector<std::string>& paths, haylen::plugins::HotReloadPlugin::Report& report, std::string& restartFile) override;
+    [[nodiscard]] bool reload(haylen::core::Engine& engine, const std::vector<std::string>& paths, haylen::platform::HotReloadPlugin::Report& report, std::string& restartFile) override;
 
     // The modules that the app loaded, with the values they keep across reloads.
     [[nodiscard]] ModuleGraph& getGraph() noexcept {

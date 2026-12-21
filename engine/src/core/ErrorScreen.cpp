@@ -16,9 +16,9 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/plugins/HotReloadPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
@@ -160,7 +160,7 @@ bool ErrorScreen::isShown(Action action) const {
 }
 
 bool ErrorScreen::isInDevelopment() const {
-    const auto* hotReload = engine.findService<plugins::HotReloadPlugin>();
+    const auto* hotReload = engine.findService<platform::HotReloadPlugin>();
     return hotReload != nullptr && hotReload->isActive();
 }
 

@@ -10,12 +10,12 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
+#include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/GltfPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
-#include "haylen/plugins/HotReloadPlugin.hpp"
 #include "haylen/plugins/Navigation3DPlugin.hpp"
 #include "haylen/plugins/Nodes2DPlugin.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
@@ -64,7 +64,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());
     set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
     set.addBuiltIn(std::make_unique<debug::DebugPlugin>(host.getDevelopmentSession()));
-    set.addBuiltIn(std::make_unique<HotReloadPlugin>(host.getDevelopmentSession()));
+    set.addBuiltIn(std::make_unique<platform::HotReloadPlugin>(host.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<Physics2DPlugin>());
     set.addBuiltIn(std::make_unique<Physics3DPlugin>());
     set.addBuiltIn(std::make_unique<UiPlugin>());

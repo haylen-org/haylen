@@ -18,7 +18,7 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 
-namespace haylen::plugins {
+namespace haylen::platform {
 
 // Applies the changes of an app in development, even while the error screen shows. Changed assets reload in place, a changed Lua module reloads in place with the state of the app, a removed module that no code of the app requires leaves the app in place, and a change that cannot apply in place restarts the app: `haylen.json`, `source/main.lua`, a plugin manifest, a removed module that code of the app still requires, a module that cannot merge and any module while `lua.reload` is `restart`. The report of every batch tells for each changed file whether it applied in place, waits for the next load, never counts, was rejected or restarts the app, and why. A batch that fixed an error of frame code or of a reload resumes the app from the error screen. The changes come from the development session of the host, from its scans of the package folder, the page or the development server. The runtime of the scripts reloads their code through `Scripts`, which the Lua module of hot reload gives the plugin only in development, so apps that ship load their modules exactly as before.
 class HotReloadPlugin final : public core::Plugin {
@@ -94,7 +94,7 @@ class HotReloadPlugin final : public core::Plugin {
         [[nodiscard]] virtual bool reload(core::Engine& engine, const std::vector<std::string>& paths, Report& report, std::string& restartFile) = 0;
     };
 
-    explicit HotReloadPlugin(platform::DevelopmentSession* developmentSession) noexcept : session(developmentSession) {}
+    explicit HotReloadPlugin(DevelopmentSession* developmentSession) noexcept : session(developmentSession) {}
 
     static constexpr std::string_view kService = "haylen.development.HotReload";
 
@@ -128,7 +128,7 @@ class HotReloadPlugin final : public core::Plugin {
 
     // The reason why a changed file of `source/` or a plugin restarts the app, or an empty text when it does not.
     [[nodiscard]] std::string findRestartReason(core::Engine& engine, const std::string& path) const;
-    void apply(core::Engine& engine, const platform::DevelopmentSession::Changes& changes);
+    void apply(core::Engine& engine, const DevelopmentSession::Changes& changes);
     void reloadAssets(core::Engine& engine, const Batch& batch, Report& report) const;
     void removeModules(core::Engine& engine, const Batch& batch, Report& report);
 
@@ -140,20 +140,20 @@ class HotReloadPlugin final : public core::Plugin {
 
     void finish(const Report& report);
 
-    platform::DevelopmentSession* session;
+    DevelopmentSession* session;
     Scripts* scripts = nullptr;
     std::chrono::steady_clock::time_point lastScan;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::platform
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::plugins::HotReloadPlugin::Outcome> : EnumTable<haylen::plugins::HotReloadPlugin::Outcome> {
+template <> struct EnumNames<haylen::platform::HotReloadPlugin::Outcome> : EnumTable<haylen::platform::HotReloadPlugin::Outcome> {
     static constexpr std::array<Entry, 5> kNames{{{"applied", Value::Applied}, {"unchanged", Value::Unchanged}, {"rejected", Value::Rejected}, {"partial", Value::Partial}, {"restart", Value::Restart}}};
 };
 
-template <> struct EnumNames<haylen::plugins::HotReloadPlugin::Change> : EnumTable<haylen::plugins::HotReloadPlugin::Change> {
+template <> struct EnumNames<haylen::platform::HotReloadPlugin::Change> : EnumTable<haylen::platform::HotReloadPlugin::Change> {
     static constexpr std::array<Entry, 5> kNames{{{"inPlace", Value::InPlace}, {"nextLoad", Value::NextLoad}, {"ignored", Value::Ignored}, {"rejected", Value::Rejected}, {"restart", Value::Restart}}};
 };
 

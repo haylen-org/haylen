@@ -76,8 +76,8 @@ void ModuleHotReload::remove(haylen::core::Engine&, const std::string& path) {
 }
 
 // A module that fails, or whose file cannot be read, changes nothing, while the other modules of the batch still reload. Once the reload finished what it started, the first error of a module or of a hook replaces the one the reload was meant to fix, so the error screen shows the latest one.
-bool ModuleHotReload::reload(haylen::core::Engine& engine, const std::vector<std::string>& paths, haylen::plugins::HotReloadPlugin::Report& report, std::string& restartFile) {
-    using Change = haylen::plugins::HotReloadPlugin::Change;
+bool ModuleHotReload::reload(haylen::core::Engine& engine, const std::vector<std::string>& paths, haylen::platform::HotReloadPlugin::Report& report, std::string& restartFile) {
+    using Change = haylen::platform::HotReloadPlugin::Change;
     lua_State* L = state;
     const haylen::core::Engine::PhaseScope scope(engine, haylen::core::Engine::Phase::Reload);
     const int top = lua_gettop(L);

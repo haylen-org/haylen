@@ -6,14 +6,14 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/plugins/HotReloadPlugin.hpp"
+#include "haylen/platform/HotReloadPlugin.hpp"
 #include "modules/HotReloadModule.hpp"
 #include "runtime/Config.hpp"
 
 namespace haylen::lua::development {
 
 int HotReloadBinding::active(lua_State* L) {
-    Stack::push(L, Runtime::getEngine(L).getService<haylen::plugins::HotReloadPlugin>().isActive());
+    Stack::push(L, Runtime::getEngine(L).getService<haylen::platform::HotReloadPlugin>().isActive());
     return 1;
 }
 
