@@ -263,17 +263,17 @@ class World final {
     // Hashes the whole state that the steps advance bit for bit, so two runs that should match compare one number. Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] std::uint64_t computeStateHash() const;
 
-    // Writes the state of the world into `state`, reusing its memory: every body, soft body, joint and vehicle with the contacts that its steps advance, and every character with its place, turn and velocity, so `restoreState` brings the world back to it and the steps after it run as they ran after the save, bit for bit, with the same state hash. The time of a force field and what the hooks of the steps keep stay out, and the app keeps them itself. Throws `std::logic_error` once the world is destroyed.
-    void saveState(WorldState3D& state) const;
+    // Writes the state of the world into `state`, reusing its memory: every body, soft body, joint and vehicle with the contacts that its steps advance, and every character with its place, turn and velocity, so `restore` brings the world back to it and the steps after it run as they ran after the save, bit for bit, with the same state hash. The time of a force field and what the hooks of the steps keep stay out, and the app keeps them itself. Throws `std::logic_error` once the world is destroyed.
+    void save(WorldState3D& state) const;
 
-    // Takes the world back to a state that `saveState` wrote, in this world or in another one that holds the same bodies, soft bodies, joints, vehicles and characters, made in the same order. The bodies draw where the state puts them, without motion between. Throws `std::invalid_argument` with a sentence for a state that no world saved and for a state of a world that holds other ones, which leave the world as it was, and `std::logic_error` once the world is destroyed.
-    void restoreState(const WorldState3D& state);
+    // Takes the world back to a state that `save` wrote, in this world or in another one that holds the same bodies, soft bodies, joints, vehicles and characters, made in the same order. The bodies draw where the state puts them, without motion between. Throws `std::invalid_argument` with a sentence for a state that no world saved and for a state of a world that holds other ones, which leave the world as it was, and `std::logic_error` once the world is destroyed.
+    void restore(const WorldState3D& state);
 
     // Writes the portable state of the world into `bytes`, which it clears first, in a format of Haylen with a version that no update of the physics library changes: the gravity, every body that the app added with its type, the kind of its shape, its place, its velocities, its sleep and its properties, and every joint between those bodies with its state. A save of a game keeps the bytes in a file, and a server sends them to a player who joins a match or to every player to correct their worlds. The bodies of characters and vehicles, soft bodies and the joints that hold them stay out, and the app keeps their state itself. Throws `std::logic_error` once the world is destroyed.
-    void savePortableState(std::vector<std::byte>& bytes) const;
+    void encode(std::vector<std::byte>& bytes) const;
 
-    // Takes the world to a portable state that `savePortableState` wrote, in this world or in another one that holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects. The reader checks every byte and every value, and the bodies and joints of the world, before it changes anything, so a refused state leaves the world as it was. The steps after it run steadily from the bodies where the state puts them, without the contacts that a saved state of `saveState` holds, so they match the steps of the world that wrote it closely but not bit for bit. Throws `PortableStateError3D` for a state that is damaged, was not made by this version of Haylen or holds other bodies or joints, and `std::logic_error` once the world is destroyed.
-    void restorePortableState(std::span<const std::byte> bytes);
+    // Takes the world to a portable state that `encode` wrote, in this world or in another one that holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects. The reader checks every byte and every value, and the bodies and joints of the world, before it changes anything, so a refused state leaves the world as it was. The steps after it run steadily from the bodies where the state puts them, without the contacts that a saved state of `save` holds, so they match the steps of the world that wrote it closely but not bit for bit. Throws `PortableStateError3D` for a state that is damaged, was not made by this version of Haylen or holds other bodies or joints, and `std::logic_error` once the world is destroyed.
+    void decode(std::span<const std::byte> bytes);
 
   private:
     friend class Body;

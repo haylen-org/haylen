@@ -87,18 +87,18 @@ The deterministic mode costs a little speed. The [physics benchmark](../tools/be
 
 ## Saving and restoring the state
 
-The method `world:saveState` saves the whole state of a world into a `WorldState3D`, and `world:restoreState` takes the world back to it. The steps after a restore run exactly as they ran after the save, with the same state hash. This is what network rollback needs: a game keeps the state of each recent frame, and when the input of another player arrives late, it restores the frame of that input and steps again to the present. Replays start from a saved state and step the recorded inputs again, and tests start from the same state every time. A state is a snapshot for rollback, exact to the bit, that lives in the memory of the app while it runs. It is no save file and no network message, so the app never writes it to a file or sends it. The players of a rollback game send each other their inputs instead, and they compare `world:stateHash()`, a plain number, to find out when their worlds went apart.
+The method `world:save` saves the whole state of a world into a `WorldState3D`, and `world:restore` takes the world back to it. The steps after a restore run exactly as they ran after the save, with the same state hash. This is what network rollback needs: a game keeps the state of each recent frame, and when the input of another player arrives late, it restores the frame of that input and steps again to the present. Replays start from a saved state and step the recorded inputs again, and tests start from the same state every time. A state is a snapshot for rollback, exact to the bit, that lives in the memory of the app while it runs. It is no save file and no network message, so the app never writes it to a file or sends it. The players of a rollback game send each other their inputs instead, and they compare `world:stateHash()`, a plain number, to find out when their worlds went apart.
 
 ```lua
 local history = {}
 
 local function stepFrame(frame)
-    history[frame % 8] = world:saveState(history[frame % 8])
+    history[frame % 8] = world:save(history[frame % 8])
     world:step(1 / 60)
 end
 
 local function rollBack(frame, present)
-    world:restoreState(history[frame % 8])
+    world:restore(history[frame % 8])
     for again = frame, present - 1 do
         world:step(1 / 60)
     end
@@ -110,16 +110,16 @@ A state holds every body, soft body, joint and vehicle, the contacts between the
 
 ### The portable state
 
-A rollback snapshot keeps the bytes of the physics library as they are, so it lives only in the memory of the app. A save file, a player who joins a match that already runs and a server that corrects the worlds of its players need a state that outlives the process and crosses the network. The method `world:savePortableState` returns that state as a string of bytes, in a format of Haylen with a version that no update of the physics library changes, and `world:restorePortableState` takes a world to it. The state holds the gravity, every body that the app added with its type, the kind of its shape, its place, its velocities, its sleep and its properties, and every joint between those bodies with its state.
+A rollback snapshot keeps the bytes of the physics library as they are, so it lives only in the memory of the app. A save file, a player who joins a match that already runs and a server that corrects the worlds of its players need a state that outlives the process and crosses the network. The method `world:encode` returns that state as a string of bytes, in a format of Haylen with a version that no update of the physics library changes, and `world:decode` takes a world to it. The state holds the gravity, every body that the app added with its type, the kind of its shape, its place, its velocities, its sleep and its properties, and every joint between those bodies with its state.
 
-A world takes a portable state only when it holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects. The reader treats the bytes as hostile: it checks every byte and every value, and the bodies and joints of the world, before it changes anything, so a damaged state, a state of another version of Haylen or a state of another world leaves the world as it was and raises an error that says which one it is. A restore starts the contacts again from nothing, so the steps after it run steadily and follow the world that saved it closely, but not bit for bit as after `world:restoreState`.
+A world takes a portable state only when it holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects. The reader treats the bytes as hostile: it checks every byte and every value, and the bodies and joints of the world, before it changes anything, so a damaged state, a state of another version of Haylen or a state of another world leaves the world as it was and raises an error that says which one it is. A restore starts the contacts again from nothing, so the steps after it run steadily and follow the world that saved it closely, but not bit for bit as after `world:restore`.
 
 | Need | Use |
 | --- | --- |
-| Roll back a few frames, replay inputs, start tests from one state | `world:saveState`, exact to the bit, in memory |
-| Save a game to a file and load it later | `world:savePortableState`, bytes that a file keeps |
-| Send a match to a player who joins it | `world:savePortableState`, bytes that the network carries |
-| Correct the worlds of the players from a server that owns the truth | `world:savePortableState` on the server, `world:restorePortableState` on each player |
+| Roll back a few frames, replay inputs, start tests from one state | `world:save`, exact to the bit, in memory |
+| Save a game to a file and load it later | `world:encode`, bytes that a file keeps |
+| Send a match to a player who joins it | `world:encode`, bytes that the network carries |
+| Correct the worlds of the players from a server that owns the truth | `world:encode` on the server, `world:decode` on each player |
 
 A save file keeps the portable state next to what the game knows of its objects, and a load builds the level and the objects again before it restores the physics:
 
@@ -127,12 +127,12 @@ A save file keeps the portable state next to what the game knows of its objects,
 local storage = require('haylen.storage')
 
 local function saveGame(path)
-    storage.writeText(path, world:savePortableState())
+    storage.writeText(path, world:encode())
 end
 
 local function loadGame(path)
     world = buildLevel()
-    world:restorePortableState(storage.readText(path))
+    world:decode(storage.readText(path))
 end
 ```
 
@@ -141,7 +141,7 @@ A player who joins a match receives the objects of the match from the server, ad
 ```lua
 -- The server welcomes a player who joins.
 local function welcome(player)
-    sendTo(player, {objects = match.objects, physics = world:savePortableState()})
+    sendTo(player, {objects = match.objects, physics = world:encode()})
 end
 
 -- The player builds the match from the welcome.
@@ -150,16 +150,16 @@ local function joinMatch(message)
     for _, object in ipairs(message.objects) do
         addObject(world, object)
     end
-    world:restorePortableState(message.physics)
+    world:decode(message.physics)
 end
 ```
 
-In C++, `World::savePortableState` writes the bytes into a `std::vector<std::byte>` and `World::restorePortableState` reads a span of bytes, and a refusal throws `physics3d::PortableStateError3D`, whose `getProblem` tells whether the state is damaged, of another version, holds a value that no body or joint takes or belongs to another world.
+In C++, `World::encode` writes the bytes into a `std::vector<std::byte>` and `World::decode` reads a span of bytes, and a refusal throws `physics3d::PortableStateError3D`, whose `getProblem` tells whether the state is damaged, of another version, holds a value that no body or joint takes or belongs to another world.
 
 ```cpp
 std::vector<std::byte> bytes;
-world.savePortableState(bytes);
-other.restorePortableState(bytes);
+world.encode(bytes);
+other.decode(bytes);
 ```
 
 The bodies of characters and vehicles, soft bodies and the joints that hold them stay out of the portable state, as the time of force fields and what step hooks keep do, and the app sends or saves their state itself, such as the place and velocity of each character.

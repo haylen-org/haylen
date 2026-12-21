@@ -983,14 +983,14 @@ scene.push({
 
 ## Recording and replay
 
-A recorder keeps the buttons of every player on every fixed step. The function [`input.newRecorder({buttons, players, data})`](../lua-api/input.md#inputnewrecorderoptions) makes one. Each step writes the buttons as masks, or reads them from action maps. The recording also keeps the identifier and the fixed rate of the app, and a string of the app, such as `random:state()` of each seeded generator.
+A recorder keeps the buttons of every player on every fixed step. The function [`input.newRecorder({buttons, players, data})`](../lua-api/input.md#inputnewrecorderoptions) makes one. Each step writes the buttons as masks, or reads them from action maps. The recording also keeps the identifier and the fixed rate of the app, and a string of the app, such as `random:save()` of each seeded generator.
 
 The methods `recording:bytes()` and `input.loadRecording(bytes)` move a recording through files, saves and servers. The function `input.newPlayback(recording)` hands the steps back, so a replay feeds `playback:mask(player)` wherever the game read the masks of the players. The method [`map:play(playback, {player})`](../lua-api/input.md#mapplayplayback-options) plays the masks of a player into an action map in place of its bindings, so its step state, its buffered presses and its [sequences](#sequences-of-moves) replay exactly.
 
 A run replays exactly when the app follows three rules:
 
 1. It reads input only through those masks, or through the step state of maps that play them.
-2. It restores its generators with `random:setState(playback.data)`.
+2. It restores its generators with `random:restore(playback.data)`.
 3. It steps its simulation in `fixedUpdate`.
 
 The optional hash of each step finds the first step where a replay goes another way. Automated playtests run a recording on the headless player, which fails on any error. Physics stays deterministic across thread counts. The math functions of the C library, such as sine, may differ between platforms, which matters only for replays that cross platforms.
@@ -1002,7 +1002,7 @@ local scene = require('haylen.scene')
 
 local buttons = {'left', 'right', 'jump'}
 local random = m.random(7)
-local recorder = input.newRecorder({buttons = buttons, data = random:state()})
+local recorder = input.newRecorder({buttons = buttons, data = random:save()})
 local playback = nil
 
 scene.push({
@@ -1021,7 +1021,7 @@ scene.push({
     -- Replays the run from its first step with the same random numbers.
     replay = function(self)
         playback = input.newPlayback(input.loadRecording(recorder:bytes()))
-        random:setState(playback.data)
+        random:restore(playback.data)
     end,
 })
 ```

@@ -57,7 +57,7 @@ std::vector<std::byte> PortableStates3D::makeState() {
     PortableStates3D scene;
     scene.run(60);
     std::vector<std::byte> bytes;
-    scene.world.savePortableState(bytes);
+    scene.world.encode(bytes);
     return bytes;
 }
 
@@ -87,7 +87,7 @@ std::vector<std::byte> PortableStates3D::damage(std::span<const std::uint8_t> in
 
 std::optional<physics3d::PortableStateError3D::Problem> PortableStates3D::restore(std::span<const std::byte> bytes) {
     try {
-        world.restorePortableState(bytes);
+        world.decode(bytes);
     } catch (const physics3d::PortableStateError3D& error) {
         return error.getProblem();
     }

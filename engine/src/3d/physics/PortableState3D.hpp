@@ -20,7 +20,7 @@ namespace haylen::physics3d {
 
 class World;
 
-// The portable state of a 3D world in the format of Haylen, which `World::savePortableState` writes and `World::restorePortableState` reads. It starts with a signature and the version of the format and lists the gravity, the bodies that the app added and the joints between them, each value little-endian in records whose layout the type of each joint decides, so no update of the physics library changes it. The reader treats every byte as hostile.
+// The portable state of a 3D world in the format of Haylen, which `World::encode` writes and `World::decode` reads. It starts with a signature and the version of the format and lists the gravity, the bodies that the app added and the joints between them, each value little-endian in records whose layout the type of each joint decides, so no update of the physics library changes it. The reader treats every byte as hostile.
 class PortableState3D final {
   public:
     static void save(const World& world, std::vector<std::byte>& bytes);

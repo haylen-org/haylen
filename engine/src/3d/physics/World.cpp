@@ -598,7 +598,7 @@ std::uint64_t World::computeStateHash() const {
     return getSimulation().computeStateHash();
 }
 
-void World::saveState(WorldState3D& state) const {
+void World::save(WorldState3D& state) const {
     checkLive();
     const Simulation& simulated = getSimulation();
     state.layout = simulated.computeLayoutHash();
@@ -610,10 +610,10 @@ void World::saveState(WorldState3D& state) const {
     }
 }
 
-void World::restoreState(const WorldState3D& state) {
+void World::restore(const WorldState3D& state) {
     checkLive();
     if (!state.isSaved()) {
-        throw std::invalid_argument("No 3D physics world saved into this state. Save it with \"saveState\" before restoring it.");
+        throw std::invalid_argument("No 3D physics world saved into this state. Save it with \"save\" before restoring it.");
     }
 
     if (state.layout != getSimulation().computeLayoutHash() || state.velocities.size() != characters.size()) {
@@ -635,12 +635,12 @@ void World::restoreState(const WorldState3D& state) {
     collectEvents();
 }
 
-void World::savePortableState(std::vector<std::byte>& bytes) const {
+void World::encode(std::vector<std::byte>& bytes) const {
     checkLive();
     PortableState3D::save(*this, bytes);
 }
 
-void World::restorePortableState(std::span<const std::byte> bytes) {
+void World::decode(std::span<const std::byte> bytes) {
     checkLive();
     PortableState3D::restore(*this, bytes);
     for (Motion& motion : motions) {

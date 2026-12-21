@@ -47,7 +47,7 @@ function Home:start()
 end
 
 function Home:layoutChanged(wide, roomy)
-    local state = self.feed and self.feed:saveState()
+    local state = self.feed and self.feed:save()
     self.gui:set('topBar', {visible = not wide})
     self.gui:replaceChildren('body', {self:body(wide, roomy)})
     self.stories = self.gui:collection('stories')
@@ -56,7 +56,7 @@ function Home:layoutChanged(wide, roomy)
     self.feed:setItems(Social.feed())
     Widgets.bindPost(self.feed)
     if state then
-        self.feed:restoreState(state)
+        self.feed:restore(state)
     end
     if roomy then
         self.gui:collection('suggested'):setItems(self:suggestions())

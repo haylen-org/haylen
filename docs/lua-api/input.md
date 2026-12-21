@@ -2189,7 +2189,7 @@ local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 local random = m.random(42)
-local recorder = input.newRecorder({buttons = {'left', 'right', 'jump'}, players = 1, data = random:state()})
+local recorder = input.newRecorder({buttons = {'left', 'right', 'jump'}, players = 1, data = random:save()})
 
 scene.push({
     fixedUpdate = function(self, step)
@@ -2284,7 +2284,7 @@ local scene = require('haylen.scene')
 local function replay(bytes)
     local playback = input.newPlayback(input.loadRecording(bytes))
     local random = m.random(0)
-    random:setState(playback.data)
+    random:restore(playback.data)
     scene.push({
         fixedUpdate = function(self, step)
             if playback.finished then

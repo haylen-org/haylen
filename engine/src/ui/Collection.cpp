@@ -125,7 +125,7 @@ void Collection::saveKeptState(NodeStateStore::State& state) const {
     if (keptPlace) {
         state.place = keptPlace;
     } else if (source && getCount() > 0) {
-        State saved = saveState();
+        State saved = save();
         state.place = NodeStateStore::State::Place{.item = std::move(saved.item), .distance = saved.distance, .focused = std::move(saved.focused)};
     }
 
@@ -155,7 +155,7 @@ void Collection::restoreKeptPlace() {
 
     const NodeStateStore::State::Place place = std::move(*keptPlace);
     keptPlace.reset();
-    restoreState({.item = place.item, .distance = place.distance, .focused = place.focused});
+    restore({.item = place.item, .distance = place.distance, .focused = place.focused});
 }
 
 // A change of the arrangement or of the types arranges the items again, and a change of the types, the placeholder or the layout builds the table of types again.
@@ -2214,7 +2214,7 @@ std::vector<std::size_t> Collection::getSelected() const {
 }
 
 // The range that showed may hold items that a change removed before the next draw, and then no item keeps the place.
-Collection::State Collection::saveState() const {
+Collection::State Collection::save() const {
     State saved;
     if (visibleRange && source && visibleRange->first < source->getCount()) {
         const std::size_t first = visibleRange->first;
@@ -2227,7 +2227,7 @@ Collection::State Collection::saveState() const {
 }
 
 // The saved item goes back to its saved distance from the start of the view and the saved focus returns, for the items that still exist.
-void Collection::restoreState(const State& value) {
+void Collection::restore(const State& value) {
     checkFinite(value.distance, "distance of a saved state");
     if (const std::optional<std::size_t> index = findItem(value.item)) {
         const ScrollRequest request{.align = ScrollAlign::Start, .offset = 0.0F, .animated = false};

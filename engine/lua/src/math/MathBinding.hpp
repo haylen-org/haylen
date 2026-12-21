@@ -89,8 +89,8 @@ class MathBinding final {
     [[nodiscard]] static haylen::math::Vec3 randomInBox(haylen::math::Random& self, const haylen::math::Box3D& box);
     static int randomWeightedIndex(lua_State* L);
     static int randomShuffle(lua_State* L);
-    static int randomState(lua_State* L);
-    static int randomSetState(lua_State* L);
+    static int randomSave(lua_State* L);
+    static int randomRestore(lua_State* L);
 
     static int noiseNew(lua_State* L);
     [[nodiscard]] static float noisePerlin(haylen::math::Noise2D& self, float x, float y);

@@ -4284,9 +4284,9 @@ scene.push({
 })
 ```
 
-### collection:saveState()
+### collection:save()
 
-Returns where the collection is, so that `restoreState` brings it back later. The table holds up to three fields. The field `item` is the id of the first item in view, and `distance` is how far its start lies from the start of the view. The field `focused` is the item that has the focus. Before the first draw, or once every item in view left, the table has no `item`, and without a focused item it has no `focused`. It keeps a place by item rather than by offset.
+Returns where the collection is, so that `restore` brings it back later. The table holds up to three fields. The field `item` is the id of the first item in view, and `distance` is how far its start lies from the start of the view. The field `focused` is the item that has the focus. Before the first draw, or once every item in view left, the table has no `item`, and without a focused item it has no `focused`. It keeps a place by item rather than by offset.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4294,11 +4294,11 @@ local ui = require('haylen.ui')
 local gui = ui.mount(ui.collection{id = 'items', height = 600, types = {item = {template = ui.label{part = 'name', bind = {text = 'name'}}}}})
 local list = gui:collection('items')
 list:setItems({{id = 'a', name = 'First'}, {id = 'b', name = 'Second'}})
-local saved = list:saveState()
+local saved = list:save()
 print(saved.item, saved.distance, saved.focused)
 ```
 
-### collection:restoreState(state)
+### collection:restore(state)
 
 Brings the saved item back to its saved distance, and gives the focus back to the saved item. It does so for the items that still exist, whatever happened to the other items meanwhile. An unknown key raises `Unknown option "<key>".`.
 
@@ -4327,12 +4327,12 @@ function Inventory:enter()
     self.list = self.gui:collection('items')
     self.list:setItems(self.items)
     if self.saved then
-        self.list:restoreState(self.saved)
+        self.list:restore(self.saved)
     end
 end
 
 function Inventory:exit()
-    self.saved = self.list:saveState()
+    self.saved = self.list:save()
 end
 
 scene.push(setmetatable({}, Inventory))

@@ -292,8 +292,8 @@ class Collection : public Component {
         return visibleRange;
     }
     [[nodiscard]] std::vector<std::size_t> getSelected() const;
-    [[nodiscard]] State saveState() const;
-    void restoreState(const State& value);
+    [[nodiscard]] State save() const;
+    void restore(const State& value);
 
     // Returns the cell that shows an item, or null while the item has none.
     [[nodiscard]] CollectionCell* findCell(std::size_t index) const noexcept;

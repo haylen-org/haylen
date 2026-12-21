@@ -4147,7 +4147,7 @@ random:reseed(1)
 print(random:nextFloat() == first) -- true
 ```
 
-### random:state()
+### random:save()
 
 Returns the whole state of the generator as a string of 32 bytes. Keep it in a replay, a save or the data of an [input recording](input.md#recordings), and the generator draws the same numbers again from that point.
 
@@ -4155,22 +4155,22 @@ Returns the whole state of the generator as a string of 32 bytes. Keep it in a r
 local m = require('haylen.math')
 
 local random = m.random(7)
-local saved = random:state()
+local saved = random:save()
 local first = random:integer(1, 6)
-random:setState(saved)
+random:restore(saved)
 print(random:integer(1, 6) == first) -- true
 ```
 
-### random:setState(state)
+### random:restore(saved)
 
-Restores a state that `random:state()` returned. A string of another length raises `A random state needs 32 bytes.`, and 32 zero bytes raise `A random state cannot be all zeros.`
+Restores a state that `random:save()` returned. A string of another length raises `A random state needs 32 bytes.`, and 32 zero bytes raise `A random state cannot be all zeros.`
 
 ```lua
 local m = require('haylen.math')
 
 local random = m.random(3)
 local copy = m.random(0)
-copy:setState(random:state())
+copy:restore(random:save())
 print(copy:nextFloat() == random:nextFloat()) -- true
 ```
 
@@ -6237,8 +6237,8 @@ These messages come from the functions and methods of the module. Messages that 
 | `bad argument #1 to 'weightedIndex' (expected at least one weight)` | The weights of `random:weightedIndex` are empty. |
 | `Weights must be finite and not negative.` | A weight of `random:weightedIndex` or `m.weightedChoice` is negative or not finite. |
 | `A weighted pick needs at least one positive weight.` | The weights of `random:weightedIndex` are all zero. |
-| `A random state needs 32 bytes.` | The state of `random:setState` has another length. |
-| `A random state cannot be all zeros.` | The state of `random:setState` holds only zero bytes. |
+| `A random state needs 32 bytes.` | The state of `random:restore` has another length. |
+| `A random state cannot be all zeros.` | The state of `random:restore` holds only zero bytes. |
 | `The option "<option>" is required.` | The `columns` or `rows` of a noise grid are missing. |
 | `The option "<option>" must be a whole number from 1 to 16384.` | The `columns` or `rows` of a noise grid are out of range. |
 | `The grid holds <count> samples, more than the limit of 16777216.` | A noise grid is too large. |

@@ -1043,7 +1043,7 @@ TEST_F(CollectionTest, RestoresTheSavedStateById) {
     frames(3);
     list.focusItem(404);
     frames(3);
-    const Collection::State state = list.saveState();
+    const Collection::State state = list.save();
     EXPECT_EQ(state.item, "i401");
     EXPECT_FLOAT_EQ(state.distance, -25.0F);
     EXPECT_EQ(state.focused, "i405");
@@ -1054,7 +1054,7 @@ TEST_F(CollectionTest, RestoresTheSavedStateById) {
     std::vector<CollectionItems::Item> items = makeItems(1000);
     std::ranges::reverse(items);
     show(restored, items);
-    restored.restoreState(state);
+    restored.restore(state);
     frames(8);
     EXPECT_NEAR(getItemBounds(restored, 599).y - restored.getBounds().y, -25.0F, 0.5F);
     EXPECT_EQ(getFocusedItem(), "i405");

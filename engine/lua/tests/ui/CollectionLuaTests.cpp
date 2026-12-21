@@ -169,7 +169,7 @@ TEST_F(CollectionLuaTest, ReportsTheErrorsOfItsMethods) {
     EXPECT_NE(error("list:setPages({count = 10})").find("The option \"load\" must be a function."), std::string::npos);
     EXPECT_NE(error("list:setPages({load = function() end})").find("The option \"count\" is required."), std::string::npos);
     EXPECT_NE(error("list:setPages({count = 10, pageSize = 0, load = function() end})").find("The option \"pageSize\" must be at least 1."), std::string::npos);
-    EXPECT_NE(error("list:restoreState({item = 'i1', place = 3})").find("Unknown option \"place\"."), std::string::npos);
+    EXPECT_NE(error("list:restore({item = 'i1', place = 3})").find("Unknown option \"place\"."), std::string::npos);
     EXPECT_NE(error("list:remove(math.maxinteger)").find("The index 9223372036854775807 is outside the items of the collection \"list\", which holds 100."), std::string::npos);
     EXPECT_NE(error("gui:set('list', {types = {row = {template = ui.label{}}, [1] = 'card'}})").find("The types of a collection are named by strings, not by a number."), std::string::npos);
     EXPECT_NE(error("gui:set('list', {types = {row = {template = ui.label{}, [2] = 1}}})").find("The fields of the collection type \"row\" are named by strings, not by a number."), std::string::npos);
@@ -179,7 +179,7 @@ TEST_F(CollectionLuaTest, ReportsTheErrorsOfItsMethods) {
     EXPECT_NE(error("list.scrollOffset = 0 / 0").find("The scroll offset of the collection \"list\" must be a finite number."), std::string::npos);
     EXPECT_NE(error("list:scrollBy(math.huge)").find("The distance to scroll of the collection \"list\" must be a finite number."), std::string::npos);
     EXPECT_NE(error("list:scrollTo(5, {offset = -math.huge})").find("The offset of a scroll to an item of the collection \"list\" must be a finite number."), std::string::npos);
-    EXPECT_NE(error("list:restoreState({item = 'i5', distance = 0 / 0})").find("The distance of a saved state of the collection \"list\" must be a finite number."), std::string::npos);
+    EXPECT_NE(error("list:restore({item = 'i5', distance = 0 / 0})").find("The distance of a saved state of the collection \"list\" must be a finite number."), std::string::npos);
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return list.scrollOffset"), "120.0");
 
@@ -221,12 +221,12 @@ TEST_F(CollectionLuaTest, ReadsItsStateThroughProperties) {
     EXPECT_EQ(fixture.lua("return list.scrollOffset .. ' ' .. list.focusedItem"), "180.0 i7");
     EXPECT_EQ(fixture.lua("local focus = ui.focused() return focus.id .. ' ' .. focus.item .. ' ' .. tostring(focus.part)"), "list i7 nil");
 
-    fixture.runLua("state = list:saveState() list.scrollOffset = 3000 list:restoreState(state)");
+    fixture.runLua("state = list:save() list.scrollOffset = 3000 list:restore(state)");
     fixture.frames(4);
     EXPECT_EQ(fixture.lua("return state.item .. ' ' .. state.distance .. ' ' .. state.focused .. ' ' .. list.scrollOffset"), "i4 0.0 i7 180.0");
 
     // A state saved right after every item left keeps no item, and the empty id of an item that did not load names none.
-    fixture.runLua("list:remove(1, list.count) emptied = list:saveState()");
+    fixture.runLua("list:remove(1, list.count) emptied = list:save()");
     EXPECT_EQ(fixture.lua("return tostring(emptied.item) .. ' ' .. tostring(list:indexOf(''))"), "nil nil");
 }
 

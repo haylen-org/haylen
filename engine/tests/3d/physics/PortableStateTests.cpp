@@ -28,7 +28,7 @@ class PhysicsPortableState3DTest : public ::testing::Test {
 
     static std::vector<std::byte> save(test::PortableStates3D& scene) {
         std::vector<std::byte> bytes;
-        scene.getWorld().savePortableState(bytes);
+        scene.getWorld().encode(bytes);
         return bytes;
     }
 

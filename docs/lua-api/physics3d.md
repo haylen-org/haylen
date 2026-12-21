@@ -207,40 +207,40 @@ Returns an integer that hashes the whole state that the steps advance, bit for b
 local hash = world:stateHash()
 ```
 
-### world:saveState([state])
+### world:save([state])
 
 Saves the state of the world into a new [`WorldState3D`](#worldstate3d), or into the `WorldState3D` it is given, and returns it: every body, soft body, joint and vehicle with the contacts that its steps advance, and every character with its place, turn and velocity. Saving into the same state again reuses its memory. The time of a force field and what the step hooks of the app keep stay out of it, and the app keeps them next to the state.
 
 ```lua
-local saved = world:saveState()
-world:saveState(saved)
+local saved = world:save()
+world:save(saved)
 ```
 
-### world:restoreState(state)
+### world:restore(state)
 
-Takes the world back to a `WorldState3D` of `world:saveState`, so the steps after it run as they ran after the save, with the same `stateHash`. The state restores into the world that saved it or into another one that holds the same bodies, soft bodies, joints, vehicles and characters, made in the same order. The bodies draw where the state puts them, without motion between. A state of a world that holds other ones raises `The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.` and leaves the world as it was, and a state that no world saved into raises `No 3D physics world saved into this state. Save it with "saveState" before restoring it.`
+Takes the world back to a `WorldState3D` of `world:save`, so the steps after it run as they ran after the save, with the same `stateHash`. The state restores into the world that saved it or into another one that holds the same bodies, soft bodies, joints, vehicles and characters, made in the same order. The bodies draw where the state puts them, without motion between. A state of a world that holds other ones raises `The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.` and leaves the world as it was, and a state that no world saved into raises `No 3D physics world saved into this state. Save it with "save" before restoring it.`
 
 ```lua
-local saved = world:saveState()
+local saved = world:save()
 for i = 1, 10 do world:step(1 / 60) end
-world:restoreState(saved)
+world:restore(saved)
 ```
 
-### world:savePortableState()
+### world:encode()
 
-Returns the portable state of the world as a string of bytes, in a format of Haylen with a version that no update of the physics library changes: the gravity, every body that the app added with its type, the kind of its shape, its place, its velocities, its sleep and its properties, and every joint between those bodies with its state. A game writes it to a save file, and a server sends it to a player who joins a match or to every player to correct their worlds. The bodies of characters and vehicles, soft bodies and the joints that hold them stay out of it, and the app keeps their state itself. The [physics guide](../3d/physics.md#the-portable-state) compares it with `world:saveState`.
+Returns the portable state of the world as a string of bytes, in a format of Haylen with a version that no update of the physics library changes: the gravity, every body that the app added with its type, the kind of its shape, its place, its velocities, its sleep and its properties, and every joint between those bodies with its state. A game writes it to a save file, and a server sends it to a player who joins a match or to every player to correct their worlds. The bodies of characters and vehicles, soft bodies and the joints that hold them stay out of it, and the app keeps their state itself. The [physics guide](../3d/physics.md#the-portable-state) compares it with `world:save`.
 
 ```lua
-local bytes = world:savePortableState()
+local bytes = world:encode()
 ```
 
-### world:restorePortableState(bytes)
+### world:decode(bytes)
 
-Takes the world to the portable state of a string of bytes or a data view that `world:savePortableState` made, in this world or in another one that holds the same bodies and joints, made in the same order. The world checks every byte and every value, and its bodies and joints, before it changes anything, so a refused state leaves it as it was. The steps after it run steadily from the bodies where the state puts them, without the contacts that `world:saveState` keeps, so they follow the steps of the world that saved it closely but not bit for bit. A state that is damaged or was made by another version of Haylen raises `The portable state of a 3D world is damaged or was not made by this version of Haylen.`, and a state of a world that holds other bodies or joints raises `The portable state holds other bodies or joints than this 3D world. Restore it into a world that holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects.`
+Takes the world to the portable state of a string of bytes or a data view that `world:encode` made, in this world or in another one that holds the same bodies and joints, made in the same order. The world checks every byte and every value, and its bodies and joints, before it changes anything, so a refused state leaves it as it was. The steps after it run steadily from the bodies where the state puts them, without the contacts that `world:save` keeps, so they follow the steps of the world that saved it closely but not bit for bit. A state that is damaged or was made by another version of Haylen raises `The portable state of a 3D world is damaged or was not made by this version of Haylen.`, and a state of a world that holds other bodies or joints raises `The portable state holds other bodies or joints than this 3D world. Restore it into a world that holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects.`
 
 ```lua
-local bytes = world:savePortableState()
-other:restorePortableState(bytes)
+local bytes = world:encode()
+other:decode(bytes)
 ```
 
 ### World properties
@@ -305,10 +305,10 @@ crates:remove():destroy() -- Takes the last crate out and destroys it.
 
 ## WorldState3D
 
-A `WorldState3D` is the state of a world at one moment, which [`world:saveState`](#worldsavestatestate) makes and [`world:restoreState`](#worldrestorestatestate) takes back. It is a snapshot for rollback, replays and tests that lives in the memory of the app while it runs, and has no fields or methods. It is no save file and no network message, so it is never written to a file or sent: the players of a rollback game send each other their inputs and compare [`world:stateHash()`](#worldstatehash) to find out when their worlds went apart, as the [physics guide](../3d/physics.md#saving-and-restoring-the-state) explains.
+A `WorldState3D` is the state of a world at one moment, which [`world:save`](#worldsavestate) makes and [`world:restore`](#worldrestorestate) takes back. It is a snapshot for rollback, replays and tests that lives in the memory of the app while it runs, and has no fields or methods. It is no save file and no network message, so it is never written to a file or sent: the players of a rollback game send each other their inputs and compare [`world:stateHash()`](#worldstatehash) to find out when their worlds went apart, as the [physics guide](../3d/physics.md#saving-and-restoring-the-state) explains.
 
 ```lua
-local saved = world:saveState()
+local saved = world:save()
 print(type(saved)) -- userdata
 ```
 

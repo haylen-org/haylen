@@ -538,8 +538,8 @@ int CollectionBinding::visibleRange(lua_State* L) {
     return 2;
 }
 
-int CollectionBinding::saveState(lua_State* L) {
-    const haylen::ui::Collection::State state = check(L).saveState();
+int CollectionBinding::save(lua_State* L) {
+    const haylen::ui::Collection::State state = check(L).save();
     lua_createtable(L, 0, 3);
     if (!state.item.empty()) {
         lua::Stack::push(L, state.item);
@@ -556,7 +556,7 @@ int CollectionBinding::saveState(lua_State* L) {
     return 1;
 }
 
-int CollectionBinding::restoreState(lua_State* L) {
+int CollectionBinding::restore(lua_State* L) {
     haylen::ui::Collection& collection = check(L);
     luaL_checktype(L, 2, LUA_TTABLE);
     lua::Table::checkFields(L, 2, {kStateFields});
@@ -564,7 +564,7 @@ int CollectionBinding::restoreState(lua_State* L) {
     lua::Table::readField(L, 2, "item", state.item);
     lua::Table::readField(L, 2, "distance", state.distance);
     lua::Table::readField(L, 2, "focused", state.focused);
-    collection.restoreState(state);
+    collection.restore(state);
     return 0;
 }
 
@@ -700,8 +700,8 @@ void CollectionBinding::install(lua_State* L) {
         .function("indexOf", &lua::Binding::native<&indexOf>)
         .function("cellOf", &lua::Binding::native<&cellOf>)
         .function("visibleRange", &lua::Binding::native<&visibleRange>)
-        .function("saveState", &lua::Binding::native<&saveState>)
-        .function("restoreState", &lua::Binding::native<&restoreState>)
+        .function("save", &lua::Binding::native<&save>)
+        .function("restore", &lua::Binding::native<&restore>)
         .property("count", &lua::Binding::native<&count>)
         .property("scrollOffset", &lua::Binding::native<&scrollOffset>, &lua::Binding::native<&setScrollOffset>)
         .property("contentLength", &lua::Binding::native<&contentLength>)

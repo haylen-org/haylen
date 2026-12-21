@@ -586,21 +586,21 @@ TEST(Physics3DLuaTest, SavesAStateInMemoryAndStepsFromItToTheSameHash) {
         end
         world = build()
         for i = 1, 20 do world:step(1 / 60) end
-        state = world:saveState()
-        reused = world:saveState(state)
+        state = world:save()
+        reused = world:save(state)
         for i = 1, 40 do world:step(1 / 60) end
         ahead = world:stateHash()
-        world:restoreState(state)
+        world:restore(state)
         for i = 1, 40 do world:step(1 / 60) end
         twin = build()
-        twin:restoreState(state)
+        twin:restore(state)
         for i = 1, 40 do twin:step(1 / 60) end
     )");
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return type(state) .. ' ' .. tostring(reused == state) .. ' ' .. tostring(world:stateHash() == ahead) .. ' ' .. tostring(twin:stateHash() == ahead)"), "userdata true true true");
-    EXPECT_EQ(fixture.lua("world:addBody({shape = physics3d.newSphere(0.5)}) local ok, message = pcall(world.restoreState, world, state) return message:match('The state.*')"), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.");
-    EXPECT_EQ(fixture.lua("return tostring((pcall(world.restoreState, world, 'bytes')))"), "false");
+    EXPECT_EQ(fixture.lua("world:addBody({shape = physics3d.newSphere(0.5)}) local ok, message = pcall(world.restore, world, state) return message:match('The state.*')"), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.");
+    EXPECT_EQ(fixture.lua("return tostring((pcall(world.restore, world, 'bytes')))"), "false");
 }
 
 TEST(Physics3DLuaTest, RestoresAPortableStateFromBytesIntoAWorldBuiltInTheSameOrder) {
@@ -620,17 +620,17 @@ TEST(Physics3DLuaTest, RestoresAPortableStateFromBytesIntoAWorldBuiltInTheSameOr
         for i = 1, 20 do world:step(1 / 60) end
         hinge.motor = {state = 'velocity', targetVelocity = 1.5}
         crate.friction = 0.8
-        bytes = world:savePortableState()
+        bytes = world:encode()
         height = crate.position.y
         twin = build()
-        twin:restorePortableState(bytes)
+        twin:decode(bytes)
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("return type(bytes) .. ' ' .. tostring(#twin:savePortableState() == #bytes)"), "string true");
+    EXPECT_EQ(fixture.lua("return type(bytes) .. ' ' .. tostring(#twin:encode() == #bytes)"), "string true");
     EXPECT_EQ(fixture.lua("return string.format('%s %.1f %s %.1f', tostring(crate.position.y == height), crate.friction, hinge.motor.state, hinge.motor.targetVelocity)"), "true 0.8 velocity 1.5");
-    EXPECT_EQ(fixture.lua("twin:addBody({shape = physics3d.newSphere(0.5)}) local ok, message = pcall(twin.restorePortableState, twin, bytes) return message:match('The portable.*')"), "The portable state holds other bodies or joints than this 3D world. Restore it into a world that holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.restorePortableState, world, 'bytes') return message:match('The portable.*')"), "The portable state of a 3D world is damaged or was not made by this version of Haylen.");
+    EXPECT_EQ(fixture.lua("twin:addBody({shape = physics3d.newSphere(0.5)}) local ok, message = pcall(twin.decode, twin, bytes) return message:match('The portable.*')"), "The portable state holds other bodies or joints than this 3D world. Restore it into a world that holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.decode, world, 'bytes') return message:match('The portable.*')"), "The portable state of a 3D world is damaged or was not made by this version of Haylen.");
 }
 
 } // namespace haylen::lua::physics3d

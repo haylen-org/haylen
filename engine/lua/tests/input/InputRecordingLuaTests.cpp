@@ -30,7 +30,7 @@ TEST_F(InputRecordingLuaTest, RecordsAndReplaysThePlayersWithTheirRandomNumbers)
         local m = require('haylen.math')
         buttons = {'left', 'right', 'attack'}
         random = m.random(99)
-        recorder = input.newRecorder({buttons = buttons, players = 2, data = random:state()})
+        recorder = input.newRecorder({buttons = buttons, players = 2, data = random:save()})
         typed = {}
         local pattern = {2, 0, 2, 0, 0, 4, 0, 1, 1, 0}
         for step, mask in ipairs(pattern) do
@@ -46,7 +46,7 @@ TEST_F(InputRecordingLuaTest, RecordsAndReplaysThePlayersWithTheirRandomNumbers)
         local recording = input.loadRecording(recorder:bytes())
         local playback = input.newPlayback(recording)
         local replayRandom = require('haylen.math').random(1)
-        replayRandom:setState(playback.data)
+        replayRandom:restore(playback.data)
         local same = recording.steps == 10 and recording.players == 2 and recording.buttons[3] == 'attack'
         local index = 0
         while not playback.finished do
@@ -66,8 +66,8 @@ TEST_F(InputRecordingLuaTest, RecordsAndReplaysThePlayersWithTheirRandomNumbers)
         EXPECT_NE(fixture.lua("input.newRecorder({buttons = {}})").find("An input recording needs from 1 to 32 buttons."), std::string::npos);
         EXPECT_NE(fixture.lua("input.newRecorder({buttons = {'a'}, size = 1})").find("Unknown option \"size\"."), std::string::npos);
         EXPECT_NE(fixture.lua("input.newPlayback(recorder):seek(11)").find("The playback has steps from 0 to 10."), std::string::npos);
-        EXPECT_NE(fixture.lua("random:setState('short')").find("A random state needs 32 bytes."), std::string::npos);
-        EXPECT_NE(fixture.lua("random:setState(string.rep('\\0', 32))").find("A random state cannot be all zeros."), std::string::npos);
+        EXPECT_NE(fixture.lua("random:restore('short')").find("A random state needs 32 bytes."), std::string::npos);
+        EXPECT_NE(fixture.lua("random:restore(string.rep('\\0', 32))").find("A random state cannot be all zeros."), std::string::npos);
 
         fixture.runLua("saved = recorder:bytes()");
         lua_getglobal(fixture.lua(), "saved");

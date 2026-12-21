@@ -63,7 +63,7 @@ TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
     Scene scene(backend);
     scene.run(30);
     WorldState3D state;
-    scene.world.saveState(state);
+    scene.world.save(state);
     const std::uint64_t saved = scene.world.computeStateHash();
 
     scene.run(90);
@@ -71,7 +71,7 @@ TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
     const math::Vec3 top = scene.crates.back().getPosition();
     const math::Vec3 walker = scene.character->getTransform().position;
 
-    scene.world.restoreState(state);
+    scene.world.restore(state);
     EXPECT_EQ(scene.world.computeStateHash(), saved);
     scene.run(90);
     EXPECT_EQ(scene.world.computeStateHash(), ahead);
@@ -84,9 +84,9 @@ TEST_F(PhysicsWorldState3DTest, RestoresIntoAnotherWorldBuiltInTheSameOrder) {
     Scene second(backend);
     first.run(45);
     WorldState3D state;
-    first.world.saveState(state);
+    first.world.save(state);
 
-    second.world.restoreState(state);
+    second.world.restore(state);
     EXPECT_EQ(second.world.computeStateHash(), first.world.computeStateHash());
     first.run(60);
     second.run(60);
@@ -97,12 +97,12 @@ TEST_F(PhysicsWorldState3DTest, RestoresIntoAnotherWorldBuiltInTheSameOrder) {
 TEST_F(PhysicsWorldState3DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndStaysAsItWas) {
     Scene scene(backend);
     WorldState3D state;
-    scene.world.saveState(state);
+    scene.world.save(state);
     scene.world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.2F}}), .position = {5.0F, 3.0F, 0.0F}});
     scene.run(5);
     const std::uint64_t now = scene.world.computeStateHash();
 
-    EXPECT_EQ(refusal([&] { scene.world.restoreState(state); }), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.");
+    EXPECT_EQ(refusal([&] { scene.world.restore(state); }), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.");
     EXPECT_EQ(scene.world.computeStateHash(), now);
 }
 
@@ -111,18 +111,18 @@ TEST_F(PhysicsWorldState3DTest, RefusesAStateThatNoWorldSavedAndStaysAsItWas) {
     scene.run(10);
     const std::uint64_t now = scene.world.computeStateHash();
 
-    EXPECT_EQ(refusal([&] { scene.world.restoreState(WorldState3D{}); }), "No 3D physics world saved into this state. Save it with \"saveState\" before restoring it.");
+    EXPECT_EQ(refusal([&] { scene.world.restore(WorldState3D{}); }), "No 3D physics world saved into this state. Save it with \"save\" before restoring it.");
     EXPECT_EQ(scene.world.computeStateHash(), now);
 }
 
 TEST_F(PhysicsWorldState3DTest, EndsSavesAndRestoresOnceDestroyed) {
     Scene scene(backend);
     WorldState3D state;
-    scene.world.saveState(state);
+    scene.world.save(state);
     scene.character.reset();
     scene.world.destroy();
-    EXPECT_THROW(scene.world.saveState(state), std::logic_error);
-    EXPECT_THROW(scene.world.restoreState(state), std::logic_error);
+    EXPECT_THROW(scene.world.save(state), std::logic_error);
+    EXPECT_THROW(scene.world.restore(state), std::logic_error);
 }
 
 } // namespace haylen::physics3d

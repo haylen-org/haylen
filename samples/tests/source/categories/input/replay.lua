@@ -15,7 +15,7 @@ local touchLook = require('categories.input.touch-look')
 local Replay = haylen.class('Replay', Test)
 
 Replay.code = [[
-local recorder = input.newRecorder({buttons = {'left', 'right', 'jump'}, data = random:state()})
+local recorder = input.newRecorder({buttons = {'left', 'right', 'jump'}, data = random:save()})
 recorder:write(1, input.actions())  -- Each fixed step records the buttons of player 1.
 recorder:advance(hash)
 local playback = input.newPlayback(input.loadRecording(recorder:bytes()))
@@ -81,12 +81,12 @@ function Replay:resetWorld(randomState)
     self.hopper = {x = 0, y = 0, vy = 0, facing = 1, moving = false}
     self.sparks = {}
     self.random = m.random(1)
-    self.random:setState(randomState)
+    self.random:restore(randomState)
     self.step, self.stepHash = 0, self:hash(0)
 end
 
 function Replay:startRecording()
-    local seed = m.random(os.time()):state()
+    local seed = m.random(os.time()):save()
     self.recorder = input.newRecorder({buttons = kButtons, data = seed})
     self.playback = nil
     self.mismatches = 0

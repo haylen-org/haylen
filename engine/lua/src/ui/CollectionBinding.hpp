@@ -97,8 +97,8 @@ class CollectionBinding final {
     static int indexOf(lua_State* L);
     static int cellOf(lua_State* L);
     static int visibleRange(lua_State* L);
-    static int saveState(lua_State* L);
-    static int restoreState(lua_State* L);
+    static int save(lua_State* L);
+    static int restore(lua_State* L);
     static int count(lua_State* L);
     static int scrollOffset(lua_State* L);
     static int setScrollOffset(lua_State* L);
