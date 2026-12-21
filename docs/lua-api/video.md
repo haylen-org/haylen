@@ -260,7 +260,7 @@ The class `graphics::Video` plays a video into its texture, with the decoder of 
 
 ```cpp
 const auto file = engine.getAssets().load<std::shared_ptr<haylen::graphics::VideoFile>>("video", "videos/intro.mp4");
-std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::plugins::VideoPlugin>().create(engine, file, {.autoplay = true});
+std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::graphics::VideoPlugin>().create(engine, file, {.autoplay = true});
 const haylen::core::Connection ended = video->ended.connect([] { haylen::core::Log::info("The intro video ended."); });
 ```
 

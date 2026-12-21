@@ -652,6 +652,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/VectorImage.cpp
   src/graphics/VectorImageResource.cpp
   src/graphics/Video.cpp
+  src/graphics/VideoPlugin.cpp
   src/graphics/TransformHandle.cpp
   src/graphics/Viewport.cpp
   src/input/ActionMap.cpp
@@ -864,7 +865,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Physics2DPlugin.cpp
   src/plugins/Physics3DPlugin.cpp
   src/plugins/TiledPlugin.cpp
-  src/plugins/VideoPlugin.cpp
   src/scenes/PluginScene.cpp
   src/scenes/SceneTypesService.cpp
   src/scenes/ScenesPlugin.cpp

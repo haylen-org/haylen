@@ -25,8 +25,8 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
-#include "haylen/plugins/VideoPlugin.hpp"
 #include "platform/Player.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
@@ -242,7 +242,7 @@ TEST_F(EnginePluginsTest, RemovesAndChoosesThePluginsThatTheEngineSectionOfHayle
     // clang-format on
     test::EngineFixture fixture(files, std::move(application));
 
-    EXPECT_EQ(fixture.engine().findService<plugins::VideoPlugin>(), nullptr);
+    EXPECT_EQ(fixture.engine().findService<graphics::VideoPlugin>(), nullptr);
     EXPECT_NE(fixture.engine().findService<net::NetPlugin>(), nullptr);
     const auto* chosen = static_cast<const Recorder*>(fixture.engine().findObject(Names::intern("test.Tool")).self);
     ASSERT_NE(chosen, nullptr);

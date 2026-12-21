@@ -9,6 +9,7 @@
 #include "audio/BusConverter.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -17,14 +18,13 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/VideoPlugin.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::graphics {
 
 void VideoBinding::Release::disconnect() {
     if (const std::shared_ptr<haylen::graphics::Video> alive = video.lock()) {
-        lua::Runtime::getEngine(main).getService<haylen::plugins::VideoPlugin>().release(*alive);
+        lua::Runtime::getEngine(main).getService<haylen::graphics::VideoPlugin>().release(*alive);
     }
 
     video.reset();
@@ -54,7 +54,7 @@ std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L, bool
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    haylen::plugins::VideoPlugin& videos = engine.getService<haylen::plugins::VideoPlugin>();
+    haylen::graphics::VideoPlugin& videos = engine.getService<haylen::graphics::VideoPlugin>();
     std::shared_ptr<haylen::graphics::Video> video;
     if (lua::Userdata::test<haylen::graphics::VideoFile>(L, 1) != nullptr) {
         video = videos.create(engine, lua::Userdata::checkShared<haylen::graphics::VideoFile>(L, 1), options);
@@ -122,7 +122,7 @@ int VideoBinding::seek(lua_State* L) {
 }
 
 int VideoBinding::release(lua_State* L) {
-    lua::Runtime::getEngine(L).getService<haylen::plugins::VideoPlugin>().release(lua::Userdata::check<haylen::graphics::Video>(L, 1));
+    lua::Runtime::getEngine(L).getService<haylen::graphics::VideoPlugin>().release(lua::Userdata::check<haylen::graphics::Video>(L, 1));
     return 0;
 }
 

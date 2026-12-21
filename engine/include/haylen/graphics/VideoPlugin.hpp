@@ -14,7 +14,7 @@
 #include "haylen/graphics/VideoFile.hpp"
 #include "haylen/platform/VideoDecodersClient.hpp"
 
-namespace haylen::plugins {
+namespace haylen::graphics {
 
 // Plays the videos of the app with the decoder of the platform that `haylen.platform.VideoDecoders` provides, keeping each one current at the start of every frame until it is released or the app stops. The files come from the asset `video`, so they follow the delivery of the content, and a file that changes opens its videos again at the time they show.
 class VideoPlugin final : public core::Plugin {
@@ -30,13 +30,13 @@ class VideoPlugin final : public core::Plugin {
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Creates a video of a file that the asset `video` loaded, which opens at once. Throws `std::invalid_argument` for invalid options.
-    [[nodiscard]] std::shared_ptr<graphics::Video> create(core::Engine& engine, std::shared_ptr<graphics::VideoFile> file, const graphics::Video::Options& options);
+    [[nodiscard]] std::shared_ptr<Video> create(core::Engine& engine, std::shared_ptr<VideoFile> file, const Video::Options& options);
 
     // Creates a video that loads the asset `video` of the path in the background, so a file that is not on the device downloads first, and opens once it loaded or fails with the reason it did not. Throws `std::invalid_argument` for invalid options and an `assets::LoadError` for a path that no asset can load.
-    [[nodiscard]] std::shared_ptr<graphics::Video> create(core::Engine& engine, std::string_view path, const graphics::Video::Options& options);
+    [[nodiscard]] std::shared_ptr<Video> create(core::Engine& engine, std::string_view path, const Video::Options& options);
 
     // Closes the video and stops keeping it current.
-    void release(graphics::Video& video);
+    void release(Video& video);
 
     [[nodiscard]] std::size_t getVideoCount() const noexcept {
         return videos.size();
@@ -45,8 +45,8 @@ class VideoPlugin final : public core::Plugin {
   private:
     // A video whose file loads in the background, which gives the load up once the video is released.
     struct Loading {
-        std::weak_ptr<graphics::Video> video;
-        assets::Handle<std::shared_ptr<graphics::VideoFile>> file;
+        std::weak_ptr<Video> video;
+        assets::Handle<std::shared_ptr<VideoFile>> file;
         core::ScopedConnection done;
     };
 
@@ -54,7 +54,7 @@ class VideoPlugin final : public core::Plugin {
     [[nodiscard]] static bool isSettled(const Loading& entry);
 
     // Opens the decoder of a file of the package on a worker, which answers at once on a platform without decoders.
-    [[nodiscard]] graphics::Video::Opener makeOpener(core::Engine& engine, const std::string& path) const;
+    [[nodiscard]] Video::Opener makeOpener(core::Engine& engine, const std::string& path) const;
 
     // Whether a video loads or plays in a frame that its process mode runs, so its picture changes.
     [[nodiscard]] bool isMoving() const;
@@ -64,13 +64,13 @@ class VideoPlugin final : public core::Plugin {
     // The object of the decoders of the platform, which is empty on a platform without them.
     HaylenObject decodersObject{};
     platform::VideoDecodersClient decoders;
-    std::vector<std::shared_ptr<graphics::Video>> videos;
+    std::vector<std::shared_ptr<Video>> videos;
     std::vector<Loading> loading;
     core::ScopedConnection reloads;
 
     // The videos the frame updates, kept between frames so they allocate nothing, and whether one of them loaded or played in the last frame.
-    std::vector<std::shared_ptr<graphics::Video>> updating;
+    std::vector<std::shared_ptr<Video>> updating;
     bool animating = false;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::graphics

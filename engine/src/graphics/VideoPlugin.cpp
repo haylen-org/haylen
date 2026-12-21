@@ -1,4 +1,4 @@
-#include "haylen/plugins/VideoPlugin.hpp"
+#include "haylen/graphics/VideoPlugin.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -14,7 +14,7 @@
 #include "haylen/io/Package.hpp"
 #include "io/LentPackageReader.hpp"
 
-namespace haylen::plugins {
+namespace haylen::graphics {
 
 void VideoPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.video");
@@ -38,7 +38,7 @@ void VideoPlugin::start(core::Engine& engine) {
 }
 
 void VideoPlugin::stop(core::Engine&) {
-    for (const std::shared_ptr<graphics::Video>& video : videos) {
+    for (const std::shared_ptr<Video>& video : videos) {
         video->close();
     }
 
@@ -55,11 +55,11 @@ void VideoPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageCont
     const core::FrameClock& clock = engine.getClock();
     updating.assign(videos.begin(), videos.end());
     animating = false;
-    for (const std::shared_ptr<graphics::Video>& video : updating) {
+    for (const std::shared_ptr<Video>& video : updating) {
         const core::ProcessMode mode = video->getProcessMode() == core::ProcessMode::Inherit ? core::ProcessMode::Pausable : video->getProcessMode();
         const bool running = clock.canProcess(mode);
         video->update(clock.getUnscaledDelta(), running);
-        animating = animating || video->getState() == graphics::Video::State::Loading || (video->isPlaying() && running);
+        animating = animating || video->getState() == Video::State::Loading || (video->isPlaying() && running);
     }
 
     updating.clear();
@@ -75,23 +75,23 @@ bool VideoPlugin::isMoving() const {
     return animating;
 }
 
-std::shared_ptr<graphics::Video> VideoPlugin::create(core::Engine& engine, std::shared_ptr<graphics::VideoFile> file, const graphics::Video::Options& options) {
-    auto video = std::make_shared<graphics::Video>(engine.getJobs(), engine.getGraphics(), engine.getService<graphics::ExternalTextures>(), engine.getService<haylen::audio::AudioPlugin>().getMixer(), options);
+std::shared_ptr<Video> VideoPlugin::create(core::Engine& engine, std::shared_ptr<VideoFile> file, const Video::Options& options) {
+    auto video = std::make_shared<Video>(engine.getJobs(), engine.getGraphics(), engine.getService<ExternalTextures>(), engine.getService<audio::AudioPlugin>().getMixer(), options);
     videos.push_back(video);
-    graphics::Video::Opener opener = makeOpener(engine, file->getPath());
+    Video::Opener opener = makeOpener(engine, file->getPath());
     video->load(std::move(file), std::move(opener));
     return video;
 }
 
 // The load settles on the frame thread, and its entry leaves at the start of a later frame, once the video took its file or its failure, since the handle that settles it is the one the entry holds.
-std::shared_ptr<graphics::Video> VideoPlugin::create(core::Engine& engine, std::string_view path, const graphics::Video::Options& options) {
-    auto video = std::make_shared<graphics::Video>(engine.getJobs(), engine.getGraphics(), engine.getService<graphics::ExternalTextures>(), engine.getService<haylen::audio::AudioPlugin>().getMixer(), options);
-    assets::Handle<std::shared_ptr<graphics::VideoFile>> file = engine.getAssets().loadAsync<std::shared_ptr<graphics::VideoFile>>("video", path);
+std::shared_ptr<Video> VideoPlugin::create(core::Engine& engine, std::string_view path, const Video::Options& options) {
+    auto video = std::make_shared<Video>(engine.getJobs(), engine.getGraphics(), engine.getService<ExternalTextures>(), engine.getService<audio::AudioPlugin>().getMixer(), options);
+    assets::Handle<std::shared_ptr<VideoFile>> file = engine.getAssets().loadAsync<std::shared_ptr<VideoFile>>("video", path);
     videos.push_back(video);
 
     // clang-format off
-    core::Connection done = file.onDone([this, &engine, weak = std::weak_ptr<graphics::Video>(video)](const assets::Handle<std::shared_ptr<graphics::VideoFile>>& loaded) {
-        const std::shared_ptr<graphics::Video> alive = weak.lock();
+    core::Connection done = file.onDone([this, &engine, weak = std::weak_ptr<Video>(video)](const assets::Handle<std::shared_ptr<VideoFile>>& loaded) {
+        const std::shared_ptr<Video> alive = weak.lock();
         if (!alive) {
             return;
         }
@@ -101,7 +101,7 @@ std::shared_ptr<graphics::Video> VideoPlugin::create(core::Engine& engine, std::
             return;
         }
 
-        const std::shared_ptr<graphics::VideoFile>& source = loaded.get();
+        const std::shared_ptr<VideoFile>& source = loaded.get();
         alive->load(source, makeOpener(engine, source->getPath()));
     }, getLifetime());
     // clang-format on
@@ -110,11 +110,11 @@ std::shared_ptr<graphics::Video> VideoPlugin::create(core::Engine& engine, std::
 }
 
 bool VideoPlugin::isSettled(const Loading& entry) {
-    const std::shared_ptr<graphics::Video> video = entry.video.lock();
-    return video == nullptr || video->getFile() != nullptr || video->getState() == graphics::Video::State::Failed;
+    const std::shared_ptr<Video> video = entry.video.lock();
+    return video == nullptr || video->getFile() != nullptr || video->getState() == Video::State::Failed;
 }
 
-graphics::Video::Opener VideoPlugin::makeOpener(core::Engine& engine, const std::string& path) const {
+Video::Opener VideoPlugin::makeOpener(core::Engine& engine, const std::string& path) const {
     // clang-format off
     return [target = decoders, &package = engine.getPackage(), path] {
         // A platform without decoders answers before the file opens, so no lent reader waits for a release.
@@ -129,18 +129,18 @@ graphics::Video::Opener VideoPlugin::makeOpener(core::Engine& engine, const std:
 
 // Opening a video runs no code of the app, so the videos of the file reopen in place.
 void VideoPlugin::reopen(core::Engine& engine, const std::string& path) {
-    for (const std::shared_ptr<graphics::Video>& video : videos) {
-        const std::shared_ptr<graphics::VideoFile>& file = video->getFile();
+    for (const std::shared_ptr<Video>& video : videos) {
+        const std::shared_ptr<VideoFile>& file = video->getFile();
         if (file && file->getPath() == path) {
             video->reopen(makeOpener(engine, path));
         }
     }
 }
 
-void VideoPlugin::release(graphics::Video& video) {
+void VideoPlugin::release(Video& video) {
     video.close();
     std::erase_if(loading, [&video](const Loading& entry) { return entry.video.lock().get() == &video; });
-    std::erase_if(videos, [&video](const std::shared_ptr<graphics::Video>& entry) { return entry.get() == &video; });
+    std::erase_if(videos, [&video](const std::shared_ptr<Video>& entry) { return entry.get() == &video; });
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::graphics

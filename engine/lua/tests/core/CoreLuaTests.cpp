@@ -13,9 +13,9 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/VideoPlugin.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "runtime/Owners.hpp"
@@ -212,7 +212,7 @@ TEST(CoreLuaTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
     fixture.runLua("haylen = require('haylen')");
     EXPECT_EQ(fixture.lua("return haylen.config.engine.remove[1] .. ' ' .. #haylen.config.engine.remove"), "haylen.video 1");
     EXPECT_EQ(fixture.lua("return haylen.config.engine.choose['haylen.net.Net']"), "haylen.net");
-    EXPECT_EQ(fixture.engine().findService<haylen::plugins::VideoPlugin>(), nullptr);
+    EXPECT_EQ(fixture.engine().findService<haylen::graphics::VideoPlugin>(), nullptr);
     EXPECT_NE(fixture.engine().findService<haylen::net::NetPlugin>(), nullptr);
 }
 
