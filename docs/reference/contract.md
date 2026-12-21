@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 116 of the contract.
+The engine follows version 117 of the contract.
 
 ## The context content
 
@@ -4332,7 +4332,7 @@ What the editor asks about.
 | `text` | `string` | The whole text, valid during the call. |
 | `position` | `struct<Position>` | The caret, or the start of the selection. |
 | `end` | `struct<Position>` | The end of the selection, the caret without one. |
-| `trigger` | `u32` | The code point whose typing asked, or 0 when a key or a command asked. |
+| `trigger` | `char` | The character whose typing asked, or none when a key or a command asked. |
 
 #### The struct `LanguageProvider.Suggestion` of ui
 

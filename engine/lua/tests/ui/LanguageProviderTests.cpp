@@ -25,7 +25,7 @@ class LanguageProviderTest : public ::testing::Test, public test::LuaUiFixture {
     }
 };
 
-// A method that answers in the call fills the list and hears the request with its places counted from one and the code point that asked, the suggestion that the person accepts replaces the word, and a provider that ends answers no more.
+// A method that answers in the call fills the list and hears the request with its places counted from one and the character that asked, the suggestion that the person accepts replaces the word, and a provider that ends answers no more.
 TEST_F(LanguageProviderTest, AnswersInTheCall) {
     // clang-format off
     getFixture().runLua(R"(
@@ -44,7 +44,7 @@ TEST_F(LanguageProviderTest, AnswersInTheCall) {
     mountEditor();
     type(U"pr");
     frames(2);
-    EXPECT_EQ(getFixture().lua("return string.format('%s %s %d %d %s %d', seen.language, seen.document, seen.position.line, seen.position.column, seen.text, seen.trigger)"), "lua main.lua 1 2 p 0");
+    EXPECT_EQ(getFixture().lua("return string.format('%s %s %d %d %s %d', seen.language, seen.document, seen.position.line, seen.position.column, seen.text, tostring(seen.trigger))"), "lua main.lua 1 2 p nil");
 
     key(input::Key::Enter);
     frames(2);
@@ -52,7 +52,7 @@ TEST_F(LanguageProviderTest, AnswersInTheCall) {
 
     type(U".");
     frames(2);
-    EXPECT_EQ(getFixture().lua("return utf8.char(seen.trigger) .. ' ' .. calls"), ". 2");
+    EXPECT_EQ(getFixture().lua("return seen.trigger .. ' ' .. calls"), ". 2");
 
     getFixture().runLua("provider:disconnect()");
     frames(2);

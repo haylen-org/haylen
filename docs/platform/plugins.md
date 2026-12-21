@@ -359,6 +359,7 @@ Every value of the contract has one form in Lua, in the arguments that a method 
 | Value | Lua form |
 | --- | --- |
 | Numbers, booleans and texts | Numbers, booleans and strings. |
+| Characters | Strings of one character, and `nil` for none. |
 | Vectors, matrices, quaternions, colors, rectangles and 2D transforms | The values of `haylen.math`. |
 | Enums | The names of their values, such as `'fill'`. |
 | Names | Strings. |

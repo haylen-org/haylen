@@ -29,6 +29,7 @@ class ContractGeneratorTest:
         ("u32", "uint32_t count", "std::uint32_t count{};"),
         ("i64", "int64_t large", "std::int64_t large{};"),
         ("u64", "uint64_t huge", "std::uint64_t huge{};"),
+        ("char", "uint32_t letter", "char32_t letter{};"),
         ("f32", "float ratio", "float ratio{};"),
         ("f64", "double precise", "double precise{};"),
         ("string", "HaylenString label", "std::string_view label{};"),

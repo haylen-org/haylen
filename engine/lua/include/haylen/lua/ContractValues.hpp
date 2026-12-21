@@ -93,6 +93,10 @@ class ContractValues final {
         std::vector<Reference> lent;
     };
 
+    // Pushes a code point as a string of its one character in UTF-8, or `nil` for the code point 0, which stands for none, and reads one back.
+    static void pushCharacter(lua_State* L, char32_t character);
+    [[nodiscard]] static char32_t readCharacter(lua_State* L, int index);
+
     static void pushName(lua_State* L, HaylenName name);
     [[nodiscard]] static HaylenName readName(lua_State* L, int index);
 

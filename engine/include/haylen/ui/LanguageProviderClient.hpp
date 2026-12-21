@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `24e36dd406449ad09db010c8485db9b199c857475e336eef1d6ff739947219f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `acf25957554699daff46e14eeae5c58550c68c4b8ed92e9d70b8dfbd2bffda67`.
 #pragma once
 
 #include <array>
@@ -111,7 +111,7 @@ class LanguageProviderClient final {
         std::string_view text{};
         LanguageProviderClient::Position position{};
         LanguageProviderClient::Position end{};
-        std::uint32_t trigger{};
+        char32_t trigger{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiLanguageProviderRequest toC(const Request& value) noexcept {

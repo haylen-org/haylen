@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bf8b2f9d3f6883655d24853c61e9e3f0939b0e3bcad73708e08c625c801ad54f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `af985ebc56c627a711b3fd3700f831062c3e1f3dd358091a0a2f8489a260f24b`.
 #pragma once
 
 #include <cstddef>
@@ -162,7 +162,7 @@ class ScriptedLanguageProvider final : public haylen::ui::LanguageProviderProvid
         lua_setfield(L, -2, "position");
         pushUiLanguageProviderPosition(L, value.end);
         lua_setfield(L, -2, "end");
-        haylen::lua::Stack::push(L, value.trigger);
+        haylen::lua::ContractValues::pushCharacter(L, value.trigger);
         lua_setfield(L, -2, "trigger");
     }
 

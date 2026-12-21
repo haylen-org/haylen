@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4a18d6eba7d0806e111dacb7509077a6f678afccfa362f3c1c0cdb50fbb4e305`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1708fc07b3d07c587478da196b32a41694e052af97b84703205c0738b74908ad`.
 #pragma once
 
 #include <array>
@@ -350,7 +350,7 @@ class LanguageProviderClientBinding final {
         lua_pop(L, 1);
         lua_getfield(L, table, "trigger");
         if (!lua_isnil(L, -1)) {
-            result.trigger = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+            result.trigger = haylen::lua::ContractValues::readCharacter(L, -1);
         }
         lua_pop(L, 1);
         return result;

@@ -3,12 +3,15 @@
 #include <format>
 #include <optional>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Utf8.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -82,6 +85,31 @@ ContractValues::Lent::~Lent() {
 
 void ContractValues::Lent::add(lua_State* L) {
     lent.emplace_back(L, -1);
+}
+
+void ContractValues::pushCharacter(lua_State* L, char32_t character) {
+    if (character == U'\0') {
+        lua_pushnil(L);
+        return;
+    }
+
+    std::string text;
+    haylen::core::Utf8::append(text, character);
+    Stack::push(L, text);
+}
+
+char32_t ContractValues::readCharacter(lua_State* L, int index) {
+    if (lua_isnil(L, index)) {
+        return U'\0';
+    }
+
+    const std::string_view text = Stack::read<std::string_view>(L, index);
+    if (!haylen::core::Utf8::isValid(text) || haylen::core::Utf8::countCodePoints(text) != 1) {
+        luaL_error(L, "The text \"%s\" is not one character. Give a string of one character, or nil for none.", std::string(text).c_str());
+    }
+
+    std::size_t offset = 0;
+    return haylen::core::Utf8::decode(text, offset);
 }
 
 void ContractValues::pushName(lua_State* L, HaylenName name) {

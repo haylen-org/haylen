@@ -78,6 +78,7 @@ Every field, parameter and return names one kind. A type of the same holder or c
 | Kind | C form | C++ form |
 | --- | --- | --- |
 | `bool`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64` | `bool`, `int32_t`, `uint32_t`, `int64_t`, `uint64_t`, `float`, `double` | The same types. |
+| `char` | `uint32_t`, a code point of Unicode, `0` for none | `char32_t` |
 | `string` | `HaylenString`, a pointer and a size in UTF-8 | `std::string_view` |
 | `bytes` | `HaylenBytes` | `std::span<const std::byte>` |
 | `name` | `HaylenName`, a name that the kernel interns | `HaylenName` |

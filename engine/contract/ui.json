@@ -962,8 +962,8 @@
             },
             {
               "name": "trigger",
-              "type": "u32",
-              "documentation": "The code point whose typing asked, or 0 when a key or a command asked."
+              "type": "char",
+              "documentation": "The character whose typing asked, or none when a key or a command asked."
             }
           ]
         },

@@ -1091,7 +1091,7 @@ The definition takes these keys, with at least one of the methods of a service:
 | `signatureTriggers` | string | Optional. The characters whose typing asks for the signature, such as `'(,'`. |
 | `owner` | table or userdata | Optional. The owner that the provider ends with, the [default owner](events.md#owners) without it. |
 
-The editors call each method with the table as `self`, a request and a function that takes the answer, so a method is written as `function(self, request, done)`. The request is `{id, revision, document, language, text, position, end, trigger}`, with the whole text, the caret or the start of the selection in `position` and its end in `end`, each a position `{line, column}` counted from 1 with columns in characters, and the code point of the character that asked in `trigger`, or `0` when a key or a command asked, which `utf8.char` turns into the character. A method answers in one of three ways: it returns the answer, it returns a promise that resolves with it, or it returns nothing and calls `done` with the answer once it has it, in the call or in a later frame. An edit is `{from, to, text}` with two positions in the text of the request.
+The editors call each method with the table as `self`, a request and a function that takes the answer, so a method is written as `function(self, request, done)`. The request is `{id, revision, document, language, text, position, end, trigger}`, with the whole text, the caret or the start of the selection in `position` and its end in `end`, each a position `{line, column}` counted from 1 with columns in characters, and the character that asked in `trigger`, such as `'.'`, or `nil` when a key or a command asked. A method answers in one of three ways: it returns the answer, it returns a promise that resolves with it, or it returns nothing and calls `done` with the answer once it has it, in the call or in a later frame. An edit is `{from, to, text}` with two positions in the text of the request.
 
 These errors can happen:
 
@@ -1108,6 +1108,9 @@ local provider = ui.addLanguageProvider{
     language = 'lua',
     suggestionTriggers = '.',
     suggest = function(self, request)
+        if request.trigger == '.' then
+            return {suggestions = {{label = 'x', kind = 'field'}, {label = 'y', kind = 'field'}}}
+        end
         return {suggestions = {{label = 'print', kind = 'function', detail = 'print(...)'}}}
     end,
     format = function(self, request, done)
