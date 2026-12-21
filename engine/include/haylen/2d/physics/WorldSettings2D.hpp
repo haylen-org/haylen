@@ -11,8 +11,8 @@ namespace haylen::physics2d {
 
 // How a 2D world starts. Speeds are in world units per second. Unset speeds keep the values the backend chooses, which the built-in `box2d` tunes in meters: a speed limit of 400 meters per second, overlaps pushed apart at up to 3 meters per second, and bounces and hit events from 1 meter per second. More than one thread steps the world on the job system the world receives, except on the web, which runs on one thread.
 struct WorldSettings2D {
-    // The keys of the `physics2d` section of `haylen.json`: the settings below and the `categories` that `CollisionCategories2D` reads.
-    static constexpr std::array<std::string_view, 14> kSectionKeys{"gravity", "pixelsPerMeter", "subSteps", "threads", "continuous", "sleepEnabled", "interpolate", "contactHertz", "contactDampingRatio", "contactPushSpeed", "maxLinearSpeed", "restitutionThreshold", "hitThreshold", "categories"};
+    // The keys of the `physics2d` section of `haylen.json`: the settings below, the `categories` that `CollisionCategories2D` reads and the `backend` of new worlds that `Physics2DPlugin` reads.
+    static constexpr std::array<std::string_view, 15> kSectionKeys{"gravity", "pixelsPerMeter", "subSteps", "threads", "continuous", "sleepEnabled", "interpolate", "contactHertz", "contactDampingRatio", "contactPushSpeed", "maxLinearSpeed", "restitutionThreshold", "hitThreshold", "categories", "backend"};
 
     math::Vec2 gravity{0.0F, 980.0F};
     float pixelsPerMeter = 64.0F;

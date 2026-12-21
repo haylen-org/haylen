@@ -1,6 +1,6 @@
 # 📖 `haylen.physics2d`
 
-The module `haylen.physics2d` simulates 2D rigid bodies through the backend of each world, which is Box2D unless a plugin selects another one. Use it for anything that must collide, bounce, stack, hang from joints or be found with ray casts and queries, from falling crates to platformer characters and trigger zones. It also builds ropes, ragdolls, vehicles, characters, grabbers, force fields, explosions, destructible terrain, fractures and fluids. The [physics guide](../2d/physics.md) explains worlds, units, stepping, threads and sleeping, and the solutions to the problems that physics games meet most often.
+The module `haylen.physics2d` simulates 2D rigid bodies through the backend of each world, which is Box2D unless the app picks the backend of a plugin. Use it for anything that must collide, bounce, stack, hang from joints or be found with ray casts and queries, from falling crates to platformer characters and trigger zones. It also builds ropes, ragdolls, vehicles, characters, grabbers, force fields, explosions, destructible terrain, fractures and fluids. The [physics guide](../2d/physics.md) explains worlds, units, stepping, threads and sleeping, and the solutions to the problems that physics games meet most often.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -39,7 +39,7 @@ Positions, sizes, distances and velocities are in world units, the units of the 
 
 ### Backends
 
-A backend is the physics engine that simulates a world. The built-in backend is `box2d`, and a C++ plugin may register and select another one, as the [guide](../2d/physics.md#backends) explains.
+A backend is the physics engine that simulates a world. The built-in backend is `box2d`, a plugin may add another one, and the key `backend` of the `physics2d` section of `haylen.json` picks the backend of new worlds, as the [guide](../2d/physics.md#backends) explains.
 
 #### physics2d.backends()
 
@@ -4439,6 +4439,7 @@ Invalid input raises Lua errors with these messages.
 | `The type "haylen.Body2D" has no writable property "<name>".` | A read-only property was written. The type name changes with the userdata. |
 | `A physics world needs positive pixels per meter, from 1 to 64 sub-steps and at least one thread.` | The function `physics2d.world()` got a bad scale, sub-step count or thread count. |
 | `No 2D physics backend is named "<name>". The registered backends are "<names>".` | The option `backend` of `physics2d.world()` names no registered backend. |
+| `The 2D physics backend "<name>" that new worlds take is not registered. The registered backends are "<names>".` | The function `physics2d.world()` creates a world without the option `backend`, and the backend that `physics2d.backend` of `haylen.json` picks is not registered. |
 | `Too many physics worlds exist at once to create another one.` | The function `physics2d.world()` made a physics world while the backend `box2d` holds as many worlds as it can. |
 | `A physics world takes from 1 to 64 sub-steps.` | The property `world.subSteps` got a count outside 1 to 64. |
 | `A physics speed needs to be finite and zero or more.` | A speed of the world, or the sleep threshold of a body, is negative or not finite. |

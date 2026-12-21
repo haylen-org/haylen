@@ -1164,13 +1164,22 @@ class Ghosts final : public haylen::physics2d::ContactListener2D {
 
 A backend is the physics engine that simulates the worlds. The built-in backend is Box2D, named `box2d`. Box2D is a dependency that the engine pins, and the backend lives in `engine/src/2d/physics/box2d/`, the only place of the engine that includes the headers of Box2D or names its types, which a test of the repository checks.
 
-The `physics2d::Physics2DPlugin` keeps the backends in its `physics2d::BackendRegistry2D`, where `box2d` joins as any backend of a plugin does. The registry selects the backend it got first until a plugin selects another, and every new world takes the selected one. A C++ plugin adds its backend in its own `start`, which runs once the plugin of 2D physics started, and selects it there.
+The `physics2d::Physics2DPlugin` keeps the backends in its `physics2d::BackendRegistry2D`, where `box2d` joins as any backend of a plugin does. Every new world takes the selected backend. The app picks it by name with the key `backend` of the `physics2d` section of `haylen.json`, and without the key the registry selects the backend it got first, `box2d`. The key names a backend that a plugin adds later, since plugins add their backends once the plugin of 2D physics started, and a world made while the named backend is missing fails with a sentence that lists the registered backends instead of taking another one.
+
+```json
+{
+    "physics2d": {
+        "backend": "acme"
+    }
+}
+```
+
+A C++ plugin adds its backend in its own `start`, and `select` or `choose` of the registry picks another backend from C++ while the app runs.
 
 ```cpp
 void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {
     haylen::physics2d::BackendRegistry2D& backends = engine.getService<haylen::physics2d::Physics2DPlugin>().getBackends();
     backends.add(std::make_unique<AcmeBackend>());
-    backends.select("acme");
 }
 ```
 
@@ -1192,6 +1201,43 @@ const std::shared_ptr<haylen::physics2d::World2D> crowd = physics2d.createWorld(
 ```
 
 A backend implements `physics2d::Backend2D`, which makes a `physics2d::Simulation2D` for each world. The world checks every value before it reaches the simulation, keeps the settings and the handles of bodies and joints, runs the step hooks, routes the contact listeners through the `Simulation2D::ContactHandler` that it hands the simulation and ends the simulation when the world ends, so code that uses a world, its helpers and the Lua module behave the same with every backend. The built-in backend runs the contact listeners through the pre-solve callback of Box2D, which a patch of the engine gives the material of each contact.
+
+### Backends of the plugin contract
+
+A plugin of any language reaches 2D physics through three services of the [plugin contract](../reference/contract.md), which the plugin of 2D physics provides. The registry `haylen.physics2d.Backends2D` adds a backend under an owner, removes it and finds a backend by its name. A backend that `find` returns is the object of its plugin, or a loan of a backend of the engine, such as `box2d`, so a plugin wraps the built-in backend instead of writing a physics engine of its own. A backend that leaves, through `remove` or because its owner ends, destroys every world that it simulates first.
+
+A backend of the contract implements the interface `haylen.physics2d.Backend2D`, whose `createSimulation` makes the `haylen.physics2d.Simulation2D` of one world with the settings of the world. The simulation offers what `physics2d::Simulation2D` offers in C++, with bodies, joints, parts and characters as handles. The world still checks every value before it crosses, so a backend of a plugin receives only values that the engine accepts. The shapes of the bodies cross as handles of `haylen.physics2d.Shapes2D`, which reads their geometry, the points of polygons and chains, the pieces of a compound and the children of a compound with their material, filter and sensor flag. A handle of a shape stays valid while a body holds the shape, and for the length of the call of a query that casts it.
+
+```cpp
+class RelayBackend final : public haylen::physics2d::Backend2DProvider {
+  public:
+    explicit RelayBackend(haylen::physics2d::Backend2DClient inner) noexcept : box2d(inner) {}
+
+    std::string_view getName() noexcept override {
+        return "relay";
+    }
+
+    haylen::physics2d::Simulation2DClient createSimulation(const haylen::physics2d::Simulation2DClient::Settings& settings) override {
+        return box2d.createSimulation(settings);
+    }
+
+  private:
+    haylen::physics2d::Backend2DClient box2d;
+};
+
+void RelayPlugin::start(haylen::core::Engine& engine) {
+    const auto backends = engine.getClient<haylen::physics2d::Backends2DClient>();
+    owner = engine.getClient<haylen::core::LifetimesClient>().create({});
+    backend = std::make_unique<RelayBackend>(backends.find("box2d"));
+    (void)backends.add(backend->getClient(), owner);
+}
+```
+
+A body takes the structs of the contract that its backend reads in `next` of `Body2D::Options`, such as the material of a solver of a plugin, which the backend finds in the chain of the options of `addBody`. A backend skips a struct that it does not know, and refuses one that its writer marks as required with the code `unsupported`, as the built-in backend does with every struct.
+
+The service `haylen.physics2d.Worlds2D` lists the worlds that the plugin of 2D physics made, with the name of the backend of each one, and adds to a world the step hooks and the helpers of plugins under an owner. A hook of the interface `haylen.physics2d.StepHook2D` runs before or after the simulation advances, on the thread that steps the world, as `World2D::addStepHook` does. A helper of the interface `haylen.physics2d.WorldHelper2D` keeps a state of its own in the snapshots of the world: it writes the state as pieces, takes it back from the front of the bytes and answers how many it read, and mixes its state into the state hash of the world. A hook or a helper leaves when it is removed or its owner ends.
+
+Lua lists the backends with `physics2d.backends()` and names one with the option `backend` of `physics2d.world`, while backends, hooks and helpers are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
 
 ### One-way rules
 

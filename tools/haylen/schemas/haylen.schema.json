@@ -206,7 +206,7 @@
         },
         "physics2d": {
             "type": "object",
-            "description": "The settings that every 2D physics world of the app starts from, in world units and seconds, and the names of its collision categories, which the engine reads before any Lua runs.",
+            "description": "The settings that every 2D physics world of the app starts from, in world units and seconds, the names of its collision categories and the backend of new worlds, which the engine reads before any Lua runs.",
             "additionalProperties": false,
             "properties": {
                 "gravity": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
@@ -222,7 +222,8 @@
                 "maxLinearSpeed": {"type": "number", "minimum": 0},
                 "restitutionThreshold": {"type": "number", "minimum": 0},
                 "hitThreshold": {"type": "number", "minimum": 0},
-                "categories": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 32, "uniqueItems": true}
+                "categories": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 32, "uniqueItems": true},
+                "backend": {"type": "string", "minLength": 1, "description": "The name of the backend that new 2D physics worlds take, such as \"box2d\" or the name of a backend that a plugin adds."}
             }
         },
         "physics3d": {
@@ -305,7 +306,7 @@
                 },
                 "choose": {
                     "type": "object",
-                    "description": "The id of the plugin that provides each service, by the name of the service, such as {\"haylen.physics2d.Backends\": \"my-physics\"}.",
+                    "description": "The id of the plugin that provides each service, by the name of the service, such as {\"haylen.physics2d.Backends2D\": \"my-physics\"}.",
                     "additionalProperties": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"}
                 }
             }

@@ -4,19 +4,27 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
+#include "2d/physics/Backends2DService.hpp"
 #include "2d/physics/BodyComponent2D.hpp"
+#include "2d/physics/Shapes2DService.hpp"
 #include "2d/physics/TreeWorlds2D.hpp"
 #include "2d/physics/WorldPart2D.hpp"
+#include "2d/physics/Worlds2DService.hpp"
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/2d/physics/Backends2DClient.hpp"
+#include "haylen/2d/physics/Shapes2DClient.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/io/Path.hpp"
@@ -27,7 +35,7 @@
 
 namespace haylen::physics2d {
 
-Physics2DPlugin::Physics2DPlugin() : treeWorlds(std::make_shared<TreeWorlds2D>()) {}
+Physics2DPlugin::Physics2DPlugin() : shapes(std::make_unique<Shapes2DService>()), worldsService(std::make_unique<Worlds2DService>()), backendsService(std::make_unique<Backends2DService>(backends, *worldsService, *shapes)), treeWorlds(std::make_shared<TreeWorlds2D>()) {}
 
 Physics2DPlugin::~Physics2DPlugin() = default;
 
@@ -35,6 +43,9 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics2d");
     definition.setName("2D physics");
     definition.provide(*this);
+    definition.provide(Backends2DClient::kName, backendsService->getObject());
+    definition.provide(Shapes2DClient::kName, shapes->getObject());
+    definition.provide(Worlds2DClient::kName, worldsService->getObject());
     definition.readSection(kSection);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
@@ -43,6 +54,8 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
 
 void Physics2DPlugin::start(core::Engine& engine) {
     jobs = &engine.getJobs();
+    worldsService->start(engine.getKernel().getLifetimes());
+    backendsService->start(engine.getKernel().getLifetimes(), *jobs);
     backends.add(std::make_unique<box2d::Backend2D>());
     defaults.threads = std::min(static_cast<int>(jobs->getWorkerCount()), kDefaultThreads);
     const core::AppConfig& config = engine.getConfig();
@@ -50,6 +63,14 @@ void Physics2DPlugin::start(core::Engine& engine) {
         const core::JsonReader reader = core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection);
         defaults.readSection(reader);
         categories.readSection(reader);
+        if (const std::optional<core::JsonReader> backend = reader.find("backend")) {
+            std::string name = backend->readText();
+            if (name.empty()) {
+                backend->fail("the name of a 2D physics backend");
+            }
+
+            backends.choose(std::move(name));
+        }
     }
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
@@ -70,6 +91,8 @@ void Physics2DPlugin::stop(core::Engine&) {
         drawings.remove(std::exchange(drawer, 0));
     }
 
+    backendsService->stop();
+    worldsService->stop();
     worlds.clear();
     jobs = nullptr;
 }
@@ -92,6 +115,7 @@ std::shared_ptr<World2D> Physics2DPlugin::createWorld(nodes::World& world, const
     auto made = std::make_shared<World2D>(settings, backend, jobs);
     world.setPart(kWorldPart, std::make_unique<WorldPart2D>(made));
     worlds.emplace_back(made);
+    worldsService->add(made);
     treeWorlds->attach(tree, made);
     return made;
 }

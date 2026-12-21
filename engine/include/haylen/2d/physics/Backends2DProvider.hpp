@@ -1,0 +1,70 @@
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `d6fadc5c2f16a45836f0e1d61e600ccf06766571edc6c6a78053574251e2a9f7`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/2d/physics/Backend2DClient.hpp"
+#include "haylen/2d/physics/Backends2DClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+
+namespace haylen::physics2d {
+
+// The base of an implementation of `haylen.physics2d.Backends2D`, whose object fills the table of the contract with the functions of the class.
+class Backends2DProvider {
+  public:
+    virtual ~Backends2DProvider() = default;
+
+    Backends2DProvider(const Backends2DProvider&) = delete;
+    Backends2DProvider& operator=(const Backends2DProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] Backends2DClient getClient() noexcept {
+        return Backends2DClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static Backends2DProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<Backends2DProvider*>(object.self) : nullptr;
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(Backend2DClient backend, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle backend) = 0;
+    [[nodiscard]] virtual Backend2DClient find(std::string_view name) = 0;
+
+  protected:
+    Backends2DProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenObject backend, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Backends2DClient::kName, "add", {}}, [&] { *result = static_cast<Backends2DProvider*>(self)->add(Backend2DClient(backend), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle backend, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Backends2DClient::kName, "remove", {}}, [&] { static_cast<Backends2DProvider*>(self)->remove(backend); });
+    }
+
+    static HaylenResult findEntry(void* self, HaylenString name, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Backends2DClient::kName, "find", {}}, [&] { *result = static_cast<Backends2DProvider*>(self)->find(haylen::core::ContractValues::fromC(name)).getObject(); });
+    }
+
+    [[nodiscard]] static const HaylenPhysics2DBackends2DTable& getTable() noexcept {
+        static constexpr HaylenPhysics2DBackends2DTable table{.add = &Backends2DProvider::addEntry, .remove = &Backends2DProvider::removeEntry, .find = &Backends2DProvider::findEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::physics2d

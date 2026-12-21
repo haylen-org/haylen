@@ -186,6 +186,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/particles/System.cpp
   src/2d/particles/Trail.cpp
   src/2d/physics/BackendRegistry2D.cpp
+  src/2d/physics/Backends2DService.cpp
   src/2d/physics/Body2D.cpp
   src/2d/physics/BodyComponent2D.cpp
   src/2d/physics/BodyOccluders2D.cpp
@@ -193,6 +194,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/CollisionCategories2D.cpp
   src/2d/physics/CollisionShape2D.cpp
   src/2d/physics/ContactListener2D.cpp
+  src/2d/physics/ContractBackend2D.cpp
+  src/2d/physics/ContractCharacterMotion2D.cpp
+  src/2d/physics/ContractContactFilter2D.cpp
+  src/2d/physics/ContractSimulation2D.cpp
+  src/2d/physics/ContractTypes2D.cpp
+  src/2d/physics/ContractWorldHelper2D.cpp
   src/2d/physics/Explosion2D.cpp
   src/2d/physics/Fluid2D.cpp
   src/2d/physics/ForceField2D.cpp
@@ -201,6 +208,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/Hearing2D.cpp
   src/2d/physics/Joint2D.cpp
   src/2d/physics/JointValidator2D.cpp
+  src/2d/physics/LentBackend2D.cpp
+  src/2d/physics/LentCharacterMotion2D.cpp
+  src/2d/physics/LentContactFilter2D.cpp
+  src/2d/physics/LentSimulation2D.cpp
   src/2d/physics/Material2D.cpp
   src/2d/physics/PathPredictor2D.cpp
   src/2d/physics/Physics2DPlugin.cpp
@@ -211,6 +222,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/RayDebugDraw2D.cpp
   src/2d/physics/Rope2D.cpp
   src/2d/physics/Senses2D.cpp
+  src/2d/physics/Shapes2DService.cpp
   src/2d/physics/Sight2D.cpp
   src/2d/physics/Terrain2D.cpp
   src/2d/physics/TileCollision2D.cpp
@@ -224,6 +236,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/WorldQueries2D.cpp
   src/2d/physics/WorldSettings2D.cpp
   src/2d/physics/WorldSlots2D.cpp
+  src/2d/physics/Worlds2DService.cpp
   src/2d/physics/box2d/Backend2D.cpp
   src/2d/physics/box2d/BodyParts2D.cpp
   src/2d/physics/box2d/CharacterMotion2D.cpp

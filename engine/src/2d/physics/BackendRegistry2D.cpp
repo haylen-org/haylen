@@ -13,39 +13,64 @@ void BackendRegistry2D::add(std::unique_ptr<Backend2D> backend) {
     }
 
     Backend2D& added = *backends.emplace(name, std::move(backend)).first->second;
-    if (selected == nullptr) {
+    if (name == chosen || (selected == nullptr && chosen.empty())) {
         selected = &added;
     }
 }
 
+void BackendRegistry2D::choose(std::string name) {
+    const auto found = backends.find(name);
+    selected = found == backends.end() ? nullptr : found->second.get();
+    chosen = std::move(name);
+}
+
 void BackendRegistry2D::select(std::string_view name) {
     selected = &get(name);
+    chosen = name;
+}
+
+void BackendRegistry2D::remove(std::string_view name) {
+    Backend2D& removed = get(name);
+    if (selected == &removed) {
+        selected = nullptr;
+        chosen = name;
+    }
+
+    backends.erase(backends.find(name));
 }
 
 Backend2D& BackendRegistry2D::get(std::string_view name) const {
     const auto found = backends.find(name);
     if (found == backends.end()) {
-        std::string names;
-        for (const auto& [known, backend] : backends) {
-            names += names.empty() ? std::format("\"{}\"", known) : std::format(", \"{}\"", known);
-        }
-
-        throw std::invalid_argument(std::format("No 2D physics backend is named \"{}\". The registered backends are {}.", name, names));
+        throw std::invalid_argument(std::format("No 2D physics backend is named \"{}\". The registered backends are {}.", name, listNames()));
     }
 
     return *found->second;
 }
 
 Backend2D& BackendRegistry2D::getSelected() const {
-    if (selected == nullptr) {
+    if (selected != nullptr) {
+        return *selected;
+    }
+
+    if (chosen.empty()) {
         throw std::logic_error("No 2D physics backend is registered.");
     }
 
-    return *selected;
+    throw std::invalid_argument(std::format("The 2D physics backend \"{}\" that new worlds take is not registered. The registered backends are {}.", chosen, listNames()));
 }
 
 bool BackendRegistry2D::contains(std::string_view name) const {
     return backends.find(name) != backends.end();
+}
+
+std::string BackendRegistry2D::listNames() const {
+    std::string names;
+    for (const auto& [known, backend] : backends) {
+        names += names.empty() ? std::format("\"{}\"", known) : std::format(", \"{}\"", known);
+    }
+
+    return names;
 }
 
 std::vector<std::string> BackendRegistry2D::getNames() const {

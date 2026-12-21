@@ -419,6 +419,29 @@ TEST_F(BackendRegistry2DTest, RefusesASecondBackendOfOneNameAndAnUnknownName) {
     EXPECT_THROW(static_cast<void>(registry.get("acme")), std::invalid_argument);
 }
 
+TEST_F(BackendRegistry2DTest, GivesNewWorldsTheChosenBackendOnceItIsAddedAndNoOtherOnceItLeaves) {
+    BackendRegistry2D registry;
+    registry.choose("acme");
+    registry.add(std::make_unique<box2d::Backend2D>());
+    try {
+        static_cast<void>(registry.getSelected());
+        FAIL() << "A backend that the app did not choose was selected.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The 2D physics backend \"acme\" that new worlds take is not registered. The registered backends are \"box2d\".");
+    }
+
+    registry.add(std::make_unique<RecordingBackend>("acme", record));
+    EXPECT_EQ(registry.getSelected().getName(), "acme");
+
+    registry.remove("acme");
+    EXPECT_FALSE(registry.contains("acme"));
+    EXPECT_THROW(static_cast<void>(registry.getSelected()), std::invalid_argument);
+    EXPECT_THROW(registry.remove("acme"), std::invalid_argument);
+
+    registry.add(std::make_unique<RecordingBackend>("acme", record));
+    EXPECT_EQ(registry.getSelected().getName(), "acme");
+}
+
 // The world keeps the same contract with every backend: it checks the values before they reach the backend and reports what the backend found.
 TEST_F(BackendRegistry2DTest, GivesTheBackendOfAPluginOnlyCheckedValues) {
     RecordingBackend backend("acme", record);

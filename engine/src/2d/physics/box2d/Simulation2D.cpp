@@ -14,6 +14,8 @@
 #include "2d/physics/box2d/Converter2D.hpp"
 #include "2d/physics/box2d/DebugDraw2D.hpp"
 #include "2d/physics/box2d/Joints2D.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -427,7 +429,9 @@ std::uint64_t Simulation2D::computeLayoutHash() const {
 }
 
 // A shape that the simulation cannot build at its scale leaves no body behind.
+// The built-in backend reads no struct of a plugin, so it refuses the ones that their writers mark as required.
 Simulation2D::BodyId Simulation2D::addBody(const Body2D::Options& options) {
+    core::ContractChain::requireKnown(options.next, {}, Simulation2DClient::kName, "addBody");
     const float scale = getScale();
     b2BodyDef def = b2DefaultBodyDef();
     def.type = Converter2D::toBodyType(options.type);

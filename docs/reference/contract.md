@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 140 of the contract.
+The engine follows version 141 of the contract.
 
 ## The context ai
 
@@ -2610,6 +2610,934 @@ In Lua: the module `haylen.particles2d` reaches it.
 | `add(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module under a name until its owner ends or it is removed. |
 | `remove(module: handle<Module>)` | Nothing | `frame` | `stale` | Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module. |
 | `find(name: string)` | `object<Module>` | `frame` | `notFound` | Finds a module by its name. |
+
+## The context physics2d
+
+The 2D physics of the engine, which the built-in plugin `haylen.physics2d` provides: the backends that simulate the worlds of an app, which plugins add and the app chooses by name, the simulation of one world with its bodies, joints and parts as handles, the shapes of bodies as handles, and the step hooks and helpers that plugins add to the worlds.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.physics2d`.
+
+#### The struct `StatePiece2D` of physics2d
+
+A piece of a saved state.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `data` | `bytes` | The bytes, which the receiver appends to the state. |
+
+### `haylen.physics2d.ContactFilter2D`
+
+An interface. Takes part in the contacts of a simulation on the threads of its step, many at once, as the contact listeners of a world do: it tells whether two bodies whose filters collide may touch and changes the material of a contact that begins or continues. The C++ layer calls it through `physics2d::ContactFilter2DClient` and implements it through `physics2d::ContactFilter2DProvider`.
+
+In Lua: A simulation asks its filter on the threads of its step, where Lua never runs, and scripts refuse contacts through the groups and masks of `haylen.physics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `validate(first: handle<Body>, second: handle<Body>)` | `bool` | `any` | None | Tells whether two bodies may touch in this step. |
+| `adjust(contact: struct<ContactFilter2D.Contact>, material: struct<ContactFilter2D.ContactMaterial>)` | `struct<ContactFilter2D.ContactMaterial>` | `any` | `unsupported` | Returns the material of a contact that begins or continues, which comes with its normal, approach speed and points, whose impulses are still zero. |
+
+#### The struct `ContactFilter2D.ContactPoint` of physics2d
+
+A point where two bodies touch.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `point` | `vec2` | The point in the world. |
+| `separation` | `f32` | How far the bodies are apart at the point, negative where they overlap. |
+| `normalImpulse` | `f32` | The impulse that pushes the bodies apart. |
+| `tangentImpulse` | `f32` | The impulse of the friction. |
+
+#### The struct `ContactFilter2D.Contact` of physics2d
+
+A contact of two bodies, whose handles are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `first` | `handle<Body>` | The first body. |
+| `second` | `handle<Body>` | The second body. |
+| `firstChild` | `i32` | The child of the compound of the first body that touches, or -1. |
+| `secondChild` | `i32` | The child of the compound of the second body that touches, or -1. |
+| `normal` | `vec2` | The direction from the first body to the second. |
+| `speed` | `f32` | The speed of the approach. |
+| `points` | `list<struct<ContactPoint>>` | The points where the bodies touch. |
+
+#### The struct `ContactFilter2D.ContactMaterial` of physics2d
+
+The friction and restitution of one contact, which start as the bodies combine their own.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `friction` | `f32` | The friction. |
+| `restitution` | `f32` | The bounce. |
+
+### `haylen.physics2d.CharacterMotion2D`
+
+An interface. The motion of a character, which a simulation makes around the kinematic body that follows it. The character checks every value before it reaches the motion and calls it on the thread that steps the world, between steps and only while its body lives. The C++ layer calls it through `physics2d::CharacterMotion2DClient` and implements it through `physics2d::CharacterMotion2DProvider`.
+
+In Lua: The motion of a character runs inside its simulation on the thread that steps the world, and scripts move characters through `haylen.physics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `move(delta: vec2)` | `struct<State>` | `any` | None | Moves the character by the delta, pushes the dynamic bodies it walks into and moves its body after it. |
+| `setPosition(value: vec2)` | `struct<State>` | `any` | None | Teleports the character and its body and finds the ground under it. |
+| `clip(velocity: vec2)` | `vec2` | `any` | None | Takes out of a velocity what walls, ceilings and ground stop. |
+| `leaveGround()` | Nothing | `any` | None | Forgets the ground, as the character starts to drop through the platform it stands on. |
+| `getGround()` | `struct<Ground>` | `any` | None | Returns the ground under the feet. |
+| `configure(options: struct<Options>)` | Nothing | `any` | `unsupported` | Takes the slope and the floor distance. |
+| `saveState(bytes: sink<StatePiece2D>)` | Nothing | `any` | None | Writes what the motion keeps between moves, such as the ground it stands on, into the sink. |
+| `restoreState(state: bytes)` | `u64` | `any` | `invalid` | Takes back what `saveState` wrote from the front of the bytes and returns how many it read, failing with `invalid` for bytes that end first. |
+| `hashState(hash: u64)` | `u64` | `any` | None | Mixes what the motion keeps between moves bit for bit into a 64-bit FNV-1a hash and returns it. |
+| `release()` | Nothing | `any` | None | Ends the motion, which the character calls once. |
+
+#### The enum `CharacterMotion2D.GroundState` of physics2d
+
+What a character stands on.
+
+| Value | Description |
+| --- | --- |
+| `onGround` | Ground that the character stands on. |
+| `onSteepGround` | Ground too steep to stand on. |
+| `inAir` | No ground. |
+
+#### The struct `CharacterMotion2D.State` of physics2d
+
+Where the character stands after a move or a teleport, and what it touches.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec2` | Where the character stands. |
+| `grounded` | `bool` | Whether it stands on ground. |
+| `onWall` | `bool` | Whether it touches a wall. |
+| `onCeiling` | `bool` | Whether it touches a ceiling. |
+
+#### The struct `CharacterMotion2D.Ground` of physics2d
+
+The ground under the feet.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<GroundState>` | What the character stands on. |
+| `position` | `vec2` | The point of the ground. |
+| `normal` | `vec2` | The normal of the ground. |
+| `velocity` | `vec2` | The velocity of the ground. |
+| `body` | `handle<Body>` | The body that the character stands on, or 0. |
+
+#### The struct `CharacterMotion2D.Options` of physics2d
+
+The settings of a character that change while it lives.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `maxSlopeAngle` | `f32` | The steepest ground in radians that the character stands on. |
+| `floorDistance` | `f32` | How far below the feet the character finds the ground. |
+
+### `haylen.physics2d.Simulation2D`
+
+An interface. The simulation of one 2D world, which a backend makes, in the world units of the settings of the world. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the casts of rays, `findBodies` and `castLine`, which the threads of a batch of rays and of the senses run side by side while nothing changes the simulation. A body, a joint and a part are handles that name them while they live and never name what comes after them. The C++ layer calls it through `physics2d::Simulation2DClient` and implements it through `physics2d::Simulation2DProvider`.
+
+In Lua: The world calls its simulation on the threads of its steps and queries, where Lua never runs, and scripts reach the simulation through the worlds, bodies and joints of `haylen.physics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `step(deltaSeconds: f32)` | Nothing | `any` | None | Releases the bodies that drop through one-way platforms once their time ends, advances the world by the time in the sub-steps of its settings and destroys the joints whose load passed their break limits. |
+| `readEvents(kind: enum<Event>, contacts: sink<ContactFilter2D.Contact>)` | Nothing | `any` | None | Writes the events of a kind of the last step into the sink. |
+| `readJointBreaks(breaks: sink<Break>)` | Nothing | `any` | None | Writes the joints that the last step broke into the sink. |
+| `readMoves(moves: sink<Move>)` | Nothing | `any` | None | Writes the bodies that the last step moved into the sink. |
+| `setContactFilter(filter: object<ContactFilter2D>)` | Nothing | `any` | None | Takes the filter that takes part in the contacts of the steps, or an object without its table for none, which the world changes only between steps. |
+| `configure(options: struct<Settings>)` | Nothing | `any` | `unsupported` | Takes the settings that may change while the world lives: the gravity, the sub-steps, continuous collision, sleep, the speed limit, the tuning of contacts and the thresholds of bounces and hits. A negative speed keeps the speed that the simulation runs with. Turning sleep off wakes every body, and the other changes wake none. |
+| `getSettings()` | `struct<Settings>` | `any` | None | Returns the settings that the simulation runs with, where each speed that the world left to the backend holds the value the backend chose. |
+| `wakeAll()` | Nothing | `any` | None | Wakes every body. |
+| `getStats()` | `struct<Stats>` | `any` | None | Returns what the world holds and how long its last step took. |
+| `getActiveBodyCount()` | `u64` | `any` | None | Returns the bodies that are awake. |
+| `drawDebug(target: object<debug.DebugDraw>)` | Nothing | `frame` | None | Draws the shapes, joints and contacts in world units through a debug drawing. |
+| `computeStateHash()` | `u64` | `any` | None | Hashes the whole state of the simulation bit for bit, in the units the backend holds it in and in an order that the same steps always give: the transforms, velocities and sleep of every body, the time it still drops through one-way platforms and the loads of every joint, naming bodies and joints by ids that leave out the world, so two simulations built in the same order hash alike. |
+| `saveState(bytes: sink<StatePiece2D>)` | Nothing | `any` | None | Writes everything that the next step reads into the sink, in pieces that the caller appends in order: every body with its transform, velocities, sleep timer and island, every part and contact with the impulses that warm the solver, every joint with its impulses, the settings and what the simulation keeps of its own. |
+| `restoreState(state: bytes)` | `bool` | `any` | None | Takes back a state that `saveState` wrote in a simulation of the same layout, so the steps after it run as they ran after the save, bit for bit, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. |
+| `computeLayoutHash()` | `u64` | `any` | None | Hashes which bodies, parts and joints the simulation holds, with its scale and the changes of the materials, filters, sensor flags and events of its bodies, so a state restores only into a simulation that holds the same. |
+| `addBody(options: struct<BodyOptions>)` | `handle<Body>` | `any` | `invalid`, `unsupported` | Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot build a part of the shape at its scale, which leaves no body behind. |
+| `destroyBody(body: handle<Body>)` | Nothing | `any` | None | Destroys a body with its joints. |
+| `isBodyValid(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body lives. |
+| `getBodySlot(body: handle<Body>)` | `u64` | `any` | None | Returns the place of a body below the count of bodies that the simulation ever held at once, which the world keeps data of each body at. |
+| `getBodyType(body: handle<Body>)` | `enum<BodyType>` | `any` | None | Returns how a body moves. |
+| `setBodyType(body: handle<Body>, type: enum<BodyType>)` | Nothing | `any` | None | Changes how a body moves. |
+| `getBodyTransform(body: handle<Body>)` | `struct<Transform>` | `any` | None | Returns where a body stands. |
+| `setBodyTransform(body: handle<Body>, transform: struct<Transform>)` | Nothing | `any` | `unsupported` | Moves a body at once. |
+| `moveBody(body: handle<Body>, target: struct<Transform>, seconds: f32)` | Nothing | `any` | `unsupported` | Gives a body the velocities that bring it to the target in the time. |
+| `getBodyVector(body: handle<Body>, which: enum<BodyVector>)` | `vec2` | `any` | None | Returns a vector of a body. |
+| `setBodyLinearVelocity(body: handle<Body>, value: vec2)` | Nothing | `any` | None | Sets the velocity of the center of mass of a body. |
+| `getBodyValue(body: handle<Body>, which: enum<BodyValue>)` | `f32` | `any` | None | Returns a number of a body. |
+| `setBodyValue(body: handle<Body>, which: enum<BodyValue>, value: f32)` | Nothing | `any` | None | Sets a number of a body. |
+| `getBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | `bool` | `any` | None | Tells whether a switch of a body is on. |
+| `enableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body on. |
+| `disableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body off. |
+| `hasFastRotation(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body was made with fast rotation, which only `addBody` sets. |
+| `getMotionLocks(body: handle<Body>)` | `struct<MotionLocks>` | `any` | None | Returns the motions that a body never makes. |
+| `setMotionLocks(body: handle<Body>, locks: struct<MotionLocks>)` | Nothing | `any` | `unsupported` | Sets the motions that a body never makes. |
+| `getMassData(body: handle<Body>)` | `struct<MassData>` | `any` | None | Returns the mass of a body. |
+| `setMassData(body: handle<Body>, mass: struct<MassData>)` | Nothing | `any` | `unsupported` | Sets the mass of a body. |
+| `resetMass(body: handle<Body>)` | Nothing | `any` | None | Takes the mass, the center of mass and the inertia of a body from its parts again. |
+| `getVelocityAt(body: handle<Body>, point: vec2)` | `vec2` | `any` | None | Returns the velocity of a point of a body. |
+| `pushBody(body: handle<Body>, push: struct<Push>)` | Nothing | `any` | `unsupported` | Applies a force or an impulse to a body. |
+| `turnBody(body: handle<Body>, turn: struct<Turn>)` | Nothing | `any` | `unsupported` | Applies a torque or an angular impulse to a body. |
+| `setDroppingThrough(body: handle<Body>, seconds: f32)` | Nothing | `any` | None | Lets a body pass through every one-way platform for the time and wakes it, and through a platform it is still inside after that until it leaves it. |
+| `isDroppingThrough(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body passes through one-way platforms now. |
+| `setBodyShape(body: handle<Body>, shape: struct<BodyShape>)` | Nothing | `any` | `invalid`, `unsupported` | Builds the parts of a new shape or sensor flag of a body again, which give the body the mass of their density and area, or gives the parts it has a new material, filter or events, failing with `invalid` as `addBody` does and leaving the body with the shape it had. |
+| `addChild(body: handle<Body>, compound: handle<Shape>)` | Nothing | `any` | `invalid` | Takes the compound of a body with one more child at its end, building only the parts of that child, so the contacts of the other children go on, failing with `invalid` as `addBody` does and leaving the body with the shape it had. |
+| `removeChild(body: handle<Body>, compound: handle<Shape>, index: u32)` | Nothing | `any` | None | Takes the compound of a body without the child at the index, destroying only its parts, so the contacts of the other children go on. |
+| `collectOverlaps(body: handle<Body>, bodies: sink<BodyEntry>)` | Nothing | `any` | None | Writes the bodies inside the sensor parts of a body now into the sink, each once. |
+| `getBodyBounds(body: handle<Body>)` | `rect` | `any` | None | Returns the bounds of the parts of a body in the world. |
+| `readBodyContacts(body: handle<Body>, contacts: sink<ContactFilter2D.Contact>)` | Nothing | `any` | None | Writes the contacts of the parts of a body that touch now into the sink, each read from the body, which comes first. |
+| `isTouching(body: handle<Body>)` | `bool` | `any` | None | Tells whether a part of a body touches another body now. |
+| `readBodyOutlines(body: handle<Body>, outlines: sink<Outline>)` | Nothing | `any` | None | Writes the outlines of the parts of a body in the world into the sink. |
+| `readParts(body: handle<Body>, space: enum<Space>, parts: sink<Part>)` | Nothing | `any` | None | Writes the parts of a body into the sink. |
+| `overlapParts(area: rect, space: enum<Space>, parts: sink<Part>)` | Nothing | `any` | None | Writes the parts of every body whose bounds overlap the rectangle into the sink, sensors and every category included. |
+| `applyWind(part: handle<Part>, wind: struct<Wind>)` | Nothing | `any` | `unsupported` | Pushes a circle, capsule or polygon part with the air that passes it, by the size it shows that air, and turns the lift of the push across the wind. |
+| `getClosestPoint(body: handle<Body>, point: vec2)` | `struct<ClosestPoint>` | `any` | None | Returns the point of the solid parts of a body closest to a point. |
+| `isSolidPolygon(points: list<vec2>)` | `bool` | `any` | None | Tells whether a convex polygon of at most 8 corners is wide enough to make a part of a body at the scale of the world. |
+| `toWorldPoint(body: handle<Body>, local: vec2)` | `vec2` | `any` | None | Turns a point in the space of a body into the world. |
+| `toLocalPoint(body: handle<Body>, point: vec2)` | `vec2` | `any` | None | Turns a point in the world into the space of a body. |
+| `toWorldVector(body: handle<Body>, local: vec2)` | `vec2` | `any` | None | Turns a vector in the space of a body into the world. |
+| `addJoint(options: struct<JointOptions>)` | `handle<Joint>` | `any` | `invalid`, `unsupported` | Makes a joint of options that the world checked, failing with `invalid` and a sentence that says what to change for a joint that the simulation cannot hold at its scale. |
+| `destroyJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint. |
+| `isJointValid(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint lives. |
+| `getJointType(joint: handle<Joint>)` | `enum<JointType>` | `any` | None | Returns what a joint keeps. |
+| `getJointBodies(joint: handle<Joint>)` | `struct<JointBodies>` | `any` | None | Returns the bodies of a joint. |
+| `collectBodyJoints(body: handle<Body>, joints: sink<JointEntry>)` | Nothing | `any` | None | Writes the joints of a body into the sink. |
+| `getJointValue(joint: handle<Joint>, which: enum<JointValue>)` | `f32` | `any` | None | Returns a number of a joint. |
+| `setJointValue(joint: handle<Joint>, which: enum<JointValue>, value: f32)` | Nothing | `any` | None | Sets a number of a joint and wakes its bodies. |
+| `getJointVector(joint: handle<Joint>, which: enum<JointVector>)` | `vec2` | `any` | None | Returns a point or a vector of a joint. |
+| `setJointVector(joint: handle<Joint>, which: enum<JointVector>, value: vec2)` | Nothing | `any` | None | Sets a point or a vector of a joint and wakes its bodies. |
+| `getJointLoad(joint: handle<Joint>)` | `struct<Load>` | `any` | None | Returns the load that a joint holds. |
+| `getConstraintSpring(joint: handle<Joint>)` | `struct<Spring>` | `any` | None | Returns the spring of the constraint of a joint. |
+| `setConstraintSpring(joint: handle<Joint>, spring: struct<Spring>)` | Nothing | `any` | `unsupported` | Sets the spring of the constraint of a joint and wakes its bodies. |
+| `getJointSpring(joint: handle<Joint>)` | `struct<Spring>` | `any` | None | Returns the spring of a joint. |
+| `setJointSpring(joint: handle<Joint>, spring: struct<Spring>)` | Nothing | `any` | `unsupported` | Sets the spring of a joint and wakes its bodies. |
+| `getJointMotor(joint: handle<Joint>)` | `struct<Motor>` | `any` | None | Returns the motor of a joint. |
+| `setJointMotor(joint: handle<Joint>, motor: struct<Motor>)` | Nothing | `any` | `unsupported` | Sets the motor of a joint and wakes its bodies. |
+| `setJointLimits(joint: handle<Joint>, lower: f32, upper: f32)` | Nothing | `any` | None | Sets the limits of a joint, turns them on and wakes its bodies. |
+| `createCharacter(body: handle<Body>, options: struct<CharacterOptions>)` | `object<CharacterMotion2D>` | `any` | `invalid`, `unsupported` | Makes the motion of a character around its kinematic body of options that the character checked. |
+| `castRay(ray: struct<Ray>, collect: enum<Collect>, filter: struct<QueryFilter>)` | `struct<Hit>` | `any` | `unsupported` | Returns the closest hit of a ray, or any hit, where a ray never hits a part it starts inside. |
+| `castRayAll(ray: struct<Ray>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `unsupported` | Writes every hit of a ray into the sink in no order. |
+| `castShape(cast: struct<ShapeCast>, collect: enum<Collect>, filter: struct<QueryFilter>)` | `struct<Hit>` | `any` | `unsupported` | Returns the closest hit of a shape that moves, or any hit, where a shape hits what it overlaps where it starts at the distance 0 with a zero normal. |
+| `castShapeAll(cast: struct<ShapeCast>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `unsupported` | Writes every hit of a shape that moves into the sink in no order. |
+| `overlapShape(shape: handle<Shape>, transform: struct<Transform>, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies that a shape overlaps where it stands into the sink, each once, in the order of their first part that the query found. |
+| `queryPoint(point: vec2, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies with a part that holds the point into the sink, each once. |
+| `queryCircle(circle: struct<Circle>, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies with a part that overlaps the circle into the sink, each once. |
+| `queryRect(area: rect, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies with a part whose bounds overlap the rectangle into the sink, each once. |
+| `pick(point: vec2, radius: f32, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies with a part within the radius of the point into the sink, each once and nearest first, where bodies that hold the point come first. |
+| `findBodies(search: struct<Search>, found: sink<Nearby>)` | Nothing | `any` | `unsupported` | Writes each body other than the searching one that has a part whose category shares a bit with the mask and whose bounds reach within the reach of the center into the sink. |
+| `castLine(line: struct<Line>)` | `handle<Body>` | `any` | `unsupported` | Returns the body of the first part on a line whose category shares a bit with the mask, other than the parts of the bodies that the line skips, or 0. |
+| `getBodyCategory(body: handle<Body>)` | `u32` | `any` | None | Returns the category of the first part of a body, or 0 for a body without parts. |
+| `release()` | Nothing | `any` | None | Ends the simulation with its bodies, joints and parts, which the world calls once. |
+
+#### The enum `Simulation2D.BodyType` of physics2d
+
+How a body moves.
+
+| Value | Description |
+| --- | --- |
+| `static` | The body never moves. |
+| `kinematic` | The body moves by its velocity and pushes dynamic bodies without feeling them. |
+| `dynamic` | The body moves by the forces and contacts it feels. |
+
+#### The enum `Simulation2D.BodyValue` of physics2d
+
+A number of a body, which the world reads and sets.
+
+| Value | Description |
+| --- | --- |
+| `angularVelocity` | The turn of the body in radians each second. |
+| `linearDamping` | How fast the motion of the body fades. |
+| `angularDamping` | How fast the turn of the body fades. |
+| `gravityScale` | The share of the gravity that the body feels. |
+| `continuousThreshold` | The share of its size that a body moves in one step before it sweeps against other bodies. |
+| `sleepVelocity` | The speed below which the body falls asleep. |
+
+#### The enum `Simulation2D.BodyVector` of physics2d
+
+A vector of a body, of which the world sets only the linear velocity.
+
+| Value | Description |
+| --- | --- |
+| `linearVelocity` | The velocity of the center of mass in world units each second. |
+| `worldCenter` | The center of mass in the world. |
+
+#### The enum `Simulation2D.BodyFlag` of physics2d
+
+A switch of a body.
+
+| Value | Description |
+| --- | --- |
+| `bullet` | The body sweeps against dynamic bodies too. |
+| `awake` | The body moves in the next step. |
+| `sleepEnabled` | The body may fall asleep. |
+| `enabled` | The body takes part in the world. |
+
+#### The enum `Simulation2D.PushKind` of physics2d
+
+A push that lasts the next step, or one that changes the velocity at once.
+
+| Value | Description |
+| --- | --- |
+| `force` | A force or a torque over the next step. |
+| `impulse` | An impulse that changes the velocity at once. |
+
+#### The enum `Simulation2D.JointType` of physics2d
+
+What a joint keeps between its bodies.
+
+| Value | Description |
+| --- | --- |
+| `fixed` | The bodies keep their places relative to each other. |
+| `distance` | The bodies keep a length between two points. |
+| `hinge` | The bodies turn around one point. |
+| `slider` | The bodies slide along an axis. |
+| `wheel` | A wheel turns and springs along an axis. |
+| `target` | A body follows a point. |
+| `motor` | A body follows an offset and an angle relative to the other. |
+| `filter` | The bodies never touch. |
+
+#### The enum `Simulation2D.MotorState` of physics2d
+
+What the motor of a joint drives.
+
+| Value | Description |
+| --- | --- |
+| `off` | The motor drives nothing. |
+| `velocity` | The motor drives a velocity. |
+| `position` | The motor drives a position on a spring. |
+
+#### The enum `Simulation2D.JointValue` of physics2d
+
+A number of a joint in world units, which the world checked the joint to have. The world sets only the break limits, the rest length and the angular offset.
+
+| Value | Description |
+| --- | --- |
+| `linearSeparation` | How far the joint is from what it keeps. |
+| `angularSeparation` | How far the joint is turned from what it keeps. |
+| `breakForce` | The force that breaks the joint, infinite for none. |
+| `breakTorque` | The torque that breaks the joint, infinite for none. |
+| `angle` | The angle of a hinge. |
+| `position` | The place of a slider or a wheel along its axis. |
+| `length` | The length of a distance joint now. |
+| `lower` | The lower limit. |
+| `upper` | The upper limit. |
+| `restLength` | The length that a distance joint keeps. |
+| `motorForce` | The force of the motor in the last step. |
+| `motorTorque` | The torque of the motor in the last step. |
+| `angularOffset` | The angle that a motor joint keeps. |
+
+#### The enum `Simulation2D.JointVector` of physics2d
+
+A point or a vector of a joint in world units. The world sets only the target of a target joint and the linear offset of a motor joint.
+
+| Value | Description |
+| --- | --- |
+| `point` | The point of the joint on its first body, in the world. |
+| `secondPoint` | The point of the joint on its second body, in the world. |
+| `target` | The point that a target joint follows. |
+| `linearOffset` | The offset that a motor joint keeps. |
+
+#### The enum `Simulation2D.Event` of physics2d
+
+A kind of the events of the last step.
+
+| Value | Description |
+| --- | --- |
+| `contactBegin` | Two bodies began to touch. |
+| `contactEnd` | Two bodies stopped touching. |
+| `contactHit` | Two bodies hit each other faster than the hit threshold. |
+| `sensorBegin` | A body entered a sensor. |
+| `sensorEnd` | A body left a sensor. |
+
+#### The enum `Simulation2D.Collect` of physics2d
+
+Which hit of a cast to return.
+
+| Value | Description |
+| --- | --- |
+| `closest` | The closest hit. |
+| `any` | The first hit that the cast finds. |
+
+#### The enum `Simulation2D.Space` of physics2d
+
+Whether the points of a part are in the space of its body or in the world.
+
+| Value | Description |
+| --- | --- |
+| `body` | The space of the body. |
+| `world` | The world. |
+
+#### The enum `Simulation2D.PartKind` of physics2d
+
+The kind of one piece of the shape of a body.
+
+| Value | Description |
+| --- | --- |
+| `circle` | A circle around its one point. |
+| `capsule` | A capsule between its two points. |
+| `segment` | A segment between its two points. |
+| `polygon` | A convex polygon of its points. |
+| `chainSegment` | One segment of a chain between its two points. |
+
+#### The struct `Simulation2D.Settings` of physics2d
+
+The settings of a world, in world units, where a negative speed keeps the speed that the backend chooses.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `gravity` | `vec2` | The gravity in world units each second squared. |
+| `pixelsPerMeter` | `f32` | The world units of one meter. |
+| `subSteps` | `i32` | The sub-steps of each step. |
+| `threads` | `i32` | The threads that a step runs on. |
+| `continuous` | `bool` | Whether fast bodies sweep against static bodies. |
+| `sleepEnabled` | `bool` | Whether bodies at rest fall asleep. |
+| `interpolate` | `bool` | Whether the world keeps the transforms of the last two steps. |
+| `contactHertz` | `f32` | The stiffness of contacts in hertz. |
+| `contactDampingRatio` | `f32` | The damping of contacts. |
+| `contactPushSpeed` | `f32` | The most speed that pushes overlapping bodies apart. |
+| `maxLinearSpeed` | `f32` | The most speed of a body. |
+| `restitutionThreshold` | `f32` | The speed below which contacts do not bounce. |
+| `hitThreshold` | `f32` | The speed above which contacts report hits. |
+
+#### The struct `Simulation2D.Stats` of physics2d
+
+What a world holds and how long its last step took.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bodies` | `i32` | The bodies. |
+| `activeBodies` | `i32` | The bodies that are awake. |
+| `shapes` | `i32` | The parts of the bodies. |
+| `contacts` | `i32` | The contacts. |
+| `joints` | `i32` | The joints. |
+| `islands` | `i32` | The groups of bodies that touch or join. |
+| `stepMilliseconds` | `f32` | The time of the last step. |
+| `collideMilliseconds` | `f32` | The time of the collisions of the last step. |
+| `solveMilliseconds` | `f32` | The time of the solver of the last step. |
+| `continuousMilliseconds` | `f32` | The time of the sweeps of the last step. |
+| `sleepMilliseconds` | `f32` | The time of the sleep of the last step. |
+| `hookMilliseconds` | `f32` | The time of the step hooks of the last step, which the world measures. |
+
+#### The struct `Simulation2D.Transform` of physics2d
+
+Where a body stands.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec2` | The origin of the body in the world. |
+| `rotation` | `f32` | The turn of the body in radians. |
+
+#### The struct `Simulation2D.Events` of physics2d
+
+The events that the parts of a body report after each step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `contact` | `bool` | Whether the parts report the contacts that begin and end. |
+| `hit` | `bool` | Whether the parts report hits. |
+| `sensor` | `bool` | Whether the parts report the sensors that they enter, or the visitors of a sensor. |
+
+#### The struct `Simulation2D.MotionLocks` of physics2d
+
+The motions that a body never makes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `x` | `bool` | Whether the body never moves along `x`. |
+| `y` | `bool` | Whether the body never moves along `y`. |
+| `rotation` | `bool` | Whether the body never turns. |
+
+#### The struct `Simulation2D.MassData` of physics2d
+
+The mass of a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mass` | `f32` | The mass in kilograms. |
+| `center` | `vec2` | The center of mass in the space of the body. |
+| `inertia` | `f32` | The rotational inertia around the center of mass. |
+
+#### The struct `Simulation2D.Material` of physics2d
+
+The material of the parts of a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `density` | `f32` | The mass of each square meter. |
+| `friction` | `f32` | The friction. |
+| `restitution` | `f32` | The bounce. |
+| `rollingResistance` | `f32` | How much the parts resist rolling. |
+| `tangentSpeed` | `f32` | The speed of a conveyor along the surface. |
+| `oneWay` | `vec2` | The direction that a one-way platform lets bodies pass along, or a zero vector for a solid surface. |
+
+#### The struct `Simulation2D.Filter` of physics2d
+
+Which parts touch each other.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `category` | `u32` | The categories of the parts. |
+| `mask` | `u32` | The categories that the parts touch. |
+| `group` | `i32` | The group, whose parts always touch each other when positive and never when negative. |
+
+#### The struct `Simulation2D.BodyOptions` of physics2d
+
+A new body, whose chain carries the structs that a backend of a plugin reads while it makes the body, such as the material of a solver of its own, which a backend that does not know a struct marked as required refuses with `unsupported`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<BodyType>` | How the body moves. |
+| `shape` | `handle<Shape>` | The shape of the body in `Shapes2D`, or 0 for a body without parts. |
+| `material` | `struct<Material>` | The material of every part. |
+| `filter` | `struct<Filter>` | The filter of every part. |
+| `sensor` | `bool` | Whether the parts are sensors. |
+| `events` | `struct<Events>` | The events of the parts. |
+| `position` | `vec2` | The origin of the body. |
+| `rotation` | `f32` | The turn of the body. |
+| `linearVelocity` | `vec2` | The starting velocity. |
+| `angularVelocity` | `f32` | The starting turn each second. |
+| `linearDamping` | `f32` | How fast the motion fades. |
+| `angularDamping` | `f32` | How fast the turn fades. |
+| `gravityScale` | `f32` | The share of the gravity that the body feels. |
+| `locks` | `struct<MotionLocks>` | The motions that the body never makes. |
+| `bullet` | `bool` | Whether the body sweeps against dynamic bodies too. |
+| `continuousThreshold` | `f32` | The share of its size that the body moves in one step before it sweeps. |
+| `fastRotation` | `bool` | Whether the body turns faster than the solver usually allows, such as a wheel. |
+| `sleepEnabled` | `bool` | Whether the body may fall asleep. |
+| `sleepVelocity` | `f32` | The speed below which the body falls asleep, or a negative speed for the one that the backend chooses. |
+
+#### The struct `Simulation2D.BodyShape` of physics2d
+
+The shape of a body with the material, filter, sensor flag and events that every part shares unless a child of a compound gives its own.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `handle<Shape>` | The shape in `Shapes2D`, or 0 for none. |
+| `material` | `struct<Material>` | The material of every part. |
+| `filter` | `struct<Filter>` | The filter of every part. |
+| `sensor` | `bool` | Whether the parts are sensors. |
+| `events` | `struct<Events>` | The events of the parts. |
+
+#### The struct `Simulation2D.Push` of physics2d
+
+A force or an impulse on a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<PushKind>` | Whether the push is a force or an impulse. |
+| `value` | `vec2` | The force or the impulse. |
+| `point` | `vec2` | The point in the world that the push acts at, which `atPoint` turns on. |
+| `atPoint` | `bool` | Whether the push acts at the point instead of the center of mass. |
+| `wake` | `bool` | Whether the push wakes the body, since a push that does not wake acts only on an awake body. |
+
+#### The struct `Simulation2D.Turn` of physics2d
+
+A torque or an angular impulse on a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<PushKind>` | Whether the turn is a torque or an angular impulse. |
+| `value` | `f32` | The torque or the angular impulse. |
+| `wake` | `bool` | Whether the turn wakes the body. |
+
+#### The struct `Simulation2D.Wind` of physics2d
+
+The air that passes a part.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `wind` | `vec2` | The velocity of the air. |
+| `drag` | `f32` | How strongly the air pushes along itself. |
+| `lift` | `f32` | How strongly the air pushes across itself. |
+| `wake` | `bool` | Whether the push wakes the body. |
+
+#### The struct `Simulation2D.Load` of physics2d
+
+The load that a joint holds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `force` | `f32` | The force. |
+| `torque` | `f32` | The torque. |
+
+#### The struct `Simulation2D.Break` of physics2d
+
+A joint that the last step destroyed because its load passed its break limits.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `joint` | `handle<Joint>` | The joint, which is gone. |
+| `first` | `handle<Body>` | The first body of the joint. |
+| `second` | `handle<Body>` | The second body of the joint, or 0 for a joint to the world. |
+| `load` | `struct<Load>` | The load at the end of the step. |
+
+#### The struct `Simulation2D.Move` of physics2d
+
+A body that the last step moved.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `body` | `handle<Body>` | The body. |
+| `transform` | `struct<Transform>` | The transform it ended at. |
+
+#### The struct `Simulation2D.BodyEntry` of physics2d
+
+One body of a list.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `body` | `handle<Body>` | The body. |
+
+#### The struct `Simulation2D.JointEntry` of physics2d
+
+One joint of a list.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `joint` | `handle<Joint>` | The joint. |
+
+#### The struct `Simulation2D.JointBodies` of physics2d
+
+The bodies of a joint.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `first` | `handle<Body>` | The first body. |
+| `second` | `handle<Body>` | The second body, or 0 for a joint to the world. |
+
+#### The struct `Simulation2D.Outline` of physics2d
+
+One outline of the parts of a body, in the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `points` | `list<vec2>` | The points of the outline. |
+| `closed` | `bool` | Whether the outline joins its last point to its first. |
+
+#### The struct `Simulation2D.Part` of physics2d
+
+A part of a body: the center of a circle, the two centers of a capsule, the ends of a segment or of a segment of a chain, or the corners of a convex polygon with the normals of its sides, and its radius, which rounds the corners of a polygon too. The bounds are always in the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `handle<Part>` | The part. |
+| `body` | `handle<Body>` | The body of the part. |
+| `kind` | `enum<PartKind>` | The kind of the part. |
+| `points` | `list<vec2>` | The points of the part. |
+| `normals` | `list<vec2>` | The normals of the sides of a polygon, one for each point. |
+| `radius` | `f32` | The radius. |
+| `child` | `i32` | The child of the compound of the body that made the part, or -1. |
+| `filter` | `struct<Filter>` | The filter of the part. |
+| `sensor` | `bool` | Whether the part is a sensor. |
+| `bounds` | `rect` | The bounds of the part in the world. |
+
+#### The struct `Simulation2D.ClosestPoint` of physics2d
+
+The point of the solid parts of a body closest to a point.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the body has solid parts. |
+| `point` | `vec2` | The closest point, which is the point itself inside a part. |
+
+#### The struct `Simulation2D.Spring` of physics2d
+
+A soft spring.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `frequency` | `f32` | The stiffness in hertz, 0 for a rigid joint. |
+| `damping` | `f32` | The damping ratio. |
+
+#### The struct `Simulation2D.Motor` of physics2d
+
+The motor of a joint.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<MotorState>` | What the motor drives. |
+| `targetVelocity` | `f32` | The velocity that the motor drives. |
+| `targetPosition` | `f32` | The position that the motor drives. |
+| `maxForce` | `f32` | The most force of the motor. |
+| `maxTorque` | `f32` | The most torque of the motor. |
+| `spring` | `struct<Spring>` | The spring that drives a position. |
+
+#### The struct `Simulation2D.JointOptions` of physics2d
+
+A new joint between two bodies, or between a body and the world, whose chain carries the structs that a backend of a plugin reads while it makes the joint.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<JointType>` | What the joint keeps. |
+| `first` | `handle<Body>` | The first body. |
+| `second` | `handle<Body>` | The second body, or 0 for a joint to the world. |
+| `point` | `vec2` | The point of the joint on the first body, in the world. |
+| `secondPoint` | `vec2` | The point of the joint on the second body, which `hasSecondPoint` turns on. |
+| `hasSecondPoint` | `bool` | Whether the joint has a point of its own on the second body. |
+| `axis` | `vec2` | The axis of a slider or a wheel. |
+| `lower` | `f32` | The lower limit, or negative infinity for none. |
+| `upper` | `f32` | The upper limit, or infinity for none. |
+| `motor` | `struct<Motor>` | The motor. |
+| `spring` | `struct<Spring>` | The spring. |
+| `restLength` | `f32` | The length that a distance joint keeps. |
+| `collideConnected` | `bool` | Whether the bodies of the joint touch each other. |
+| `breakForce` | `f32` | The force that breaks the joint, or infinity for none. |
+| `breakTorque` | `f32` | The torque that breaks the joint, or infinity for none. |
+
+#### The struct `Simulation2D.CharacterOptions` of physics2d
+
+The capsule of a new character around its kinematic body, which the character checked.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec2` | Where the character stands. |
+| `radius` | `f32` | The radius of the capsule. |
+| `height` | `f32` | The height of the capsule. |
+| `maxSlopeAngle` | `f32` | The steepest ground in radians that the character stands on. |
+| `stepHeight` | `f32` | The highest step that the character walks up. |
+| `floorDistance` | `f32` | How far below the feet the character finds the ground. |
+| `strength` | `f32` | The force that the character pushes dynamic bodies with. |
+| `filter` | `struct<Filter>` | The filter of the capsule. |
+
+#### The struct `Simulation2D.Ray` of physics2d
+
+A ray of a cast.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `origin` | `vec2` | Where the ray starts. |
+| `direction` | `vec2` | The direction of the ray, of length 1. |
+| `length` | `f32` | How far the ray reaches, which is finite and positive. |
+
+#### The struct `Simulation2D.QueryFilter` of physics2d
+
+The filter of a query.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mask` | `u32` | The categories that the query finds. |
+| `sensors` | `bool` | Whether the query finds sensors. |
+| `ignored` | `list<handle<Body>>` | The bodies that the query ignores. |
+
+#### The struct `Simulation2D.Hit` of physics2d
+
+A hit of a cast and how far along the cast it lies.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the cast hit something. |
+| `body` | `handle<Body>` | The body that the cast hit. |
+| `child` | `i32` | The child of the compound that the cast hit, or -1. |
+| `point` | `vec2` | The point of the hit. |
+| `normal` | `vec2` | The normal of the surface at the hit. |
+| `distance` | `f32` | How far along the cast the hit lies. |
+
+#### The struct `Simulation2D.ShapeCast` of physics2d
+
+A shape that moves from where it starts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `handle<Shape>` | The shape in `Shapes2D`. |
+| `start` | `struct<Transform>` | Where the shape starts. |
+| `motion` | `vec2` | How far the shape moves. |
+
+#### The struct `Simulation2D.Circle` of physics2d
+
+A circle of a query.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `center` | `vec2` | The center. |
+| `radius` | `f32` | The radius. |
+
+#### The struct `Simulation2D.Search` of physics2d
+
+A search for the bodies near a point, as the senses look.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `center` | `vec2` | The point. |
+| `reach` | `f32` | How far from the point the bounds of a part reach. |
+| `mask` | `u32` | The categories that the search finds. |
+| `searcher` | `handle<Body>` | The body that searches, which the search skips. |
+
+#### The struct `Simulation2D.Nearby` of physics2d
+
+A body near a point that a search found.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `body` | `handle<Body>` | The body. |
+| `point` | `vec2` | The middle of its bounds. |
+| `category` | `u32` | The category of its part that the search found. |
+
+#### The struct `Simulation2D.Line` of physics2d
+
+A line of sight between two points.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `from` | `vec2` | Where the line starts. |
+| `to` | `vec2` | Where the line ends. |
+| `mask` | `u32` | The categories that block the line. |
+| `skipped` | `handle<Body>` | A body that never blocks the line, or 0. |
+| `alsoSkipped` | `handle<Body>` | Another body that never blocks the line, or 0. |
+
+### `haylen.physics2d.Backend2D`
+
+An interface. A physics engine that simulates 2D worlds, such as the built-in `box2d` or the solver of a plugin, which `Backends2D` holds by name. The C++ layer calls it through `physics2d::Backend2DClient` and implements it through `physics2d::Backend2DProvider`.
+
+In Lua: A backend simulates on the threads of the steps and the queries of its worlds, where Lua never runs, and scripts choose one by name with the `backend` option of `physics2d.world` and the key `physics2d.backend` of `haylen.json`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getName()` | `string` | `any` | None | Returns the name that the app chooses the backend by, which stays the same while the backend lives. |
+| `createSimulation(options: struct<Simulation2D.Settings>)` | `object<Simulation2D>` | `frame` | `invalid`, `unsupported`, `failed` | Makes the simulation of a new world with settings that the world checked, which steps on the jobs of the engine with the threads of the settings, or on the thread that steps it alone with one thread. |
+
+### `haylen.physics2d.StepHook2D`
+
+An interface. A function that runs at one phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances or reads where they went after it. The C++ layer calls it through `physics2d::StepHook2DClient` and implements it through `physics2d::StepHook2DProvider`.
+
+In Lua: Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics2d`, which takes a function.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `run(world: handle<World>, deltaSeconds: f32)` | Nothing | `frame` | `failed` | Runs at the phase of the step. |
+
+### `haylen.physics2d.WorldHelper2D`
+
+An interface. A part of a plugin that acts on a world in its steps and keeps a state of its own besides the bodies and joints of the world, which the world joins to its saved state, its layout and its state hash, so a restore brings the helper back with the bodies and the steps after it run as they ran after the save. The C++ layer calls it through `physics2d::WorldHelper2DClient` and implements it through `physics2d::WorldHelper2DProvider`.
+
+In Lua: The state of a helper joins the saved states and the hashes of a world, which scripts read through `world:stateHash` and the snapshots of `haylen.snapshots`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `saveState(bytes: sink<StatePiece2D>)` | Nothing | `frame` | None | Writes the state of the helper into the sink. |
+| `restoreState(state: bytes)` | `u64` | `frame` | `invalid` | Takes back what `saveState` wrote from the front of the bytes and returns how many it read, failing with `invalid` for bytes that end first. |
+| `hashLayout(hash: u64)` | `u64` | `frame` | None | Mixes what a state needs to match before it restores, such as the kind of the helper, into a 64-bit FNV-1a hash and returns it. |
+| `hashState(hash: u64)` | `u64` | `frame` | None | Mixes the state bit for bit into a 64-bit FNV-1a hash and returns it. |
+
+### `haylen.physics2d.Backends2D`
+
+A registry service. The backends that simulate the 2D worlds of an app, by name, with the built-in `box2d` among them. The key `physics2d.backend` of `haylen.json` chooses the backend of new worlds, which is the first one added without it, and a backend that leaves destroys the worlds that it simulates. The C++ layer calls it through `physics2d::Backends2DClient` and implements it through `physics2d::Backends2DProvider`.
+
+In Lua: Backends simulate on the threads of the steps of their worlds, where Lua never runs, and scripts list them with `physics2d.backends` and choose one with the `backend` option of `physics2d.world`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(backend: object<Backend2D>, owner: owner)` | `handle<Backend>` | `frame` | `invalid`, `stale` | Adds a backend under the owner, failing with `invalid` for a name that another backend holds. |
+| `remove(backend: handle<Backend>)` | Nothing | `frame` | `stale` | Removes a backend and destroys the worlds that it simulates. |
+| `find(name: string)` | `object<Backend2D>` | `frame` | `notFound` | Returns the backend of a name, such as the built-in `box2d` that a backend of a plugin wraps, which stays valid while the backend is added. |
+
+### `haylen.physics2d.Shapes2D`
+
+A singleton service. The collision shapes of the bodies of 2D worlds as handles, which a backend of a plugin reads the geometry of. A shape never changes, and its handle stays valid while a body or a query that handed it out holds it. The C++ layer calls it through `physics2d::Shapes2DClient` and implements it through `physics2d::Shapes2DProvider`.
+
+In Lua: Backends read shapes on the threads of the steps and queries of their worlds, where Lua never runs, and scripts make shapes with the shape options of `haylen.physics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getShape(shape: handle<Shape>)` | `struct<Shape>` | `any` | `stale` | Returns the geometry of a shape. |
+| `readPoints(shape: handle<Shape>, points: sink<Point>)` | Nothing | `any` | `stale` | Writes the points of a polygon or a chain into the sink. |
+| `readPiece(shape: handle<Shape>, piece: u32, points: sink<Point>)` | Nothing | `any` | `stale`, `invalid` | Writes the corners of one convex piece of a polygon into the sink, at most 8 of them. |
+| `getChild(shape: handle<Shape>, index: u32)` | `struct<Child>` | `any` | `stale`, `invalid` | Returns a child of a compound. |
+
+#### The enum `Shapes2D.ShapeKind` of physics2d
+
+The kind of a shape.
+
+| Value | Description |
+| --- | --- |
+| `circle` | A circle of a radius around the origin. |
+| `box` | A box of a size around the origin. |
+| `capsule` | A capsule of a radius between two points. |
+| `segment` | A segment between two points. |
+| `polygon` | A polygon of points, which the engine split into convex pieces. |
+| `chain` | A chain of segments through points, open or closed. |
+| `compound` | A shape of children, each a shape with its own place. |
+
+#### The enum `Shapes2D.ChildSensor` of physics2d
+
+Whether the parts of a child of a compound are sensors.
+
+| Value | Description |
+| --- | --- |
+| `inherit` | As the body says. |
+| `solid` | Solid parts. |
+| `sensor` | Sensors. |
+
+#### The struct `Shapes2D.Shape` of physics2d
+
+The geometry of a shape, of which its kind reads the fields that it has.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<ShapeKind>` | The kind. |
+| `radius` | `f32` | The radius of a circle or a capsule. |
+| `size` | `vec2` | The size of a box. |
+| `first` | `vec2` | The first point of a capsule or a segment. |
+| `second` | `vec2` | The second point of a capsule or a segment. |
+| `loop` | `bool` | Whether a chain joins its last point to its first. |
+| `points` | `u32` | The points of a polygon or a chain, which `readPoints` writes. |
+| `pieces` | `u32` | The convex pieces of a polygon, which `readPiece` writes. |
+| `children` | `u32` | The children of a compound, which `getChild` returns. |
+
+#### The struct `Shapes2D.Point` of physics2d
+
+One point of a shape.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `value` | `vec2` | The point in the space of the shape. |
+
+#### The struct `Shapes2D.Child` of physics2d
+
+A child of a compound.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `handle<Shape>` | The shape of the child, which stays valid while the compound does. |
+| `position` | `vec2` | The place of the child in the compound. |
+| `rotation` | `f32` | The turn of the child in the compound. |
+| `material` | `struct<Simulation2D.Material>` | The material of the child, which `ownMaterial` turns on. |
+| `ownMaterial` | `bool` | Whether the child has a material of its own instead of the one of the body. |
+| `filter` | `struct<Simulation2D.Filter>` | The filter of the child, which `ownFilter` turns on. |
+| `ownFilter` | `bool` | Whether the child has a filter of its own instead of the one of the body. |
+| `sensor` | `enum<ChildSensor>` | Whether the parts of the child are sensors. |
+
+### `haylen.physics2d.Worlds2D`
+
+A singleton service. The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with the step hooks and helpers that plugins add to them. The C++ layer calls it through `physics2d::Worlds2DClient` and implements it through `physics2d::Worlds2DProvider`.
+
+In Lua: Scripts reach the worlds through `physics2d.world`, add their hooks with `world:addStepHook` and keep their states through `haylen.snapshots`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `listWorlds(worlds: sink<World>)` | Nothing | `frame` | None | Writes the worlds that live into the sink. |
+| `addStepHook(world: handle<World>, phase: enum<StepPhase>, hook: object<StepHook2D>, owner: owner)` | `handle<StepHook>` | `frame` | `stale` | Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends. |
+| `removeStepHook(hook: handle<StepHook>)` | Nothing | `frame` | `stale` | Removes a hook. |
+| `addHelper(world: handle<World>, helper: object<WorldHelper2D>, owner: owner)` | `handle<Helper>` | `frame` | `stale` | Adds a helper whose state joins the saved states, the layout and the state hash of a world until it is removed, its owner ends or the world ends. |
+| `removeHelper(helper: handle<Helper>)` | Nothing | `frame` | `stale` | Removes a helper. |
+
+#### The enum `Worlds2D.StepPhase` of physics2d
+
+When a hook runs in a step.
+
+| Value | Description |
+| --- | --- |
+| `before` | Before the simulation advances, where forces apply. |
+| `after` | After the simulation advanced, where the new positions are known. |
+
+#### The struct `Worlds2D.World` of physics2d
+
+A world that lives.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<World>` | The world. |
+| `backend` | `string` | The name of the backend that simulates it. |
 
 ## The context platform
 

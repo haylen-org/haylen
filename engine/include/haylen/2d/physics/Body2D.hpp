@@ -10,6 +10,7 @@
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -77,6 +78,8 @@ class Body2D final {
         bool fastRotation = false;
         bool sleepEnabled = true;
         std::optional<float> sleepVelocity{};
+        // The structs of the contract that a backend of a plugin reads while it makes the body, such as the material of a solver of its own, which the call borrows. A backend refuses a struct that it does not know and whose writer marks it as required with `core::ContractError` of `HAYLEN_RESULT_UNSUPPORTED`.
+        const HaylenStruct* next = nullptr;
     };
 
     // The mass in kilograms, the center of mass in the space of the body and the rotational inertia around that center in kilograms times squared world units.
