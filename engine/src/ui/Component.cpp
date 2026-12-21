@@ -124,6 +124,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::transitionId>("transitionId", {.flags = inspected});
     builder.choice<&Component::common, &Common::cursor>("cursor", {.flags = inspected});
     builder.property<&Component::common, &Common::focusable>("focusable", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
+    builder.choice<&Component::common, &Common::focusMode>("focusMode", {.flags = inspected});
     builder.property<&Component::common, &Common::autofocus>("autofocus", {.flags = inspected});
     builder.property<&Component::common, &Common::focusScope>("focusScope", {.flags = inspected});
     builder.property<&Component::common, &Common::focusRing>("focusRing", {.flags = inspected});

@@ -271,6 +271,7 @@ class FocusNavigator final {
         bool inputable = false;
         bool play = false;
         bool shown = true;
+        bool navigable = true;
     };
 
     struct GuiEntry {
@@ -294,6 +295,7 @@ class FocusNavigator final {
         const Component* component = nullptr;
         TargetId id = 0;
         bool focusable = true;
+        bool navigable = true;
         bool ring = true;
         std::optional<std::size_t> node{};
         std::optional<std::size_t> scope{};

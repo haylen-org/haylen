@@ -197,11 +197,13 @@ void FocusNavigator::enter(const Component& component, TargetId node, const math
     Level level{.component = &component, .id = node};
     if (!levels.empty()) {
         level.focusable = levels.back().focusable;
+        level.navigable = levels.back().navigable;
         level.ring = levels.back().ring;
         level.scope = levels.back().scope;
     }
 
     level.focusable = level.focusable && common.focusable;
+    level.navigable = level.navigable && common.focusMode == FocusMode::Navigation;
     level.ring = level.ring && common.focusRing;
     if (common.focusScope || common.focusWrap != FocusWrap::None) {
         building.scopes.push_back({.id = node, .bounds = bounds, .trap = common.focusScope, .wrap = common.focusWrap, .parent = level.scope});
@@ -245,7 +247,7 @@ void FocusNavigator::addItem(TargetId item, const math::Rect& bounds, bool play,
     }
 
     const bool inputable = GImGui->LastItemData.ID == item && (GImGui->LastItemData.ItemFlags & ImGuiItemFlags_Inputable) != 0;
-    building.targets.push_back({.id = item, .window = ImGui::GetCurrentWindow(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown});
+    building.targets.push_back({.id = item, .window = ImGui::GetCurrentWindow(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable});
 }
 
 // The nodes of a frame take the slots of the frame before the last one, so their names reuse the storage those names had.
@@ -658,7 +660,7 @@ const FocusNavigator::Target* FocusNavigator::search(const Target& source, const
     std::vector<math::Rect> bounds;
     std::vector<const Target*> candidates;
     for (const Target& target : drawn.targets) {
-        if (target.id != source.id && isPeer(source, target) && isInside(target, scope)) {
+        if (target.id != source.id && target.navigable && isPeer(source, target) && isInside(target, scope)) {
             bounds.push_back(target.bounds);
             candidates.push_back(&target);
         }
@@ -734,7 +736,7 @@ const FocusNavigator::Target* FocusNavigator::findControl(const Target& playArea
         return remembered;
     }
 
-    const auto first = std::ranges::find_if(drawn.targets, [&](const Target& target) { return !target.play && drawn.nodes[target.node].gui == gui; });
+    const auto first = std::ranges::find_if(drawn.targets, [&](const Target& target) { return !target.play && target.navigable && drawn.nodes[target.node].gui == gui; });
     return first != drawn.targets.end() ? &*first : nullptr;
 }
 
@@ -793,11 +795,11 @@ void FocusNavigator::move(const Target& source, FocusDirection direction) {
     }
 }
 
-// A text field that tab reaches starts editing, so typing moves on from field to field, and a field that tab leaves stops editing as it loses the focus.
+// A text field that tab reaches starts editing, so typing moves on from field to field, and a field that tab leaves stops editing as it loses the focus. Tab also moves on from a node that only screen readers reach.
 void FocusNavigator::tab(const Target& source, bool backward) {
     std::vector<const Target*> peers;
     for (const Target& target : drawn.targets) {
-        if (isPeer(source, target)) {
+        if ((target.navigable || &target == &source) && isPeer(source, target)) {
             peers.push_back(&target);
         }
     }
@@ -805,6 +807,10 @@ void FocusNavigator::tab(const Target& source, bool backward) {
     // A source whose GUI was unmounted since the last frame belongs to no GUI anymore, so it has no peers to move to.
     const auto found = std::ranges::find(peers, &source);
     if (found == peers.end()) {
+        return;
+    }
+
+    if (peers.size() == 1 && !source.navigable) {
         return;
     }
 
@@ -821,7 +827,7 @@ void FocusNavigator::tab(const Target& source, bool backward) {
 
 // With nothing focused, Tab enters the topmost GUI with controls at its first control, or at its last one backward, so a keyboard alone reaches a GUI that focuses nothing by itself.
 void FocusNavigator::enter(bool backward) {
-    const auto withGui = std::ranges::find_if(drawn.targets.rbegin(), drawn.targets.rend(), [this](const Target& target) { return drawn.nodes[target.node].gui != nullptr; });
+    const auto withGui = std::ranges::find_if(drawn.targets.rbegin(), drawn.targets.rend(), [this](const Target& target) { return target.navigable && drawn.nodes[target.node].gui != nullptr; });
     if (withGui == drawn.targets.rend()) {
         return;
     }
@@ -829,7 +835,7 @@ void FocusNavigator::enter(bool backward) {
     const Gui* gui = drawn.nodes[withGui->node].gui;
     const Target* chosen = nullptr;
     for (const Target& target : drawn.targets) {
-        if (drawn.nodes[target.node].gui == gui && (chosen == nullptr || backward)) {
+        if (target.navigable && drawn.nodes[target.node].gui == gui && (chosen == nullptr || backward)) {
             chosen = &target;
         }
     }
