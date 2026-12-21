@@ -576,7 +576,7 @@ The engine leaves the error screen in three ways:
 
 ### Reading JSON files
 
-Every file of JSON that configures the engine, such as `haylen.json`, a theme, a particle effect, a skeleton or a map, is read through `core::JsonReader`, so a wrong value always fails with one kind of sentence. The sentence names the file, the path of the key and what the value needs, and shows the value that was given, such as `The key "emitter.rate" of "effects/fire.json" needs a number, not "fast".`. A mistake of syntax names its line and column, since `JsonReader::parse` reads the text through `core::JsonValidator`. Plugins of C++ read their own files the same way.
+Every file of JSON that configures the engine, such as `haylen.json`, a theme, a particle effect, a skeleton or a map, is read through `core::JsonReader`, so a wrong value always fails with one kind of sentence. The sentence names the file, the path of the key and what the value needs, and shows the value that was given, such as `The key "emitter.rate" of "effects/fire.json" needs a number, not "fast".`. A mistake of syntax names its line and column, since `JsonReader::parse` reads the text through `core::JsonValidator`. A document that is no file is named by what it is, such as the table that a script hands `ui.addTheme`, which `JsonReader::fromTable` names, or the answer of native code, which `JsonReader::fromSubject` names. The glTF reader is the one exception, since it names each value by the glTF object that holds it, such as the node 3. Plugins of C++ read their own files the same way.
 
 ```cpp
 const haylen::core::Json document = haylen::core::JsonReader::parse(text, "effects/fire.json");
@@ -587,7 +587,7 @@ const haylen::math::Color tint = emitter.at("tint").readColor();
 const haylen::math::Vec2 size = emitter.at("size").readVec2();
 ```
 
-The other helpers that the engine shares live in the core too: `core::Fnv1a` is the one hash of the keys of caches and of the checksums that find damage in saved files, `core::Utf8::toValid` turns any bytes into the UTF-8 that the APIs of the systems take, and `core::WideText` converts to and from the UTF-16 text of Windows, for the platform of Windows and the devices of Direct3D alike.
+The other helpers that the engine shares live in the core too: `core::Fnv1a` is the one hash of the keys of caches and of the checksums that find damage in saved files, `core::Utf8::toValid` turns any bytes into the UTF-8 that the APIs of the systems take, and `core::WideText` converts to and from the UTF-16 text of Windows, for the platform of Windows and the devices of Direct3D alike. The tests `SharedHelpersTest` of `tools/tests/repository/test_shared_helpers.py` fail on a constant of FNV-1a, a conversion of wide text or a `readColor`, `readNumber` or `requireObject` of JSON values anywhere else.
 
 ### Entries from other languages
 
