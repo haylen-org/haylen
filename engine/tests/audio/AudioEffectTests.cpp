@@ -5,15 +5,23 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <numeric>
 #include <stdexcept>
 #include <vector>
 
 #include "audio/Freeverb.hpp"
 #include "audio/MixerFixture.hpp"
+#include "haylen/audio/Bitcrusher.hpp"
+#include "haylen/audio/Chorus.hpp"
+#include "haylen/audio/Compressor.hpp"
 #include "haylen/audio/Delay.hpp"
+#include "haylen/audio/Distortion.hpp"
 #include "haylen/audio/Filter.hpp"
+#include "haylen/audio/Flanger.hpp"
+#include "haylen/audio/Gain.hpp"
 #include "haylen/audio/Limiter.hpp"
+#include "haylen/audio/PitchShift.hpp"
 #include "haylen/audio/Reverb.hpp"
 
 namespace haylen::audio {
@@ -34,6 +42,16 @@ class AudioEffectTest : public MixerFixture {
     [[nodiscard]] static float amplitudeOf(const std::vector<float>& samples) {
         const double power = std::inner_product(samples.begin(), samples.end(), samples.begin(), 0.0) / static_cast<double>(samples.size());
         return static_cast<float>(std::sqrt(2.0 * power));
+    }
+
+    // Counts the times the samples change sign, twice for every period of a tone.
+    [[nodiscard]] static std::size_t crossingsOf(const std::vector<float>& samples) {
+        std::size_t crossings = 0;
+        for (std::size_t index = 1; index < samples.size(); ++index) {
+            crossings += (samples[index - 1] < 0.0F) != (samples[index] < 0.0F) ? 1 : 0;
+        }
+
+        return crossings;
     }
 
     // Returns the index of the first sample louder than the threshold, or the size when none is.
@@ -266,6 +284,124 @@ TEST_F(AudioEffectTest, ReverbRingsOnABus) {
     const std::vector<float> moved = renderLeft(toFrames(0.3F));
     EXPECT_GT(firstLoud(moved, 1e-4F), 1200U);
     EXPECT_LT(firstLoud(moved, 1e-4F), moved.size());
+}
+
+TEST_F(AudioEffectTest, CompressorTurnsDownWhatPassesTheThreshold) {
+    // A sine of amplitude 0.5 peaks 6 decibels under full scale, so a threshold of -20 and a ratio of 4 leave 14 / 4 decibels above it.
+    const auto compressor = std::make_shared<Compressor>(Compressor::Settings{.threshold = -20.0F, .ratio = 4.0F, .knee = 0.0F, .attack = 0.001F, .release = 0.5F});
+    const float peakDecibels = 20.0F * std::log10(0.5F);
+    const float expected = std::pow(10.0F, (-20.0F + (peakDecibels + 20.0F) / 4.0F) / 20.0F);
+    EXPECT_NEAR(measure(compressor, 200.0F), expected, 0.01F);
+
+    // The reduction reads the decibels that the gain takes away while the tone plays.
+    const Mixer::VoiceId tone = mixer.play(makeSine(200.0F, 0.5F), {.loop = true, .effects = {compressor}});
+    peak(toFrames(0.1F));
+    EXPECT_NEAR(compressor->getReduction(), (peakDecibels + 20.0F) * 0.75F, 0.5F);
+    mixer.stop(tone);
+    peak(toFrames(Mixer::kDeclickSeconds) + 1024);
+    mixer.update(0.0F);
+
+    compressor->setMakeup(6.0F);
+    EXPECT_NEAR(measure(compressor, 200.0F), expected * std::pow(10.0F, 6.0F / 20.0F), 0.02F);
+
+    compressor->setMakeup(0.0F);
+    compressor->setThreshold(0.0F);
+    EXPECT_NEAR(measure(compressor, 200.0F), 0.5F, 0.01F);
+
+    EXPECT_THROW(compressor->setThreshold(1.0F), std::invalid_argument);
+    EXPECT_THROW(compressor->setRatio(0.5F), std::invalid_argument);
+    EXPECT_THROW(Compressor({.attack = 2.0F}), std::invalid_argument);
+}
+
+TEST_F(AudioEffectTest, DistortionAndBitcrusherBendTheWave) {
+    const auto distortion = std::make_shared<Distortion>(Distortion::Settings{.shape = Distortion::Shape::Hard, .drive = 12.0F});
+    mixer.addBusEffect(Mixer::kSfx, distortion);
+    const Mixer::VoiceId tone = mixer.play(makeSine(200.0F, 0.5F), {.loop = true});
+    EXPECT_NEAR(settledPeak(toFrames(0.05F)), 1.0F, 1e-5F);
+
+    // The soft shape rounds a peak of 0.5 lifted by 12 decibels to its hyperbolic tangent.
+    distortion->setShape(Distortion::Shape::Soft);
+    EXPECT_NEAR(settledPeak(toFrames(0.05F)), std::tanh(0.5F * std::pow(10.0F, 12.0F / 20.0F)), 0.01F);
+    mixer.removeBusEffect(Mixer::kSfx, *distortion);
+
+    // Two bits keep the levels -0.5, 0 and 0.5, and a factor of 4 holds each for 4 frames.
+    const auto crusher = std::make_shared<Bitcrusher>(Bitcrusher::Settings{.bits = 2.0F, .downsample = 4.0F});
+    mixer.addBusEffect(Mixer::kSfx, crusher);
+    peak(2048);
+    const std::vector<float> left = renderLeft(4096);
+    std::size_t changes = 0;
+    for (std::size_t index = 0; index < left.size(); ++index) {
+        EXPECT_NEAR(std::remainder(left[index], 0.5F), 0.0F, 1e-5F) << "Sample " << index << " is " << left[index] << ".";
+        changes += index > 0 && left[index] != left[index - 1] ? 1 : 0;
+    }
+
+    EXPECT_GT(changes, 0U);
+    EXPECT_LE(changes, left.size() / 4);
+    mixer.stop(tone);
+    EXPECT_THROW(crusher->setBits(0.0F), std::invalid_argument);
+    EXPECT_THROW(distortion->setDrive(60.0F), std::invalid_argument);
+}
+
+TEST_F(AudioEffectTest, ChorusAndFlangerAddLateCopies) {
+    // Without depth the copies of the chorus arrive exactly the delay after the input, and together they keep its level.
+    const auto chorus = std::make_shared<Chorus>(Chorus::Settings{.depth = 0.0F, .delay = 0.01F, .wet = 1.0F, .dry = 1.0F});
+    mixer.addBusEffect(Mixer::kSfx, chorus);
+    mixer.play(makeImpulse(1024, 0.8F));
+    std::vector<float> left = renderLeft(toFrames(0.05F));
+    std::size_t first = firstLoud(left, 0.05F);
+    ASSERT_LT(first, left.size());
+    ASSERT_LT(first + 480, left.size());
+    EXPECT_EQ(firstLoud(left, 0.05F, first + 1), first + 480);
+    EXPECT_NEAR(left[first + 480], left[first], 1e-4F);
+    EXPECT_NEAR(chorus->getTail(), 0.01F, 1e-6F);
+    mixer.removeBusEffect(Mixer::kSfx, *chorus);
+
+    // The flanger feeds its copy back, so every pass returns at half the level of the one before.
+    const auto flanger = std::make_shared<Flanger>(Flanger::Settings{.depth = 0.0F, .delay = 0.002F, .feedback = 0.5F, .wet = 1.0F, .dry = 0.0F});
+    mixer.addBusEffect(Mixer::kSfx, flanger);
+    mixer.play(makeImpulse(1024, 0.8F));
+    left = renderLeft(toFrames(0.05F));
+    first = firstLoud(left, 0.05F);
+    ASSERT_LT(first + 96, left.size());
+    EXPECT_NEAR(std::abs(left[first]), 0.8F, 1e-4F);
+    EXPECT_NEAR(std::abs(left[first + 96]), 0.4F, 1e-4F);
+    EXPECT_EQ(firstLoud(left, 0.05F, first + 1), first + 96);
+    EXPECT_THROW(flanger->setFeedback(1.0F), std::invalid_argument);
+    EXPECT_THROW(Chorus({.delay = 0.1F}), std::invalid_argument);
+}
+
+TEST_F(AudioEffectTest, PitchShiftMovesTheToneAndKeepsItsLength) {
+    const auto shift = std::make_shared<PitchShift>(PitchShift::Settings{.semitones = 12.0F});
+    mixer.addBusEffect(Mixer::kSfx, shift);
+    const Mixer::VoiceId tone = mixer.play(makeSine(400.0F, 0.5F), {.loop = true});
+    peak(toFrames(0.1F));
+    EXPECT_NEAR(static_cast<float>(crossingsOf(renderLeft(toFrames(0.5F)))), 800.0F, 40.0F);
+
+    shift->setSemitones(-12.0F);
+    peak(toFrames(0.1F));
+    EXPECT_NEAR(static_cast<float>(crossingsOf(renderLeft(toFrames(0.5F)))), 200.0F, 20.0F);
+    mixer.stop(tone);
+    EXPECT_EQ(shift->getTail(), 0.05F);
+    EXPECT_THROW(shift->setWindow(0.5F), std::invalid_argument);
+}
+
+TEST_F(AudioEffectTest, GainPansWithEqualPower) {
+    const auto gain = std::make_shared<Gain>(Gain::Settings{.volume = 0.5F, .pan = 1.0F});
+    mixer.addBusEffect(Mixer::kSfx, gain);
+    mixer.play(makeTone(toFrames(1.0F), 0.5F), {.loop = true});
+    peak(2048);
+    std::vector<float> samples(256 * mixer.getChannels());
+    mixer.render(samples);
+    EXPECT_NEAR(samples[0], 0.0F, 1e-5F);
+    EXPECT_NEAR(samples[1], 0.5F * 0.5F * std::numbers::sqrt2_v<float>, 1e-4F);
+
+    gain->setPan(0.0F);
+    peak(2048);
+    mixer.render(samples);
+    EXPECT_NEAR(samples[0], 0.25F, 1e-4F);
+    EXPECT_NEAR(samples[1], 0.25F, 1e-4F);
+    EXPECT_THROW(gain->setPan(2.0F), std::invalid_argument);
+    EXPECT_THROW(gain->setVolume(-1.0F), std::invalid_argument);
 }
 
 } // namespace haylen::audio

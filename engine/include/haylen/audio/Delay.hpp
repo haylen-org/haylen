@@ -51,7 +51,6 @@ class Delay final : public Effect {
 
     void requireTime(float value) const;
     static void requireFeedback(float value);
-    static void requireLevel(float value, const char* name);
 
     void prepare(std::uint32_t rate, std::uint32_t count) override;
     void process(const float* input, float* output, std::uint32_t frames) noexcept override;

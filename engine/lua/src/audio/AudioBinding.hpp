@@ -53,7 +53,6 @@ class AudioBinding final {
 
     [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);
     [[nodiscard]] static haylen::audio::MixerClient getClient(lua_State* L);
-    [[nodiscard]] static std::vector<std::shared_ptr<haylen::audio::Effect>> readEffects(lua_State* L);
     static void pushEffects(lua_State* L, const std::vector<std::shared_ptr<haylen::audio::Effect>>& effects);
 
     // Reads the table of a cone on top of the stack, whose keys it leaves out keep the angles that sound the same in every direction.

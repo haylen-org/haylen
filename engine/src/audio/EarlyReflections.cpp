@@ -5,13 +5,15 @@
 #include <stdexcept>
 #include <string>
 
+#include "audio/EffectRules.hpp"
+
 namespace haylen::audio {
 
 EarlyReflections::EarlyReflections(const Settings& settings) : roomSize(settings.roomSize), damping(settings.damping), wet(settings.wet), dry(settings.dry) {
     requireRoomSize(settings.roomSize);
     requireShare(settings.damping, "damping");
-    requireLevel(settings.wet, "wet");
-    requireLevel(settings.dry, "dry");
+    EffectRules::requireLevel(settings.wet, "Early reflections need a wet level of 0 or more.");
+    EffectRules::requireLevel(settings.dry, "Early reflections need a dry level of 0 or more.");
 }
 
 void EarlyReflections::setRoomSize(float value) {
@@ -25,12 +27,12 @@ void EarlyReflections::setDamping(float value) {
 }
 
 void EarlyReflections::setWet(float value) {
-    requireLevel(value, "wet");
+    EffectRules::requireLevel(value, "Early reflections need a wet level of 0 or more.");
     wet.store(value, std::memory_order_relaxed);
 }
 
 void EarlyReflections::setDry(float value) {
-    requireLevel(value, "dry");
+    EffectRules::requireLevel(value, "Early reflections need a dry level of 0 or more.");
     dry.store(value, std::memory_order_relaxed);
 }
 
@@ -48,12 +50,6 @@ void EarlyReflections::requireRoomSize(float value) {
 void EarlyReflections::requireShare(float value, const char* name) {
     if (!(value >= 0.0F && value <= 1.0F)) {
         throw std::invalid_argument(std::string("Early reflections need a ") + name + " from 0 to 1.");
-    }
-}
-
-void EarlyReflections::requireLevel(float value, const char* name) {
-    if (!(value >= 0.0F) || !std::isfinite(value)) {
-        throw std::invalid_argument(std::string("Early reflections need a ") + name + " level of 0 or more.");
     }
 }
 

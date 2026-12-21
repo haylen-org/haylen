@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "audio/EffectRules.hpp"
+
 namespace haylen::audio {
 
 Delay::Delay(const Settings& settings) : maxTime(settings.maxTime), time(settings.time), feedback(settings.feedback), wet(settings.wet), dry(settings.dry) {
@@ -14,8 +16,8 @@ Delay::Delay(const Settings& settings) : maxTime(settings.maxTime), time(setting
 
     requireTime(settings.time);
     requireFeedback(settings.feedback);
-    requireLevel(settings.wet, "wet");
-    requireLevel(settings.dry, "dry");
+    EffectRules::requireLevel(settings.wet, "A delay wet level must be 0 or more.");
+    EffectRules::requireLevel(settings.dry, "A delay dry level must be 0 or more.");
 }
 
 void Delay::setTime(float value) {
@@ -29,12 +31,12 @@ void Delay::setFeedback(float value) {
 }
 
 void Delay::setWet(float value) {
-    requireLevel(value, "wet");
+    EffectRules::requireLevel(value, "A delay wet level must be 0 or more.");
     wet.store(value, std::memory_order_relaxed);
 }
 
 void Delay::setDry(float value) {
-    requireLevel(value, "dry");
+    EffectRules::requireLevel(value, "A delay dry level must be 0 or more.");
     dry.store(value, std::memory_order_relaxed);
 }
 
@@ -53,12 +55,6 @@ void Delay::requireTime(float value) const {
 void Delay::requireFeedback(float value) {
     if (!(value >= 0.0F && value < 1.0F)) {
         throw std::invalid_argument("A delay feedback must be at least 0 and below 1.");
-    }
-}
-
-void Delay::requireLevel(float value, const char* name) {
-    if (!(value >= 0.0F) || !std::isfinite(value)) {
-        throw std::invalid_argument(std::string("A delay ") + name + " level must be 0 or more.");
     }
 }
 

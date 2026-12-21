@@ -158,7 +158,7 @@ A call that raises an error stops no voice, even when every voice is busy. These
 - Loop points outside the sound or in the wrong order raise `A loop needs 0 <= loopStart < loopEnd <= the length of the sound.`.
 - Loop points closer than one frame of the sound raise `A loop needs to span at least one frame of the sound.`.
 - A `priority` outside `0` to `255` raises `The priority of a voice runs from 0 to 255.`.
-- An `effects` value that is not a list of effects raises `The option "effects" must be a list of audio effects.`.
+- An `effects` value that is not a list of effects raises `The option "effects" must be a list of audio effects and descriptions of them.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -498,7 +498,7 @@ end
 
 ### Effects
 
-An effect changes the sound of a bus or of a voice, such as a filter, an echo or a room. The function `audio.newEffect` makes one of six types: [`Filter`](#filter), [`Delay`](#delay), [`Reverb`](#reverb), [`EarlyReflections`](#earlyreflections), [`Limiter`](#limiter) and [`Analyzer`](#analyzer), which measures the sound and lets it through as it is. Their parameters are properties that change at any time and that tweens animate.
+An effect changes the sound of a bus or of a voice, such as a filter, an echo or a room. The function `audio.newEffect` makes one of these types: [`Filter`](#filter), [`Delay`](#delay), [`Reverb`](#reverb), [`EarlyReflections`](#earlyreflections), [`Limiter`](#limiter), [`Compressor`](#compressor), [`Distortion`](#distortion), [`Chorus`](#chorus), [`Flanger`](#flanger), [`Gain`](#gain), [`PitchShift`](#pitchshift), [`Bitcrusher`](#bitcrusher) and [`Analyzer`](#analyzer), which measures the sound and lets it through as it is. Their parameters are properties that change at any time and that tweens animate. A chain of effects can also come from a table of descriptions, which [`audio.newEffects`](#audioneweffectslist) makes into effects and which a bus and a voice also take as they are.
 
 - Effects of one bus or one voice run in the order they were added.
 - An effect processes one bus or one voice at a time.
@@ -518,8 +518,15 @@ Makes an effect of `kind`. The table `options` is optional, and it sets the prop
 | `'earlyReflections'` | [`EarlyReflections`](#earlyreflections) | `roomSize`, `damping`, `wet` and `dry`. |
 | `'limiter'` | [`Limiter`](#limiter) | `threshold` and `release`. |
 | `'analyzer'` | [`Analyzer`](#analyzer) | `size`, `smoothing`, `minDecibels` and `maxDecibels`. |
+| `'compressor'` | [`Compressor`](#compressor) | `threshold`, `ratio`, `knee`, `attack`, `release` and `makeup`. |
+| `'distortion'` | [`Distortion`](#distortion) | `shape`, `drive`, `wet` and `dry`. |
+| `'chorus'` | [`Chorus`](#chorus) | `rate`, `depth`, `delay`, `wet` and `dry`. |
+| `'flanger'` | [`Flanger`](#flanger) | `rate`, `depth`, `delay`, `feedback`, `wet` and `dry`. |
+| `'gain'` | [`Gain`](#gain) | `volume` and `pan`. |
+| `'pitchShift'` | [`PitchShift`](#pitchshift) | `semitones`, `window`, `wet` and `dry`. |
+| `'bitcrusher'` | [`Bitcrusher`](#bitcrusher) | `bits`, `downsample`, `wet` and `dry`. |
 
-An unknown kind raises `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "earlyReflections", "limiter" or "analyzer", not "<kind>".`. An option that the kind does not take raises `Unknown option "<key>".`, so `gain` on a `'lowpass'` raises it too. A value out of range raises the error of the property it sets.
+An unknown kind raises `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "earlyReflections", "limiter", "analyzer", "compressor", "distortion", "chorus", "flanger", "gain", "pitchShift" or "bitcrusher", not "<kind>".`. An option that the kind does not take raises `Unknown option "<key>".`, so `gain` on a `'lowpass'` raises it too. A value out of range raises the error of the property it sets.
 
 ```lua
 local audio = require('haylen.audio')
@@ -531,9 +538,35 @@ local hall = audio.newEffect('reverb', {roomSize = 0.8, damping = 0.2, wet = 0.3
 print(muffle.kind, bass.gain, canyon.time, hall.roomSize)
 ```
 
+#### audio.newEffects(list)
+
+Makes the effects of a chain from a list and returns them in a new list, in the same order. Each entry of `list` is an effect, which the new list keeps as it is, or a description table: `kind` names the kind of [`audio.newEffect`](#audioneweffectkind-options), the other keys are its options, and an optional `name` also puts the effect under that name in the new list, so a tween or a slider reaches it by name. The new list is itself a chain that [`audio.addBusEffect`](#audioaddbuseffectbus-effect) and the `effects` option of [`audio.play`](#audioplaysound-options) take, which also take a list of descriptions directly.
+
+- A description without a string `kind` raises `Entry <n> of the chain describes an effect without the string "kind" that names it.`.
+- A `name` that is not a string raises `The name of entry <n> of the chain must be a string.`.
+- An entry that is neither an effect nor a table raises `The effects of a chain are a list of audio effects and descriptions of them.`.
+- An option that the kind does not take raises `Unknown option "<key>".`, and a value out of range raises the error of the property it sets.
+
+```lua
+local audio = require('haylen.audio')
+local tween = require('haylen.tween')
+
+-- A radio voice: a narrow band, squeezed and roughened, then a little quieter.
+local radio = audio.newEffects({
+    {kind = 'highpass', cutoff = 400},
+    {kind = 'lowpass', cutoff = 3200},
+    {kind = 'compressor', name = 'squeeze', threshold = -24, ratio = 6},
+    {kind = 'distortion', drive = 8, wet = 0.3, dry = 0.7},
+    {kind = 'gain', name = 'level', volume = 0.8},
+})
+audio.addBusEffect('voices', radio)
+tween.to(radio.level, 2, {volume = 0.2})
+print(#radio, radio.squeeze.reduction)
+```
+
 #### audio.addBusEffect(bus, effect)
 
-Adds `effect` at the end of the chain of a bus. It processes everything the bus mixes, before the parent bus. It raises the same errors as [`voice:addEffect`](#voiceaddeffecteffect).
+Adds `effect` at the end of the chain of a bus. It processes everything the bus mixes, before the parent bus. The value `effect` may also be a list of effects and descriptions, such as the chain that [`audio.newEffects`](#audioneweffectslist) returns, whose effects join the bus in order. It raises the same errors as [`voice:addEffect`](#voiceaddeffecteffect), and a value that is neither an effect nor such a list raises `A bus takes an audio effect or a list of audio effects and descriptions of them.`.
 
 ```lua
 local audio = require('haylen.audio')
@@ -1606,6 +1639,159 @@ audio.addBusEffect('sfx', sfxLimiter)
 print(sfxLimiter.reduction, sfxLimiter.attached, sfxLimiter.tail)
 ```
 
+## Compressor
+
+A `Compressor`, named `haylen.Compressor`, turns down the sound above its `threshold`, so loud and quiet parts sit closer together, such as voices over music or a mix that should feel dense. Above the threshold the level grows by 1 decibel for every `ratio` decibels of the input. The `knee` bends into that slope smoothly. The gain falls over `attack` seconds and comes back over `release` seconds, and `makeup` lifts the result. The loudest channel of each frame sets the gain of every channel, so the stereo image stays where it is. The function `audio.newEffect('compressor')` makes one.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `threshold` | number | `-24` | The level in decibels where the compression starts, from `-60` to `0`. |
+| `ratio` | number | `4` | How many decibels of input make 1 decibel of output above the threshold, from `1` to `20`. |
+| `knee` | number | `6` | The width in decibels of the bend around the threshold, from `0` to `24`. |
+| `attack` | number | `0.01` | The seconds in which the gain falls, from `0` to `1`. |
+| `release` | number | `0.15` | The seconds in which the gain comes back, from `0` to `5`. |
+| `makeup` | number | `0` | The decibels added after the compression, from `0` to `24`. |
+| `reduction` | number | `0` | The decibels the gain took away at the end of the last block, for meters. Read-only. |
+| `attached` | boolean | `false` | Whether it processes a bus or a voice now. Read-only. |
+| `tail` | number | `0` | Always `0`. Read-only. |
+
+A value out of range raises a sentence that names the property and its range, such as `A compressor ratio must be from 1 to 20.`.
+
+```lua
+local audio = require('haylen.audio')
+
+local glue = audio.newEffect('compressor', {threshold = -18, ratio = 3, attack = 0.005, release = 0.2, makeup = 4})
+audio.addBusEffect('music', glue)
+print(glue.reduction)
+```
+
+## Distortion
+
+A `Distortion`, named `haylen.Distortion`, bends the wave so its loud parts flatten, which adds the harmonics of an overdriven amplifier, such as a guitar, a broken radio or an engine under strain. The `drive` lifts the input into the curve. The `shape` `'soft'` rounds the peaks and `'hard'` cuts them flat at full scale, so the result never passes full scale. The result mixes at the `wet` level over the input at the `dry` level. The function `audio.newEffect('distortion')` makes one.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | string | `'soft'` | `'soft'` or `'hard'`. |
+| `drive` | number | `12` | The decibels that lift the input into the curve, from `0` to `48`. |
+| `wet` | number | `1` | The level of the bent sound, `0` or more. |
+| `dry` | number | `0` | The level of the input, `0` or more. |
+| `attached` | boolean | `false` | Whether it processes a bus or a voice now. Read-only. |
+| `tail` | number | `0` | Always `0`. Read-only. |
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local riff = assets.load('music/riff.ogg')
+local fuzz = audio.newEffect('distortion', {shape = 'hard', drive = 24, wet = 0.6, dry = 0.4})
+audio.play(riff, {effects = {fuzz}})
+```
+
+## Chorus
+
+A `Chorus`, named `haylen.Chorus`, thickens the sound with three copies of it that drift in time, as several players of one part do. Each copy reads the input `delay` seconds late, and a slow wave at `rate` hertz moves that time by up to `depth` seconds. Each channel hears the copies at other places of the wave, which widens the sound. The copies mix at the `wet` level over the input at the `dry` level. The function `audio.newEffect('chorus')` makes one.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rate` | number | `0.8` | The speed of the slow wave in hertz, from `0.01` to `10`. |
+| `depth` | number | `0.003` | The seconds the wave moves each copy by, from `0` to `0.01`. |
+| `delay` | number | `0.02` | The seconds each copy arrives after the input, from `0.005` to `0.05`. |
+| `wet` | number | `0.5` | The level of the copies together, `0` or more. |
+| `dry` | number | `1` | The level of the input, `0` or more. |
+| `attached` | boolean | `false` | Whether it processes a bus or a voice now. Read-only. |
+| `tail` | number | `delay + depth` | The seconds the copies keep sounding after the input ends. Read-only. |
+
+```lua
+local audio = require('haylen.audio')
+
+audio.addBusEffect('music', audio.newEffect('chorus', {rate = 0.6, depth = 0.004, wet = 0.4}))
+```
+
+## Flanger
+
+A `Flanger`, named `haylen.Flanger`, sweeps a comb of notches up and down the spectrum with one copy of the sound a few milliseconds late, the whoosh of a jet or of a tape slowed by a thumb. The copy reads the input `delay` seconds late, a slow wave at `rate` hertz moves that time by up to `depth` seconds, and `feedback` sends the copy through again, which sharpens the notches, with a negative value that inverts it. The copy mixes at the `wet` level over the input at the `dry` level. The function `audio.newEffect('flanger')` makes one.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rate` | number | `0.25` | The speed of the slow wave in hertz, from `0.01` to `10`. |
+| `depth` | number | `0.002` | The seconds the wave moves the copy by, from `0` to `0.005`. |
+| `delay` | number | `0.002` | The seconds the copy arrives after the input, from `0.0005` to `0.01`. |
+| `feedback` | number | `0.5` | The share of the copy that goes through again, from `-0.95` to `0.95`. |
+| `wet` | number | `0.7` | The level of the copy, `0` or more. |
+| `dry` | number | `0.7` | The level of the input, `0` or more. |
+| `attached` | boolean | `false` | Whether it processes a bus or a voice now. Read-only. |
+| `tail` | number | | The seconds until the passes of the feedback fall 60 decibels. Read-only. |
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local engine = assets.load('sfx/engine-loop.ogg')
+local jet = audio.newEffect('flanger', {rate = 0.1, feedback = 0.8})
+audio.play(engine, {loop = true, effects = {jet}})
+```
+
+## Gain
+
+A `Gain`, named `haylen.Gain`, sets the `volume` and the `pan` of what passes through it at one place of a chain, such as before a distortion that should be driven harder or after a reverb that should sit to the side. The pan keeps the level of the middle at equal power and moves only the first two channels. A change glides across one block of the mixer, so it never clicks. The function `audio.newEffect('gain')` makes one.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `volume` | number | `1` | The level, from `0` to `16`, where `1` keeps the input. |
+| `pan` | number | `0` | From `-1` for the left to `1` for the right. |
+| `attached` | boolean | `false` | Whether it processes a bus or a voice now. Read-only. |
+| `tail` | number | `0` | Always `0`. Read-only. |
+
+```lua
+local audio = require('haylen.audio')
+local tween = require('haylen.tween')
+
+local side = audio.newEffect('gain', {pan = -0.5})
+audio.addBusEffect('ambience', side)
+tween.to(side, 4, {pan = 0.5}, {repeatCount = -1, loopMode = 'yoyo'})
+```
+
+## PitchShift
+
+A `PitchShift`, named `haylen.PitchShift`, raises or lowers the pitch by `semitones` and keeps the length of the sound, such as a monster voice, a chipmunk voice or a whole bus that slows with the game. Two read heads cross a `window` of the input at the speed of the new pitch and fade into each other, so a longer window smooths low sounds and a shorter one keeps drums tight. The shifted sound mixes at the `wet` level over the input at the `dry` level. The function `audio.newEffect('pitchShift')` makes one. A voice whose pitch should change with its speed takes `voice.pitch` instead.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `semitones` | number | `0` | The semitones the pitch moves by, from `-24` to `24`, where `12` is an octave up. |
+| `window` | number | `0.05` | The seconds of input the heads cross, from `0.01` to `0.2`. |
+| `wet` | number | `1` | The level of the shifted sound, `0` or more. |
+| `dry` | number | `0` | The level of the input, `0` or more. |
+| `attached` | boolean | `false` | Whether it processes a bus or a voice now. Read-only. |
+| `tail` | number | `window` | The seconds the heads keep sounding after the input ends. Read-only. |
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local roar = assets.load('sfx/roar.wav')
+local giant = audio.newEffect('pitchShift', {semitones = -7})
+audio.play(roar, {effects = {giant}})
+```
+
+## Bitcrusher
+
+A `Bitcrusher`, named `haylen.Bitcrusher`, makes the sound coarse as early digital hardware did. The `bits` set how many levels each sample keeps, and the `downsample` factor holds each sample for that many frames of the mixer, which folds high tones down into harsh ones. Both take fractions, so a tween moves them smoothly. The crushed sound mixes at the `wet` level over the input at the `dry` level. The function `audio.newEffect('bitcrusher')` makes one.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `bits` | number | `8` | The bits each sample keeps, from `1` to `24`. |
+| `downsample` | number | `4` | The frames each sample is held for, from `1` to `64`. |
+| `wet` | number | `1` | The level of the crushed sound, `0` or more. |
+| `dry` | number | `0` | The level of the input, `0` or more. |
+| `attached` | boolean | `false` | Whether it processes a bus or a voice now. Read-only. |
+| `tail` | number | `0` | Always `0`. Read-only. |
+
+```lua
+local audio = require('haylen.audio')
+
+audio.addBusEffect('music', audio.newEffect('bitcrusher', {bits = 6, downsample = 3}))
+```
+
 ## Analyzer
 
 An `Analyzer`, named `haylen.Analyzer`, measures the sound of the bus or the voice it joins, for visualizations and effects that react to the sound, and lets the sound through as it is. On the `master` bus it measures what the output plays. The function `audio.newEffect('analyzer')` makes one, and `audio.addBusEffect` or `voice:addEffect` attaches it like any effect, so it hears the sound after the effects added before it. The mixer mixes every channel down to one, keeps the last `size` samples and computes their spectrum every quarter of them, through a Blackman window, a fast Fourier transform and the smoothing. The app reads the newest spectrum and samples at any time without waiting for the mixer, and a read allocates nothing.
@@ -1737,9 +1923,9 @@ end)
 | `The audio bus "<bus>" of a "sound3d" component does not exist. Add the bus first or name another one.` | A [`sound3d`](#the-sound3d-component) component named a bus that the mixer does not have. |
 | `The audio rolloff, Doppler factor and air absorption cannot be negative.` | The function `audio.setSpatialization` got a negative `rolloff`, `doppler` or `airAbsorption`. |
 | `The audio pan distance and speed of sound must be positive.` | The function `audio.setSpatialization` got a `panDistance` or `speedOfSound` of `0` or less. |
-| `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "earlyReflections", "limiter" or "analyzer", not "<kind>".` | The function `audio.newEffect` got an unknown kind. |
+| `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "earlyReflections", "limiter", "analyzer", "compressor", "distortion", "chorus", "flanger", "gain", "pitchShift" or "bitcrusher", not "<kind>".` | The function `audio.newEffect` got an unknown kind. |
 | `The audio effect already processes another bus or voice.` | An effect was added while it is still on a bus or a voice, or still rings out after its voice ended. |
-| `The option "effects" must be a list of audio effects.` | The option `effects` of `audio.play` is not a list of effects. |
+| `The option "effects" must be a list of audio effects and descriptions of them.` | The option `effects` of `audio.play` is not a list of effects. |
 | `A filter cutoff must be a positive frequency.` | A filter got a cutoff of `0` or less. |
 | `A filter "q" must be positive.` | A filter got a `q` of `0` or less. |
 | `A filter gain must be between -96 and 96 decibels.` | A peak or shelf filter got a gain out of range, or one that is not a number. |

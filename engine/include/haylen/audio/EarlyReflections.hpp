@@ -59,7 +59,6 @@ class EarlyReflections final : public Effect {
 
     static void requireRoomSize(float value);
     static void requireShare(float value, const char* name);
-    static void requireLevel(float value, const char* name);
 
     void prepare(std::uint32_t rate, std::uint32_t count) override;
     void process(const float* input, float* output, std::uint32_t frames) noexcept override;

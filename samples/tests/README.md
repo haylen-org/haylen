@@ -674,6 +674,7 @@ Music, effects, buses, filters, positional sound, interruptions and many voices 
 | `AUD-013` | Spectrum and waveform | The spectrum of the music or of the whole output as bars on a scale of octaves and its newest samples as a waveform, from an analyzer effect with its size and smoothing. |  |
 | `AUD-014` | Sound around the head | A crackling fire that circles the head of the listener, rises above and below it or passes close to the ears, through the responses of the ears or panned to the speakers, with the direction and the distance it plays from. |  |
 | `AUD-015` | Synthesizer | A synthesizer that a script runs while it plays: plucked notes of a chosen wave from the keys or a melody, written into an audio stream once a frame and played through a low-pass filter, with the newest samples of the stream as a waveform and what every push took. |  |
+| `AUD-016` | Effect chains | A melody through a chain of effects that a table of descriptions makes, a radio, a monster, a jet or an old console from compressors, distortion, pitch shift, flanger, chorus, gain and bitcrusher, with a sweep that tweens the named effect of each chain. |  |
 
 #### Events (EVT)
 

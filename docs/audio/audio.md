@@ -404,6 +404,13 @@ Effects process sound inside the mixer. An effect on a bus processes everything 
 | `'delay'` | Repeats the sound after `time` seconds, each repeat softer than the one before. | Echoes of a canyon, or a short slapback. |
 | `'reverb'` | Places the sound in a space, from a small room to a large hall. | Caves, halls and corridors. |
 | `'limiter'` | Keeps every sample under a level. | A bus that must never clip, as [loudness](#loudness-and-latency) explains. |
+| `'compressor'` | Turns down what passes a threshold, by a ratio, with an attack and a release. | Voices that stay clear over music, and a mix that feels dense. |
+| `'distortion'` | Bends the wave, softly or with hard clipping, after a drive. | An overdriven guitar, a broken radio or an engine under strain. |
+| `'chorus'` | Adds three copies that drift in time and spread across the channels. | A wide pad, a choir or a dreamy flashback. |
+| `'flanger'` | Adds one copy a few milliseconds late that sweeps, fed back into itself. | A jet, a teleporter or a psychedelic sweep. |
+| `'gain'` | Sets a volume and a pan at one place of a chain. | Driving a distortion harder, or a sound that moves from side to side. |
+| `'pitchShift'` | Moves the pitch by semitones and keeps the length. | Monster and chipmunk voices, or a bus that slows with the game. |
+| `'bitcrusher'` | Keeps fewer levels in each sample and holds samples for several frames. | Retro consoles, a damaged robot or a glitch. |
 | `'analyzer'` | Measures the spectrum and the waveform of the sound and lets it through as it is. | Visualizers, lights that pulse with the music and effects that react to the sound, as [measuring the sound](#measuring-the-sound) explains. |
 
 The filters are the standard second-order filters of the Audio EQ Cookbook. The parameter `cutoff` is in hertz. The default `q` of `0.7071` gives the flattest response without a bump. The delay keeps up to `maxTime` seconds of sound, at most 10. The reverb follows the Freeverb design: comb filters in parallel and allpass filters in series.
@@ -423,6 +430,28 @@ audio.play(assets.load('sfx/shout.wav'), {effects = {echo}})
 - Effects of one bus or voice run in the order they were added. The function `audio.busEffects(bus)` and the property `effects` of a voice list them in that order.
 - An effect processes one bus or one voice at a time. Adding it to a second one raises an error until it leaves the first. Put an effect that many sounds share on a bus, and give each voice that needs its own effect an effect of its own.
 - A voice lets its echo and its reverb ring out after it ends, until they fall silent. Then the effect is free for another voice.
+
+The compressor follows the loudest channel of each frame with a soft knee, as studio compressors do. The chorus and the flanger read a delay line that a slow sine wave moves, and the pitch shift crosses a window of the input with two read heads that fade into each other, so it changes the pitch without the speed.
+
+### Chains described by data
+
+A chain of effects can be a table of descriptions, such as the settings of a sound design that a file or a tool keeps. Each description names its `kind` and holds the options of that kind, and an optional `name` reaches its effect later. The function [`audio.newEffects`](../lua-api/audio.md#audioneweffectslist) makes the effects of a chain and returns them in order and by name, so tweens animate their parameters. A bus takes a whole chain in one call of `audio.addBusEffect`, and the `effects` option of `audio.play` takes a chain or descriptions as they are.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+local tween = require('haylen.tween')
+
+-- A boss whose voice drops and roughens as it weakens.
+local voice = audio.newEffects({
+    {kind = 'pitchShift', name = 'pitch', semitones = -3},
+    {kind = 'distortion', name = 'grit', drive = 6, wet = 0.4, dry = 0.6},
+    {kind = 'compressor', threshold = -20, ratio = 4, makeup = 3},
+})
+audio.play(assets.load('sfx/boss-laugh.wav'), {effects = voice})
+tween.to(voice.pitch, 3, {semitones = -9})
+tween.to(voice.grit, 3, {drive = 24})
+```
 
 ### Changing effects while they play
 
@@ -1068,7 +1097,7 @@ C++ code reaches the same audio through these classes:
 - The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which the audio of the app owns and `engine.getService<haylen::audio::Audio>().getMixer()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. C++ code names a bus by its `Mixer::BusId`, which `Mixer::createBus` returns for a new bus and `Mixer::findBus` returns for a name, and keeps it, while the constants `Mixer::kMaster`, `kMusic`, `kSfx`, `kUi` and `kAmbience` name the buses that every mixer starts with. Names of buses belong to scripts and files, so the Lua API and the settings take names, and `Mixer::getBusName` gives the name of an id. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
 - The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The methods `Sound::decode` and `Sound::stream` make it from the `audio::Decoders` of the engine and a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns or an `io::MemoryReader` of bytes in memory, and `Sound::fromSamples` makes it from spans of float or 16-bit samples.
 - The class `haylen::audio::Waveform` of `haylen/audio/Waveform.hpp` is the waveform of a whole sound. The method `Waveform::measure` reads a sound into its columns on the thread that calls it, so a task of the task pool runs it, and `Waveform::getColumns` and `Waveform::getRange` read the lowest and the highest sample of a column or of a share of the sound.
-- The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb`, `audio::Limiter` and `audio::Analyzer`, made with `std::make_shared` and their settings structures. The frame thread reads an analyzer with `Analyzer::readFrequencies` and `Analyzer::readWaveform` into spans of floats.
+- The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb`, `audio::EarlyReflections`, `audio::Limiter`, `audio::Compressor`, `audio::Distortion`, `audio::Chorus`, `audio::Flanger`, `audio::Gain`, `audio::PitchShift`, `audio::Bitcrusher` and `audio::Analyzer`, made with `std::make_shared` and their settings structures. A chain in C++ is the list of effects in `Mixer::PlayOptions::effects`, or the effects that `Mixer::addBusEffect` adds in order. The frame thread reads an analyzer with `Analyzer::readFrequencies` and `Analyzer::readWaveform` into spans of floats.
 - The class `audio::Session` is the audio session of `haylen.json`.
 - The structure `haylen::audio::Emitter` of `haylen/audio/Emitter.hpp` is the place of a positional voice, with its `Emitter::Space`, its position, its velocity, its direction and its `Emitter::Cone`, which `PlayOptions::emitter` and `Mixer::setEmitter` take and `Emitter::onPlane` makes for a 2D scene. The structure `haylen::audio::Spatialization` of `haylen/audio/Spatialization.hpp` holds the settings of one space, which `Mixer::setSpatialization` changes and `Spatialization::getDefault` gives.
 - The class `haylen::audio::Spatializer` of `haylen/audio/Spatializer.hpp` turns the listener, an emitter, its velocity and the settings of its space into the gain, pan and pitch of a voice, a `Spatializer::Mix`. The mixer runs one for every positional voice of both spaces, the `audio::PanSpatializer` by default, and a plugin replaces it with its own through `Mixer::setSpatializer`, while `Mixer::getSpatialMix` returns what it gave a voice, with the azimuth, the elevation and the distance that a binaural voice plays from.

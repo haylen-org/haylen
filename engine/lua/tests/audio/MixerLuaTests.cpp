@@ -102,16 +102,55 @@ TEST_F(MixerLuaTest, CreatesAndWiresEffects) {
     fixture->runLua("voice:removeEffect(shelf) voice:addEffect(lowpass)");
     EXPECT_EQ(fixture->lua("local list = voice.effects return #list .. ' ' .. tostring(list[2] == lowpass)"), "2 true");
 
-    EXPECT_NE(fixture->lua("audio.newEffect('chorus')").find("The audio effect must be \"lowpass\", \"highpass\", \"bandpass\", \"notch\", \"peak\", \"lowShelf\", \"highShelf\", \"delay\", \"reverb\", \"limiter\" or \"analyzer\", not \"chorus\"."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.newEffect('vocoder')").find("The audio effect must be \"lowpass\", \"highpass\", \"bandpass\", \"notch\", \"peak\", \"lowShelf\", \"highShelf\", \"delay\", \"reverb\", \"earlyReflections\", \"limiter\", \"analyzer\", \"compressor\", \"distortion\", \"chorus\", \"flanger\", \"gain\", \"pitchShift\" or \"bitcrusher\", not \"vocoder\"."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.newEffect('lowpass', {gain = 3})").find("Unknown option \"gain\""), std::string::npos);
     EXPECT_NE(fixture->lua("audio.newEffect('delay', {time = 5})").find("A delay time must be between 0"), std::string::npos);
     EXPECT_NE(fixture->lua("lowpass.gain = 2").find("Only peak and shelf filters have a gain."), std::string::npos);
     EXPECT_NE(fixture->lua("hall.width = 2").find("A reverb width must be between 0 and 1."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.addBusEffect('sfx', hall)").find("already processes another bus or voice"), std::string::npos);
-    EXPECT_NE(fixture->lua("audio.addBusEffect('sfx', hit)").find("audio effect expected"), std::string::npos);
-    EXPECT_NE(fixture->lua("audio.play(hit, {effects = {hit}})").find("The option \"effects\" must be a list of audio effects."), std::string::npos);
-    EXPECT_NE(fixture->lua("audio.play(hit, {effects = 3})").find("The option \"effects\" must be a list of audio effects."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.addBusEffect('sfx', hit)").find("A bus takes an audio effect or a list of audio effects and descriptions of them."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.play(hit, {effects = {hit}})").find("The option \"effects\" must be a list of audio effects and descriptions of them."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.play(hit, {effects = 3})").find("The option \"effects\" must be a list of audio effects and descriptions of them."), std::string::npos);
     EXPECT_NE(fixture->lua("return echo.cutoff").find("haylen.Delay\" has no member \"cutoff\""), std::string::npos);
+}
+
+TEST_F(MixerLuaTest, ChainsOfEffectsComeFromDescriptions) {
+    const auto fixture = makeEngine();
+    // clang-format off
+    fixture->runLua(R"(
+        echo = audio.newEffect('delay', {time = 0.1})
+        chain = audio.newEffects({
+            {kind = 'compressor', name = 'glue', threshold = -18, ratio = 3},
+            {kind = 'distortion', shape = 'hard', drive = 6},
+            echo,
+            {kind = 'chorus', name = 'width', rate = 0.5},
+            {kind = 'flanger', feedback = -0.5},
+            {kind = 'gain', name = 'level', volume = 0.8, pan = -0.25},
+            {kind = 'pitchShift', semitones = -5},
+            {kind = 'bitcrusher', bits = 6, downsample = 2},
+        })
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture->lua("return #chain .. ' ' .. tostring(chain.glue == chain[1]) .. ' ' .. tostring(chain[3] == echo) .. ' ' .. tostring(chain.width == chain[4]) .. ' ' .. tostring(chain.level == chain[6])"), "8 true true true true");
+    EXPECT_EQ(fixture->lua("return table.concat({getmetatable(chain[1]), getmetatable(chain[2]), getmetatable(chain[5]), getmetatable(chain[7]), getmetatable(chain[8])}, ' ')"), "haylen.Compressor haylen.Distortion haylen.Flanger haylen.PitchShift haylen.Bitcrusher");
+    EXPECT_EQ(fixture->lua("return chain.glue.threshold .. ' ' .. chain.glue.ratio .. ' ' .. chain[2].shape .. ' ' .. chain.level.pan .. ' ' .. chain[7].semitones .. ' ' .. chain[8].bits"), "-18.0 3.0 hard -0.25 -5.0 6.0");
+
+    // A bus takes the chain in one call, in order, and tweens animate the parameters of its effects.
+    fixture->runLua("audio.addBusEffect('music', chain) tween = require('haylen.tween') tween.to(chain.level, 0.5, {volume = 0.2})");
+    EXPECT_EQ(fixture->lua("local list = audio.busEffects('music') return #list .. ' ' .. tostring(list[1] == chain.glue) .. ' ' .. tostring(list[8] == chain[8]) .. ' ' .. tostring(chain.glue.attached)"), "8 true true true");
+    fixture->frames(40);
+    EXPECT_EQ(fixture->lua("return string.format('%.2f %.1f', chain.level.volume, chain.glue.reduction)"), "0.20 0.0");
+
+    // A voice takes descriptions in its effects too.
+    fixture->runLua("voice = audio.play(hit, {effects = {{kind = 'lowpass', cutoff = 600}, {kind = 'gain', volume = 0.5}}})");
+    EXPECT_EQ(fixture->lua("local list = voice.effects return #list .. ' ' .. getmetatable(list[1]) .. ' ' .. list[1].cutoff .. ' ' .. list[2].volume"), "2 haylen.Filter 600.0 0.5");
+
+    EXPECT_NE(fixture->lua("audio.newEffects({{cutoff = 600}})").find("Entry 1 of the chain describes an effect without the string \"kind\" that names it."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.newEffects({{kind = 'gain', volume = 1, wet = 1}})").find("Unknown option \"wet\"."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.newEffects({{kind = 'gain', name = 3}})").find("The name of entry 1 of the chain must be a string."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.newEffects({3})").find("The effects of a chain are a list of audio effects and descriptions of them."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.newEffect('compressor', {ratio = 50})").find("A compressor ratio must be from 1 to 20."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.newEffect('distortion', {shape = 'fold'})").find("fold"), std::string::npos);
 }
 
 TEST_F(MixerLuaTest, TweensAnimateEffectParameters) {

@@ -516,9 +516,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Analyzer.cpp
   src/audio/AudioPlugin.cpp
   src/audio/BinauralPanner.cpp
+  src/audio/Bitcrusher.cpp
   src/audio/BufferSource.cpp
   src/audio/ChannelLayout.cpp
   src/audio/ChannelMap.cpp
+  src/audio/Chorus.cpp
+  src/audio/Compressor.cpp
   src/audio/ContractDecoder.cpp
   src/audio/ContractEffect.cpp
   src/audio/ContractSoundStream.cpp
@@ -526,15 +529,20 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Decoders.cpp
   src/audio/DecodersService.cpp
   src/audio/Delay.cpp
+  src/audio/DelayLine.cpp
   src/audio/Device.cpp
+  src/audio/Distortion.cpp
   src/audio/Effect.cpp
   src/audio/EarlyReflections.cpp
   src/audio/EffectChain.cpp
   src/audio/EffectNode.cpp
+  src/audio/EffectRules.cpp
   src/audio/Emitter.cpp
   src/audio/Fft.cpp
   src/audio/Filter.cpp
+  src/audio/Flanger.cpp
   src/audio/Freeverb.cpp
+  src/audio/Gain.cpp
   src/audio/HostedOutput.cpp
   src/audio/HrtfFile.cpp
   src/audio/HrtfSet.cpp
@@ -552,6 +560,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/MixerValues.cpp
   src/audio/OggPageIndex.cpp
   src/audio/PanSpatializer.cpp
+  src/audio/PitchShift.cpp
   src/audio/ReaderSource.cpp
   src/audio/SamplesStream.cpp
   src/audio/Reverb.cpp
