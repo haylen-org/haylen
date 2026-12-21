@@ -689,6 +689,11 @@ if(CMAKE_GENERATOR MATCHES "Ninja|Makefiles" AND NOT MSVC AND NOT HAYLEN_ENABLE_
   add_test(NAME ObjectPathsTest.ObjectsNameNoFolderOfTheMachine COMMAND "${CMAKE_COMMAND}" "-DTREE=${CMAKE_BINARY_DIR}" "-DFOLDERS=${object_folders}" -P "${CMAKE_CURRENT_LIST_DIR}/cmake/object-paths-check.cmake")
 endif()
 
+# The typed suites name their runs after their types, which the discovery of CMake reads from the names of the suites from CMake 4.2 on, so the engine tests need that version, while the engine itself builds with CMake 3.28.
+if(CMAKE_VERSION VERSION_LESS 4.2)
+  message(FATAL_ERROR "The engine tests need CMake 4.2 or newer, which names the runs of typed test suites, and this CMake is ${CMAKE_VERSION}. Run them with \"haylen engine test\", which brings its own CMake, or turn \"HAYLEN_BUILD_TESTS\" off.")
+endif()
+
 # Every test runs with a time limit far above the slowest one, so a test that hangs fails alone and the rest of the suite still runs. The tests find their data through the paths file next to their program, so discovery and every test run in the build tree and write nothing into the sources. The name of a test never holds the printed value of its parameter, which some compilers print as the raw bytes of an object, so it stays the same on every compiler and in every build.
 include(GoogleTest)
 gtest_discover_tests(haylen-tests

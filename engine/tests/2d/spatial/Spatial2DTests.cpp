@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
+#include <string>
+#include <type_traits>
 #include <vector>
 
 #include "haylen/2d/spatial/AabbTree.hpp"
@@ -236,6 +238,21 @@ TEST(KdTreeTest, TreatsEntriesWithRadiusAsCircles) {
 
 // Builds each structure under test and checks that it answers like the reference.
 template <typename Structure> class SpatialStructureTest : public ::testing::Test {
+  public:
+    // GoogleTest names each run of the suite after its structure through the static function "GetName" of this generator.
+    struct Names {
+        template <typename Type> static std::string GetName(int) {
+            if constexpr (std::is_same_v<Type, HashGrid>) {
+                return "HashGrid";
+            } else if constexpr (std::is_same_v<Type, QuadTree>) {
+                return "QuadTree";
+            } else {
+                static_assert(std::is_same_v<Type, AabbTree>);
+                return "AabbTree";
+            }
+        }
+    };
+
   protected:
     // Answers every query by testing every entry, which the structures must match exactly.
     struct Reference {
@@ -374,7 +391,7 @@ template <> AabbTree SpatialStructureTest<AabbTree>::makeStructure() {
 
 using SpatialStructures = ::testing::Types<HashGrid, QuadTree, AabbTree>;
 
-TYPED_TEST_SUITE(SpatialStructureTest, SpatialStructures);
+TYPED_TEST_SUITE(SpatialStructureTest, SpatialStructures, SpatialStructureTest<HashGrid>::Names);
 
 TYPED_TEST(SpatialStructureTest, AnswersLikeTestingEveryEntry) {
     TypeParam structure = TestFixture::makeStructure();

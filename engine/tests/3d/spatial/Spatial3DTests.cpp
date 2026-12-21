@@ -6,6 +6,7 @@
 #include <limits>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -24,6 +25,23 @@ namespace haylen::spatial3d {
 
 // Checks every structure of boxes against a search through every entry, on seeded random scenes.
 template <typename Structure> class Spatial3DTest : public ::testing::Test {
+  public:
+    // GoogleTest names each run of the suite after its structure through the static function "GetName" of this generator.
+    struct Names {
+        template <typename Type> static std::string GetName(int) {
+            if constexpr (std::is_same_v<Type, HashGrid>) {
+                return "HashGrid";
+            } else if constexpr (std::is_same_v<Type, Octree>) {
+                return "Octree";
+            } else if constexpr (std::is_same_v<Type, AabbTree>) {
+                return "AabbTree";
+            } else {
+                static_assert(std::is_same_v<Type, Bvh>);
+                return "Bvh";
+            }
+        }
+    };
+
   protected:
     using Ids = std::vector<std::uint64_t>;
 
@@ -187,7 +205,7 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
 };
 
 using Structures = ::testing::Types<HashGrid, Octree, AabbTree, Bvh>;
-TYPED_TEST_SUITE(Spatial3DTest, Structures);
+TYPED_TEST_SUITE(Spatial3DTest, Structures, Spatial3DTest<HashGrid>::Names);
 
 TYPED_TEST(Spatial3DTest, AnswersEveryQueryLikeASearchThroughEveryEntry) {
     math::Random random(31);
