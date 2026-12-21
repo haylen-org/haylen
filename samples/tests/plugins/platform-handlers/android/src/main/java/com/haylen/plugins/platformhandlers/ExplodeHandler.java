@@ -1,8 +1,8 @@
-package com.haylen.plugins.nativesample;
+package com.haylen.plugins.platformhandlers;
 
 import dev.haylen.HaylenBridge;
 
-// Answers `native-sample.explode` by throwing, which fails the call with the code `exception` instead of crashing the app.
+// Answers `platform-handlers.explode` by throwing, which fails the call with the code `exception` instead of crashing the app.
 final class ExplodeHandler implements HaylenBridge.MethodHandler {
     @Override
     public void handle(Object params, HaylenBridge.Reply reply) {

@@ -77,7 +77,7 @@
                 "urlScheme": "haylendemo"
             }
         },
-        "native-sample": {},
-        "native-test": {}
+        "native-test": {},
+        "platform-handlers": {}
     }
 }

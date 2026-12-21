@@ -1,10 +1,10 @@
-// Android library module of the plugin `native-sample`. The Android backend copies it into `plugins/native-sample/` of the Android project that it generates for the app, whose app module depends on it. The `haylen-plugins` library brings the plugin API of the `haylen` library and the provider that loads the plugin, and the `haylen-coroutines` library the suspending handlers.
+// Android library module of the plugin `platform-handlers`. The Android backend copies it into `plugins/platform-handlers/` of the Android project that it generates for the app, whose app module depends on it. The `haylen-plugins` library brings the plugin API of the `haylen` library and the provider that loads the plugin, and the `haylen-coroutines` library the suspending handlers.
 plugins {
     id("com.android.library")
 }
 
 android {
-    namespace = "com.haylen.plugins.nativesample"
+    namespace = "com.haylen.plugins.platformhandlers"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2

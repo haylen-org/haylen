@@ -1,4 +1,4 @@
-package com.haylen.plugins.nativesample
+package com.haylen.plugins.platformhandlers
 
 import dev.haylen.HaylenBridge
 import dev.haylen.HaylenCoroutines
@@ -8,8 +8,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
-// Native part of the plugin `native-sample` on Android: suspending Kotlin handlers for a greeting, a typed refusal and a slow call that reports its cancellation, and a Java handler that throws.
-class NativeSamplePlugin : HaylenPlugin() {
+// Native part of the plugin `platform-handlers` on Android: suspending Kotlin handlers for a greeting, a typed refusal and a slow call that reports its cancellation, and a Java handler that throws.
+class PlatformHandlersPlugin : HaylenPlugin() {
     override fun onLoad(context: HaylenPluginContext) {
         HaylenCoroutines.register(context, "greet") { params ->
             delay(50)

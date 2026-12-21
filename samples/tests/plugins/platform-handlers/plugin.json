@@ -1,14 +1,14 @@
 {
     "contract": 41,
-    "id": "native-sample",
-    "name": "Native Sample",
+    "id": "platform-handlers",
+    "name": "Platform Handlers",
     "version": "1.0.0",
     "description": "The platform handlers of the test project: suspending Kotlin and a throwing Java handler on Android, async Swift on Apple platforms and JavaScript on the web.",
     "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
     "parts": {
         "lua": {},
-        "apple": {"class": "NativeSamplePlugin", "sources": "apple"},
-        "android": {"module": "android", "class": "com.haylen.plugins.nativesample.NativeSamplePlugin"},
-        "web": {"module": "web/native-sample.js"}
+        "apple": {"class": "PlatformHandlersPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.platformhandlers.PlatformHandlersPlugin"},
+        "web": {"module": "web/platform-handlers.js"}
     }
 }

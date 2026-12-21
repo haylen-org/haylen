@@ -1,8 +1,8 @@
 import Foundation
 
-// Native part of the plugin `native-sample` on Apple platforms, with async Swift handlers: a greeting, a typed refusal, a thrown error and a slow call that reports its cancellation.
-@objc(NativeSamplePlugin)
-final class NativeSamplePlugin: NSObject, HaylenPlugin {
+// Native part of the plugin `platform-handlers` on Apple platforms, with async Swift handlers: a greeting, a typed refusal, a thrown error and a slow call that reports its cancellation.
+@objc(PlatformHandlersPlugin)
+final class PlatformHandlersPlugin: NSObject, HaylenPlugin {
     struct Greeting: Decodable {
         let name: String
     }

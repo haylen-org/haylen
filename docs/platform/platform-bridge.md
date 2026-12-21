@@ -302,7 +302,7 @@ public final class StorePlugin {
 
 `HaylenCoroutines.register(method) { params -> result }` registers a Kotlin handler written as a suspending function. Each call runs in a coroutine of a scope on `Dispatchers.Main.immediate`, so it runs on the main thread. The return value answers the call. A thrown exception fails it like `failure(throwable)`. The coroutine is cancelled when the app cancels the call or its timeout passes.
 
-`HaylenCoroutines` lives in `engine/platform/android/haylen-coroutines/src/main/kotlin/dev/haylen/HaylenCoroutines.kt`, in the `dev.haylen:haylen-coroutines` library. That library depends on `kotlinx-coroutines-android` as an API, so only apps and plugins that depend on it get coroutines. An app with such handlers depends on it in `app/build.gradle.kts` of its Android project, and a plugin in its own module, as the local plugin [`native-sample`](../../samples/tests/plugins/native-sample) of the test project does.
+`HaylenCoroutines` lives in `engine/platform/android/haylen-coroutines/src/main/kotlin/dev/haylen/HaylenCoroutines.kt`, in the `dev.haylen:haylen-coroutines` library. That library depends on `kotlinx-coroutines-android` as an API, so only apps and plugins that depend on it get coroutines. An app with such handlers depends on it in `app/build.gradle.kts` of its Android project, and a plugin in its own module, as the local plugin [`platform-handlers`](../../samples/tests/plugins/platform-handlers) of the test project does.
 
 ```kotlin
 import dev.haylen.HaylenBridge

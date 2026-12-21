@@ -1,18 +1,18 @@
-// Native part of the plugin `native-sample` on the web: a greeting, a typed refusal, a handler that throws and a slow call that reports its cancellation.
-export class NativeSample {
+// Native part of the plugin `platform-handlers` on the web: a greeting, a typed refusal, a handler that throws and a slow call that reports its cancellation.
+export class PlatformHandlers {
     static failure(message, code, data) {
         return Object.assign(new Error(message), { code, data });
     }
 
     static load(context) {
-        context.register("greet", (params) => NativeSample.greet(params));
+        context.register("greet", (params) => PlatformHandlers.greet(params));
         context.register("refuse", () => {
-            throw NativeSample.failure("JavaScript refused on purpose.", "refused", { reason: "requested" });
+            throw PlatformHandlers.failure("JavaScript refused on purpose.", "refused", { reason: "requested" });
         });
         context.register("explode", () => {
             throw new TypeError("JavaScript threw on purpose.");
         });
-        context.register("slow", (params, call) => NativeSample.slow(context, call));
+        context.register("slow", (params, call) => PlatformHandlers.slow(context, call));
     }
 
     static greet(params) {
@@ -30,5 +30,5 @@ export class NativeSample {
 }
 
 export default function load(context) {
-    return NativeSample.load(context);
+    return PlatformHandlers.load(context);
 }

@@ -16,8 +16,8 @@ return {
             headless = 'Static libraries link into the apps of iOS, Mac Catalyst, tvOS and visionOS, and the headless platform loads the dynamic library.',
         }},
         {code = 'NAT-005', dimension = '2d', title = 'Platform handlers', description = 'Kotlin, Java, Swift and JavaScript handlers that answer, refuse, throw and stop when the app cancels.', module = 'platform-handlers', platforms = {'macos', 'ios', 'tvos', 'android', 'web'}, unsupported = {
-            windows = 'The plugin "native-sample" has no native part for Windows.',
-            linux = 'The plugin "native-sample" has no native part for Linux.',
+            windows = 'The plugin "platform-handlers" has no native part for Windows.',
+            linux = 'The plugin "platform-handlers" has no native part for Linux.',
             headless = 'The headless platform loads no native parts of plugins.',
         }},
     },
