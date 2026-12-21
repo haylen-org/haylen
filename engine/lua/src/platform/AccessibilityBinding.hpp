@@ -16,8 +16,10 @@ class AccessibilityBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kAnnounceOptions{"interrupt"};
+    static constexpr std::array<std::string_view, 3> kPerformOptions{"selectionStart", "selectionEnd", "text"};
 
     static void pushElement(lua_State* L, const haylen::platform::AccessibilityElement& element);
+    static void pushText(lua_State* L, const haylen::platform::AccessibilityElement::TextRuns& text);
     static void pushSettings(lua_State* L, const haylen::platform::AccessibilitySettings& value);
     static void pushSettingsChanged(lua_State* L, const haylen::platform::Accessibility::AccessibilitySettingsChanged& event);
 

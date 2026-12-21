@@ -26,10 +26,13 @@ namespace haylen::platform {
 // The accessibility of the running app: the settings of the system, which the engine publishes as `accessibilitySettingsChanged` once per change, the tree of elements that screen readers read, which the UI builds while the platform or the app wants it, the announcements of the app and the actions that screen readers ask for. Every method but `perform` runs on the frame thread.
 class Accessibility final {
   public:
-    // An action that a screen reader asked of an element, such as pressing a button.
+    // An action that a screen reader asked of an element, such as pressing a button. Selecting text takes the characters from `selectionStart` up to `selectionEnd`, by their place in the characters of the text runs of the element, and replacing the text of a field takes `text`.
     struct Request {
         std::uint64_t element = 0;
         AccessibilityElement::Action action = AccessibilityElement::Activate;
+        std::uint32_t selectionStart = 0;
+        std::uint32_t selectionEnd = 0;
+        std::string text{};
     };
 
     struct AccessibilitySettingsChanged {
@@ -104,6 +107,8 @@ class Accessibility final {
         std::string hint;
         std::uint8_t states = 0;
         std::uint8_t actions = 0;
+        AccessibilityElement::Live live = AccessibilityElement::Live::Off;
+        AccessibilityElement::TextRuns text;
     };
 
     void send();

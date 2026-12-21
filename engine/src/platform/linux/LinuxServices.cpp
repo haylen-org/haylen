@@ -81,7 +81,7 @@ void LinuxServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(desktop));
     runtime.provide(port::Provision::of(userData));
     runtime.provide(port::Provision::of(displays));
-    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce, AccessibilityService::LiveRegions::Said)));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<LinuxLinks>()));
     runtime.addObserver(std::make_unique<LinuxLanguages>());

@@ -7,9 +7,9 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/core/Json.hpp"
 #include "haylen/math/Rect.hpp"
 
 namespace haylen::platform {
@@ -52,11 +52,32 @@ struct AccessibilityElement {
         Busy = 1U << 5U,
     };
 
+    // Selecting a part of the text of a field, or moving its caret, and replacing its text take the selection and the text of `Accessibility::Request`.
     enum Action : std::uint8_t {
         Focus = 1U << 0U,
         Activate = 1U << 1U,
         Increment = 1U << 2U,
         Decrement = 1U << 3U,
+        SetSelection = 1U << 4U,
+        ReplaceText = 1U << 5U,
+    };
+
+    // How the reader tells the person a change of the label or the value of the element: not until the person reaches it, after what it says now, or at once.
+    enum class Live : std::uint8_t {
+        Off,
+        Polite,
+        Assertive,
+    };
+
+    // The text of `value` as a reader moves through it: the length in bytes of each character, where a character is a letter with its marks, the characters where words and the lines as they show start, by their place among the characters, and the selection of a field, which is its caret when it selects nothing. An element without text to move through has no characters.
+    struct TextRuns {
+        std::vector<std::uint32_t> graphemes;
+        std::vector<std::uint32_t> wordStarts;
+        std::vector<std::uint32_t> lineStarts;
+        std::uint32_t selectionStart = 0;
+        std::uint32_t selectionEnd = 0;
+
+        [[nodiscard]] bool operator==(const TextRuns&) const = default;
     };
 
     std::uint64_t id = 0;
@@ -70,6 +91,8 @@ struct AccessibilityElement {
     std::string hint{};
     std::uint8_t states = 0;
     std::uint8_t actions = 0;
+    Live live = Live::Off;
+    TextRuns text{};
 
     [[nodiscard]] bool operator==(const AccessibilityElement&) const = default;
 
@@ -79,9 +102,6 @@ struct AccessibilityElement {
     [[nodiscard]] bool can(Action action) const noexcept {
         return (actions & action) != 0U;
     }
-
-    // The element as the JSON that the screen readers of Android and the web receive it in, with its role by name, its bounds as `[x, y, width, height]` and its states and actions as the bits of `State` and `Action`.
-    [[nodiscard]] core::Json toJson() const;
 };
 
 } // namespace haylen::platform
@@ -93,7 +113,11 @@ template <> struct EnumNames<haylen::platform::AccessibilityElement::State> : En
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::Action> : EnumTable<haylen::platform::AccessibilityElement::Action> {
-    static constexpr std::array<Entry, 4> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}}};
+    static constexpr std::array<Entry, 6> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}, {"setSelection", Value::SetSelection}, {"replaceText", Value::ReplaceText}}};
+};
+
+template <> struct EnumNames<haylen::platform::AccessibilityElement::Live> : EnumTable<haylen::platform::AccessibilityElement::Live> {
+    static constexpr std::array<Entry, 3> kNames{{{"off", Value::Off}, {"polite", Value::Polite}, {"assertive", Value::Assertive}}};
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::Role> : EnumTable<haylen::platform::AccessibilityElement::Role> {

@@ -929,10 +929,94 @@ class HaylenOverlays {
     }
 }
 
-// The mirror of the UI for screen readers: a layer over the canvas that nothing shows, where every element of the UI is an element of the page with its ARIA role, name, value and states, nested in the element of its parent and placed where the app draws it, and two live regions that say the announcements of the app. Each update of the engine brings only the elements that changed, and an element of the page follows its parent as it moves, since it lies in the content box of its parent, which the offset of the parent shifts and which cuts it where the parent clips its children. Activating, focusing or adjusting an element of the mirror asks the engine for the same action through `haylen_web_accessibility_action`, and a focus that moves in the UI moves along in the mirror while the focus of the page is in it.
+// Reads the records of an update of the tree of accessible elements, in little-endian order: whether it replaces every element, the focus, the removed ids and each element that came or changed with its place, its texts and the text that a reader moves through.
+class HaylenAccessibilityRecords {
+    constructor(records) {
+        this.records = records;
+        this.view = new DataView(records.buffer, records.byteOffset, records.byteLength);
+        this.decoder = new TextDecoder();
+        this.offset = 0;
+    }
+
+    number(size) {
+        let value = 0;
+        if (size === 1) {
+            value = this.view.getUint8(this.offset);
+        } else if (size === 4) {
+            value = this.view.getUint32(this.offset, true);
+        } else {
+            value = Number(this.view.getBigUint64(this.offset, true));
+        }
+
+        this.offset += size;
+        return value;
+    }
+
+    decimal() {
+        const value = this.view.getFloat32(this.offset, true);
+        this.offset += 4;
+        return value;
+    }
+
+    text() {
+        const length = this.number(4);
+        const value = this.decoder.decode(this.records.subarray(this.offset, this.offset + length));
+        this.offset += length;
+        return value;
+    }
+
+    list(size) {
+        const count = this.number(4);
+        const values = [];
+        for (let index = 0; index < count; ++index) {
+            values.push(this.number(size));
+        }
+
+        return values;
+    }
+
+    readChanges() {
+        const replaces = this.number(1) !== 0;
+        const focused = this.number(8);
+        const removed = this.list(8);
+        const count = this.number(4);
+        const elements = [];
+        for (let index = 0; index < count; ++index) {
+            elements.push(this.readElement());
+        }
+
+        return { replaces, focused, removed, elements };
+    }
+
+    readElement() {
+        const id = this.number(8);
+        const parent = this.number(8);
+        const order = this.number(4);
+        const bounds = [this.decimal(), this.decimal(), this.decimal(), this.decimal()];
+        const offset = [this.decimal(), this.decimal()];
+        const role = HaylenAccessibilityMirror.kRoleNames[this.number(1)];
+        const states = this.number(1);
+        const actions = this.number(1);
+        const live = HaylenAccessibilityMirror.kLive[this.number(1)];
+        const clipsChildren = this.number(1) !== 0;
+        const label = this.text();
+        const value = this.text();
+        const hint = this.text();
+        const characterStarts = this.list(4);
+        const wordStarts = this.list(4);
+        const lineStarts = this.list(4);
+        const selectionStart = this.number(4);
+        const selectionEnd = this.number(4);
+        return { id, parent, order, bounds, offset, role, states, actions, live, clipsChildren, label, value, hint, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd };
+    }
+}
+
+// The mirror of the UI for screen readers: a layer over the canvas that nothing shows, where every element of the UI is an element of the page with its ARIA role, name, value and states, nested in the element of its parent and placed where the app draws it, and two live regions that say the announcements of the app. Each update of the engine brings only the elements that changed, as records in little-endian order, and an element of the page follows its parent as it moves, since it lies in the content box of its parent, which the offset of the parent shifts and which cuts it where the parent clips its children. A live element is a live region of the page whose text says its label and value. An element whose text a reader selects or replaces holds a text area of the page with that text and its selection, which screen readers move through by their own characters, words and lines. Activating, focusing, adjusting, selecting in or typing into an element of the mirror asks the engine for the same action through `haylen_web_accessibility_action`, and a focus that moves in the UI moves along in the mirror while the focus of the page is in it.
 class HaylenAccessibilityMirror {
     static kStates = { disabled: 1, checked: 2, selected: 4, focused: 8, expanded: 16, busy: 32 };
-    static kActions = { focus: 1, activate: 2, increment: 4, decrement: 8 };
+    static kActions = { focus: 1, activate: 2, increment: 4, decrement: 8, setSelection: 16, replaceText: 32 };
+    static kLive = [null, "polite", "assertive"];
+    static kRoleNames = ["group", "text", "heading", "image", "button", "checkBox", "switch", "radioGroup", "radioButton", "tabList", "tab", "slider", "textField", "comboBox", "progressBar", "list", "menu", "menuItem", "scrollArea", "link", "dialog", "alert", "playArea"];
     static kRoles = {
         group: "group",
         text: null,
@@ -971,8 +1055,34 @@ class HaylenAccessibilityMirror {
         this.focused = 0;
     }
 
-    act(id, action) {
-        this.page.callEngine("haylen_web_accessibility_action", ["number", "number"], [id, action]);
+    act(id, action, selectionStart = 0, selectionEnd = 0, text = "") {
+        this.page.callEngine("haylen_web_accessibility_action", ["number", "number", "number", "number", "string"], [id, action, selectionStart, selectionEnd, text]);
+    }
+
+    // The place in UTF-16 units of the value where a character starts, where the count of the characters is the end of the value.
+    static toUnits(element, character) {
+        return character < element.characterStarts.length ? element.characterStarts[character] : element.value.length;
+    }
+
+    // The character that holds a place in UTF-16 units of the value, where a place at or past the end is the count of the characters.
+    static toCharacter(element, units) {
+        const starts = element.characterStarts;
+        if (units >= element.value.length) {
+            return starts.length;
+        }
+
+        let low = 0;
+        let high = starts.length;
+        while (low < high) {
+            const middle = (low + high) >> 1;
+            if (starts[middle] <= units) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+
+        return Math.max(low - 1, 0);
     }
 
     createLayer() {
@@ -1011,7 +1121,38 @@ class HaylenAccessibilityMirror {
         node.haylenId = element.id;
         node.haylenContent = content;
         node.haylenElement = null;
+        node.haylenField = null;
         return node;
+    }
+
+    // The text area of an element whose text a reader selects or replaces, which tells the engine the selection and the text that the reader gives it.
+    createField(node) {
+        const field = document.createElement("textarea");
+        field.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;margin:0;padding:0;border:0;resize:none;";
+        field.addEventListener("focus", () => this.focusedNode(node));
+        field.addEventListener("select", () => this.selected(node));
+        field.addEventListener("selectionchange", () => this.selected(node));
+        field.addEventListener("input", () => this.typed(node));
+        node.insertBefore(field, node.haylenContent);
+        node.haylenField = field;
+        return field;
+    }
+
+    selected(node) {
+        const element = node.haylenElement;
+        const field = node.haylenField;
+        const start = HaylenAccessibilityMirror.toCharacter(element, field.selectionStart);
+        const end = HaylenAccessibilityMirror.toCharacter(element, field.selectionEnd);
+        if (element.actions & HaylenAccessibilityMirror.kActions.setSelection && (start !== element.selectionStart || end !== element.selectionEnd)) {
+            this.act(element.id, HaylenAccessibilityMirror.kActions.setSelection, start, end);
+        }
+    }
+
+    typed(node) {
+        const element = node.haylenElement;
+        if (element.actions & HaylenAccessibilityMirror.kActions.replaceText) {
+            this.act(element.id, HaylenAccessibilityMirror.kActions.replaceText, 0, element.characterStarts.length, node.haylenField.value);
+        }
     }
 
     clicked(node) {
@@ -1049,16 +1190,26 @@ class HaylenAccessibilityMirror {
         }
     }
 
-    // The roles of ARIA for the roles of the engine, where a text is plain text of the page and a text field holds its text.
-    static describe(node, element) {
+    // The roles of ARIA for the roles of the engine, where a text is plain text of the page, a text field holds its text and a live element says its label and value as the text of its region.
+    describe(node, element) {
         const states = HaylenAccessibilityMirror.kStates;
         const set = HaylenAccessibilityMirror.setAttribute;
-        const role = HaylenAccessibilityMirror.kRoles[element.role];
+        const editable = element.characterStarts.length > 0 && (element.actions & (HaylenAccessibilityMirror.kActions.setSelection | HaylenAccessibilityMirror.kActions.replaceText)) !== 0;
+        const role = editable ? null : HaylenAccessibilityMirror.kRoles[element.role];
         set(node, "role", role);
         node.haylenActions = element.actions;
         const named = role !== null;
-        set(node, "aria-label", named ? element.label : null);
-        const text = named ? (element.role === "textField" ? element.value : "") : element.label;
+        const live = element.live !== null;
+        set(node, "aria-live", element.live);
+        set(node, "aria-atomic", live ? "true" : null);
+        set(node, "aria-label", named && !live ? element.label : null);
+        let text = named ? (element.role === "textField" ? element.value : "") : element.label;
+        if (live) {
+            text = [element.label, element.value].filter((part) => part !== "").join(", ");
+        } else if (editable) {
+            text = "";
+        }
+
         if (node.firstChild === null || node.firstChild.nodeType !== Node.TEXT_NODE) {
             node.insertBefore(document.createTextNode(text), node.firstChild);
         } else if (node.firstChild.data !== text) {
@@ -1075,7 +1226,38 @@ class HaylenAccessibilityMirror {
         set(node, "aria-expanded", element.states & states.expanded ? "true" : null);
         set(node, "aria-disabled", element.states & states.disabled ? "true" : null);
         set(node, "aria-busy", element.states & states.busy ? "true" : null);
-        set(node, "tabindex", element.actions & HaylenAccessibilityMirror.kActions.focus ? -1 : null);
+        set(node, "tabindex", element.actions & HaylenAccessibilityMirror.kActions.focus && !editable ? -1 : null);
+        if (editable) {
+            this.describeField(node, element);
+        } else if (node.haylenField !== null) {
+            node.haylenField.remove();
+            node.haylenField = null;
+        }
+    }
+
+    // The text area holds the value and the selection of the element, and takes no text where the element takes none.
+    describeField(node, element) {
+        const set = HaylenAccessibilityMirror.setAttribute;
+        const field = node.haylenField ?? this.createField(node);
+        set(field, "aria-label", element.label);
+        set(field, "aria-description", element.hint);
+        set(field, "aria-disabled", element.states & HaylenAccessibilityMirror.kStates.disabled ? "true" : null);
+        field.readOnly = (element.actions & HaylenAccessibilityMirror.kActions.replaceText) === 0;
+        field.rows = Math.max(element.lineStarts.length, 1);
+        if (field.value !== element.value) {
+            field.value = element.value;
+        }
+
+        const start = HaylenAccessibilityMirror.toUnits(element, element.selectionStart);
+        const end = HaylenAccessibilityMirror.toUnits(element, element.selectionEnd);
+        if (field.selectionStart !== start || field.selectionEnd !== end) {
+            field.setSelectionRange(start, end);
+        }
+    }
+
+    // A focus that moves in the UI reaches the text area of an element that holds one.
+    static focusTarget(node) {
+        return node.haylenField ?? node;
     }
 
     // Places an element in CSS pixels inside the content box of its parent, from its bounds in canvas pixels, and shifts its own content box by its offset.
@@ -1198,8 +1380,8 @@ class HaylenAccessibilityMirror {
     }
 
     // Takes the changes of an update: the removed branches go first, since an update may remove an element and give it again, and the elements that came or moved join their parents once every changed element exists, since an update may give a parent after its children.
-    update(json) {
-        const changes = JSON.parse(json);
+    update(records) {
+        const changes = new HaylenAccessibilityRecords(records).readChanges();
         const layer = this.layer || this.createLayer();
         if (changes.replaces) {
             for (const node of this.nodes.values()) {
@@ -1236,7 +1418,7 @@ class HaylenAccessibilityMirror {
             }
 
             node.haylenElement = element;
-            HaylenAccessibilityMirror.describe(node, element);
+            this.describe(node, element);
             HaylenAccessibilityMirror.position(node, this.scale);
         }
 
@@ -1248,7 +1430,7 @@ class HaylenAccessibilityMirror {
             this.focused = changes.focused;
             const node = this.nodes.get(changes.focused);
             if (node && layer.contains(document.activeElement)) {
-                node.focus({ preventScroll: true });
+                HaylenAccessibilityMirror.focusTarget(node).focus({ preventScroll: true });
             }
         }
     }

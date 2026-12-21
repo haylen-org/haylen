@@ -13,11 +13,15 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.core.view.ViewCompat;
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -112,43 +116,179 @@ public class HaylenAccessibilityTreeTest {
         assertEquals(ExploreByTouchHelper.INVALID_ID, virtualViewAt(100, 110));
     }
 
-    private static String button(long id, int order, String label, int top, int states) {
-        return String.format("{\"id\": %d, \"parent\": 0, \"order\": %d, \"role\": \"button\", \"label\": \"%s\", \"value\": \"\", \"hint\": \"\", \"bounds\": [0, %d, 200, 40], \"offset\": [0, 0], \"clipsChildren\": false, \"states\": %d, \"actions\": 2}", id, order, label, top, states);
+    // A live element is a live region of Android, which services say when its text changes.
+    @Test
+    public void describesALiveElementAsALiveRegion() {
+        replace(new Given(4, 0, "text", "Score").live(2));
+
+        AccessibilityNodeInfoCompat node = node(virtualViewOf("Score"));
+        assertEquals(ViewCompat.ACCESSIBILITY_LIVE_REGION_ASSERTIVE, node.getLiveRegion());
     }
 
-    private static String element(long id, long parent, int order, String role, String label, int x, int y, int width, int height, int offsetY, boolean clipsChildren) {
-        int actions = role.equals("button") || role.equals("link") ? 2 : 0;
-        return String.format("{\"id\": %d, \"parent\": %d, \"order\": %d, \"role\": \"%s\", \"label\": \"%s\", \"value\": \"\", \"hint\": \"\", \"bounds\": [%d, %d, %d, %d], \"offset\": [0, %d], \"clipsChildren\": %b, \"states\": 0, \"actions\": %d}", id, parent, order, role, label, x, y, width, height, offsetY, clipsChildren, actions);
+    // A field that takes a selection tells it in UTF-16 units of its text, where a character beyond the basic plane takes two, and offers the moves through its characters, words and lines and the setting of its text.
+    @Test
+    public void describesTheTextOfAFieldInTheUnitsOfAndroid() {
+        Given field = new Given(5, 0, "textField", "Name").value("Hi \uD83D\uDE00 there", new int[] {0, 1, 2, 3, 5, 6, 7, 8, 9, 10}).actions(1 << 4 | 1 << 5);
+        field.wordStarts = new int[] {0, 3, 5};
+        field.lineStarts = new int[] {0};
+        field.selectionStart = 4;
+        field.selectionEnd = 6;
+        replace(field);
+
+        AccessibilityNodeInfoCompat node = node(virtualViewOfText("Hi \uD83D\uDE00 there"));
+        assertEquals(5, node.getTextSelectionStart());
+        assertEquals(7, node.getTextSelectionEnd());
+        assertTrue(node.isEditable());
+        int granularities = AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER | AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD | AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_LINE;
+        assertEquals(granularities, node.getMovementGranularities());
+        assertTrue(node.getActionList().contains(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SET_SELECTION));
+        assertTrue(node.getActionList().contains(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SET_TEXT));
+    }
+
+    // An element as a test gives it, which the records of the engine carry.
+    private static final class Given {
+        static final String[] ROLES = {"group", "text", "heading", "image", "button", "checkBox", "switch", "radioGroup", "radioButton", "tabList", "tab", "slider", "textField", "comboBox", "progressBar", "list", "menu", "menuItem", "scrollArea", "link", "dialog", "alert", "playArea"};
+        final long id;
+        final long parent;
+        final String role;
+        final String label;
+        int order;
+        float[] bounds = {0, 0, 200, 40};
+        float offsetY;
+        boolean clipsChildren;
+        int states;
+        int actions;
+        int live;
+        String value = "";
+        int[] characterStarts = new int[0];
+        int[] wordStarts = new int[0];
+        int[] lineStarts = new int[0];
+        int selectionStart;
+        int selectionEnd;
+
+        Given(long id, long parent, String role, String label) {
+            this.id = id;
+            this.parent = parent;
+            this.role = role;
+            this.label = label;
+        }
+
+        Given live(int setting) {
+            live = setting;
+            return this;
+        }
+
+        Given actions(int bits) {
+            actions = bits;
+            return this;
+        }
+
+        Given value(String text, int[] starts) {
+            value = text;
+            characterStarts = starts;
+            return this;
+        }
+
+        int roleIndex() {
+            return List.of(ROLES).indexOf(role);
+        }
+    }
+
+    private static Given button(long id, int order, String label, int top, int states) {
+        Given button = new Given(id, 0, "button", label).actions(2);
+        button.order = order;
+        button.bounds = new float[] {0, top, 200, 40};
+        button.states = states;
+        return button;
+    }
+
+    private static Given element(long id, long parent, int order, String role, String label, int x, int y, int width, int height, int offsetY, boolean clipsChildren) {
+        Given element = new Given(id, parent, role, label).actions(role.equals("button") || role.equals("link") ? 2 : 0);
+        element.order = order;
+        element.bounds = new float[] {x, y, width, height};
+        element.offsetY = offsetY;
+        element.clipsChildren = clipsChildren;
+        return element;
     }
 
     // The tree outlives the activity, so every test starts with an update that replaces it.
-    private void replace(String... elements) {
+    private void replace(Given... elements) {
         update(true, new long[0], elements);
     }
 
-    private void change(long[] removed, String... elements) {
+    private void change(long[] removed, Given... elements) {
         update(false, removed, elements);
     }
 
-    private void update(boolean replaces, long[] removed, String... elements) {
-        String json = "{\"replaces\": " + replaces + ", \"focused\": 0, \"removed\": " + Arrays.toString(removed) + ", \"elements\": [" + String.join(", ", elements) + "]}";
-        HaylenAccessibilityTree.update(json.getBytes(StandardCharsets.UTF_8));
+    // Writes the records of an update in the little-endian order of the engine.
+    private void update(boolean replaces, long[] removed, Given... elements) {
+        ByteArrayOutputStream records = new ByteArrayOutputStream();
+        write(records, 1, replaces ? 1 : 0);
+        write(records, 8, 0);
+        write(records, 4, removed.length);
+        for (long id : removed) {
+            write(records, 8, id);
+        }
+
+        write(records, 4, elements.length);
+        for (Given element : elements) {
+            write(records, 8, element.id);
+            write(records, 8, element.parent);
+            write(records, 4, element.order);
+            for (float number : new float[] {element.bounds[0], element.bounds[1], element.bounds[2], element.bounds[3], 0, element.offsetY}) {
+                write(records, 4, Float.floatToIntBits(number));
+            }
+
+            for (int small : new int[] {element.roleIndex(), element.states, element.actions, element.live, element.clipsChildren ? 1 : 0}) {
+                write(records, 1, small);
+            }
+
+            for (String text : new String[] {element.label, element.value, ""}) {
+                byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+                write(records, 4, bytes.length);
+                records.writeBytes(bytes);
+            }
+
+            for (int[] places : new int[][] {element.characterStarts, element.wordStarts, element.lineStarts}) {
+                write(records, 4, places.length);
+                for (int place : places) {
+                    write(records, 4, place);
+                }
+            }
+
+            write(records, 4, element.selectionStart);
+            write(records, 4, element.selectionEnd);
+        }
+
+        HaylenAccessibilityTree.update(records.toByteArray());
         instrumentation.waitForIdleSync();
     }
 
+    private static void write(ByteArrayOutputStream records, int size, long value) {
+        records.write(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(value).array(), 0, size);
+    }
+
     private int virtualViewOf(String label) {
+        return findVirtualView("No node of the tree reads \"" + label + "\".", node -> label.contentEquals(node.getContentDescription()));
+    }
+
+    private int virtualViewOfText(String text) {
+        return findVirtualView("No node of the tree holds the text \"" + text + "\".", node -> text.contentEquals(node.getText()));
+    }
+
+    private int findVirtualView(String missing, Predicate<AccessibilityNodeInfoCompat> matches) {
         AtomicReference<Integer> found = new AtomicReference<>();
         instrumentation.runOnMainSync(() -> {
             List<Integer> ids = new ArrayList<>();
             tree.getVisibleVirtualViews(ids);
             for (int id : ids) {
                 AccessibilityNodeInfoCompat node = tree.getAccessibilityNodeProvider(view).createAccessibilityNodeInfo(id);
-                if (node != null && label.contentEquals(node.getContentDescription())) {
+                if (node != null && matches.test(node)) {
                     found.set(id);
                 }
             }
         });
-        assertNotNull("No node of the tree reads \"" + label + "\".", found.get());
+        assertNotNull(missing, found.get());
         return found.get();
     }
 

@@ -77,7 +77,7 @@ void AndroidServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)));
-    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce, AccessibilityService::LiveRegions::Platform)));
     runtime.provide(port::Provision::of(std::make_shared<AndroidBackgroundAudio>()));
     runtime.provide(port::Provision::of(std::make_shared<BackgroundHoldsService>(BackgroundHoldsService::Functions{.lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); }, .begin = &AndroidBackgroundTime::begin, .end = &AndroidBackgroundTime::end, .post = &AndroidBackgroundTime::post})));
     runtime.provide(port::Provision::of(std::make_shared<AndroidNetwork>()));

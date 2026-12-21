@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "haylen/platform/AccessibilityProvider.hpp"
@@ -17,16 +18,26 @@ class AccessibilityService final : public AccessibilityProvider {
     using Show = std::function<void(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes)>;
     using Say = std::function<void(std::string_view text, bool interrupt)>;
 
-    AccessibilityService(Wanted wanted, Show show, Say say);
+    // Whether the screen reader tells the changes of live elements itself, or the service says them as announcements on a platform without live regions.
+    enum class LiveRegions : std::uint8_t {
+        Platform,
+        Said,
+    };
+
+    AccessibilityService(Wanted wanted, Show show, Say say, LiveRegions liveRegions);
 
     [[nodiscard]] bool isWanted() noexcept override;
     void update(const AccessibilityClient::Update& update) override;
     void announce(std::string_view text, AccessibilityClient::Live live) noexcept override;
 
   private:
+    void sayTold(const AccessibilityElements::Changes& changes);
+
     Wanted wantsTree;
     Show showTree;
     Say sayText;
+    LiveRegions regions;
+    std::string told;
     std::shared_ptr<AccessibilityElements> elements = std::make_shared<AccessibilityElements>();
 };
 

@@ -367,7 +367,8 @@ class HeadlessDevice : public NativeWindow {
     AccessibilityService screenReader{
         [this] { return accessibilityWanted; },
         [this](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { showAccessibilityTree(elements, changes); },
-        [this](std::string_view text, bool interrupt) { announce(text, interrupt); }
+        [this](std::string_view text, bool interrupt) { announce(text, interrupt); },
+        AccessibilityService::LiveRegions::Platform
     };
     SystemFontsService fonts{[this](char32_t codePoint) { return findSystemFont(codePoint); }, [this](const SystemFont& font) { return readSystemFont(font); }};
     VideoDecodersService videos{[this](std::shared_ptr<io::PackageReader> file, std::string_view path) { return openVideo(std::move(file), path); }};

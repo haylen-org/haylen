@@ -13,6 +13,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemClient.hpp"
@@ -265,7 +267,26 @@ TEST_F(SystemTest, RefusesTheActionsOfAScreenReaderThatTheInterfaceDoesNotTake) 
     SystemStateService state;
     const SystemStateClient reports = state.getClient();
     EXPECT_THROW(reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::ScrollForward}), core::ContractError);
-    EXPECT_THROW(reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::ReplaceText, .text = "Island"}), core::ContractError);
+    EXPECT_THROW(reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::SetSelection, .selectionStart = 3, .selectionEnd = 1}), core::ContractError);
+}
+
+// A screen reader that selects or replaces the text of a field hands the engine the selection in characters and the new text.
+TEST_F(SystemTest, CarriesTheSelectionAndTheTextOfAnActionOfAScreenReader) {
+    test::EngineFixture fixture;
+    SystemStateService state;
+    const SystemStateClient reports = state.getClient();
+    reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::SetSelection, .selectionStart = 2, .selectionEnd = 5});
+    reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::ReplaceText, .selectionStart = 1, .selectionEnd = 1, .text = "Island"});
+
+    std::vector<Accessibility::Request> requests;
+    fixture.engine().getAccessibility().takeRequests(requests);
+    ASSERT_EQ(requests.size(), 2U);
+    EXPECT_EQ(requests[0].action, AccessibilityElement::SetSelection);
+    EXPECT_EQ(requests[0].selectionStart, 2U);
+    EXPECT_EQ(requests[0].selectionEnd, 5U);
+    EXPECT_EQ(requests[1].action, AccessibilityElement::ReplaceText);
+    EXPECT_EQ(requests[1].selectionStart, 1U);
+    EXPECT_EQ(requests[1].text, "Island");
 }
 
 TEST_F(SystemTest, WritesAndReadsTheClipboardWithAnswersOnALaterFrame) {

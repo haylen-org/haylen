@@ -3,6 +3,7 @@
 #include <emscripten/emscripten.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
@@ -126,8 +127,8 @@ EM_JS(char*, haylen_js_languages, (), {
     return stringToNewUTF8(Module.haylenRuntime.page.languages());
 });
 
-EM_JS(void, haylen_js_update_accessibility, (const char* changes), {
-    Module.haylenRuntime.page.accessibility.update(UTF8ToString(changes));
+EM_JS(void, haylen_js_update_accessibility, (const std::byte* records, size_t size), {
+    Module.haylenRuntime.page.accessibility.update(HEAPU8.slice(records, records + size));
 });
 
 EM_JS(void, haylen_js_announce, (const char* text, int interrupt), {
@@ -182,7 +183,7 @@ void WebServices::provide(RuntimePlugin& runtime, port::Provision window) {
     runtime.provide(port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()));
     runtime.provide(port::Provision::of(std::make_shared<net::BrowserWebSockets>()));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)));
-    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce)));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce, AccessibilityService::LiveRegions::Platform)));
     runtime.setPhases({.launch = &WebServices::launchPlatform, .end = &WebServices::endProcess});
 }
 
@@ -325,7 +326,8 @@ bool WebServices::isTreeWanted() noexcept {
 }
 
 void WebServices::showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
-    haylen_js_update_accessibility(elements->write(changes).c_str());
+    const std::vector<std::byte> records = elements->write(changes);
+    haylen_js_update_accessibility(records.data(), records.size());
 }
 
 void WebServices::announce(std::string_view text, bool interrupt) {

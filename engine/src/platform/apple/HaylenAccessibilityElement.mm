@@ -1,8 +1,15 @@
 #import "platform/apple/HaylenAccessibilityElement.h"
 
+#include <algorithm>
+#include <cstddef>
+#include <iterator>
+#include <string>
+#include <vector>
+
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "platform/AccessibilityRelay.hpp"
+#include "platform/AccessibilityText.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #import "platform/apple/AppleStrings.hpp"
@@ -11,6 +18,7 @@
 using haylen::platform::AccessibilityElement;
 using haylen::platform::AccessibilityElements;
 using haylen::platform::AccessibilityRelay;
+using haylen::platform::AccessibilityText;
 using haylen::platform::AppleStrings;
 using haylen::platform::BoundaryGuard;
 
@@ -21,6 +29,10 @@ using haylen::platform::BoundaryGuard;
     haylen::math::Vec2 offset;
     bool clipsChildren;
     bool placed;
+    AccessibilityElement::TextRuns text;
+    std::vector<std::uint32_t> units;
+    std::uint32_t length;
+    std::string textValue;
 }
 
 #if TARGET_OS_OSX
@@ -42,8 +54,15 @@ using haylen::platform::BoundaryGuard;
 
 - (BOOL)update:(const AccessibilityElements::Entry&)entry {
     actions = entry.element.actions;
+#if TARGET_OS_OSX
+    [self tellTextChangesOf:entry.element];
+#endif
+    text = entry.element.text;
+    units = AccessibilityText::getStarts(entry.element, AccessibilityText::Unit::Utf16);
+    length = AccessibilityText::getLength(entry.element, AccessibilityText::Unit::Utf16);
     [self describe:entry.element];
 
+    textValue = entry.element.value;
     const bool moved = !placed || entry.element.bounds != bounds || entry.offset != offset || entry.clipsChildren != clipsChildren;
     placed = true;
     bounds = entry.element.bounds;
@@ -54,6 +73,10 @@ using haylen::platform::BoundaryGuard;
 
 - (void)perform:(AccessibilityElement::Action)action {
     BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = _identifier, .action = action}); });
+}
+
+- (void)performText:(AccessibilityElement::Action)action start:(std::uint32_t)start end:(std::uint32_t)end text:(NSString*)given {
+    BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = _identifier, .action = action, .selectionStart = start, .selectionEnd = end, .text = std::string(given.UTF8String)}); });
 }
 
 #if TARGET_OS_OSX
@@ -134,10 +157,11 @@ using haylen::platform::BoundaryGuard;
     self.accessibilityLabel = AppleStrings::toNSString(element.label);
     self.accessibilityHelp = element.hint.empty() ? nil : AppleStrings::toNSString(element.hint);
     const bool checkable = element.role == Role::CheckBox || element.role == Role::Switch || element.role == Role::RadioButton || element.role == Role::Tab;
+    // The value goes to the element itself, since a screen reader that sets the value replaces the text of the element.
     if (checkable) {
-        self.accessibilityValue = @(element.has(AccessibilityElement::Checked) || element.has(AccessibilityElement::Selected) ? 1 : 0);
+        [super setAccessibilityValue:@(element.has(AccessibilityElement::Checked) || element.has(AccessibilityElement::Selected) ? 1 : 0)];
     } else {
-        self.accessibilityValue = element.value.empty() ? nil : AppleStrings::toNSString(element.value);
+        [super setAccessibilityValue:element.value.empty() ? nil : AppleStrings::toNSString(element.value)];
     }
 
     self.accessibilityEnabled = !element.has(AccessibilityElement::Disabled);
@@ -181,6 +205,132 @@ using haylen::platform::BoundaryGuard;
 
     [self perform:AccessibilityElement::Decrement];
     return YES;
+}
+
+// A screen reader that reads a text hears when its value or its selection changes, as it does from a text field of AppKit.
+- (void)tellTextChangesOf:(const AccessibilityElement&)element {
+    if (!placed || element.text.graphemes.empty()) {
+        return;
+    }
+
+    if (element.value != textValue) {
+        NSAccessibilityPostNotification(self, NSAccessibilityValueChangedNotification);
+    }
+
+    if (element.text.selectionStart != text.selectionStart || element.text.selectionEnd != text.selectionEnd) {
+        NSAccessibilityPostNotification(self, NSAccessibilitySelectedTextChangedNotification);
+    }
+}
+
+// The selectors of text belong to the elements with characters, and setting the value or the selection to the elements that take a new text or a selection.
+- (BOOL)isAccessibilitySelectorAllowed:(SEL)selector {
+    const bool hasCharacters = !text.graphemes.empty();
+    if (selector == @selector(setAccessibilityValue:)) {
+        return hasCharacters && (actions & AccessibilityElement::ReplaceText) != 0;
+    }
+
+    if (selector == @selector(setAccessibilitySelectedTextRange:)) {
+        return hasCharacters && (actions & AccessibilityElement::SetSelection) != 0;
+    }
+
+    const bool textual = selector == @selector(accessibilityNumberOfCharacters) || selector == @selector(accessibilitySelectedTextRange) || selector == @selector(accessibilitySelectedText) || selector == @selector(accessibilityVisibleCharacterRange) || selector == @selector(accessibilityInsertionPointLineNumber) || selector == @selector(accessibilityLineForIndex:) || selector == @selector(accessibilityRangeForLine:) || selector == @selector(accessibilityStringForRange:) || selector == @selector(accessibilityRangeForIndex:) || selector == @selector(accessibilityFrameForRange:);
+    if (textual) {
+        return hasCharacters;
+    }
+
+    return [super isAccessibilitySelectorAllowed:selector];
+}
+
+// The places in the text of AppKit count UTF-16 units of the value, and the engine counts characters.
+- (NSUInteger)unitsOf:(std::uint32_t)character {
+    return character < units.size() ? units[character] : length;
+}
+
+- (std::uint32_t)characterAt:(NSUInteger)place {
+    return AccessibilityText::findCharacter(units, static_cast<std::uint32_t>(std::min<NSUInteger>(place, length)), length);
+}
+
+- (NSRange)rangeOfCharacters:(std::uint32_t)start end:(std::uint32_t)end {
+    const NSUInteger first = [self unitsOf:start];
+    return NSMakeRange(first, [self unitsOf:end] - first);
+}
+
+- (NSInteger)accessibilityNumberOfCharacters {
+    return length;
+}
+
+- (NSRange)accessibilitySelectedTextRange {
+    return [self rangeOfCharacters:text.selectionStart end:text.selectionEnd];
+}
+
+- (void)setAccessibilitySelectedTextRange:(NSRange)range {
+    [self performText:AccessibilityElement::SetSelection start:[self characterAt:range.location] end:[self characterAt:NSMaxRange(range)] text:@""];
+}
+
+- (NSString*)accessibilitySelectedText {
+    return [self accessibilityStringForRange:self.accessibilitySelectedTextRange];
+}
+
+- (NSRange)accessibilityVisibleCharacterRange {
+    return NSMakeRange(0, length);
+}
+
+- (NSInteger)accessibilityInsertionPointLineNumber {
+    return [self lineOf:text.selectionEnd];
+}
+
+- (NSInteger)lineOf:(std::uint32_t)character {
+    const auto after = std::ranges::upper_bound(text.lineStarts, character);
+    return std::max<NSInteger>(std::distance(text.lineStarts.begin(), after) - 1, 0);
+}
+
+- (NSInteger)accessibilityLineForIndex:(NSInteger)index {
+    return [self lineOf:[self characterAt:static_cast<NSUInteger>(std::max<NSInteger>(index, 0))]];
+}
+
+// A text without lines is one line.
+- (NSRange)accessibilityRangeForLine:(NSInteger)line {
+    const std::size_t count = text.lineStarts.size();
+    if (line < 0 || static_cast<std::size_t>(line) >= std::max<std::size_t>(count, 1)) {
+        return NSMakeRange(NSNotFound, 0);
+    }
+
+    const std::uint32_t start = count == 0 ? 0 : text.lineStarts[static_cast<std::size_t>(line)];
+    const std::size_t next = static_cast<std::size_t>(line) + 1;
+    const std::uint32_t end = next < count ? text.lineStarts[next] : static_cast<std::uint32_t>(text.graphemes.size());
+    return [self rangeOfCharacters:start end:end];
+}
+
+- (NSString*)accessibilityStringForRange:(NSRange)range {
+    NSString* string = super.accessibilityValue;
+    if (![string isKindOfClass:[NSString class]] || NSMaxRange(range) > string.length) {
+        return nil;
+    }
+
+    return [string substringWithRange:range];
+}
+
+// The character that holds a place, which is a letter with its marks, so VoiceOver moves through characters as the person sees them.
+- (NSRange)accessibilityRangeForIndex:(NSInteger)index {
+    const std::uint32_t character = [self characterAt:static_cast<NSUInteger>(std::max<NSInteger>(index, 0))];
+    if (character >= text.graphemes.size()) {
+        return NSMakeRange(NSNotFound, 0);
+    }
+
+    return [self rangeOfCharacters:character end:character + 1];
+}
+
+// The engine knows where the element lies and not where each of its characters lies, so every range of its text lies in the frame of the element.
+- (NSRect)accessibilityFrameForRange:(NSRange)range {
+    return self.accessibilityFrame;
+}
+
+- (void)setAccessibilityValue:(id)value {
+    if (![value isKindOfClass:[NSString class]]) {
+        return;
+    }
+
+    [self performText:AccessibilityElement::ReplaceText start:0 end:static_cast<std::uint32_t>(text.graphemes.size()) text:value];
 }
 
 // VoiceOver focuses an element as it moves to it, which moves the focus of the UI there.

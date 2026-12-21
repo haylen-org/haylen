@@ -371,9 +371,10 @@ void JavaBridge::rumbleGamepad(std::int32_t device, float low, float high, std::
     clearException(env);
 }
 
-void JavaBridge::updateAccessibility(std::string_view changesJson) {
+void JavaBridge::updateAccessibility(std::span<const std::byte> records) {
     JNIEnv& env = getEnv();
-    env.CallStaticVoidMethod(accessibilityClass, updateAccessibilityMethod, toBytes(env, changesJson).get());
+    const std::string_view bytes(reinterpret_cast<const char*>(records.data()), records.size());
+    env.CallStaticVoidMethod(accessibilityClass, updateAccessibilityMethod, toBytes(env, bytes).get());
     clearException(env);
 }
 

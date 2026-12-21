@@ -117,6 +117,33 @@ void AccessibilityBinding::pushElement(lua_State* L, const haylen::platform::Acc
     }
 
     lua_setfield(L, -2, "actions");
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::AccessibilityElement::Live>::name(element.live));
+    lua_setfield(L, -2, "live");
+    if (!element.text.graphemes.empty()) {
+        pushText(L, element.text);
+        lua_setfield(L, -2, "text");
+    }
+}
+
+// The text of an element is a table with the count of its characters, the places among them where words and lines start and its selection, each from 0 as the selections of text fields count.
+void AccessibilityBinding::pushText(lua_State* L, const haylen::platform::AccessibilityElement::TextRuns& text) {
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, static_cast<lua_Integer>(text.graphemes.size()));
+    lua_setfield(L, -2, "characters");
+    for (const auto& [name, places] : {std::pair{"wordStarts", &text.wordStarts}, std::pair{"lineStarts", &text.lineStarts}}) {
+        lua_createtable(L, static_cast<int>(places->size()), 0);
+        for (std::size_t index = 0; index < places->size(); ++index) {
+            lua::Stack::push(L, static_cast<lua_Integer>((*places)[index]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+        }
+
+        lua_setfield(L, -2, name);
+    }
+
+    lua::Stack::push(L, static_cast<lua_Integer>(text.selectionStart));
+    lua_setfield(L, -2, "selectionStart");
+    lua::Stack::push(L, static_cast<lua_Integer>(text.selectionEnd));
+    lua_setfield(L, -2, "selectionEnd");
 }
 
 // Returns the elements of the last frame in the order screen readers move through them, which the UI builds while a screen reader runs or `setTreeEnabled` turned the tree on.
@@ -142,16 +169,30 @@ int AccessibilityBinding::focused(lua_State* L) {
     return 1;
 }
 
-// Asks an element for an action with `perform(id, action)`, the way a screen reader does, which the UI performs at its next frame.
+// Asks an element for an action with `perform(id, action, {selectionStart, selectionEnd, text})`, the way a screen reader does, which the UI performs at its next frame. The selection names characters of the text of the element, and `setSelection` and `replaceText` take it with the new text.
 int AccessibilityBinding::perform(lua_State* L) {
     const auto id = lua::Stack::read<std::uint64_t>(L, 1);
     const auto name = lua::Stack::read<std::string_view>(L, 2);
     const std::optional<haylen::platform::AccessibilityElement::Action> action = haylen::core::EnumNames<haylen::platform::AccessibilityElement::Action>::fromName(name);
     if (!action) {
-        return luaL_error(L, "The accessibility action \"%s\" is unknown. It is \"focus\", \"activate\", \"increment\" or \"decrement\".", std::string(name).c_str());
+        return luaL_error(L, "The accessibility action \"%s\" is unknown. It is \"focus\", \"activate\", \"increment\", \"decrement\", \"setSelection\" or \"replaceText\".", std::string(name).c_str());
     }
 
-    lua::Runtime::getEngine(L).getAccessibility().perform({.element = id, .action = *action});
+    haylen::platform::Accessibility::Request request{.element = id, .action = *action};
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua::Table::checkFields(L, 3, {kPerformOptions});
+        lua::Table::readField(L, 3, "selectionStart", request.selectionStart);
+        request.selectionEnd = request.selectionStart;
+        lua::Table::readField(L, 3, "selectionEnd", request.selectionEnd);
+        lua::Table::readField(L, 3, "text", request.text);
+    }
+
+    if (request.selectionStart > request.selectionEnd) {
+        return luaL_error(L, "The selection of an accessibility action starts after it ends. Pass a \"selectionStart\" that is not past \"selectionEnd\".");
+    }
+
+    lua::Runtime::getEngine(L).getAccessibility().perform(std::move(request));
     return 0;
 }
 

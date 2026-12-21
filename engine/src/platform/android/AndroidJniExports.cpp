@@ -2,6 +2,7 @@
 #include <jni.h>
 
 #include <cstdint>
+#include <string>
 
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -165,8 +166,8 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativeWanted(JNIE
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::JavaBridge::setAccessibilityWanted(wanted == JNI_TRUE); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativePerform(JNIEnv*, jclass, jlong element, jint action) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action)}); });
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativePerform(JNIEnv* env, jclass, jlong element, jint action, jint selectionStart, jint selectionEnd, jbyteArray text) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action), .selectionStart = static_cast<std::uint32_t>(selectionStart), .selectionEnd = static_cast<std::uint32_t>(selectionEnd), .text = text == nullptr ? std::string() : haylen::platform::JavaBridge::toString(*env, text)}); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenDisplays_nativeDisplays(JNIEnv* env, jclass, jbyteArray json, jint windowDisplay) {

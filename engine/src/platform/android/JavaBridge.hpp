@@ -108,7 +108,7 @@ class JavaBridge final {
     static void closeOutput(std::uint32_t number);
 
     // Hands what an update changed in the tree of accessible elements, as the JSON of `AccessibilityElements::write`, and the announcements of the app to the screen readers of the activity. The Java side tells whether it wants the tree, which the frame thread reads.
-    static void updateAccessibility(std::string_view changesJson);
+    static void updateAccessibility(std::span<const std::byte> records);
     static void announce(std::string_view text, bool interrupt);
     static void setAccessibilityWanted(bool value) noexcept {
         accessibilityWanted.store(value, std::memory_order_relaxed);

@@ -875,8 +875,8 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_languages(const char* json) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setLanguages(json); });
 }
 
-EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility_action(double element, int action) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action)}); });
+EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility_action(double element, int action, int selectionStart, int selectionEnd, const char* text) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action), .selectionStart = static_cast<std::uint32_t>(selectionStart), .selectionEnd = static_cast<std::uint32_t>(selectionEnd), .text = text}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility(double textScale, int reducedMotion, int highContrast, int reducedTransparency, const char* forcedColors) {

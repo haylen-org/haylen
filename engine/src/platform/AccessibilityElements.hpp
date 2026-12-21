@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -29,6 +30,8 @@ class AccessibilityElements final {
         // Whether an element came or went, or moved to another parent or to another place among its siblings.
         bool structureChanged = false;
         std::uint64_t focused = 0;
+        // The elements that tell a change as a live region whose label or value came or changed, which a platform without live regions of its own announces.
+        std::span<const std::uint64_t> told;
     };
 
     // An element as the update gave it, with its bounds in the content of its parent, the place of its children in its content and whether it cuts them to its bounds.
@@ -39,7 +42,7 @@ class AccessibilityElements final {
         bool clipsChildren = false;
     };
 
-    // Applies the changes of an update. Throws `core::ContractError` with `unsupported` for a state, an action, a live region or text runs that the screen readers of the platforms do not take, and with `invalid` for an element without an id, with a role that the contract lacks or under an element that the tree lacks once the update is in place, which all leave the elements as they were.
+    // Applies the changes of an update. Throws `core::ContractError` with `unsupported` for a state or an action that the screen readers of the platforms do not take, and with `invalid` for an element without an id, with a role that the contract lacks, with text runs that do not cover its value or point past its characters, or under an element that the tree lacks once the update is in place, which all leave the elements as they were.
     Changes apply(const AccessibilityClient::Update& update);
 
     [[nodiscard]] std::optional<Entry> find(std::uint64_t id) const;
@@ -56,8 +59,8 @@ class AccessibilityElements final {
     // The deepest element whose part on the screen holds the point, where later siblings lie above earlier ones, or 0 for none.
     [[nodiscard]] std::uint64_t findAt(math::Vec2 point) const;
 
-    // The changes as the JSON that the screen readers of Android and the web take: whether they replace the tree, the focus, the removed ids, and each changed element with its bounds in the content of its parent, its order, its offset and whether it clips its children.
-    [[nodiscard]] std::string write(const Changes& changes) const;
+    // The changes as the records that the screen readers of Android and the web take, in little-endian order: whether they replace the tree as a byte, the focus as a u64, the count of removed ids as a u32 and the ids as u64, the count of changed elements as a u32, and each element as its id and parent as u64, its order as a u32, its bounds in the content of its parent and its offset as six f32, its role, states, actions, live setting and whether it clips its children as five bytes, its label, value and hint as a u32 length with their UTF-8 bytes, the count of its characters as a u32 with the start of each one in UTF-16 units of the value as a u32, its word starts and line starts each as a u32 count with u32 places, and its selection as two u32 places.
+    [[nodiscard]] std::vector<std::byte> write(const Changes& changes) const;
 
     // The role of the contract for the role of an element that the interface of the engine describes.
     [[nodiscard]] static AccessibilityClient::Role toContract(AccessibilityElement::Role role) noexcept;
@@ -78,9 +81,15 @@ class AccessibilityElements final {
 
     static constexpr std::uint32_t kStates = AccessibilityElement::Disabled | AccessibilityElement::Checked | AccessibilityElement::Selected | AccessibilityElement::Focused | AccessibilityElement::Expanded | AccessibilityElement::Busy;
     static constexpr std::uint32_t kClipsChildren = 1U << static_cast<std::uint32_t>(AccessibilityClient::State::ClipsChildren);
-    static constexpr std::uint32_t kActions = AccessibilityElement::Focus | AccessibilityElement::Activate | AccessibilityElement::Increment | AccessibilityElement::Decrement;
+    static constexpr std::uint32_t kActions = AccessibilityElement::Focus | AccessibilityElement::Activate | AccessibilityElement::Increment | AccessibilityElement::Decrement | AccessibilityElement::SetSelection | AccessibilityElement::ReplaceText;
 
     static void check(const AccessibilityClient::Element& element);
+    static void checkText(const AccessibilityClient::Element& element);
+    [[nodiscard]] static bool isRising(std::span<const std::uint32_t> places, std::size_t count) noexcept;
+    static void writeNumber(std::vector<std::byte>& bytes, std::uint64_t value, std::size_t size);
+    static void writeFloat(std::vector<std::byte>& bytes, float value);
+    static void writeText(std::vector<std::byte>& bytes, std::string_view text);
+    static void writePlaces(std::vector<std::byte>& bytes, std::span<const std::uint32_t> places);
     [[nodiscard]] static AccessibilityElement::Role fromContract(AccessibilityClient::Role role);
     // The roles of the engine and of the contract share their names and their values, so a role crosses the contract as it is.
     [[nodiscard]] static consteval bool listsTheRolesOfTheContract() {
@@ -116,6 +125,7 @@ class AccessibilityElements final {
     std::vector<std::uint64_t> roots;
     std::vector<std::uint64_t> changed;
     std::vector<std::uint64_t> removed;
+    std::vector<std::uint64_t> told;
     // The ids and parents of the elements of the update and the ids that it removes, sorted, which the check of the update reads.
     std::vector<std::pair<std::uint64_t, std::uint64_t>> given;
     std::vector<std::uint64_t> removing;

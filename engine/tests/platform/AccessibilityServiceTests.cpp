@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -10,7 +12,6 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
-#include "haylen/core/Json.hpp"
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "platform/AccessibilityElements.hpp"
@@ -35,8 +36,10 @@ class AccessibilityServiceTest : public ::testing::Test {
             ++shows;
             shownFocus = changes.focused;
             lastChanged.assign(changes.changed.begin(), changes.changed.end());
+            lastTold.assign(changes.told.begin(), changes.told.end());
         },
-        [this](std::string_view text, bool interrupt) { spoken.push_back({.text = std::string(text), .interrupt = interrupt}); }
+        [this](std::string_view text, bool interrupt) { spoken.push_back({.text = std::string(text), .interrupt = interrupt}); },
+        AccessibilityService::LiveRegions::Said
     };
     // clang-format on
     AccessibilityClient reader{service.getObject()};
@@ -44,7 +47,44 @@ class AccessibilityServiceTest : public ::testing::Test {
     std::uint64_t shownFocus = 0;
     std::size_t shows = 0;
     std::vector<std::uint64_t> lastChanged;
+    std::vector<std::uint64_t> lastTold;
     std::vector<Spoken> spoken;
+
+    // Reads the records of the changes that Android and the web take, in little-endian order.
+    struct Records {
+        std::span<const std::byte> bytes;
+        std::size_t offset = 0;
+
+        [[nodiscard]] std::uint64_t number(std::size_t size) {
+            std::uint64_t value = 0;
+            for (std::size_t index = 0; index < size; ++index) {
+                value |= std::to_integer<std::uint64_t>(bytes[offset + index]) << (index * 8U);
+            }
+
+            offset += size;
+            return value;
+        }
+
+        [[nodiscard]] float decimal() {
+            return std::bit_cast<float>(static_cast<std::uint32_t>(number(4)));
+        }
+
+        [[nodiscard]] std::string text() {
+            const std::size_t length = number(4);
+            std::string value(reinterpret_cast<const char*>(bytes.data() + offset), length);
+            offset += length;
+            return value;
+        }
+
+        [[nodiscard]] std::vector<std::uint32_t> places() {
+            std::vector<std::uint32_t> values(number(4));
+            for (std::uint32_t& value : values) {
+                value = static_cast<std::uint32_t>(number(4));
+            }
+
+            return values;
+        }
+    };
 
     void update(std::span<const AccessibilityClient::Element> elements, std::span<const std::uint64_t> removed, bool replaces, std::uint64_t focused = 0) {
         std::vector<HaylenPlatformAccessibilityElement> values;
@@ -221,30 +261,102 @@ TEST_F(AccessibilityServiceTest, AnUpdateThatOnlyMovesElementsAllocatesNothing) 
     EXPECT_FALSE(changes.structureChanged);
 }
 
-// The changes that Android and the web receive carry any text an app gives its elements, where bytes that are no UTF-8 become replacement characters instead of stopping the changes.
-TEST_F(AccessibilityServiceTest, WritesTheChangesOfElementsWhoseTextsAreNotUtf8) {
-    const std::vector<AccessibilityClient::Element> tree{{.id = 1, .offset = {0.0F, 12.0F}, .role = AccessibilityClient::Role::Button, .label = "Caf\xE9"}, {.id = 2, .parent = 1, .order = 3, .label = "Play"}};
+// The records of Android and the web carry each element with its place, its texts as UTF-8, where bytes that are no UTF-8 become replacement characters instead of stopping the changes, and the characters of its value at their starts in UTF-16 units, as those platforms count them.
+TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb) {
+    const std::vector<std::uint32_t> graphemes{1, 2, 4, 1};
+    const std::vector<std::uint32_t> wordStarts{0, 3};
+    const std::vector<std::uint32_t> lineStarts{0};
+    const std::string value = "H\xC3\xA9\xF0\x9F\x98\x80!";
+    const std::uint32_t actions = 1U << static_cast<std::uint32_t>(AccessibilityClient::Action::SetSelection);
+    const std::vector<AccessibilityClient::Element> tree{{.id = 1, .offset = {0.0F, 12.0F}, .role = AccessibilityClient::Role::Button, .label = "Caf\xE9"}, {.id = 2, .parent = 1, .order = 3, .bounds = {4.0F, 5.0F, 60.0F, 20.0F}, .role = AccessibilityClient::Role::TextField, .value = value, .actions = actions, .live = AccessibilityClient::Live::Polite, .graphemes = graphemes, .wordStarts = wordStarts, .lineStarts = lineStarts, .selectionStart = 1, .selectionEnd = 3}};
     update(tree, {}, true, 2);
     ASSERT_NE(shownElements, nullptr);
 
     const std::vector<std::uint64_t> changed{1, 2};
     const std::vector<std::uint64_t> removed{7};
-    const core::Json written = core::Json::parse(shownElements->write({.changed = changed, .removed = removed, .focused = 2}));
-    EXPECT_EQ(written.at("focused"), 2);
-    EXPECT_EQ(written.at("removed"), core::Json::parse("[7]"));
-    EXPECT_EQ(written.at("elements").at(0).at("label"), "Caf\xEF\xBF\xBD");
-    EXPECT_EQ(written.at("elements").at(0).at("offset"), core::Json::parse("[0.0, 12.0]"));
-    EXPECT_EQ(written.at("elements").at(1).at("parent"), 1);
-    EXPECT_EQ(written.at("elements").at(1).at("order"), 3);
+    const std::vector<std::byte> written = shownElements->write({.changed = changed, .removed = removed, .replaces = true, .focused = 2});
+    Records records{.bytes = written};
+    EXPECT_EQ(records.number(1), 1U);
+    EXPECT_EQ(records.number(8), 2U);
+    ASSERT_EQ(records.number(4), 1U);
+    EXPECT_EQ(records.number(8), 7U);
+    ASSERT_EQ(records.number(4), 2U);
+
+    EXPECT_EQ(records.number(8), 1U);
+    EXPECT_EQ(records.number(8), 0U);
+    EXPECT_EQ(records.number(4), 0U);
+    const std::vector<float> place{records.decimal(), records.decimal(), records.decimal(), records.decimal(), records.decimal(), records.decimal()};
+    EXPECT_EQ(place, (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 12.0F}));
+    EXPECT_EQ(records.number(1), static_cast<std::uint64_t>(AccessibilityElement::Role::Button));
+    records.offset += 4;
+    EXPECT_EQ(records.text(), "Caf\xEF\xBF\xBD");
+    EXPECT_EQ(records.text(), "");
+    EXPECT_EQ(records.text(), "");
+    EXPECT_TRUE(records.places().empty());
+    EXPECT_TRUE(records.places().empty());
+    EXPECT_TRUE(records.places().empty());
+    records.offset += 8;
+
+    EXPECT_EQ(records.number(8), 2U);
+    EXPECT_EQ(records.number(8), 1U);
+    EXPECT_EQ(records.number(4), 3U);
+    const std::vector<float> bounds{records.decimal(), records.decimal(), records.decimal(), records.decimal()};
+    EXPECT_EQ(bounds, (std::vector<float>{4.0F, 5.0F, 60.0F, 20.0F}));
+    records.offset += 8;
+    EXPECT_EQ(records.number(1), static_cast<std::uint64_t>(AccessibilityElement::Role::TextField));
+    EXPECT_EQ(records.number(1), 0U);
+    EXPECT_EQ(records.number(1), actions);
+    EXPECT_EQ(records.number(1), static_cast<std::uint64_t>(AccessibilityElement::Live::Polite));
+    EXPECT_EQ(records.number(1), 0U);
+    EXPECT_EQ(records.text(), "");
+    EXPECT_EQ(records.text(), value);
+    EXPECT_EQ(records.text(), "");
+    EXPECT_EQ(records.places(), (std::vector<std::uint32_t>{0, 1, 2, 4}));
+    EXPECT_EQ(records.places(), wordStarts);
+    EXPECT_EQ(records.places(), lineStarts);
+    EXPECT_EQ(records.number(4), 1U);
+    EXPECT_EQ(records.number(4), 3U);
+    EXPECT_EQ(records.offset, written.size());
 }
 
 TEST_F(AccessibilityServiceTest, RefusesWhatTheScreenReadersOfThePlatformsDoNotTake) {
     EXPECT_EQ(refuse({.id = 1, .states = 1U << static_cast<std::uint32_t>(AccessibilityClient::State::Modal)}), HAYLEN_RESULT_UNSUPPORTED);
     EXPECT_EQ(refuse({.id = 1, .actions = 1U << static_cast<std::uint32_t>(AccessibilityClient::Action::Dismiss)}), HAYLEN_RESULT_UNSUPPORTED);
-    EXPECT_EQ(refuse({.id = 1, .live = AccessibilityClient::Live::Polite}), HAYLEN_RESULT_UNSUPPORTED);
+}
 
-    const std::vector<std::uint32_t> graphemes{1, 1};
-    EXPECT_EQ(refuse({.id = 1, .value = "Hi", .graphemes = graphemes}), HAYLEN_RESULT_UNSUPPORTED);
+// The characters of a value cover it byte by byte, and the words, the lines and the selection name characters that it holds.
+TEST_F(AccessibilityServiceTest, RefusesTextRunsThatDoNotFitTheValue) {
+    const std::vector<std::uint32_t> pair{1, 1};
+    const std::vector<std::uint32_t> empty{1, 0, 1};
+    const std::vector<std::uint32_t> backwards{1, 0};
+    const std::vector<std::uint32_t> past{2};
+    EXPECT_EQ(refuse({.id = 1, .value = "Hi", .graphemes = pair}), HAYLEN_RESULT_OK);
+    EXPECT_EQ(refuse({.id = 1, .value = "Hi!", .graphemes = pair}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.id = 1, .value = "Hi", .graphemes = empty}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.id = 1, .value = "H\xE9", .graphemes = pair}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.id = 1, .value = "Hi", .graphemes = pair, .wordStarts = backwards}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.id = 1, .value = "Hi", .graphemes = pair, .lineStarts = past}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.id = 1, .value = "Hi", .graphemes = pair, .selectionStart = 2, .selectionEnd = 1}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.id = 1, .value = "Hi", .graphemes = pair, .selectionStart = 0, .selectionEnd = 3}), HAYLEN_RESULT_INVALID);
+}
+
+// A live element tells the label or the value that came or changed, which a platform without live regions says as an announcement that an assertive element interrupts with.
+TEST_F(AccessibilityServiceTest, TellsTheLabelOrTheValueOfALiveElementThatCameOrChanged) {
+    update(std::vector<AccessibilityClient::Element>{{.id = 1, .label = "Score", .value = "1", .live = AccessibilityClient::Live::Polite}, {.id = 2, .label = "Quiet"}}, {}, true);
+    EXPECT_EQ(lastTold, (std::vector<std::uint64_t>{1}));
+
+    update(std::vector<AccessibilityClient::Element>{{.id = 1, .bounds = {0.0F, 4.0F, 10.0F, 10.0F}, .label = "Score", .value = "1", .live = AccessibilityClient::Live::Polite}}, {}, false);
+    EXPECT_TRUE(lastTold.empty());
+
+    update(std::vector<AccessibilityClient::Element>{{.id = 1, .label = "Score", .value = "2", .live = AccessibilityClient::Live::Assertive}, {.id = 2, .label = "Loud"}}, {}, false);
+    EXPECT_EQ(lastTold, (std::vector<std::uint64_t>{1}));
+
+    ASSERT_EQ(spoken.size(), 2U);
+    EXPECT_EQ(spoken[0].text, "Score, 1");
+    EXPECT_FALSE(spoken[0].interrupt);
+    EXPECT_EQ(spoken[1].text, "Score, 2");
+    EXPECT_TRUE(spoken[1].interrupt);
+    EXPECT_EQ(shownElements->find(1).value().element.live, AccessibilityElement::Live::Assertive);
 }
 
 // Every role of the contract that an element of the engine has reaches the screen reader as that role, and every role of the engine goes out as the role of the contract with its name, so a port and the engine never lose one.

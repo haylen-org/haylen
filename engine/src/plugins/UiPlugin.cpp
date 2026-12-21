@@ -424,6 +424,9 @@ void UiPlugin::perform(const platform::Accessibility::Request& request) {
     case Element::Decrement:
         (void)focus.stepTarget(*target, decrease);
         break;
+    case Element::SetSelection:
+    case Element::ReplaceText:
+        break;
     }
 }
 

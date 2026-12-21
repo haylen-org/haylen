@@ -118,7 +118,7 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)));
-    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce)));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce, AccessibilityService::LiveRegions::Said)));
 #if TARGET_OS_OSX
     runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &AppleDesktop::setStyle});

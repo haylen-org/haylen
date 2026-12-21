@@ -1,10 +1,12 @@
 #include "platform/AccessibilityElements.hpp"
 
 #include <algorithm>
+#include <bit>
+#include <functional>
 
 #include "haylen/core/ContractError.hpp"
-#include "haylen/core/Json.hpp"
-#include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/Utf8.hpp"
+#include "platform/AccessibilityText.hpp"
 
 namespace haylen::platform {
 
@@ -19,6 +21,7 @@ AccessibilityElements::Changes AccessibilityElements::apply(const AccessibilityC
 
     changed.clear();
     removed.clear();
+    told.clear();
     pending.clear();
     structureChanged = update.replaces;
     if (update.replaces) {
@@ -39,7 +42,7 @@ AccessibilityElements::Changes AccessibilityElements::apply(const AccessibilityC
     }
 
     focused = update.focused;
-    return {.changed = changed, .removed = removed, .replaces = update.replaces, .structureChanged = structureChanged, .focused = focused};
+    return {.changed = changed, .removed = removed, .replaces = update.replaces, .structureChanged = structureChanged, .focused = focused, .told = told};
 }
 
 std::optional<AccessibilityElements::Entry> AccessibilityElements::find(std::uint64_t id) const {
@@ -81,19 +84,73 @@ std::uint64_t AccessibilityElements::findAt(math::Vec2 point) const {
     return findAtLocked(0, point);
 }
 
-std::string AccessibilityElements::write(const Changes& changes) const {
+std::vector<std::byte> AccessibilityElements::write(const Changes& changes) const {
     const std::scoped_lock lock(mutex);
-    core::Json json{{"replaces", changes.replaces}, {"focused", changes.focused}, {"removed", std::vector<std::uint64_t>(changes.removed.begin(), changes.removed.end())}, {"elements", core::Json::array()}};
-    for (const std::uint64_t id : changes.changed) {
-        const Entry& entry = nodes.at(id).entry;
-        core::Json element = entry.element.toJson();
-        element["order"] = entry.order;
-        element["offset"] = {core::JsonNumber::fromFloat(entry.offset.x), core::JsonNumber::fromFloat(entry.offset.y)};
-        element["clipsChildren"] = entry.clipsChildren;
-        json["elements"].push_back(std::move(element));
+    std::vector<std::byte> bytes;
+    writeNumber(bytes, changes.replaces ? 1U : 0U, 1);
+    writeNumber(bytes, changes.focused, 8);
+    writeNumber(bytes, changes.removed.size(), 4);
+    for (const std::uint64_t id : changes.removed) {
+        writeNumber(bytes, id, 8);
     }
 
-    return json.dump(-1, ' ', false, core::Json::error_handler_t::replace);
+    writeNumber(bytes, changes.changed.size(), 4);
+    for (const std::uint64_t id : changes.changed) {
+        const Entry& entry = nodes.at(id).entry;
+        const AccessibilityElement& element = entry.element;
+        writeNumber(bytes, element.id, 8);
+        writeNumber(bytes, element.parent, 8);
+        writeNumber(bytes, entry.order, 4);
+        for (const float number : {element.bounds.x, element.bounds.y, element.bounds.width, element.bounds.height, entry.offset.x, entry.offset.y}) {
+            writeFloat(bytes, number);
+        }
+
+        for (const std::uint64_t small : {static_cast<std::uint64_t>(element.role), std::uint64_t{element.states}, std::uint64_t{element.actions}, static_cast<std::uint64_t>(element.live), std::uint64_t{entry.clipsChildren ? 1U : 0U}}) {
+            writeNumber(bytes, small, 1);
+        }
+
+        writeText(bytes, element.label);
+        writeText(bytes, element.value);
+        writeText(bytes, element.hint);
+        writePlaces(bytes, AccessibilityText::getStarts(element, AccessibilityText::Unit::Utf16));
+        writePlaces(bytes, element.text.wordStarts);
+        writePlaces(bytes, element.text.lineStarts);
+        writeNumber(bytes, element.text.selectionStart, 4);
+        writeNumber(bytes, element.text.selectionEnd, 4);
+    }
+
+    return bytes;
+}
+
+void AccessibilityElements::writeNumber(std::vector<std::byte>& bytes, std::uint64_t value, std::size_t size) {
+    for (std::size_t index = 0; index < size; ++index) {
+        bytes.push_back(static_cast<std::byte>((value >> (index * 8U)) & 0xFFU));
+    }
+}
+
+void AccessibilityElements::writeFloat(std::vector<std::byte>& bytes, float value) {
+    writeNumber(bytes, std::bit_cast<std::uint32_t>(value), 4);
+}
+
+// Bytes that are no UTF-8 go out as replacement characters, so every reader decodes the text that the places of its characters count.
+void AccessibilityElements::writeText(std::vector<std::byte>& bytes, std::string_view text) {
+    std::string encoded;
+    encoded.reserve(text.size());
+    std::size_t offset = 0;
+    while (offset < text.size()) {
+        core::Utf8::append(encoded, core::Utf8::decode(text, offset));
+    }
+
+    writeNumber(bytes, encoded.size(), 4);
+    const auto* data = reinterpret_cast<const std::byte*>(encoded.data());
+    bytes.insert(bytes.end(), data, data + encoded.size());
+}
+
+void AccessibilityElements::writePlaces(std::vector<std::byte>& bytes, std::span<const std::uint32_t> places) {
+    writeNumber(bytes, places.size(), 4);
+    for (const std::uint32_t place : places) {
+        writeNumber(bytes, place, 4);
+    }
 }
 
 AccessibilityClient::Role AccessibilityElements::toContract(AccessibilityElement::Role role) noexcept {
@@ -111,18 +168,49 @@ void AccessibilityElements::check(const AccessibilityClient::Element& element) {
     }
 
     if ((element.actions & ~kActions) != 0U) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The screen reader of this platform takes only the actions that focus, activate, increment and decrement an element.");
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The screen reader of this platform takes no action that scrolls or dismisses an element.");
     }
 
-    if (element.live != AccessibilityClient::Live::Off) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The screen reader of this platform takes no element that tells its changes as a live region. Announce the change instead.");
+    if (static_cast<std::size_t>(element.live) >= core::EnumNames<AccessibilityElement::Live>::kNames.size()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The live setting of an element of the tree of accessibility is none of the settings of the contract.");
     }
 
-    if (!element.graphemes.empty()) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The screen reader of this platform takes no text that a reader moves through by character.");
-    }
-
+    checkText(element);
     static_cast<void>(fromContract(element.role));
+}
+
+// The characters cover the value byte by byte, and the starts of words and lines and the selection name characters that the value holds.
+void AccessibilityElements::checkText(const AccessibilityClient::Element& element) {
+    std::size_t covered = 0;
+    for (const std::uint32_t length : element.graphemes) {
+        if (length == 0) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "A character of the text of an element of the tree of accessibility has no bytes.");
+        }
+
+        covered += length;
+    }
+
+    const std::size_t count = element.graphemes.size();
+    if (count > 0 && !core::Utf8::isValid(element.value)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The value of an element of the tree of accessibility whose characters a reader moves through is no UTF-8.");
+    }
+
+    if (count > 0 && covered != element.value.size()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The characters of the text of an element of the tree of accessibility do not cover its value.");
+    }
+
+    if (!isRising(element.wordStarts, count) || !isRising(element.lineStarts, count)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The starts of the words and lines of an element of the tree of accessibility do not grow or lie past its characters.");
+    }
+
+    if (element.selectionStart > element.selectionEnd || element.selectionEnd > count) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The selection of an element of the tree of accessibility does not lie within its characters.");
+    }
+}
+
+bool AccessibilityElements::isRising(std::span<const std::uint32_t> places, std::size_t count) noexcept {
+    const bool growing = std::ranges::adjacent_find(places, std::greater_equal<>()) == places.end();
+    return growing && (places.empty() || places.back() < count);
 }
 
 AccessibilityElement::Role AccessibilityElements::fromContract(AccessibilityClient::Role role) {
@@ -203,6 +291,12 @@ void AccessibilityElements::store(const AccessibilityClient::Element& element) {
         detach(element.id, entry.element.parent);
     }
 
+    // A live element tells a label or a value that came or changed.
+    const bool heard = !added && entry.element.label == element.label && entry.element.value == element.value;
+    if (element.live != AccessibilityClient::Live::Off && !heard) {
+        told.push_back(element.id);
+    }
+
     entry.element.id = element.id;
     entry.element.parent = element.parent;
     entry.element.bounds = element.bounds;
@@ -212,6 +306,13 @@ void AccessibilityElements::store(const AccessibilityClient::Element& element) {
     entry.element.hint.assign(element.hint);
     entry.element.states = static_cast<std::uint8_t>(element.states & kStates);
     entry.element.actions = static_cast<std::uint8_t>(element.actions);
+    entry.element.live = static_cast<AccessibilityElement::Live>(element.live);
+    AccessibilityElement::TextRuns& text = entry.element.text;
+    text.graphemes.assign(element.graphemes.begin(), element.graphemes.end());
+    text.wordStarts.assign(element.wordStarts.begin(), element.wordStarts.end());
+    text.lineStarts.assign(element.lineStarts.begin(), element.lineStarts.end());
+    text.selectionStart = element.selectionStart;
+    text.selectionEnd = element.selectionEnd;
     entry.order = element.order;
     entry.offset = element.offset;
     entry.clipsChildren = (element.states & kClipsChildren) != 0U;

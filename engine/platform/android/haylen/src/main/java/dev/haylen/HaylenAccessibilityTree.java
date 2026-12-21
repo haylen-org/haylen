@@ -14,15 +14,16 @@ import androidx.core.view.accessibility.AccessibilityEventCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityNodeProviderCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
+import java.nio.BufferUnderflowException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 // Serves the elements of the UI of the app to TalkBack and the other accessibility services as virtual views of the surface of the app. The engine hands what each update of its tree changed, and each element keeps its bounds in the content of its parent, so it finds its place on the surface through its parents when a service asks and an element that moves takes its children along without handing them again. The actions that services ask of an element reach the engine, which performs them the way the keyboard and gamepads do. The engine builds the tree while an accessibility service runs or once a service asked for the views. Each element keeps the id of its virtual view while it stays in the tree, the way a view keeps its id, so a node that a service holds, such as the button that a UI test found, describes and acts on that element alone while elements before it come and go, and the node of an element that left the tree is gone, as the node of a removed view is.
 final class HaylenAccessibilityTree extends ExploreByTouchHelper implements AccessibilityManager.AccessibilityStateChangeListener {
@@ -36,6 +37,13 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     private static final int ACTION_ACTIVATE = 1 << 1;
     private static final int ACTION_INCREMENT = 1 << 2;
     private static final int ACTION_DECREMENT = 1 << 3;
+    private static final int ACTION_SET_SELECTION = 1 << 4;
+    private static final int ACTION_REPLACE_TEXT = 1 << 5;
+    private static final int LIVE_POLITE = 1;
+    private static final int LIVE_ASSERTIVE = 2;
+    // The roles of the engine by their place in its list of roles.
+    private static final String[] ROLES = {"group", "text", "heading", "image", "button", "checkBox", "switch", "radioGroup", "radioButton", "tabList", "tab", "slider", "textField", "comboBox", "progressBar", "list", "menu", "menuItem", "scrollArea", "link", "dialog", "alert", "playArea"};
+    private static final int GRANULARITIES = AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER | AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD | AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_LINE;
     // The virtual view that says the announcements of the app as a live region, after the elements.
     private static final int ANNOUNCER = Integer.MAX_VALUE;
 
@@ -44,16 +52,63 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     // The elements that the engine handed, which it hands again only where they change, so they outlive the activity and the surface of an activity that the system creates again serves them at once.
     private static final Elements latest = new Elements();
 
-    // An element as the engine hands it, with its bounds in the content of its parent, its place among its siblings, the place of its children in its content and whether it cuts them to its bounds, in pixels of the surface.
-    private record Element(long id, long parent, long order, double x, double y, double width, double height, double offsetX, double offsetY, boolean clipsChildren, String role, String label, String value, String hint, int states, int actions) {
-        static Element parse(JSONObject element) throws JSONException {
-            JSONArray bounds = element.getJSONArray("bounds");
-            JSONArray offset = element.getJSONArray("offset");
-            return new Element(element.getLong("id"), element.getLong("parent"), element.getLong("order"), bounds.getDouble(0), bounds.getDouble(1), bounds.getDouble(2), bounds.getDouble(3), offset.getDouble(0), offset.getDouble(1), element.getBoolean("clipsChildren"), element.getString("role"), element.getString("label"), element.getString("value"), element.getString("hint"), element.getInt("states"), element.getInt("actions"));
+    // An element as the engine hands it, with its bounds in the content of its parent, its place among its siblings, the place of its children in its content and whether it cuts them to its bounds, in pixels of the surface. An element whose value a reader moves through by character has the start of each character in UTF-16 units of its value, the characters where its words and lines start and its selection, by their places among its characters.
+    private record Element(long id, long parent, long order, float x, float y, float width, float height, float offsetX, float offsetY, boolean clipsChildren, String role, String label, String value, String hint, int states, int actions, int live, int[] characterStarts, int[] wordStarts, int[] lineStarts, int selectionStart, int selectionEnd) {
+        static Element read(ByteBuffer records) {
+            long id = records.getLong();
+            long parent = records.getLong();
+            long order = Integer.toUnsignedLong(records.getInt());
+            float x = records.getFloat();
+            float y = records.getFloat();
+            float width = records.getFloat();
+            float height = records.getFloat();
+            float offsetX = records.getFloat();
+            float offsetY = records.getFloat();
+            String role = ROLES[records.get()];
+            int states = Byte.toUnsignedInt(records.get());
+            int actions = Byte.toUnsignedInt(records.get());
+            int live = records.get();
+            boolean clipsChildren = records.get() != 0;
+            String label = readText(records);
+            String value = readText(records);
+            String hint = readText(records);
+            int[] characterStarts = readPlaces(records);
+            int[] wordStarts = readPlaces(records);
+            int[] lineStarts = readPlaces(records);
+            int selectionStart = records.getInt();
+            int selectionEnd = records.getInt();
+            return new Element(id, parent, order, x, y, width, height, offsetX, offsetY, clipsChildren, role, label, value, hint, states, actions, live, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd);
+        }
+
+        private static String readText(ByteBuffer records) {
+            byte[] bytes = new byte[records.getInt()];
+            records.get(bytes);
+            return new String(bytes, StandardCharsets.UTF_8);
+        }
+
+        private static int[] readPlaces(ByteBuffer records) {
+            int[] places = new int[records.getInt()];
+            for (int index = 0; index < places.length; ++index) {
+                places[index] = records.getInt();
+            }
+
+            return places;
+        }
+
+        boolean sameAs(Element other) {
+            boolean place = placesChildrenLike(other) && parent == other.parent && order == other.order;
+            boolean content = role.equals(other.role) && label.equals(other.label) && value.equals(other.value) && hint.equals(other.hint) && states == other.states && actions == other.actions && live == other.live;
+            boolean text = Arrays.equals(characterStarts, other.characterStarts) && Arrays.equals(wordStarts, other.wordStarts) && Arrays.equals(lineStarts, other.lineStarts) && selectionStart == other.selectionStart && selectionEnd == other.selectionEnd;
+            return place && content && text;
         }
 
         boolean placesChildrenLike(Element other) {
             return x == other.x && y == other.y && width == other.width && height == other.height && offsetX == other.offsetX && offsetY == other.offsetY && clipsChildren == other.clipsChildren;
+        }
+
+        // A live element tells a label or a value that came or changed.
+        boolean tells(@Nullable Element previous) {
+            return live != 0 && (previous == null || !label.equals(previous.label) || !value.equals(previous.value));
         }
 
         // A service lists the elements that do something or say something, and a touch finds those that do something or have a label.
@@ -64,31 +119,61 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         boolean isTouchable() {
             return actions != 0 || !label.isEmpty();
         }
+
+        boolean hasCharacters() {
+            return characterStarts.length > 0;
+        }
+
+        int characterCount() {
+            return characterStarts.length;
+        }
+
+        // The place in UTF-16 units of the value where a character starts, where the count of the characters is the end of the value.
+        int toUnits(int character) {
+            return character < characterStarts.length ? characterStarts[character] : value.length();
+        }
+
+        // The character that holds a place in UTF-16 units of the value, where a place at or past the end is the count of the characters.
+        int toCharacter(int units) {
+            if (units >= value.length()) {
+                return characterStarts.length;
+            }
+
+            int found = Arrays.binarySearch(characterStarts, Math.max(units, 0));
+            return found >= 0 ? found : -found - 2;
+        }
+
+        boolean isBlank(int character) {
+            return Character.isWhitespace(value.codePointAt(toUnits(character)));
+        }
     }
 
-    // What an update of the engine changed: whether it replaces every element, the focus, the elements it removed with their whole branches and the elements that came or changed.
+    // What an update of the engine changed: whether it replaces every element, the focus, the elements it removed with their whole branches and the elements that came or changed, as the records of the engine give them in little-endian order.
     private record Changes(boolean replaces, long focused, long[] removed, Element[] elements) {
-        static Changes parse(byte[] json) {
+        static Changes read(byte[] bytes) {
             try {
-                JSONObject changes = new JSONObject(new String(json, StandardCharsets.UTF_8));
-                JSONArray removedList = changes.getJSONArray("removed");
-                long[] removed = new long[removedList.length()];
+                ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+                boolean replaces = records.get() != 0;
+                long focused = records.getLong();
+                long[] removed = new long[records.getInt()];
                 for (int index = 0; index < removed.length; ++index) {
-                    removed[index] = removedList.getLong(index);
+                    removed[index] = records.getLong();
                 }
 
-                JSONArray elementList = changes.getJSONArray("elements");
-                Element[] elements = new Element[elementList.length()];
+                Element[] elements = new Element[records.getInt()];
                 for (int index = 0; index < elements.length; ++index) {
-                    elements[index] = Element.parse(elementList.getJSONObject(index));
+                    elements[index] = Element.read(records);
                 }
 
-                return new Changes(changes.getBoolean("replaces"), changes.getLong("focused"), removed, elements);
-            } catch (JSONException error) {
-                throw new IllegalStateException("The engine handed changes of the tree of accessible elements that are not valid JSON.", error);
+                return new Changes(replaces, focused, removed, elements);
+            } catch (BufferUnderflowException | ArrayIndexOutOfBoundsException error) {
+                throw new IllegalStateException("The engine handed changes of the tree of accessible elements that end before their last element.", error);
             }
         }
     }
+
+    // A move through the text of an element that the services hear as the part of its value that the move passed, in UTF-16 units of the value.
+    private record Traversal(int virtualViewId, int action, int granularity, int from, int to) {}
 
     // A rectangle of the surface by its edges.
     private record Area(double left, double top, double right, double bottom) {
@@ -123,8 +208,8 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         }
     }
 
-    // What applying an update did: whether elements came, went or moved among their siblings, whether an element that kept its place moved its children on the surface, and the elements that kept their place and changed.
-    private record Applied(boolean structureChanged, boolean childrenMoved, List<Long> updated) {}
+    // What applying an update did: whether elements came, went or moved among their siblings, whether an element that kept its place moved its children on the surface, the elements that kept their place and changed, and the live elements that tell what they say.
+    private record Applied(boolean structureChanged, boolean childrenMoved, List<Long> updated, List<Long> told) {}
 
     // The elements by their ids with the ids of their virtual views, and the children of each element sorted by their order and then their ids, with the elements at the root under 0. Only the main thread reaches them.
     private static final class Elements {
@@ -151,9 +236,14 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
             List<Element> joining = new ArrayList<>();
             List<Long> updated = new ArrayList<>();
+            List<Long> told = new ArrayList<>();
             boolean childrenMoved = false;
             for (Element element : changes.elements) {
                 Element previous = byId.put(element.id, element);
+                if (element.tells(previous)) {
+                    told.add(element.id);
+                }
+
                 if (previous == null) {
                     addVirtualView(element.id);
                     joining.add(element);
@@ -166,7 +256,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
                     continue;
                 }
 
-                if (!previous.equals(element)) {
+                if (!previous.sameAs(element)) {
                     updated.add(element.id);
                     childrenMoved |= !previous.placesChildrenLike(element) && !getChildren(element.id).isEmpty();
                 }
@@ -177,7 +267,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             }
 
             focused = changes.focused;
-            return new Applied(structureChanged || !joining.isEmpty(), childrenMoved, updated);
+            return new Applied(structureChanged || !joining.isEmpty(), childrenMoved, updated, told);
         }
 
         @Nullable
@@ -272,6 +362,9 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     private boolean asked;
     private String announcement = "";
     private boolean interrupting;
+    // Where a reader stands in the text of each element without a selection, by the place among its characters, which a move through the text starts from.
+    private final Map<Long, Integer> readingPlaces = new HashMap<>();
+    @Nullable private Traversal traversal;
 
     private HaylenAccessibilityTree(View view) {
         super(view);
@@ -311,9 +404,9 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         nativeWanted(asked || manager.isEnabled());
     }
 
-    // Called by the engine on its frame thread with the JSON of what an update of the tree changed.
-    static void update(byte[] json) {
-        Changes changes = Changes.parse(json);
+    // Called by the engine on its frame thread with the records of what an update of the tree changed.
+    static void update(byte[] records) {
+        Changes changes = Changes.read(records);
         main.post(() -> {
             Applied applied = latest.apply(changes);
             HaylenAccessibilityTree tree = current;
@@ -343,7 +436,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         });
     }
 
-    // Elements that come, go or move among their siblings, or an element that moves its children on the surface, change the views below the surface, and otherwise only the elements that changed tell the services so.
+    // Elements that come, go or move among their siblings, or an element that moves its children on the surface, change the views below the surface, and otherwise only the elements that changed tell the services so. A live element that tells what it says changes its text, which the services say as the change of a live region.
     private void show(Applied applied, long focusedId) {
         if (applied.structureChanged || applied.childrenMoved) {
             invalidateRoot();
@@ -351,6 +444,14 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             for (long id : applied.updated) {
                 invalidateVirtualView(latest.getVirtualId(id));
             }
+        }
+
+        if (applied.structureChanged) {
+            readingPlaces.keySet().removeIf(id -> latest.find(id) == null);
+        }
+
+        for (long id : applied.told) {
+            invalidateVirtualView(latest.getVirtualId(id), AccessibilityEventCompat.CONTENT_CHANGE_TYPE_TEXT);
         }
 
         moveFocus(focusedId);
@@ -504,7 +605,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
         node.setClassName(classOf(element.role));
         setBounds(node, latest.show(element).toRect());
-        if (element.role.equals("textField")) {
+        if (element.role.equals("textField") || element.hasCharacters()) {
             node.setText(element.value);
             node.setHintText(element.label);
         } else {
@@ -542,6 +643,30 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         if ((element.actions & ACTION_DECREMENT) != 0) {
             node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_BACKWARD);
         }
+
+        if (element.live == LIVE_POLITE || element.live == LIVE_ASSERTIVE) {
+            node.setLiveRegion(element.live == LIVE_ASSERTIVE ? ViewCompat.ACCESSIBILITY_LIVE_REGION_ASSERTIVE : ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
+        }
+
+        if (element.hasCharacters()) {
+            describeText(element, node);
+        }
+    }
+
+    // The services move through the characters, words and lines of the value, select a part of it where the element takes a selection and set the whole text where it takes a new one.
+    private void describeText(Element element, AccessibilityNodeInfoCompat node) {
+        node.setMovementGranularities(GRANULARITIES);
+        node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY);
+        node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY);
+        if ((element.actions & ACTION_SET_SELECTION) != 0) {
+            node.setTextSelection(element.toUnits(element.selectionStart), element.toUnits(element.selectionEnd));
+            node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SET_SELECTION);
+        }
+
+        if ((element.actions & ACTION_REPLACE_TEXT) != 0) {
+            node.setEditable(true);
+            node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SET_TEXT);
+        }
     }
 
     @Override
@@ -549,6 +674,21 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         Element element = latest.findByVirtualId(virtualViewId);
         if (element == null) {
             return false;
+        }
+
+        if (element.hasCharacters()) {
+            switch (action) {
+                case AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY, AccessibilityNodeInfoCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY -> {
+                    return traverse(virtualViewId, element, action, arguments);
+                }
+                case AccessibilityNodeInfoCompat.ACTION_SET_SELECTION -> {
+                    return select(element, arguments);
+                }
+                case AccessibilityNodeInfoCompat.ACTION_SET_TEXT -> {
+                    return replaceText(element, arguments);
+                }
+                default -> {}
+            }
         }
 
         int engineAction = switch (action) {
@@ -561,8 +701,111 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             return false;
         }
 
-        nativePerform(element.id, engineAction);
+        nativePerform(element.id, engineAction, 0, 0, null);
         return true;
+    }
+
+    // A selection without its arguments clears it, as the services ask of a text view, which leaves the caret at the start of the selection.
+    private boolean select(Element element, @Nullable Bundle arguments) {
+        if ((element.actions & ACTION_SET_SELECTION) == 0) {
+            return false;
+        }
+
+        int caret = element.toUnits(element.selectionStart);
+        int start = arguments != null ? arguments.getInt(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_SELECTION_START_INT, caret) : caret;
+        int end = arguments != null ? arguments.getInt(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_SELECTION_END_INT, start) : caret;
+        int first = element.toCharacter(Math.min(start, end));
+        int last = element.toCharacter(Math.max(start, end));
+        nativePerform(element.id, ACTION_SET_SELECTION, first, last, null);
+        return true;
+    }
+
+    private boolean replaceText(Element element, @Nullable Bundle arguments) {
+        if ((element.actions & ACTION_REPLACE_TEXT) == 0) {
+            return false;
+        }
+
+        CharSequence given = arguments != null ? arguments.getCharSequence(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE) : null;
+        String text = given != null ? given.toString() : "";
+        nativePerform(element.id, ACTION_REPLACE_TEXT, 0, element.characterCount(), text.getBytes(StandardCharsets.UTF_8));
+        return true;
+    }
+
+    // A move goes from where the reader stands to the next or the previous character, word or line, which the services hear as the part of the value that it passed. In an element that takes a selection the caret moves along, or the selection grows when the service asks to extend it, and in another element the reader keeps its place for the next move.
+    private boolean traverse(int virtualViewId, Element element, int action, @Nullable Bundle arguments) {
+        int granularity = arguments != null ? arguments.getInt(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_MOVEMENT_GRANULARITY_INT) : 0;
+        boolean extend = arguments != null && arguments.getBoolean(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_EXTEND_SELECTION_BOOLEAN);
+        int[] starts = switch (granularity) {
+            case AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER -> null;
+            case AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD -> element.wordStarts;
+            case AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_LINE -> element.lineStarts;
+            default -> new int[0];
+        };
+        if (starts != null && starts.length == 0) {
+            return false;
+        }
+
+        boolean selects = (element.actions & ACTION_SET_SELECTION) != 0;
+        boolean forward = action == AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY;
+        int place = selects ? element.selectionEnd : readingPlaces.getOrDefault(element.id, forward ? 0 : element.characterCount());
+        int[] segment = forward ? findNext(element, starts, place) : findPrevious(element, starts, place);
+        if (segment == null) {
+            return false;
+        }
+
+        int reached = forward ? segment[1] : segment[0];
+        if (selects) {
+            int anchor = extend ? element.selectionStart : reached;
+            nativePerform(element.id, ACTION_SET_SELECTION, Math.min(anchor, reached), Math.max(anchor, reached), null);
+        } else {
+            readingPlaces.put(element.id, reached);
+        }
+
+        traversal = new Traversal(virtualViewId, action, granularity, element.toUnits(segment[0]), element.toUnits(segment[1]));
+        sendEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY);
+        traversal = null;
+        return true;
+    }
+
+    // The next character, or the next word or line from its start to its end without the blanks after it, that starts at the place or after it.
+    @Nullable
+    private static int[] findNext(Element element, @Nullable int[] starts, int place) {
+        if (starts == null) {
+            return place < element.characterCount() ? new int[] {place, place + 1} : null;
+        }
+
+        for (int index = 0; index < starts.length; ++index) {
+            if (starts[index] >= place) {
+                return trim(element, starts[index], index + 1 < starts.length ? starts[index + 1] : element.characterCount());
+            }
+        }
+
+        return null;
+    }
+
+    // The previous character, or the last word or line whose start lies before the place, from its start to its end without the blanks after it.
+    @Nullable
+    private static int[] findPrevious(Element element, @Nullable int[] starts, int place) {
+        if (starts == null) {
+            return place > 0 ? new int[] {place - 1, place} : null;
+        }
+
+        for (int index = starts.length - 1; index >= 0; --index) {
+            if (starts[index] < place) {
+                return trim(element, starts[index], index + 1 < starts.length ? starts[index + 1] : element.characterCount());
+            }
+        }
+
+        return null;
+    }
+
+    private static int[] trim(Element element, int start, int end) {
+        int last = end;
+        while (last > start + 1 && element.isBlank(last - 1)) {
+            --last;
+        }
+
+        return new int[] {start, last};
     }
 
     // A service that moves its accessibility focus to an element moves the focus of the UI there.
@@ -574,8 +817,17 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         }
 
         event.setContentDescription(element.label);
+        if (traversal != null && traversal.virtualViewId == virtualViewId && event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY) {
+            event.getText().add(element.value);
+            event.setAction(traversal.action);
+            event.setMovementGranularity(traversal.granularity);
+            event.setFromIndex(traversal.from);
+            event.setToIndex(traversal.to);
+            return;
+        }
+
         if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && (element.actions & ACTION_FOCUS) != 0 && element.id != focused) {
-            nativePerform(element.id, ACTION_FOCUS);
+            nativePerform(element.id, ACTION_FOCUS, 0, 0, null);
         }
     }
 
@@ -608,5 +860,5 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
     private static native void nativeWanted(boolean wanted);
 
-    private static native void nativePerform(long element, int action);
+    private static native void nativePerform(long element, int action, int selectionStart, int selectionEnd, @Nullable byte[] text);
 }

@@ -757,8 +757,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/NodeTree.cpp
   src/nodes/PropertyJson.cpp
   src/platform/Accessibility.cpp
-  src/platform/AccessibilityElement.cpp
   src/platform/AccessibilityElements.cpp
+  src/platform/AccessibilityText.cpp
   src/platform/SystemService.cpp
   src/platform/AccessibilityRelay.cpp
   src/platform/AppPlugin.cpp

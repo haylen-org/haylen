@@ -1,9 +1,14 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
+#include <vector>
 
+#include "haylen/core/Engine.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "support/LuaFixture.hpp"
@@ -87,6 +92,36 @@ TEST(AccessibilityLuaTest, ShortensAndSkipsTheMotionThatOptsIn) {
     fixture.frames(1, 0.125);
     EXPECT_EQ(fixture.lua("return panel.x .. ' ' .. panel.y .. ' ' .. tostring(entered)"), "100.0 50.0 true");
     EXPECT_NE(fixture.lua("tween.to(panel, 1, {x = 0}, {reducedMotion = 'slow'})").find("slow"), std::string::npos);
+}
+
+// A script reads the live setting and the text of an element as a screen reader moves through it, and selects or replaces that text the way a screen reader does.
+TEST(AccessibilityLuaTest, ReadsTheTextOfAnElementAndSelectsOrReplacesIt) {
+    test::LuaFixture fixture;
+    using Element = haylen::platform::AccessibilityElement;
+    const std::vector<Element> tree{{.id = 4, .role = Element::Role::TextField, .label = "Name", .value = "Ana Lu", .actions = static_cast<std::uint8_t>(Element::SetSelection | Element::ReplaceText), .live = Element::Live::Polite, .text = {.graphemes = {1, 1, 1, 1, 1, 1}, .wordStarts = {0, 4}, .lineStarts = {0}, .selectionStart = 2, .selectionEnd = 2}}};
+    fixture.engine().getAccessibility().publish(tree, 4);
+    // clang-format off
+    fixture.runLua(R"(
+        accessibility = require('haylen.accessibility')
+        local field = accessibility.elements()[1]
+        described = table.concat({field.live, field.text.characters, table.concat(field.text.wordStarts, ' '), field.text.selectionStart, field.text.selectionEnd, table.concat(field.actions, ' ')}, ', ')
+        accessibility.perform(4, 'setSelection', {selectionStart = 4, selectionEnd = 6})
+        accessibility.perform(4, 'replaceText', {selectionStart = 0, selectionEnd = 3, text = 'Eva'})
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return described"), "polite, 6, 0 4, 2, 2, setSelection replaceText");
+
+    std::vector<haylen::platform::Accessibility::Request> requests;
+    fixture.engine().getAccessibility().takeRequests(requests);
+    ASSERT_EQ(requests.size(), 2U);
+    EXPECT_EQ(requests[0].action, Element::SetSelection);
+    EXPECT_EQ(requests[0].selectionStart, 4U);
+    EXPECT_EQ(requests[0].selectionEnd, 6U);
+    EXPECT_EQ(requests[1].action, Element::ReplaceText);
+    EXPECT_EQ(requests[1].selectionEnd, 3U);
+    EXPECT_EQ(requests[1].text, "Eva");
+    EXPECT_NE(fixture.lua("accessibility.perform(4, 'setSelection', {selectionStart = 3, selectionEnd = 1})").find("The selection of an accessibility action starts after it ends."), std::string::npos);
+    EXPECT_NE(fixture.lua("accessibility.perform(4, 'setSelection', {caret = 1})").find("Unknown option \"caret\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::platform

@@ -122,7 +122,7 @@ void SystemStateService::receiveLink(std::string_view url) {
     reportLink(std::string(url));
 }
 
-// The interface of the engine takes the actions that focus, activate, increment and decrement an element, as the screen readers of the engine hand over.
+// The interface of the engine takes the actions that focus, activate, increment and decrement an element and that select or replace the text of a field, as the screen readers of the engine hand over.
 void SystemStateService::performAccessibility(const SystemStateClient::AccessibilityAction& action) {
     using Action = AccessibilityClient::Action;
     AccessibilityElement::Action taken = AccessibilityElement::Activate;
@@ -139,11 +139,21 @@ void SystemStateService::performAccessibility(const SystemStateClient::Accessibi
     case Action::Decrement:
         taken = AccessibilityElement::Decrement;
         break;
+    case Action::SetSelection:
+        taken = AccessibilityElement::SetSelection;
+        break;
+    case Action::ReplaceText:
+        taken = AccessibilityElement::ReplaceText;
+        break;
     default:
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The interface of the engine takes only the actions of a screen reader that focus, activate, increment and decrement an element.");
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The interface of the engine takes no action of a screen reader that scrolls or dismisses an element.");
     }
 
-    reportAccessibilityAction({.element = action.element, .action = taken});
+    if (action.selectionStart > action.selectionEnd) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The selection of an action of a screen reader starts after it ends.");
+    }
+
+    reportAccessibilityAction({.element = action.element, .action = taken, .selectionStart = action.selectionStart, .selectionEnd = action.selectionEnd, .text = std::string(action.text)});
 }
 
 std::uint64_t SystemStateService::getRevision() noexcept {
