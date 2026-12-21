@@ -138,7 +138,7 @@ TEST_F(StoragePluginTest, HoldsTheTimeInTheBackgroundUntilWhatTheAppKeptIsWritte
     keep(R"({"screen": "shop"})");
 
     goToTheBackground();
-    EXPECT_EQ(holds.reasons, (std::vector<std::string>{"The storage writes the preferences and the resume state of the app."}));
+    EXPECT_EQ(holds.reasons, (std::vector<std::string>{"The storage writes the preferences and the resume state of the app and makes its files durable."}));
     EXPECT_FALSE(getPlugin().getPreferences().isDirty());
     ASSERT_TRUE(fixture.frameUntil([this] { return holds.released.load() == 1; }));
 
@@ -147,7 +147,7 @@ TEST_F(StoragePluginTest, HoldsTheTimeInTheBackgroundUntilWhatTheAppKeptIsWritte
     EXPECT_NE(storage.readText("preferences.json").find("\"volume\": 0.5"), std::string::npos);
 }
 
-// The system may end the time in the background before the writes finish, which ends the hold at once and names the writes that wait for the app to run again.
+// The system may end the time in the background before the writes and the commit of the files that follows them finish, which ends the hold at once and names the writes that wait for the app to run again.
 TEST_F(StoragePluginTest, NamesTheWritesThatTheSystemCutShort) {
     fixture.frames(1);
     std::promise<void> opened;
@@ -163,7 +163,7 @@ TEST_F(StoragePluginTest, NamesTheWritesThatTheSystemCutShort) {
     goToTheBackground();
     holds.expire();
     EXPECT_EQ(holds.released.load(), 1);
-    EXPECT_EQ(getWarnings(), (std::vector<std::string>{"The system ended the time of the app in the background before the storage wrote the resume state \"app\", which finish when the app runs again."}));
+    EXPECT_EQ(getWarnings(), (std::vector<std::string>{"The system ended the time of the app in the background before the storage wrote the resume state \"app\", the files of the app, which finish when the app runs again."}));
 
     opened.set_value();
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().getStorage().exists("resume/app.json"); }));

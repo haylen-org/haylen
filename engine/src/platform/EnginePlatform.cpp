@@ -365,15 +365,7 @@ void EnginePlatform::setAppState(core::Engine::AppState value) {
         state.events.emit(core::Engine::AppInactive{});
         break;
     case core::Engine::AppState::Background:
-        // The platform may end an app in the background without warning, so what the app just saved becomes durable now, also when a listener of the event failed. A storage that the platform keeps from the app holds nothing to save.
-        try {
-            state.events.emit(core::Engine::AppBackground{});
-        } catch (...) {
-            flushUserData();
-            throw;
-        }
-
-        flushUserData();
+        state.events.emit(core::Engine::AppBackground{});
         break;
     }
 }
@@ -453,13 +445,6 @@ void EnginePlatform::publishLinks() {
 
     for (const std::string& url : LinkRelay::take()) {
         state.events.emit(core::Engine::LinkOpened{.url = url});
-    }
-}
-
-void EnginePlatform::flushUserData() {
-    storage::UserStorage& files = *state.storage;
-    if (files.isAvailable()) {
-        files.flush();
     }
 }
 

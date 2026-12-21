@@ -265,6 +265,7 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
     EXPECT_EQ(log, (std::vector<std::string>{"windowFocusLost", "appInactive", "windowFocusGained", "appActive", "appBackground", "windowFocusGained", "appActive", R"(windowResized {"height":1080.0,"width":1920.0})", "appQuitRequested"}));
     EXPECT_FALSE(engine.getService<haylen::input::Input>().isKeyDown(haylen::input::Key::A));
     EXPECT_FALSE(engine.getService<haylen::input::VirtualInput>().isButtonDown("jump"));
+    ASSERT_EQ(engine.getStorage().drain(), nullptr);
     EXPECT_EQ(fixture.device().getPersistCount(), persisted + 1) << "Going to the background makes the files of the app durable.";
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
 }
@@ -467,7 +468,7 @@ TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
     EXPECT_FALSE(engine.isHalted());
 }
 
-// The storage and the preferences become durable for an app that the platform may end in the background, also when a listener of the event failed. The storage commits what the app wrote at once, and the preferences once the I/O pool reached their write.
+// The storage and the preferences become durable for an app that the platform may end in the background, also when a listener of the event failed. The preferences commit once the I/O pool reached their write, and the storage commits on the I/O pool after every write queued before it.
 TEST_F(EngineTest, MakesSavedDataDurableInTheBackgroundEvenWhenAListenerFails) {
     test::LuaFixture fixture;
     fixture.runLua("require('haylen.events').on('appBackground', function() require('haylen.preferences').set('progress', 3) error('the save broke') end)");

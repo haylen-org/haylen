@@ -82,7 +82,7 @@ UserStorage::Done<std::monostate> StoragePlugin::reporting() {
     // clang-format on
 }
 
-// The writes join the other operations of the user storage, so each one follows what the app queued before it, and the hold ends in a task of the I/O pool after them, since the system may halt the frames of an app in the background before it answers.
+// The writes join the other operations of the user storage, so each one follows what the app queued before it, the commit of the files comes last, since a platform may end an app in the background without warning, and the hold ends in a task of the I/O pool after them, since the system may halt the frames of an app in the background before it answers.
 std::shared_ptr<StoragePlugin::AwayWrites> StoragePlugin::writeAway(core::Engine& engine, bool keepResume) {
     auto writes = std::make_shared<AwayWrites>();
     writes->hold(platform::BackgroundHoldsClient(holdsObject), owner, writes);
@@ -94,6 +94,7 @@ std::shared_ptr<StoragePlugin::AwayWrites> StoragePlugin::writeAway(core::Engine
         writes->add(std::move(write.name), std::move(write.task));
     }
 
+    writes->add(std::string(kFiles), engine.getStorage().queue([] { return std::monostate{}; }, reporting(), UserStorage::Durability::Durable, {}));
     const std::vector<core::TaskHandle> tasks = writes->getTasks();
     std::ignore = engine.getJobs().schedule([writes] { writes->finish(); }, {.after = tasks, .pool = core::JobSystem::Pool::Io});
     return writes;

@@ -148,7 +148,6 @@ class EnginePlatform final {
     void setAppState(core::Engine::AppState value);
     void refreshForegroundState();
     void applyWindowAttachment(bool attached);
-    void flushUserData();
     void receiveOutputEvent(const Event& event);
     void dispatchNative(std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
     void cancelNative(std::uint64_t id, std::string_view method);

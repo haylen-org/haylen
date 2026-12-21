@@ -24,7 +24,7 @@ class PreferencesService;
 class ResumeStoreService;
 class SettingsSectionsService;
 
-// Owns the save slots, the preferences, the settings that the subsystems keep in them and the resume store of the app. Preferences load when the engine starts, and unsaved changes are written when the app stops and when it goes to the background, after the listeners of `appBackground` have run. The sections of the resume store that the run before left load when the engine starts, the kept ones are written when the app goes to the background, after those listeners, and removed when the app comes back or stops, and a restart keeps them. These writes run on the I/O pool with the other operations of the user storage, under a hold of `haylen.platform.BackgroundHolds` where the platform suspends apps in the background, and the stop of the plugin waits for them, since the user storage ends with the engine. Plugins of every language reach the preferences, the sections of the settings and the resume store through `haylen.storage.Preferences`, `haylen.storage.SettingsSections` and `haylen.storage.ResumeStore`.
+// Owns the save slots, the preferences, the settings that the subsystems keep in them and the resume store of the app. Preferences load when the engine starts, and unsaved changes are written when the app stops and when it goes to the background, after the listeners of `appBackground` have run. The sections of the resume store that the run before left load when the engine starts, the kept ones are written when the app goes to the background, after those listeners, and removed when the app comes back or stops, and a restart keeps them. After them the user storage commits every file of the app, so what the app and those listeners saved is durable on a platform that saves on request, such as the browser. These writes and the commit run on the I/O pool behind the other operations of the user storage, under a hold of `haylen.platform.BackgroundHolds` where the platform suspends apps in the background, and the stop of the plugin waits for them, since the user storage ends with the engine. Plugins of every language reach the preferences, the sections of the settings and the resume store through `haylen.storage.Preferences`, `haylen.storage.SettingsSections` and `haylen.storage.ResumeStore`.
 class StoragePlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.storage.Storage";
@@ -66,13 +66,14 @@ class StoragePlugin final : public core::Plugin {
         std::vector<Write> writes;
     };
 
-    static constexpr std::string_view kHoldReason = "The storage writes the preferences and the resume state of the app.";
+    static constexpr std::string_view kHoldReason = "The storage writes the preferences and the resume state of the app and makes its files durable.";
     static constexpr std::string_view kPreferences = "the preferences";
+    static constexpr std::string_view kFiles = "the files of the app";
 
     // Logs a write of the lifecycle that failed, where the app goes on as it would without the write.
     [[nodiscard]] static UserStorage::Done<std::monostate> reporting();
 
-    // Queues the write of the changed preferences and the write or the removal of the sections of the resume store under a hold, and returns them.
+    // Queues the write of the changed preferences, the write or the removal of the sections of the resume store and then the commit of the user storage under a hold, and returns them.
     [[nodiscard]] std::shared_ptr<AwayWrites> writeAway(core::Engine& engine, bool keepResume);
 
     // Saves what the app changed and keeps its resume state when it goes to the background, and removes it when it comes back.
