@@ -1,6 +1,8 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Options.hpp"
 
+#include <array>
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -168,6 +170,47 @@ haylen::graphics2d::SpriteInstance TypeConverter2D::readSpriteInstance(lua_State
     }
 
     return base;
+}
+
+void TypeConverter2D::readRadii(lua_State* L, std::array<float, 4>& radii) {
+    if (lua_type(L, -1) == LUA_TNUMBER) {
+        radii.fill(Converter<float>::fromNumber(L, lua_tonumber(L, -1)));
+        return;
+    }
+
+    if (lua_type(L, -1) != LUA_TTABLE || lua_rawlen(L, -1) != radii.size()) {
+        throw std::invalid_argument("The option \"radius\" of a shape takes one radius for every corner or four, from the top-left corner clockwise.");
+    }
+
+    for (std::size_t corner = 0; corner < radii.size(); ++corner) {
+        lua_rawgeti(L, -1, static_cast<lua_Integer>(corner + 1));
+        Table::readValue(L, "radius", radii[corner]);
+        lua_pop(L, 1);
+    }
+}
+
+void TypeConverter2D::readShapeField(lua_State* L, std::string_view key, haylen::graphics2d::Shape& shape) {
+    if (key == "kind") {
+        Table::readValue(L, key, shape.kind);
+    } else if (key == "radius") {
+        readRadii(L, shape.radii);
+    } else if (key == "rotation") {
+        Table::readValue(L, key, shape.rotation);
+    } else if (key == "startAngle") {
+        Table::readValue(L, key, shape.startAngle);
+    } else if (key == "sweep") {
+        Table::readValue(L, key, shape.sweep);
+    } else if (key == "color") {
+        Table::readValue(L, key, shape.color);
+    } else if (key == "texture") {
+        Table::readValue(L, key, shape.texture);
+    } else if (key == "borderWidth") {
+        Table::readValue(L, key, shape.borderWidth);
+    } else if (key == "borderColor") {
+        Table::readValue(L, key, shape.borderColor);
+    } else if (key == "softness") {
+        Table::readValue(L, key, shape.softness);
+    }
 }
 
 } // namespace haylen::lua

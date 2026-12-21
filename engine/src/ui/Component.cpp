@@ -144,7 +144,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
-    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>();
+    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
     builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>();
 }
 
@@ -996,6 +996,10 @@ void Component::draw(Context& context) {
         }
     }
 
+    if (drawnElements != nullptr) {
+        describeDrawnElements(context, bounds);
+    }
+
     context.setDrawingNode(this);
     context.pushTranslation(transform->offset);
     renderPainted(context, bounds);
@@ -1068,6 +1072,33 @@ void Component::draw(Context& context) {
 // The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it, the content of its scroll areas included, take too, while popups, tooltips and the other windows of their own keep their look.
 // A plain opacity multiplies the colors of every draw, which matches a group only while nothing the node draws lies over something else it draws, so the node opens a group only for overlapping draws or for effects that need its whole image.
 // The move and the scale of the style and of a motion change only how the node looks, so its items keep their input where its layout put them.
+void Component::describeElements(std::vector<DrawnElements::Element> value) {
+    if (drawnElements == nullptr) {
+        if (value.empty()) {
+            return;
+        }
+
+        drawnElements = std::make_shared<DrawnElements>();
+    }
+
+    if (drawnElements->set(std::move(value))) {
+        invalidate(Invalidation::kAccessibility);
+    }
+}
+
+// The actions that screen readers asked of the elements since the last frame reach the app before the node describes them again, under its own element and before its children.
+void Component::describeDrawnElements(Context& context, const math::Rect2D& bounds) {
+    while (std::optional<DrawnElements::Action> acted = drawnElements->takeAction()) {
+        context.emit(*this, AccessibilityActed{.element = std::move(acted->element), .action = acted->action});
+    }
+
+    AccessibilityTree& accessibility = context.getAccessibility();
+    if (accessibility.isEnabled()) {
+        drawnElements->setOrigin(bounds.inset(getStylePadding()).getMin());
+        accessibility.graftUnderNode(context, drawnElements);
+    }
+}
+
 void Component::renderPainted(Context& context, const math::Rect2D& bounds) {
     const ResolvedStyle::Part& own = getStyle().getNode();
     const bool grouped = own.isGrouped() || (own.opacity < 1.0F && drawsOverlapping());

@@ -971,6 +971,7 @@ Every component of "haylen.ui" with its themes, focus navigation and text entry.
 | `GUI-052` | Charts and pickers | A chart of the fish caught in each month with the goal of the harbor, whose wheel and trackpad zoom and whose pointer reads the values of a month, a histogram of the weights of the fish and the points where the boats found the shoals, and the date and time pickers of a voyage, whose calendar and clock follow the language that the picker over the page chooses. |  |
 | `GUI-053` | Media previews | A list of files of the package whose tap shows each file with the view of its asset type: a picture and a vector image that zoom and pan, a song and a sound effect that play along their waveforms, a video with its controls, and the name of a model, whose type has no view. |  |
 | `GUI-055` | Drag and drop | A market stall and a basket whose rows trade fruit, a crate whose slots take them too, a bin that takes every item and a stone that only the quarry accepts, which the mouse, a finger, the keyboard, a gamepad, a remote and a screen reader move. |  |
+| `GUI-056` | Painted kinds | A chart of the catch of three harbors that a kind of the app paints from its properties in one list of drawings, with a bar for each harbor that its slider moves and the goal of the harbors, whose bars screen readers read and pick through the elements that the app describes for the chart. |  |
 
 #### Accessibility (ACC)
 

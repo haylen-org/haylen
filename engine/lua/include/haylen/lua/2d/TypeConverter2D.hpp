@@ -19,6 +19,7 @@
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/2d/graphics/SpriteEffect.hpp"
@@ -40,12 +41,19 @@ class TypeConverter2D final {
     static constexpr std::array<std::string_view, 8> kSpriteEffectFields{"dissolve", "dissolveEdge", "dissolveSize", "dissolveColor", "outlineWidth", "outlineColor", "glowSize", "glowColor"};
     static constexpr std::array<std::string_view, 14> kSpriteInstanceFields{"x", "y", "width", "height", "source", "pivotX", "pivotY", "rotation", "tilt", "color", "flash", "flipHorizontal", "flipVertical", "flipDiagonal"};
     static constexpr std::array<std::string_view, 4> kPartColorFields{"red", "green", "blue", "yellow"};
+    static constexpr std::array<std::string_view, 10> kShapeFields{"kind", "radius", "rotation", "startAngle", "sweep", "color", "texture", "borderWidth", "borderColor", "softness"};
 
     // Option readers accept `nil` for the defaults and reject keys outside their own fields and the extra fields the caller reads from the same table.
     [[nodiscard]] static haylen::graphics2d::DrawOrder readDrawOrder(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields = {});
 
     // Reads a sprite table over `base`. A sprite left without a size takes the size of its source, or of the whole texture when it has no source, like a sprite drawn with `graphics.draw`.
     [[nodiscard]] static haylen::graphics2d::SpriteInstance readSpriteInstance(lua_State* L, int index, const haylen::graphics::Texture& texture, haylen::graphics2d::SpriteInstance base = {}, std::initializer_list<Table::FieldNames> extraFields = {});
+
+    // Reads the value on top of the stack into the field of the shape that the option names, one of `kShapeFields`, the options of `graphics2d.drawShape`.
+    static void readShapeField(lua_State* L, std::string_view key, haylen::graphics2d::Shape& shape);
+
+  private:
+    static void readRadii(lua_State* L, std::array<float, 4>& radii);
 };
 
 template <> struct Type<haylen::graphics2d::Material> {

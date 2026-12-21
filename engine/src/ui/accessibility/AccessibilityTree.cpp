@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -272,17 +273,30 @@ void AccessibilityTree::graft(const Context& context, const std::shared_ptr<Acce
         return;
     }
 
+    const std::uint64_t point = elements[before].id;
+    levels.push_back({.node = point, .element = before});
+    describeGraft(context, provider, {.provider = provider, .node = point, .parent = point});
+    levels.pop_back();
+}
+
+void AccessibilityTree::graftUnderNode(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider) {
+    if (!enabled || levels.empty() || levels.back().hidden) {
+        return;
+    }
+
+    describeGraft(context, provider, {.provider = provider, .node = getNode(), .parent = getParent()});
+}
+
+void AccessibilityTree::describeGraft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, Graft graft) {
     if (graftCount == grafts.size()) {
         grafts.emplace_back();
     }
 
     const std::size_t index = graftCount++;
-    grafts[index] = {.provider = provider, .node = elements[before].id};
-    grafting = index;
-    levels.push_back({.node = elements[before].id, .element = before});
+    grafts[index] = std::move(graft);
+    const std::optional<std::size_t> outer = std::exchange(grafting, index);
     provider->describe(*this, context);
-    levels.pop_back();
-    grafting.reset();
+    grafting = outer;
 }
 
 void AccessibilityTree::addProvided(const Context& context, const Element& described) {
@@ -290,9 +304,11 @@ void AccessibilityTree::addProvided(const Context& context, const Element& descr
         return;
     }
 
-    const std::uint64_t node = grafts[*grafting].node;
+    const Graft& graft = grafts[*grafting];
+    const std::uint64_t node = graft.node;
+    const std::uint64_t parent = graft.parent;
     Element& element = add(context, combine(node, described.id), described.bounds);
-    element.parent = described.parent == 0 ? node : combine(node, described.parent);
+    element.parent = described.parent == 0 ? parent : combine(node, described.parent);
     element.role = described.role;
     element.label.assign(described.label);
     element.value.assign(described.value);

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <memory>
 #include <string>
@@ -14,6 +15,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
@@ -41,6 +43,17 @@ class ComponentTest : public ::testing::Test, public test::LuaComponentFixture {
   protected:
     // A sound of a tenth of a second for the views that play one.
     ComponentTest() : LuaComponentFixture({{"content/audio/tone.wav", test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.25F)))}, {"content/videos/clip.mp4", "not a real video"}}) {}
+
+    // Mounts a node of a kind of a script that paints, runs a frame and returns the error that its paint stopped the app with, which it clears.
+    std::string paintError(std::string_view kind) {
+        getLuaFixture().runLua(std::format("failing = ui.mount(ui.{}{{}}, {{placement = 'screen'}})", kind));
+        frames(1);
+        const haylen::core::AppError* error = getEngine().getError();
+        const std::string message = error != nullptr ? error->what() : "no error";
+        EXPECT_TRUE(getEngine().clearError());
+        getLuaFixture().runLua("failing:close()");
+        return message;
+    }
 };
 
 TEST_F(ComponentTest, DrawsEveryKind) {
@@ -1505,6 +1518,93 @@ TEST_F(ComponentTest, BuildsTheNodesOfAKindOfAScriptFromTheirProperties) {
     EXPECT_NE(script.lua("return ui.profileCard").find("\"haylen.ui\" has no member \"profileCard\""), std::string::npos);
     EXPECT_NE(script.lua("ui.addComponent('profileCard', {properties = {title = 0}, build = definition.build})").find("holds other properties than the type of the name that the app added before"), std::string::npos);
     EXPECT_EQ(script.lua("ui.addComponent('profileCard', definition) return ui.mount(ui.profileCard{id = 'again', title = 'Lin'}, {placement = 'screen'}):get('cardTitle').text"), "Lin");
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
+// A kind of a script paints each node from a list of drawings that its function fills in one call, only in a frame whose paint changed, at the place of the node.
+TEST_F(ComponentTest, PaintsTheNodesOfAKindOfAScriptFromAListOfDrawings) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        paints = 0
+        ui.addComponent('levelMeter', {properties = {level = 0}, paint = function(meter, bounds, list)
+            paints = paints + 1
+            list[#list + 1] = {draw = 'clip', bounds = bounds, radius = 4}
+            list[#list + 1] = {draw = 'shape', bounds = {x = 0, y = 0, width = bounds.width * meter.level, height = bounds.height}, color = '#FF3366'}
+            list[#list + 1] = {draw = 'unclip'}
+            list[#list + 1] = {draw = 'line', points = {0, 0, bounds.width, bounds.height}, width = 3, color = '#22AA66'}
+            list[#list + 1] = {draw = 'text', bounds = bounds, text = 'Level ' .. meter.level, align = 'center'}
+        end})
+    )");
+    // clang-format on
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "levelMeter", "id": "meter", "level": 0.5, "width": 200, "height": 40}]})");
+    frames();
+    const haylen::math::Rect2D meter = getBounds(*gui, "meter");
+    const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
+    const auto bar = std::ranges::find_if(drawn.shapes, [](const haylen::graphics2d::Shape& shape) { return shape.color == haylen::math::Color::fromHex(0xFF3366FF); });
+    ASSERT_NE(bar, drawn.shapes.end());
+    EXPECT_EQ(bar->bounds, haylen::math::Rect2D(meter.x, meter.y, 100.0F, 40.0F));
+    ASSERT_EQ(drawn.polylines.size(), 1U);
+    EXPECT_EQ(drawn.polylines[0].points.back(), meter.getMax());
+    EXPECT_EQ(drawn.polylines[0].width, 3.0F);
+    EXPECT_TRUE(std::ranges::any_of(drawn.texts, [](const haylen::ui::DrawListPlayer::DrawnText& text) { return text.content == "Level 0.5"; }));
+
+    frames(2);
+    EXPECT_EQ(script.lua("return paints"), "1") << "A node records its drawings again only once its paint changed.";
+    gui->set("meter", haylen::core::Json::parse(R"({"level": 1})"));
+    frames(1);
+    EXPECT_EQ(script.lua("return paints"), "2");
+
+    // clang-format off
+    script.runLua(R"(
+        ui.addComponent('oddLine', {paint = function(_, _, list) list[1] = {draw = 'line', points = {0, 0, 4}} end})
+        ui.addComponent('lostClip', {paint = function(_, _, list) list[1] = {draw = 'unclip'} end})
+        ui.addComponent('boxlessShape', {paint = function(_, _, list) list[1] = {draw = 'shape', color = '#FFFFFF'} end})
+        ui.addComponent('sizedLine', {paint = function(_, _, list) list[1] = {draw = 'line', points = {}, size = 2} end})
+    )");
+    // clang-format on
+    EXPECT_NE(paintError("oddLine").find("are one list of numbers, x then y for each point."), std::string::npos);
+    EXPECT_NE(paintError("lostClip").find("ends a clip with \"unclip\" only after a \"clip\""), std::string::npos);
+    EXPECT_NE(paintError("boxlessShape").find("needs its \"bounds\""), std::string::npos);
+    EXPECT_NE(paintError("sizedLine").find("Unknown option \"size\"."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('twoWays', {build = 2})").find("the function \"paint\", which records the drawings of a node into a list, or both."), std::string::npos);
+}
+
+// A script describes to screen readers the pieces that a play area draws, every frame if it likes, and hears the actions of a screen reader on them as an event of the node.
+TEST_F(ComponentTest, DescribesTheElementsThatAPlayAreaDrawsFromLua) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        accessibility = require('haylen.accessibility')
+        accessibility.setTreeEnabled(true)
+        acted = ''
+        board = ui.mount(ui.column{ui.playArea{id = 'board', accessibilityLabel = 'Board', width = 300, height = 200, onAccessibilityAction = function(event)
+            acted = event.element .. ' ' .. event.action
+        end}}, {placement = 'screen'})
+        pieces = {
+            {id = 'rook', bounds = {x = 10, y = 10, width = 40, height = 40}, role = 'button', label = 'Rook', selected = true, actions = {'activate'}},
+            {id = 'rookMoves', parent = 'rook', bounds = {x = 10, y = 60, width = 40, height = 40}, role = 'text', label = 'Three moves'},
+        }
+        board:describeElements('board', pieces)
+        function find(label)
+            for _, element in ipairs(accessibility.elements()) do
+                if element.label == label then return element end
+            end
+        end
+    )");
+    // clang-format on
+    script.frames(2);
+    EXPECT_EQ(script.lua("local rook = find('Rook') return rook.role .. ' ' .. tostring(rook.selected) .. ' ' .. tostring(find('Three moves').parent == rook.id) .. ' ' .. tostring(rook.parent == find('Board').id)"), "button true true true");
+
+    script.runLua("board:describeElements('board', pieces) accessibility.perform(find('Rook').id, 'activate')");
+    script.frames(2);
+    EXPECT_EQ(script.lua("return acted"), "rook activate");
+
+    EXPECT_NE(script.lua("board:describeElements('board', {{id = 'pawn', size = 2}})").find("Unknown option \"size\"."), std::string::npos);
+    EXPECT_NE(script.lua("board:describeElements('board', {{id = 'pawn', actions = {'replaceText'}}})").find("takes the states"), std::string::npos);
+    EXPECT_NE(script.lua("board:describeElements('board', {'pawn'})").find("holds element tables, not a string."), std::string::npos);
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 

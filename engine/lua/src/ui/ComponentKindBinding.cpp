@@ -46,9 +46,11 @@ int ComponentKindBinding::add(lua_State* L) {
     fields.read("parts", description.parts);
     fields.read("states", description.states);
 
-    lua_getfield(L, 2, "build");
-    if (!lua_isfunction(L, -1)) {
-        throw std::invalid_argument("The component kind \"" + name + "\" needs the function \"build\", which returns the node table of the tree of a node from its properties.");
+    const int build = lua_getfield(L, 2, "build");
+    const int paint = lua_getfield(L, 2, "paint");
+    lua_pop(L, 2);
+    if ((build != LUA_TNIL && build != LUA_TFUNCTION) || (paint != LUA_TNIL && paint != LUA_TFUNCTION) || (build == LUA_TNIL && paint == LUA_TNIL)) {
+        throw std::invalid_argument("The component kind \"" + name + "\" needs the function \"build\", which returns the node table of the tree of a node from its properties, the function \"paint\", which records the drawings of a node into a list, or both.");
     }
 
     // A kind of the name is refused before its type registers, so a taken name leaves no type behind.
@@ -57,11 +59,17 @@ int ComponentKindBinding::add(lua_State* L) {
         throw std::invalid_argument("The component kind \"" + name + "\" is already registered.");
     }
 
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, lua_gettop(L), 3);
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     description.type = &PropertySlots::describe(engine.getTypes(), getTypeName(name), properties, owner);
 
-    auto kind = std::make_shared<const ScriptedComponent::Kind>(name, std::move(properties), lua::Runtime::getMainThread(L), listener.function);
+    auto kind = std::make_shared<const ScriptedComponent::Kind>(ScriptedComponent::Kind{
+        .name = name,
+        .properties = std::move(properties),
+        .main = lua::Runtime::getMainThread(L),
+        .build = lua::Owners::readFunction(L, 2, "build", listener.owner),
+        .paint = lua::Owners::readFunction(L, 2, "paint", listener.owner),
+    });
     description.create = [kind] { return std::make_unique<ScriptedComponent>(kind); };
 
     haylen::core::Connection connection = components.add(std::move(name), std::move(description), listener.lifetime);

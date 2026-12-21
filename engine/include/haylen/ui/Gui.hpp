@@ -26,6 +26,7 @@
 #include "haylen/ui/NodeStateStore.hpp"
 #include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/Placement.hpp"
+#include "haylen/ui/accessibility/DrawnElements.hpp"
 
 namespace haylen::ui {
 
@@ -93,6 +94,9 @@ class Gui final {
     void replaceChildren(std::string_view id, const core::Json& trees);
 
     void command(Context& context, std::string_view id, std::string_view name, const core::Json& arguments);
+
+    // Describes to screen readers the elements of what a node draws itself, as `Component::describeElements` does. Throws `std::invalid_argument` for an id that no node has.
+    void describeElements(std::string_view id, std::vector<DrawnElements::Element> elements);
 
     // Makes the node report one of the events every kind reports, such as its presses, or stop reporting it.
     void listen(std::string_view id, Component::Notice notice, bool value);

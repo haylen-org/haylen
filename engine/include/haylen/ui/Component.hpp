@@ -43,6 +43,7 @@
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Style.hpp"
 #include "haylen/ui/Transform.hpp"
+#include "haylen/ui/accessibility/DrawnElements.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/input/ActionEvent.hpp"
 #include "haylen/ui/input/GestureInterest.hpp"
@@ -424,6 +425,18 @@ class Component {
         }
     };
 
+    // An action that a screen reader asked of an element that the app described for what the node draws itself, by the id the app gave the element.
+    struct AccessibilityActed {
+        static constexpr std::string_view kName = "accessibilityAction";
+
+        std::string element;
+        platform::AccessibilityElement::Action action = platform::AccessibilityElement::Activate;
+
+        static void describe(core::TypeBuilder<AccessibilityActed>& type) {
+            type.name("ComponentAccessibilityActed").category(core::TypeDescriptor::Category::Event).field<&AccessibilityActed::element>("element").field<&AccessibilityActed::action>("action");
+        }
+    };
+
     // The child limit of kinds that take any number of children.
     static constexpr std::size_t kUnlimitedChildren = std::numeric_limits<std::size_t>::max();
 
@@ -625,6 +638,12 @@ class Component {
     // The rectangle the component was last drawn in without the keyboard lift of its GUI, in UI coordinates, where the GUIs of its region lay out.
     [[nodiscard]] const math::Rect2D& getUnliftedBounds() const noexcept {
         return unliftedBounds;
+    }
+
+    // Describes to screen readers the elements of what the node draws itself, such as the pieces of a game in a play area, under the element of the node in reading order, with bounds from the top-left corner of its content. An app may describe them every frame, since the same elements change nothing, and an empty list removes them. Throws `std::invalid_argument` for elements that `DrawnElements::set` refuses.
+    void describeElements(std::vector<DrawnElements::Element> value);
+    [[nodiscard]] const std::shared_ptr<DrawnElements>& getDrawnElements() const noexcept {
+        return drawnElements;
     }
 
     // What the node paints, in the coordinates of its layout, and how many times it recorded it, which a frame that paints what the frame before painted leaves as it is.
@@ -938,6 +957,7 @@ class Component {
     // Updates the effects of the node in place for the bounds it draws in, hands them to the backend and returns their place among the effects of the frame.
     std::size_t pushEffect(Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& own, std::optional<float> groupOpacity);
     void noticeStoppedDrawing(Context& context);
+    void describeDrawnElements(Context& context, const math::Rect2D& bounds);
     void recordPaint(Context& context);
     [[nodiscard]] math::Rect2D getPaintArea() const noexcept;
     [[nodiscard]] bool isRepaintDue(const Context& context) const noexcept;
@@ -1050,6 +1070,9 @@ class Component {
 
     // Whether a payload that the node accepts lay over it in the last frame.
     bool dragOver = false;
+
+    // The elements that the app describes for what the node draws itself, made the first time it describes some.
+    std::shared_ptr<DrawnElements> drawnElements;
 
     // The mouse button that pressed the node while the node listens to presses, until it lets go.
     std::optional<int> pressedButton;

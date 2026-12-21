@@ -4,10 +4,18 @@
 
 #include <format>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
+#include <vector>
 
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
+#include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/UiBinding.hpp"
 
 namespace haylen::lua::ui {
@@ -25,17 +33,13 @@ haylen::core::Json ScriptedComponent::makeChildren() {
     return madeChildren;
 }
 
+// A kind that only paints makes no children.
 void ScriptedComponent::build(lua_State* L) {
-    if (!kind->build->push(L)) {
+    if (kind->build == nullptr || !kind->build->push(L)) {
         return;
     }
 
-    lua_createtable(L, 0, static_cast<int>(kind->properties.size()));
-    for (std::size_t slot = 0; slot < kind->properties.size(); ++slot) {
-        lua::VariantConverter::push(L, values[slot]);
-        lua_setfield(L, -2, kind->properties[slot].name.c_str());
-    }
-
+    pushProperties(L);
     lua_call(L, 1, 1);
     if (!lua_istable(L, -1)) {
         throw std::invalid_argument(std::format("The function \"build\" of the component kind \"{}\" returns the node table of the tree of a node, not a {}.", kind->name, luaL_typename(L, -1)));
@@ -44,6 +48,181 @@ void ScriptedComponent::build(lua_State* L) {
     haylen::core::Json tree = UiBinding::convertComponentTree(L, -1, kind->name);
     lua_pop(L, 1);
     madeChildren = haylen::core::Json::array({std::move(tree)});
+}
+
+void ScriptedComponent::pushProperties(lua_State* L) const {
+    lua_createtable(L, 0, static_cast<int>(kind->properties.size()));
+    for (std::size_t slot = 0; slot < kind->properties.size(); ++slot) {
+        lua::VariantConverter::push(L, values[slot]);
+        lua_setfield(L, -2, kind->properties[slot].name.c_str());
+    }
+}
+
+// The node records its drawings only in a frame whose paint changed, and a node of a kind whose owner ended keeps the drawings that it recorded last.
+void ScriptedComponent::paint(haylen::ui::PaintContext& paintContext, haylen::ui::Painter& painter) {
+    if (kind->paint != nullptr) {
+        const haylen::math::Rect2D& content = paintContext.getContent();
+        lua::Runtime::protectedRun(kind->main, [this, &content](lua_State* L) { record(L, content); });
+    }
+
+    drawings.play(paintContext, painter);
+}
+
+// The function fills one list, which the node reads in one pass once it returns, so no drawing crosses into C++ on its own.
+void ScriptedComponent::record(lua_State* L, const haylen::math::Rect2D& content) {
+    if (!kind->paint->push(L)) {
+        return;
+    }
+
+    drawings.clear();
+    const int function = lua_gettop(L);
+    lua_createtable(L, 16, 0);
+    lua_insert(L, function);
+    pushProperties(L);
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, 0.0F);
+    lua_setfield(L, -2, "x");
+    lua::Stack::push(L, 0.0F);
+    lua_setfield(L, -2, "y");
+    lua::Stack::push(L, content.width);
+    lua_setfield(L, -2, "width");
+    lua::Stack::push(L, content.height);
+    lua_setfield(L, -2, "height");
+    lua_pushvalue(L, function);
+    lua_call(L, 3, 0);
+
+    const lua_Integer count = luaL_len(L, function);
+    for (lua_Integer index = 1; index <= count; ++index) {
+        if (lua_rawgeti(L, function, index) != LUA_TTABLE) {
+            throw std::invalid_argument(std::format("The function \"paint\" of the component kind \"{}\" fills its list with drawing tables, not a {}.", kind->name, luaL_typename(L, -1)));
+        }
+
+        readDrawing(L, lua_gettop(L));
+        lua_pop(L, 1);
+    }
+
+    lua_pop(L, 1);
+}
+
+void ScriptedComponent::readDrawing(lua_State* L, int entry) {
+    haylen::ui::PaintList::Kind drawn = haylen::ui::PaintList::Kind::Shape;
+    lua_getfield(L, entry, "draw");
+    lua::Table::readValue(L, "draw", drawn);
+    lua_pop(L, 1);
+
+    switch (drawn) {
+    case haylen::ui::PaintList::Kind::Shape: {
+        haylen::graphics2d::Shape shape{.bounds = readBounds(L, entry, "shape")};
+        lua::Table::readFields(L, entry, lua::TypeConverter2D::kShapeFields, {kDrawFields, kBoundsFields}, [L, &shape](std::string_view key) { lua::TypeConverter2D::readShapeField(L, key, shape); });
+        drawings.add(std::move(shape));
+        break;
+    }
+    case haylen::ui::PaintList::Kind::Text: {
+        haylen::ui::PaintList::Text text{.bounds = readBounds(L, entry, "text")};
+        lua::Table::readFields(L, entry, kTextFields, {kDrawFields, kBoundsFields}, [L, &text](std::string_view key) { readTextField(L, key, text); });
+        drawings.add(std::move(text));
+        break;
+    }
+    case haylen::ui::PaintList::Kind::Image: {
+        haylen::ui::PaintList::Image image{.bounds = readBounds(L, entry, "image")};
+        lua::Table::readFields(L, entry, kImageFields, {kDrawFields, kBoundsFields}, [L, &image](std::string_view key) { readImageField(L, key, image); });
+        drawings.add(std::move(image));
+        break;
+    }
+    case haylen::ui::PaintList::Kind::Line: {
+        haylen::ui::PaintList::Line line;
+        lua::Table::readFields(L, entry, kLineFields, {kDrawFields}, [this, L, &line](std::string_view key) { readLineField(L, key, line); });
+        drawings.add(std::move(line));
+        break;
+    }
+    case haylen::ui::PaintList::Kind::Polygon: {
+        haylen::ui::PaintList::Polygon polygon;
+        lua::Table::readFields(L, entry, kPolygonFields, {kDrawFields}, [this, L, &polygon](std::string_view key) { readPolygonField(L, key, polygon); });
+        drawings.add(std::move(polygon));
+        break;
+    }
+    case haylen::ui::PaintList::Kind::Clip: {
+        haylen::ui::PaintList::Clip clip{.bounds = readBounds(L, entry, "clip")};
+        lua::Table::readFields(L, entry, kClipFields, {kDrawFields, kBoundsFields}, [L, &clip](std::string_view key) { lua::Table::readValue(L, key, clip.radius); });
+        drawings.add(clip);
+        break;
+    }
+    case haylen::ui::PaintList::Kind::Unclip:
+        lua::Table::readFields(L, entry, {}, {kDrawFields}, [](std::string_view) {});
+        drawings.add(haylen::ui::PaintList::Unclip{});
+        break;
+    }
+}
+
+haylen::math::Rect2D ScriptedComponent::readBounds(lua_State* L, int entry, std::string_view drawn) const {
+    if (lua_getfield(L, entry, "bounds") == LUA_TNIL) {
+        throw std::invalid_argument(std::format("A \"{}\" drawing of the component kind \"{}\" needs its \"bounds\", a rectangle from the top-left corner of the node.", drawn, kind->name));
+    }
+
+    const haylen::math::Rect2D bounds = lua::Stack::read<haylen::math::Rect2D>(L, -1);
+    lua_pop(L, 1);
+    return bounds;
+}
+
+void ScriptedComponent::readTextField(lua_State* L, std::string_view key, haylen::ui::PaintList::Text& text) {
+    if (key == "text") {
+        lua::Table::readValue(L, key, text.text);
+    } else if (key == "font") {
+        lua::Table::readValue(L, key, text.font);
+    } else if (key == "color") {
+        haylen::math::Color color;
+        lua::Table::readValue(L, key, color);
+        text.color = color;
+    } else if (key == "align") {
+        lua::Table::readValue(L, key, text.align);
+    }
+}
+
+void ScriptedComponent::readImageField(lua_State* L, std::string_view key, haylen::ui::PaintList::Image& image) {
+    if (key == "image") {
+        lua::Table::readValue(L, key, image.image);
+    } else if (key == "tint") {
+        lua::Table::readValue(L, key, image.tint);
+    } else if (key == "radius") {
+        lua::Table::readValue(L, key, image.radius);
+    }
+}
+
+void ScriptedComponent::readLineField(lua_State* L, std::string_view key, haylen::ui::PaintList::Line& line) const {
+    if (key == "points") {
+        readPoints(L, line.points);
+    } else if (key == "width") {
+        lua::Table::readValue(L, key, line.width);
+    } else if (key == "color") {
+        lua::Table::readValue(L, key, line.color);
+    } else if (key == "closed") {
+        lua::Table::readValue(L, key, line.closed);
+    }
+}
+
+void ScriptedComponent::readPolygonField(lua_State* L, std::string_view key, haylen::ui::PaintList::Polygon& polygon) const {
+    if (key == "points") {
+        readPoints(L, polygon.points);
+    } else if (key == "color") {
+        lua::Table::readValue(L, key, polygon.color);
+    }
+}
+
+// The points are one flat list of numbers, x then y, so a long line reads without a table for each point.
+void ScriptedComponent::readPoints(lua_State* L, std::vector<haylen::math::Vec2>& points) const {
+    const lua_Integer count = lua_istable(L, -1) ? static_cast<lua_Integer>(lua_rawlen(L, -1)) : -1;
+    if (count < 0 || count % 2 != 0) {
+        throw std::invalid_argument(std::format("The \"points\" of a drawing of the component kind \"{}\" are one list of numbers, x then y for each point.", kind->name));
+    }
+
+    points.resize(static_cast<std::size_t>(count / 2));
+    for (lua_Integer index = 0; index < count; index += 2) {
+        lua_rawgeti(L, -1, index + 1);
+        lua::Table::readValue(L, "points", points[static_cast<std::size_t>(index / 2)].x);
+        lua_rawgeti(L, -2, index + 2);
+        lua::Table::readValue(L, "points", points[static_cast<std::size_t>(index / 2)].y);
+        lua_pop(L, 2);
+    }
 }
 
 haylen::math::Vec2 ScriptedComponent::measureContent(haylen::ui::LayoutContext& layout, const haylen::ui::Constraints& constraints) {

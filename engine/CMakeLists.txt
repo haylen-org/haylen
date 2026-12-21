@@ -1079,6 +1079,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/tweens/TweensService.cpp
   src/ui/accessibility/AccessibilityProviders.cpp
   src/ui/accessibility/AccessibilityTree.cpp
+  src/ui/accessibility/DrawnElements.cpp
   src/ui/AccessibilityProvidersService.cpp
   src/ui/AlertScreen.cpp
   src/ui/Anchor.cpp
@@ -1241,6 +1242,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/layout/LayoutContext.cpp
   src/ui/paint/DrawList.cpp
   src/ui/paint/DrawListPlayer.cpp
+  src/ui/paint/PaintList.cpp
   src/ui/paint/Painter.cpp
   src/ui/paint/Panes.cpp
   src/ui/Message.cpp

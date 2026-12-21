@@ -576,6 +576,10 @@ void Gui::command(Context& context, std::string_view id, std::string_view name, 
     require(id).command(context, name, arguments);
 }
 
+void Gui::describeElements(std::string_view id, std::vector<DrawnElements::Element> elements) {
+    require(id).describeElements(std::move(elements));
+}
+
 // The root places itself in the direction it sets for the GUI.
 void Gui::draw(Context& context, const math::Rect2D& area, float opacity) {
     if (!visible) {

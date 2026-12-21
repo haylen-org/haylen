@@ -2709,6 +2709,7 @@ A play area is the part of a screen where the game shows, as a place the focus c
 - Cancel still reaches the `onCancel` handlers of the GUI. Tab and `uiFocus` move the focus to the controls of the GUI and back.
 - It never takes the pointer. A click or a touch on it gives it the focus and reaches the game too, which reads `mouse:` bindings and touches as usual. A control drawn over it, such as a touch button, takes the press instead.
 - It reports `focus` and `blur` like every node. The method `gui:bounds(id)` tells where it lies, so a camera can draw the world inside it.
+- Screen readers read it as one play area. The method [`gui:describeElements(id, elements)`](#guidescribeelementsid-elements) describes the pieces that the game draws inside it, which screen readers read and activate.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -4529,28 +4530,46 @@ end
 
 #### ui.addComponent(kind, definition, options)
 
-Adds a component kind of the app, whose nodes take the properties that it declares and hold the tree that its function `build` returns for them, and returns a [`Connection`](signal.md#connection) that removes it. A kind joins the module like the kinds of the engine, so `ui.profileCard{title = 'Ada'}` builds its node, and a GUI builds the tree of a node again whenever a property of the node changes, through [`gui:set`](#guisetid-properties) or the [handle of the node](#guinodeid). The node takes the size of its tree, and its properties reach tweens and the inspector like the properties of any other kind. The kind lasts until the connection disconnects or its owner ends, after which trees no longer build it while the nodes it made keep the tree that they made last. A kind added again with the same properties, such as by a module that [reloads](hot-reload.md), takes the place of the kind before it.
+Adds a component kind of the app, whose nodes take the properties that it declares, hold the tree that its function `build` returns for them and draw what its function `paint` records under that tree, and returns a [`Connection`](signal.md#connection) that removes it. A kind joins the module like the kinds of the engine, so `ui.profileCard{title = 'Ada'}` builds its node, and a GUI builds the tree of a node again whenever a property of the node changes, through [`gui:set`](#guisetid-properties) or the [handle of the node](#guinodeid). The node takes the size of its tree, or the size that its `width` and `height` give it when the kind has no `build`, and its properties reach tweens and the inspector like the properties of any other kind. The kind lasts until the connection disconnects or its owner ends, after which trees no longer build it while the nodes it made keep the tree that they made last. A kind added again with the same properties, such as by a module that [reloads](hot-reload.md), takes the place of the kind before it.
 
 The name of a kind is letters and digits that start with a lowercase letter, such as `'profileCard'`. The definition takes these keys:
 
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `properties` | table | Optional. Maps the name of each property to its default value, a boolean, a number, a string, a vector, a quaternion or a color, with at most 64 properties. |
-| `build` | function | Called as `build(properties)` with the table of the values of the properties of a node, and returns the node table of its tree, one node with its children. The tree takes no handlers, so the app hears the events of its nodes with [`ui.on`](#uionname-listener-options). |
+| `build` | function | Optional when the kind has `paint`. Called as `build(properties)` with the table of the values of the properties of a node, and returns the node table of its tree, one node with its children. The tree takes no handlers, so the app hears the events of its nodes with [`ui.on`](#uionname-listener-options). |
+| `paint` | function | Optional when the kind has `build`. Called as `paint(properties, bounds, list)` with the table of the values of the properties of a node, its content as `{x = 0, y = 0, width, height}` and an empty list, which it fills with the [drawings of a kind](#drawings-of-a-kind). The node draws the list under its tree, in the place, the order and the clips of the node. |
 | `parts` | list of strings | Optional. The parts that the [styles](#styles) of the kind name. |
 | `states` | list of strings | Optional. The states that the styles of the kind name. |
 
 The table `options` is optional and takes `owner`, the owner that the kind ends with, the [default owner](events.md#owners) without it. The function `build` runs on the frame thread while the GUI builds a node and before a GUI draws a node whose properties changed, so it returns its tree and keeps away from slow work, and it can neither replace nodes nor unmount a GUI.
 
+The function `paint` runs on the frame thread only in a frame whose paint of the node changed: a property of the node, its size, the theme or the scale of the UI. A frame that draws what the frame before drew calls no Lua, and the drawings cross into C++ once for each paint, as one list, so a chart, a meter or a waveform of hundreds of points costs one call. A kind whose owner ended keeps the drawings that each node recorded last.
+
+##### Drawings of a kind
+
+Each entry of the list of `paint` is a table whose key `draw` names its drawing. Positions are in UI units from the top-left corner of the content of the node, and colors take the forms of the [value types](#value-types).
+
+| `draw` | Keys | Meaning |
+| --- | --- | --- |
+| `'shape'` | `bounds` and the options of [`graphics2d.drawShape`](graphics2d.md#graphics2ddrawshaperect-options) | A rectangle, an ellipse, a ring or an arc with rounded corners, a border and a soft edge. |
+| `'text'` | `bounds`, `text`, `font`, `color`, `align` | A paragraph that wraps inside `bounds` in a font of the theme, `'body'` by default, aligned `'start'`, `'center'` or `'end'`, in the text color of the theme without a `color`. |
+| `'image'` | `bounds`, `image`, `tint`, `radius` | A picture of the package or a name of [`ui.setImage`](#uisetimagename-source), fitted into `bounds` with rounded corners. |
+| `'line'` | `points`, `width`, `color`, `closed` | A line through the points, one list of numbers with x then y for each point, 1 unit wide by default and closed when `closed` is `true`. |
+| `'polygon'` | `points`, `color` | A filled polygon through the points, one list of numbers with x then y for each point. |
+| `'clip'` | `bounds`, `radius` | Clips the drawings after it to `bounds` with rounded corners until the `'unclip'` that ends it. |
+| `'unclip'` | none | Ends the last clip that is open. |
+
 These errors can happen:
 
 - A name that is not letters and digits starting with a lowercase letter raises `A component kind of Lua needs a name of letters and digits that starts with a lowercase letter, such as "profileCard".`.
 - A name that a kind holds, a kind of the engine among them, raises `The component kind "<kind>" is already registered.`.
-- A definition without `build` raises `The component kind "<kind>" needs the function "build", which returns the node table of the tree of a node from its properties.`.
+- A definition without `build` and `paint`, or with another value than a function in either, raises `The component kind "<kind>" needs the function "build", which returns the node table of the tree of a node from its properties, the function "paint", which records the drawings of a node into a list, or both.`.
 - A default value of another type raises `The property "<name>" of the component kind "<kind>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.`, and a property that every node takes, such as `width`, raises `The property "<name>" of the component kind "<kind>" is a property of every node. Give it another name.`.
 - A kind added again with other properties raises `The component kind "<kind>" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component kind.`.
 - A node of the kind with `children` raises `The component kind "<kind>" makes the children of its nodes from their properties, so its node takes no "children".`, as `gui:replaceChildren` on it does.
 - A `build` that returns no table raises `The function "build" of the component kind "<kind>" returns the node table of the tree of a node, not a <type>.`, and a tree with a handler raises `The tree that the component kind "<kind>" builds takes no handlers, since its nodes are built again whenever a property changes. Listen to the events of its nodes with "ui.on".`.
+- An entry of the list of `paint` that is no table raises `The function "paint" of the component kind "<kind>" fills its list with drawing tables, not a <type>.`, an unknown `draw` or key raises `Unknown option "<key>".` or the error of an unknown name, a drawing without the `bounds` it needs raises `A "<draw>" drawing of the component kind "<kind>" needs its "bounds", a rectangle from the top-left corner of the node.`, points that are not pairs of numbers raise `The "points" of a drawing of the component kind "<kind>" are one list of numbers, x then y for each point.`, and an `'unclip'` without a `'clip'` raises `A paint list ends a clip with "unclip" only after a "clip" that it ends.`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4568,6 +4587,24 @@ local profileCard = ui.addComponent('profileCard', {
 
 local gui = ui.mount(ui.column{gap = 12, ui.profileCard{id = 'ada', name = 'Ada', level = 12, online = true}})
 gui:node('ada').level = 13
+```
+
+A kind that draws itself gives `paint` instead of `build`:
+
+```lua
+local ui = require('haylen.ui')
+
+ui.addComponent('levelMeter', {
+    properties = {level = 0},
+    paint = function(meter, bounds, list)
+        list[#list + 1] = {draw = 'shape', bounds = bounds, radius = 6, color = '#1E2A33'}
+        list[#list + 1] = {draw = 'shape', bounds = {x = 0, y = 0, width = bounds.width * meter.level, height = bounds.height}, radius = 6, color = '#3FB37F'}
+        list[#list + 1] = {draw = 'text', bounds = bounds, text = math.floor(meter.level * 100) .. '%', align = 'center'}
+    end,
+})
+
+local gui = ui.mount(ui.column{ui.levelMeter{id = 'water', level = 0.4, width = 240, height = 28}})
+gui:node('water').level = 0.7
 ```
 
 #### ui.on(name, listener, options)
@@ -4798,11 +4835,12 @@ ui.mount(ui.column{
 
 #### The events of every kind
 
-Every node reports these events. The events `focus` and `blur` always report, and the others report only while the node has a handler for them, since watching them costs a check every frame. They reach the listeners of [`ui.on`](#uionname-listener-options) for those nodes too. A GUI mounted from C++ turns them on with `Gui::listen`.
+Every node reports these events. The events `focus`, `blur` and `accessibilityAction` always report, and the others report only while the node has a handler for them, since watching them costs a check every frame. They reach the listeners of [`ui.on`](#uionname-listener-options) for those nodes too. A GUI mounted from C++ turns them on with `Gui::listen`.
 
 | Event | Values | When |
 | --- | --- | --- |
 | `focus`, `blur` | none | The node took the focus or lost it. |
+| `accessibilityAction` | `element`, `action` (strings) | A screen reader asked the action `action`, such as `'activate'`, of the element `element` that [`gui:describeElements`](#guidescribeelementsid-elements) describes for the node. |
 | `mount` | none | The node joined a mounted GUI, because its GUI mounted or `replaceChildren` added it. It reports in the update after the GUI next draws. |
 | `unmount` | none | The node left its GUI, because the GUI unmounted or `replaceChildren` removed the node. It runs at once, before `unmount` or `replaceChildren` returns, since the handlers of a node end with it. A node reports it only after it reported `mount`. An error in the handler shows the error screen without stopping the change. |
 | `show` | none | The node draws again after a frame in which it did not. That happens when it first draws, when it or a node around it becomes visible, when its tab or page shows, or when its GUI or scene shows again. |
@@ -6326,6 +6364,50 @@ timer.after(2, function()
     banner:close()
     events.emit('scoreChanged', 200)
 end)
+```
+
+### gui:describeElements(id, elements)
+
+Describes to screen readers the elements of what the node `id` draws itself, such as the pieces on the board of a game in a [`playArea`](#uiplayareaproperties) or the bars of a chart that a [kind of the app](#uiaddcomponentkind-definition-options) paints. The elements join the [screen reader tree](accessibility.md#screen-readers) under the element of the node, before its children, in the order of the list. The app may describe them every frame, since a list that holds the same elements as the one before changes nothing, and an empty list removes them. An action that a screen reader asks of an element reaches the node as its event [`accessibilityAction`](#the-events-of-every-kind), with the id of the element and the name of the action.
+
+Each element is a table with these keys:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | The id of the element, which no other element of the node has. It names the element in `accessibilityAction`, and the element keeps its place under the cursor of a screen reader while the app describes it again with the same id. |
+| `parent` | string | Optional. The id of an element earlier in the list that holds this one. Without it, the element lies inside the element of the node. |
+| `bounds` | `Rect2D` | Where the element shows, in UI units from the top-left corner of the content of the node, as the drawings of a kind are. |
+| `role` | string | Optional. What screen readers say the element is, one of the roles of [`accessibility.elements`](accessibility.md#accessibilityelements), `'group'` by default. |
+| `label`, `value`, `hint` | string | Optional. What screen readers say the element is, what it holds and what it does. |
+| `disabled`, `checked`, `selected`, `expanded`, `busy` | boolean | Optional. The states of the element, `false` by default. |
+| `actions` | list of strings | Optional. What a screen reader can ask of the element: `'focus'`, `'activate'`, `'increment'` and `'decrement'`. |
+
+These errors can happen:
+
+- An unknown id raises `The GUI has no node with the id "<id>".`, and an entry that is not a table raises `The list of "describeElements" holds element tables, not a <type>.`.
+- An unknown key raises `Unknown option "<key>".`, and `actions` that are not a list raise `The "actions" of an element of "describeElements" are a list of names, such as {"activate"}.`.
+- An element without `id` raises `An element that the app describes for screen readers needs an "id".`, and two elements of one id raise `The elements that the app describes for screen readers hold two elements of the id "<id>". Give every element an id of its own.`.
+- A `parent` that no element before it is raises `The element "<id>" lies inside the element "<parent>", which no element before it is. Describe a parent before the elements inside it.`.
+- The actions `'setSelection'` and `'replaceText'` raise `The element "<id>" takes the states "disabled", "checked", "selected", "expanded" and "busy" and the actions "focus", "activate", "increment" and "decrement".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local board = ui.mount(ui.column{
+    ui.playArea{id = 'board', accessibilityLabel = 'Board', grow = 1, onAccessibilityAction = function(event)
+        if event.action == 'activate' then
+            pickPiece(event.element)
+        end
+    end},
+})
+
+function updateBoard(pieces)
+    local elements = {}
+    for _, piece in ipairs(pieces) do
+        elements[#elements + 1] = {id = piece.id, bounds = piece.bounds, role = 'button', label = piece.name, selected = piece.picked, actions = {'activate'}}
+    end
+    board:describeElements('board', elements)
+end
 ```
 
 ### gui:transform(id)

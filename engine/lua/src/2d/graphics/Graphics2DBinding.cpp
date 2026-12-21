@@ -592,60 +592,19 @@ int Graphics2DBinding::drawArc(lua_State* L) {
 }
 
 // Reads the value on top of the stack as one radius for every corner or as four from the top-left corner clockwise.
-void Graphics2DBinding::readRadii(lua_State* L, std::array<float, 4>& radii) {
-    if (lua_type(L, -1) == LUA_TNUMBER) {
-        radii.fill(lua::Converter<float>::fromNumber(L, lua_tonumber(L, -1)));
-        return;
-    }
-
-    if (lua_type(L, -1) != LUA_TTABLE || lua_rawlen(L, -1) != radii.size()) {
-        throw std::invalid_argument("The option \"radius\" of a shape takes one radius for every corner or four, from the top-left corner clockwise.");
-    }
-
-    for (std::size_t corner = 0; corner < radii.size(); ++corner) {
-        lua_rawgeti(L, -1, static_cast<lua_Integer>(corner + 1));
-        lua::Table::readValue(L, "radius", radii[corner]);
-        lua_pop(L, 1);
-    }
-}
-
-void Graphics2DBinding::readShapeField(lua_State* L, std::string_view key, haylen::graphics2d::Shape& shape) {
-    if (key == "kind") {
-        lua::Table::readValue(L, key, shape.kind);
-    } else if (key == "radius") {
-        readRadii(L, shape.radii);
-    } else if (key == "rotation") {
-        lua::Table::readValue(L, key, shape.rotation);
-    } else if (key == "startAngle") {
-        lua::Table::readValue(L, key, shape.startAngle);
-    } else if (key == "sweep") {
-        lua::Table::readValue(L, key, shape.sweep);
-    } else if (key == "color") {
-        lua::Table::readValue(L, key, shape.color);
-    } else if (key == "texture") {
-        lua::Table::readValue(L, key, shape.texture);
-    } else if (key == "borderWidth") {
-        lua::Table::readValue(L, key, shape.borderWidth);
-    } else if (key == "borderColor") {
-        lua::Table::readValue(L, key, shape.borderColor);
-    } else if (key == "softness") {
-        lua::Table::readValue(L, key, shape.softness);
-    }
-}
-
 // Draws a rounded rectangle, an ellipse, a circle, a capsule, a ring or an arc with `drawShape(rect, {kind, radius, rotation, startAngle, sweep, color, texture, borderWidth, borderColor, softness, layer, depth, ...})`.
 int Graphics2DBinding::drawShape(lua_State* L) {
     haylen::graphics2d::Shape shape{.bounds = lua::Stack::read<haylen::math::Rect2D>(L, 1)};
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         // clang-format off
-        lua::Table::readFields(L, 2, kShapeFields, {lua::TypeConverter2D::kDrawOrderFields, kPickFields}, [L, &shape](std::string_view key) {
-            readShapeField(L, key, shape);
+        lua::Table::readFields(L, 2, lua::TypeConverter2D::kShapeFields, {lua::TypeConverter2D::kDrawOrderFields, kPickFields}, [L, &shape](std::string_view key) {
+            lua::TypeConverter2D::readShapeField(L, key, shape);
         });
         // clang-format on
     }
 
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 2, {kShapeFields, kPickFields});
+    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 2, {lua::TypeConverter2D::kShapeFields, kPickFields});
     getRenderer(L).drawShape(shape, order);
     if (const int pick = pushPick(L, 2); pick != 0) {
         offerPick(L, pick, placeRect(shape.bounds, shape.rotation), order.layer);

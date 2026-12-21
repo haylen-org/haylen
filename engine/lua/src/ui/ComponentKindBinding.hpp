@@ -15,7 +15,7 @@ class ComponentKindBinding final {
     static int add(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 4> kDefinitionFields{"properties", "build", "parts", "states"};
+    static constexpr std::array<std::string_view, 5> kDefinitionFields{"properties", "build", "paint", "parts", "states"};
 
     // The name of the registered type of the properties of a kind, its name with a capital first letter.
     [[nodiscard]] static std::string getTypeName(std::string_view kind);

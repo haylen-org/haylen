@@ -54,6 +54,9 @@ class AccessibilityTree final {
     // Adds the elements of a provider under an element of their own, the graft point, such as the elements of a layer that draws without nodes, while the tree is enabled. The actions of screen readers on those elements reach the provider through `perform` while it lives.
     void graft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, std::uint64_t id, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label);
 
+    // Adds the elements of a provider under the element of the node being drawn, or the element around it, without a graft point of their own, such as the elements that the app describes for what a node draws itself, while the tree is enabled. The ids of the provider join the id of the node, so two nodes never share an element.
+    void graftUnderNode(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider);
+
     // Adds an element that the provider being grafted describes, by the id it gives the element and the id of its parent, where 0 is the graft point, with its bounds in UI units. Only a provider calls it, from its `describe`.
     void addProvided(const Context& context, const platform::AccessibilityElement& element);
 
@@ -114,10 +117,11 @@ class AccessibilityTree final {
         std::optional<math::Rect2D> contentClip{};
     };
 
-    // A provider whose elements the frame grafted, and the id that its elements start from.
+    // A provider whose elements the frame grafted, the id that its elements start from and the element that holds the elements without a parent of the provider.
     struct Graft {
         std::weak_ptr<AccessibilityProvider> provider;
         std::uint64_t node = 0;
+        std::uint64_t parent = 0;
     };
 
     // The element a provider described, by the graft and the id the provider gave it.
@@ -125,6 +129,8 @@ class AccessibilityTree final {
         std::size_t graft = 0;
         std::uint64_t id = 0;
     };
+
+    void describeGraft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, Graft graft);
 
     // Takes the next element of the frame with its final id, reusing the one an earlier frame kept in that place.
     platform::AccessibilityElement& add(const Context& context, std::uint64_t id, const math::Rect2D& bounds);

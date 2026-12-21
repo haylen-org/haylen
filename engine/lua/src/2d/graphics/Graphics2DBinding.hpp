@@ -44,9 +44,6 @@ class Graphics2DBinding final {
 
     [[nodiscard]] static haylen::graphics2d::Renderer2D::CanvasOptions readCanvasOptions(lua_State* L, int index);
 
-    // Reads the value on top of the stack into the field of the shape that the option names, one of the options of `drawShape`.
-    static void readShapeField(lua_State* L, std::string_view key, haylen::graphics2d::Shape& shape);
-
   private:
     // The overlay that a script added to every canvas, which leaves the renderer once its connection or its owner ends. The overlay holds its link, so the link lives as long as the renderer keeps the overlay.
     class OverlayLink final : public haylen::core::Connection::Link {
@@ -86,7 +83,6 @@ class Graphics2DBinding final {
     static constexpr std::array<std::string_view, 4> kNineSliceFields{"source", "borders", "pieces", "fill"};
     static constexpr std::array<std::string_view, 1> kNineSliceDrawFields{"borderScale"};
     static constexpr std::array<std::string_view, 4> kPointFields{"radius", "color", "colors", "count"};
-    static constexpr std::array<std::string_view, 10> kShapeFields{"kind", "radius", "rotation", "startAngle", "sweep", "color", "texture", "borderWidth", "borderColor", "softness"};
     static constexpr std::array<std::string_view, 15> kVectorFields{"x", "y", "width", "height", "scaleX", "scaleY", "pivotX", "pivotY", "rotation", "tilt", "color", "flash", "flipHorizontal", "flipVertical", "flipDiagonal"};
 
     [[nodiscard]] static haylen::graphics2d::Renderer2D& getRenderer(lua_State* L);
@@ -111,7 +107,6 @@ class Graphics2DBinding final {
 
     // Assigns every field of the options table at index to the userdata on top of the stack through its properties, so each one is validated like a later assignment.
     static void assignFields(lua_State* L, int options);
-    static void readRadii(lua_State* L, std::array<float, 4>& radii);
 
     // Reads the option `colors` of a style table of `drawText`, a list of `{from, to, color}` ranges of code points.
     static void readTextColors(lua_State* L, int index, std::vector<haylen::text::ColorRun>& colors);

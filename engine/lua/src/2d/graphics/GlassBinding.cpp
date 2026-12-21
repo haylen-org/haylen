@@ -5,7 +5,6 @@
 #include <stdexcept>
 
 #include "2d/graphics/FilterBinding.hpp"
-#include "2d/graphics/Graphics2DBinding.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
@@ -26,7 +25,7 @@ int GlassBinding::drawGlass(lua_State* L) {
         // clang-format off
         lua::Table::readFields(L, 2, kGlassFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &shape, &glass](std::string_view key) {
             readGlassField(L, key, glass);
-            Graphics2DBinding::readShapeField(L, key, shape);
+            lua::TypeConverter2D::readShapeField(L, key, shape);
         });
         // clang-format on
 

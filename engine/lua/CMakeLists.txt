@@ -401,6 +401,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/WeakReference.cpp
   src/ui/CollectionBinding.cpp
   src/ui/ComponentKindBinding.cpp
+  src/ui/DrawnElementsBinding.cpp
   src/ui/FilePreviewBinding.cpp
   src/ui/InspectorBinding.cpp
   src/ui/NavigationBinding.cpp

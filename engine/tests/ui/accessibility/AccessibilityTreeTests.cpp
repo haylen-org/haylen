@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -17,6 +18,7 @@
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/accessibility/AccessibilityProvider.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
+#include "haylen/ui/accessibility/DrawnElements.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/Process.hpp"
@@ -151,6 +153,42 @@ TEST_F(AccessibilityTreeTest, GraftsTheElementsOfAProviderUnderItsLayer) {
     ASSERT_EQ(provider->performed.size(), 1U);
     EXPECT_EQ(provider->performed.front().first, 2U);
     EXPECT_EQ(provider->performed.front().second, Element::Activate);
+}
+
+// The elements that the app describes for what a node draws itself lie under the element of the node at the place of its content, describing the same elements again changes nothing, and an action of a screen reader on one reaches the app as an event of the node.
+TEST_F(AccessibilityTreeTest, DescribesTheElementsThatANodeDrawsItself) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "playArea", "id": "board", "accessibilityLabel": "Board", "padding": 20, "width": 300, "height": 200}]})");
+    const std::vector<DrawnElements::Element> pieces{
+        {.id = "rook", .bounds = {10.0F, 10.0F, 40.0F, 40.0F}, .role = Element::Role::Button, .label = "Rook", .actions = Element::Activate},
+        {.id = "rookMoves", .parent = "rook", .bounds = {10.0F, 60.0F, 40.0F, 40.0F}, .role = Element::Role::Text, .label = "Three moves", .states = Element::Disabled},
+    };
+    gui->describeElements("board", pieces);
+    frames(2);
+
+    const Element& board = get("Board");
+    const Element& rook = get("Rook");
+    EXPECT_EQ(rook.parent, board.id);
+    EXPECT_EQ(get("Three moves").parent, rook.id);
+    EXPECT_TRUE(get("Three moves").has(Element::Disabled));
+    const float density = board.bounds.width / getBounds(*gui, "board").width;
+    EXPECT_NEAR(rook.bounds.x - board.bounds.x, 30.0F * density, 0.5F);
+    EXPECT_NEAR(rook.bounds.width, 40.0F * density, 0.5F);
+
+    const std::shared_ptr<DrawnElements> drawn = gui->find("board")->getDrawnElements();
+    ASSERT_NE(drawn, nullptr);
+    EXPECT_FALSE(drawn->set(pieces));
+
+    platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = rook.id, .action = Element::Activate});
+    frames(2);
+    EXPECT_EQ(findLastEvent("accessibilityAction").value, (core::Json{{"element", "rook"}, {"action", static_cast<int>(Element::Activate)}}));
+
+    EXPECT_THROW(gui->describeElements("board", {{.id = "pawn", .parent = "king"}}), std::invalid_argument);
+    EXPECT_THROW(gui->describeElements("board", {{.id = "pawn"}, {.id = "pawn"}}), std::invalid_argument);
+    EXPECT_THROW(gui->describeElements("board", {{.id = "pawn", .actions = Element::ReplaceText}}), std::invalid_argument);
+
+    gui->describeElements("board", {});
+    frames(2);
+    EXPECT_EQ(std::ranges::count(getLastElements(), std::string_view("Rook"), &Element::label), 0);
 }
 
 } // namespace haylen::ui

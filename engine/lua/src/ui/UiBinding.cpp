@@ -60,6 +60,7 @@
 #include "toolkit/StackScope.hpp"
 #include "ui/CollectionBinding.hpp"
 #include "ui/ComponentKindBinding.hpp"
+#include "ui/DrawnElementsBinding.hpp"
 #include "ui/FilePreviewBinding.hpp"
 #include "ui/InspectorBinding.hpp"
 #include "ui/LanguageProviderBinding.hpp"
@@ -1585,6 +1586,7 @@ void UiBinding::install(lua_State* L) {
         .function("inspectStyle", &lua::Binding::native<&InspectorBinding::inspectStyle>)
         .function("states", &lua::Binding::native<&guiStates>)
         .function("command", &lua::Binding::native<&guiCommand>)
+        .function("describeElements", &lua::Binding::native<&DrawnElementsBinding::describe>)
         .function("removeHandler", &lua::Binding::native<&guiRemoveHandler>)
         .function("close", &lua::Binding::native<&guiClose>)
         .property("visible", &guiVisible, &lua::Binding::native<&guiSetVisible>)

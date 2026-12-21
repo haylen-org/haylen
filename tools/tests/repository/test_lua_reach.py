@@ -69,12 +69,9 @@ class LuaReachTest:
             "haylen/ui/CollectionItems.hpp": "It holds the items of a collection in C++, and Lua gives a collection its items through a source of its own.",
             "haylen/ui/LanguageProvider.hpp": "The language providers of C++ answer the code editors with it, and Lua adds a table of methods that the registry `haylen.ui.LanguageProviders` of the plugin contract takes.",
             "haylen/ui/Scrollbar.hpp": "The areas that scroll draw their bars with it, which Lua asks for with the property `scrollbar`.",
-            "haylen/ui/accessibility/AccessibilityProvider.hpp": "A part of the UI that C++ draws without nodes describes itself to screen readers with it.",
             "haylen/ui/input/InputContext.hpp": "The component kinds of C++ hear the pointer with it.",
             "haylen/ui/layout/LayoutContext.hpp": "The component kinds of C++ measure and arrange with it.",
             "haylen/ui/motion/Interpolation.hpp": "The components move between their styles with it, which Lua names in the transitions of a style.",
-            "haylen/ui/paint/PaintContext.hpp": "The component kinds of C++ record their paint with it.",
-            "haylen/ui/paint/Painter.hpp": "The component kinds of C++ record their paint with it.",
         }
     )
 
