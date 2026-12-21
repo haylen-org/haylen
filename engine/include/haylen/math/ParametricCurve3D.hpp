@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/math/CurveFrame.hpp"
+#include "haylen/math/CurveFrame3D.hpp"
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -87,7 +87,7 @@ class ParametricCurve3D final {
     // Returns points `spacing` apart along the curve from its start, plus the end point of an open curve, with the errors of `Spline3D::sampleByDistance`.
     [[nodiscard]] std::vector<Vec3> sampleByDistance(float spacing) const;
     // Returns `count` frames spread evenly by distance, as `Spline3D::getFrames` describes.
-    [[nodiscard]] std::vector<CurveFrame> getFrames(std::size_t count, Vec3 up = Vec3::up()) const;
+    [[nodiscard]] std::vector<CurveFrame3D> getFrames(std::size_t count, Vec3 up = Vec3::up()) const;
 
   private:
     static constexpr std::size_t kStepsPerTurn = 64;

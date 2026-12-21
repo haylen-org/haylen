@@ -10,8 +10,8 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -22,7 +22,7 @@ class TileLayerCollision2D final {
     // What a cell holds: whether its collision covers the whole cell, the closed outlines of its other solid shapes in world units, which merge with the cells they touch, and the shapes that stay apart on the body, such as sensors, lines and one-way platforms.
     struct Cell {
         bool full = false;
-        std::vector<math::Polygon::Outline> outlines{};
+        std::vector<math::Polygon2D::Outline> outlines{};
         std::vector<Shape> shapes{};
     };
 
@@ -59,7 +59,7 @@ class TileLayerCollision2D final {
 
     struct Stored {
         Cell cell;
-        math::Rect bounds{};
+        math::Rect2D bounds{};
     };
 
     // A side of a full cell that borders no other full cell, running clockwise on screen around the solid cells between two corners of the grid.
@@ -84,13 +84,13 @@ class TileLayerCollision2D final {
     [[nodiscard]] static bool isSolid(const Cell& cell) noexcept;
 
     [[nodiscard]] bool isFull(int column, int row) const noexcept;
-    [[nodiscard]] math::Rect cellBounds(int column, int row) const noexcept;
+    [[nodiscard]] math::Rect2D cellBounds(int column, int row) const noexcept;
     // Cells whose solid shapes may touch lie at most this many cells apart.
     [[nodiscard]] int getReach() const noexcept;
     void release(std::size_t index);
     void gather(std::int64_t seed);
     // Traces full cells into outlines that run clockwise on screen around solid ground and counterclockwise around holes.
-    [[nodiscard]] std::vector<math::Polygon::Outline> traceFullCells(std::span<const std::int64_t> full) const;
+    [[nodiscard]] std::vector<math::Polygon2D::Outline> traceFullCells(std::span<const std::int64_t> full) const;
     void build(Region& region);
 
     Body2D body;

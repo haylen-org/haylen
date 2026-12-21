@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/TextInput.hpp"
 
 namespace haylen::platform {
@@ -16,7 +16,7 @@ class HeadlessTextInput final : public TextInput {
     // The edit menu that shows, with the field it edits, what it points at and its commands.
     struct EditMenu {
         std::uint64_t field = 0;
-        math::Rect target{};
+        math::Rect2D target{};
         std::vector<EditCommand> commands;
     };
 
@@ -39,7 +39,7 @@ class HeadlessTextInput final : public TextInput {
     void submitForm(std::uint64_t form) override {
         submittedForms.push_back(form);
     }
-    void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) override {
+    void showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands) override {
         if (!native) {
             TextInput::showEditMenu(field, target, commands);
         }

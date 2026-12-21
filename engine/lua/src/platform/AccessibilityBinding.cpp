@@ -99,7 +99,7 @@ void AccessibilityBinding::pushElement(lua_State* L, const haylen::platform::Acc
         lua_setfield(L, -2, name);
     }
 
-    const haylen::math::Rect bounds = haylen::math::Rect::fromMinMax(viewport.toDesign(element.bounds.getMin()), viewport.toDesign(element.bounds.getMax()));
+    const haylen::math::Rect2D bounds = haylen::math::Rect2D::fromMinMax(viewport.toDesign(element.bounds.getMin()), viewport.toDesign(element.bounds.getMax()));
     lua::Stack::push(L, bounds);
     lua_setfield(L, -2, "bounds");
     for (const auto& [name, state] : haylen::core::EnumNames<haylen::platform::AccessibilityElement::State>::kNames) {

@@ -22,7 +22,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::core {
@@ -182,7 +182,7 @@ class World2D final {
     [[nodiscard]] std::optional<RaycastHit2D> raycast(math::Vec2 from, math::Vec2 to, const CollisionFilter2D& filter = {}) const;
 
     // Returns the shapes whose bounds overlap the area. Throws `std::invalid_argument` when its width or height is negative.
-    [[nodiscard]] std::vector<Shape> queryRect(const math::Rect& area, const CollisionFilter2D& filter = {}) const;
+    [[nodiscard]] std::vector<Shape> queryRect(const math::Rect2D& area, const CollisionFilter2D& filter = {}) const;
     [[nodiscard]] std::vector<Shape> queryCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter = {}) const;
     [[nodiscard]] std::vector<Shape> queryPoint(math::Vec2 point, const CollisionFilter2D& filter = {}) const;
 
@@ -287,7 +287,7 @@ class World2D final {
     static const float kRevoluteLimit;
 
     // Returns the shapes whose bounds overlap the area, in world units.
-    [[nodiscard]] std::vector<Shape> overlapBounds(const math::Rect& area, const CollisionFilter2D& filter) const;
+    [[nodiscard]] std::vector<Shape> overlapBounds(const math::Rect2D& area, const CollisionFilter2D& filter) const;
 
     // Throws `std::logic_error` once the world is destroyed.
     void checkLive() const;

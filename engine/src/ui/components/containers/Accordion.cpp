@@ -79,7 +79,7 @@ math::Vec2 Accordion::measureContent(LayoutContext& layout, const Constraints& c
 }
 
 // Each open section lies under its header with the spacing of the theme above and below it.
-void Accordion::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void Accordion::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     const float header = context.getMetric(Theme::Metric::ControlHeight);
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
@@ -102,7 +102,7 @@ void Accordion::arrangeContent(LayoutContext& layout, const math::Rect& bounds) 
 }
 
 // The headers and sections draw where the layout placed them, and a section that the person opens shows once the layout places it in the next frame, while one that closes stops drawing at once.
-void Accordion::render(Context& context, const math::Rect& bounds) {
+void Accordion::render(Context& context, const math::Rect2D& bounds) {
     const float header = context.getMetric(Theme::Metric::ControlHeight);
     // The focus goes to the first item that can open.
     const auto first = std::ranges::find_if(items, [](const ChoiceItem& item) { return item.enabled; });
@@ -110,7 +110,7 @@ void Accordion::render(Context& context, const math::Rect& bounds) {
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
         const bool open = expanded.contains(item.id);
-        const math::Rect row{bounds.x, bounds.y + rows[index].top, bounds.width, header};
+        const math::Rect2D row{bounds.x, bounds.y + rows[index].top, bounds.width, header};
 
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
@@ -147,20 +147,20 @@ void Accordion::render(Context& context, const math::Rect& bounds) {
 // Each header paints its arrow, its label and the line under it, faded while its item is disabled.
 void Accordion::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float header = context.getMetric(Theme::Metric::ControlHeight);
     const float arrow = context.getMetric(Theme::Metric::IconSize);
     const float padding = context.getMetric(Theme::Metric::RowPadding);
     for (std::size_t index = 0; index < items.size() && index < rows.size(); ++index) {
         const ChoiceItem& item = items[index];
         const bool open = expanded.contains(item.id);
-        const math::Rect row{bounds.x, bounds.y + rows[index].top, bounds.width, header};
+        const math::Rect2D row{bounds.x, bounds.y + rows[index].top, bounds.width, header};
         if (!item.enabled) {
             painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
         }
 
         Widgets::arrow(painter, context, context.mirror({row.x + padding, row.y, arrow, row.height}, row).getCenter(), arrow * 0.4F, Widgets::mirror(context, open ? ImGuiDir_Down : ImGuiDir_Right), context.getColor(Theme::Color::TextMuted));
-        Typography::drawAligned(painter, context, Theme::Font::Button, context.mirror(math::Rect::fromMinMax({row.x + padding * 2.0F + arrow, row.y}, row.getMax()), row), context.getColor(Theme::Color::Text), context.getText(item.text), Alignment::Start);
+        Typography::drawAligned(painter, context, Theme::Font::Button, context.mirror(math::Rect2D::fromMinMax({row.x + padding * 2.0F + arrow, row.y}, row.getMax()), row), context.getColor(Theme::Color::Text), context.getText(item.text), Alignment::Start);
 
         if (!item.enabled) {
             painter.popOpacity();
@@ -172,7 +172,7 @@ void Accordion::paint(PaintContext& paintContext, Painter& painter) {
 
 void Accordion::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float header = context.getMetric(Theme::Metric::ControlHeight);
     for (const Row& row : rows) {
         ListRow::paintHighlight(painter, context, {bounds.x, bounds.y + row.top, bounds.width, header}, row.state, false, row.radii);

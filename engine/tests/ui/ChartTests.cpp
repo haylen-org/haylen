@@ -11,7 +11,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -35,19 +35,19 @@ class ChartTest : public ::testing::Test, public test::UiFixture {
     }
 
     // The plot inside the padding of its part, which keeps half a row padding from the edges of a chart without axes or a legend.
-    [[nodiscard]] math::Rect getPlot(const Gui& gui) {
+    [[nodiscard]] math::Rect2D getPlot(const Gui& gui) {
         const float inset = getMetric(Theme::Metric::RowPadding) * 0.5F;
-        const math::Rect chart = getBounds(gui, "chart");
+        const math::Rect2D chart = getBounds(gui, "chart");
         return {chart.x + inset, chart.y + inset, chart.width - inset * 2.0F, chart.height - inset * 2.0F};
     }
 
-    [[nodiscard]] std::vector<math::Rect> getBars() {
+    [[nodiscard]] std::vector<math::Rect2D> getBars() {
         const std::optional<math::Color> color = math::Color::parse(kBarColor);
         if (!color) {
             throw std::logic_error("The color of the bars does not parse.");
         }
 
-        std::vector<math::Rect> bars;
+        std::vector<math::Rect2D> bars;
         for (const graphics2d::Shape& shape : inspect(getUi()).shapes) {
             if (shape.color == *color) {
                 bars.push_back(shape.bounds);
@@ -78,7 +78,7 @@ TEST_F(ChartTest, DrawsEachLineAsOneStrokeAcrossThePlot) {
 
     // The plot keeps half a row padding from the edges of the chart, and a higher value lies higher.
     const float inset = getMetric(Theme::Metric::RowPadding) * 0.5F;
-    const math::Rect chart = getBounds(*gui, "chart");
+    const math::Rect2D chart = getBounds(*gui, "chart");
     EXPECT_NEAR(line.points.front().x, chart.x + inset, 0.5F);
     EXPECT_NEAR(line.points.back().x, chart.getRight() - inset, 0.5F);
     EXPECT_NEAR(line.points.front().y, chart.getBottom() - inset, 0.5F);
@@ -94,7 +94,7 @@ TEST_F(ChartTest, RunsTheValuesFromTheRightInARightToLeftUi) {
 
 TEST_F(ChartTest, StandsTheBarsOnTheBaselineOfZero) {
     mountChart(R"("series": [{"id": "balance", "type": "bar", "color": ")" + std::string(kBarColor) + R"(", "values": [2, -2]}])");
-    const std::vector<math::Rect> bars = getBars();
+    const std::vector<math::Rect2D> bars = getBars();
     ASSERT_EQ(bars.size(), 2U);
     EXPECT_NEAR(bars[0].getBottom(), bars[1].y, 0.5F);
     EXPECT_NEAR(bars[0].height, bars[1].height, 0.5F);
@@ -104,7 +104,7 @@ TEST_F(ChartTest, StandsTheBarsOnTheBaselineOfZero) {
 TEST_F(ChartTest, FillsAnAreaFromTheBaselineOfZero) {
     // A line keeps its lowest value at the bottom of the plot, while an area holds zero in its range, so the same values stand higher.
     auto line = mountChart(R"("series": [{"id": "visits", "values": [2, 4]}])");
-    const math::Rect plot = getPlot(*line);
+    const math::Rect2D plot = getPlot(*line);
     ASSERT_EQ(inspect(getUi()).polylines.size(), 1U);
     EXPECT_NEAR(inspect(getUi()).polylines.front().points.front().y, plot.getBottom(), 0.5F);
     getUi().unmount(*line);
@@ -118,7 +118,7 @@ TEST_F(ChartTest, FillsAnAreaFromTheBaselineOfZero) {
 
 TEST_F(ChartTest, CountsTheSamplesOfAHistogramIntoBinsOfEqualWidth) {
     mountChart(R"("bins": 3, "series": [{"id": "ages", "type": "histogram", "color": ")" + std::string(kBarColor) + R"(", "values": [1, 2, 2, 3, 3, 3]}])");
-    const std::vector<math::Rect> bars = getBars();
+    const std::vector<math::Rect2D> bars = getBars();
     ASSERT_EQ(bars.size(), 3U);
     EXPECT_NEAR(bars[1].height, bars[0].height * 2.0F, 0.5F);
     EXPECT_NEAR(bars[2].height, bars[0].height * 3.0F, 0.5F);
@@ -128,8 +128,8 @@ TEST_F(ChartTest, CountsTheSamplesOfAHistogramIntoBinsOfEqualWidth) {
 
 TEST_F(ChartTest, PlacesPointsAtTheirOwnCoordinates) {
     auto gui = mountChart(R"("series": [{"id": "trips", "type": "scatter", "color": ")" + std::string(kBarColor) + R"(", "points": [{"x": 0, "y": 0}, {"x": 10, "y": 5}, {"x": 20, "y": 10}]}])");
-    const math::Rect plot = getPlot(*gui);
-    const std::vector<math::Rect> points = getBars();
+    const math::Rect2D plot = getPlot(*gui);
+    const std::vector<math::Rect2D> points = getBars();
     ASSERT_EQ(points.size(), 3U);
     EXPECT_NEAR(points[0].getCenter().x, plot.x, 0.5F);
     EXPECT_NEAR(points[0].getCenter().y, plot.getBottom(), 0.5F);
@@ -140,7 +140,7 @@ TEST_F(ChartTest, PlacesPointsAtTheirOwnCoordinates) {
 
 TEST_F(ChartTest, ShowsTheValuesOfTheSlotUnderTheMouseAndStepsWithTheArrows) {
     auto gui = mountChart(R"("labels": ["Jan", "Feb", "Mar"], "series": [{"id": "visits", "values": [0, 5, 10]}, {"id": "sales", "type": "bar", "values": [1, 2.5, 3]}])");
-    const math::Rect plot = getPlot(*gui);
+    const math::Rect2D plot = getPlot(*gui);
     pointer(platform::Event::Type::MouseMove, {plot.getRight() - 2.0F, plot.getCenter().y});
     frames(2);
     (void)findDrawnText(getUi(), "Mar");
@@ -161,7 +161,7 @@ TEST_F(ChartTest, ShowsTheValuesOfTheSlotUnderTheMouseAndStepsWithTheArrows) {
 
 TEST_F(ChartTest, ZoomsAroundThePointerWithTheTrackpadAndPansSideways) {
     auto gui = mountChart(R"("series": [{"id": "visits", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8]}])");
-    const math::Rect plot = getPlot(*gui);
+    const math::Rect2D plot = getPlot(*gui);
 
     // Scrolling up by the distance that doubles the zoom shows half the plot in the whole width, around the middle under the pointer.
     wheel(plot.getCenter(), 120.0F, 0.0F, true);

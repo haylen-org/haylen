@@ -11,7 +11,7 @@
 #include <string_view>
 
 #include "core/WideText.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "platform/AccessibilityText.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/windows/WindowsAccessibilityElement.hpp"
@@ -376,7 +376,7 @@ HRESULT WindowsAccessibilityTextRange::getBoundingRectangles(SAFEARRAY** rectang
         return WindowsAccessibilityElement::kElementNotAvailable;
     }
 
-    const math::Rect frame = owner->toScreen(element->bounds);
+    const math::Rect2D frame = owner->toScreen(element->bounds);
     const bool shows = frame.width > 0.0F && frame.height > 0.0F;
     const std::array<double, 4> sides{frame.x, frame.y, frame.width, frame.height};
     SAFEARRAY* array = SafeArrayCreateVector(VT_R8, 0, shows ? static_cast<ULONG>(sides.size()) : 0U);

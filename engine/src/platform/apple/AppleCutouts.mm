@@ -18,10 +18,10 @@ void AppleCutouts::refresh(UIView* view) {
     }
 }
 
-void AppleCutouts::get(std::vector<math::Rect>& cutouts) const {
+void AppleCutouts::get(std::vector<math::Rect2D>& cutouts) const {
     const float scale = NativeWindow::getScale();
     cutouts.clear();
-    for (const math::Rect& region : regions) {
+    for (const math::Rect2D& region : regions) {
         cutouts.push_back({region.x * scale, region.y * scale, region.width * scale, region.height * scale});
     }
 }

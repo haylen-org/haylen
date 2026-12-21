@@ -34,7 +34,7 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Obb.hpp"
+#include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/DrawingScene.hpp"
@@ -284,7 +284,7 @@ TEST_F(SurfaceShaders3DTest, RefusesWavesForAMaterialWithoutWaterAndMoreWavesTha
 TEST_F(SurfaceShaders3DTest, WaterTakesTheBoxesThatKeepItOutAsRowsIntoEachBox) {
     Material3D water = makeMaterial("water");
     const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.5F);
-    const std::array boxes{math::Obb{.center = {1.0F, 2.0F, 3.0F}, .rotation = math::Quat::identity(), .halfExtents = {0.5F, 1.0F, 2.0F}}, math::Obb{.center = {-4.0F, 0.0F, 0.0F}, .rotation = turn, .halfExtents = {1.0F, 0.5F, 0.25F}}};
+    const std::array boxes{math::Obb3D{.center = {1.0F, 2.0F, 3.0F}, .rotation = math::Quat::identity(), .halfExtents = {0.5F, 1.0F, 2.0F}}, math::Obb3D{.center = {-4.0F, 0.0F, 0.0F}, .rotation = turn, .halfExtents = {1.0F, 0.5F, 0.25F}}};
     WaterExclusions3D::write(water, boxes);
 
     EXPECT_FLOAT_EQ(water.get("water_exclusion_count")[0], 2.0F);
@@ -302,17 +302,17 @@ TEST_F(SurfaceShaders3DTest, WaterTakesTheBoxesThatKeepItOutAsRowsIntoEachBox) {
 }
 
 TEST_F(SurfaceShaders3DTest, RefusesBoxesForAMaterialWithoutWaterAndBoxesThatHoldNothing) {
-    const math::Obb box{.center = {}, .rotation = math::Quat::identity(), .halfExtents = {1.0F, 1.0F, 1.0F}};
+    const math::Obb3D box{.center = {}, .rotation = math::Quat::identity(), .halfExtents = {1.0F, 1.0F, 1.0F}};
     Material3D foliage = makeMaterial("foliage");
     EXPECT_THROW(WaterExclusions3D::write(foliage, std::array{box}), std::invalid_argument);
 
     Material3D water = makeMaterial("water");
-    const std::vector<math::Obb> many(WaterExclusions3D::kMaxBoxes + 1, box);
+    const std::vector<math::Obb3D> many(WaterExclusions3D::kMaxBoxes + 1, box);
     EXPECT_THROW(WaterExclusions3D::write(water, many), std::invalid_argument);
-    math::Obb flat = box;
+    math::Obb3D flat = box;
     flat.halfExtents.y = 0.0F;
     EXPECT_THROW(WaterExclusions3D::write(water, std::array{flat}), std::invalid_argument);
-    math::Obb lost = box;
+    math::Obb3D lost = box;
     lost.center.x = std::nanf("");
     EXPECT_THROW(WaterExclusions3D::write(water, std::array{lost}), std::invalid_argument);
 }

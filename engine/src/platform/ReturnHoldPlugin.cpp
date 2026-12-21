@@ -85,15 +85,15 @@ void ReturnHoldPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const float unit = engine.getWindow().getDpiScale() / viewport.getPixelsPerUnit().y;
-    const math::Rect safe = viewport.getSafeRect();
+    const math::Rect2D safe = viewport.getSafeRect();
     const float width = std::min(kWidth * unit, safe.width - 2.0F * kMargin * unit);
-    const math::Rect panel{safe.x + (safe.width - width) * 0.5F, safe.y + kMargin * unit, width, kHeight * unit};
+    const math::Rect2D panel{safe.x + (safe.width - width) * 0.5F, safe.y + kMargin * unit, width, kHeight * unit};
     const platform::ReturnOverlayStyle& style = launches.getReturnOverlay();
 
     canvas.begin({});
     canvas.drawPanel({.bounds = panel, .radius = 8.0F * unit, .color = style.panel, .borderWidth = unit, .borderColor = style.border});
     canvas.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Keep holding to return", {panel.x + panel.width * 0.5F, panel.y + 12.0F * unit}, {.size = kTextSize * unit, .color = style.text, .align = text::Alignment::Center, .anchor = {0.5F, 0.0F}});
-    const math::Rect track{panel.x + 16.0F * unit, panel.getBottom() - 18.0F * unit, panel.width - 32.0F * unit, 6.0F * unit};
+    const math::Rect2D track{panel.x + 16.0F * unit, panel.getBottom() - 18.0F * unit, panel.width - 32.0F * unit, 6.0F * unit};
     canvas.drawProgress(track, progress, style.track, style.progress);
 }
 

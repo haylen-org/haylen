@@ -15,7 +15,7 @@ The four structures are [`HashGrid2D`](#hashgrid2d), [`QuadTree`](#quadtree), [`
 - Every query returns a new list. The methods `query`, `queryCircle` and `queryPoint` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first. A value that is removed and stored again counts as added again.
 - Bounds that touch count as overlapping, so a rectangle of size zero works as a point.
 
-The structures `HashGrid2D`, `QuadTree` and `AabbTree2D` store rectangles. A rectangle is a `Rect`, a table `{x, y, width, height}` or a table `{x = 0, y = 0, width = 0, height = 0}`. A rectangle with a negative size or a component that is not finite raises `Spatial bounds must be finite and have a non-negative size.` A `KdTree2D` stores points with an optional radius instead, and its queries treat each point as a circle.
+The structures `HashGrid2D`, `QuadTree` and `AabbTree2D` store rectangles. A rectangle is a `Rect2D`, a table `{x, y, width, height}` or a table `{x = 0, y = 0, width = 0, height = 0}`. A rectangle with a negative size or a component that is not finite raises `Spatial bounds must be finite and have a non-negative size.` A `KdTree2D` stores points with an optional radius instead, and its queries treat each point as a circle.
 
 ## Functions
 
@@ -86,7 +86,7 @@ print(tree:has(chest), tree:has({name = 'chest'})) -- true false
 
 ### structure:bounds(value)
 
-Returns the `Rect` stored for `value` in a `HashGrid2D`, a `QuadTree` or an `AabbTree2D`, or `nil` when the value is not stored. A `KdTree2D` has [`kdTree:point`](#kdtreepointvalue) instead.
+Returns the `Rect2D` stored for `value` in a `HashGrid2D`, a `QuadTree` or an `AabbTree2D`, or `nil` when the value is not stored. A `KdTree2D` has [`kdTree:point`](#kdtreepointvalue) instead.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -792,7 +792,7 @@ world:placeAll(placements)
 
 ### world:contacts(buffer)
 
-Finds every contact and returns how many there are. With a float buffer, it writes eight numbers per contact, `source, sourceBox, target, targetBox` and the `x, y, width, height` of the overlap, as many contacts as fit, so a step allocates nothing. Without a buffer, it returns a list of `{source, sourceBox, target, targetBox, overlap}` tables instead, where `overlap` is a `Rect`, which suits small worlds. A pair that rests yields no contact.
+Finds every contact and returns how many there are. With a float buffer, it writes eight numbers per contact, `source, sourceBox, target, targetBox` and the `x, y, width, height` of the overlap, as many contacts as fit, so a step allocates nothing. Without a buffer, it returns a list of `{source, sourceBox, target, targetBox, overlap}` tables instead, where `overlap` is a `Rect2D`, which suits small worlds. A pair that rests yields no contact.
 
 ```lua
 local collections = require('haylen.collections')

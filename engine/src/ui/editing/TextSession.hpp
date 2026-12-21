@@ -11,7 +11,7 @@
 #include <imgui.h>
 
 #include "haylen/graphics/Viewport.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "ui/editing/EditableText.hpp"
@@ -26,7 +26,7 @@ class TextSession final {
     // The edit menu that the UI shows itself where the system has none: the field it edits, the selection or the point it opens at in UI coordinates, whether a mouse opened it at that point, and its commands.
     struct EditMenu {
         ImGuiID field = 0;
-        math::Rect target;
+        math::Rect2D target;
         bool atPoint = false;
         std::vector<platform::TextInput::EditCommand> commands;
     };
@@ -99,7 +99,7 @@ class TextSession final {
     }
 
     // Points the edit menu that the field asked for at its selection, or its caret without one, in UI coordinates.
-    void placeEditMenu(const math::Rect& selection) noexcept;
+    void placeEditMenu(const math::Rect2D& selection) noexcept;
 
     // The edit menu that the UI shows itself, while the system has none for the field.
     [[nodiscard]] const std::optional<EditMenu>& getEditMenu() const noexcept {
@@ -113,18 +113,18 @@ class TextSession final {
     }
 
     // Records where the edit menu of the UI draws, in UI coordinates, whose presses neither end nor move the editing.
-    void setEditMenuArea(const math::Rect& area) noexcept {
+    void setEditMenuArea(const math::Rect2D& area) noexcept {
         editMenuArea = area;
     }
 
     // Takes the area the on-screen keyboard covers, which the platform reports at every step of the animation of the keyboard, so the UI moves with it.
-    void setKeyboardFrame(const math::Rect& frame) noexcept {
+    void setKeyboardFrame(const math::Rect2D& frame) noexcept {
         keyboardMoved = keyboardMoved || frame != keyboard;
         keyboard = frame;
     }
 
     // The area of the screen that the on-screen keyboard covers in UI units, empty while it is hidden.
-    [[nodiscard]] const math::Rect& getKeyboardFrame() const noexcept {
+    [[nodiscard]] const math::Rect2D& getKeyboardFrame() const noexcept {
         return keyboard;
     }
 
@@ -137,7 +137,7 @@ class TextSession final {
     }
 
     // Declares a text field drawn this frame before it edits, with the keyboard lift that moved it up from where its GUI laid it out.
-    void addField(ImGuiID id, const math::Rect& bounds, float lift, const platform::TextInput::Options& options);
+    void addField(ImGuiID id, const math::Rect2D& bounds, float lift, const platform::TextInput::Options& options);
 
     // Keeps the text that a field declared in this frame holds once it drew, which the platform hears with the fields on screen.
     void setFieldText(ImGuiID id, std::string_view value);
@@ -167,10 +167,10 @@ class TextSession final {
     }
 
     // Records where the field being edited shows its caret once it drew.
-    void setCaret(const math::Rect& caret) noexcept {
+    void setCaret(const math::Rect2D& caret) noexcept {
         caretRect = caret;
     }
-    [[nodiscard]] const math::Rect& getCaretRect() const noexcept {
+    [[nodiscard]] const math::Rect2D& getCaretRect() const noexcept {
         return caretRect;
     }
 
@@ -207,7 +207,7 @@ class TextSession final {
     [[nodiscard]] ImGuiID getActiveField() const noexcept {
         return active;
     }
-    [[nodiscard]] const math::Rect& getFieldBounds() const noexcept {
+    [[nodiscard]] const math::Rect2D& getFieldBounds() const noexcept {
         return bounds;
     }
     [[nodiscard]] const platform::TextInput::Options& getOptions() const noexcept {
@@ -240,12 +240,12 @@ class TextSession final {
     // An edit menu that the field being edited asked for, at the point of a mouse or over the selection of a finger, with the target that the field gave it once it placed its selection.
     struct MenuRequest {
         std::optional<math::Vec2> point;
-        std::optional<math::Rect> target{};
+        std::optional<math::Rect2D> target{};
     };
 
     struct Entry {
         ImGuiID id = 0;
-        math::Rect bounds;
+        math::Rect2D bounds;
         float lift = 0.0F;
         platform::TextInput::Options options;
         std::uint64_t form = 0;
@@ -269,7 +269,7 @@ class TextSession final {
     void hideEditMenus();
 
     [[nodiscard]] bool isOpenedByAHeldPress() const;
-    [[nodiscard]] math::Rect toFramebuffer(const math::Rect& rect) const noexcept;
+    [[nodiscard]] math::Rect2D toFramebuffer(const math::Rect2D& rect) const noexcept;
     void publishVisibleFields();
 
     platform::TextInput& input;
@@ -295,7 +295,7 @@ class TextSession final {
     ImGuiID focusTarget = 0;
     std::optional<MenuRequest> menuRequest;
     std::optional<EditMenu> editMenu;
-    math::Rect editMenuArea;
+    math::Rect2D editMenuArea;
     bool systemMenuShown = false;
     ImGuiID active = 0;
     bool activeThisFrame = false;
@@ -307,14 +307,14 @@ class TextSession final {
     int selectionEnd = 0;
     int compositionStart = -1;
     int compositionEnd = -1;
-    math::Rect bounds;
+    math::Rect2D bounds;
     float fieldLift = 0.0F;
-    math::Rect caretRect;
+    math::Rect2D caretRect;
     platform::TextInput::Options options;
     std::uint64_t form = 0;
     std::uint64_t currentForm = 0;
     std::uint64_t submittedForm = 0;
-    math::Rect keyboard;
+    math::Rect2D keyboard;
     bool keyboardMoved = false;
     float keyboardLift = 0.0F;
     float keyboardTarget = 0.0F;

@@ -37,14 +37,14 @@ function MeshQueries:enter()
     self.random = m.random(MeshQueries.seed)
     self.scatterCall = 'around'
     self:showLevel()
-    self:look({bounds = m.box({-10, 0, -7}, {10, 2.4, 7})})
+    self:look({bounds = m.box3d({-10, 0, -7}, {10, 2.4, 7})})
     self:ground({size = m.vec2(20, 14)})
     self:label({text = 'Pillar', at = m.vec3(-5, 2.4, 3.5), size = 1.2})
     self:legend({{'water', 'Walkable mesh'}, {'good', 'Seen'}, {'bad', 'Hidden'}, {'accent', 'Nearest wall'}})
     self:scatterAround(self.walker)
     self:castSight()
 
-    local reach = m.box({-10, 0, -7}, {10, 0, 7})
+    local reach = m.box3d({-10, 0, -7}, {10, 0, 7})
     self:addHandle({id = 'walker', text = 'Walker', color = Test.green, box = reach, get = function() return self.walker end, set = function(point) self:steer(point) end})
     self:addHandle({id = 'guard', text = 'Guard', color = Test.accent, box = reach, get = function() return self.guard end, set = function(point) self:placeGuard(point) end})
     self:frame({
@@ -68,7 +68,7 @@ function MeshQueries:showLevel()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
     local stone = self:material('stone')
-    geometry:addBox(m.obb(MeshQueries.floor.center, nil, MeshQueries.floor.half))
+    geometry:addBox(m.obb3d(MeshQueries.floor.center, nil, MeshQueries.floor.half))
     for _, wall in ipairs(MeshQueries.walls) do
         NavDrawing.block(world, box, stone, wall.center, wall.half, geometry)
     end

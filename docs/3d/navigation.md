@@ -24,7 +24,7 @@ local level = navigation3d.newGeometry()
 level:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-30, 0, -30}, spacing = 60})
 for index = 1, 12 do
     local x, z = (index % 4) * 12 - 18, (index // 4) * 14 - 16
-    level:addBox(m.obb(m.vec3(x, 1, z), nil, m.vec3(2, 1, 1)))
+    level:addBox(m.obb3d(m.vec3(x, 1, z), nil, m.vec3(2, 1, 1)))
 end
 
 local mesh = navigation3d.build(level, {agentRadius = 0.4, agentHeight = 1.8, agentMaxClimb = 0.5, tileSize = 24})
@@ -124,7 +124,7 @@ local navigation3d = require('haylen.navigation3d')
 
 local cliff = navigation3d.newGeometry()
 cliff:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-20, 0, -20}, spacing = 40})
-cliff:addBox(require('haylen.math').obb({5, 1.5, 0}, nil, {5, 1.5, 20}))
+cliff:addBox(require('haylen.math').obb3d({5, 1.5, 0}, nil, {5, 1.5, 20}))
 cliff:addLink({0.5, 3, 0}, {-1.5, 0, 0}, {kind = 'jump', bidirectional = false})
 local mesh = navigation3d.build(cliff, {agentRadius = 0.4})
 local path = mesh:findPath({6, 3, 0}, {-10, 0, 0})
@@ -184,10 +184,10 @@ local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
 local canyon = navigation3d.newGeometry()
-canyon:addBox(m.obb({0, -0.5, 0}, nil, {100, 0.5, 100}))
-canyon:addBox(m.obb({0, 15, 0}, nil, {2, 15, 60}))
+canyon:addBox(m.obb3d({0, -0.5, 0}, nil, {100, 0.5, 100}))
+canyon:addBox(m.obb3d({0, 15, 0}, nil, {2, 15, 60}))
 
-local sky = navigation3d.buildVolume(canyon, {cellSize = 1, agentRadius = 1, bounds = m.box({-100, 0, -100}, {100, 60, 100})})
+local sky = navigation3d.buildVolume(canyon, {cellSize = 1, agentRadius = 1, bounds = m.box3d({-100, 0, -100}, {100, 60, 100})})
 local path = sky:findPath({-50, 10, 0}, {50, 10, 0})
 print(#path.points, path.partial) -- the drone climbs over the ridge
 ```
@@ -199,10 +199,10 @@ local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
 local lake = navigation3d.newGeometry()
-lake:addBox(m.obb({0, -0.5, 0}, nil, {40, 0.5, 40}))
+lake:addBox(m.obb3d({0, -0.5, 0}, nil, {40, 0.5, 40}))
 lake:addVolume({m.vec3(-40, 0, -40), m.vec3(-40, 0, 40), m.vec3(40, 0, 40), m.vec3(40, 0, -40)}, 0, 6, {area = 'water'})
 
-local space = navigation3d.buildVolume(lake, {cellSize = 0.5, agentRadius = 0.5, bounds = m.box({-40, 0, -40}, {40, 20, 40})})
+local space = navigation3d.buildVolume(lake, {cellSize = 0.5, agentRadius = 0.5, bounds = m.box3d({-40, 0, -40}, {40, 20, 40})})
 local fish = space:newFilter({excluded = {'open'}})
 local bird = space:newFilter({excluded = {'water'}})
 print(space:findPath({-20, 3, 0}, {20, 3, 10}, {filter = fish}).length)

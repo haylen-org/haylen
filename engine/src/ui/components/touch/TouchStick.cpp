@@ -44,7 +44,7 @@ void TouchStick::handlePointer(InputContext&, const PointerEvent& event) {
     tracker.follow(event);
 }
 
-void TouchStick::render(Context& context, const math::Rect& bounds) {
+void TouchStick::render(Context& context, const math::Rect2D& bounds) {
     // A finger that lands on an enabled stick belongs to the touch controls, also while the stick hides for a mouse, since the finger shows it.
     if (getCommon().enabled) {
         context.addTouchControl(getBounds());
@@ -106,7 +106,7 @@ void TouchStick::paintHighlight(PaintContext& paintContext, Painter& painter) {
 
 // A theme without a picture of the base draws it as a ring with a guide ring where the knob turns, so the stick reads as a control and not a disc.
 void TouchStick::paintBase(Painter& painter, Context& context, math::Vec2 center, bool pressed) const {
-    const math::Rect ring{center.x - radius, center.y - radius, radius * 2.0F, radius * 2.0F};
+    const math::Rect2D ring{center.x - radius, center.y - radius, radius * 2.0F, radius * 2.0F};
     const math::Color base = context.getColor(Theme::Color::Overlay);
     if (context.getSurface(Theme::Surface::StickBase) != nullptr) {
         Surfaces::draw(painter, context, Theme::Surface::StickBase, ring, base.withAlpha(pressed ? 0.45F : 0.3F), context.getColor(Theme::Color::BorderStrong), radius);
@@ -116,12 +116,12 @@ void TouchStick::paintBase(Painter& painter, Context& context, math::Vec2 center
     const float border = context.getMetric(Theme::Metric::BorderWidth);
     painter.drawShape({.bounds = ring, .radii = {radius, radius, radius, radius}, .color = base.withAlpha(pressed ? 0.5F : 0.35F), .borderWidth = border * 1.5F, .borderColor = context.getColor(pressed ? Theme::Color::Accent : Theme::Color::BorderStrong)});
     const float guide = radius * 0.55F;
-    Surfaces::outline(painter, math::Rect::fromCenter(center, {guide * 2.0F, guide * 2.0F}), context.getColor(Theme::Color::BorderStrong).withAlpha(0.6F), guide, border);
+    Surfaces::outline(painter, math::Rect2D::fromCenter(center, {guide * 2.0F, guide * 2.0F}), context.getColor(Theme::Color::BorderStrong).withAlpha(0.6F), guide, border);
 }
 
 // A theme without a picture of the knob draws it raised over a soft shadow, with a rim in the accent color.
 void TouchStick::paintKnob(Painter& painter, Context& context, math::Vec2 center, float knob, bool pressed) const {
-    const math::Rect area{center.x - knob, center.y - knob, knob * 2.0F, knob * 2.0F};
+    const math::Rect2D area{center.x - knob, center.y - knob, knob * 2.0F, knob * 2.0F};
     const math::Color fill = context.getColor(Theme::Color::OnAccent).withAlpha(pressed ? 0.95F : 0.8F);
     if (context.getSurface(Theme::Surface::StickKnob) != nullptr) {
         Surfaces::draw(painter, context, Theme::Surface::StickKnob, area, fill, std::nullopt, knob);
@@ -133,7 +133,7 @@ void TouchStick::paintKnob(Painter& painter, Context& context, math::Vec2 center
 }
 
 // The ring of a floating or following stick starts where the finger lands, and a following ring moves after a finger that leaves it, staying inside the area of the stick.
-math::Vec2 TouchStick::placeCenter(const math::Rect& bounds, math::Vec2 pointer) {
+math::Vec2 TouchStick::placeCenter(const math::Rect2D& bounds, math::Vec2 pointer) {
     if (mode == Mode::Fixed) {
         return bounds.getCenter();
     }

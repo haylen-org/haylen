@@ -25,7 +25,7 @@
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -67,7 +67,7 @@ class FrameSubmitter final {
     }
 
     // Returns the pixels of a pass that a clip rectangle of a canvas covers, those whose centers lie inside it.
-    [[nodiscard]] static math::Rect getScissor(const Canvas& canvas, const math::Rect& clip, const math::Rect& passRect) noexcept;
+    [[nodiscard]] static math::Rect2D getScissor(const Canvas& canvas, const math::Rect2D& clip, const math::Rect2D& passRect) noexcept;
 
   private:
     using Matrix = std::array<float, 16>;
@@ -228,7 +228,7 @@ class FrameSubmitter final {
     [[nodiscard]] static bool isInstanced(const DrawItem& item) noexcept;
 
     // Returns the pixels of a pass that the corners of an area of a canvas cover, the ones whose centers lie inside it, or every pixel the area touches.
-    [[nodiscard]] static math::Rect getPixels(const Canvas& canvas, const std::array<math::Vec2, 4>& corners, const math::Rect& passRect, bool touched) noexcept;
+    [[nodiscard]] static math::Rect2D getPixels(const Canvas& canvas, const std::array<math::Vec2, 4>& corners, const math::Rect2D& passRect, bool touched) noexcept;
 
     void prepareTargets();
 
@@ -268,19 +268,19 @@ class FrameSubmitter final {
     void composite(const Canvas& canvas, PassTarget2D pass, Stage stage);
 
     // Draws the source into the target with the filter program, which shrinks it to half its size, keeping what passes the threshold when it is not negative, or blurs it along the step in texels of the source, writing only the pixels of the region of the target when it has one, around which the target loads as `load` says.
-    void filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
-    void copy(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, const std::optional<math::Rect>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
+    void filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect2D>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
+    void copy(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, const std::optional<math::Rect2D>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
 
     // Begins the pass of a filter, which clears the whole destination without a region, and around a region clears it to transparent, keeps it, or discards it when nothing reads outside the region.
-    void beginFilterPass(const graphics::RenderTarget& destination, const std::optional<math::Rect>& region, gpu::Device::Load load);
+    void beginFilterPass(const graphics::RenderTarget& destination, const std::optional<math::Rect2D>& region, gpu::Device::Load load);
 
     // Blurs the image over the radius in its pixels into the first target of the chain, at half its size, through the smaller sizes the radius needs, keeping to what the region of the image needs when it has one, with each target of the chain loading as `load` says around the region.
-    void blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
+    void blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect2D>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
     void growChain(std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t levels, int width, int height);
 
     // Blurs the image of a group whose filter blurs it or blurs its drop shadow, over the pixels its draws cover.
     void blurGroup(const Canvas& canvas);
-    [[nodiscard]] std::optional<math::Rect> getDrawnPixels(const Canvas& canvas, const math::Rect& passRect) const;
+    [[nodiscard]] std::optional<math::Rect2D> getDrawnPixels(const Canvas& canvas, const math::Rect2D& passRect) const;
     [[nodiscard]] const graphics::TextureResource& getGroupImage(const BlendDraw& draw) const;
     [[nodiscard]] static GradeParams getGradeParams(const Filter2D::ColorMatrix& matrix) noexcept;
     [[nodiscard]] static Filter2D::ColorMatrix getGlassGrade(const Glass& glass) noexcept;
@@ -289,34 +289,34 @@ class FrameSubmitter final {
     [[nodiscard]] static std::size_t getBlurLevel(int width, int height, float radius) noexcept;
 
     // Returns the texels of a size of the chain that a region of the image covers, the ones it touches.
-    [[nodiscard]] static std::optional<math::Rect> getChainRegion(const std::optional<math::Rect>& region, const std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t index) noexcept;
+    [[nodiscard]] static std::optional<math::Rect2D> getChainRegion(const std::optional<math::Rect2D>& region, const std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t index) noexcept;
     void drawPostMaterial(std::size_t shadeIndex, const graphics::Texture& image, PassTarget2D pass);
 
-    [[nodiscard]] math::Rect getClipScissor(const Canvas& canvas, std::uint32_t clip, const math::Rect& passRect) const noexcept;
-    [[nodiscard]] bool showsPixels(const Canvas& canvas, std::uint32_t clip, const math::Rect& passRect) const noexcept;
-    void applyClip(const Canvas& canvas, std::uint32_t clip, const math::Rect& passRect);
+    [[nodiscard]] math::Rect2D getClipScissor(const Canvas& canvas, std::uint32_t clip, const math::Rect2D& passRect) const noexcept;
+    [[nodiscard]] bool showsPixels(const Canvas& canvas, std::uint32_t clip, const math::Rect2D& passRect) const noexcept;
+    void applyClip(const Canvas& canvas, std::uint32_t clip, const math::Rect2D& passRect);
 
     // Draws the commands of a canvas into the pass, which draws into the image, or into the swapchain without one, where no glass draws.
-    void drawCommands(const Canvas& canvas, std::size_t begin, std::size_t end, PassTarget2D pass, const math::Rect& passRect, const graphics::RenderTarget* image);
+    void drawCommands(const Canvas& canvas, std::size_t begin, std::size_t end, PassTarget2D pass, const math::Rect2D& passRect, const graphics::RenderTarget* image);
     // Returns how many records of the instance stream each instance of a command reads.
     [[nodiscard]] static std::size_t getStride(const Command& command) noexcept;
     [[nodiscard]] gpu::Device::Bindings makeBindings(const Command& command, const Shade& shade, PassTarget2D pass);
     void drawImageBlend(const Command& command, const Matrix& matrix);
-    void drawBackdrop(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect& passRect);
-    void drawGlass(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect& passRect);
+    void drawBackdrop(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect2D& passRect);
+    void drawGlass(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect2D& passRect);
 
     // Ends the pass of the destination of the glass of the first command and renders what lies behind it, and behind every later glass of the commands where nothing drawn since then reaches what it reads and whose pixels no glass before it reads, which share that end of the pass. The pass then goes on keeping what the destination holds.
-    void prepareGlasses(const Canvas& canvas, std::size_t first, std::size_t end, const math::Rect& passRect, const graphics::RenderTarget& image);
+    void prepareGlasses(const Canvas& canvas, std::size_t first, std::size_t end, const math::Rect2D& passRect, const graphics::RenderTarget& image);
 
     // Renders what lies behind a glass into its image of glass, blurred when it blurs, writing only the pixels the glass reads, and keeping the other pixels of the image when another glass of the same end of the pass already wrote them.
     void renderBehindGlass(const GlassDraw& draw, const graphics::RenderTarget& image, bool keeps);
 
     // Returns the pixels of the destination whose colors the image behind a glass takes: the pixels it reads and the margin that its blur reaches around them.
-    [[nodiscard]] static math::Rect getGlassSource(const math::Rect& read, float blurPixels, const graphics::RenderTarget& image) noexcept;
+    [[nodiscard]] static math::Rect2D getGlassSource(const math::Rect2D& read, float blurPixels, const graphics::RenderTarget& image) noexcept;
 
     // Returns the pixels of the pass that the draws of a command may change, or nothing when it cannot tell, such as for effects that reach past the quads of their sprites.
-    [[nodiscard]] std::optional<math::Rect> getCommandPixels(const Canvas& canvas, const Command& command, const math::Rect& passRect) const;
-    [[nodiscard]] std::optional<math::Rect> getCommandBounds(const Command& command) const;
+    [[nodiscard]] std::optional<math::Rect2D> getCommandPixels(const Canvas& canvas, const Command& command, const math::Rect2D& passRect) const;
+    [[nodiscard]] std::optional<math::Rect2D> getCommandBounds(const Command& command) const;
     void drawMetaball(const Command& command, const Matrix& matrix);
     void applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport);
     void applyTurn();

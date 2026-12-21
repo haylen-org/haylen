@@ -35,7 +35,7 @@ std::optional<std::size_t> TerrainLod3D::findTile(std::span<const Tile> tiles, i
     return std::nullopt;
 }
 
-math::Box TerrainLod3D::getBounds(const Terrain3D& terrain, int level, int column, int row) {
+math::Box3D TerrainLod3D::getBounds(const Terrain3D& terrain, int level, int column, int row) {
     const Terrain3D::Range& range = terrain.getRange(level, column, row);
     const Terrain3D::Options& options = terrain.getOptions();
     const float side = static_cast<float>(options.chunkCells << level) * terrain.getSpacing();
@@ -53,7 +53,7 @@ void TerrainLod3D::split(std::span<const Tile> tiles, math::Vec3 viewer, const O
         while (!pending.empty()) {
             const Leaf node = pending.back();
             pending.pop_back();
-            const math::Box bounds = getBounds(terrain, node.level, node.column, node.row);
+            const math::Box3D bounds = getBounds(terrain, node.level, node.column, node.row);
             const float side = bounds.max.x - bounds.min.x;
             const float distance = math::Vec3::distance(viewer, bounds.clamp(viewer));
             if (node.level == 0 || distance >= options.lodDistance * side) {

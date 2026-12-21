@@ -10,7 +10,7 @@
 namespace haylen::ui {
 
 // Each edge fades as strongly as the share of the length of the fade that the content continues past it.
-std::optional<graphics2d::Renderer2D::Fade> ScrollFade::getEdges(Context& context, const math::Rect& box, bool horizontal, double before, double after) {
+std::optional<graphics2d::Renderer2D::Fade> ScrollFade::getEdges(Context& context, const math::Rect2D& box, bool horizontal, double before, double after) {
     const float length = std::min(context.getMetric(Theme::Metric::ScrollFade), (horizontal ? box.width : box.height) * 0.5F);
     if (length <= 0.0F) {
         return std::nullopt;
@@ -29,7 +29,7 @@ std::optional<graphics2d::Renderer2D::Fade> ScrollFade::getEdges(Context& contex
 }
 
 // The fade lies where the transforms of every node around the area move it on the screen.
-bool ScrollFade::begin(Context& context, const math::Rect& box, bool horizontal, double before, double after) {
+bool ScrollFade::begin(Context& context, const math::Rect2D& box, bool horizontal, double before, double after) {
     std::optional<graphics2d::Renderer2D::Fade> edges = getEdges(context, box, horizontal, before, after);
     if (!edges) {
         return false;

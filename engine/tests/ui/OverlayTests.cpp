@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -19,7 +19,7 @@ namespace haylen::ui {
 class OverlayTest : public ::testing::Test, public test::UiFixture {
   protected:
     // The bounds of the element with the label in the last accessibility tree the platform received, which throws when the tree has no such element.
-    [[nodiscard]] math::Rect findElement(std::string_view label) {
+    [[nodiscard]] math::Rect2D findElement(std::string_view label) {
         const auto& trees = getFixture().device().getAccessibilityTrees();
         if (trees.empty()) {
             throw std::runtime_error("The platform received no accessibility tree.");
@@ -47,13 +47,13 @@ TEST_F(OverlayTest, StacksTheAnswersOfADialogThatDoNotFitInOneRow) {
     // A phone in portrait leaves the dialog too narrow for the row.
     getFixture().device().resize({480.0F, 1000.0F});
     frames(3);
-    const math::Rect help = findElement("Call for help");
-    const math::Rect share = findElement("Share my trip");
-    const math::Rect close = findElement("Close");
+    const math::Rect2D help = findElement("Call for help");
+    const math::Rect2D share = findElement("Share my trip");
+    const math::Rect2D close = findElement("Close");
     EXPECT_LT(help.getBottom(), share.y);
     EXPECT_LT(share.getBottom(), close.y);
 
-    for (const math::Rect& button : {help, share, close}) {
+    for (const math::Rect2D& button : {help, share, close}) {
         EXPECT_EQ(button.x, help.x);
         EXPECT_EQ(button.width, help.width);
         EXPECT_GT(button.x, 0.0F);

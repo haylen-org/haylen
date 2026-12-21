@@ -636,7 +636,7 @@ float Collection::getLaneReserve(const Context& context) const {
     return Scrollbar::getReserve(context, edge, !isVertical());
 }
 
-math::Rect Collection::getCellSpan(const Context& context, const math::Rect& area) const {
+math::Rect2D Collection::getCellSpan(const Context& context, const math::Rect2D& area) const {
     const math::Insets insets = padding.resolve(context.isRightToLeft());
     const float reserve = getLaneReserve(context);
     const float start = insets.left + (context.isRightToLeft() ? reserve : 0.0F);
@@ -789,7 +789,7 @@ math::Vec2 Collection::getScrolledOffset() const noexcept {
     return {rightToLeft ? -offset : offset, 0.0F};
 }
 
-math::Rect Collection::getItemRect(std::size_t index) const {
+math::Rect2D Collection::getItemRect(std::size_t index) const {
     const std::size_t line = layout->getLine(index);
     const auto main = static_cast<float>(getBase() + getPaddingStart() + sizes->getLineOffset(line) - ScrollStretch::getShownOffset(*scroller));
     const float length = sizes->getLineLength(line);
@@ -991,14 +991,14 @@ void Collection::animate() {
 
 // A cell that slides covers the place where another cell draws when the two overlap by more than the distance a slide settles within.
 bool Collection::isCovered(const CollectionCell& cell) const {
-    const math::Rect place = getItemRect(cell.index).translated(cell.slide);
+    const math::Rect2D place = getItemRect(cell.index).translated(cell.slide);
     for (const std::shared_ptr<CollectionCell>& other : cells) {
         if (other.get() == &cell || (other->slide.x == 0.0F && other->slide.y == 0.0F)) {
             continue;
         }
 
-        const math::Rect drawn = getItemRect(other->index).translated(other->slide);
-        const math::Rect shared = place.intersection(drawn);
+        const math::Rect2D drawn = getItemRect(other->index).translated(other->slide);
+        const math::Rect2D shared = place.intersection(drawn);
         if (shared.width > kSettleDistance && shared.height > kSettleDistance) {
             return true;
         }
@@ -1170,7 +1170,7 @@ math::Vec2 Collection::measureContent(LayoutContext& layoutPass, const Constrain
 }
 
 // The child that shows while the collection has no items fills it, and lies in place for the frame the last item leaves.
-void Collection::arrangeContent(LayoutContext& layoutPass, const math::Rect& bounds) {
+void Collection::arrangeContent(LayoutContext& layoutPass, const math::Rect2D& bounds) {
     auto placeholders = getLayoutChildren();
     if (!placeholders.empty()) {
         placeholders.front()->arrange(layoutPass, bounds);
@@ -1194,7 +1194,7 @@ GestureInterest Collection::getGestureInterest(const PointerEvent&) const {
     return {.dragSource = reorderable, .scrollsHorizontally = !isVertical() && scrolls, .scrollsVertically = isVertical() && scrolls, .gliding = scroller->isGliding()};
 }
 
-void Collection::render(Context& context, const math::Rect& bounds) {
+void Collection::render(Context& context, const math::Rect2D& bounds) {
     renderedFrame = context.getFrame();
     drawing = true;
     delta = context.getDeltaSeconds();
@@ -1271,13 +1271,13 @@ void Collection::bindWindow(Context& context) {
 }
 
 // The bar shows once the cells left its lane, from the frame after the content grew longer than the view, and the lane goes the frame after the content fits again. The bar takes the pointer in its lane before the cells do, which draw only outside it.
-void Collection::drawContent(Context& context, const math::Rect& bounds) {
+void Collection::drawContent(Context& context, const math::Rect2D& bounds) {
     const std::optional<Range> window = findWindow(0.0F);
     const std::optional<std::size_t> sticky = findSticky();
     const bool overflowing = scrollbarShown && scroller->getMaximum() > 0.0;
     const bool barShown = overflowing && laneReserved;
     laneReserved = overflowing;
-    const math::Rect cellArea = barShown ? Scrollbar::getContentBox(context, bounds, bounds, !isVertical()) : bounds;
+    const math::Rect2D cellArea = barShown ? Scrollbar::getContentBox(context, bounds, bounds, !isVertical()) : bounds;
     const bool mirrored = rightToLeft && !isVertical();
 
     context.pushClip(bounds);
@@ -1479,7 +1479,7 @@ std::optional<std::size_t> Collection::findItemAt(math::Vec2 point) const {
     const std::size_t first = layout->getFirstIndex(line);
     const std::size_t last = layout->getFirstIndex(line + 1) - 1;
     for (std::size_t index = first; index < last; ++index) {
-        const math::Rect rect = getItemRect(index);
+        const math::Rect2D rect = getItemRect(index);
         const bool before = isVertical() ? (rightToLeft ? point.x > rect.x : point.x < rect.getRight()) : point.y < rect.getBottom();
         if (before) {
             return index;
@@ -1532,7 +1532,7 @@ bool Collection::drawLifted(Context& context, ImGuiID reveal) {
         paintDropMark(underPainter, context, getItemRect(*target), *target < lift->index);
     }
 
-    math::Rect rect = getItemRect(lift->index);
+    math::Rect2D rect = getItemRect(lift->index);
     if (arrangement == Arrangement::Grid || !isVertical()) {
         rect.x = pointer.x - lift->grab.x;
     }
@@ -1554,7 +1554,7 @@ bool Collection::drawLifted(Context& context, ImGuiID reveal) {
 }
 
 // The mark is a bar in the gap on the side of the target the item lands on: across the axis of a list, and along it between the lanes of a grid.
-void Collection::paintDropMark(Painter& painter, Context& context, const math::Rect& target, bool before) const {
+void Collection::paintDropMark(Painter& painter, Context& context, const math::Rect2D& target, bool before) const {
     const float width = context.getMetric(Theme::Metric::FocusWidth);
     const float half = gapLength * 0.5F + width * 0.5F;
     const math::Color color = context.getColor(Theme::Color::Accent);
@@ -1571,7 +1571,7 @@ void Collection::paintDropMark(Painter& painter, Context& context, const math::R
 }
 
 // The carried item shows an outline, and the focused item a mark on the side the carried item would land on.
-void Collection::paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect& rect, ImGuiID item) const {
+void Collection::paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect, ImGuiID item) const {
     const std::string& carried = context.getDrag().getPayload().item;
     if (carried == cell.item) {
         Surfaces::outline(painter, rect, context.getColor(Theme::Color::Accent), context.getMetric(Theme::Metric::CellRadius), context.getMetric(Theme::Metric::FocusWidth));
@@ -1766,11 +1766,11 @@ bool Collection::drawSticky(Context& context, std::size_t index, ImGuiID reveal)
         return false;
     }
 
-    math::Rect rect = getItemRect(index);
+    math::Rect2D rect = getItemRect(index);
     const float length = isVertical() ? rect.height : rect.width;
     float pinned = 0.0F;
     if (const auto next = std::ranges::upper_bound(stickyItems, index); next != stickyItems.end()) {
-        const math::Rect following = getItemRect(*next);
+        const math::Rect2D following = getItemRect(*next);
         const float horizontalRoom = rightToLeft ? viewport.getRight() - following.getRight() : following.x - viewport.x;
         const float room = isVertical() ? following.y - viewport.y : horizontalRoom;
         pinned = std::min(0.0F, room - length);
@@ -1786,9 +1786,9 @@ bool Collection::drawSticky(Context& context, std::size_t index, ImGuiID reveal)
 }
 
 // A cell draws between the id of its item, so the ImGui state of its controls follows the item, with its events turned into events of the collection. An interactive cell is one focus target that paints its state behind its parts. Returns whether the cell holds the focus.
-bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Rect& layoutRect, ImGuiID reveal) {
+bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Rect2D& layoutRect, ImGuiID reveal) {
     FocusNavigator& focus = context.getFocus();
-    const math::Rect rect = layoutRect.translated(cell.slide);
+    const math::Rect2D rect = layoutRect.translated(cell.slide);
     const std::size_t index = cell.index;
     if (cell.item.empty()) {
         ImGui::PushID(static_cast<int>(index));
@@ -1869,7 +1869,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
 }
 
 // The cell paints the surface of its state and what its kind paints behind its parts, and returns whether it was clicked, which a press that picks up or drops a carried item or that its kind takes is not.
-bool Collection::drawInteractive(Context& context, CollectionCell& cell, const math::Rect& rect) {
+bool Collection::drawInteractive(Context& context, CollectionCell& cell, const math::Rect2D& rect) {
     const float radius = context.getMetric(Theme::Metric::CellRadius);
     const Widgets::Interaction state = Widgets::interact(context, rect, radius, kCellTarget);
     const ImGuiID item = state.id;
@@ -1952,7 +1952,7 @@ void Collection::drawProxy(Context& context, bool focusDrawn, ImGuiID reveal) {
 }
 
 // Every rectangle of the collection is one of the screen, so a cell arranges at its rectangle less the translation the collection draws under, and it draws through a reshape that fades it while its opacity is below one, the way a node fades with its transform.
-void Collection::drawFaded(Context& context, CollectionCell& cell, const math::Rect& rect) {
+void Collection::drawFaded(Context& context, CollectionCell& cell, const math::Rect2D& rect) {
     cell.placed = rect;
     LayoutContext cellLayout(context);
     cell.root->arrange(cellLayout, rect.translated(math::Vec2{} - context.getTranslation()));
@@ -2006,7 +2006,7 @@ void Collection::drawRefresh(Context& context) {
     const math::Vec2 center{viewport.getCenter().x, viewport.y + distance * 0.5F * reached};
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
-    Surfaces::fill(painter, math::Rect::fromCenter(center, {radius * 3.2F, radius * 3.2F}), context.getColor(Theme::Color::Raised), radius * 1.6F);
+    Surfaces::fill(painter, math::Rect2D::fromCenter(center, {radius * 3.2F, radius * 3.2F}), context.getColor(Theme::Color::Raised), radius * 1.6F);
     const math::Color accent = context.getColor(Theme::Color::Accent);
     Widgets::paintSpinner(painter, context, center, radius, accent.withAlpha(accent.a * reached));
     context.play(list);

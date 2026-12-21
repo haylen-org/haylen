@@ -49,7 +49,7 @@ void AabbTree::insertLeaf(std::int32_t leaf) {
     }
 
     // Finds the sibling that adds the least box area to the tree. Pairing the leaf with a node costs the box of their new parent, and descending into a child costs what the child box grows plus what the node box grows on the way.
-    const math::Box box = at(leaf).box;
+    const math::Box3D box = at(leaf).box;
     std::int32_t sibling = root;
     while (!at(sibling).isLeaf()) {
         const Node& node = at(sibling);
@@ -185,7 +185,7 @@ std::int32_t AabbTree::balance(std::int32_t a) {
     return a;
 }
 
-void AabbTree::set(std::uint64_t id, const math::Box& bounds) {
+void AabbTree::set(std::uint64_t id, const math::Box3D& bounds) {
     EntryBounds::requireValid(bounds);
     const auto existing = leaves.find(id);
     if (existing != leaves.end()) {
@@ -210,9 +210,9 @@ void AabbTree::set(std::uint64_t id, const math::Box& bounds) {
     leaves.emplace(id, leaf);
 }
 
-void AabbTree::setAll(std::span<const std::uint64_t> ids, std::span<const math::Box> bounds) {
+void AabbTree::setAll(std::span<const std::uint64_t> ids, std::span<const math::Box3D> bounds) {
     EntryBounds::requireBatch(ids.size(), bounds.size());
-    for (const math::Box& box : bounds) {
+    for (const math::Box3D& box : bounds) {
         EntryBounds::requireValid(box);
     }
 
@@ -244,7 +244,7 @@ bool AabbTree::contains(std::uint64_t id) const {
     return leaves.contains(id);
 }
 
-std::optional<math::Box> AabbTree::getBounds(std::uint64_t id) const {
+std::optional<math::Box3D> AabbTree::getBounds(std::uint64_t id) const {
     const auto leaf = leaves.find(id);
     if (leaf == leaves.end()) {
         return std::nullopt;
@@ -275,10 +275,10 @@ template <typename Reaches, typename Accepts> void AabbTree::collect(std::int32_
     collect(current.right, reaches, accepts, ids);
 }
 
-void AabbTree::query(const math::Box& area, std::vector<std::uint64_t>& ids) const {
+void AabbTree::query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireValid(area);
     ids.clear();
-    const auto overlaps = [&area](const math::Box& box) { return box.intersects(area); };
+    const auto overlaps = [&area](const math::Box3D& box) { return box.intersects(area); };
     if (root >= 0) {
         collect(root, overlaps, overlaps, ids);
     }
@@ -286,10 +286,10 @@ void AabbTree::query(const math::Box& area, std::vector<std::uint64_t>& ids) con
     std::ranges::sort(ids);
 }
 
-void AabbTree::querySphere(const math::Sphere& sphere, std::vector<std::uint64_t>& ids) const {
+void AabbTree::querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireSphere(sphere);
     ids.clear();
-    const auto touches = [&sphere](const math::Box& box) { return EntryBounds::touches(box, sphere); };
+    const auto touches = [&sphere](const math::Box3D& box) { return EntryBounds::touches(box, sphere); };
     if (root >= 0) {
         collect(root, touches, touches, ids);
     }
@@ -314,20 +314,20 @@ void AabbTree::collectAll(std::int32_t node, std::vector<std::uint64_t>& ids) co
 }
 
 // A branch whose box lies wholly inside the frustum holds only entries inside it, so they join without a test.
-void AabbTree::collectVisible(std::int32_t node, const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const {
+void AabbTree::collectVisible(std::int32_t node, const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const {
     const Node& current = at(node);
-    const math::Frustum::Containment containment = frustum.classify(current.box);
-    if (containment == math::Frustum::Containment::Outside) {
+    const math::Frustum3D::Containment containment = frustum.classify(current.box);
+    if (containment == math::Frustum3D::Containment::Outside) {
         return;
     }
 
-    if (containment == math::Frustum::Containment::Inside) {
+    if (containment == math::Frustum3D::Containment::Inside) {
         collectAll(node, ids);
         return;
     }
 
     if (current.isLeaf()) {
-        if (frustum.classify(current.bounds) != math::Frustum::Containment::Outside) {
+        if (frustum.classify(current.bounds) != math::Frustum3D::Containment::Outside) {
             ids.push_back(current.id);
         }
 
@@ -338,7 +338,7 @@ void AabbTree::collectVisible(std::int32_t node, const math::Frustum& frustum, s
     collectVisible(current.right, frustum, ids);
 }
 
-void AabbTree::queryFrustum(const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const {
+void AabbTree::queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const {
     ids.clear();
     if (root >= 0) {
         collectVisible(root, frustum, ids);

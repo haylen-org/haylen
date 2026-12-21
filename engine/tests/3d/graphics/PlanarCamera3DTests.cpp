@@ -8,7 +8,7 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/math/Mat4.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -151,7 +151,7 @@ TEST_F(PlanarCamera3DTest, KeepsTheSettingsThatTheSurfaceAllows) {
     camera.exposure = 2.0F;
     camera.logarithmicDepth = true;
     camera.jitter = {0.25F, 0.25F};
-    camera.viewport = math::Rect{0.5F, 0.0F, 0.5F, 1.0F};
+    camera.viewport = math::Rect2D{0.5F, 0.0F, 0.5F, 1.0F};
     const std::optional<Camera3D> reflected = PlanarCamera3D::reflect(camera, kWall);
     ASSERT_TRUE(reflected.has_value());
     EXPECT_EQ(reflected->exposure, 2.0F);

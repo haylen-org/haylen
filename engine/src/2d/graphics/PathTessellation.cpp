@@ -68,7 +68,7 @@ void PathTessellation::buildFill(FillBuild& fill, float pixel, PolygonMesh& poly
         return;
     }
 
-    const math::Rect bounds = math::Geometry2D::bounds(outlines.points);
+    const math::Rect2D bounds = math::Geometry2D::bounds(outlines.points);
     const std::uint32_t white = math::Color::white().toRgba8();
     if (isSimple(outlines)) {
         polygons.build(outlines.points, outlines.counts, white, pixel);
@@ -135,7 +135,7 @@ bool PathTessellation::isSimple(const Path::Outlines& outlines) {
             return false;
         }
 
-        const math::Rect bounds = math::Geometry2D::bounds(outline);
+        const math::Rect2D bounds = math::Geometry2D::bounds(outline);
         boxes.push_back({.left = bounds.x, .right = bounds.x + bounds.width, .top = bounds.y, .bottom = bounds.y + bounds.height, .point = static_cast<std::uint32_t>(first)});
         first += count;
     }

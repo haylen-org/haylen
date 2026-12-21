@@ -11,7 +11,7 @@
 namespace haylen::math {
 
 // Each cell is the rectangle cut by the bisector with every Delaunay neighbor, because only neighbors in the triangulation share an edge of the diagram.
-Voronoi2D::Voronoi2D(std::vector<Vec2> sites, const Rect& area) {
+Voronoi2D::Voronoi2D(std::vector<Vec2> sites, const Rect2D& area) {
     if (!std::isfinite(area.getLeft()) || !std::isfinite(area.getTop()) || !std::isfinite(area.getRight()) || !std::isfinite(area.getBottom())) {
         throw std::invalid_argument("A Voronoi diagram needs a finite area.");
     }
@@ -70,7 +70,7 @@ void Voronoi2D::requireIterations(int iterations) {
     }
 }
 
-std::vector<Vec2> Voronoi2D::relax(std::vector<Vec2> sites, const Rect& area, int iterations) {
+std::vector<Vec2> Voronoi2D::relax(std::vector<Vec2> sites, const Rect2D& area, int iterations) {
     requireIterations(iterations);
     for (int iteration = 0; iteration < iterations; ++iteration) {
         const Voronoi2D diagram(sites, area);

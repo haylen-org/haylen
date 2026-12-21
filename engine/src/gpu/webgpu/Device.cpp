@@ -988,7 +988,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
 }
 
 // A swapchain pass of a frame without a canvas to draw into records nothing.
-void Device::applyViewport(const math::Rect& pixels) {
+void Device::applyViewport(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }
@@ -1000,7 +1000,7 @@ void Device::applyViewport(const math::Rect& pixels) {
 }
 
 // WebGPU keeps the scissor inside the attachments, which a rectangle that reaches past them is cut to.
-void Device::applyScissor(const math::Rect& pixels) {
+void Device::applyScissor(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }

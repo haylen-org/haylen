@@ -13,7 +13,7 @@ diorama.resolution = 65
 diorama.lift = 0.01
 
 -- The box of the subject that the camera frames.
-diorama.bounds = m.box({-6, 0, -6}, {6, 2.5, 6})
+diorama.bounds = m.box3d({-6, 0, -6}, {6, 2.5, 6})
 
 -- A chunk splits while the camera is closer than this share of its side, so the whole diorama draws with its finest chunks from where the camera frames it and every stroke of a brush shows.
 diorama.lodDistance = 8
@@ -62,7 +62,7 @@ function diorama.hit(terrain, ray)
     if hit then
         return hit.point
     end
-    local floor = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local floor = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if not floor then
         return nil
     end

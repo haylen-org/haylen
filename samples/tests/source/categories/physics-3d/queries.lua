@@ -54,11 +54,11 @@ function Queries:enter()
     local unit = self:meshOf(physics3d.newSphere(1))
     self.stop = self:addMesh(unit, 'soft', {opacity = 0.55})
     self.probe = self:addMesh(unit, 'accent', {opacity = 0.3})
-    self:look({yaw = math.rad(-20), bounds = m.box({-5.8, 0, -2.6}, {5.9, 5.2, 2.6})})
+    self:look({yaw = math.rad(-20), bounds = m.box3d({-5.8, 0, -2.6}, {5.9, 5.2, 2.6})})
     self:legend({{'good', 'Ray hit'}, {'soft', 'Ball stop'}, {'accent', 'In the sphere'}})
-    self:label({text = 'Sensor', at = m.vec3(4.6, 2, 0), around = m.box({3.4, 0, -1}, {5.8, 2, 1})})
+    self:label({text = 'Sensor', at = m.vec3(4.6, 2, 0), around = m.box3d({3.4, 0, -1}, {5.8, 2, 1})})
 
-    local box = m.box({-5.8, 0.2, -2.8}, {5.8, 6, 2.8})
+    local box = m.box3d({-5.8, 0.2, -2.8}, {5.8, 6, 2.8})
     self:addHandle({id = 'ray', text = 'Ray', plane = 'wall', box = box, color = Test.green, get = function() return self.rayStart end, set = function(point) self.rayStart = point end})
     self:addHandle({id = 'ball', text = 'Ball', plane = 'wall', box = box, color = Test.violet, get = function() return self.castStart end, set = function(point) self.castStart = point end})
     self:addHandle({id = 'aim', text = 'Aim', plane = 'wall', box = box, color = Test.accent, get = function() return self.aim end, set = function(point) self.aim = point end})
@@ -105,7 +105,7 @@ function Queries:query()
     self.hit = self.world:raycast(m.ray3d(self.rayStart, self.direction, Queries.rayLength))
     self.motion = self.aim - self.castStart
     self.cast = self.world:castShape(self.castShape, self.castStart, self.motion)
-    self.world:querySphere(m.sphere(self.center, self.radius), self.filter, self.found)
+    self.world:querySphere(m.sphere3d(self.center, self.radius), self.filter, self.found)
     for key in pairs(self.inside) do
         self.inside[key] = nil
     end
@@ -151,7 +151,7 @@ function Queries:codeText()
         string.format('local hit = world:raycast(m.ray3d(start, (aim - start):normalized(), 25))  -- %s', hitNote),
         string.format('local stop = world:castShape(physics3d.newSphere(%.2f), from, aim - from)  -- %s', self.ballRadius, castNote),
         string.format('local center = m.vec3(%.2f, %.2f, %.2f)', center.x, center.y, center.z),
-        string.format('world:querySphere(m.sphere(center, %.1f), {sensors = %s}, found)  -- Finds %d bodies.', self.radius, tostring(self.filter.sensors), #self.found),
+        string.format('world:querySphere(m.sphere3d(center, %.1f), {sensors = %s}, found)  -- Finds %d bodies.', self.radius, tostring(self.filter.sensors), #self.found),
     }, '\n')
 end
 

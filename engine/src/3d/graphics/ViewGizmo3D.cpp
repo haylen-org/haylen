@@ -40,8 +40,8 @@ void ViewGizmo3D::setOptions(const Options& value) {
     options = value;
 }
 
-void ViewGizmo3D::follow(const Camera3D& followed, const math::Rect& destination) {
-    const math::Rect area = followed.getViewArea(destination);
+void ViewGizmo3D::follow(const Camera3D& followed, const math::Rect2D& destination) {
+    const math::Rect2D area = followed.getViewArea(destination);
     const float side = std::min({options.size, area.width, area.height});
     const bool left = options.corner == Corner::TopLeft || options.corner == Corner::BottomLeft;
     const bool top = options.corner == Corner::TopLeft || options.corner == Corner::TopRight;
@@ -93,13 +93,13 @@ void ViewGizmo3D::prepare() {
     }
 }
 
-void ViewGizmo3D::render(Renderer3D& renderer, const Camera3D& followed, const math::Rect& destination) {
+void ViewGizmo3D::render(Renderer3D& renderer, const Camera3D& followed, const math::Rect2D& destination) {
     prepare();
     follow(followed, destination);
     renderer.render(world, camera);
 }
 
-std::span<const ViewGizmo3D::Axis> ViewGizmo3D::getAxes(const Camera3D& followed, const math::Rect& destination) {
+std::span<const ViewGizmo3D::Axis> ViewGizmo3D::getAxes(const Camera3D& followed, const math::Rect2D& destination) {
     follow(followed, destination);
     const graphics::GizmoView view = Gizmo3D::getView(camera, destination);
     const float unitsPerMeter = std::min(view.getArea().width, view.getArea().height) / camera.orthographicSize;
@@ -125,7 +125,7 @@ std::span<const ViewGizmo3D::Axis> ViewGizmo3D::getAxes(const Camera3D& followed
     return axes;
 }
 
-std::optional<math::Vec3> ViewGizmo3D::pick(const Camera3D& followed, const math::Rect& destination, math::Vec2 point, bool touch) {
+std::optional<math::Vec3> ViewGizmo3D::pick(const Camera3D& followed, const math::Rect2D& destination, math::Vec2 point, bool touch) {
     const std::span<const Axis> shown = getAxes(followed, destination);
     const float reach = touch ? options.touchReach : 0.0F;
     for (auto axis = shown.rbegin(); axis != shown.rend(); ++axis) {

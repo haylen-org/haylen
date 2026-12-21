@@ -3,15 +3,15 @@
 #include <optional>
 #include <utility>
 
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Capsule.hpp"
-#include "haylen/math/Obb.hpp"
-#include "haylen/math/Plane.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Capsule3D.hpp"
+#include "haylen/math/Obb3D.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
 #include "haylen/math/Segment3D.hpp"
-#include "haylen/math/Sphere.hpp"
-#include "haylen/math/Triangle.hpp"
+#include "haylen/math/Sphere3D.hpp"
+#include "haylen/math/Triangle3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::math {
@@ -20,18 +20,18 @@ namespace haylen::math {
 class Geometry3D final {
   public:
     // Hits a triangle with the watertight test, which never lets a ray slip between two triangles that share an edge.
-    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Triangle& triangle) noexcept;
-    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Box& box) noexcept;
-    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Obb& box) noexcept;
-    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Sphere& sphere) noexcept;
-    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Plane& plane) noexcept;
-    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Capsule& capsule) noexcept;
+    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Triangle3D& triangle) noexcept;
+    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Box3D& box) noexcept;
+    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Obb3D& box) noexcept;
+    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Sphere3D& sphere) noexcept;
+    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Plane3D& plane) noexcept;
+    [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Capsule3D& capsule) noexcept;
 
     // Tests a triangle and a box on the thirteen axes that can separate them, where shapes that touch intersect.
-    [[nodiscard]] static bool intersects(const Triangle& triangle, const Box& box) noexcept;
+    [[nodiscard]] static bool intersects(const Triangle3D& triangle, const Box3D& box) noexcept;
 
     // Tests two oriented boxes on the fifteen axes that can separate them.
-    [[nodiscard]] static bool intersects(const Obb& lhs, const Obb& rhs) noexcept;
+    [[nodiscard]] static bool intersects(const Obb3D& lhs, const Obb3D& rhs) noexcept;
 
     // Returns the closest points of two segments, on the first and on the second.
     [[nodiscard]] static std::pair<Vec3, Vec3> closestPoints(const Segment3D& lhs, const Segment3D& rhs) noexcept;

@@ -6,7 +6,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Names.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/viewport/ScalingPolicy.hpp"
 #include "haylen/viewport/ViewportClient.hpp"
@@ -44,7 +44,7 @@ TEST_F(ViewportServiceTest, MapsTheDesignOfTheAppAndChangesItAtOnce) {
 
     viewport.setScaling(ScalingPolicy::Fit);
     EXPECT_EQ(viewport.getMapping().scaling, ScalingPolicy::Fit);
-    EXPECT_EQ(viewport.getMapping().pixelRect, (math::Rect{0.0F, 60.0F, 1920.0F, 1080.0F}));
+    EXPECT_EQ(viewport.getMapping().pixelRect, (math::Rect2D{0.0F, 60.0F, 1920.0F, 1080.0F}));
 
     viewport.setDesignSize({960.0F, 540.0F});
     EXPECT_EQ(viewport.getMapping().designSize, (math::Vec2{960.0F, 540.0F}));

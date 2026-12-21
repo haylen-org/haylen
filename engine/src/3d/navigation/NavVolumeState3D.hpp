@@ -11,7 +11,7 @@
 
 #include "haylen/3d/navigation/NavVolume3D.hpp"
 #include "haylen/3d/navigation/QueryFilter.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::navigation3d {
@@ -54,7 +54,7 @@ struct NavVolume3D::State {
 
     Settings settings;
     math::Vec3 origin;
-    math::Box bounds;
+    math::Box3D bounds;
     int levels = 0;
     Voxel extent{};
     std::vector<std::string> areas;
@@ -68,7 +68,7 @@ struct NavVolume3D::State {
     [[nodiscard]] std::uint32_t getSide() const noexcept {
         return std::uint32_t{1} << static_cast<std::uint32_t>(levels);
     }
-    [[nodiscard]] math::Box getCellBox(std::uint32_t cell) const noexcept;
+    [[nodiscard]] math::Box3D getCellBox(std::uint32_t cell) const noexcept;
 
     // The open cell that holds a voxel, or nothing for a closed voxel or one outside the volume.
     [[nodiscard]] std::optional<std::uint32_t> locate(Voxel voxel) const noexcept;

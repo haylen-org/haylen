@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bb4637e3593ddb695f68e8cf55e74943968cae53cbd2b9c27e7db72772d41d2d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `63616c216a83c5ad9c03eb1a99b9871b757ace43ddd0cc57fc06f1049db75bf1`.
 #pragma once
 
 #include <array>
@@ -13,7 +13,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/EdgeInsets.hpp"
 
 namespace haylen::platform {
@@ -58,7 +58,7 @@ class DeviceScreenClient final {
     // The fold of a foldable device, or the hinge between the two screens of a dual-screen device, across the window.
     struct Fold {
         bool present{};
-        math::Rect bounds{};
+        math::Rect2D bounds{};
         DeviceScreenClient::FoldAxis axis{};
         DeviceScreenClient::FoldState state{};
         bool separating{};

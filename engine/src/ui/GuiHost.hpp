@@ -12,7 +12,7 @@
 #include <imgui.h>
 
 #include "haylen/core/Lifetime.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
@@ -143,17 +143,17 @@ class GuiHost final {
     void drawAbove(core::Engine& engine, const core::SceneView& view);
     void drawGui(const Mounted& entry, bool inert);
     void drawPresented(const Mounted& entry, Presentation& presentation, const Navigation::Look& look, bool inert);
-    void drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, float lift, bool inert, float opacity);
+    void drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect2D& area, math::Vec2 offset, const std::optional<math::Rect2D>& clip, float lift, bool inert, float opacity);
     void drawAnchored(const Mounted& entry, bool inert);
-    void drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect>& clip, float opacity);
+    void drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect2D>& clip, float opacity);
     void drawDebugWindows();
-    void drawDebugGuis(const std::vector<std::shared_ptr<Gui>>& tools, const math::Rect& safe);
+    void drawDebugGuis(const std::vector<std::shared_ptr<Gui>>& tools, const math::Rect2D& safe);
     void drawSafeArea();
-    static void drawSafeAreaLabel(ImDrawList& list, const math::Rect& display, const math::Rect& safe, ImU32 color);
+    static void drawSafeAreaLabel(ImDrawList& list, const math::Rect2D& display, const math::Rect2D& safe, ImU32 color);
     [[nodiscard]] static float getLookOpacity(const Navigation::Look& look) noexcept;
-    [[nodiscard]] math::Vec2 getLookOffset(const Navigation::Look& look, const math::Rect& area, float riseRoom) const;
-    [[nodiscard]] std::optional<math::Rect> findArea(const Mounted& entry) const;
-    [[nodiscard]] math::Rect getMessageArea() const;
+    [[nodiscard]] math::Vec2 getLookOffset(const Navigation::Look& look, const math::Rect2D& area, float riseRoom) const;
+    [[nodiscard]] std::optional<math::Rect2D> findArea(const Mounted& entry) const;
+    [[nodiscard]] math::Rect2D getMessageArea() const;
 
     Context& context;
     Backend& backend;

@@ -23,10 +23,10 @@ Animations.interpolations = {linear = 'linear', cubicSpline = 'cubic spline', st
 
 -- The room around each animated node that its label stays off, in meters from its origin, so no label covers the sails while they turn.
 Animations.rooms = {
-    Sails = m.box({-1, -1, -1}, {1, 1, 1}),
-    Cap = m.box({-0.6, -0.4, -0.6}, {0.6, 0.6, 0.6}),
+    Sails = m.box3d({-1, -1, -1}, {1, 1, 1}),
+    Cap = m.box3d({-0.6, -0.4, -0.6}, {0.6, 0.6, 0.6}),
 }
-Animations.room = m.box({-0.25, -0.25, -0.25}, {0.25, 0.25, 0.25})
+Animations.room = m.box3d({-0.25, -0.25, -0.25}, {0.25, 0.25, 0.25})
 
 Animations.code = [[
 local clips = animation3d.clipsFromGltf(document)
@@ -56,7 +56,7 @@ function Animations:enter()
     end
     self.picked = self.clips[1]
     self.start = self.model:find('Sails').worldRotation
-    self:look({bounds = m.box({-1.6, 0, -1.6}, {2.2, 3.4, 1.6})})
+    self:look({bounds = m.box3d({-1.6, 0, -1.6}, {2.2, 3.4, 1.6})})
     self:ground()
 
     self:frame({

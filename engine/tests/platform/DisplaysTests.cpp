@@ -106,7 +106,7 @@ TEST_F(DisplaysTest, ListsADisplayOfAPluginAndShowsAnOutputOnItsSurface) {
     fixture.frames(1);
     EXPECT_EQ(output->getState(), Output::State::Shown);
     EXPECT_EQ(output->getSurfaceSize(), (math::Vec2{1600.0F, 960.0F}));
-    EXPECT_EQ(output->getWorkArea(), (math::Rect{300.0F, 0.0F, 500.0F, 480.0F}));
+    EXPECT_EQ(output->getWorkArea(), (math::Rect2D{300.0F, 0.0F, 500.0F, 480.0F}));
     EXPECT_EQ(output->getAppearance(), std::optional(Theme::Dark));
     ASSERT_EQ(fixture.device().getGpu().getAddedSurfaces().size(), 1U);
     EXPECT_EQ(fixture.device().getGpu().getAddedSurfaces().begin()->second.layer, reinterpret_cast<void*>(0x1000));
@@ -117,7 +117,7 @@ TEST_F(DisplaysTest, ListsADisplayOfAPluginAndShowsAnOutputOnItsSurface) {
     lighter.appearance = DisplaysClient::Appearance::Light;
     provider->client().update(lighter);
     fixture.frames(1);
-    EXPECT_EQ(output->getWorkArea(), (math::Rect{0.0F, 0.0F, 800.0F, 380.0F}));
+    EXPECT_EQ(output->getWorkArea(), (math::Rect2D{0.0F, 0.0F, 800.0F, 380.0F}));
     EXPECT_EQ(output->getAppearance(), std::optional(Theme::Light));
     provider->client().setPresence("test.car.dash", DisplaysClient::Presence::Background);
     fixture.frames(1);

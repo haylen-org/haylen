@@ -158,10 +158,10 @@ void Shape::setFilter(const CollisionFilter2D& value) {
     b2Shape_SetFilter(b2LoadShapeId(checkedId()), Box2DConverter::toFilter(value));
 }
 
-math::Rect Shape::getBounds() const {
+math::Rect2D Shape::getBounds() const {
     const b2AABB box = b2Shape_GetBounds(b2LoadShapeId(checkedId()));
     const float scale = world->getPixelsPerMeter();
-    return math::Rect::fromMinMax(Box2DConverter::toPixels(box.lowerBound, scale), Box2DConverter::toPixels(box.upperBound, scale));
+    return math::Rect2D::fromMinMax(Box2DConverter::toPixels(box.lowerBound, scale), Box2DConverter::toPixels(box.upperBound, scale));
 }
 
 void Shape::destroy() {

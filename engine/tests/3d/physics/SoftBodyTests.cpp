@@ -20,7 +20,7 @@
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -106,7 +106,7 @@ TEST_F(SoftBody3DTest, RestsASoftBoxOnTheFloorAndKeepsItsVolume) {
     EXPECT_NEAR(box.getVolume(), 1.0F, 1.0e-3F);
 
     run(world, 240);
-    const math::Box bounds = box.getBounds();
+    const math::Box3D bounds = box.getBounds();
     EXPECT_GT(bounds.min.y, -0.05F);
     EXPECT_LT(bounds.min.y, 0.1F);
     EXPECT_GT(box.getVolume(), 0.8F);
@@ -139,7 +139,7 @@ TEST_F(SoftBody3DTest, RestsAPressurizedBallStillOnAFloorWithFriction) {
     const SoftBody3D ball = world.addSoftBody({.shape = make(sphere), .position = {0.0F, 0.6F, 0.0F}, .pressure = 267.0F});
 
     run(world, 600);
-    const math::Box settled = ball.getBounds();
+    const math::Box3D settled = ball.getBounds();
     EXPECT_FALSE(ball.isAwake());
     EXPECT_GT(settled.max.y - settled.min.y, 0.85F);
     EXPECT_LT(std::abs(settled.getCenter().x), 0.5F);

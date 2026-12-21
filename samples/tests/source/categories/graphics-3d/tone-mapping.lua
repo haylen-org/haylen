@@ -42,7 +42,7 @@ camera.post = {toneMapping = 'agx', agxLook = 'base'}
 camera.exposure = 1.00]]
 
 function ToneMapping:enter()
-    self:look({bounds = m.box({-3.8, 0, -1.2}, {3.8, 2.9, 1.6})})
+    self:look({bounds = m.box3d({-3.8, 0, -1.2}, {3.8, 2.9, 1.6})})
     -- The soft curve of the test project joins the curves of the engine for as long as the test lasts.
     graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'), {owner = self})
     local world = self:renderWorld()

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
@@ -29,8 +29,8 @@ class Grid final : public Component {
 
   protected:
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
 
   private:
     static constexpr int kMaxColumns = 64;

@@ -968,7 +968,7 @@ TEST(ConverterTest, TellsWhichValuesEachConverterReads) {
     lua_pushliteral(L, "#FF8000");
     lua_pushnumber(L, 2.5);
     lua_newtable(L);
-    Stack::push(L, haylen::math::Rect{1.0F, 2.0F, 3.0F, 4.0F});
+    Stack::push(L, haylen::math::Rect2D{1.0F, 2.0F, 3.0F, 4.0F});
     Stack::push(L, haylen::core::Json{{"days", 3}});
 
     EXPECT_TRUE(Stack::is<bool>(L, flag));
@@ -977,9 +977,9 @@ TEST(ConverterTest, TellsWhichValuesEachConverterReads) {
     EXPECT_FALSE(Stack::is<std::string>(L, number));
     EXPECT_TRUE(Stack::is<std::string_view>(L, hex));
     EXPECT_FALSE(Stack::is<std::string_view>(L, table));
-    EXPECT_TRUE(Stack::is<haylen::math::Rect>(L, rect));
-    EXPECT_TRUE(Stack::is<haylen::math::Rect>(L, table));
-    EXPECT_FALSE(Stack::is<haylen::math::Rect>(L, hex));
+    EXPECT_TRUE(Stack::is<haylen::math::Rect2D>(L, rect));
+    EXPECT_TRUE(Stack::is<haylen::math::Rect2D>(L, table));
+    EXPECT_FALSE(Stack::is<haylen::math::Rect2D>(L, hex));
     EXPECT_TRUE(Stack::is<haylen::math::Color>(L, hex));
     EXPECT_TRUE(Stack::is<haylen::math::Color>(L, table));
     EXPECT_FALSE(Stack::is<haylen::math::Color>(L, rect));

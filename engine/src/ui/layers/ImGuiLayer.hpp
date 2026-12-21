@@ -6,7 +6,7 @@
 #include <span>
 #include <utility>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/layers/Layer.hpp"
@@ -44,7 +44,7 @@ class ImGuiLayer final : public Layer {
 
     // The focus of the window and the area of the on-screen keyboard in design units, which reach ImGui through this layer.
     void setFocused(bool value);
-    void setKeyboardArea(const math::Rect& designArea);
+    void setKeyboardArea(const math::Rect2D& designArea);
 
     // Hands ImGui an event, which this layer does for the events it hears and the debug layer for the events of its windows.
     void feed(const PointerEvent& event);

@@ -15,7 +15,7 @@
 #include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
@@ -41,7 +41,7 @@ class DrawList final {
     };
 
     struct Box {
-        math::Rect rect;
+        math::Rect2D rect;
         graphics2d::Box2D box;
     };
 
@@ -79,7 +79,7 @@ class DrawList final {
 
     struct NineSlice {
         graphics2d::NineSlice slice;
-        math::Rect area;
+        math::Rect2D area;
         math::Color color = math::Color::white();
         float borderScale = 1.0F;
     };
@@ -87,14 +87,14 @@ class DrawList final {
     // A part of a texture, the source in its pixels, stretched over the area and multiplied by the tint.
     struct Image {
         graphics::Texture texture;
-        math::Rect area;
-        math::Rect source;
+        math::Rect2D area;
+        math::Rect2D source;
         math::Color tint = math::Color::white();
     };
 
     // A clip with rounded corners clips through a mask of its shape, and a clip that replaces the clips around it shows what it holds past the clip of the window the list draws in.
     struct PushClip {
-        math::Rect rect;
+        math::Rect2D rect;
         float radius = 0.0F;
         bool replace = false;
     };
@@ -102,7 +102,7 @@ class DrawList final {
     struct PopClip {};
 
     struct PushFade {
-        math::Rect rect;
+        math::Rect2D rect;
         graphics2d::Renderer2D::Fade fade;
     };
 

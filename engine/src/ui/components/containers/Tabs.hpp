@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -38,8 +38,8 @@ class Tabs final : public Component {
 
   protected:
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
@@ -48,7 +48,7 @@ class Tabs final : public Component {
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
     [[nodiscard]] float getTabWidth(Context& context, const ChoiceItem& item) const;
     [[nodiscard]] int getSelectedIndex() const;
-    [[nodiscard]] math::Rect getTab(Context& context, const math::Rect& bounds, std::size_t index) const;
+    [[nodiscard]] math::Rect2D getTab(Context& context, const math::Rect2D& bounds, std::size_t index) const;
     [[nodiscard]] Component* getSelectedChild() const;
 
     std::vector<ChoiceItem> items;

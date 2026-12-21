@@ -185,7 +185,7 @@ std::filesystem::path AndroidServices::getContentStoreDirectory(std::string_view
 }
 
 // The window of the activity fills its display.
-math::Rect AndroidServices::getWindowFrame() {
+math::Rect2D AndroidServices::getWindowFrame() {
     return {0.0F, 0.0F, NativeWindow::getFramebufferSize().x / NativeWindow::getScale(), NativeWindow::getFramebufferSize().y / NativeWindow::getScale()};
 }
 
@@ -199,7 +199,7 @@ DeviceScreenService::Functions AndroidServices::describeScreen(const std::shared
         .statusBarHeight = [activity] { return activity->getStatusBarHeight() * NativeWindow::getScale(); },
         .systemGestures = [activity](Window::SystemGestures value) { activity->setSystemGestures(static_cast<int>(value)); },
         .fold = [activity] { return getFold(*activity); },
-        .cutouts = [activity](std::vector<math::Rect>& cutouts) { getCutouts(*activity, cutouts); }};
+        .cutouts = [activity](std::vector<math::Rect2D>& cutouts) { getCutouts(*activity, cutouts); }};
 }
 // clang-format on
 
@@ -228,10 +228,10 @@ std::optional<Fold> AndroidServices::getFold(AndroidActivity& activity) {
     return fold;
 }
 
-void AndroidServices::getCutouts(AndroidActivity& activity, std::vector<math::Rect>& cutouts) {
+void AndroidServices::getCutouts(AndroidActivity& activity, std::vector<math::Rect2D>& cutouts) {
     activity.getCutouts(cutouts);
 
-    for (math::Rect& cutout : cutouts) {
+    for (math::Rect2D& cutout : cutouts) {
         cutout = AndroidActivity::toFramebuffer(cutout);
     }
 }

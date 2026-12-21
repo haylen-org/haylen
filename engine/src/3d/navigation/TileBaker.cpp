@@ -78,7 +78,7 @@ TileBaker::Column TileBaker::bake(const SourceGeometry& source, std::span<const 
         throw std::invalid_argument("The tile " + std::to_string(x) + ", " + std::to_string(z) + " of a navigation mesh spans more height than 8191 voxels of its \"cellHeight\" hold. Bake it with a larger \"cellHeight\".");
     }
 
-    const math::Box area = grid.getBakeBounds(x, z, settings.cellSize);
+    const math::Box3D area = grid.getBakeBounds(x, z, settings.cellSize);
     const float minimum[3] = {area.min.x, bottom, area.min.z};
     const float maximum[3] = {area.max.x, top, area.max.z};
     const auto vertexCount = static_cast<int>(vertices.size() / 3);

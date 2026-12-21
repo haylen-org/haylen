@@ -73,7 +73,7 @@ TEST_F(OverlapWorldTest, MirrorsBoxesAndReachesOnlyByMask) {
     EXPECT_EQ(contacts[0].sourceBox, 2U);
     EXPECT_EQ(contacts[0].target, rival);
     EXPECT_EQ(contacts[0].targetBox, 1U);
-    EXPECT_EQ(contacts[0].overlap, (haylen::math::Rect{154.0F, -62.0F, 24.0F, 14.0F}));
+    EXPECT_EQ(contacts[0].overlap, (haylen::math::Rect2D{154.0F, -62.0F, 24.0F, 14.0F}));
 
     // Facing right, the punch goes the other way and misses.
     world.place(hero, {200.0F, 0.0F}, 0.0F, false, punching);

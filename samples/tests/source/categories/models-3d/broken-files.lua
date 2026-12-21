@@ -45,7 +45,7 @@ function BrokenFiles:enter()
     self.crate = world:add({mesh = shapes.box(0.9), materials = {self:material('bad')}, transform = m.compose({0, 0.45, 0})})
     self:checkEvery()
     self:read()
-    self:look({bounds = m.box({-1.4, 0, -1.4}, {1.4, 2, 1.4})})
+    self:look({bounds = m.box3d({-1.4, 0, -1.4}, {1.4, 2, 1.4})})
     self:ground()
 
     self:frame({

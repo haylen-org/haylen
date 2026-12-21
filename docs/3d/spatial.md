@@ -22,11 +22,11 @@ Every structure answers the same queries, so a game can start with an `AabbTree3
 local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
-local level = spatial3d.newOctree(m.box({-100, -10, -100}, {100, 40, 100}))
+local level = spatial3d.newOctree(m.box3d({-100, -10, -100}, {100, 40, 100}))
 local barrel = {name = 'barrel'}
-level:set(barrel, m.boxFromCenter({3, 0.5, -2}, {0.6, 1, 0.6}))
+level:set(barrel, m.box3dFromCenter({3, 0.5, -2}, {0.6, 1, 0.6}))
 
-local blast = level:querySphere(m.sphere({0, 0, 0}, 5))
+local blast = level:querySphere(m.sphere3d({0, 0, 0}, 5))
 print(#blast, blast[1].name) -- 1 barrel
 ```
 
@@ -40,12 +40,12 @@ local spatial3d = require('haylen.spatial3d')
 
 local props = spatial3d.newBvh()
 for index = 1, 1000 do
-    props:set({index = index}, m.boxFromCenter({(index % 40) * 5 - 100, 1, -(index // 40) * 5}, {1, 2, 1}))
+    props:set({index = index}, m.box3dFromCenter({(index % 40) * 5 - 100, 1, -(index // 40) * 5}, {1, 2, 1}))
 end
 
 props:build()
 local visible = {}
-local camera = m.frustum(m.perspective({aspect = 16 / 9, farPlane = 120}) * m.lookAt({0, 3, 10}, {0, 1, -40}))
+local camera = m.frustum3d(m.perspective({aspect = 16 / 9, farPlane = 120}) * m.lookAt({0, 3, 10}, {0, 1, -40}))
 props:queryFrustum(camera, visible)
 print(#visible, 'props to draw')
 ```
@@ -61,7 +61,7 @@ local spatial3d = require('haylen.spatial3d')
 local crowd = spatial3d.newHashGrid(2)
 local nearby = {}
 local function update(player)
-    crowd:querySphere(m.sphere(player.position, 4), nearby)
+    crowd:querySphere(m.sphere3d(player.position, 4), nearby)
     for _, person in ipairs(nearby) do
         person.alert = true
     end
@@ -105,11 +105,11 @@ local spatial3d = require('haylen.spatial3d')
 
 local platforms = spatial3d.newBvh()
 local lift = {name = 'lift'}
-platforms:set(lift, m.box({0, 0, 0}, {2, 0.2, 2}))
+platforms:set(lift, m.box3d({0, 0, 0}, {2, 0.2, 2}))
 platforms:build()
 
 local function raise(height)
-    platforms:set(lift, m.box({0, height, 0}, {2, height + 0.2, 2}))
+    platforms:set(lift, m.box3d({0, height, 0}, {2, height + 0.2, 2}))
     platforms:refit()
 end
 

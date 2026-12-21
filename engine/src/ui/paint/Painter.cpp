@@ -60,7 +60,7 @@ void Painter::drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass&
 }
 
 // The box keeps the storage of the shadows the command held, so a box that records again with as many shadows allocates nothing.
-void Painter::drawBox(const math::Rect& rect, const graphics2d::Box2D& box) {
+void Painter::drawBox(const math::Rect2D& rect, const graphics2d::Box2D& box) {
     DrawList::Box& recorded = list.add<DrawList::Box>();
     recorded.rect = rect;
     recorded.box = box;
@@ -81,20 +81,20 @@ void Painter::drawBox(const math::Rect& rect, const graphics2d::Box2D& box) {
 }
 
 // Each shadow is the box moved by its offset, with an edge that fades over twice its size centered on the edge of the box, as a blur does, so it starts at half its color along that edge and clears the size away from it.
-void Painter::drawShadows(const math::Rect& bounds, float radius, std::span<const Shadow> shadows) {
+void Painter::drawShadows(const math::Rect2D& bounds, float radius, std::span<const Shadow> shadows) {
     for (const Shadow& shadow : shadows) {
         if (shadow.size <= 0.0F || shadow.color.a <= 0.0F) {
             continue;
         }
 
-        const math::Rect cast = bounds.translated(shadow.offset);
+        const math::Rect2D cast = bounds.translated(shadow.offset);
         pushClip(cast.expanded(shadow.size), 0.0F, ClipMode::Replace);
         drawShape({.bounds = cast, .radii = {radius, radius, radius, radius}, .color = shadow.color, .softness = shadow.size * 2.0F});
         popClip();
     }
 }
 
-void Painter::drawOutline(const math::Rect& bounds, float radius, float width, math::Color color) {
+void Painter::drawOutline(const math::Rect2D& bounds, float radius, float width, math::Color color) {
     if (color.a > 0.0F && width > 0.0F) {
         drawShape({.bounds = bounds, .radii = {radius, radius, radius, radius}, .color = math::Color::transparent(), .borderWidth = width, .borderColor = color});
     }
@@ -120,13 +120,13 @@ void Painter::drawRichText(std::shared_ptr<text::RichText> richText, math::Vec2 
 }
 
 // A picture with rounded corners that shows its whole texture draws as a shape that the texture fills, whose edge fades over one pixel, and one that shows a part of its texture draws inside a clip of the rounded shape.
-void Painter::drawImage(const graphics::Texture& texture, const math::Rect& area, math::Color tint, math::Rect source, float radius) {
+void Painter::drawImage(const graphics::Texture& texture, const math::Rect2D& area, math::Color tint, math::Rect2D source, float radius) {
     if (!texture.isValid() || area.width <= 0.0F || area.height <= 0.0F) {
         return;
     }
 
-    const math::Rect whole{0.0F, 0.0F, texture.getSize().x, texture.getSize().y};
-    const math::Rect shown = source.isEmpty() ? whole : source;
+    const math::Rect2D whole{0.0F, 0.0F, texture.getSize().x, texture.getSize().y};
+    const math::Rect2D shown = source.isEmpty() ? whole : source;
     if (shown.width <= 0.0F || shown.height <= 0.0F) {
         return;
     }
@@ -150,7 +150,7 @@ void Painter::drawImage(const graphics::Texture& texture, const math::Rect& area
     }
 }
 
-void Painter::drawNineSlice(const graphics2d::NineSlice& slice, const math::Rect& area, math::Color color, float borderScale) {
+void Painter::drawNineSlice(const graphics2d::NineSlice& slice, const math::Rect2D& area, math::Color color, float borderScale) {
     if (!slice.isValid() || area.isEmpty()) {
         return;
     }
@@ -162,7 +162,7 @@ void Painter::drawNineSlice(const graphics2d::NineSlice& slice, const math::Rect
     recorded.borderScale = borderScale;
 }
 
-void Painter::pushClip(const math::Rect& rect, float radius, ClipMode mode) {
+void Painter::pushClip(const math::Rect2D& rect, float radius, ClipMode mode) {
     const bool replace = mode == ClipMode::Replace;
     if (replace && (openClips > 0 || openFades > 0)) {
         throw std::logic_error("A clip that replaces the clips around it opens only while no clip or fade of the list is open.");
@@ -184,7 +184,7 @@ void Painter::popClip() {
     --openClips;
 }
 
-void Painter::pushFade(const math::Rect& rect, const graphics2d::Renderer2D::Fade& edges) {
+void Painter::pushFade(const math::Rect2D& rect, const graphics2d::Renderer2D::Fade& edges) {
     DrawList::PushFade& recorded = list.add<DrawList::PushFade>();
     recorded.rect = rect;
     recorded.fade = edges;

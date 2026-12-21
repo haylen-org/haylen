@@ -12,7 +12,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Display.hpp"
 
@@ -50,7 +50,7 @@ class WindowPlacement final {
     [[nodiscard]] core::Json toJson() const;
 
     // Returns the frame of a window of the given size in desktop points. A number past the last display, or the id of a display that is not connected, places the window on the primary display.
-    [[nodiscard]] math::Rect resolve(std::span<const Display> displays, math::Vec2 size) const;
+    [[nodiscard]] math::Rect2D resolve(std::span<const Display> displays, math::Vec2 size) const;
 
     [[nodiscard]] bool operator==(const WindowPlacement&) const = default;
 

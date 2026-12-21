@@ -9,7 +9,7 @@
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/math/Mat3.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics {
 class Device;
@@ -32,8 +32,8 @@ class Outline3D final {
     // What the edge of a view draws with: the pass of its destination, the area that the view covers and the part it draws inside, in pixels of the destination, the pixels of the view in a point of the screen, the lines of the display that the view covers with their parity, and how the colors of the output are kept.
     struct Edge {
         const graphics::FramePass& pass;
-        math::Rect area;
-        math::Rect clip;
+        math::Rect2D area;
+        math::Rect2D clip;
         float pixelsPerPoint = 1.0F;
         float lines = 0.0F;
         float parity = 0.0F;
@@ -49,7 +49,7 @@ class Outline3D final {
     [[nodiscard]] float addStyle(const RenderWorld3D::Outline& outline);
 
     // Adds a rectangle of the view in pixels from its top-left corner that outlined surfaces reach.
-    void addBounds(const math::Rect& pixels) noexcept;
+    void addBounds(const math::Rect2D& pixels) noexcept;
 
     [[nodiscard]] bool isEmpty() const noexcept {
         return count == 0;
@@ -100,7 +100,7 @@ class Outline3D final {
 
     std::array<RenderWorld3D::Outline, kMaxStyles> styles{};
     std::size_t count = 0;
-    math::Rect bounds{};
+    math::Rect2D bounds{};
     bool bounded = false;
     SurfaceMask3D mask;
     graphics::GpuObject<gpu::Device::Image> found;

@@ -214,7 +214,7 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
     press = {.start = frame.getButton().start, .travel = frame.getTravel(), .motion = motion, .began = frame.hasBegun(), .down = down, .touch = frame.isTouch()};
 }
 
-ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ImGuiID area, const math::Rect& bounds, bool horizontal, double position, double maximum, bool hovered) {
+ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered) {
     areas.push_back({.id = area, .bounds = bounds, .horizontal = horizontal, .position = position, .maximum = maximum, .hovered = hovered});
 
     AxisWheel result{.touched = touched && hovered && pointer && bounds.contains(*pointer)};
@@ -230,7 +230,7 @@ ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ImGuiID area, const math::Rect
     return result;
 }
 
-bool ScrollArbiter::takeDrag(ImGuiID area, const math::Rect& bounds, bool horizontal) {
+bool ScrollArbiter::takeDrag(ImGuiID area, const math::Rect2D& bounds, bool horizontal) {
     if (dragArea != 0) {
         return dragArea == area;
     }
@@ -272,7 +272,7 @@ float ScrollArbiter::getDragTravel(bool horizontal) const noexcept {
     return along - std::copysign(dragSlop, along);
 }
 
-float ScrollArbiter::takeEdgeScroll(ImGuiID area, const math::Rect& bounds, bool horizontal, double position, double maximum, float edge) {
+float ScrollArbiter::takeEdgeScroll(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, float edge) {
     edgeAreas.push_back({.id = area, .bounds = bounds, .horizontal = horizontal, .position = position, .maximum = maximum, .edge = edge});
     return area == edgeArea ? edgeFactor * kEdgeSpeed * frameSeconds : 0.0F;
 }

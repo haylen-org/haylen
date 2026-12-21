@@ -2119,7 +2119,7 @@ void Device::endSwapchainRendering() {
     }
 }
 
-void Device::applyViewport(const math::Rect& window) {
+void Device::applyViewport(const math::Rect2D& window) {
     if (isLost()) {
         return;
     }
@@ -2129,13 +2129,13 @@ void Device::applyViewport(const math::Rect& window) {
         return;
     }
 
-    const math::Rect pixels = getPassPixels(window);
+    const math::Rect2D pixels = getPassPixels(window);
     const VkViewport viewport{.x = pixels.x, .y = pixels.y + pixels.height, .width = pixels.width, .height = -pixels.height, .minDepth = 0.0F, .maxDepth = 1.0F};
     vk.vkCmdSetViewport(frames[frameIndex].graphics, 0, 1, &viewport);
 }
 
 // Vulkan takes a scissor inside the attachments with a positive origin, so the rectangle is rounded to pixels and clipped to them.
-void Device::applyScissor(const math::Rect& window) {
+void Device::applyScissor(const math::Rect2D& window) {
     if (isLost()) {
         return;
     }
@@ -2145,7 +2145,7 @@ void Device::applyScissor(const math::Rect& window) {
         return;
     }
 
-    const math::Rect pixels = getPassPixels(window);
+    const math::Rect2D pixels = getPassPixels(window);
     const auto width = static_cast<long>(pass.extent.width);
     const auto height = static_cast<long>(pass.extent.height);
     const long left = std::clamp(std::lround(pixels.x), 0L, width);
@@ -2157,7 +2157,7 @@ void Device::applyScissor(const math::Rect& window) {
 }
 
 // The renderer gives viewports and scissors in the pixels of the window, which the turned images of a swapchain pass hold turned.
-math::Rect Device::getPassPixels(const math::Rect& window) const noexcept {
+math::Rect2D Device::getPassPixels(const math::Rect2D& window) const noexcept {
     const math::Vec2 size{static_cast<float>(pass.window.width), static_cast<float>(pass.window.height)};
     return pass.turns != 0 ? SurfaceTurn::turnPixels(window, size, pass.turns) : window;
 }

@@ -32,9 +32,9 @@
 
 namespace haylen::lua::platform {
 
-// A region is a rectangle when it is a `Rect`, has an `x` field or holds numbers, and a polygon when it holds points.
+// A region is a rectangle when it is a `Rect2D`, has an `x` field or holds numbers, and a polygon when it holds points.
 bool WindowBinding::isRect(lua_State* L, int index) {
-    if (lua::Userdata::test<haylen::math::Rect>(L, index) != nullptr) {
+    if (lua::Userdata::test<haylen::math::Rect2D>(L, index) != nullptr) {
         return true;
     }
 
@@ -45,13 +45,13 @@ bool WindowBinding::isRect(lua_State* L, int index) {
     return rect;
 }
 
-haylen::math::Polygon::Outline WindowBinding::readRegion(lua_State* L, int index) {
-    if (!lua::Userdata::test<haylen::math::Rect>(L, index) && !lua_istable(L, index)) {
+haylen::math::Polygon2D::Outline WindowBinding::readRegion(lua_State* L, int index) {
+    if (!lua::Userdata::test<haylen::math::Rect2D>(L, index) && !lua_istable(L, index)) {
         luaL_error(L, "A mouse passthrough region is a rectangle or a polygon, not a %s.", luaL_typename(L, index));
     }
 
     if (isRect(L, index)) {
-        const haylen::math::Rect rect = lua::Stack::read<haylen::math::Rect>(L, index);
+        const haylen::math::Rect2D rect = lua::Stack::read<haylen::math::Rect2D>(L, index);
         return {rect.getMin(), {rect.getRight(), rect.y}, rect.getMax(), {rect.x, rect.getBottom()}};
     }
 
@@ -60,7 +60,7 @@ haylen::math::Polygon::Outline WindowBinding::readRegion(lua_State* L, int index
         luaL_error(L, "A mouse passthrough polygon needs at least three points.");
     }
 
-    haylen::math::Polygon::Outline outline;
+    haylen::math::Polygon2D::Outline outline;
     outline.reserve(static_cast<std::size_t>(count));
     for (lua_Integer point = 1; point <= count; ++point) {
         lua_rawgeti(L, index, point);
@@ -71,12 +71,12 @@ haylen::math::Polygon::Outline WindowBinding::readRegion(lua_State* L, int index
     return outline;
 }
 
-haylen::math::Rect WindowBinding::toDesign(const haylen::graphics::Viewport& viewport, const haylen::math::Rect& pixels) {
-    return haylen::math::Rect::fromMinMax(viewport.toDesign(pixels.getMin()), viewport.toDesign(pixels.getMax()));
+haylen::math::Rect2D WindowBinding::toDesign(const haylen::graphics::Viewport& viewport, const haylen::math::Rect2D& pixels) {
+    return haylen::math::Rect2D::fromMinMax(viewport.toDesign(pixels.getMin()), viewport.toDesign(pixels.getMax()));
 }
 
-void WindowBinding::pushArea(lua_State* L, const haylen::graphics::Viewport& viewport, const haylen::math::Rect& pixels) {
-    const haylen::math::Rect area = toDesign(viewport, pixels);
+void WindowBinding::pushArea(lua_State* L, const haylen::graphics::Viewport& viewport, const haylen::math::Rect2D& pixels) {
+    const haylen::math::Rect2D area = toDesign(viewport, pixels);
     lua_createtable(L, 0, 4);
     lua::Stack::push(L, area.x);
     lua_setfield(L, -2, "x");
@@ -94,7 +94,7 @@ void WindowBinding::pushFoldChanged(lua_State* L, const haylen::core::Engine::Wi
     const haylen::graphics::Viewport& viewport = engine.getService<haylen::graphics::Viewport>();
     const haylen::math::Vec2 size = engine.getWindow().getFramebufferSize();
     const std::optional<haylen::platform::Fold>& value = event.fold;
-    const std::vector<haylen::math::Rect> areas = value ? value->getSegments(size) : std::vector<haylen::math::Rect>{{0.0F, 0.0F, size.x, size.y}};
+    const std::vector<haylen::math::Rect2D> areas = value ? value->getSegments(size) : std::vector<haylen::math::Rect2D>{{0.0F, 0.0F, size.x, size.y}};
 
     lua_createtable(L, 0, 3);
     lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Fold::Posture>::name(value ? value->getPosture() : haylen::platform::Fold::Posture::Flat));
@@ -288,12 +288,12 @@ int WindowBinding::posture(lua_State* L) {
     return 1;
 }
 
-// Returns the areas of the window on each side of a separating fold as `Rect` values in design units, the left or top one first, or the whole window as the only one.
+// Returns the areas of the window on each side of a separating fold as `Rect2D` values in design units, the left or top one first, or the whole window as the only one.
 int WindowBinding::segments(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const haylen::math::Vec2 size = engine.getWindow().getFramebufferSize();
     const std::optional<haylen::platform::Fold> value = engine.getFold();
-    const std::vector<haylen::math::Rect> areas = value ? value->getSegments(size) : std::vector<haylen::math::Rect>{{0.0F, 0.0F, size.x, size.y}};
+    const std::vector<haylen::math::Rect2D> areas = value ? value->getSegments(size) : std::vector<haylen::math::Rect2D>{{0.0F, 0.0F, size.x, size.y}};
     lua_createtable(L, static_cast<int>(areas.size()), 0);
     for (std::size_t index = 0; index < areas.size(); ++index) {
         lua::Stack::push(L, toDesign(engine.getService<haylen::graphics::Viewport>(), areas[index]));
@@ -491,7 +491,7 @@ int WindowBinding::frame(lua_State* L) {
 }
 
 int WindowBinding::setFrame(lua_State* L) {
-    const haylen::math::Rect value{lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
+    const haylen::math::Rect2D value{lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
     luaL_argcheck(L, value.width > 0.0F, 3, "positive width expected");
     luaL_argcheck(L, value.height > 0.0F, 4, "positive height expected");
     lua::Runtime::getEngine(L).getWindow().setFrame(value);
@@ -528,7 +528,7 @@ int WindowBinding::setMousePassthrough(lua_State* L) {
     const std::string_view units = lua_isnoneornil(L, 2) ? "design" : lua::Stack::read<std::string_view>(L, 2);
     luaL_argcheck(L, units == "design" || units == "pixels", 2, "'design' or 'pixels' expected");
 
-    std::vector<haylen::math::Polygon::Outline> regions;
+    std::vector<haylen::math::Polygon2D::Outline> regions;
     const lua_Integer count = static_cast<lua_Integer>(lua_rawlen(L, 1));
     for (lua_Integer index = 1; index <= count; ++index) {
         lua_rawgeti(L, 1, index);
@@ -538,7 +538,7 @@ int WindowBinding::setMousePassthrough(lua_State* L) {
 
     if (units == "design") {
         const haylen::graphics::Viewport& viewport = engine.getService<haylen::graphics::Viewport>();
-        for (haylen::math::Polygon::Outline& region : regions) {
+        for (haylen::math::Polygon2D::Outline& region : regions) {
             for (haylen::math::Vec2& point : region) {
                 point = viewport.toFramebuffer(point);
             }

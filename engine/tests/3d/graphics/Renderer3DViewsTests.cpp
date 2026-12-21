@@ -27,7 +27,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
-#include "haylen/math/Plane.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -318,7 +318,7 @@ TEST_F(Renderer3DViewsTest, DrawsAPanoramaInTheLayoutItNames) {
 TEST_F(Renderer3DViewsTest, RefusesPanoramasItCannotDraw) {
     const auto ignore = [](std::optional<Renderer3D::Capture>, const std::string&) {};
     Camera3D cut = group;
-    cut.obliquePlane = math::Plane{{0.0F, 0.0F, 1.0F}, 0.0F};
+    cut.obliquePlane = math::Plane3D{{0.0F, 0.0F, 1.0F}, 0.0F};
     Camera3D backdrop = group;
     backdrop.clear = Camera3D::Clear::Image;
     EXPECT_EQ(refusal([&] { getRenderer().capturePanorama(nullptr, group, {}, ignore); }), "A panorama of a 3D view needs a render world to draw.");

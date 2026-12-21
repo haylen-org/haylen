@@ -17,20 +17,20 @@ Gizmo3D::~Gizmo3D() {
     removeInstances();
 }
 
-graphics::GizmoView Gizmo3D::getView(const Camera3D& camera, const math::Rect& destination) {
-    const math::Rect area = camera.getViewArea(destination);
+graphics::GizmoView Gizmo3D::getView(const Camera3D& camera, const math::Rect2D& destination) {
+    const math::Rect2D area = camera.getViewArea(destination);
     const math::Mat4 projection = camera.getProjectionMatrix(area.getSize(), math::Mat4::DepthRange::ZeroToOne, false);
     return {projection * camera.getViewMatrix(), area};
 }
 
-bool Gizmo3D::update(const Camera3D& camera, const math::Rect& destination, const graphics::Gizmo::Input& input, float deltaTime) {
+bool Gizmo3D::update(const Camera3D& camera, const math::Rect2D& destination, const graphics::Gizmo::Input& input, float deltaTime) {
     const graphics::GizmoView view = getView(camera, destination);
     const bool changed = gizmo.update(view, input, deltaTime);
     placePieces();
     return changed;
 }
 
-void Gizmo3D::draw(const Camera3D& camera, const math::Rect& destination) {
+void Gizmo3D::draw(const Camera3D& camera, const math::Rect2D& destination) {
     gizmo.layout(getView(camera, destination));
     placePieces();
 }

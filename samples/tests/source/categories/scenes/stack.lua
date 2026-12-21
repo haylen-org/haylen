@@ -85,7 +85,7 @@ function Stack:cardRect(depth)
     local width, height = stage.width * 0.5, stage.height * 0.66
     local step = math.min(52, (stage.height - height - 48) / 5)
     local offset = math.min(depth, 5) * step
-    return m.rect(stage.x + 24 + offset, stage.y + 24 + offset, width, height)
+    return m.rect2d(stage.x + 24 + offset, stage.y + 24 + offset, width, height)
 end
 
 function Stack:card()

@@ -12,7 +12,7 @@ Fold::Posture Fold::getPosture() const noexcept {
     return axis == Axis::Horizontal ? Posture::Tabletop : Posture::Book;
 }
 
-std::vector<math::Rect> Fold::getSegments(math::Vec2 size) const {
+std::vector<math::Rect2D> Fold::getSegments(math::Vec2 size) const {
     if (!separating) {
         return {{0.0F, 0.0F, size.x, size.y}};
     }

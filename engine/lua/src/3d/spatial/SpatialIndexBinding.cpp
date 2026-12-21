@@ -224,7 +224,7 @@ int SpatialIndexBinding::newOctree(lua_State* L) {
         lua::Table::readField(L, 2, "looseness", settings.looseness);
     }
 
-    haylen::spatial3d::Octree tree(lua::Stack::read<haylen::math::Box>(L, 1), settings);
+    haylen::spatial3d::Octree tree(lua::Stack::read<haylen::math::Box3D>(L, 1), settings);
     lua::Userdata::emplace<ScriptedIndex3D<haylen::spatial3d::Octree>>(L, ScriptedIndex3D<haylen::spatial3d::Octree>{.index = std::move(tree)});
     resetTables(L, lua_gettop(L));
     return 1;
@@ -252,7 +252,7 @@ int SpatialIndexBinding::newKdTree(lua_State* L) {
 // Stores a value with `set(value, box)`, or moves it when it is already stored.
 template <typename Structure> int SpatialIndexBinding::set(lua_State* L) {
     ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
-    const haylen::math::Box box = lua::Stack::read<haylen::math::Box>(L, 3);
+    const haylen::math::Box3D box = lua::Stack::read<haylen::math::Box3D>(L, 3);
     store(L, self, [&self, &box](std::uint64_t id) { self.index.set(id, box); });
     return 0;
 }
@@ -339,14 +339,14 @@ int SpatialIndexBinding::refit(lua_State* L) {
 // Lists the values whose bounds touch the box with `query(box[, results])`.
 template <typename Structure> int SpatialIndexBinding::query(lua_State* L) {
     ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
-    self.index.query(lua::Stack::read<haylen::math::Box>(L, 2), self.ids);
+    self.index.query(lua::Stack::read<haylen::math::Box3D>(L, 2), self.ids);
     pushValues(L, self.ids, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
 }
 
 template <typename Structure> int SpatialIndexBinding::querySphere(lua_State* L) {
     ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
-    self.index.querySphere(lua::Stack::read<haylen::math::Sphere>(L, 2), self.ids);
+    self.index.querySphere(lua::Stack::read<haylen::math::Sphere3D>(L, 2), self.ids);
     pushValues(L, self.ids, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
 }
@@ -360,7 +360,7 @@ template <typename Structure> int SpatialIndexBinding::queryPoint(lua_State* L) 
 
 template <typename Structure> int SpatialIndexBinding::queryFrustum(lua_State* L) {
     ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
-    self.index.queryFrustum(lua::Userdata::check<haylen::math::Frustum>(L, 2), self.ids);
+    self.index.queryFrustum(lua::Userdata::check<haylen::math::Frustum3D>(L, 2), self.ids);
     pushValues(L, self.ids, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
 }

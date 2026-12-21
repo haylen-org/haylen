@@ -38,7 +38,7 @@ void TextInputService::submitForm(std::uint64_t form) noexcept {
     find().submitForm(form);
 }
 
-void TextInputService::showEditMenu(std::uint64_t field, math::Rect target, std::span<const std::uint32_t> commands) {
+void TextInputService::showEditMenu(std::uint64_t field, math::Rect2D target, std::span<const std::uint32_t> commands) {
     commandList.clear();
     for (const std::uint32_t command : commands) {
         if (command >= core::EnumNames<TextInput::EditCommand>::kNames.size()) {

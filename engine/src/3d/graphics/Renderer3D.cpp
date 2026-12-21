@@ -60,9 +60,9 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/ColorSpace.hpp"
-#include "haylen/math/Frustum.hpp"
-#include "haylen/math/Rect.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Frustum3D.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
@@ -243,7 +243,7 @@ struct Renderer3D::State {
         int height = 1;
         math::Mat4 viewMatrix;
         math::Mat4 projection;
-        math::Rect area;
+        math::Rect2D area;
         gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
         Lines lines = Lines::All;
         int parity = 0;
@@ -264,8 +264,8 @@ struct Renderer3D::State {
 
     // A capture that waits or draws: what it draws, the size of its image, the resolution scale and the reach of its tiles, the tiles of the image in pixels, the core of each tile and the part with its guard band, the tile it draws, the step it takes, whether its camera adapts its exposure, its number, the number of the tile that draws and its frames so far, the target of the tile or of the view of the whole image, the exposure that the tiles read, the image it fills, what it changed, the callback that takes the image and its owner.
     struct CaptureTile {
-        math::Rect core{};
-        math::Rect part{};
+        math::Rect2D core{};
+        math::Rect2D part{};
     };
 
     enum class CaptureStep : std::uint8_t {
@@ -361,8 +361,8 @@ struct Renderer3D::State {
         std::shared_ptr<RenderWorld3D> world;
         Camera3D camera;
         std::size_t buffer = 0;
-        math::Rect area;
-        math::Rect scissor;
+        math::Rect2D area;
+        math::Rect2D scissor;
         gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
         Lines lines = Lines::All;
         int parity = 0;
@@ -683,7 +683,7 @@ struct Renderer3D::State {
     // A transition of the frame and the area of its destination that it covers.
     struct TransitionDraw {
         Transition transition;
-        math::Rect area;
+        math::Rect2D area;
     };
 
     // The depth that the last 3D view of a frame wrote into a render target: the numbers that turn it into distances along the camera of that view, and the nearest and the farthest distances of the surfaces that the views of the frame drew there.
@@ -985,7 +985,7 @@ struct Renderer3D::State {
     static void gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters);
     static void foldTexture(View& view, const graphics::Texture& texture);
     [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
-    [[nodiscard]] static math::Rect placePart(const math::Rect& part, const math::Rect& destination) noexcept;
+    [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
     [[nodiscard]] static InstanceRecord makeInstanceRecord(const math::Mat4& model, math::Color tint, const math::Mat4& previous, int directory) noexcept;
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D::LightOptions& light) noexcept;
@@ -995,23 +995,23 @@ struct Renderer3D::State {
     [[nodiscard]] bool waitsForShaders();
     void loadShaders();
     void loadLtcTable();
-    [[nodiscard]] math::Rect getDestination(std::size_t destination) const;
-    [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples, gpu::Device::PixelFormat format);
+    [[nodiscard]] math::Rect2D getDestination(std::size_t destination) const;
+    [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format);
     // Where a view of a camera lands in the destination: the area that its viewport covers, its size in whole pixels, and the format and the samples of its image.
     struct Placement {
-        math::Rect area;
+        math::Rect2D area;
         math::Vec2 size;
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
         int samples = 1;
     };
 
-    [[nodiscard]] std::optional<Placement> placeView(const Camera3D& camera, const math::Rect& destination);
-    [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth);
+    [[nodiscard]] std::optional<Placement> placeView(const Camera3D& camera, const math::Rect2D& destination);
+    [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth);
     [[nodiscard]] static int scaleSide(int side, float scale) noexcept;
     [[nodiscard]] static ViewTile3D scaleTile(const ViewTile3D& tile, float scale) noexcept;
     [[nodiscard]] static std::uint64_t getEffectFrame(const View& view) noexcept;
     [[nodiscard]] std::pair<gpu::Device::PixelFormat, int> checkCamera(const Camera3D& camera);
-    [[nodiscard]] static math::Mat4 cropProjection(const math::Mat4& projection, const math::Rect& part, int width, int height) noexcept;
+    [[nodiscard]] static math::Mat4 cropProjection(const math::Mat4& projection, const math::Rect2D& part, int width, int height) noexcept;
     [[nodiscard]] std::vector<std::string> describeCapture(const CaptureJob& job, const Camera3D& camera) const;
     static void planCapture(CaptureJob& job, int tileSize);
     void drawCapture(CaptureJob& job, graphics::FrameSource& source);
@@ -1093,9 +1093,9 @@ struct Renderer3D::State {
     void drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream);
     void drawCascadeTransmittance(const View& leader);
     [[nodiscard]] static AlphaDraw getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept;
-    void clearTile(const math::Rect& pixels);
+    void clearTile(const math::Rect2D& pixels);
     void drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream);
-    void blurMoments(gpu::Device::Image source, gpu::Device::Image destination, const math::Rect& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin);
+    void blurMoments(gpu::Device::Image source, gpu::Device::Image destination, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin);
     [[nodiscard]] MomentsScratch& getMomentsScratch(int size);
     [[nodiscard]] gpu::Device::Pipeline getTilesPipeline(bool blur);
     [[nodiscard]] gpu::Device::Pipeline getWhitePipeline();
@@ -1104,7 +1104,7 @@ struct Renderer3D::State {
     void drawDepthSurface(const View& view, const Draw& draw, std::uint32_t passBits, bool prepass, bool adds, Applied& applied);
     void drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied);
     void collectOutlines(View& view);
-    [[nodiscard]] static math::Rect getPixelBounds(const math::Mat4& viewProjection, const math::Sphere& sphere, int width, int height) noexcept;
+    [[nodiscard]] static math::Rect2D getPixelBounds(const math::Mat4& viewProjection, const math::Sphere3D& sphere, int width, int height) noexcept;
     [[nodiscard]] float getViewPixelsPerPoint(const View& view) const noexcept;
     void prepareOutlines(View& view);
     void drawOutlines(View& view);
@@ -1837,7 +1837,7 @@ std::uint64_t Renderer3D::State::fold(std::uint64_t digest, std::uint64_t value)
     return mixed ^ (mixed >> 31U);
 }
 
-math::Rect Renderer3D::State::placePart(const math::Rect& part, const math::Rect& destination) noexcept {
+math::Rect2D Renderer3D::State::placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept {
     return {destination.x + part.x * destination.width, destination.y + part.y * destination.height, part.width * destination.width, part.height * destination.height};
 }
 
@@ -1974,7 +1974,7 @@ void Renderer3D::State::loadLtcTable() {
 }
 
 // The screen covers the visible area of the frame, and a capture its whole image.
-math::Rect Renderer3D::State::getDestination(std::size_t destination) const {
+math::Rect2D Renderer3D::State::getDestination(std::size_t destination) const {
     if (destination == 0) {
         return composer.getViewport().getPixelRect();
     }
@@ -2711,7 +2711,7 @@ void Renderer3D::State::cull(View& view) const {
     chooseLights(view);
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const math::Frustum frustum = math::Frustum::fromMatrix(view.grouped ? view.planningViewProjection : view.viewProjection, depth.depthRange);
+    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.grouped ? view.planningViewProjection : view.viewProjection, depth.depthRange);
     const Camera3D& sight = getSightCamera(view);
     const math::Vec3 eye = sight.position;
     const math::Vec3 forward = sight.getForward();
@@ -2747,8 +2747,8 @@ void Renderer3D::State::cull(View& view) const {
             continue;
         }
 
-        const math::Sphere& bounds = instances.bounds[place];
-        if (frustum.classify(bounds) == math::Frustum::Containment::Outside) {
+        const math::Sphere3D& bounds = instances.bounds[place];
+        if (frustum.classify(bounds) == math::Frustum3D::Containment::Outside) {
             ++view.culled;
             continue;
         }
@@ -3000,7 +3000,7 @@ bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const Rend
 // A view takes the lights that can reach what it sees, at most `kMaxViewLights`: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
 void Renderer3D::State::chooseLights(View& view) const {
     const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
-    const math::Frustum frustum = math::Frustum::fromMatrix(view.planningViewProjection, depth.depthRange);
+    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
     const math::Vec3 eye = getSightCamera(view).position;
     view.lightCandidates.clear();
 
@@ -3011,7 +3011,7 @@ void Renderer3D::State::chooseLights(View& view) const {
         }
 
         const bool positional = light.type == RenderWorld3D::LightType::Point || light.type == RenderWorld3D::LightType::Spot || light.type == RenderWorld3D::LightType::Rectangle;
-        if (positional && frustum.classify(math::Sphere{.center = light.position, .radius = light.range}) == math::Frustum::Containment::Outside) {
+        if (positional && frustum.classify(math::Sphere3D{.center = light.position, .radius = light.range}) == math::Frustum3D::Containment::Outside) {
             continue;
         }
 
@@ -3830,7 +3830,7 @@ void Renderer3D::State::drawTargetDepth(const View& view) {
 
     composer.beginPass({.depthStencil = attachment, .label = "haylen-depth3d-pass"});
     ++stats.passes;
-    const math::Rect clip = view.scissor.intersection({0.0F, 0.0F, target.getSize().x, target.getSize().y});
+    const math::Rect2D clip = view.scissor.intersection({0.0F, 0.0F, target.getSize().x, target.getSize().y});
     if (clip.isEmpty()) {
         composer.endPass();
         return;
@@ -3857,7 +3857,7 @@ void Renderer3D::State::drawTargetDepth(const View& view) {
         drawCaster(pass, draw);
         for (std::uint32_t member = 0; member < draw.copies; ++member) {
             const std::uint32_t place = draw.copies > 1 ? pass.stream->runPlaces[draw.first + member] : draw.place;
-            const math::Sphere& bounds = pass.instances.bounds[place];
+            const math::Sphere3D& bounds = pass.instances.bounds[place];
             const float distance = -(along.x * bounds.center.x + along.y * bounds.center.y + along.z * bounds.center.z + along.w);
             nearest = std::min(nearest, std::max(distance - bounds.radius, 0.0F));
             farthest = std::max(farthest, distance + bounds.radius);
@@ -3950,7 +3950,7 @@ void Renderer3D::State::drawLocalShadows() {
 }
 
 // A tile of the atlas clears to the farthest depth through one triangle over it that writes that depth everywhere, since its pass keeps the other tiles.
-void Renderer3D::State::clearTile(const math::Rect& pixels) {
+void Renderer3D::State::clearTile(const math::Rect2D& pixels) {
     gpu::Device& gpu = device.getGpu();
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
@@ -3966,7 +3966,7 @@ void Renderer3D::State::clearTile(const math::Rect& pixels) {
 void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream, bool moments) {
     gpu::Device& gpu = device.getGpu();
     const float side = tile.pixels.width * 0.5F;
-    const math::Rect pixels = moments ? math::Rect{0.0F, 0.0F, side, side} : tile.pixels;
+    const math::Rect2D pixels = moments ? math::Rect2D{0.0F, 0.0F, side, side} : tile.pixels;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
 
@@ -3985,7 +3985,7 @@ void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span
 // The transparent casters of a tile draw into its part of the transmittance map, at half its pixels, which clears to white and the farthest depth first: each multiplies the colors there by the light it lets through and keeps the depth of the nearest one.
 void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream) {
     gpu::Device& gpu = device.getGpu();
-    const math::Rect pixels{tile.pixels.x * 0.5F, tile.pixels.y * 0.5F, tile.pixels.width * 0.5F, tile.pixels.height * 0.5F};
+    const math::Rect2D pixels{tile.pixels.x * 0.5F, tile.pixels.y * 0.5F, tile.pixels.width * 0.5F, tile.pixels.height * 0.5F};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     gpu.applyPipeline(getWhitePipeline());
@@ -4066,13 +4066,13 @@ void Renderer3D::State::drawMoments(const ShadowPlanner3D::Tile& tile, std::span
     composer.endPass();
 
     const auto size = static_cast<float>(side);
-    const math::Rect placed{tile.pixels.x * 0.5F, tile.pixels.y * 0.5F, size, size};
+    const math::Rect2D placed{tile.pixels.x * 0.5F, tile.pixels.y * 0.5F, size, size};
     blurMoments(scratch.moments.get(), scratch.blurred.get(), {0.0F, 0.0F, size, size}, {1.0F, 0.0F, tile.blur, exponential ? 0.0F : 1.0F}, {0.0F, 0.0F});
     blurMoments(scratch.blurred.get(), shadowMoments.get(), placed, {0.0F, 1.0F, tile.blur, exponential ? 0.0F : 1.0F}, {placed.x, placed.y});
 }
 
 // One pass of the blur writes the pixels of the destination, keeping the rest of an atlas, and each pixel reads the pixels of the source around its place past the first pixel of the destination. The settings hold the step between lookups, the radius and 1 for the moments of the variance filter, whose two parts of each moment the blur adds and splits again.
-void Renderer3D::State::blurMoments(gpu::Device::Image source, gpu::Device::Image destination, const math::Rect& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin) {
+void Renderer3D::State::blurMoments(gpu::Device::Image source, gpu::Device::Image destination, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin) {
     gpu::Device& gpu = device.getGpu();
     const bool atlas = destination == shadowMoments.get();
     const gpu::Device::ColorAttachment color{.image = destination, .load = atlas ? gpu::Device::Load::Keep : gpu::Device::Load::DontCare, .store = gpu::Device::Store::Store};
@@ -4171,7 +4171,7 @@ void Renderer3D::State::drawSurfaces(View& view) {
     composer.beginPass({.colors = std::span(colors.data(), moving ? 2 : 1), .depthStencil = depthAttachment, .label = "haylen-gbuffer3d-pass"});
     ++stats.passes;
 
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     drawDepthSurfaces(view, Queue::Mask, (view.logarithmicDepth ? kLogDepthBit : 0U) | (moving ? kMotionBit : 0U), false);
@@ -4272,7 +4272,7 @@ void Renderer3D::State::collectOutlines(View& view) {
 
             view.outlineDraws.push_back({.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order});
             view.outlineStyles.push_back(view.outline.addStyle(*outline));
-            const math::Rect reach = getPixelBounds(steady, instances.bounds[place], view.width, view.height);
+            const math::Rect2D reach = getPixelBounds(steady, instances.bounds[place], view.width, view.height);
             if (!reach.isEmpty()) {
                 view.outline.addBounds(reach);
             }
@@ -4281,8 +4281,8 @@ void Renderer3D::State::collectOutlines(View& view) {
 }
 
 // The rectangle in pixels from the top-left corner of the view that holds the box around the sphere, or the whole view when a corner of the box lies behind the camera.
-math::Rect Renderer3D::State::getPixelBounds(const math::Mat4& viewProjection, const math::Sphere& sphere, int width, int height) noexcept {
-    const math::Rect whole{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
+math::Rect2D Renderer3D::State::getPixelBounds(const math::Mat4& viewProjection, const math::Sphere3D& sphere, int width, int height) noexcept {
+    const math::Rect2D whole{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
     math::Vec2 low{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
     math::Vec2 high{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
     for (int corner = 0; corner < 8; ++corner) {
@@ -4300,7 +4300,7 @@ math::Rect Renderer3D::State::getPixelBounds(const math::Mat4& viewProjection, c
 
     const math::Vec2 topLeft{(low.x * 0.5F + 0.5F) * whole.width, (0.5F - high.y * 0.5F) * whole.height};
     const math::Vec2 bottomRight{(high.x * 0.5F + 0.5F) * whole.width, (0.5F - low.y * 0.5F) * whole.height};
-    return math::Rect::fromMinMax(topLeft, bottomRight).intersection(whole);
+    return math::Rect2D::fromMinMax(topLeft, bottomRight).intersection(whole);
 }
 
 // The widths of outlines are in points of the screen, and a view drawn at a resolution scale has fewer pixels in each of them.
@@ -4334,7 +4334,7 @@ void Renderer3D::State::drawOutlines(View& view) {
     composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.outline.getMask().getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-outline3d-mask"});
     ++stats.passes;
 
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     ViewBlock block = view.block;
@@ -4486,7 +4486,7 @@ void Renderer3D::State::preparePostMasks(View& view) {
 // The masks draw after the G-buffer, whose depth tells the surfaces of a mask in sight from those that other surfaces hide.
 void Renderer3D::State::drawPostMasks(View& view) {
     gpu::Device& gpu = device.getGpu();
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     for (std::size_t index = 0; index < view.postMaskCount; ++index) {
         const PostMaskPass& pass = view.postMasks[index];
         const gpu::Device::ColorAttachment color = pass.mask.getColorAttachment();
@@ -4714,7 +4714,7 @@ void Renderer3D::State::drawView(const View& view) {
     composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass"});
     ++stats.passes;
 
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     const bool prepassed = view.prepassed;
@@ -4907,7 +4907,7 @@ void Renderer3D::State::beginBlendedPass(const View& view, DrawPass pass, bool c
     composer.beginPass({.colors = std::span(colors.data(), count), .depthStencil = depthAttachment, .label = label});
     ++stats.passes;
 
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     device.getGpu().applyViewport(pixels);
     device.getGpu().applyScissor(pixels);
 }
@@ -5005,7 +5005,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
 // The weighted surfaces add their weighted light and alpha into the sums in one pass and multiply the revealage by 1 minus their alpha in another, in any order, both tested against the depth of the view without writing it.
 void Renderer3D::State::drawWeighted(const View& view) {
     gpu::Device& gpu = device.getGpu();
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, false, false);
     const bool resolves = view.samples > 1;
     const RenderWorld3D::Instances instances = view.world->getInstances();
@@ -5539,7 +5539,7 @@ gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(int samples, gpu::Device
 
 // The samples of the view resolve into its image of one sample through a pass that weighs each sample by 1 / (1 + luma), which equals the average of the samples tone mapped by x / (1 + luma) and mapped back by x / (1 - luma), so a very bright sample on an edge does not wash the dark samples of its pixel out, while a pixel of one light keeps it.
 // A view takes the slot of the next view of the frame with what it draws through and where it lands, inside the scissor of its camera, and returns its slot.
-std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples, gpu::Device::PixelFormat format) {
+std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format) {
     loadShaders();
     if (viewCount == views.size()) {
         views.emplace_back();
@@ -5671,11 +5671,11 @@ int Renderer3D::State::scaleSide(int side, float scale) noexcept {
 }
 
 // A view covers the viewport of its camera in the destination, in whole pixels that the resolution scale may not take past the largest image of the device, and a view whose viewport and scissor lie wholly outside the destination shows nothing, so it draws nothing. Each edge of the viewport rounds to the nearest pixel, so the image of the view lands on the pixels it covers without a resample, and views that share an edge meet without a gap or an overlap on every graphics API.
-std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const Camera3D& camera, const math::Rect& destination) {
-    const math::Rect part = camera.getViewArea(destination);
+std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const Camera3D& camera, const math::Rect2D& destination) {
+    const math::Rect2D part = camera.getViewArea(destination);
     const float left = std::round(part.x);
     const float top = std::round(part.y);
-    const math::Rect area{left, top, std::max(1.0F, std::round(part.getRight()) - left), std::max(1.0F, std::round(part.getBottom()) - top)};
+    const math::Rect2D area{left, top, std::max(1.0F, std::round(part.getRight()) - left), std::max(1.0F, std::round(part.getBottom()) - top)};
     if (camera.scissor) {
         Camera3D::checkPart(*camera.scissor);
     }
@@ -5690,7 +5690,7 @@ std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const C
         throw std::invalid_argument(std::format("A 3D view of {} by {} pixels at the resolution scale {} draws {} by {} pixels, more than this device holds in an image, {} pixels on a side. Lower the resolution scale of the camera.", size.x, size.y, camera.resolutionScale, scaledWidth, scaledHeight, largest));
     }
 
-    const math::Rect shown = camera.scissor ? placePart(*camera.scissor, destination).intersection(area) : area;
+    const math::Rect2D shown = camera.scissor ? placePart(*camera.scissor, destination).intersection(area) : area;
     if (shown.intersection(destination).isEmpty()) {
         return std::nullopt;
     }
@@ -5699,7 +5699,7 @@ std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const C
 }
 
 // An eye of a stereo camera sees through the camera moved to the eye, which ranks its lights and plans its shadows from there, with the projection of the eye for the whole area, so an eye that covers half the area squeezes the view into its half as a display of stereo halves takes it.
-Renderer3D::State::Sight Renderer3D::State::seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth) {
+Renderer3D::State::Sight Renderer3D::State::seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth) {
     return {.camera = &camera, .position = camera.getEyePosition(eye), .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, size, depth.depthRange, depth.reversedDepth), .area = area};
 }
 
@@ -5765,7 +5765,7 @@ void Renderer3D::State::drawExposurePass(const graphics::RenderTarget& target, s
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-exposure3d-pass"});
     ++stats.passes;
 
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(target.getWidth()), static_cast<float>(target.getHeight())};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(target.getWidth()), static_cast<float>(target.getHeight())};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     gpu.applyPipeline(getExposurePipeline(program));
@@ -5801,7 +5801,7 @@ void Renderer3D::State::resolveView(const View& view, std::size_t index) {
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-resolve3d-pass"});
     ++stats.passes;
 
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     gpu.applyPipeline(getResolvePipeline(view.format));
@@ -6034,7 +6034,7 @@ std::uint64_t Renderer3D::State::getEffectFrame(const View& view) noexcept {
 }
 
 // The projection of a part of the whole image: the rows of clip space along x and y scale the part to the range from -1 to 1 and move its middle to the middle, times the row of w so the move holds at every depth, as the jitter of a camera does. The rows of an image run down from its top, and y runs up in clip space.
-math::Mat4 Renderer3D::State::cropProjection(const math::Mat4& projection, const math::Rect& part, int width, int height) noexcept {
+math::Mat4 Renderer3D::State::cropProjection(const math::Mat4& projection, const math::Rect2D& part, int width, int height) noexcept {
     const float scaleX = static_cast<float>(width) / part.width;
     const float scaleY = static_cast<float>(height) / part.height;
     const float middleX = 2.0F * (part.x + part.width * 0.5F) / static_cast<float>(width) - 1.0F;
@@ -6056,7 +6056,7 @@ void Renderer3D::State::planCapture(CaptureJob& job, int tileSize) {
     const auto height = static_cast<float>(job.height);
     for (int top = 0; top < job.height; top += tileSize) {
         for (int left = 0; left < job.width; left += tileSize) {
-            const math::Rect core{static_cast<float>(left), static_cast<float>(top), static_cast<float>(std::min(tileSize, job.width - left)), static_cast<float>(std::min(tileSize, job.height - top))};
+            const math::Rect2D core{static_cast<float>(left), static_cast<float>(top), static_cast<float>(std::min(tileSize, job.width - left)), static_cast<float>(std::min(tileSize, job.height - top))};
             const float partLeft = std::max(0.0F, core.x - band);
             const float partTop = std::max(0.0F, core.y - band);
             const float partRight = std::min(width, core.x + core.width + band);
@@ -6077,7 +6077,7 @@ std::vector<std::string> Renderer3D::State::describeCapture(const CaptureJob& jo
         changes.push_back(std::format("The capture draws at the resolution scale {} instead of {}, so its tiles meet on whole pixels.", job.scale, camera.resolutionScale));
     }
 
-    if (camera.viewport != math::Rect{0.0F, 0.0F, 1.0F, 1.0F} || camera.scissor) {
+    if (camera.viewport != math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F} || camera.scissor) {
         changes.emplace_back("The capture draws the whole view of the camera, without its viewport and its scissor.");
     }
 
@@ -6303,7 +6303,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         throw std::invalid_argument("A 3D view needs a render world to draw.");
     }
 
-    const math::Rect destination = current.getDestination(current.composer.getCurrentDestination());
+    const math::Rect2D destination = current.getDestination(current.composer.getCurrentDestination());
     const std::optional<State::Placement> placed = current.placeView(camera, destination);
     if (!placed || current.waitsForShaders()) {
         return;
@@ -6393,8 +6393,8 @@ void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3
         throw std::invalid_argument("A group camera sees for its subcameras through one sight, so it takes no stereo. Give each eye a subcamera of its own.");
     }
 
-    const math::Rect destination = current.getDestination(current.composer.getCurrentDestination());
-    const math::Rect groupArea = group.getViewArea(destination);
+    const math::Rect2D destination = current.getDestination(current.composer.getCurrentDestination());
+    const math::Rect2D groupArea = group.getViewArea(destination);
     const math::Vec2 groupSize{std::max(1.0F, std::round(groupArea.width)), std::max(1.0F, std::round(groupArea.height))};
     const math::Mat4 groupProjection = group.getProjectionMatrix(groupSize, current.depth.depthRange, current.depth.reversedDepth);
     std::array<std::optional<State::Placement>, kMaxSubcameras> placements{};
@@ -6810,7 +6810,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     }
 
     const State::View& view = current.views[entry];
-    const math::Rect clip = view.scissor.intersection(pass.bounds);
+    const math::Rect2D clip = view.scissor.intersection(pass.bounds);
     if (clip.isEmpty()) {
         return;
     }

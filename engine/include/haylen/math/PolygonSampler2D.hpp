@@ -4,14 +4,14 @@
 #include <span>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::math {
 
 class Random;
 
-// Picks random points spread evenly over a shape and tells whether a point lies inside it. The shape takes outlines as `Polygon` does, where an outline wound opposite to the one around it is a hole.
+// Picks random points spread evenly over a shape and tells whether a point lies inside it. The shape takes outlines as `Polygon2D` does, where an outline wound opposite to the one around it is a hole.
 class PolygonSampler2D final {
   public:
     // Throws `std::invalid_argument` when the outlines enclose no area.
@@ -20,7 +20,7 @@ class PolygonSampler2D final {
     [[nodiscard]] float getArea() const noexcept {
         return area;
     }
-    [[nodiscard]] Rect getBounds() const noexcept {
+    [[nodiscard]] Rect2D getBounds() const noexcept {
         return bounds;
     }
 
@@ -31,7 +31,7 @@ class PolygonSampler2D final {
     std::vector<std::vector<Vec2>> shape;
     std::vector<std::array<Vec2, 3>> triangles;
     std::vector<float> cumulativeAreas;
-    Rect bounds{};
+    Rect2D bounds{};
     float area = 0.0F;
 };
 

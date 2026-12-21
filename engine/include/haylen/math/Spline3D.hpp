@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/CurveFrame.hpp"
+#include "haylen/math/CurveFrame3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -108,7 +108,7 @@ class Spline3D final {
     [[nodiscard]] std::vector<Vec3> sampleByDistance(float spacing) const;
 
     // Returns `count` frames spread evenly by distance, both ends included, whose normals parallel transport carries along the curve, as `ParallelTransport` describes. Throws `std::invalid_argument` for fewer than 2 or more than 16777216 frames, for an `up` without a direction or where the curve has no direction.
-    [[nodiscard]] std::vector<CurveFrame> getFrames(std::size_t count, Vec3 up = Vec3::up()) const;
+    [[nodiscard]] std::vector<CurveFrame3D> getFrames(std::size_t count, Vec3 up = Vec3::up()) const;
 
   private:
     static constexpr std::size_t kStepsPerSegment = 32;

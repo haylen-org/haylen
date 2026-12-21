@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/2d/nodes/NodeTree2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -33,7 +33,7 @@ class NodeDrawer2D final {
     };
 
     void gatherColumns(nodes2d::NodeTree2D& tree);
-    static void offerPick(Renderer2D& renderer, const nodes2d::NodeTree2D& tree, std::uint32_t index, const math::Rect& bounds);
+    static void offerPick(Renderer2D& renderer, const nodes2d::NodeTree2D& tree, std::uint32_t index, const math::Rect2D& bounds);
 
     std::vector<Column> columns;
 };

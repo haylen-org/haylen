@@ -6,7 +6,7 @@
 #include <stdexcept>
 
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -100,7 +100,7 @@ std::pair<math::Vec3, math::Vec3> Emitter3D::pickSpawn() {
     }
     case Shape::Box: {
         const math::Vec3 half = options.size * 0.5F;
-        return {random.inBox(math::Box{-half, half}), up};
+        return {random.inBox(math::Box3D{-half, half}), up};
     }
     case Shape::Cone: {
         const math::Vec3 direction = options.angle > 0.0F ? random.inCone(up, options.angle) : up;

@@ -9,7 +9,7 @@
 
 namespace haylen::ui {
 
-bool ScrollFinger::follow(Context& context, Scroller& scroller, ImGuiID id, const math::Rect& bounds, bool horizontal, bool underPointer, bool rightToLeft) {
+bool ScrollFinger::follow(Context& context, Scroller& scroller, ImGuiID id, const math::Rect2D& bounds, bool horizontal, bool underPointer, bool rightToLeft) {
     mirrored = rightToLeft && horizontal;
     ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
     const ScrollArbiter::Press& press = arbiter.getPress();
@@ -49,7 +49,7 @@ bool ScrollFinger::follow(Context& context, Scroller& scroller, ImGuiID id, cons
     return held;
 }
 
-bool ScrollFinger::take(Context& context, Scroller& scroller, ImGuiID id, const math::Rect& bounds, bool horizontal) {
+bool ScrollFinger::take(Context& context, Scroller& scroller, ImGuiID id, const math::Rect2D& bounds, bool horizontal) {
     if (scroller.getMaximum() <= 0.0 || !context.takeDrag(id, bounds, horizontal)) {
         return false;
     }

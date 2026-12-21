@@ -10,7 +10,7 @@
 
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -86,7 +86,7 @@ class ForceField2D final {
     }
 
     // Returns the bounds of the area and the number of bodies the field pushed in the last step.
-    [[nodiscard]] math::Rect getBounds() const;
+    [[nodiscard]] math::Rect2D getBounds() const;
     [[nodiscard]] std::size_t getBodyCount() const noexcept {
         return bodyCount;
     }

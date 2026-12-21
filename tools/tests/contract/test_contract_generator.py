@@ -38,7 +38,7 @@ class ContractGeneratorTest:
         ("quat", "HaylenQuat rotation", "math::Quat rotation{};"),
         ("mat3", "HaylenMat3 basis", "math::Mat3 basis{};"),
         ("mat4", "HaylenMat4 transform", "math::Mat4 transform{};"),
-        ("rect", "HaylenRect area", "math::Rect area{};"),
+        ("rect", "HaylenRect area", "math::Rect2D area{};"),
         ("color", "HaylenColor tint", "math::Color tint{};"),
         ("transform2d", "HaylenTransform2D placement", "math::Transform2D placement{};"),
         ("variant", "HaylenVariant value", "core::Variant value{};"),

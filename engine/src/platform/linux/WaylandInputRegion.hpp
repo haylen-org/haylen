@@ -3,7 +3,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 
 namespace haylen::platform {
 
@@ -21,7 +21,7 @@ class WaylandInputRegion final {
     };
 
     // Fills the outlines in framebuffer pixels by the nonzero rule, as the input shape of X11 does, with rows one point high at the scale of the window, and joins the rows whose spans match into one rectangle.
-    [[nodiscard]] static std::vector<Rectangle> fill(std::span<const math::Polygon::Outline> outlines, float scale);
+    [[nodiscard]] static std::vector<Rectangle> fill(std::span<const math::Polygon2D::Outline> outlines, float scale);
 
   private:
     struct Crossing {
@@ -36,7 +36,7 @@ class WaylandInputRegion final {
         [[nodiscard]] bool operator==(const Span&) const = default;
     };
 
-    [[nodiscard]] static std::vector<Span> readRow(std::span<const math::Polygon::Outline> outlines, float scale, float y);
+    [[nodiscard]] static std::vector<Span> readRow(std::span<const math::Polygon2D::Outline> outlines, float scale, float y);
 };
 
 } // namespace haylen::platform

@@ -68,20 +68,20 @@ math::Vec2 Window::measureContent(LayoutContext&, const Constraints&) {
 }
 
 // A window places itself and its children while it renders, so the pass of its parent only keeps whether it was forced.
-void Window::arrangeContent(LayoutContext& layout, const math::Rect&) {
+void Window::arrangeContent(LayoutContext& layout, const math::Rect2D&) {
     forcedLayout = forcedLayout || layout.isForced();
 }
 
 math::Vec2 Window::getSize(LayoutContext& layout) {
     Context& context = layout.getContext();
-    const math::Rect safe = context.getBackend().getSafeRect();
+    const math::Rect2D safe = context.getBackend().getSafeRect();
     const float header = context.getMetric(Theme::Metric::WindowTitleHeight);
     const float width = std::min(getCommon().width.value_or(Linear::measureContent(layout, Constraints::forWidth(safe.width)).x), safe.width);
     const float height = std::min(getCommon().height.value_or(header + Linear::measureContent(layout, Constraints::forWidth(width)).y), safe.height);
     return {width, height};
 }
 
-void Window::render(Context& context, const math::Rect&) {
+void Window::render(Context& context, const math::Rect2D&) {
     if (!open) {
         return;
     }
@@ -90,7 +90,7 @@ void Window::render(Context& context, const math::Rect&) {
 
     // The window starts where the app asked or in the middle of the safe area, and stays inside the safe area at every scale of the UI, but for the part of its body below the title bar that may leave the bottom.
     const math::Vec2 size = getSize(layout);
-    const math::Rect safe = context.getBackend().getSafeRect();
+    const math::Rect2D safe = context.getBackend().getSafeRect();
     const float header = context.getMetric(Theme::Metric::WindowTitleHeight);
     const math::Vec2 centered = safe.getCenter() - size * 0.5F;
     const math::Vec2 requested = context.toUi({requestedX.value_or(0.0F), requestedY.value_or(0.0F)});
@@ -101,7 +101,7 @@ void Window::render(Context& context, const math::Rect&) {
     setBounds({placed.x, placed.y, size.x, size.y}, {position->x, position->y, size.x, size.y});
 
     // The window floats in a pane of its own over the GUIs, which a press on it or the focus that moves into it brings to the front of the other windows, as on a window of the system, and a window comes to the front as it opens.
-    const math::Rect frame{placed.x, placed.y, size.x, size.y};
+    const math::Rect2D frame{placed.x, placed.y, size.x, size.y};
     const Panes::Id pane = Panes::makeId("window", ImGui::GetID("##window"));
     const bool focused = context.getFocus().getFocusedPane() == pane;
     const bool pressed = getPointerState().isOver() && context.getBackend().getPointer().hasAnyBegun();
@@ -118,7 +118,7 @@ void Window::render(Context& context, const math::Rect&) {
     drawTitle(context, {frame.x, frame.y, frame.width, header});
 
     // The children lie in the coordinates of the layout, which the translation of the context moves to the screen as they draw.
-    const math::Rect content{frame.x, frame.y + header, frame.width, std::max(0.0F, frame.height - header)};
+    const math::Rect2D content{frame.x, frame.y + header, frame.width, std::max(0.0F, frame.height - header)};
     Linear::arrangeContent(layout, content.translated(-context.getTranslation()));
     drawClipped(context, content);
 
@@ -137,11 +137,11 @@ void Window::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& frame = paintContext.getBounds();
+    const math::Rect2D& frame = paintContext.getBounds();
     const float header = context.getMetric(Theme::Metric::WindowTitleHeight);
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
     const float cap = context.getSurface(Theme::Surface::TitleBar) != nullptr ? std::min(header * 0.5F, frame.height) : 0.0F;
-    const math::Rect body{frame.x, frame.y + cap, frame.width, frame.height - cap};
+    const math::Rect2D body{frame.x, frame.y + cap, frame.width, frame.height - cap};
     Surfaces::drawShadow(painter, context, frame, radius, kShadowLift);
     Surfaces::draw(painter, context, Theme::Surface::Window, body, context.getColor(Theme::Color::Panel), context.getColor(Theme::Color::Border), radius);
     paintTitle(painter, context, {frame.x, frame.y, frame.width, header});
@@ -154,8 +154,8 @@ void Window::paintHighlight(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& frame = paintContext.getBounds();
-    const math::Rect cross = getCloseArea(context, {frame.x, frame.y, frame.width, context.getMetric(Theme::Metric::WindowTitleHeight)});
+    const math::Rect2D& frame = paintContext.getBounds();
+    const math::Rect2D cross = getCloseArea(context, {frame.x, frame.y, frame.width, context.getMetric(Theme::Metric::WindowTitleHeight)});
     if (Widgets::closeImage(painter, context, cross, closeState)) {
         return;
     }
@@ -169,36 +169,36 @@ void Window::paintHighlight(PaintContext& paintContext, Painter& painter) {
 }
 
 // The close button stands at the end of the bar inside the padding of the image of the title bar, so it keeps clear of the rounded end of the bar.
-math::Rect Window::getCloseArea(Context& context, const math::Rect& bar) const {
-    const math::Rect inside = bar.inset(Surfaces::getPadding(context, Theme::Surface::TitleBar));
+math::Rect2D Window::getCloseArea(Context& context, const math::Rect2D& bar) const {
+    const math::Rect2D inside = bar.inset(Surfaces::getPadding(context, Theme::Surface::TitleBar));
     const float side = closable ? inside.height : 0.0F;
     return context.mirror({inside.getRight() - side, inside.y, side, side}, bar).expanded(-side * 0.15F);
 }
 
-math::Rect Window::getGrip(Context& context, const math::Rect& bar) const {
+math::Rect2D Window::getGrip(Context& context, const math::Rect2D& bar) const {
     const math::Insets barPadding = Surfaces::getPadding(context, Theme::Surface::TitleBar);
     const float end = closable ? bar.inset(barPadding).height + barPadding.right : 0.0F;
     return context.mirror({bar.x, bar.y, bar.width - end, bar.height}, bar);
 }
 
 // An image of the title bar covers the whole bar, and the flat bar fills the top of the window inside its border, with its top corners parallel to the corners of the window. The close button, which follows the pointer, lies over the bar.
-void Window::paintTitle(Painter& painter, Context& context, const math::Rect& bar) const {
+void Window::paintTitle(Painter& painter, Context& context, const math::Rect2D& bar) const {
     if (const Theme::Image* image = context.getSurface(Theme::Surface::TitleBar)) {
         Surfaces::drawNineSlice(painter, context, *image, bar, context.getColor(Theme::Color::Raised));
     } else {
         const float border = context.getMetric(Theme::Metric::BorderWidth);
-        const math::Rect fill = math::Rect::fromMinMax({bar.x + border, bar.y + border}, {bar.getRight() - border, bar.getBottom()});
+        const math::Rect2D fill = math::Rect2D::fromMinMax({bar.x + border, bar.y + border}, {bar.getRight() - border, bar.getBottom()});
         Surfaces::fill(painter, fill, context.getColor(Theme::Color::Raised), Surfaces::getInnerRadius(context.getMetric(Theme::Metric::PanelRadius), border), ImDrawFlags_RoundTop);
         Widgets::line(painter, {bar.x, bar.getBottom()}, {bar.getRight(), bar.getBottom()}, border, context.getColor(Theme::Color::Border));
     }
 
-    const math::Rect text = getGrip(context, bar).inset(Surfaces::getPadding(context, Theme::Surface::TitleBar));
+    const math::Rect2D text = getGrip(context, bar).inset(Surfaces::getPadding(context, Theme::Surface::TitleBar));
     const float inset = context.getMetric(Theme::Metric::ControlPaddingX);
     Typography::drawAligned(painter, context, Theme::Font::Button, {text.x + inset, text.y, std::max(0.0F, text.width - inset * 2.0F), text.height}, context.getColor(Theme::Color::Text), context.getText(title), Alignment::Start);
     painter.drawLayer(PaintLayer::Highlight);
 }
 
-void Window::drawTitle(Context& context, const math::Rect& bar) {
+void Window::drawTitle(Context& context, const math::Rect2D& bar) {
     if (closable) {
         const Widgets::Interaction state = Widgets::interact(context, getCloseArea(context, bar), context.getMetric(Theme::Metric::ControlRadius), "##close");
         closeState = state.state;
@@ -207,7 +207,7 @@ void Window::drawTitle(Context& context, const math::Rect& bar) {
         }
     }
 
-    const math::Rect grip = getGrip(context, bar);
+    const math::Rect2D grip = getGrip(context, bar);
     if (!movable) {
         return;
     }

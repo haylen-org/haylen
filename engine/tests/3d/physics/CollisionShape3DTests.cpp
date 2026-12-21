@@ -197,7 +197,7 @@ TEST_F(CollisionShape3DTest, MakesShapesOfTheMeshesOfGltfNodesSizedByTheirScaleI
     const gltf::Document scaled = readGltf("scaled-nodes.glb");
     const CollisionShape3D::Mesh triangles = CollisionShape3D::Mesh::fromGltf(scaled, 1);
     EXPECT_EQ(triangles.indices.size(), 36U);
-    const math::Box bounds = make(triangles)->getBounds();
+    const math::Box3D bounds = make(triangles)->getBounds();
     EXPECT_NEAR(bounds.max.x, 1.0F, 1.0e-4F);
     EXPECT_NEAR(bounds.max.y, 3.0F, 1.0e-4F);
     EXPECT_NEAR(bounds.max.z, 0.5F, 1.0e-4F);
@@ -214,7 +214,7 @@ TEST_F(CollisionShape3DTest, MakesShapesOfTheMeshesOfGltfNodesSizedByTheirScaleI
 // The node of the quad weighs its targets by 0.25 and 0.75, which raise a corner by 0.125 and stretch the right side by 0.375, and strips and fans join their vertices into triangles.
 TEST_F(CollisionShape3DTest, MorphsAndJoinsTheTrianglesOfGltfMeshes) {
     const CollisionShape3D::Mesh quad = CollisionShape3D::Mesh::fromGltf(readGltf("morph.glb"), 0);
-    const math::Box bounds = make(quad)->getBounds();
+    const math::Box3D bounds = make(quad)->getBounds();
     EXPECT_NEAR(bounds.max.x, 1.375F, 1.0e-4F);
     EXPECT_NEAR(bounds.max.z, 0.125F, 1.0e-4F);
 

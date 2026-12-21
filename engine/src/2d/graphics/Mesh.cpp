@@ -11,13 +11,13 @@ Mesh::Mesh(graphics::Texture image, std::vector<MeshVertex> points, std::vector<
     checkIndices(vertices.size(), indices);
 }
 
-Mesh Mesh::grid(graphics::Texture image, int columns, int rows, const math::Rect& area, std::optional<math::Rect> source) {
+Mesh Mesh::grid(graphics::Texture image, int columns, int rows, const math::Rect2D& area, std::optional<math::Rect2D> source) {
     if (columns < 1 || rows < 1 || static_cast<long long>(columns) * rows > kMaxGridCells) {
         throw std::invalid_argument("A grid mesh needs at least one column and one row and at most 1048576 cells.");
     }
 
     const math::Vec2 size = image.isValid() ? image.getSize() : math::Vec2{1.0F, 1.0F};
-    const math::Rect region = source.value_or(math::Rect{0.0F, 0.0F, size.x, size.y});
+    const math::Rect2D region = source.value_or(math::Rect2D{0.0F, 0.0F, size.x, size.y});
     std::vector<MeshVertex> points;
     points.reserve(static_cast<std::size_t>(columns + 1) * static_cast<std::size_t>(rows + 1));
     for (int row = 0; row <= rows; ++row) {
@@ -78,7 +78,7 @@ void Mesh::readPositions(std::span<float> values, std::size_t first) const {
     }
 }
 
-math::Rect Mesh::getBounds() const noexcept {
+math::Rect2D Mesh::getBounds() const noexcept {
     if (vertices.empty()) {
         return {};
     }

@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <optional>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/TargetId.hpp"
 #include "ui/ClampedScroll.hpp"
@@ -28,11 +28,11 @@ class Popup final {
     }
 
     // Opens the window of the popup when it is open and returns the box its content lays out in, scrolled, which is as large as the content, or nothing while it is closed. The popup hangs below the anchor, or above it when the room below is too short for the content and the room above is larger, lined up with the side of the anchor where the UI starts and as wide as the anchor and `minimumWidth` at least. An open popup ends with `end`.
-    [[nodiscard]] std::optional<math::Rect> begin(Context& context, float padding, math::Vec2 content, const math::Rect& anchor, float minimumWidth);
+    [[nodiscard]] std::optional<math::Rect2D> begin(Context& context, float padding, math::Vec2 content, const math::Rect2D& anchor, float minimumWidth);
     void end(Context& context);
 
     // The frame of the open popup, which its shadow and surface fill.
-    [[nodiscard]] const math::Rect& getFrame() const noexcept {
+    [[nodiscard]] const math::Rect2D& getFrame() const noexcept {
         return frame;
     }
 
@@ -43,8 +43,8 @@ class Popup final {
 
     const char* name;
     ClampedScroll scroll;
-    math::Rect frame;
-    math::Rect box;
+    math::Rect2D frame;
+    math::Rect2D box;
     TargetId key = 0;
     float padding = 0.0F;
     std::size_t firstTarget = 0;

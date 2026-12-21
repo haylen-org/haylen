@@ -59,7 +59,7 @@ std::optional<Fold> ContractScreen::read(const DeviceScreenClient::Fold& value) 
     return Fold{.bounds = value.bounds, .axis = static_cast<Fold::Axis>(value.axis), .state = static_cast<Fold::State>(value.state), .separating = value.separating, .occluding = value.occluding};
 }
 
-void ContractScreen::read(const DeviceScreenClient::Cutouts& value, std::vector<math::Rect>& cutouts) {
+void ContractScreen::read(const DeviceScreenClient::Cutouts& value, std::vector<math::Rect2D>& cutouts) {
     cutouts.clear();
     for (const HaylenRect& area : value.areas) {
         cutouts.push_back(core::ContractValues::fromC(area));

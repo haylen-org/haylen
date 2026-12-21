@@ -179,10 +179,10 @@ void GuiInspector::beginFrame() {
     std::ranges::sort(recorded, std::less<>(), &Drawn::node);
 }
 
-void GuiInspector::noteDrawn(const Context& context, const Component& node, const math::Rect& bounds) {
+void GuiInspector::noteDrawn(const Context& context, const Component& node, const math::Rect2D& bounds) {
     const Context::Reshape shape = context.getReshape();
     const math::Insets margin = node.getMargin(context.isRightToLeft());
-    const std::optional<math::Rect> clip = context.getClip();
+    const std::optional<math::Rect2D> clip = context.getClip();
     recording.push_back({
         .node = &node,
         .frame = context.getFrame(),
@@ -226,7 +226,7 @@ void GuiInspector::drawLayoutBounds(std::size_t first) const {
 
         list.AddRect({drawn.border.x, drawn.border.y}, {drawn.border.getRight(), drawn.border.getBottom()}, borderColor);
         if (drawn.screenClip && !drawn.screenClip->contains(drawn.border)) {
-            const math::Rect& clip = *drawn.screenClip;
+            const math::Rect2D& clip = *drawn.screenClip;
             list.AddRect({clip.x, clip.y}, {clip.getRight(), clip.getBottom()}, clipColor, 0.0F, 2.0F);
         }
     }
@@ -259,7 +259,7 @@ void GuiInspector::logEvent(std::uint64_t frame, std::string_view kind, const No
     }
 }
 
-math::Rect GuiInspector::outset(const math::Rect& rect, const math::Insets& insets) noexcept {
+math::Rect2D GuiInspector::outset(const math::Rect2D& rect, const math::Insets& insets) noexcept {
     return {rect.x - insets.left, rect.y - insets.top, rect.width + insets.getHorizontal(), rect.height + insets.getVertical()};
 }
 

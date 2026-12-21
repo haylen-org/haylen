@@ -174,7 +174,7 @@ Gizmo3DBinding::Pointer Gizmo3DBinding::readPointer(lua_State* L, const Camera3D
         options = index + 2;
     }
 
-    std::optional<haylen::math::Rect> destination;
+    std::optional<haylen::math::Rect2D> destination;
     if (!lua_isnoneornil(L, options)) {
         luaL_checktype(L, options, LUA_TTABLE);
         lua::Table::checkFields(L, options, {kPointerFields});
@@ -190,7 +190,7 @@ Gizmo3DBinding::Pointer Gizmo3DBinding::readPointer(lua_State* L, const Camera3D
     return pointer;
 }
 
-haylen::graphics::GizmoView Gizmo3DBinding::getView(const Camera3D& camera, const haylen::math::Rect& destination) {
+haylen::graphics::GizmoView Gizmo3DBinding::getView(const Camera3D& camera, const haylen::math::Rect2D& destination) {
     return Gizmo3D::getView(camera, destination);
 }
 

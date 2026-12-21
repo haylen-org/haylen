@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Component.hpp"
@@ -31,7 +31,7 @@ class SplitterTest : public ::testing::Test, public test::UiFixture {
 
     // The middle of the gutter after a pane, where the handle after it lies.
     [[nodiscard]] math::Vec2 getHandleAfter(const Gui& gui, std::string_view pane) {
-        const math::Rect& bounds = getBounds(gui, pane);
+        const math::Rect2D& bounds = getBounds(gui, pane);
         return {bounds.getRight() + getMetric(Theme::Metric::SplitterSize) * 0.5F, bounds.getCenter().y};
     }
 
@@ -44,18 +44,18 @@ class SplitterTest : public ::testing::Test, public test::UiFixture {
 TEST_F(SplitterTest, SharesTheRoomByTheWeightsOfThePanes) {
     auto gui = mountPanes(R"("sizes": [1, 2, 1], )");
     frames(2);
-    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect{0.0F, 0.0F, 100.0F, 100.0F}));
-    EXPECT_EQ(getBounds(*gui, "b"), (math::Rect{110.0F, 0.0F, 200.0F, 100.0F}));
-    EXPECT_EQ(getBounds(*gui, "c"), (math::Rect{320.0F, 0.0F, 100.0F, 100.0F}));
+    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect2D{0.0F, 0.0F, 100.0F, 100.0F}));
+    EXPECT_EQ(getBounds(*gui, "b"), (math::Rect2D{110.0F, 0.0F, 200.0F, 100.0F}));
+    EXPECT_EQ(getBounds(*gui, "c"), (math::Rect2D{320.0F, 0.0F, 100.0F, 100.0F}));
 
     gui->set("split", {{"direction", "rightToLeft"}});
     frames(2);
-    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect{320.0F, 0.0F, 100.0F, 100.0F}));
-    EXPECT_EQ(getBounds(*gui, "c"), (math::Rect{0.0F, 0.0F, 100.0F, 100.0F}));
+    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect2D{320.0F, 0.0F, 100.0F, 100.0F}));
+    EXPECT_EQ(getBounds(*gui, "c"), (math::Rect2D{0.0F, 0.0F, 100.0F, 100.0F}));
 
     gui->set("split", {{"axis", "vertical"}, {"direction", "inherit"}, {"height", 320}});
     frames(2);
-    EXPECT_EQ(getBounds(*gui, "b"), (math::Rect{0.0F, 85.0F, 420.0F, 150.0F}));
+    EXPECT_EQ(getBounds(*gui, "b"), (math::Rect2D{0.0F, 85.0F, 420.0F, 150.0F}));
 }
 
 // A pane keeps the minimum size of the splitter or of its own node, the others share what is left, and a room too small for the minimums shrinks the panes by them alike.
@@ -150,8 +150,8 @@ TEST_F(SplitterTest, CutsEveryPaneAtItsEdges) {
     // clang-format on
     frames(2);
     EXPECT_TRUE(hasClip(getUi(), getBounds(*gui, "a")));
-    const math::Rect& wide = getBounds(*gui, "wide");
-    const math::Rect& next = getBounds(*gui, "next");
+    const math::Rect2D& wide = getBounds(*gui, "wide");
+    const math::Rect2D& next = getBounds(*gui, "next");
     ASSERT_GT(wide.getRight(), next.x + 20.0F);
     click({next.x + 20.0F, wide.getCenter().y});
     EXPECT_EQ(findLastEvent("click").id, "next");
@@ -168,7 +168,7 @@ TEST_F(SplitterTest, KeepsAFingerOnAHandleFromTheScrollAroundIt) {
     // clang-format on
     frames(2);
     const float top = getBounds(*gui, "split").y;
-    const math::Rect& first = getBounds(*gui, "a");
+    const math::Rect2D& first = getBounds(*gui, "a");
     ASSERT_EQ(first.height, 200.0F);
     const math::Vec2 handle{first.getCenter().x, first.getBottom() + getMetric(Theme::Metric::SplitterSize) * 0.5F};
     swipe(handle, handle - math::Vec2{0.0F, 80.0F});

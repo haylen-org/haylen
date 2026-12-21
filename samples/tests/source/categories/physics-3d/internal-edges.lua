@@ -40,7 +40,7 @@ function InternalEdges:enter()
     end
     self:buildFloor()
     self.clock = InternalEdges.interval
-    self:look({yaw = math.rad(-30), bounds = m.box({-4.5, 0, -2}, {4.5, 0.6, 2})})
+    self:look({yaw = math.rad(-30), bounds = m.box3d({-4.5, 0, -2}, {4.5, 0.6, 2})})
     self:legend({{'scenery', 'Edges of the triangles'}, {'accent', 'Crate'}})
 
     self:frame({
@@ -145,7 +145,7 @@ end
 
 -- A tap or the action button aims the next launches at the point of the floor under the ray and launches at once, while a point at the start keeps the aim it had.
 function InternalEdges:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if not hit then
         return
     end

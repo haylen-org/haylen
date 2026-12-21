@@ -35,17 +35,17 @@ bool PopupField::follow(Context& context, const Popup& popup) {
     return true;
 }
 
-void PopupField::paint(Painter& painter, Context& context, const math::Rect& content, std::string_view shown, bool empty) {
+void PopupField::paint(Painter& painter, Context& context, const math::Rect2D& content, std::string_view shown, bool empty) {
     const float padding = context.getMetric(Theme::Metric::ControlPaddingX) * 0.5F;
     const float chevron = content.height * 0.5F;
-    const math::Rect inner = content.inset(Surfaces::getPadding(context, Theme::Surface::Field));
-    const math::Rect label = context.mirror({inner.x + padding, inner.y, inner.width - padding * 2.0F - chevron, inner.height}, inner);
+    const math::Rect2D inner = content.inset(Surfaces::getPadding(context, Theme::Surface::Field));
+    const math::Rect2D label = context.mirror({inner.x + padding, inner.y, inner.width - padding * 2.0F - chevron, inner.height}, inner);
     Typography::drawAligned(painter, context, Theme::Font::Body, label, context.getColor(empty ? Theme::Color::TextMuted : Theme::Color::Text), shown, Alignment::Start);
     const math::Vec2 center = context.mirror({inner.getRight() - padding - chevron, inner.y, chevron, inner.height}, inner).getCenter();
     Widgets::arrow(painter, context, center, chevron * 0.5F, ImGuiDir_Down, context.getColor(Theme::Color::TextMuted));
 }
 
-void PopupField::paintHighlight(Painter& painter, Context& context, const math::Rect& bounds, bool hovering) const {
+void PopupField::paintHighlight(Painter& painter, Context& context, const math::Rect2D& bounds, bool hovering) const {
     const Theme::Surface surface = opened ? Theme::Surface::FieldFocused : Theme::Surface::Field;
     Surfaces::draw(painter, context, surface, bounds, context.getColor(hovering ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(opened ? Theme::Color::Focus : Theme::Color::Border));
 }

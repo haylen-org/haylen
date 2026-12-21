@@ -196,7 +196,7 @@ function Stage3D:screenBox(box, pane)
             end
         end
     end
-    return m.rect(left, top, right - left, bottom - top)
+    return m.rect2d(left, top, right - left, bottom - top)
 end
 
 -- Sets every label of each pane beside what it names as the camera sees it now, inside the free part of the pane, with the markers, the gizmo and the names of the handles where the handles stand now.

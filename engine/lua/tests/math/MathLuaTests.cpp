@@ -6,7 +6,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/EasingCurve.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -49,22 +49,22 @@ TEST_F(MathLuaTest, WorksWithVectors) {
 }
 
 TEST_F(MathLuaTest, WorksWithRectangles) {
-    lua("r = m.rect(10, 20, 100, 50)");
+    lua("r = m.rect2d(10, 20, 100, 50)");
     EXPECT_EQ(lua("return r:left() .. ' ' .. r:right() .. ' ' .. r:top() .. ' ' .. r:bottom()"), "10.0 110.0 20.0 70.0");
     EXPECT_EQ(lua("return r:center().x .. ' ' .. r:size().y .. ' ' .. tostring(r:empty())"), "60.0 50.0 false");
     EXPECT_EQ(lua("return r:contains({x = 15, y = 25}) and r:contains(m.vec2(20, 30)) and r:contains({x = 20, y = 30, width = 5, height = 5})"), "true");
-    EXPECT_EQ(lua("return r:contains(m.rect(0, 0, 500, 500))"), "false");
-    EXPECT_EQ(lua("return r:intersects({x = 100, y = 60, width = 50, height = 50}) and r:intersection(m.rect(100, 60, 50, 50)).width == 10"), "true");
-    EXPECT_EQ(lua("return r:merged(m.rect(0, 0, 1, 1)).x .. ' ' .. r:expanded(5).width"), "0.0 110.0");
-    EXPECT_EQ(lua("return r == m.rect(10, 20, 100, 50)"), "true");
-    EXPECT_EQ(lua("return tostring(m.rect(1, 2, 3, 4))"), "Rect(1.0, 2.0, 3.0, 4.0)");
+    EXPECT_EQ(lua("return r:contains(m.rect2d(0, 0, 500, 500))"), "false");
+    EXPECT_EQ(lua("return r:intersects({x = 100, y = 60, width = 50, height = 50}) and r:intersection(m.rect2d(100, 60, 50, 50)).width == 10"), "true");
+    EXPECT_EQ(lua("return r:merged(m.rect2d(0, 0, 1, 1)).x .. ' ' .. r:expanded(5).width"), "0.0 110.0");
+    EXPECT_EQ(lua("return r == m.rect2d(10, 20, 100, 50)"), "true");
+    EXPECT_EQ(lua("return tostring(m.rect2d(1, 2, 3, 4))"), "Rect2D(1.0, 2.0, 3.0, 4.0)");
     EXPECT_NE(lua("return r:contains('x')").find("error: "), std::string::npos);
 
-    EXPECT_EQ(lua("return tostring(m.fromMinMax({10, 20}, {110, 70})) .. ' ' .. tostring(m.fromCenter({60, 45}, {100, 50}))"), "Rect(10.0, 20.0, 100.0, 50.0) Rect(10.0, 20.0, 100.0, 50.0)");
+    EXPECT_EQ(lua("return tostring(m.fromMinMax({10, 20}, {110, 70})) .. ' ' .. tostring(m.fromCenter({60, 45}, {100, 50}))"), "Rect2D(10.0, 20.0, 100.0, 50.0) Rect2D(10.0, 20.0, 100.0, 50.0)");
     EXPECT_EQ(lua("return tostring(r:position()) .. ' ' .. tostring(r:min()) .. ' ' .. tostring(r:max()) .. ' ' .. r:area()"), "Vec2(10.0, 20.0) Vec2(10.0, 20.0) Vec2(110.0, 70.0) 5000.0");
-    EXPECT_EQ(lua("return tostring(r:inset(5)) .. ' ' .. tostring(r:inset({left = 10, top = 0, right = 20, bottom = 5}))"), "Rect(15.0, 25.0, 90.0, 40.0) Rect(20.0, 20.0, 70.0, 45.0)");
-    EXPECT_EQ(lua("return tostring(r:inset({60, 30, 60, 30}))"), "Rect(70.0, 50.0, 0.0, 0.0)");
-    EXPECT_EQ(lua("return tostring(r:translated({-10, 5})) .. ' ' .. tostring(r:clamp({500, -3}))"), "Rect(0.0, 25.0, 100.0, 50.0) Vec2(110.0, 20.0)");
+    EXPECT_EQ(lua("return tostring(r:inset(5)) .. ' ' .. tostring(r:inset({left = 10, top = 0, right = 20, bottom = 5}))"), "Rect2D(15.0, 25.0, 90.0, 40.0) Rect2D(20.0, 20.0, 70.0, 45.0)");
+    EXPECT_EQ(lua("return tostring(r:inset({60, 30, 60, 30}))"), "Rect2D(70.0, 50.0, 0.0, 0.0)");
+    EXPECT_EQ(lua("return tostring(r:translated({-10, 5})) .. ' ' .. tostring(r:clamp({500, -3}))"), "Rect2D(0.0, 25.0, 100.0, 50.0) Vec2(110.0, 20.0)");
     EXPECT_NE(lua("return r:inset({1, 2, 3})").find("Expected a number in field \"bottom\"."), std::string::npos);
     EXPECT_NE(lua("return r:inset('wide')").find("bad argument #1 to 'inset' (number or table with left, top, right and bottom expected, got string)"), std::string::npos);
 }
@@ -219,7 +219,7 @@ TEST_F(MathLuaTest, PushesCurvesInTheFormsItReads) {
 // Numbers reach Lua without a negative zero, so a rectangle whose corner the engine computed as -0 prints 0.
 TEST_F(MathLuaTest, PushesNumbersWithoutANegativeZero) {
     lua_State* L = fixture.lua();
-    lua::Stack::push(L, haylen::math::Rect{-0.0F, -0.0F, 1920.0F, 1080.0F});
+    lua::Stack::push(L, haylen::math::Rect2D{-0.0F, -0.0F, 1920.0F, 1080.0F});
     lua_setglobal(L, "visible");
     lua::Stack::push(L, -0.0);
     lua_setglobal(L, "zero");
@@ -240,20 +240,20 @@ TEST_F(MathLuaTest, RejectsCurvesWhoseValuesDoNotFit) {
 TEST_F(MathLuaTest, ConstructorsAcceptEveryValueForm) {
     EXPECT_EQ(lua("return tostring(m.vec2({3, 4})) .. ' ' .. tostring(m.vec2({x = 5, y = 6}))"), "Vec2(3.0, 4.0) Vec2(5.0, 6.0)");
     EXPECT_EQ(lua("local a = m.vec2(1, 2) local b = m.vec2(a) b.x = 9 return a.x .. ' ' .. b.x"), "1.0 9.0");
-    EXPECT_EQ(lua("return tostring(m.rect({1, 2, 3, 4})) .. ' ' .. tostring(m.rect({x = 5, y = 6, width = 7, height = 8}))"), "Rect(1.0, 2.0, 3.0, 4.0) Rect(5.0, 6.0, 7.0, 8.0)");
-    EXPECT_EQ(lua("local a = m.rect(1, 2, 3, 4) local b = m.rect(a) b.width = 0 return a.width .. ' ' .. b.width"), "3.0 0.0");
+    EXPECT_EQ(lua("return tostring(m.rect2d({1, 2, 3, 4})) .. ' ' .. tostring(m.rect2d({x = 5, y = 6, width = 7, height = 8}))"), "Rect2D(1.0, 2.0, 3.0, 4.0) Rect2D(5.0, 6.0, 7.0, 8.0)");
+    EXPECT_EQ(lua("local a = m.rect2d(1, 2, 3, 4) local b = m.rect2d(a) b.width = 0 return a.width .. ' ' .. b.width"), "3.0 0.0");
     EXPECT_EQ(lua("return m.color({1, 0.5, 0}):toHex() .. ' ' .. m.color({r = 0, g = 0, b = 1, a = 0.5}):toHex() .. ' ' .. m.color(m.black()):toHex()"), "#FFFF8000 #800000FF #FF000000");
     EXPECT_NE(lua("return m.vec2({1})").find("Expected a number in field \"y\"."), std::string::npos);
-    EXPECT_NE(lua("return m.rect(true)").find("Rect or table with x, y, width and height expected, got boolean"), std::string::npos);
+    EXPECT_NE(lua("return m.rect2d(true)").find("Rect or table with x, y, width and height expected, got boolean"), std::string::npos);
     EXPECT_NE(lua("return m.color({1, 0})").find("Expected a number in field \"b\"."), std::string::npos);
 }
 
 TEST_F(MathLuaTest, MeasuresCirclesAndSegments) {
     EXPECT_EQ(lua("return m.intersects({center = {0, 0}, radius = 5}, {{8, 0}, 3}) and not m.intersects({{0, 0}, 5}, {{9, 0}, 3})"), "true");
-    EXPECT_EQ(lua("return m.intersects({{0, 0}, 5}, m.rect(4, -1, 10, 2)) and not m.intersects({{0, 0}, 5}, {4, 4, 10, 10})"), "true");
+    EXPECT_EQ(lua("return m.intersects({{0, 0}, 5}, m.rect2d(4, -1, 10, 2)) and not m.intersects({{0, 0}, 5}, {4, 4, 10, 10})"), "true");
     EXPECT_EQ(lua("return tostring(m.intersection({{0, 0}, {10, 10}}, {start = {0, 10}, ['end'] = {10, 0}})) .. ' ' .. tostring(m.intersection({{0, 0}, {1, 0}}, {{0, 1}, {1, 1}}))"), "Vec2(5.0, 5.0) nil");
     EXPECT_EQ(lua("return tostring(m.closestPoint({{0, 0}, {10, 0}}, {4, 3})) .. ' ' .. m.distanceToSegment({{0, 0}, {10, 0}}, {13, 4})"), "Vec2(4.0, 0.0) 5.0");
-    EXPECT_EQ(lua("return tostring(m.bounds({{3, 1}, {-2, 4}, {5, -1}})) .. ' ' .. tostring(m.bounds({}))"), "Rect(-2.0, -1.0, 7.0, 5.0) Rect(0.0, 0.0, 0.0, 0.0)");
+    EXPECT_EQ(lua("return tostring(m.bounds({{3, 1}, {-2, 4}, {5, -1}})) .. ' ' .. tostring(m.bounds({}))"), "Rect2D(-2.0, -1.0, 7.0, 5.0) Rect2D(0.0, 0.0, 0.0, 0.0)");
     EXPECT_NE(lua("return m.intersects({radius = 5}, {{0, 0}, 1})").find("Expected a point in field \"center\"."), std::string::npos);
     EXPECT_NE(lua("return m.intersects(5, {0, 0, 1, 1})").find("table with center and radius expected, got number"), std::string::npos);
     EXPECT_NE(lua("return m.closestPoint(5, {0, 0})").find("table with start and end expected"), std::string::npos);
@@ -270,7 +270,7 @@ TEST_F(MathLuaTest, AnalyzesPolygons) {
 }
 
 TEST_F(MathLuaTest, SamplesPoissonDisks) {
-    EXPECT_EQ(lua("local points = m.poissonDisk2d({area = m.rect(0, 0, 200, 200), minimumDistance = 30, seed = 9}) return #points > 10"), "true");
+    EXPECT_EQ(lua("local points = m.poissonDisk2d({area = m.rect2d(0, 0, 200, 200), minimumDistance = 30, seed = 9}) return #points > 10"), "true");
     EXPECT_EQ(lua("local a = m.poissonDisk2d({area = {0, 0, 100, 100}, minimumDistance = 20, seed = 2}) local b = m.poissonDisk2d({area = {0, 0, 100, 100}, minimumDistance = 20, seed = 2}) return #a == #b and a[1] == b[1]"), "true");
     EXPECT_EQ(lua("local points = m.poissonDisk2d({area = {0, 0, 200, 200}, minimumDistance = 20, random = m.random(4), accept = function(p) return p.x < 100 end}) for _, p in ipairs(points) do if p.x >= 100 then return false end end return #points > 0"), "true");
     EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 100, 100}, minimumDistance = 20, accept = function() error('rejected') end})").find("rejected"), std::string::npos);

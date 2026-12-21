@@ -1001,7 +1001,7 @@ Device::Attachment& Device::getAttachment(ImageRecord& image, int mipLevel, int 
     return image.attachments.emplace_back(std::move(attachment));
 }
 
-void Device::applyViewport(const math::Rect& pixels) {
+void Device::applyViewport(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }
@@ -1015,7 +1015,7 @@ void Device::applyViewport(const math::Rect& pixels) {
     context->RSSetViewports(1, &viewport);
 }
 
-void Device::applyScissor(const math::Rect& pixels) {
+void Device::applyScissor(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }

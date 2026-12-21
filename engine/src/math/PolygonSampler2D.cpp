@@ -5,14 +5,14 @@
 #include <stdexcept>
 
 #include "haylen/math/Geometry2D.hpp"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::math {
 
 // Sampling picks a triangle by its share of the area, so the shape is split into triangles once.
-PolygonSampler2D::PolygonSampler2D(std::span<const std::vector<Vec2>> outlines) : shape(Polygon::unite(outlines)) {
-    for (const std::vector<Vec2>& triangle : Polygon::decompose(shape, 3)) {
+PolygonSampler2D::PolygonSampler2D(std::span<const std::vector<Vec2>> outlines) : shape(Polygon2D::unite(outlines)) {
+    for (const std::vector<Vec2>& triangle : Polygon2D::decompose(shape, 3)) {
         area += std::fabs(Geometry2D::signedArea(triangle));
         triangles.push_back({triangle[0], triangle[1], triangle[2]});
         cumulativeAreas.push_back(area);

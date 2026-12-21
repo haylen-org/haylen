@@ -6,7 +6,7 @@
 
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -54,8 +54,8 @@ class Window final : public Linear {
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Insets getPadding(Context& context) const override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layout, const math::Rect&) override;
-    void render(Context& context, const math::Rect&) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect2D&) override;
+    void render(Context& context, const math::Rect2D&) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     [[nodiscard]] bool playsOwnPaint() const noexcept override {
@@ -67,10 +67,10 @@ class Window final : public Linear {
     static constexpr float kShadowLift = 1.5F;
 
     [[nodiscard]] math::Vec2 getSize(LayoutContext& layout);
-    [[nodiscard]] math::Rect getCloseArea(Context& context, const math::Rect& bar) const;
-    [[nodiscard]] math::Rect getGrip(Context& context, const math::Rect& bar) const;
-    void drawTitle(Context& context, const math::Rect& bar);
-    void paintTitle(Painter& painter, Context& context, const math::Rect& bar) const;
+    [[nodiscard]] math::Rect2D getCloseArea(Context& context, const math::Rect2D& bar) const;
+    [[nodiscard]] math::Rect2D getGrip(Context& context, const math::Rect2D& bar) const;
+    void drawTitle(Context& context, const math::Rect2D& bar);
+    void paintTitle(Painter& painter, Context& context, const math::Rect2D& bar) const;
     void close(Context& context);
 
     TextValue title;

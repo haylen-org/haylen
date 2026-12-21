@@ -32,12 +32,12 @@ namespace haylen::lua::graphics3d {
 
 using haylen::graphics3d::Camera3D;
 
-haylen::math::Rect Camera3DBinding::readDestination(lua_State* L, int index) {
+haylen::math::Rect2D Camera3DBinding::readDestination(lua_State* L, int index) {
     if (lua_isnoneornil(L, index)) {
         return lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect();
     }
 
-    return lua::Stack::read<haylen::math::Rect>(L, index);
+    return lua::Stack::read<haylen::math::Rect2D>(L, index);
 }
 
 // The options are the properties of the camera, which take their checks, and `target` turns the camera to look at a point once it stands at its position.
@@ -579,7 +579,7 @@ int Camera3DBinding::getScissor(lua_State* L) {
 
 int Camera3DBinding::setScissor(lua_State* L) {
     Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
-    const auto value = lua::Stack::read<std::optional<haylen::math::Rect>>(L, 3);
+    const auto value = lua::Stack::read<std::optional<haylen::math::Rect2D>>(L, 3);
     if (value) {
         Camera3D::checkPart(*value);
     }

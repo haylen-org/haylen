@@ -57,7 +57,7 @@ void CameraRig2D::moveGoal(math::Vec2 target, math::Vec2 worldView) noexcept {
     goal.y = std::clamp(goal.y, resting.y - slack.bottom, resting.y + slack.top);
 }
 
-void CameraRig2D::follow(math::Vec2 target, float deltaSeconds, const math::Rect& screen) noexcept {
+void CameraRig2D::follow(math::Vec2 target, float deltaSeconds, const math::Rect2D& screen) noexcept {
     if (!following) {
         following = true;
         lastTarget = target;
@@ -81,7 +81,7 @@ void CameraRig2D::follow(math::Vec2 target, float deltaSeconds, const math::Rect
     }
 }
 
-void CameraRig2D::update(math::Vec2 target, float deltaSeconds, const math::Rect& screen) {
+void CameraRig2D::update(math::Vec2 target, float deltaSeconds, const math::Rect2D& screen) {
     if (kind == Kind::Zones) {
         frameZone(target, deltaSeconds);
     }
@@ -89,13 +89,13 @@ void CameraRig2D::update(math::Vec2 target, float deltaSeconds, const math::Rect
     follow(project(target), deltaSeconds, screen);
 }
 
-void CameraRig2D::frame(std::span<const math::Vec2> points, float padding, float deltaSeconds, const math::Rect& screen) {
+void CameraRig2D::frame(std::span<const math::Vec2> points, float padding, float deltaSeconds, const math::Rect2D& screen) {
     requireKind(Kind::Follow, "Only a camera rig of the kind \"follow\" frames points.");
     if (points.empty()) {
         throw std::invalid_argument("Framing needs at least one point.");
     }
 
-    const math::Rect bounds = math::Geometry2D::bounds(points).expanded(padding);
+    const math::Rect2D bounds = math::Geometry2D::bounds(points).expanded(padding);
     const math::Vec2 viewSize = camera.getViewRect(screen).getSize();
     const float fit = std::min(viewSize.x / std::max(bounds.width, 1e-3F), viewSize.y / std::max(bounds.height, 1e-3F));
     const math::Vec2 wanted{fit, fit};
@@ -106,7 +106,7 @@ void CameraRig2D::frame(std::span<const math::Vec2> points, float padding, float
     follow(camera.anchor == Camera::Anchor::TopLeft ? center - camera.getWorldViewSize(screen) * 0.5F : center, deltaSeconds, screen);
 }
 
-void CameraRig2D::snapTo(math::Vec2 point, const math::Rect& screen) noexcept {
+void CameraRig2D::snapTo(math::Vec2 point, const math::Rect2D& screen) noexcept {
     following = true;
     lastTarget = point;
     lead = {};
@@ -114,7 +114,7 @@ void CameraRig2D::snapTo(math::Vec2 point, const math::Rect& screen) noexcept {
     camera.snapTo(point, screen);
 }
 
-void CameraRig2D::resetSmoothing(const math::Rect& screen) noexcept {
+void CameraRig2D::resetSmoothing(const math::Rect2D& screen) noexcept {
     if (following) {
         camera.position = camera.limitPosition(goal, screen);
     }
@@ -122,7 +122,7 @@ void CameraRig2D::resetSmoothing(const math::Rect& screen) noexcept {
     camera.resetSmoothing();
 }
 
-void CameraRig2D::align(const math::Rect& screen) noexcept {
+void CameraRig2D::align(const math::Rect2D& screen) noexcept {
     if (!following) {
         following = true;
         lastTarget = camera.position;
@@ -132,7 +132,7 @@ void CameraRig2D::align(const math::Rect& screen) noexcept {
     goal = camera.anchor == Camera::Anchor::TopLeft ? lastTarget + lead : getRestingPoint(lastTarget + lead, camera.getWorldViewSize(screen));
 }
 
-void CameraRig2D::drawDebug(Renderer2D& renderer, const math::Rect& screen, const DrawOrder& order) const {
+void CameraRig2D::drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder& order) const {
     if (camera.anchor == Camera::Anchor::TopLeft) {
         return;
     }
@@ -143,7 +143,7 @@ void CameraRig2D::drawDebug(Renderer2D& renderer, const math::Rect& screen, cons
     const math::Insets slack = getSlack(worldView);
     const math::Vec2 rest = getRestingPoint({}, worldView);
     const math::Vec2 anchorPoint = following ? goal : camera.position;
-    const math::Rect box = math::Rect::fromMinMax(anchorPoint - math::Vec2{slack.left, slack.top} - rest, anchorPoint + math::Vec2{slack.right, slack.bottom} - rest);
+    const math::Rect2D box = math::Rect2D::fromMinMax(anchorPoint - math::Vec2{slack.left, slack.top} - rest, anchorPoint + math::Vec2{slack.right, slack.bottom} - rest);
     renderer.drawRectOutline(box, thickness, math::Color::fromHex(0xFFD84AE0U), order);
 
     if (following) {
@@ -262,7 +262,7 @@ CameraRig2D::Framing CameraRig2D::mix(const Framing& start, const Framing& end, 
     if (start.limits && end.limits) {
         const math::Vec2 low = math::Vec2::lerp(start.limits->getMin(), end.limits->getMin(), amount);
         const math::Vec2 high = math::Vec2::lerp(start.limits->getMax(), end.limits->getMax(), amount);
-        result.limits = math::Rect::fromMinMax(low, high);
+        result.limits = math::Rect2D::fromMinMax(low, high);
     } else {
         result.limits = end.limits;
     }

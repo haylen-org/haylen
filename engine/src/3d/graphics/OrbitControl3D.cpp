@@ -38,13 +38,13 @@ void OrbitControl3D::setTarget(math::Vec3 value) {
     goalTarget = keepInBounds(value);
 }
 
-void OrbitControl3D::setTargetBounds(const std::optional<math::Box>& value) {
+void OrbitControl3D::setTargetBounds(const std::optional<math::Box3D>& value) {
     checkTargetBounds(value);
     options.targetBounds = value;
     goalTarget = keepInBounds(goalTarget);
 }
 
-void OrbitControl3D::checkTargetBounds(const std::optional<math::Box>& value) {
+void OrbitControl3D::checkTargetBounds(const std::optional<math::Box3D>& value) {
     if (value && !(value->min.isFinite() && value->max.isFinite() && !value->isEmpty())) {
         throw std::invalid_argument("The target bounds of an orbit control must be a box whose corners are finite, with its least corner at most its most along each axis.");
     }
@@ -55,7 +55,7 @@ math::Vec3 OrbitControl3D::keepInBounds(math::Vec3 point) const noexcept {
         return point;
     }
 
-    const math::Box& bounds = *options.targetBounds;
+    const math::Box3D& bounds = *options.targetBounds;
     return {std::clamp(point.x, bounds.min.x, bounds.max.x), std::clamp(point.y, bounds.min.y, bounds.max.y), std::clamp(point.z, bounds.min.z, bounds.max.z)};
 }
 

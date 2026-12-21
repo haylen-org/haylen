@@ -5,8 +5,8 @@
 #include <SDL3/SDL_video.h>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
@@ -22,9 +22,9 @@ class LinuxDesktop final {
     static void checkStyle(const WindowStyle& value);
     void applyStyle(const WindowStyle& value);
     static void setBackground(const math::Color& value);
-    [[nodiscard]] static math::Rect getFrame();
-    void setFrame(const math::Rect& value);
-    void setPassthrough(platform::Window::Passthrough mode, std::span<const math::Polygon::Outline> regions);
+    [[nodiscard]] static math::Rect2D getFrame();
+    void setFrame(const math::Rect2D& value);
+    void setPassthrough(platform::Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions);
     void startDrag();
     [[nodiscard]] static DesktopClient::Limits getLimits() noexcept;
     void watch();

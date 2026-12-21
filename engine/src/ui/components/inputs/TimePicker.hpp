@@ -8,7 +8,7 @@
 #include <imgui.h>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/InteractionState.hpp"
@@ -47,7 +47,7 @@ class TimePicker final : public Component {
 
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
@@ -57,7 +57,7 @@ class TimePicker final : public Component {
         int minutes = 0;
         bool period = false;
         bool minute = false;
-        math::Rect area;
+        math::Rect2D area;
     };
 
     static constexpr int kColumns = 6;
@@ -69,7 +69,7 @@ class TimePicker final : public Component {
     [[nodiscard]] bool isTwelveHours(Context& context) const;
 
     // Lays out the cells of the grids in the box, which `measureGrids` measures.
-    void placeCells(Context& context, const math::Rect& box);
+    void placeCells(Context& context, const math::Rect2D& box);
     [[nodiscard]] math::Vec2 measureGrids(Context& context) const;
     [[nodiscard]] int getChosenMinutes() const noexcept;
     [[nodiscard]] bool isChosen(const Cell& cell) const noexcept;
@@ -81,7 +81,7 @@ class TimePicker final : public Component {
     // Draws the grids while they are open, and returns the cell that the person picked.
     [[nodiscard]] std::optional<Cell> drawGrids(Context& context);
     void paintGrids(Painter& painter, Context& context) const;
-    void paintRing(Painter& painter, Context& context, const math::Rect& area, ImGuiID item) const;
+    void paintRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item) const;
 
     std::string value;
     TextValue placeholder;

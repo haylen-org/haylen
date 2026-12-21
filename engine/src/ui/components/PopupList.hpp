@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
 namespace haylen::ui {
@@ -17,7 +17,7 @@ class Popup;
 class PopupList final {
   public:
     // Draws the popup next to its anchor when it is open, and returns the item picked this frame, which also closes it. The current item starts with the focus.
-    [[nodiscard]] static std::optional<std::string> draw(Context& context, Popup& popup, const std::vector<ChoiceItem>& items, std::string_view current, const math::Rect& anchor, float minimumWidth);
+    [[nodiscard]] static std::optional<std::string> draw(Context& context, Popup& popup, const std::vector<ChoiceItem>& items, std::string_view current, const math::Rect2D& anchor, float minimumWidth);
 
     [[nodiscard]] static float getRowHeight(Context& context);
 

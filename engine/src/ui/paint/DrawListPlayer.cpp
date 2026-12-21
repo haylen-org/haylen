@@ -16,14 +16,14 @@ std::size_t DrawListPlayer::add(const Segment& segment) {
     return segments.size() - 1;
 }
 
-math::Rect DrawListPlayer::mapClip(const Segment& segment, const math::Rect& clip) noexcept {
+math::Rect2D DrawListPlayer::mapClip(const Segment& segment, const math::Rect2D& clip) noexcept {
     return transformRect(segment.clipMap, clip);
 }
 
-math::Rect DrawListPlayer::transformRect(const math::Transform2D& transform, const math::Rect& rect) noexcept {
+math::Rect2D DrawListPlayer::transformRect(const math::Transform2D& transform, const math::Rect2D& rect) noexcept {
     const math::Vec2 first = transform.apply(rect.getMin());
     const math::Vec2 second = transform.apply(rect.getMax());
-    return math::Rect::fromMinMax(math::Vec2::min(first, second), math::Vec2::max(first, second));
+    return math::Rect2D::fromMinMax(math::Vec2::min(first, second), math::Vec2::max(first, second));
 }
 
 // A mirror across an axis swaps the edges that lie across it.
@@ -60,7 +60,7 @@ bool DrawListPlayer::drawsLayersBefore(const Segment& segment) noexcept {
     return segment.part != Part::AfterChildren && !segment.layers.empty();
 }
 
-void DrawListPlayer::play(graphics2d::Renderer2D& renderer, const Segment& segment, const math::Rect& clip) const {
+void DrawListPlayer::play(graphics2d::Renderer2D& renderer, const Segment& segment, const math::Rect2D& clip) const {
     Replay replay{.renderer = renderer, .segment = segment, .clip = clip};
     begin(replay);
 

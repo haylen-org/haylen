@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -21,7 +21,7 @@ class StaticSpriteBatch final {
         return resource != nullptr;
     }
     [[nodiscard]] std::size_t size() const noexcept;
-    [[nodiscard]] math::Rect getBounds() const noexcept;
+    [[nodiscard]] math::Rect2D getBounds() const noexcept;
     [[nodiscard]] const graphics::Texture& getTexture() const noexcept;
     [[nodiscard]] const std::shared_ptr<StaticBatchResource>& getResource() const noexcept {
         return resource;

@@ -432,7 +432,7 @@ void LayoutBuilder::shape(const Source& source, const BidiParagraph& bidi, std::
 }
 
 // Centered objects center on the middle of the text of their style, and top and bottom ones take their place once the line knows its height.
-LayoutBuilder::Piece LayoutBuilder::measureObject(std::size_t style, graphics::Texture texture, math::Rect source, math::Vec2 extent, math::Color tint, RichTextDocument::VerticalAlign align) {
+LayoutBuilder::Piece LayoutBuilder::measureObject(std::size_t style, graphics::Texture texture, math::Rect2D source, math::Vec2 extent, math::Color tint, RichTextDocument::VerticalAlign align) {
     const StyleFont& font = getStyleFont(style);
     const float ascent = font.face.font->getAscent(font.size);
     const float descent = font.face.font->getLineHeight(font.size) - ascent;
@@ -483,7 +483,7 @@ LayoutBuilder::Piece LayoutBuilder::measureImage(const RichTextDocument::Inline&
             layout.waitingForImages = true;
         }
 
-        const math::Rect source = image.region.value_or(texture.isValid() ? math::Rect{0.0F, 0.0F, texture.getSize().x, texture.getSize().y} : math::Rect{});
+        const math::Rect2D source = image.region.value_or(texture.isValid() ? math::Rect2D{0.0F, 0.0F, texture.getSize().x, texture.getSize().y} : math::Rect2D{});
         const math::Vec2 extent = fit(source.getSize() * options.scale, image.width, image.height);
         return measureObject(item.style, std::move(texture), source, extent, image.color, image.align);
     }
@@ -1293,7 +1293,7 @@ void LayoutBuilder::emitDecorations(const Flow& flow, const Line& line, const st
             if (key && placed[begin].piece < line.visibleEnd) {
                 const float x = placed[begin].x;
                 const float right = placed[end - 1].x + flow.pieces[placed[end - 1].piece].advance;
-                emit(*key, math::Rect{x, lineTop, right - x, lineHeight}, lowest, highest, first.level % 2 != 0);
+                emit(*key, math::Rect2D{x, lineTop, right - x, lineHeight}, lowest, highest, first.level % 2 != 0);
             }
 
             begin = end;
@@ -1302,7 +1302,7 @@ void LayoutBuilder::emitDecorations(const Flow& flow, const Line& line, const st
     // clang-format on
 
     const auto styleOf = [this](const Piece& piece) -> const RichTextDocument::Style& { return document.styles[piece.style]; };
-    runs([&](const Piece& piece) { return styleOf(piece).background; }, true, [&](math::Color color, const math::Rect& rect, std::size_t first, std::size_t last, bool rightToLeft) { addBox(Layout::Box::Kind::Background, rect, color, first, last, rightToLeft); });
+    runs([&](const Piece& piece) { return styleOf(piece).background; }, true, [&](math::Color color, const math::Rect2D& rect, std::size_t first, std::size_t last, bool rightToLeft) { addBox(Layout::Box::Kind::Background, rect, color, first, last, rightToLeft); });
 
     // clang-format off
     const auto decorate = [&](bool underline) {
@@ -1310,7 +1310,7 @@ void LayoutBuilder::emitDecorations(const Flow& flow, const Line& line, const st
             const RichTextDocument::Style& style = styleOf(piece);
             const bool shown = underline ? style.underline || (style.link && options.underlineLinks) : style.strike;
             return shown ? std::optional<std::size_t>(piece.style) : std::nullopt;
-        }, true, [&](std::size_t style, const math::Rect& rect, std::size_t first, std::size_t last, bool rightToLeft) {
+        }, true, [&](std::size_t style, const math::Rect2D& rect, std::size_t first, std::size_t last, bool rightToLeft) {
             const float size = getStyleFont(style).size;
             const float thickness = std::max(1.0F, size * kDecorationThickness);
             const float y = underline ? baseline + size * kUnderlineOffset : baseline - size * kStrikeOffset;
@@ -1321,11 +1321,11 @@ void LayoutBuilder::emitDecorations(const Flow& flow, const Line& line, const st
     decorate(true);
     decorate(false);
 
-    runs([&](const Piece& piece) { return styleOf(piece).link; }, false, [&](std::size_t link, const math::Rect& rect, std::size_t, std::size_t, bool) { layout.links.push_back({.rect = rect, .index = link}); });
-    runs([&](const Piece& piece) { return styleOf(piece).hint; }, false, [&](std::size_t hint, const math::Rect& rect, std::size_t, std::size_t, bool) { layout.hints.push_back({.rect = rect, .index = hint}); });
+    runs([&](const Piece& piece) { return styleOf(piece).link; }, false, [&](std::size_t link, const math::Rect2D& rect, std::size_t, std::size_t, bool) { layout.links.push_back({.rect = rect, .index = link}); });
+    runs([&](const Piece& piece) { return styleOf(piece).hint; }, false, [&](std::size_t hint, const math::Rect2D& rect, std::size_t, std::size_t, bool) { layout.hints.push_back({.rect = rect, .index = hint}); });
 }
 
-void LayoutBuilder::addBox(Layout::Box::Kind kind, const math::Rect& rect, math::Color color, std::size_t firstCharacter, std::size_t lastCharacter, bool rightToLeft) {
+void LayoutBuilder::addBox(Layout::Box::Kind kind, const math::Rect2D& rect, math::Color color, std::size_t firstCharacter, std::size_t lastCharacter, bool rightToLeft) {
     layout.boxes.push_back({.kind = kind, .rect = rect, .color = color, .firstCharacter = firstCharacter, .lastCharacter = lastCharacter, .rightToLeft = rightToLeft});
 }
 
@@ -1359,7 +1359,7 @@ void LayoutBuilder::emitTable(const Block& block, math::Vec2 origin, float width
         const float before = std::accumulate(laid.columns.begin(), laid.columns.begin() + static_cast<std::ptrdiff_t>(column), 0.0F);
         const float x = laid.rightToLeft ? left + tableWidth - before - laid.columns[column] : left + before;
         const float y = origin.y + std::accumulate(laid.rows.begin(), laid.rows.begin() + static_cast<std::ptrdiff_t>(row), 0.0F);
-        const math::Rect area{x, y, laid.columns[column], laid.rows[row]};
+        const math::Rect2D area{x, y, laid.columns[column], laid.rows[row]};
         const std::size_t next = layout.characters.size();
 
         if (cell.background) {
@@ -1367,7 +1367,7 @@ void LayoutBuilder::emitTable(const Block& block, math::Vec2 origin, float width
         }
 
         if (cell.border) {
-            for (const math::Rect& edge : {math::Rect{area.x, area.y, area.width, border}, math::Rect{area.x, area.getBottom() - border, area.width, border}, math::Rect{area.x, area.y, border, area.height}, math::Rect{area.getRight() - border, area.y, border, area.height}}) {
+            for (const math::Rect2D& edge : {math::Rect2D{area.x, area.y, area.width, border}, math::Rect2D{area.x, area.getBottom() - border, area.width, border}, math::Rect2D{area.x, area.y, border, area.height}, math::Rect2D{area.getRight() - border, area.y, border, area.height}}) {
                 addBox(Layout::Box::Kind::CellBorder, edge, *cell.border, next, next);
             }
         }

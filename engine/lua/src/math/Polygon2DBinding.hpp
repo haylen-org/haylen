@@ -12,7 +12,7 @@
 namespace haylen::lua::math {
 
 // Adds the `polygon` and `marchingSquares` tables of `haylen.math`. Shapes cross into Lua as lists of outlines, each a list of points, and a single outline also works wherever a shape does.
-class PolygonBinding final {
+class Polygon2DBinding final {
   public:
     // Sets the tables on the module table at the top of the stack.
     static void addFunctions(lua_State* L);

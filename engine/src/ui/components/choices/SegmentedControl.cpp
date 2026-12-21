@@ -157,7 +157,7 @@ text::Style SegmentedControl::getLabelStyle(Context& context, float width) const
     return style;
 }
 
-void SegmentedControl::render(Context& context, const math::Rect& bounds) {
+void SegmentedControl::render(Context& context, const math::Rect2D& bounds) {
     const float outer = context.getMetric(Theme::Metric::ControlRadius);
     segmentStates.resize(items.size());
     if (items.empty()) {
@@ -167,7 +167,7 @@ void SegmentedControl::render(Context& context, const math::Rect& bounds) {
     // Segments share the width as `layOut` divides it and each picks itself on a click. The whole control takes the focus and the presses around its segments, which lie over it.
     const int current = ChoiceItem::indexOf(items, selected);
     const math::Insets padding = getPadding(context);
-    const math::Rect inner = bounds.inset(padding);
+    const math::Rect2D inner = bounds.inset(padding);
     const float radius = Surfaces::getInnerRadius(outer, std::max(padding.left, padding.top));
     labelPadding = layOut(context, inner.width);
     const Widgets::Interaction body = Widgets::interact(context, getBounds(), outer, "##segments");
@@ -175,7 +175,7 @@ void SegmentedControl::render(Context& context, const math::Rect& bounds) {
     float offset = 0.0F;
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
-        const math::Rect segment = getSegment(context, inner, offset, widths[index]);
+        const math::Rect2D segment = getSegment(context, inner, offset, widths[index]);
         offset += widths[index];
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
@@ -202,14 +202,14 @@ void SegmentedControl::render(Context& context, const math::Rect& bounds) {
     }
 }
 
-math::Rect SegmentedControl::getSegment(const Context& context, const math::Rect& inner, float offset, float width) {
+math::Rect2D SegmentedControl::getSegment(const Context& context, const math::Rect2D& inner, float offset, float width) {
     return context.mirror({std::floor(inner.x + offset), inner.y, std::floor(inner.x + offset + width) - std::floor(inner.x + offset), inner.height}, inner);
 }
 
 // The picked segment is a pill inside the padding of the control, rounded on every corner with the curve of the control inside that padding, so it never covers its rim and its corners stay concentric with its corners. The hovered segments paint as the highlight between the control and the pill.
 void SegmentedControl::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect2D& bounds = paintContext.getBounds();
     const float outer = context.getMetric(Theme::Metric::ControlRadius);
     Surfaces::draw(painter, context, Theme::Surface::Segment, bounds, context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border), outer);
     painter.drawLayer(PaintLayer::Highlight);
@@ -219,12 +219,12 @@ void SegmentedControl::paint(PaintContext& paintContext, Painter& painter) {
 
     const int current = ChoiceItem::indexOf(items, selected);
     const math::Insets padding = getPadding(context);
-    const math::Rect inner = paintContext.getContent().inset(padding);
+    const math::Rect2D inner = paintContext.getContent().inset(padding);
     const float radius = Surfaces::getInnerRadius(outer, std::max(padding.left, padding.top));
     float offset = 0.0F;
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
-        const math::Rect segment = getSegment(context, inner, offset, widths[index]);
+        const math::Rect2D segment = getSegment(context, inner, offset, widths[index]);
         offset += widths[index];
         const bool chosen = static_cast<int>(index) == current;
         if (!item.enabled) {
@@ -257,11 +257,11 @@ void SegmentedControl::paintHighlight(PaintContext& paintContext, Painter& paint
 
     const int current = ChoiceItem::indexOf(items, selected);
     const math::Insets padding = getPadding(context);
-    const math::Rect inner = paintContext.getContent().inset(padding);
+    const math::Rect2D inner = paintContext.getContent().inset(padding);
     const float radius = Surfaces::getInnerRadius(context.getMetric(Theme::Metric::ControlRadius), std::max(padding.left, padding.top));
     float offset = 0.0F;
     for (std::size_t index = 0; index < items.size(); ++index) {
-        const math::Rect segment = getSegment(context, inner, offset, widths[index]);
+        const math::Rect2D segment = getSegment(context, inner, offset, widths[index]);
         offset += widths[index];
         const InteractionState& state = segmentStates[index];
         if (static_cast<int>(index) == current || !state.has(InteractionState::State::Hovered)) {
@@ -282,7 +282,7 @@ void SegmentedControl::paintHighlight(PaintContext& paintContext, Painter& paint
 }
 
 // Wrapped lines center themselves in the room of the label, and a single line centers as a whole.
-void SegmentedControl::paintLabel(Painter& painter, Context& context, const math::Rect& area, std::string_view label, math::Color color) const {
+void SegmentedControl::paintLabel(Painter& painter, Context& context, const math::Rect2D& area, std::string_view label, math::Color color) const {
     text::Style style = getLabelStyle(context, std::max(1.0F, area.width));
     style.color = color;
     const math::Vec2 size = Typography::layout(context, Theme::Font::Button, label, style)->size;

@@ -13,7 +13,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/input/Key.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
@@ -39,7 +39,7 @@ class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     // The row of the table of values that shows the value at the path, such as `watched.values`.
-    [[nodiscard]] haylen::math::Rect getRow(std::string_view path) {
+    [[nodiscard]] haylen::math::Rect2D getRow(std::string_view path) {
         const haylen::ui::Collection& table = getWindow().getCollection("values");
         for (std::size_t index = 0; index < table.getCount(); ++index) {
             if (table.getSource()->getId(index) != path) {
@@ -59,7 +59,7 @@ class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
 
     // Opens the row of the path with a click on its arrow, which the depth of the row indents.
     void open(std::string_view path, std::size_t depth) {
-        const haylen::math::Rect row = getRow(path);
+        const haylen::math::Rect2D row = getRow(path);
         const float indent = haylen::ui::Theme::debug().getMetric(haylen::ui::Theme::Metric::IconSize);
         click({row.x + indent * (static_cast<float>(depth) + 0.5F), row.getCenter().y});
         frames(2);
@@ -74,7 +74,7 @@ class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
                 continue;
             }
 
-            const haylen::math::Rect row = cell->getRoot().getBounds();
+            const haylen::math::Rect2D row = cell->getRoot().getBounds();
             click({row.getRight() - 8.0F, row.getCenter().y});
             type(text);
             key(haylen::input::Key::Enter);
@@ -95,15 +95,15 @@ class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
 TEST_F(InspectorWindowTest, FollowsAFingerAndStaysInsideTheSafeArea) {
     getFixture().runLua("values = {} for index = 1, 80 do values['value' .. index] = index end require('haylen.debug').watch('values', values) require('haylen.scene').push({}) require('haylen.debug').setInspectorVisible(true)");
     frames(2);
-    const haylen::math::Rect safe = getUi().getBackend().getSafeRect();
-    const haylen::math::Rect start = getBounds(getWindow(), haylen::debug::DebugWindowFrame::kWindowId);
+    const haylen::math::Rect2D safe = getUi().getBackend().getSafeRect();
+    const haylen::math::Rect2D start = getBounds(getWindow(), haylen::debug::DebugWindowFrame::kWindowId);
     EXPECT_LE(start.getRight(), safe.getRight());
     EXPECT_GE(start.y, safe.y);
 
     const float title = haylen::ui::Theme::debug().getMetric(haylen::ui::Theme::Metric::WindowTitleHeight);
     const haylen::math::Vec2 grip{start.x + 40.0F, start.y + title * 0.5F};
     swipe(grip, grip + haylen::math::Vec2{-200.0F, 30.0F});
-    const haylen::math::Rect moved = getBounds(getWindow(), haylen::debug::DebugWindowFrame::kWindowId);
+    const haylen::math::Rect2D moved = getBounds(getWindow(), haylen::debug::DebugWindowFrame::kWindowId);
     EXPECT_NEAR(moved.x, start.x - 200.0F, 1.0F);
     EXPECT_NEAR(moved.y, start.y + 30.0F, 1.0F);
 
@@ -113,7 +113,7 @@ TEST_F(InspectorWindowTest, FollowsAFingerAndStaysInsideTheSafeArea) {
 
     const haylen::math::Vec2 dragged{moved.x + 40.0F, moved.y + title * 0.5F};
     swipe(dragged, dragged + haylen::math::Vec2{4000.0F, 4000.0F});
-    const haylen::math::Rect kept = getBounds(getWindow(), haylen::debug::DebugWindowFrame::kWindowId);
+    const haylen::math::Rect2D kept = getBounds(getWindow(), haylen::debug::DebugWindowFrame::kWindowId);
     EXPECT_LE(kept.getRight(), safe.getRight() + 0.5F);
     EXPECT_LE(kept.y + title, safe.getBottom() + 0.5F);
 }
@@ -151,7 +151,7 @@ TEST_F(InspectorWindowTest, SetsTheFieldsOfTheSelectedValueAndSaysWhatAnEditChan
 
     open("watched", 0);
     open("watched.values", 1);
-    const haylen::math::Rect speed = getRow("watched.values.speed");
+    const haylen::math::Rect2D speed = getRow("watched.values.speed");
     click({speed.getRight() - 20.0F, speed.getCenter().y});
     frames(2);
     const std::optional<haylen::core::Json> fields = getWindow().getProperties("fields");

@@ -26,7 +26,7 @@ AppAntialiasing.makers = {
 }
 
 function AppAntialiasing:enter()
-    self:look({bounds = m.box({0.5, 0, -2.6}, {4.5, 2.2, 2.2})})
+    self:look({bounds = m.box3d({0.5, 0, -2.6}, {4.5, 2.2, 2.2})})
     self:ground(RenderGallery.plinth)
     self.turnAngle = 0
     self.methodsByName = {

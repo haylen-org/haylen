@@ -38,7 +38,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Style.hpp"
@@ -121,7 +121,7 @@ class Renderer2D final : public graphics::FrameSource {
 
     // The mask of a group: the alpha of a gradient laid over the area, or of an image stretched over it, in the coordinates of the transforms pushed when the group begins, where nothing past the area covers. The group shows inside what the mask covers, or outside it.
     struct GroupMask {
-        math::Rect area{};
+        math::Rect2D area{};
         std::optional<graphics::Gradient> gradient{};
         graphics::Texture image{};
         MaskMode mode = MaskMode::Inside;
@@ -208,7 +208,7 @@ class Renderer2D final : public graphics::FrameSource {
 
     // Draws a baked batch shifted by an offset in world units, which lets parallax layers reuse one batch. A baked batch takes no part mask.
     void drawStatic(const StaticSpriteBatch& batch, const DrawOrder& order = {}, math::Vec2 offset = {});
-    void drawNineSlice(const NineSlice& slice, const math::Rect& area, math::Color color = math::Color::white(), const DrawOrder& order = {}, float borderScale = 1.0F);
+    void drawNineSlice(const NineSlice& slice, const math::Rect2D& area, math::Color color = math::Color::white(), const DrawOrder& order = {}, float borderScale = 1.0F);
 
     // Draws a vector image in the place, size and look of the sprite, whose texture and source come from the raster of the image at the scale it covers on the screen, made on the task pool and kept in the vector atlas of the renderer. A sprite without a size takes the size of the image. A vector image draws without a part mask.
     void drawVector(const graphics::VectorImage& image, const Sprite& sprite);
@@ -243,10 +243,10 @@ class Renderer2D final : public graphics::FrameSource {
     // Adds up a soft circle of the radius around every point into a field and draws the surface where the field reaches the threshold, which merges nearby circles into one smooth shape, such as a liquid made of particles.
     void drawMetaballs(std::span<const math::Vec2> points, float radius, const MetaballStyle& style = kDefaultMetaballs, const DrawOrder& order = {});
 
-    void drawRect(const math::Rect& rect, math::Color color, const DrawOrder& order = {});
+    void drawRect(const math::Rect2D& rect, math::Color color, const DrawOrder& order = {});
 
     // Lines, polylines and the outlines of rectangles draw as strokes with butt ends and miter joins, so their edges fade over one pixel of the destination, a line thinner than a pixel fades by the share of the pixels it covers and a translucent line covers every pixel once. The outline of a rectangle runs inside it, and a thickness of 0 or less draws nothing.
-    void drawRectOutline(const math::Rect& rect, float thickness, math::Color color, const DrawOrder& order = {});
+    void drawRectOutline(const math::Rect2D& rect, float thickness, math::Color color, const DrawOrder& order = {});
     void drawLine(math::Vec2 from, math::Vec2 to, float thickness, math::Color color, const DrawOrder& order = {});
     void drawPolyline(std::span<const math::Vec2> points, float thickness, math::Color color, bool closed = false, const DrawOrder& order = {});
 
@@ -258,7 +258,7 @@ class Renderer2D final : public graphics::FrameSource {
     void drawShape(const Shape& shape, const DrawOrder& order = {});
 
     // Draws a box over the rectangle with its background, border, corners, shadows and outline, each as one quad whose edges the shader covers, so they fade over one pixel of the destination at any size. A box that only rounds its corners alike and has one solid border draws as a shape with the shape program, and any other box draws with the variant of the box program that its features need, so it pays only for what it shows. Throws `std::invalid_argument` for negative radii, widths, dashes, gaps or blurs, an exponent of a superellipse corner outside `Box2D::kMinExponent` to `Box2D::kMaxExponent`, values that are not finite, a material or a distortion.
-    void drawBox(const math::Rect& rect, const Box2D& box, const DrawOrder& order = {});
+    void drawBox(const math::Rect2D& rect, const Box2D& box, const DrawOrder& order = {});
 
     // Draws glass in the shape over what the canvas and the canvases before it in its destination drew behind it this frame, which a glass inside a group reads from the image of the group alone. The color of the shape multiplies the glass, its border draws over it and its texture stays empty, since the glass shows the image behind it. A material shades the glass with its shape program, which reads the image behind with `haylen_backdrop`. Each glass ends the pass of its destination, blurs what it reads in smaller images and goes on in a new pass, and a screen whose canvases hold glass draws into an image of its own that reaches the swapchain at the end of the frame. Throws `std::invalid_argument` for a shape with a texture, values the shape cannot draw, a negative blur, saturation, brightness, rim width or refraction, a rim outside 0 to 1, or a canvas with ambient light.
     void drawGlass(const Shape& shape, const Glass& glass, const DrawOrder& order = {});
@@ -315,7 +315,7 @@ class Renderer2D final : public graphics::FrameSource {
     [[nodiscard]] static std::string_view canvasKindName(CanvasKind value) noexcept;
 
     // Restricts the following draws of the open canvas to a rectangle in the coordinates of the pushed transforms until popped, inside the clips around it. A rectangle that the transforms keep upright clips by the scissor of the GPU. A rectangle with rounded corners, or one that the transforms turn or skew, clips through a mask of its shape, whose edge fades over one pixel of the destination, so what it holds draws as one image with the default draw order, as a mask draws. Throws `std::invalid_argument` for a negative radius, and `popClip` throws `std::logic_error` while a group or mask that began inside the clip is open.
-    void pushClip(const math::Rect& rect, float radius = 0.0F);
+    void pushClip(const math::Rect2D& rect, float radius = 0.0F);
     void popClip();
 
     // Places the following draws of the open canvas through the transform, after the transforms pushed before it, until popped: sprites, batches, nine-slices, text, meshes, strokes, shapes, polygons, paths, glass, image blends and metaballs, whose edges still fade over one pixel of the destination wherever the transform puts them. The clips and fades pushed while it is open take its coordinates too. A canvas starts without transforms and tints, and the groups and masks inside it keep them.
@@ -336,7 +336,7 @@ class Renderer2D final : public graphics::FrameSource {
     void popMask();
 
     // Fades the alpha of the following draws of the current canvas out toward the edges of a rectangle in canvas coordinates until popped, so what lies below them shows through. A fade does not clip, and draws past an edge that fades fade further, down to nothing. Nested fades multiply, and a draw takes the edges of the fades around it whose fade reaches into its clip, at most `kMaxFadeEdges`, past which it throws `std::length_error`. Throws `std::invalid_argument` for a negative length or a strength outside 0 to 1.
-    void pushFade(const math::Rect& rect, const Fade& fade);
+    void pushFade(const math::Rect2D& rect, const Fade& fade);
     void popFade();
 
     // Adds the offset to the layer of the following draws of the current canvas until popped. Nested offsets add up.
@@ -349,7 +349,7 @@ class Renderer2D final : public graphics::FrameSource {
     // Tells whether light maps store light in floating point, where the GPU device can render, blend and filter it, so lights brighter than 1 brighten the scene beyond its unlit colors. Otherwise light saturates at 1.
     [[nodiscard]] bool isHdrLighting() const noexcept;
     [[nodiscard]] const Stats& getStats() const noexcept;
-    [[nodiscard]] math::Rect getCanvasBounds() const noexcept;
+    [[nodiscard]] math::Rect2D getCanvasBounds() const noexcept;
 
     // Returns the length in canvas coordinates of one unit of the destination, a design unit on the screen or a pixel of a render target, so outlines keep their thickness at any zoom. It needs an active canvas.
     [[nodiscard]] float getCanvasUnitSize() const;
@@ -387,7 +387,7 @@ class Renderer2D final : public graphics::FrameSource {
     [[nodiscard]] static float getLeastScale(const math::Transform2D& transform) noexcept;
 
     // Adds a clip of the scissor of the GPU, a rectangle in canvas coordinates inside the clips around it.
-    void openScissor(const math::Rect& rect);
+    void openScissor(const math::Rect2D& rect);
     void addMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order, const math::Transform2D* transform, bool fadeEdges);
 
     // Opens the canvas of a group over the open canvas, and closes it again, moving its draws ahead of those of the canvas it drew over, which then opens again, and returns its image.

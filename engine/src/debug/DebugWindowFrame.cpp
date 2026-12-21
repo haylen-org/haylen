@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <string>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/EventQueue.hpp"
@@ -40,7 +40,7 @@ void DebugWindowFrame::show(ui::UiPlugin& ui, double seconds) {
 
 // The window first shows along its edge of the safe area at the size it asks for, which the safe area bounds, and the place of the window node is in design units.
 core::Json DebugWindowFrame::buildTree(ui::UiPlugin& ui) const {
-    const math::Rect safe = ui.getBackend().getSafeRect();
+    const math::Rect2D safe = ui.getBackend().getSafeRect();
     const math::Vec2 requested = window->getSize();
     const float width = std::max(0.0F, std::min(requested.x, safe.width - kMargin * 2.0F));
     const float height = std::max(0.0F, std::min(requested.y, safe.height - kMargin * 2.0F));

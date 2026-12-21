@@ -9,7 +9,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -75,15 +75,15 @@ class List final : public Component {
     }
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
-    [[nodiscard]] std::pair<std::size_t, std::size_t> findRowRange(const Context& context, const math::Rect& bounds, float height) const;
-    void drawRow(Context& context, const math::Rect& bounds, float height, std::size_t index, std::string_view focused);
+    [[nodiscard]] std::pair<std::size_t, std::size_t> findRowRange(const Context& context, const math::Rect2D& bounds, float height) const;
+    void drawRow(Context& context, const math::Rect2D& bounds, float height, std::size_t index, std::string_view focused);
 
     std::vector<ChoiceItem> items;
     std::string selected;

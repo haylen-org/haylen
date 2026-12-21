@@ -37,7 +37,7 @@ function MovingPlatforms:enter()
         self.halves[index] = half
         self:stackCrates(half)
     end
-    self:look({yaw = math.rad(-20), pitch = math.rad(25), bounds = m.box({-4.5, 0, -1.5}, {4.5, 3, 1.5})})
+    self:look({yaw = math.rad(-20), pitch = math.rad(25), bounds = m.box3d({-4.5, 0, -1.5}, {4.5, 3, 1.5})})
     self:frame{
         code = self:source(),
         hint = 'Both platforms move along the same path with two crates on them, and the status counts the crates that each one dropped. Pick a path and set its speed and reach, add crates, or press and drag a crate onto a platform, or hold the action button over it, to grab and throw it.',

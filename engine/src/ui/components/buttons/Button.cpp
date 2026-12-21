@@ -10,7 +10,7 @@ void Button::describe(KindBuilder<Button>& builder) {
     builder.property<&Button::checked>("checked", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}});
 }
 
-void Button::render(Context& context, const math::Rect&) {
+void Button::render(Context& context, const math::Rect2D&) {
     if (pressButton(context)) {
         context.emit(*this, Clicked{});
     }

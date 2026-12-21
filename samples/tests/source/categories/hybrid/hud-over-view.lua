@@ -37,7 +37,7 @@ function HudOverView:enter()
     self.collected = 0
     self.parts = {compass = true, map = true, counter = true}
     self.coinsOut = {}
-    self:look({bounds = m.box({-5, 0, -5.5}, {5, 3.4, 5})})
+    self:look({bounds = m.box3d({-5, 0, -5.5}, {5, 3.4, 5})})
     self:ground(Village.plinth())
 
     self:frame({
@@ -85,7 +85,7 @@ end
 -- A tap or the action button collects the coin that the ray meets.
 function HudOverView:act(ray)
     for _, coin in ipairs(self.coinsOut) do
-        if not coin.taken and ray:cast(m.sphere(coin.position, HudOverView.coinRadius * 1.6)) then
+        if not coin.taken and ray:cast(m.sphere3d(coin.position, HudOverView.coinRadius * 1.6)) then
             coin.taken = true
             self:renderWorld():remove(coin.instance)
             self.collected = self.collected + 1

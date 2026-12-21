@@ -198,7 +198,7 @@ class Emitter final {
     [[nodiscard]] std::size_t pick(EmitterConfig::CountRange range);
     [[nodiscard]] math::Color colorAt(float life) const noexcept;
     [[nodiscard]] math::Color particleColor(std::size_t index) const noexcept;
-    [[nodiscard]] math::Rect frameAt(std::size_t index, float life) const noexcept;
+    [[nodiscard]] math::Rect2D frameAt(std::size_t index, float life) const noexcept;
     [[nodiscard]] float sizeAt(std::size_t index, float life) const noexcept;
 
     // The distance from the center of a particle at which it touches what it collides with.
@@ -223,7 +223,7 @@ class Emitter final {
     math::Random random;
     math::Noise2D noise;
     Particles particles;
-    std::vector<math::Rect> frames;
+    std::vector<math::Rect2D> frames;
     std::vector<Firing> firings;
     std::vector<float> shapeWeights;
     std::vector<std::unique_ptr<Emitter>> children;

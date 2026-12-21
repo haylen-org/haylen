@@ -35,7 +35,7 @@ class CppLayerWriter:
         "quat": "Quat",
         "mat3": "Mat3",
         "mat4": "Mat4",
-        "rect": "Rect",
+        "rect": "Rect2D",
         "color": "Color",
         "transform2d": "Transform2D",
     }

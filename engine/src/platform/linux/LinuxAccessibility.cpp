@@ -360,7 +360,7 @@ void LinuxAccessibility::answerComponent(const Object& object, const char* metho
         int y = 0;
         std::uint32_t coordinates = 0;
         unpack(parameters, "(iiu)", &x, &y, &coordinates);
-        const math::Rect area = getBounds(object, coordinates);
+        const math::Rect2D area = getBounds(object, coordinates);
         const bool inside = area.contains(math::Vec2{static_cast<float>(x), static_cast<float>(y)});
         if (name == "Contains") {
             returnValue(invocation, newVariant("(b)", inside ? 1 : 0));
@@ -373,7 +373,7 @@ void LinuxAccessibility::answerComponent(const Object& object, const char* metho
     } else if (name == "GetExtents" || name == "GetPosition") {
         std::uint32_t coordinates = 0;
         unpack(parameters, "(u)", &coordinates);
-        const math::Rect area = getBounds(object, coordinates);
+        const math::Rect2D area = getBounds(object, coordinates);
         const auto x = static_cast<int>(std::lround(area.x));
         const auto y = static_cast<int>(std::lround(area.y));
         if (name == "GetPosition") {
@@ -383,7 +383,7 @@ void LinuxAccessibility::answerComponent(const Object& object, const char* metho
 
         returnValue(invocation, newVariant("(@(iiii))", newRectangle(area)));
     } else if (name == "GetSize") {
-        const math::Rect area = getBounds(object, 1);
+        const math::Rect2D area = getBounds(object, 1);
         returnValue(invocation, newVariant("(ii)", static_cast<int>(std::lround(area.width)), static_cast<int>(std::lround(area.height))));
     } else if (name == "GetLayer") {
         returnValue(invocation, newVariant("(u)", object.kind == Object::Kind::Element ? kLayerWidget : kLayerWindow));
@@ -729,7 +729,7 @@ void LinuxAccessibility::performText(const Object& object, AccessibilityElement:
     SystemStateService::reportAccessibilityAction({.element = object.id, .action = action, .selectionStart = first, .selectionEnd = last, .text = std::move(replacement)});
 }
 
-void* LinuxAccessibility::newRectangle(const math::Rect& area) const {
+void* LinuxAccessibility::newRectangle(const math::Rect2D& area) const {
     return newVariant("(iiii)", static_cast<int>(std::lround(area.x)), static_cast<int>(std::lround(area.y)), static_cast<int>(std::lround(area.width)), static_cast<int>(std::lround(area.height)));
 }
 
@@ -780,7 +780,7 @@ std::optional<AccessibilityElement> LinuxAccessibility::findElement(std::uint64_
 }
 
 // The part of an element that shows, in framebuffer pixels.
-std::optional<math::Rect> LinuxAccessibility::getScreenBounds(std::uint64_t id) const {
+std::optional<math::Rect2D> LinuxAccessibility::getScreenBounds(std::uint64_t id) const {
     return elements != nullptr ? elements->getScreenBounds(id) : std::nullopt;
 }
 
@@ -953,18 +953,18 @@ std::array<std::uint32_t, 2> LinuxAccessibility::getStates(const AccessibilityEl
 }
 
 // The part of an element that shows is in framebuffer pixels, which the scale of the window turns into its pixels. The screen takes the corner of the window on it, and a parent is the element around, or the window for the elements at the top.
-math::Rect LinuxAccessibility::getBounds(const Object& object, std::uint32_t coordinates) const {
-    const std::optional<math::Rect> shown = object.kind == Object::Kind::Element ? getScreenBounds(object.id) : std::nullopt;
-    const math::Rect framebuffer = shown ? *shown : math::Rect{0.0F, 0.0F, NativeWindow::getFramebufferSize().x, NativeWindow::getFramebufferSize().y};
+math::Rect2D LinuxAccessibility::getBounds(const Object& object, std::uint32_t coordinates) const {
+    const std::optional<math::Rect2D> shown = object.kind == Object::Kind::Element ? getScreenBounds(object.id) : std::nullopt;
+    const math::Rect2D framebuffer = shown ? *shown : math::Rect2D{0.0F, 0.0F, NativeWindow::getFramebufferSize().x, NativeWindow::getFramebufferSize().y};
     const float scale = NativeWindow::getScale();
-    math::Rect area{framebuffer.x / scale, framebuffer.y / scale, framebuffer.width / scale, framebuffer.height / scale};
+    math::Rect2D area{framebuffer.x / scale, framebuffer.y / scale, framebuffer.width / scale, framebuffer.height / scale};
     if (coordinates == 0) {
         const math::Vec2 origin = X11Desktop::getOrigin();
         area.x += origin.x;
         area.y += origin.y;
     } else if (coordinates == 2 && shown) {
         const std::optional<AccessibilityElement> element = findElement(object.id);
-        const std::optional<math::Rect> parent = element ? getScreenBounds(element->parent) : std::nullopt;
+        const std::optional<math::Rect2D> parent = element ? getScreenBounds(element->parent) : std::nullopt;
         if (parent) {
             area.x -= parent->x / scale;
             area.y -= parent->y / scale;
@@ -983,7 +983,7 @@ LinuxAccessibility::Object LinuxAccessibility::findAt(const Object& object, math
     const std::vector<std::uint64_t> found = getChildren(object);
     const math::Vec2 pixel = point * NativeWindow::getScale();
     for (auto child = found.rbegin(); child != found.rend(); ++child) {
-        const std::optional<math::Rect> shown = getScreenBounds(*child);
+        const std::optional<math::Rect2D> shown = getScreenBounds(*child);
         if (shown && shown->contains(pixel)) {
             return findAt({.kind = Object::Kind::Element, .id = *child}, point);
         }

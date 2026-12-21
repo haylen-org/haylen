@@ -245,7 +245,7 @@ class PlayerTest : public ::testing::Test {
         }
 
       private:
-        static constexpr math::Rect kScreen{0.0F, 0.0F, 64.0F, 64.0F};
+        static constexpr math::Rect2D kScreen{0.0F, 0.0F, 64.0F, 64.0F};
 
         std::filesystem::path userData;
         std::shared_ptr<WindowProvider> window;

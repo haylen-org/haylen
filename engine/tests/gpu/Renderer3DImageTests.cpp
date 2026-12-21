@@ -77,7 +77,7 @@
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Obb.hpp"
+#include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -447,7 +447,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
 
     // The places of the edge across the wall, by the distance along the light from the foot of the wall to where the ground takes half of its light.
     [[nodiscard]] static std::vector<math::Vec2> findShadowEdge(const graphics::Image& image, const graphics3d::Camera3D& camera, math::Vec3 along, math::Vec3 across, float wallTurn, float length) {
-        const math::Rect destination{0.0F, 0.0F, static_cast<float>(kGrazingSide), static_cast<float>(kGrazingSide)};
+        const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kGrazingSide), static_cast<float>(kGrazingSide)};
         // clang-format off
         const auto lightAt = [&](math::Vec3 point) {
             const math::Vec3 pixel = camera.project(point, destination);
@@ -479,7 +479,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
 
     // The light of the floor at a point, in the image that the camera drew.
     [[nodiscard]] float readFloor(const graphics::Image& image, math::Vec3 point) const {
-        const math::Rect destination{0.0F, 0.0F, static_cast<float>(image.getWidth()), static_cast<float>(image.getHeight())};
+        const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(image.getWidth()), static_cast<float>(image.getHeight())};
         const math::Vec3 pixel = camera.project(point, destination);
         return readLight(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y));
     }
@@ -781,8 +781,8 @@ TEST_P(GpuRenderer3DTest, LightsACubeAndASphereUnderA2DHud) {
     addLit(makeCube(1.6F), math::Mat4::compose({1.1F, 0.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi / 6.0F), {1.0F, 1.0F, 1.0F}));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-1.0F, 0.0F, -1.0F}.getNormalized()}));
     // The HUD covers a tenth of each side of the visible area of the screen from its top left corner, which the capture takes whole.
-    const math::Rect visible = fixture->engine().getService<graphics::Viewport>().getVisibleRect();
-    const math::Rect corner{visible.x, visible.y, visible.width * 0.1F, visible.height * 0.1F};
+    const math::Rect2D visible = fixture->engine().getService<graphics::Viewport>().getVisibleRect();
+    const math::Rect2D corner{visible.x, visible.y, visible.width * 0.1F, visible.height * 0.1F};
     // clang-format off
     const graphics::Image image = readScene([corner](graphics2d::Renderer2D& renderer) {
         renderer.beginScreen({.order = 1});
@@ -878,7 +878,7 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
     addLit(makeCube(1.0F), math::Mat4::compose({0.0F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
     camera.position = {0.0F, 6.0F, 6.0F};
     camera.lookAt({0.0F, 0.0F, 0.0F});
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
     const math::Vec3 beside = camera.project({-2.0F, 0.0F, 1.5F}, destination);
     const auto readAt = [](const graphics::Image& image, math::Vec3 point) { return readLight(image, static_cast<int>(point.x), static_cast<int>(point.y)); };
@@ -917,7 +917,7 @@ TEST_P(GpuRenderer3DTest, TintsTheShadowOfColoredGlassAndKeepsItLighterThanAnOpa
     static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {glass}, .transform = math::Mat4::compose({1.5F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
     camera.position = {0.0F, 6.0F, 6.0F};
     camera.lookAt({0.0F, 0.0F, 0.0F});
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     const math::Vec3 underOpaque = camera.project({-1.5F, 0.0F, 0.0F}, destination);
     const math::Vec3 underGlass = camera.project({1.5F, 0.0F, 0.0F}, destination);
     const math::Vec3 beside = camera.project({0.0F, 0.0F, 1.5F}, destination);
@@ -1180,7 +1180,7 @@ TEST_P(GpuRenderer3DTest, FiltersTheShadowsOfEachLightThroughItsFilter) {
     using Type = graphics3d::RenderWorld3D::LightType;
     target = fixture->engine().getGraphics().createRenderTarget(kFilterSide, kFilterSide);
     addFilterScene();
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kFilterSide), static_cast<float>(kFilterSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kFilterSide), static_cast<float>(kFilterSide)};
     const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
     const math::Vec3 beside = camera.project({-2.5F, 0.0F, 1.5F}, destination);
     const auto readAt = [](const graphics::Image& image, math::Vec3 point) { return readLight(image, static_cast<int>(point.x), static_cast<int>(point.y)); };
@@ -1238,7 +1238,7 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfAHundredSpotLights) {
     // The cube throws its shadow from 0.5 to 1.75 meters past the point under its spot, and its neighbors lie past the cones of the other spots.
     camera.position = {0.0F, 45.0F, 0.01F};
     camera.lookAt({0.0F, 0.0F, 0.0F});
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     for (int pass = 0; pass < 2; ++pass) {
         const graphics::Image image = readScene({}, 1);
         const graphics3d::Renderer3D::Stats stats = readStats();
@@ -1462,7 +1462,7 @@ TEST_P(GpuRenderer3DTest, DrawsThePartOfAViewportInsideTheImage) {
     graphics3d::Camera3D backdrop = camera;
     backdrop.clearColor = math::Color::fromHex(0x0000FFFFU);
     backdrop.layers = 0;
-    camera.viewport = math::Rect{-0.5F, 0.0F, 1.0F, 1.0F};
+    camera.viewport = math::Rect2D{-0.5F, 0.0F, 1.0F, 1.0F};
 
     // clang-format off
     fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &backdrop](core::Engine& engine) {
@@ -1784,7 +1784,7 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindASurfaceThatMovesUnderTemporalAntia
     ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
 
     // The box moved on while the read waited, so the points it checks hold for the few frames before the place it holds now.
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     const math::Vec3 behind = camera.project({place - 1.5F, 0.0F, 0.4F}, destination);
     const math::Vec3 start = camera.project({-1.5F, 0.0F, 0.4F}, destination);
     expectColor(*image, static_cast<int>(behind.x), kSize / 2, math::Color::black());
@@ -1921,7 +1921,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheFlareOfALightAlongTheLineThroughTheMiddleUntil
     camera.position = {};
     camera.lookAt({0.0F, 0.0F, -1.0F});
     camera.samples = 1;
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const math::Vec3 light = camera.project(place, destination);
     const math::Vec2 middle{kSide * 0.5F, kSide * 0.5F};
     const math::Vec2 ghost = middle + (middle - math::Vec2{light.x, light.y}) * 0.5F;
@@ -1956,7 +1956,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheFlareOfTheSunAsBrightOnEveryApiAboveTheGroundT
     camera.lookAt({0.0F, 0.0F, -1.0F});
     camera.samples = 1;
     camera.post.effects = {{"glow"}};
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const math::Vec3 above = camera.project(high * 100.0F, destination);
     const graphics::Image risen = readScene();
 
@@ -1980,7 +1980,7 @@ TEST_P(GpuRenderer3DTest, CastsTheShaftsOfTheSunPastTheEdgeOfAWallUntilAWallHide
     camera.position = {};
     camera.lookAt({0.0F, 0.0F, -1.0F});
     camera.samples = 1;
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const math::Vec3 sun = camera.project(toward * 100.0F, destination);
     const auto row = static_cast<int>(sun.y);
     const graphics::Image plain = readScene();
@@ -2012,7 +2012,7 @@ TEST_P(GpuRenderer3DTest, CastsOneShadowOfAThinPostAlongTheShaftsWithoutCopiesOf
     camera.lookAt({0.0F, 0.0F, -1.0F});
     camera.samples = 1;
     camera.post.effects = {{"lightShafts"}};
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const math::Vec3 sun = camera.project(toward * 100.0F, destination);
     const graphics3d::Material3D black = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::black()});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {black}, .transform = math::Mat4::compose({0.2F, 0.0F, -1.0F}, math::Quat::identity(), {0.0008F, 0.1F, 1.0F})}));
@@ -2946,7 +2946,7 @@ TEST_P(GpuRenderer3DTest, DarkensTheAmbientLightInTheCreaseOfAFloorAndAWall) {
     static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
     camera.position = {0.0F, 1.0F, 3.0F};
     camera.lookAt({0.0F, -1.0F, -2.0F});
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const int crease = static_cast<int>(camera.project({0.0F, -1.0F, -2.0F}, destination).y);
     addMethods();
 
@@ -3020,7 +3020,7 @@ TEST_P(GpuRenderer3DTest, ForgetsTheOcclusionOfABoxThatMovedAway) {
     camera.samples = 1;
     addMethods();
     camera.effects = {"horizons"};
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const math::Vec3 beside = camera.project({-0.6F, 0.0F, 0.0F}, destination);
     const graphics::Image settled = readScene({}, kSettleFrames);
 
@@ -3043,7 +3043,7 @@ TEST_P(GpuRenderer3DTest, ShadowsTheFloorWhereABoxMeetsItWithContactShadows) {
     camera.position = {0.0F, 3.0F, 2.0F};
     camera.lookAt({});
     camera.samples = 1;
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     // clang-format off
     const auto lightAt = [&](const graphics::Image& image, math::Vec3 point) {
         const math::Vec3 pixel = camera.project(point, destination);
@@ -3071,7 +3071,7 @@ TEST_P(GpuRenderer3DTest, MirrorsAGlowingBoxInAPolishedFloorWithTheReflectionsOf
     camera.position = {0.0F, 1.0F, 2.0F};
     camera.lookAt({0.0F, 0.0F, -1.0F});
     camera.samples = 1;
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const math::Vec3 mirrored = camera.project({0.0F, -0.4F, -1.6F}, destination);
     const graphics::Image plain = readScene();
     camera.effects = {"screenReflections"};
@@ -3105,7 +3105,7 @@ TEST_P(GpuRenderer3DTest, BouncesTheLightOfAGlowingWallOntoTheFloorWithTheGlobal
     camera.position = {1.0F, 2.5F, 2.5F};
     camera.lookAt({-0.5F, 0.0F, 0.0F});
     camera.samples = 1;
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const math::Vec3 near = camera.project({-0.8F, 0.0F, 0.0F}, destination);
     const graphics::Image plain = readScene();
     camera.effects = {"screenGlobalIllumination"};
@@ -3493,7 +3493,7 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowOfAMovedAndCutSurfaceWhereItShows) {
     const graphics::Image image = readScene();
 
     // The sun moves a shadow 2 meters along x from a height of 2 meters, so the kept half from -3.5 to -2.5 shades the floor from -1.5 to -0.5.
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     // clang-format off
     const auto lightAt = [&](float x) {
         const math::Vec3 pixel = camera.project({x, 0.0F, 0.0F}, destination);
@@ -3514,7 +3514,7 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfThePointsThatAShaderMarchesTo) {
         const graphics::Image image = readScene();
 
         // The sphere reaches 1 meter toward the camera at its middle, in front of the wall, and its point 0.6 meters toward the camera lies behind the wall, where the front face of the cube lies in front of it.
-        const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+        const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
         const math::Vec3 middle = camera.project({0.0F, 0.0F, 1.0F}, destination);
         const math::Vec3 behind = camera.project({0.8F, 0.0F, 0.6F}, destination);
         const math::Color front = image.getPixel(static_cast<int>(middle.x), static_cast<int>(middle.y)).getLinear();
@@ -3551,7 +3551,7 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowOfThePointsThatAShaderMarchesTo) {
         const graphics::Image image = readScene();
 
         // The light that passes over the sphere reaches the floor from 3.27 meters along x, so the floor at 4 meters takes the light of the floor at 6 meters, which nothing shades. The floor at (-1.8, 0, 1.5) lies inside the cube and outside the sphere, 0.22 meters behind the face of the cube that the light crosses first and 0.58 meters in front of the sphere along the light, so only the depth of the sphere leaves it lit.
-        const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+        const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
         // clang-format off
         const auto lightAt = [&](math::Vec3 point) {
             const math::Vec3 pixel = camera.project(point, destination);
@@ -3582,7 +3582,7 @@ TEST_P(GpuRenderer3DTest, DarkensTheFloorBesideTheSphereThatAShaderMarchesTo) {
 
     // A sphere of 0.4 meters that rests on the floor, once as a mesh and once marched inside a cube of 1.2 meters, whose faces cover the floor 0.2 meters past the side of the sphere.
     const math::Vec3 center{0.0F, 0.4F, 0.0F};
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const math::Vec3 beside = camera.project({0.55F, 0.0F, 0.0F}, destination);
     // clang-format off
     const auto lightBeside = [&](const graphics3d::RenderWorld3D::InstanceOptions& sphere, std::string_view method) {
@@ -3623,7 +3623,7 @@ TEST_P(GpuRenderer3DTest, BendsTheTipOfABladeOfFoliageAlongItsWind) {
     grass.set("foliage_color", white);
     static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), bladeData), .materials = {grass}}));
     camera.position = {0.0F, 0.5F, 4.0F};
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     const math::Vec3 besideTip = camera.project({-0.7F, 0.95F, 0.0F}, destination);
     const math::Vec3 besideRoot = camera.project({-0.7F, 0.05F, 0.0F}, destination);
 
@@ -3683,7 +3683,7 @@ TEST_P(GpuRenderer3DTest, DrawsATrailThroughThePointsItsHeadDropped) {
     static_cast<void>(world->add({.mesh = trail.getMesh(), .materials = {streak}}));
     const graphics::Image image = readScene();
 
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     for (const float x : {-1.0F, 0.0F, 1.0F}) {
         const math::Vec3 on = camera.project({x, 0.0F, 0.0F}, destination);
         const math::Vec3 above = camera.project({x, 0.5F, 0.0F}, destination);
@@ -3716,7 +3716,7 @@ TEST_P(GpuRenderer3DTest, DrawsALitTrailThatAddsItsLightAlongTheCircleOfItsHead)
     camera.lookAt({0.0F, 0.0F, 0.6F});
     const graphics::Image image = readScene();
 
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     for (const float angle : {0.4F, 0.9F, 1.4F}) {
         const math::Vec3 on = camera.project({std::cos(angle) * kRadius, 0.0F, std::sin(angle) * kRadius}, destination);
         EXPECT_GT(readLight(image, static_cast<int>(on.x), static_cast<int>(on.y)), 0.5F) << "at " << angle;
@@ -3903,7 +3903,7 @@ TEST_P(GpuRenderer3DTest, CutsTheWaterAwayInsideItsExclusionsAndFadesItOverTheSh
     EXPECT_NEAR(covered.getPixel(shallow, middle).r, waterRed, 0.05F);
 
     // A box around the middle of the surface cuts the water away there and leaves it everywhere else.
-    const std::array box{math::Obb{.center = {0.25F, 0.0F, 0.0F}, .rotation = math::Quat::identity(), .halfExtents = {0.5F, 0.5F, 0.5F}}};
+    const std::array box{math::Obb3D{.center = {0.25F, 0.0F, 0.0F}, .rotation = math::Quat::identity(), .halfExtents = {0.5F, 0.5F, 0.5F}}};
     graphics3d::WaterExclusions3D::write(sea, box);
     const graphics::Image cut = readScene();
     EXPECT_GT(cut.getPixel(middle + 1, middle).r, 0.95F);
@@ -3978,7 +3978,7 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfItsViewIntoARenderTargetThatKeepsIt) {
         const graphics::RenderTarget scene = graphics.createRenderTarget(kSize, kSize, {}, {.depthFormat = depthFormat, .samples = samples, .depthTexture = true});
         graphics2d::Material depthView(shader);
         depthView.setTexture("scene_depth", scene.getDepthTexture());
-        const math::Rect visible = fixture->engine().getService<graphics::Viewport>().getVisibleRect();
+        const math::Rect2D visible = fixture->engine().getService<graphics::Viewport>().getVisibleRect();
         // clang-format off
         fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &scene, &depthView, visible](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(scene);
@@ -4301,7 +4301,7 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindAMeshThatItsPaletteMovesUnderTempor
     ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
 
     // The bar moved on while the read waited, so the points it checks hold for the few frames before the place it holds now.
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     const math::Vec3 behind = camera.project({place - 1.5F, 0.0F, 0.0F}, destination);
     const math::Vec3 start = camera.project({-1.5F, 0.0F, 0.0F}, destination);
     expectColor(*image, static_cast<int>(behind.x), kSize / 2, math::Color::black());

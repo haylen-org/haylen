@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8f2b8f904a4ade05bfef59ce7c81a22681e36b511d5832c3a38bcb5d1a2b836f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3d2e87cc7f6227a00945cb96fe7e00d0905ecb96058a7565647a24cb51a6849e`.
 #pragma once
 
 #include <cstdint>
@@ -9,7 +9,7 @@
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::platform {
 
@@ -49,8 +49,8 @@ class SystemDisplaysClient final {
     struct Display {
         std::string_view id{};
         std::string_view name{};
-        math::Rect bounds{};
-        math::Rect workArea{};
+        math::Rect2D bounds{};
+        math::Rect2D workArea{};
         float scale{};
         float refreshRate{};
         bool primary{};
@@ -146,7 +146,7 @@ class SystemDisplaysClient final {
         failure.check(code, kName, "requestEveryScreen");
     }
 
-    [[nodiscard]] math::Rect getWindowFrame() const {
+    [[nodiscard]] math::Rect2D getWindowFrame() const {
         HaylenRect result{};
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->getWindowFrame(self, &result, failure.getError());

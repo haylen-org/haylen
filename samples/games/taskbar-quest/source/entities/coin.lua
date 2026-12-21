@@ -22,7 +22,7 @@ function coin.new(quest, x, y)
 end
 
 function coin:bounds()
-    return m.rect(self.x - size / 2, self.y - size, size, size)
+    return m.rect2d(self.x - size / 2, self.y - size, size, size)
 end
 
 -- Arcs up to the counter after the delay and hands the coin to the quest when it arrives.

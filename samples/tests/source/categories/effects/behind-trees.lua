@@ -51,7 +51,7 @@ function BehindTrees:init(entry)
     for index, tree in ipairs(BehindTrees.trees) do
         local texture = assets.texture(tree.image, {filter = 'linear'})
         local width = tree.height * texture.width / texture.height
-        self.trees[index] = {texture = texture, x = tree.x, y = tree.y, width = width, height = tree.height, canopy = m.rect(tree.x - width / 2, tree.y - tree.height, width, tree.height * 0.78), reveal = 0}
+        self.trees[index] = {texture = texture, x = tree.x, y = tree.y, width = width, height = tree.height, canopy = m.rect2d(tree.x - width / 2, tree.y - tree.height, width, tree.height * 0.78), reveal = 0}
     end
     self.cameras = {}
     for index = 1, #BehindTrees.techniques do
@@ -157,7 +157,7 @@ function BehindTrees:update(dt)
     hero.time = hero.time + dt
 
     -- A tree hides the character while the feet stand behind its foot and the body reaches into its crown, and its fade and reveal ease toward that.
-    local body = m.rect(hero.x - 50, hero.y - BehindTrees.heroSize * 0.9, 100, BehindTrees.heroSize * 0.9)
+    local body = m.rect2d(hero.x - 50, hero.y - BehindTrees.heroSize * 0.9, 100, BehindTrees.heroSize * 0.9)
     local hidden = 0
     for _, tree in ipairs(self.trees) do
         tree.behind = hero.y < tree.y and tree.canopy:intersects(body)
@@ -175,12 +175,12 @@ function BehindTrees:placePanels()
     for index, camera in ipairs(self.cameras) do
         local view
         if narrow then
-            view = self:panelShows(index) and m.rect(stage.x, stage.y, stage.width, stage.height) or nil
+            view = self:panelShows(index) and m.rect2d(stage.x, stage.y, stage.width, stage.height) or nil
         else
             local column, row = (index - 1) % 2, (index - 1) // 2
             local gap = 8
             local width, height = (stage.width - gap) / 2, (stage.height - gap) / 2
-            view = m.rect(stage.x + column * (width + gap), stage.y + row * (height + gap), width, height)
+            view = m.rect2d(stage.x + column * (width + gap), stage.y + row * (height + gap), width, height)
         end
         camera.viewport = view
         if view then

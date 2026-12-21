@@ -55,7 +55,7 @@ void TextPainter::addGradientGlyph(const graphics::Texture& page, const GpuInsta
 // A gradient runs across the box of the line of the glyph, or across the block for a glyph outside every line, and reaches 0 and 1 at the corners furthest along its direction. The position along it is linear in the point of the layout, so it is linear in the point of the canvas too, through the inverse of the scale and the rotation that place the block.
 GpuInstance TextPainter::makeGradient(const text::Layout& layout, const text::Layout::Glyph& glyph, const text::Gradient& gradient) const noexcept {
     const auto line = std::ranges::upper_bound(layout.lines, glyph.character, {}, &text::Layout::Line::endCharacter);
-    const math::Rect area = line != layout.lines.end() ? line->box : math::Rect{0.0F, 0.0F, layout.size.x, layout.size.y};
+    const math::Rect2D area = line != layout.lines.end() ? line->box : math::Rect2D{0.0F, 0.0F, layout.size.x, layout.size.y};
     const math::Vec2 direction{std::cos(gradient.getAngle()), std::sin(gradient.getAngle())};
     const float extent = std::fabs(area.width * direction.x) + std::fabs(area.height * direction.y);
     const math::Vec2 slope = extent > 0.0F ? direction / extent : math::Vec2{};

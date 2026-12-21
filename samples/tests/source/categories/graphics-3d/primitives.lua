@@ -17,7 +17,7 @@ Primitives.rowSpacing = 0.75
 Primitives.perRow = 4
 
 -- The box of the shelf that the camera frames.
-Primitives.bounds = m.box({-1.25, 0, -1.15}, {1.25, 0.72, 1.15})
+Primitives.bounds = m.box3d({-1.25, 0, -1.15}, {1.25, 0.72, 1.15})
 
 Primitives.yaw = math.rad(-18)
 Primitives.pitch = math.rad(26)

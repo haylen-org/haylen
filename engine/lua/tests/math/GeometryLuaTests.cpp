@@ -63,7 +63,7 @@ TEST_F(GeometryLuaTest, TracesFieldsAndBitmaps) {
     // clang-format on
     EXPECT_EQ(lua("local outlines = m.marchingSquares.trace(field, 5, 5, {threshold = 0.5, spacing = 2, origin = {100, 0}}) return #outlines .. ' ' .. m.polygonSignedArea(outlines[1])"), "1 34.0");
     EXPECT_EQ(lua("local outlines = m.marchingSquares.traceBitmap({1, 0, 1, true, false, 0}, 3, 2) return #outlines"), "2");
-    EXPECT_EQ(lua("local outline = m.marchingSquares.traceBitmap({1}, 1, 1, {spacing = 2, origin = {10, 20}})[1] return tostring(m.bounds(outline)) .. ' ' .. m.polygonSignedArea(outline)"), "Rect(10.0, 20.0, 2.0, 2.0) 2.0");
+    EXPECT_EQ(lua("local outline = m.marchingSquares.traceBitmap({1}, 1, 1, {spacing = 2, origin = {10, 20}})[1] return tostring(m.bounds(outline)) .. ' ' .. m.polygonSignedArea(outline)"), "Rect2D(10.0, 20.0, 2.0, 2.0) 2.0");
     EXPECT_NE(lua("return m.marchingSquares.traceBitmap({1}, 1, 1, {threshold = 0.5})").find("Unknown option \"threshold\""), std::string::npos);
     EXPECT_NE(lua("return m.marchingSquares.trace(field, 4, 5)").find("width times height"), std::string::npos);
     EXPECT_NE(lua("return m.marchingSquares.trace(field, 5, 5, {level = 1})").find("Unknown option \"level\""), std::string::npos);

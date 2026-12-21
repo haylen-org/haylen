@@ -21,7 +21,7 @@ std::uint8_t NavVolume3D::State::getArea(std::string_view name) const {
     throw std::invalid_argument("The navigation volume has no area \"" + std::string(name) + "\". Name it in a volume of the geometry that it bakes from.");
 }
 
-math::Box NavVolume3D::State::getCellBox(std::uint32_t cell) const noexcept {
+math::Box3D NavVolume3D::State::getCellBox(std::uint32_t cell) const noexcept {
     const CellData& data = cells[cell];
     const float size = static_cast<float>(std::uint32_t{1} << data.level) * settings.cellSize;
     const math::Vec3 min = origin + math::Vec3{static_cast<float>(data.min[0]), static_cast<float>(data.min[1]), static_cast<float>(data.min[2])} * settings.cellSize;
@@ -74,20 +74,20 @@ std::optional<std::pair<std::uint32_t, math::Vec3>> NavVolume3D::State::findNear
     const auto toVoxel = [side](float value) { return static_cast<std::uint32_t>(std::clamp(value, 0.0F, side)); };
     const Voxel min{toVoxel(std::ceil(low.x) - 1.0F), toVoxel(std::ceil(low.y) - 1.0F), toVoxel(std::ceil(low.z) - 1.0F)};
     const Voxel max{toVoxel(std::floor(high.x) + 1.0F), toVoxel(std::floor(high.y) + 1.0F), toVoxel(std::floor(high.z) + 1.0F)};
-    const math::Box area{point - extents, point + extents};
+    const math::Box3D area{point - extents, point + extents};
     const float inset = settings.cellSize * kNearestInset;
 
     std::optional<std::pair<std::uint32_t, math::Vec3>> nearest;
     float nearestDistance = std::numeric_limits<float>::infinity();
     // clang-format off
     visitCells(min, max, [&](std::uint32_t cell) {
-        const math::Box box = getCellBox(cell);
+        const math::Box3D box = getCellBox(cell);
         if (filter.isExcluded(cells[cell].area) || !box.intersects(area)) {
             return;
         }
 
         const math::Vec3 inside{std::min(inset, box.getHalfExtents().x), std::min(inset, box.getHalfExtents().y), std::min(inset, box.getHalfExtents().z)};
-        const math::Vec3 candidate = math::Box{box.min + inside, box.max - inside}.clamp(point);
+        const math::Vec3 candidate = math::Box3D{box.min + inside, box.max - inside}.clamp(point);
         const float distance = math::Vec3::distanceSquared(candidate, point);
         if (distance < nearestDistance) {
             nearestDistance = distance;

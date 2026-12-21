@@ -26,7 +26,7 @@ math::Vec2 SettingsForm::measureContent(LayoutContext& layout, const Constraints
     return size;
 }
 
-void SettingsForm::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void SettingsForm::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     float y = bounds.y;
     bool first = true;
@@ -39,7 +39,7 @@ void SettingsForm::arrangeContent(LayoutContext& layout, const math::Rect& bound
     }
 }
 
-void SettingsForm::render(Context& context, const math::Rect&) {
+void SettingsForm::render(Context& context, const math::Rect2D&) {
     drawChildren(context);
 }
 

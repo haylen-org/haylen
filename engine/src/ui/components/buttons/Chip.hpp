@@ -3,7 +3,7 @@
 #include <string_view>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
@@ -49,13 +49,13 @@ class Chip final : public Component {
     }
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     // The cross of a removable chip lies at the end of its content, as wide as most of its height.
-    [[nodiscard]] math::Rect getCross(const Context& context, const math::Rect& content) const;
+    [[nodiscard]] math::Rect2D getCross(const Context& context, const math::Rect2D& content) const;
 
     TextValue text;
     InteractionState chipState;

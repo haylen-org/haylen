@@ -21,7 +21,7 @@
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -170,7 +170,7 @@ void LensFlares3D::State::measureSeen(const Frame& frame, const Seen& target, fl
     gpu.applyUniforms(1, std::as_bytes(std::span(kTurn)));
     for (std::size_t index = 0; index < placements.size(); ++index) {
         const ViewLight3D::Placement& placement = placements[index];
-        const math::Rect texel{static_cast<float>(index), 0.0F, 1.0F, 1.0F};
+        const math::Rect2D texel{static_cast<float>(index), 0.0F, 1.0F, 1.0F};
         gpu.applyViewport(texel);
         gpu.applyScissor(texel);
         const VisibilityBlock block{
@@ -293,7 +293,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     gpu::Device& gpu = current.device.getGpu();
     const gpu::Device::ColorAttachment cleared{.image = flares.image.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
     frame.composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-flare3d-pass"});
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(frame.width), static_cast<float>(frame.height)};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(frame.width), static_cast<float>(frame.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     gpu.applyPipeline(current.getElementPipeline());

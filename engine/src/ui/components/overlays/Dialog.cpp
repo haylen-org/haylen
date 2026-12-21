@@ -50,10 +50,10 @@ math::Vec2 Dialog::measureContent(LayoutContext& layout, const Constraints& cons
 }
 
 // The title, the message and the children stack down the column inside the padding from the top of the body, which the scroll of the body moves as it draws.
-void Dialog::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void Dialog::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     const math::Insets padding = getContentPadding(context);
-    const math::Rect inner = bounds.inset(padding);
+    const math::Rect2D inner = bounds.inset(padding);
     const float content = getContentHeight(layout, bounds.width - padding.getHorizontal()) + padding.getVertical();
     overflowing = content > bounds.height + 0.5F;
 
@@ -74,14 +74,14 @@ void Dialog::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
     }
 }
 
-void Dialog::render(Context& context, const math::Rect& bounds) {
+void Dialog::render(Context& context, const math::Rect2D& bounds) {
     drawContent(context, bounds, getContentPadding(context));
 }
 
 // Glass shows what lies behind it, which a shadow under it would darken. The surfaces of the answers, which follow the pointer, lie between the card and their labels, and only a link paints its label in the state of the pointer.
 void Dialog::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect2D& bounds = paintContext.getBounds();
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
     if (glass) {
         Surfaces::drawGlass(painter, context, bounds, context.getColor(Theme::Color::Border), radius);
@@ -102,7 +102,7 @@ void Dialog::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Vec2 corner = paintContext.getContent().getMin();
     for (const Answer& button : buttons) {
-        const math::Rect place = button.place.translated(corner);
+        const math::Rect2D place = button.place.translated(corner);
         Widgets::paintButtonSurface(painter, context, place, button.variant, false, button.state);
         if (button.variant == Widgets::ButtonVariant::Link) {
             Widgets::paintButtonLabel(painter, context, place, context.getText(button.text), nullptr, button.variant, {}, {}, button.state, Widgets::getButtonTextColor(context, button.variant, button.state));
@@ -254,15 +254,15 @@ float Dialog::getButtonsHeight(Context& context, float width) const {
     return height;
 }
 
-void Dialog::drawContent(Context& context, const math::Rect& frame, const math::Insets& padding) {
+void Dialog::drawContent(Context& context, const math::Rect2D& frame, const math::Insets& padding) {
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float controlHeight = context.getMetric(Theme::Metric::ControlHeight);
-    const math::Rect inner = frame.inset(padding);
+    const math::Rect2D inner = frame.inset(padding);
     const float buttonsHeight = buttons.empty() ? 0.0F : getButtonsHeight(context, inner.width);
 
     // The title, the message and the children scroll in the room the buttons leave, across the whole width inside the frame, so the content scrolls under the padding of the dialog to its edge.
     const math::Insets edge = Surfaces::getFrame(context, Theme::Surface::Dialog);
-    const math::Rect body = math::Rect::fromMinMax({frame.x + edge.left, inner.y}, {frame.getRight() - edge.right, std::max(inner.y, inner.getBottom() - (buttons.empty() ? 0.0F : buttonsHeight + spacing))});
+    const math::Rect2D body = math::Rect2D::fromMinMax({frame.x + edge.left, inner.y}, {frame.getRight() - edge.right, std::max(inner.y, inner.getBottom() - (buttons.empty() ? 0.0F : buttonsHeight + spacing))});
     if (!body.isEmpty()) {
         drawBody(context, body, inner);
     }
@@ -278,7 +278,7 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
         const std::size_t index = stacked ? count - 1 - order : order;
         Answer& button = buttons[index];
         const std::string_view text = context.getText(button.text);
-        math::Rect place;
+        math::Rect2D place;
         if (stacked) {
             const float height = getStackedButtonHeight(context, button, inner.width);
             place = {inner.x, y, inner.width, height};
@@ -317,10 +317,10 @@ GestureInterest Dialog::getGestureInterest(const PointerEvent& down) const {
     return {.scrollsVertically = scrolls, .gliding = scrolls && scroll.isGliding()};
 }
 
-void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect& inner) {
+void Dialog::drawBody(Context& context, const math::Rect2D& body, const math::Rect2D& inner) {
     bodyArea = body;
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
-    const math::Rect column{inner.x, body.y, inner.width, body.height};
+    const math::Rect2D column{inner.x, body.y, inner.width, body.height};
     context.pushClip(body);
 
     // The part of a body that scrolls that the on-screen keyboard covers joins the end of the content, so what lies under the keyboard scrolls above it, and no fade shows along that empty room.
@@ -338,7 +338,7 @@ void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect
     if (const std::string_view titleText = context.getText(title); !titleText.empty()) {
         const math::Insets bar = Surfaces::getPadding(context, Theme::Surface::TitleBar);
         const float height = getTitleHeight(context, column.width);
-        const math::Rect band{column.x, y, column.width, height};
+        const math::Rect2D band{column.x, y, column.width, height};
         if (const Theme::Image* image = context.getSurface(Theme::Surface::TitleBar)) {
             Surfaces::drawNineSlice(painter, context, *image, band, context.getColor(Theme::Color::Raised));
         }

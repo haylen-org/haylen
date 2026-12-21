@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::ui {
@@ -30,15 +30,15 @@ class Scrollbar final {
     [[nodiscard]] static float getReserve(const Context& context, float padding, bool horizontal);
 
     // Returns the part of a box inside the area of a bar that lies outside the lane of the bar, which is where content goes while the bar shows.
-    [[nodiscard]] static math::Rect getContentBox(const Context& context, const math::Rect& area, const math::Rect& box, bool horizontal);
+    [[nodiscard]] static math::Rect2D getContentBox(const Context& context, const math::Rect2D& area, const math::Rect2D& box, bool horizontal);
 
     // Places the bar in the lane of the area and takes the pointer there, and returns the offset the player asks for. A reversed bar starts at its far end, as a horizontal bar of a right-to-left UI does, and the ends of the track keep clear of corners of the area rounded by `radius`.
-    [[nodiscard]] std::optional<double> interact(Context& context, const math::Rect& area, bool horizontal, bool reversed, double offset, double maximum, float viewLength, float radius = 0.0F);
+    [[nodiscard]] std::optional<double> interact(Context& context, const math::Rect2D& area, bool horizontal, bool reversed, double offset, double maximum, float viewLength, float radius = 0.0F);
 
     // What a bar paints: its track and its thumb in the coordinates its node paints in, whether the pointer hovers or holds it and how much it shows.
     struct Look {
-        math::Rect track{};
-        math::Rect thumb{};
+        math::Rect2D track{};
+        math::Rect2D thumb{};
         bool active = false;
         float alpha = 1.0F;
 
@@ -52,7 +52,7 @@ class Scrollbar final {
     static void paintLook(Painter& painter, Context& context, const Look& look);
 
     // Paints a thumb in its groove with the theme, lit while the pointer hovers or holds it.
-    static void paintThumb(Painter& painter, Context& context, const math::Rect& groove, const math::Rect& handle, bool active);
+    static void paintThumb(Painter& painter, Context& context, const math::Rect2D& groove, const math::Rect2D& handle, bool active);
 
   private:
     // Returns the bar and its inset across the axis of the bar, rounded up to whole pixels, which places the bar on the pixel grid.
@@ -61,8 +61,8 @@ class Scrollbar final {
     // Returns the pixels in each UI unit across a bar along the bottom edge, or along a side edge.
     [[nodiscard]] static float getPixels(const Context& context, bool horizontal);
 
-    math::Rect track;
-    math::Rect thumb;
+    math::Rect2D track;
+    math::Rect2D thumb;
     bool hovered = false;
     bool held = false;
     bool grabbing = false;

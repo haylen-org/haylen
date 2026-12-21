@@ -24,10 +24,10 @@ Components.pitch = math.rad(14)
 Components.spacing = 2.4
 
 -- The box of both windmills with their sails, which the camera frames whole.
-Components.bounds = m.box({-Components.spacing - 1.7, 0, -0.9}, {Components.spacing + 1.7, 4.1, 1.2})
+Components.bounds = m.box3d({-Components.spacing - 1.7, 0, -0.9}, {Components.spacing + 1.7, 4.1, 1.2})
 
 -- The box around the foot of a windmill that its tower and its sails fill, which its label stays off.
-Components.millBox = m.box({-1.7, 0, -0.9}, {1.7, 4.1, 1.2})
+Components.millBox = m.box3d({-1.7, 0, -0.9}, {1.7, 4.1, 1.2})
 
 Components.loops = {{id = 'loop', text = 'Loop'}, {id = 'pingPong', text = 'Ping-pong'}, {id = 'once', text = 'Once'}}
 Components.modes = {{id = 'inherit', text = 'Inherit'}, {id = 'pausable', text = 'Pausable'}, {id = 'whenPaused', text = 'When paused'}, {id = 'always', text = 'Always'}, {id = 'disabled', text = 'Disabled'}}

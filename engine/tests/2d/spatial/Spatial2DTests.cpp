@@ -11,7 +11,7 @@
 #include "haylen/2d/spatial/KdTree.hpp"
 #include "haylen/2d/spatial/QuadTree.hpp"
 #include "haylen/math/Random.hpp"
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Raycast2D.hpp"
 
 namespace haylen::spatial2d {
 
@@ -83,7 +83,7 @@ TEST(HashGridTest, CastsEndlessRaysAndRejectsInvalidCellSizes) {
 
 TEST(QuadTreeTest, SplitsFullQuadrantsAndMergesEmptyOnes) {
     QuadTree tree({0.0F, 0.0F, 100.0F, 100.0F}, {.maxEntries = 2, .maxDepth = 3});
-    EXPECT_EQ(tree.getArea(), (haylen::math::Rect{0.0F, 0.0F, 100.0F, 100.0F}));
+    EXPECT_EQ(tree.getArea(), (haylen::math::Rect2D{0.0F, 0.0F, 100.0F, 100.0F}));
     EXPECT_EQ(tree.getNodeCount(), 1U);
     tree.set(1, {10.0F, 10.0F, 1.0F, 1.0F});
     tree.set(2, {12.0F, 12.0F, 1.0F, 1.0F});
@@ -137,7 +137,7 @@ TEST(AabbTreeTest, StaysBalancedAndSkipsSmallMoves) {
     EXPECT_LE(tree.getHeight(), 20);
 
     tree.set(3, {32.0F, 2.0F, 5.0F, 5.0F});
-    EXPECT_EQ(tree.getBounds(3), (haylen::math::Rect{32.0F, 2.0F, 5.0F, 5.0F}));
+    EXPECT_EQ(tree.getBounds(3), (haylen::math::Rect2D{32.0F, 2.0F, 5.0F, 5.0F}));
     Ids ids;
     tree.queryPoint({36.0F, 6.0F}, ids);
     EXPECT_EQ(ids, (Ids{3}));
@@ -239,14 +239,14 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
   protected:
     // Answers every query by testing every entry, which the structures must match exactly.
     struct Reference {
-        std::vector<std::pair<std::uint64_t, haylen::math::Rect>> entries;
+        std::vector<std::pair<std::uint64_t, haylen::math::Rect2D>> entries;
 
-        void set(std::uint64_t id, const haylen::math::Rect& bounds) {
+        void set(std::uint64_t id, const haylen::math::Rect2D& bounds) {
             std::erase_if(entries, [id](const auto& entry) { return entry.first == id; });
             entries.emplace_back(id, bounds);
         }
 
-        [[nodiscard]] Ids query(const haylen::math::Rect& area) const {
+        [[nodiscard]] Ids query(const haylen::math::Rect2D& area) const {
             Ids ids;
             for (const auto& [id, bounds] : entries) {
                 if (bounds.getLeft() <= area.getRight() && area.getLeft() <= bounds.getRight() && bounds.getTop() <= area.getBottom() && area.getTop() <= bounds.getBottom()) {
@@ -273,7 +273,7 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
         [[nodiscard]] std::vector<RayHit> raycast(const haylen::math::Ray2D& ray, std::size_t limit) const {
             std::vector<RayHit> hits;
             for (const auto& [id, bounds] : entries) {
-                if (const std::optional<haylen::math::RayHit2D> hit = haylen::math::Raycast::rect(ray, bounds)) {
+                if (const std::optional<haylen::math::RayHit2D> hit = haylen::math::Raycast2D::rect(ray, bounds)) {
                     hits.push_back({.id = id, .point = hit->point, .normal = hit->normal, .distance = hit->distance});
                 }
             }
@@ -308,7 +308,7 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
 
     [[nodiscard]] static Structure makeStructure();
 
-    [[nodiscard]] static haylen::math::Rect randomBounds(haylen::math::Random& random) {
+    [[nodiscard]] static haylen::math::Rect2D randomBounds(haylen::math::Random& random) {
         // Some entries fall outside the quadtree area and some have no size, which every structure must handle.
         return {random.range(-500.0F, 500.0F), random.range(-500.0F, 500.0F), random.chance(0.2F) ? 0.0F : random.range(0.0F, 40.0F), random.chance(0.2F) ? 0.0F : random.range(0.0F, 40.0F)};
     }
@@ -318,7 +318,7 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
         std::vector<RayHit> hits;
         std::vector<Neighbor> neighbors;
         for (int probe = 0; probe < 40; ++probe) {
-            const haylen::math::Rect area = randomBounds(random).expanded(random.range(0.0F, 60.0F));
+            const haylen::math::Rect2D area = randomBounds(random).expanded(random.range(0.0F, 60.0F));
             structure.query(area, ids);
             EXPECT_EQ(ids, reference.query(area));
 
@@ -354,7 +354,7 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
             }
         }
 
-        const haylen::math::Rect everything{-1000.0F, -1000.0F, 2000.0F, 2000.0F};
+        const haylen::math::Rect2D everything{-1000.0F, -1000.0F, 2000.0F, 2000.0F};
         structure.query(everything, ids);
         EXPECT_EQ(ids, reference.query(everything));
     }
@@ -381,7 +381,7 @@ TYPED_TEST(SpatialStructureTest, AnswersLikeTestingEveryEntry) {
     typename TestFixture::Reference reference;
     haylen::math::Random random(42);
     for (std::uint64_t id = 1; id <= 300; ++id) {
-        const haylen::math::Rect bounds = TestFixture::randomBounds(random);
+        const haylen::math::Rect2D bounds = TestFixture::randomBounds(random);
         structure.set(id, bounds);
         reference.set(id, bounds);
     }
@@ -391,7 +391,7 @@ TYPED_TEST(SpatialStructureTest, AnswersLikeTestingEveryEntry) {
 
     // Small moves stay in place, large moves travel, and removals leave the rest intact.
     for (std::uint64_t id = 1; id <= 300; id += 3) {
-        const haylen::math::Rect bounds = id % 2 == 0 ? reference.entries[id - 1].second.translated({random.range(-2.0F, 2.0F), random.range(-2.0F, 2.0F)}) : TestFixture::randomBounds(random);
+        const haylen::math::Rect2D bounds = id % 2 == 0 ? reference.entries[id - 1].second.translated({random.range(-2.0F, 2.0F), random.range(-2.0F, 2.0F)}) : TestFixture::randomBounds(random);
         structure.set(id, bounds);
         reference.set(id, bounds);
     }
@@ -418,7 +418,7 @@ TYPED_TEST(SpatialStructureTest, CountsTouchingBoundsAndRejectsInvalidInput) {
     TypeParam structure = TestFixture::makeStructure();
     structure.set(7, {10.0F, 10.0F, 0.0F, 0.0F});
     structure.set(8, {30.0F, 0.0F, 10.0F, 10.0F});
-    EXPECT_EQ(structure.getBounds(8), (haylen::math::Rect{30.0F, 0.0F, 10.0F, 10.0F}));
+    EXPECT_EQ(structure.getBounds(8), (haylen::math::Rect2D{30.0F, 0.0F, 10.0F, 10.0F}));
     EXPECT_FALSE(structure.getBounds(9).has_value());
 
     Ids ids;

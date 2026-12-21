@@ -88,7 +88,7 @@ class RetroApp final : public haylen::core::Application {
             using haylen::math::Vec2;
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             haylen::text::Font& font = *engine.getService<haylen::text::FontLibrary>().getDefaultFont();
-            const haylen::math::Rect safe = engine.getService<haylen::graphics::Viewport>().getSafeRect();
+            const haylen::math::Rect2D safe = engine.getService<haylen::graphics::Viewport>().getSafeRect();
             renderer.beginScreen();
             renderer.drawText(font, "Haylen 3D from C++", safe.getMin() + Vec2{64.0F, 56.0F}, {.size = 56.0F});
             renderer.drawText(font, "A plugin of the app adds the retro screen as a pass of the 3D renderer.", safe.getMin() + Vec2{64.0F, 132.0F}, {.size = 28.0F, .color = Color::fromHex(0x9AA3B8FFU)});

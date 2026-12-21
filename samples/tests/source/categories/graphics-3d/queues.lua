@@ -19,7 +19,7 @@ Queues.pitch = math.rad(16)
 
 -- The height the marker floats at over the pedestal and the part of the pedestal it stays over.
 Queues.markerHeight = 0.75
-Queues.markerBox = m.box({-1.9, Queues.markerHeight, -1.1}, {1.9, Queues.markerHeight, 1.1})
+Queues.markerBox = m.box3d({-1.9, Queues.markerHeight, -1.1}, {1.9, Queues.markerHeight, 1.1})
 
 Queues.code = [[
 camera.clear = 'image'
@@ -29,7 +29,7 @@ marker.transform = m.compose({1.60, 0.75, 0.30})
 camera.depthPrepass = false]]
 
 function Queues:enter()
-    self:look({bounds = m.box({-2.1, -0.3, -1.3}, {2.1, 1.2, 1.3}), yaw = Queues.yaw, pitch = Queues.pitch})
+    self:look({bounds = m.box3d({-2.1, -0.3, -1.3}, {2.1, 1.2, 1.3}), yaw = Queues.yaw, pitch = Queues.pitch})
     self.time = 0
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
@@ -89,7 +89,7 @@ end
 
 -- A tap or the action button puts the marker over the point of the pedestal that the ray meets at the height it floats at.
 function Queues:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), self.markerPoint))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), self.markerPoint))
     if hit then
         local box = Queues.markerBox
         self.markerPoint = m.vec3(m.clamp(hit.point.x, box.min.x, box.max.x), Queues.markerHeight, m.clamp(hit.point.z, box.min.z, box.max.z))

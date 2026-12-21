@@ -5,7 +5,7 @@
 #include <string_view>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/InteractionState.hpp"
@@ -46,8 +46,8 @@ class Carousel final : public Component {
     }
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
 
     // The arrows and the page dots paint over the pages as the highlight of the node, so a page that slides records nothing and a hovered arrow records no page.
     void paint(PaintContext& paintContext, Painter& painter) override;
@@ -61,15 +61,15 @@ class Carousel final : public Component {
     static constexpr double kMaxInterval = 3600.0;
 
     [[nodiscard]] float getIndicatorHeight(Context& context) const;
-    [[nodiscard]] math::Rect getPageArea(Context& context, const math::Rect& bounds) const;
+    [[nodiscard]] math::Rect2D getPageArea(Context& context, const math::Rect2D& bounds) const;
     [[nodiscard]] std::size_t countPages() const;
     [[nodiscard]] bool hasArrow(int direction, std::size_t count) const noexcept;
-    [[nodiscard]] math::Rect getArrow(Context& context, const math::Rect& area, int direction) const;
-    [[nodiscard]] math::Rect getDots(Context& context, const math::Rect& bounds, std::size_t count) const;
-    [[nodiscard]] math::Rect getDot(Context& context, const math::Rect& dots, std::size_t index) const;
-    void drawPages(Context& context, const math::Rect& area);
-    [[nodiscard]] int interactArrows(Context& context, const math::Rect& area, std::size_t count);
-    [[nodiscard]] int interactIndicators(Context& context, const math::Rect& bounds, std::size_t count);
+    [[nodiscard]] math::Rect2D getArrow(Context& context, const math::Rect2D& area, int direction) const;
+    [[nodiscard]] math::Rect2D getDots(Context& context, const math::Rect2D& bounds, std::size_t count) const;
+    [[nodiscard]] math::Rect2D getDot(Context& context, const math::Rect2D& dots, std::size_t index) const;
+    void drawPages(Context& context, const math::Rect2D& area);
+    [[nodiscard]] int interactArrows(Context& context, const math::Rect2D& area, std::size_t count);
+    [[nodiscard]] int interactIndicators(Context& context, const math::Rect2D& bounds, std::size_t count);
     void turn(Context& context, int target, std::size_t count);
 
     int page = 1;

@@ -6,7 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/DeviceScreenProvider.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
@@ -26,7 +26,7 @@ class DeviceScreenService final : public DeviceScreenProvider {
         std::function<float()> statusBarHeight;
         std::function<void(Window::SystemGestures value)> systemGestures;
         std::function<std::optional<Fold>()> fold;
-        std::function<void(std::vector<math::Rect>& cutouts)> cutouts;
+        std::function<void(std::vector<math::Rect2D>& cutouts)> cutouts;
     };
 
     explicit DeviceScreenService(Functions value);
@@ -42,7 +42,7 @@ class DeviceScreenService final : public DeviceScreenProvider {
 
   private:
     Functions functions;
-    std::vector<math::Rect> cutouts;
+    std::vector<math::Rect2D> cutouts;
     std::vector<HaylenRect> areas;
 };
 

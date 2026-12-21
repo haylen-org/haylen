@@ -123,17 +123,17 @@ function Labels3D.screenBox(eye, box)
             end
         end
     end
-    return m.rect(left, top, right - left, bottom - top)
+    return m.rect2d(left, top, right - left, bottom - top)
 end
 
 -- The box in the world around the point that a label names, from its own box around the point or from its radius.
 function Labels3D.boxAround(label, point)
     local box = label.box
     if box then
-        return m.box(point + box.min, point + box.max)
+        return m.box3d(point + box.min, point + box.max)
     end
     local reach = m.vec3(label.size, label.size, label.size)
-    return m.box(point - reach, point + reach)
+    return m.box3d(point - reach, point + reach)
 end
 
 -- The rectangle of the screen that a label keeps clear around the point it names, from the box it names or the box around its point, grown by its ring and by the rectangle of the screen in its field `guard` while one is set, such as the arrows of the gizmo of a selected handle, with the point on the screen, or `nil` while the point lies behind the camera.
@@ -155,7 +155,7 @@ function Labels3D.keepOf(label, point)
         left, top = math.min(left, guard.x), math.min(top, guard.y)
         right, bottom = math.max(right, guard.x + guard.width), math.max(bottom, guard.y + guard.height)
     end
-    return m.rect(left, top, right - left, bottom - top), x, y
+    return m.rect2d(left, top, right - left, bottom - top), x, y
 end
 
 -- The place of a label of `width` by `height` on a side of the rectangle `keep` that it stays off, at a distance past the gap and shifted along the side by steps of its own size: the rectangle it covers, the point of the screen where its pivot sits and the pivot.
@@ -165,12 +165,12 @@ function Labels3D.candidate(keep, x, y, width, height, side, distance, shift)
         local middle = y + shift * (height + Labels3D.spacing)
         local edge = side == 'right' and keep.x + keep.width + gap or keep.x - gap
         local left = side == 'right' and edge or edge - width
-        return m.rect(left, middle - height / 2, width, height), edge, middle, m.vec2(side == 'right' and 0 or 1, 0.5)
+        return m.rect2d(left, middle - height / 2, width, height), edge, middle, m.vec2(side == 'right' and 0 or 1, 0.5)
     end
     local center = x + shift * (width / 2 + Labels3D.spacing)
     local edge = side == 'above' and keep.y - gap or keep.y + keep.height + gap
     local top = side == 'above' and edge - height or edge
-    return m.rect(center - width / 2, top, width, height), center, edge, m.vec2(0.5, side == 'above' and 1 or 0)
+    return m.rect2d(center - width / 2, top, width, height), center, edge, m.vec2(0.5, side == 'above' and 1 or 0)
 end
 
 -- How much of the rectangle `rect` lies over the rectangles of `taken`, each grown by the spacing, as an area, which is 0 for a clear place.

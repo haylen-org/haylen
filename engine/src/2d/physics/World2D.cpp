@@ -883,7 +883,7 @@ std::optional<RaycastHit2D> World2D::raycast(math::Vec2 from, math::Vec2 to, con
     return Raycaster(*this).castRay(from, to, {.collision = filter});
 }
 
-std::vector<Shape> World2D::overlapBounds(const math::Rect& area, const CollisionFilter2D& filter) const {
+std::vector<Shape> World2D::overlapBounds(const math::Rect2D& area, const CollisionFilter2D& filter) const {
     OverlapQuery query{.world = const_cast<World2D*>(this), .shapes = {}};
 
     const b2AABB box{Box2DConverter::toMeters(area.getMin(), pixelsPerMeter), Box2DConverter::toMeters(area.getMax(), pixelsPerMeter)};
@@ -891,7 +891,7 @@ std::vector<Shape> World2D::overlapBounds(const math::Rect& area, const Collisio
     return std::move(query.shapes);
 }
 
-std::vector<Shape> World2D::queryRect(const math::Rect& area, const CollisionFilter2D& filter) const {
+std::vector<Shape> World2D::queryRect(const math::Rect2D& area, const CollisionFilter2D& filter) const {
     if (!(area.width >= 0.0F) || !(area.height >= 0.0F)) {
         throw std::invalid_argument("A rectangle query needs a width and height of zero or more.");
     }

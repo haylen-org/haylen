@@ -391,7 +391,7 @@ int Terrain3DBinding::scatter(lua_State* L) {
     lua::Table::readField(L, 2, "spacing", options.spacing);
     lua::Table::readField(L, 2, "seed", seed);
     if (lua_getfield(L, 2, "region") != LUA_TNIL) {
-        options.region = lua::Stack::read<haylen::math::Box>(L, -1);
+        options.region = lua::Stack::read<haylen::math::Box3D>(L, -1);
     }
     lua_pop(L, 1);
     lua::Table::readField(L, 2, "minScale", options.minScale);

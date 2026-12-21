@@ -6,7 +6,7 @@
 #include <string>
 
 #include "haylen/core/Json.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
@@ -66,7 +66,7 @@ TEST_F(DisplayListTest, LetsThePointerThroughContainersAndNodesThatIgnoreIt) {
     // clang-format on
     frames(2);
     const math::Vec2 save = getBounds(*gui, "save").getCenter();
-    const math::Rect page = getBounds(*gui, "page");
+    const math::Rect2D page = getBounds(*gui, "page");
     EXPECT_EQ(hit(*gui, save), "save");
     EXPECT_EQ(hit(*gui, getBounds(*gui, "note").getCenter()), "panel");
     EXPECT_EQ(hit(*gui, {page.getRight() - 10.0F, page.getBottom() - 10.0F}), "");
@@ -122,7 +122,7 @@ TEST_F(DisplayListTest, FollowsTheContentOfAScrollAsItWasDrawn) {
     ]}]}]})");
     // clang-format on
     frames(2);
-    const math::Rect area = getBounds(*gui, "area");
+    const math::Rect2D area = getBounds(*gui, "area");
     const math::Vec2 point{area.x + 20.0F, area.y + 50.0F};
     EXPECT_EQ(hit(*gui, point), "first");
     EXPECT_EQ(hit(*gui, {point.x, area.getBottom() + 50.0F}), "");

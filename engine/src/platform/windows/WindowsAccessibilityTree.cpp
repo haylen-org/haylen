@@ -93,7 +93,7 @@ std::optional<AccessibilityElement> WindowsAccessibilityTree::find(std::uint64_t
     }
 
     std::optional<AccessibilityElements::Entry> entry = source->find(id);
-    const std::optional<math::Rect> shown = source->getScreenBounds(id);
+    const std::optional<math::Rect2D> shown = source->getScreenBounds(id);
     if (!entry || !shown) {
         return std::nullopt;
     }
@@ -125,7 +125,7 @@ std::uint64_t WindowsAccessibilityTree::findAt(math::Vec2 point) const {
     return source != nullptr ? source->findAt(pixel) : 0;
 }
 
-math::Rect WindowsAccessibilityTree::toScreen(const math::Rect& bounds) const {
+math::Rect2D WindowsAccessibilityTree::toScreen(const math::Rect2D& bounds) const {
     const std::scoped_lock lock(mutex);
     const math::Vec2 origin = getOrigin();
     return {origin.x + bounds.x * scale, origin.y + bounds.y * scale, bounds.width * scale, bounds.height * scale};

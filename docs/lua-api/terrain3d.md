@@ -240,7 +240,7 @@ Places instances by a density map and returns them in a float buffer, eight numb
 | `map` | integer | `1` | The density map. |
 | `spacing` | number | `1` | Meters of the side of a cell. |
 | `seed` | integer | `1` | The seed of every cell. |
-| `region` | `Box` | The whole terrain | The region on x and z. |
+| `region` | `Box3D` | The whole terrain | The region on x and z. |
 | `minScale` and `maxScale` | number | `1` | The range of the scale. |
 | `maxSlope` | number | `math.pi / 2` | The steepest slope in radians. |
 | `alignToNormal` | boolean | `false` | Whether an instance leans with the surface instead of standing up. |
@@ -268,7 +268,7 @@ print(#grass % 8) -- 0
 | `chunkCells` | integer | read | Cells of the side of the smallest chunk. |
 | `layers` | integer | read | Paint layers. |
 | `densityMaps` | integer | read | Density maps. |
-| `bounds` | `Box` | read | The box around every sample. |
+| `bounds` | `Box3D` | read | The box around every sample. |
 | `revision` | integer | read | Grows with every change. |
 | `holeCount` | integer | read | Samples that are holes. |
 | `levelCount` | integer | read | Levels of chunks. |

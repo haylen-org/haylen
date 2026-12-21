@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::math {
@@ -16,14 +16,14 @@ class Voronoi2D final {
     static void requireIterations(int iterations);
 
     // Throws `std::invalid_argument` when a point or the area is not finite.
-    Voronoi2D(std::vector<Vec2> sites, const Rect& area);
+    Voronoi2D(std::vector<Vec2> sites, const Rect2D& area);
 
     [[nodiscard]] const std::vector<std::vector<Vec2>>& getCells() const noexcept {
         return cells;
     }
 
     // Moves every point to the centroid of its cell, `iterations` times, which evens out the spacing while keeping the points random. This is Lloyd relaxation.
-    [[nodiscard]] static std::vector<Vec2> relax(std::vector<Vec2> sites, const Rect& area, int iterations);
+    [[nodiscard]] static std::vector<Vec2> relax(std::vector<Vec2> sites, const Rect2D& area, int iterations);
 
   private:
     // Keeps the part of a convex outline that is at least as close to `site` as to `other`.

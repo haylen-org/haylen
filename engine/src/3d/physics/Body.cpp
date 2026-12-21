@@ -555,7 +555,7 @@ void Body::setShape(std::shared_ptr<const CollisionShape3D> value) {
     simulation.setBodyShape(id, value);
 }
 
-math::Box Body::getBounds() const {
+math::Box3D Body::getBounds() const {
     return checkedWorld().getSimulation().getBodyBounds(id);
 }
 

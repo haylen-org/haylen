@@ -27,7 +27,7 @@ class Placement::Placer final {
         const float reach = bound * 2.0F + spacing;
 
         // A cell spans at least the longer side divided by the most cells on a side, so even a long thin area keeps the grid within its bound of cells.
-        const math::Rect& area = options.area;
+        const math::Rect2D& area = options.area;
         const float least = std::max(area.width, area.height) / static_cast<float>(kMaxSide);
         cell = std::max({reach, least, 1.0e-3F});
         columns = std::max(1, static_cast<int>(std::ceil(area.width / cell)));
@@ -45,7 +45,7 @@ class Placement::Placer final {
     // Places one entity of the kind, or returns false when no try finds room for it.
     bool place(std::uint32_t kindIndex, std::vector<Entity>& entities) {
         const Kind& kind = options.kinds[kindIndex];
-        const math::Rect& area = options.area;
+        const math::Rect2D& area = options.area;
         for (int attempt = 0; attempt < options.attempts; ++attempt) {
             const math::Vec2 position{random.range(area.getLeft(), area.getRight()), random.range(area.getTop(), area.getBottom())};
             const float angle = kind.rotate ? random.range(0.0F, math::Math::kTau) : 0.0F;
@@ -184,7 +184,7 @@ class Placement::Placer final {
     }
 
     [[nodiscard]] bool isInside(const Solid& solid) const noexcept {
-        const math::Rect& area = options.area;
+        const math::Rect2D& area = options.area;
         if (solid.circle) {
             return solid.center.x - solid.radius >= area.getLeft() && solid.center.x + solid.radius <= area.getRight() && solid.center.y - solid.radius >= area.getTop() && solid.center.y + solid.radius <= area.getBottom();
         }
@@ -274,7 +274,7 @@ void Placement::validateShape(const Shape& shape) {
 }
 
 void Placement::validate(const Options& options) {
-    const math::Rect& area = options.area;
+    const math::Rect2D& area = options.area;
     if (!(area.width > 0.0F && area.height > 0.0F) || !std::isfinite(area.x) || !std::isfinite(area.y) || !std::isfinite(area.width) || !std::isfinite(area.height)) {
         throw std::invalid_argument("A placement needs a finite area with a positive width and height.");
     }

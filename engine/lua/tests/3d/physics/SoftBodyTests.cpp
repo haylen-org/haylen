@@ -51,8 +51,8 @@ TEST(SoftBody3DLuaTest, MakesBoxesBalloonsRopesAndMeshesFromTables) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return string.format('%.1f %s %s', box.friction, tostring(box.bounds.min.y > -0.05), tostring(balloon.volume > 0.3))"), "0.5 true true");
     EXPECT_EQ(fixture.lua("return string.format('%d %s %d %d', rope.vertexCount, table.concat(rope:pinned(), ','), mesh.vertexCount, #mesh:faces())"), "5 1,5 4 12");
-    EXPECT_EQ(fixture.lua("local near = world:querySoftBodies(require('haylen.math').box({-1, -1, -1}, {1, 4, 1})) return #near .. ' ' .. tostring(near[1] == box) .. ' ' .. string.format('%.4f', world.lastStep)"), "1 true 0.0167");
-    EXPECT_NE(fixture.lua("world:querySoftBodies(require('haylen.math').box({0, 0, 0}, {1, 1, 1}), {sensors = true})").find("Unknown option \"sensors\"."), std::string::npos);
+    EXPECT_EQ(fixture.lua("local near = world:querySoftBodies(require('haylen.math').box3d({-1, -1, -1}, {1, 4, 1})) return #near .. ' ' .. tostring(near[1] == box) .. ' ' .. string.format('%.4f', world.lastStep)"), "1 true 0.0167");
+    EXPECT_NE(fixture.lua("world:querySoftBodies(require('haylen.math').box3d({0, 0, 0}, {1, 1, 1}), {sensors = true})").find("Unknown option \"sensors\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("box.pressure = 5 box.iterations = 8 return string.format('%.0f %d %s', box.pressure, box.iterations, tostring(box.awake))"), "5 8 true");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newCloth, {columns = 4, sails = true}) return message:match('Unknown.*')"), "Unknown option \"sails\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newSoftBodyShape, {vertices = {{0, 0, 0}, {1, 0, 0}}, faces = {1, 2}}) return message:match('The faces.*')"), "The faces of a 3D soft body take three vertices each.");

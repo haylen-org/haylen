@@ -164,10 +164,10 @@ TEST_F(RenderWorld3DTest, KeepsOccludersAsCornersInTheWorld) {
 
 TEST_F(RenderWorld3DTest, PlacesTheSphereOfTheMeshByTheTransform) {
     const MeshInstance3D instance = addAt(2.0F);
-    const math::Sphere local = mesh.getSphere();
+    const math::Sphere3D local = mesh.getSphere();
 
     world.setTransform(instance, placedAt(2.0F, {1.0F, 3.0F, 1.0F}));
-    const math::Sphere& placed = world.getBounds(instance);
+    const math::Sphere3D& placed = world.getBounds(instance);
     EXPECT_FLOAT_EQ(placed.center.x, local.center.x + 2.0F);
     EXPECT_FLOAT_EQ(placed.center.y, local.center.y * 3.0F);
     EXPECT_FLOAT_EQ(placed.radius, local.radius * 3.0F);
@@ -512,7 +512,7 @@ TEST_F(RenderWorld3DTest, BoundsEveryCopyOfABatchAndCountsItsChanges) {
     world.setBatch(instance, copies);
     ASSERT_TRUE(world.isBatched(instance));
 
-    const math::Sphere& bounds = world.getBounds(instance);
+    const math::Sphere3D& bounds = world.getBounds(instance);
     EXPECT_NEAR(bounds.center.x, 10.0F, 1e-4F);
     EXPECT_GE(bounds.radius, 6.0F);
     const std::uint32_t revision = world.getBatch(instance).revision;
@@ -580,7 +580,7 @@ TEST_F(RenderWorld3DTest, StartsADeformedInstanceInTheShapeItsMeshWasMadeIn) {
     EXPECT_EQ(world.getMorphWeights(instance)[0], 0.0F);
 
     // Joint 0 holds the lower vertices in a sphere of one meter around their middle, and joint 1 the top vertex alone.
-    const math::Sphere& bounds = world.getBounds(instance);
+    const math::Sphere3D& bounds = world.getBounds(instance);
     EXPECT_FLOAT_EQ(bounds.center.y, -0.5F);
     EXPECT_FLOAT_EQ(bounds.radius, 1.5F);
 }
@@ -665,7 +665,7 @@ TEST_F(RenderWorld3DTest, GrowsTheBoundsOfABatchByTheDeformationOfItsMesh) {
     const MeshInstance3D instance = world.add({.mesh = makeDeformed(false, true), .materials = {material}, .transform = placedAt(10.0F)});
     const std::vector<math::Mat4> copies{placedAt(-5.0F, {2.0F, 2.0F, 2.0F}), placedAt(5.0F)};
     world.setBatch(instance, copies);
-    const math::Sphere rest = world.getBounds(instance);
+    const math::Sphere3D rest = world.getBounds(instance);
     EXPECT_FLOAT_EQ(world.getBatch(instance).scale, 2.0F);
 
     world.setMorphWeights(instance, std::array{0.5F});

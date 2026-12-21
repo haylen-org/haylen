@@ -12,7 +12,7 @@
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/graphics/SpriteLayout.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 struct lua_State;
 
@@ -77,7 +77,7 @@ class SpriteBatchBinding final {
     static int bake(lua_State* L);
 
     [[nodiscard]] static std::size_t staticSize(const haylen::graphics2d::StaticSpriteBatch& batch);
-    [[nodiscard]] static haylen::math::Rect staticBounds(const haylen::graphics2d::StaticSpriteBatch& batch);
+    [[nodiscard]] static haylen::math::Rect2D staticBounds(const haylen::graphics2d::StaticSpriteBatch& batch);
     [[nodiscard]] static haylen::graphics::Texture staticTexture(const haylen::graphics2d::StaticSpriteBatch& batch);
 };
 

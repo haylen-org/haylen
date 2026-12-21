@@ -169,8 +169,8 @@ bool Converter<haylen::math::Quat>::is(lua_State* L, int index) {
     return Userdata::test<haylen::math::Quat>(L, index) != nullptr || lua_istable(L, index);
 }
 
-haylen::math::Plane Converter<haylen::math::Plane>::read(lua_State* L, int index) {
-    if (const haylen::math::Plane* value = Userdata::test<haylen::math::Plane>(L, index)) {
+haylen::math::Plane3D Converter<haylen::math::Plane3D>::read(lua_State* L, int index) {
+    if (const haylen::math::Plane3D* value = Userdata::test<haylen::math::Plane3D>(L, index)) {
         return *value;
     }
 
@@ -182,11 +182,11 @@ haylen::math::Plane Converter<haylen::math::Plane>::read(lua_State* L, int index
     TypeConverter::pushComponent(L, table, "normal", 1);
     const haylen::math::Vec3 normal = Stack::read<haylen::math::Vec3>(L, -1);
     lua_pop(L, 1);
-    return haylen::math::Plane::fromNormal(normal, TypeConverter::numberComponent(L, table, "distance", 2));
+    return haylen::math::Plane3D::fromNormal(normal, TypeConverter::numberComponent(L, table, "distance", 2));
 }
 
-haylen::math::Rect Converter<haylen::math::Rect>::read(lua_State* L, int index) {
-    if (const haylen::math::Rect* value = Userdata::test<haylen::math::Rect>(L, index)) {
+haylen::math::Rect2D Converter<haylen::math::Rect2D>::read(lua_State* L, int index) {
+    if (const haylen::math::Rect2D* value = Userdata::test<haylen::math::Rect2D>(L, index)) {
         return *value;
     }
 
@@ -198,8 +198,8 @@ haylen::math::Rect Converter<haylen::math::Rect>::read(lua_State* L, int index) 
     return {TypeConverter::numberComponent(L, table, "x", 1), TypeConverter::numberComponent(L, table, "y", 2), TypeConverter::numberComponent(L, table, "width", 3), TypeConverter::numberComponent(L, table, "height", 4)};
 }
 
-bool Converter<haylen::math::Rect>::is(lua_State* L, int index) {
-    return Userdata::test<haylen::math::Rect>(L, index) != nullptr || lua_istable(L, index);
+bool Converter<haylen::math::Rect2D>::is(lua_State* L, int index) {
+    return Userdata::test<haylen::math::Rect2D>(L, index) != nullptr || lua_istable(L, index);
 }
 
 haylen::math::Color Converter<haylen::math::Color>::read(lua_State* L, int index) {
@@ -228,7 +228,7 @@ bool Converter<haylen::math::Color>::is(lua_State* L, int index) {
     return Userdata::test<haylen::math::Color>(L, index) != nullptr || lua_type(L, index) == LUA_TSTRING || lua_istable(L, index);
 }
 
-haylen::math::Circle Converter<haylen::math::Circle>::read(lua_State* L, int index) {
+haylen::math::Circle2D Converter<haylen::math::Circle2D>::read(lua_State* L, int index) {
     if (!lua_istable(L, index)) {
         luaL_typeerror(L, index, "table with center and radius");
     }
@@ -237,7 +237,7 @@ haylen::math::Circle Converter<haylen::math::Circle>::read(lua_State* L, int ind
     return {TypeConverter::pointComponent(L, table, "center", 1), TypeConverter::numberComponent(L, table, "radius", 2)};
 }
 
-bool Converter<haylen::math::Circle>::is(lua_State* L, int index) {
+bool Converter<haylen::math::Circle2D>::is(lua_State* L, int index) {
     if (!lua_istable(L, index)) {
         return false;
     }

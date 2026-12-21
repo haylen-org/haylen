@@ -7,10 +7,10 @@
 
 namespace haylen::platform {
 
-std::vector<WaylandInputRegion::Rectangle> WaylandInputRegion::fill(std::span<const math::Polygon::Outline> outlines, float scale) {
+std::vector<WaylandInputRegion::Rectangle> WaylandInputRegion::fill(std::span<const math::Polygon2D::Outline> outlines, float scale) {
     float top = std::numeric_limits<float>::max();
     float bottom = std::numeric_limits<float>::lowest();
-    for (const math::Polygon::Outline& outline : outlines) {
+    for (const math::Polygon2D::Outline& outline : outlines) {
         for (const math::Vec2 point : outline) {
             top = std::min(top, point.y / scale);
             bottom = std::max(bottom, point.y / scale);
@@ -52,9 +52,9 @@ std::vector<WaylandInputRegion::Rectangle> WaylandInputRegion::fill(std::span<co
 }
 
 // An edge crosses the row where one of its ends lies above the middle of the row and the other does not, and adds its direction to the winding from there on.
-std::vector<WaylandInputRegion::Span> WaylandInputRegion::readRow(std::span<const math::Polygon::Outline> outlines, float scale, float y) {
+std::vector<WaylandInputRegion::Span> WaylandInputRegion::readRow(std::span<const math::Polygon2D::Outline> outlines, float scale, float y) {
     std::vector<Crossing> crossings;
-    for (const math::Polygon::Outline& outline : outlines) {
+    for (const math::Polygon2D::Outline& outline : outlines) {
         for (std::size_t index = 0; index < outline.size(); ++index) {
             const math::Vec2 from = outline[index] / scale;
             const math::Vec2 to = outline[(index + 1) % outline.size()] / scale;

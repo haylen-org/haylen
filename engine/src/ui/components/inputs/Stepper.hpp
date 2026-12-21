@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -53,7 +53,7 @@ class Stepper final : public Component {
 
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
@@ -62,11 +62,11 @@ class Stepper final : public Component {
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
     // The squares of the arrows at the start and the end of the control.
     struct Arrows {
-        math::Rect previous;
-        math::Rect next;
+        math::Rect2D previous;
+        math::Rect2D next;
     };
 
-    [[nodiscard]] static Arrows placeArrows(const Context& context, const math::Rect& bounds);
+    [[nodiscard]] static Arrows placeArrows(const Context& context, const math::Rect2D& bounds);
 
     [[nodiscard]] std::string_view getShownText(Context& context) const;
     [[nodiscard]] bool canStep(int direction) const;

@@ -250,7 +250,7 @@ void NavigationStack::pairShared() {
         return;
     }
 
-    const math::Rect area = host->getBounds();
+    const math::Rect2D area = host->getBounds();
     std::vector<Component*> leaving;
     std::vector<Component*> coming;
     from->collectShared(leaving);

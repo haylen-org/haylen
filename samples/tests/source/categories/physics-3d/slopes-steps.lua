@@ -55,9 +55,9 @@ function SlopesSteps:enter()
     end
     self:tilt(self.slopeAngle)
     self.clock = 0
-    self:look({yaw = math.rad(-20), pitch = math.rad(20), bounds = m.box({-7, 0, -2}, {5, 2.2, 2})})
-    self:label({text = 'Slope', at = m.vec3(-2.2, 0.5, 0), around = m.box({-3.5, 0, -2}, {-0.6, 1.1, 2})})
-    self:label({text = 'Stairs of 30 cm', at = m.vec3(3, 1.2, 0), around = m.box({1.75, 0, -2}, {3.75, 1.2, 2})})
+    self:look({yaw = math.rad(-20), pitch = math.rad(20), bounds = m.box3d({-7, 0, -2}, {5, 2.2, 2})})
+    self:label({text = 'Slope', at = m.vec3(-2.2, 0.5, 0), around = m.box3d({-3.5, 0, -2}, {-0.6, 1.1, 2})})
+    self:label({text = 'Stairs of 30 cm', at = m.vec3(3, 1.2, 0), around = m.box3d({1.75, 0, -2}, {3.75, 1.2, 2})})
     self:frame{
         code = self:source(),
         hint = 'Both walkers move right at a walking speed, wait two seconds on the slope and go on to the stairs, then start over. Tilt the slope past the steepest slope of the character to see it slide too, and lower its step height under the stairs of 30 cm to see it stall. Press and drag the body on the left, or hold the action button over it, to grab and throw it.',

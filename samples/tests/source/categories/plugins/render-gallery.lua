@@ -7,7 +7,7 @@ local shapes = require('categories.graphics-3d.shapes')
 local RenderGallery = haylen.class('RenderGallery')
 
 -- The box of the world that the cameras frame, and the height the frame of bars turns at.
-RenderGallery.bounds = m.box({-4.5, 0, -3}, {4.5, 2.6, 3})
+RenderGallery.bounds = m.box3d({-4.5, 0, -3}, {4.5, 2.6, 3})
 RenderGallery.frameHeight = 1.2
 
 -- The plinth under the whole scene, which a test that frames a part of the scene still puts under all of it.
@@ -15,7 +15,7 @@ RenderGallery.plinth = {size = m.vec2(12, 9), center = m.vec2(0, 0)}
 
 -- The radius of the ball that the person moves, and the part of the floor it rolls over.
 RenderGallery.ballRadius = 0.35
-RenderGallery.ballBox = m.box({-4, RenderGallery.ballRadius, -2.6}, {4, RenderGallery.ballRadius, 2.6})
+RenderGallery.ballBox = m.box3d({-4, RenderGallery.ballRadius, -2.6}, {4, RenderGallery.ballRadius, 2.6})
 
 -- Builds the scene in the world of a pane of the stage of the test, in the materials of its palette, and keeps the frame of bars that turns. The test puts the plinth under every pane once.
 function RenderGallery:init(test, pane)
@@ -77,7 +77,7 @@ end
 
 -- The point of the floor under the ray of a tap or of the action button, inside the part of the floor the ball rolls over, or `nil` when the ray misses the floor.
 function RenderGallery.ballPoint(ray)
-    local hit = ray:cast(m.planeFromPoint(m.up(), m.vec3(0, RenderGallery.ballRadius, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.up(), m.vec3(0, RenderGallery.ballRadius, 0)))
     if not hit then
         return nil
     end

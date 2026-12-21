@@ -30,7 +30,7 @@ math::Insets AndroidActivity::toFramebuffer(const math::Insets& value) noexcept 
     return {.left = value.left * scale, .top = value.top * scale, .right = value.right * scale, .bottom = value.bottom * scale};
 }
 
-math::Rect AndroidActivity::toFramebuffer(const math::Rect& value) noexcept {
+math::Rect2D AndroidActivity::toFramebuffer(const math::Rect2D& value) noexcept {
     const float scale = NativeWindow::getScale();
     return {value.x * scale, value.y * scale, value.width * scale, value.height * scale};
 }
@@ -47,7 +47,7 @@ float AndroidActivity::getStatusBarHeight() const noexcept {
 void AndroidActivity::receiveFold(const FoldReport& report) {
     std::optional<Fold> value;
     if (report.present) {
-        const math::Rect bounds = math::Rect::fromMinMax({static_cast<float>(report.left), static_cast<float>(report.top)}, {static_cast<float>(report.right), static_cast<float>(report.bottom)});
+        const math::Rect2D bounds = math::Rect2D::fromMinMax({static_cast<float>(report.left), static_cast<float>(report.top)}, {static_cast<float>(report.right), static_cast<float>(report.bottom)});
         value = Fold{.bounds = bounds, .axis = report.vertical ? Fold::Axis::Vertical : Fold::Axis::Horizontal, .state = report.halfOpened ? Fold::State::HalfOpened : Fold::State::Flat, .separating = report.separating, .occluding = report.occluding};
     }
 
@@ -61,11 +61,11 @@ void AndroidActivity::setCutouts(std::span<const std::int32_t> edges) {
     for (std::size_t index = 0; index + 3 < edges.size(); index += 4) {
         const math::Vec2 min{static_cast<float>(edges[index]), static_cast<float>(edges[index + 1])};
         const math::Vec2 max{static_cast<float>(edges[index + 2]), static_cast<float>(edges[index + 3])};
-        cutouts.push_back(math::Rect::fromMinMax(min, max));
+        cutouts.push_back(math::Rect2D::fromMinMax(min, max));
     }
 }
 
-void AndroidActivity::getCutouts(std::vector<math::Rect>& value) {
+void AndroidActivity::getCutouts(std::vector<math::Rect2D>& value) {
     const std::scoped_lock lock(mutex);
     value.assign(cutouts.begin(), cutouts.end());
 }

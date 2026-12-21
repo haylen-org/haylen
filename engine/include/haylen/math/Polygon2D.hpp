@@ -15,7 +15,7 @@
 namespace haylen::math {
 
 // Boolean operations, offsets, simplification and convex decomposition of shapes. A shape is a list of closed outlines where any single outline is filled in either winding and an outline wound opposite to the one around it is a hole. Results wind outer outlines with a positive `Geometry2D::signedArea` and holes with a negative one, and keep three decimal places.
-class Polygon final {
+class Polygon2D final {
   public:
     using Outline = std::vector<Vec2>;
 
@@ -67,7 +67,7 @@ class Polygon final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::math::Polygon::Join> : EnumTable<haylen::math::Polygon::Join> {
+template <> struct EnumNames<haylen::math::Polygon2D::Join> : EnumTable<haylen::math::Polygon2D::Join> {
     static constexpr std::array<Entry, 4> kNames{{{"miter", Value::Miter}, {"round", Value::Round}, {"square", Value::Square}, {"bevel", Value::Bevel}}};
 };
 

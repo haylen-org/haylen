@@ -9,10 +9,10 @@
 
 #include "haylen/3d/spatial/Neighbor.hpp"
 #include "haylen/3d/spatial/RayHit.hpp"
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::spatial3d {
@@ -24,15 +24,15 @@ class AabbTree final {
     explicit AabbTree(float boundsMargin = 0.1F);
 
     // Adds an entry, or moves an existing one to new bounds.
-    void set(std::uint64_t id, const math::Box& bounds);
+    void set(std::uint64_t id, const math::Box3D& bounds);
 
     // Sets every entry of the batch in order, the same as calling `set` for each id with the bounds at the same position. It checks every entry before it sets any, so a batch with a wrong entry or counts that differ throws `std::invalid_argument` and changes nothing.
-    void setAll(std::span<const std::uint64_t> ids, std::span<const math::Box> bounds);
+    void setAll(std::span<const std::uint64_t> ids, std::span<const math::Box3D> bounds);
     bool remove(std::uint64_t id);
     void clear() noexcept;
 
     [[nodiscard]] bool contains(std::uint64_t id) const;
-    [[nodiscard]] std::optional<math::Box> getBounds(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Box3D> getBounds(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return leaves.size();
     }
@@ -43,17 +43,17 @@ class AabbTree final {
     // Returns the number of levels below the root, which balancing keeps near the logarithm of the entry count.
     [[nodiscard]] int getHeight() const noexcept;
 
-    void query(const math::Box& area, std::vector<std::uint64_t>& ids) const;
-    void querySphere(const math::Sphere& sphere, std::vector<std::uint64_t>& ids) const;
+    void query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const;
+    void querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const;
-    void queryFrustum(const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const;
+    void queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const;
     void raycast(const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
     void nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
 
   private:
     struct Node {
-        math::Box box;
-        math::Box bounds;
+        math::Box3D box;
+        math::Box3D bounds;
         std::int32_t parent = -1;
         std::int32_t left = -1;
         std::int32_t right = -1;
@@ -66,7 +66,7 @@ class AabbTree final {
     };
 
     // Half the surface area of a box, which grows with the chance that a query meets the box.
-    [[nodiscard]] static float halfSurface(const math::Box& box) noexcept {
+    [[nodiscard]] static float halfSurface(const math::Box3D& box) noexcept {
         const math::Vec3 size = box.getSize();
         return size.x * size.y + size.y * size.z + size.z * size.x;
     }
@@ -93,7 +93,7 @@ class AabbTree final {
     // Visits the leaves under the nodes that `reaches(box)` accepts and keeps the ids whose bounds `accepts(bounds)` takes.
     template <typename Reaches, typename Accepts> void collect(std::int32_t node, const Reaches& reaches, const Accepts& accepts, std::vector<std::uint64_t>& ids) const;
     void collectAll(std::int32_t node, std::vector<std::uint64_t>& ids) const;
-    void collectVisible(std::int32_t node, const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const;
+    void collectVisible(std::int32_t node, const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const;
     // Visits the node that the ray enters at `entry`, and its children in the order the ray enters them.
     void collectCrossed(std::int32_t node, float entry, const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
     void collectNearest(std::int32_t node, math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;

@@ -48,8 +48,8 @@ struct Mesh3D::State {
     std::vector<std::byte> indexBytes;
     std::vector<MeshData3D::Submesh> submeshes;
     std::vector<MeshData3D::Lod> lods;
-    math::Box box;
-    math::Sphere sphere;
+    math::Box3D box;
+    math::Sphere3D sphere;
     std::optional<DrawRange> drawRange;
     std::unique_ptr<Picking> picking;
     Deformation deformation;
@@ -351,15 +351,15 @@ gpu::Device::Image Mesh3D::getDeformationImage() const noexcept {
     return state->deformationImage.get();
 }
 
-const math::Box& Mesh3D::getBox() const noexcept {
+const math::Box3D& Mesh3D::getBox() const noexcept {
     return state->box;
 }
 
-const math::Sphere& Mesh3D::getSphere() const noexcept {
+const math::Sphere3D& Mesh3D::getSphere() const noexcept {
     return state->sphere;
 }
 
-void Mesh3D::setBounds(const math::Box& box) {
+void Mesh3D::setBounds(const math::Box3D& box) {
     if (!(box.min.isFinite() && box.max.isFinite() && box.min.x <= box.max.x && box.min.y <= box.max.y && box.min.z <= box.max.z)) {
         throw std::invalid_argument("The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.");
     }

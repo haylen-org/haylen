@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
@@ -192,14 +192,14 @@ void MeshDeformation3D::boundJoints(const animation3d::SkinWeights3D& skin, std:
     const std::span<const std::uint16_t> joints = skin.getJoints();
     const std::span<const float> weights = skin.getWeights();
     constexpr float kFar = std::numeric_limits<float>::max();
-    std::vector<math::Box> boxes(skin.getJointCount(), math::Box{{kFar, kFar, kFar}, {-kFar, -kFar, -kFar}});
+    std::vector<math::Box3D> boxes(skin.getJointCount(), math::Box3D{{kFar, kFar, kFar}, {-kFar, -kFar, -kFar}});
     for (std::size_t vertex = 0; vertex < skin.getVertexCount(); ++vertex) {
         for (std::size_t place = 0; place < influences; ++place) {
             if (weights[vertex * influences + place] <= 0.0F) {
                 continue;
             }
 
-            math::Box& box = boxes[joints[vertex * influences + place]];
+            math::Box3D& box = boxes[joints[vertex * influences + place]];
             box.min = math::Vec3::min(box.min, positions[vertex]);
             box.max = math::Vec3::max(box.max, positions[vertex]);
         }

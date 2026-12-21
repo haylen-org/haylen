@@ -57,22 +57,22 @@ TEST_F(CameraControl3DLuaTest, RailShakeAndTransitionMoveTheCamera) {
 
     fixture.runLua("transition = graphics3d.newCameraTransition(camera, {duration = 0.5}) for _ = 1, 40 do transition:apply(camera, 1 / 60) end");
     EXPECT_EQ(lua("return tostring(transition.finished) .. ' ' .. transition.progress"), "true 1.0");
-    EXPECT_EQ(lua("return string.format('%.2f', graphics3d.framingDistance(camera, m.sphere(m.vec3(0, 0, 0), 1), 1, 0))"), "2.00");
+    EXPECT_EQ(lua("return string.format('%.2f', graphics3d.framingDistance(camera, m.sphere3d(m.vec3(0, 0, 0), 1), 1, 0))"), "2.00");
 }
 
 TEST_F(CameraControl3DLuaTest, FramingPlacesTheCameraAndTheEdgesOfItsLensForAnAreaOfTheView) {
-    fixture.runLua("framed = graphics3d.framing(camera, m.box(m.vec3(-1, -1, -1), m.vec3(1, 1, 1)), 2, {area = {x = 0.5, y = 0, width = 0.5, height = 1}, padding = 0})");
+    fixture.runLua("framed = graphics3d.framing(camera, m.box3d(m.vec3(-1, -1, -1), m.vec3(1, 1, 1)), 2, {area = {x = 0.5, y = 0, width = 0.5, height = 1}, padding = 0})");
     EXPECT_EQ(lua("return string.format('%.2f %.2f %s', framed.target.x, framed.target.z, tostring(math.abs((framed.position - framed.target):length() - framed.distance) < 1e-4))"), "0.00 0.00 true");
     EXPECT_EQ(lua("return string.format('%.3f %.3f', math.tan(framed.edges.left) / math.tan(framed.edges.right), math.tan(framed.edges.top) / math.tan(framed.edges.bottom))"), "-3.000 -1.000");
-    EXPECT_EQ(lua("camera.projection = 'frustum' camera.edges = framed.edges camera.position = framed.position local x, y = camera:project(framed.target, m.rect(0, 0, 200, 100)) return string.format('%.1f %.1f', x, y)"), "150.0 50.0");
-    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.framing, camera, m.box(m.vec3(-1, -1, -1), m.vec3(1, 1, 1)), 1, {margin = 1}) return message"), "Unknown option \"margin\".");
+    EXPECT_EQ(lua("camera.projection = 'frustum' camera.edges = framed.edges camera.position = framed.position local x, y = camera:project(framed.target, m.rect2d(0, 0, 200, 100)) return string.format('%.1f %.1f', x, y)"), "150.0 50.0");
+    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.framing, camera, m.box3d(m.vec3(-1, -1, -1), m.vec3(1, 1, 1)), 1, {margin = 1}) return message"), "Unknown option \"margin\".");
 }
 
 TEST_F(CameraControl3DLuaTest, OrbitKeepsItsTargetInsideTheBoxOfItsTargetBounds) {
-    fixture.runLua("orbit = graphics3d.newOrbitControl(camera, {targetBounds = m.box({-1, 0, -1}, {1, 2, 1}), smoothing = 0}) orbit.target = m.vec3(4, 5, 0)");
+    fixture.runLua("orbit = graphics3d.newOrbitControl(camera, {targetBounds = m.box3d({-1, 0, -1}, {1, 2, 1}), smoothing = 0}) orbit.target = m.vec3(4, 5, 0)");
     EXPECT_EQ(lua("return string.format('%.1f %.1f %.1f %.1f', orbit.target.x, orbit.target.y, orbit.targetBounds.max.x, orbit.targetBounds.min.y)"), "1.0 2.0 1.0 0.0");
     EXPECT_EQ(lua("orbit.targetBounds = nil orbit.target = m.vec3(4, 5, 0) return string.format('%.1f %s', orbit.target.x, tostring(orbit.targetBounds))"), "4.0 nil");
-    EXPECT_EQ(lua("local ok, message = pcall(function() graphics3d.newFlyControl(camera).targetBounds = m.box({0, 0, 0}, {1, 1, 1}) end) return message:match('Only.*')"), "Only orbit controls have \"targetBounds\".");
+    EXPECT_EQ(lua("local ok, message = pcall(function() graphics3d.newFlyControl(camera).targetBounds = m.box3d({0, 0, 0}, {1, 1, 1}) end) return message:match('Only.*')"), "Only orbit controls have \"targetBounds\".");
 }
 
 } // namespace haylen::lua::graphics3d

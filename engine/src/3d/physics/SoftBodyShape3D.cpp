@@ -11,8 +11,8 @@ namespace haylen::physics3d {
 
 SoftBodyShape3D::SoftBodyShape3D(std::vector<math::Vec3> restVertices, std::vector<std::array<std::uint32_t, 3>> restFaces, std::vector<std::uint32_t> pinnedVertices, std::size_t jointCount) noexcept : vertices(std::move(restVertices)), faces(std::move(restFaces)), pinned(std::move(pinnedVertices)), joints(jointCount) {}
 
-math::Box SoftBodyShape3D::getBounds() const noexcept {
-    math::Box bounds{vertices.front(), vertices.front()};
+math::Box3D SoftBodyShape3D::getBounds() const noexcept {
+    math::Box3D bounds{vertices.front(), vertices.front()};
     for (const math::Vec3 vertex : vertices) {
         bounds = bounds.merged(vertex);
     }

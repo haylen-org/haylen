@@ -47,10 +47,10 @@ int ViewportBinding::reservedInsets(lua_State* L) {
 int ViewportBinding::cutouts(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const haylen::graphics::Viewport& viewport = engine.getService<haylen::graphics::Viewport>();
-    const std::span<const haylen::math::Rect> cutouts = engine.getCutouts();
+    const std::span<const haylen::math::Rect2D> cutouts = engine.getCutouts();
     lua_createtable(L, static_cast<int>(cutouts.size()), 0);
     for (std::size_t index = 0; index < cutouts.size(); ++index) {
-        lua::Stack::push(L, haylen::math::Rect::fromMinMax(viewport.toDesign(cutouts[index].getMin()), viewport.toDesign(cutouts[index].getMax())));
+        lua::Stack::push(L, haylen::math::Rect2D::fromMinMax(viewport.toDesign(cutouts[index].getMin()), viewport.toDesign(cutouts[index].getMax())));
         lua_rawseti(L, -2, static_cast<lua_Integer>(index) + 1);
     }
 

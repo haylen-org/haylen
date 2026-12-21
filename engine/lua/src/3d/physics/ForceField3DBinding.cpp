@@ -151,13 +151,13 @@ int ForceField3DBinding::contains(lua_State* L) {
     return 1;
 }
 
-// Returns the box of each exclusion where it lies now as a list of `Obb` with `field:exclusionBoxes()`.
+// Returns the box of each exclusion where it lies now as a list of `Obb3D` with `field:exclusionBoxes()`.
 int ForceField3DBinding::getExclusionBoxes(lua_State* L) {
-    std::vector<haylen::math::Obb> boxes;
+    std::vector<haylen::math::Obb3D> boxes;
     check(L).readExclusionBoxes(boxes);
     lua_createtable(L, static_cast<int>(boxes.size()), 0);
     for (std::size_t index = 0; index < boxes.size(); ++index) {
-        lua::Userdata::emplace<haylen::math::Obb>(L, boxes[index]);
+        lua::Userdata::emplace<haylen::math::Obb3D>(L, boxes[index]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 

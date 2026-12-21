@@ -550,7 +550,7 @@ TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     EXPECT_EQ(published[0].id, haylen::input::AppTextField::kField);
     EXPECT_EQ(published[0].text, "Ana");
     EXPECT_EQ(published[0].selectionStart, 3);
-    EXPECT_EQ(published[0].bounds, (haylen::math::Rect{50.0F, 100.0F, 200.0F, 30.0F}));
+    EXPECT_EQ(published[0].bounds, (haylen::math::Rect2D{50.0F, 100.0F, 200.0F, 30.0F}));
     EXPECT_EQ(published[0].options.keyboard, haylen::platform::TextInput::Keyboard::Email);
     EXPECT_EQ(published[0].options.contentType, haylen::platform::TextInput::ContentType::Username);
     EXPECT_EQ(lua("return tostring(input.editingText())"), "true");

@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
@@ -36,7 +36,7 @@ class DeviceScreenTest : public ::testing::Test {
                 .statusBarHeight = [] { return 72.0F; },
                 .systemGestures = [this](Window::SystemGestures value) { gestures = value; },
                 .fold = [] { return std::optional<Fold>(Fold{.bounds = {1080.0F, 0.0F, 0.0F, 2400.0F}, .axis = Fold::Axis::Vertical, .state = Fold::State::HalfOpened, .separating = true}); },
-                .cutouts = [](std::vector<math::Rect>& cutouts) { cutouts.assign({{500.0F, 0.0F, 80.0F, 80.0F}, {1600.0F, 0.0F, 80.0F, 80.0F}}); }};
+                .cutouts = [](std::vector<math::Rect2D>& cutouts) { cutouts.assign({{500.0F, 0.0F, 80.0F, 80.0F}, {1600.0F, 0.0F, 80.0F, 80.0F}}); }};
             // clang-format on
         }
     };
@@ -46,7 +46,7 @@ TEST_F(DeviceScreenTest, HandsWhatTheScreenHoldsThroughTheContract) {
     Phone phone;
     DeviceScreenService service(phone.describe());
     const DeviceScreenClient client = service.getClient();
-    std::vector<math::Rect> cutouts;
+    std::vector<math::Rect2D> cutouts;
 
     ContractScreen::read(client.getCutouts(), cutouts);
 
@@ -54,7 +54,7 @@ TEST_F(DeviceScreenTest, HandsWhatTheScreenHoldsThroughTheContract) {
     EXPECT_EQ(ContractScreen::read(client.getOrientation()), Orientation::Portrait);
     EXPECT_EQ(client.getStatusBarHeight(), 72.0F);
     EXPECT_EQ(ContractScreen::read(client.getFold()), (Fold{.bounds = {1080.0F, 0.0F, 0.0F, 2400.0F}, .axis = Fold::Axis::Vertical, .state = Fold::State::HalfOpened, .separating = true}));
-    EXPECT_EQ(cutouts, (std::vector<math::Rect>{{500.0F, 0.0F, 80.0F, 80.0F}, {1600.0F, 0.0F, 80.0F, 80.0F}}));
+    EXPECT_EQ(cutouts, (std::vector<math::Rect2D>{{500.0F, 0.0F, 80.0F, 80.0F}, {1600.0F, 0.0F, 80.0F, 80.0F}}));
 }
 
 TEST_F(DeviceScreenTest, HandsWhatTheAppAsksOfTheScreenThroughTheContract) {
@@ -77,7 +77,7 @@ TEST_F(DeviceScreenTest, HandsWhatTheAppAsksOfTheScreenThroughTheContract) {
 // A platform without the service has a landscape screen that is safe everywhere, without a status bar, a fold or cutouts.
 TEST_F(DeviceScreenTest, AnswersForAScreenThatThePlatformLacks) {
     const DeviceScreenClient client;
-    std::vector<math::Rect> cutouts{{1.0F, 1.0F, 1.0F, 1.0F}};
+    std::vector<math::Rect2D> cutouts{{1.0F, 1.0F, 1.0F, 1.0F}};
 
     ContractScreen::read(client.getCutouts(), cutouts);
 

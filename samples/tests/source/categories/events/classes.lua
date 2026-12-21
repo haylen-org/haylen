@@ -154,7 +154,7 @@ end
 -- Lays out the meadow over the top of the play area and moves the units that waited for it to the middle of their lanes.
 function Classes:resize(area)
     local first = self.meadow == nil
-    self.meadow = m.rect(24, 24, area.width - 48, math.max(320, area.height * 0.58))
+    self.meadow = m.rect2d(24, 24, area.width - 48, math.max(320, area.height * 0.58))
     if first then
         for index, unit in ipairs(self.units) do
             unit.x = self:laneCenter(index, #self.units)

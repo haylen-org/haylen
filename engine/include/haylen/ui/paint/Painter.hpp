@@ -15,7 +15,7 @@
 #include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
@@ -76,28 +76,28 @@ class Painter final {
     void drawPolyline(std::span<const math::Vec2> points, const Line& line);
 
     // Draws a box with its background, border, corners, shadows and outline through the box program of the renderer.
-    void drawBox(const math::Rect& rect, const graphics2d::Box2D& box);
+    void drawBox(const math::Rect2D& rect, const graphics2d::Box2D& box);
 
     // Draws the shadows of a box whose corners round by the radius under it, each clipped to its reach alone, so it shows past the clip of the window it draws in, as the shadow of a dialog does.
-    void drawShadows(const math::Rect& bounds, float radius, std::span<const Shadow> shadows);
+    void drawShadows(const math::Rect2D& bounds, float radius, std::span<const Shadow> shadows);
 
     // Draws a border of the width inside a rectangle whose corners round by the radius.
-    void drawOutline(const math::Rect& bounds, float radius, float width, math::Color color);
+    void drawOutline(const math::Rect2D& bounds, float radius, float width, math::Color color);
 
     // Draws a text that a family laid out in the style, with the top left of its block at the position.
     void drawText(std::shared_ptr<const text::Layout> layout, std::shared_ptr<text::FontFamily> family, std::string_view content, math::Vec2 position, const text::Style& style);
     void drawRichText(std::shared_ptr<text::RichText> richText, math::Vec2 position, math::Color tint = math::Color::white());
 
     // Draws a part of a texture, the source in its pixels or the whole texture when empty, over the area, with corners that round by the radius.
-    void drawImage(const graphics::Texture& texture, const math::Rect& area, math::Color tint = math::Color::white(), math::Rect source = {}, float radius = 0.0F);
-    void drawNineSlice(const graphics2d::NineSlice& slice, const math::Rect& area, math::Color color, float borderScale);
+    void drawImage(const graphics::Texture& texture, const math::Rect2D& area, math::Color tint = math::Color::white(), math::Rect2D source = {}, float radius = 0.0F);
+    void drawNineSlice(const graphics2d::NineSlice& slice, const math::Rect2D& area, math::Color color, float borderScale);
 
     // Clips what follows until `popClip`, through a mask of its shape when its corners round. A clip that replaces the clips around it needs no clip of the list open around it, and the list closes every clip and fade it opens before its children draw.
-    void pushClip(const math::Rect& rect, float radius = 0.0F, ClipMode mode = ClipMode::Intersect);
+    void pushClip(const math::Rect2D& rect, float radius = 0.0F, ClipMode mode = ClipMode::Intersect);
     void popClip();
 
     // Fades the alpha of what follows until `popFade` out toward the edges of the rectangle.
-    void pushFade(const math::Rect& rect, const graphics2d::Renderer2D::Fade& edges);
+    void pushFade(const math::Rect2D& rect, const graphics2d::Renderer2D::Fade& edges);
     void popFade();
 
     // Marks where the children of the node draw. Throws `std::logic_error` while a clip or a fade of the list is open or when the children already have their place.

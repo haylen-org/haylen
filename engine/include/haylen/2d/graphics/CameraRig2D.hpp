@@ -13,7 +13,7 @@
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -34,10 +34,10 @@ class CameraRig2D final {
 
     struct Zone {
         std::string name;
-        math::Rect area{};
+        math::Rect2D area{};
 
         // The limits of the camera inside the zone, its area when absent.
-        std::optional<math::Rect> limits{};
+        std::optional<math::Rect2D> limits{};
         std::optional<math::Vec2> zoom{};
         math::Vec2 offset{};
 
@@ -47,7 +47,7 @@ class CameraRig2D final {
 
     // The limits and zoom a zones rig gives the camera outside every zone, and the seconds it takes to ease into a zone.
     struct ZoneDefaults {
-        std::optional<math::Rect> limits{};
+        std::optional<math::Rect2D> limits{};
         math::Vec2 zoom{1.0F, 1.0F};
         float blendTime = 0.5F;
     };
@@ -83,22 +83,22 @@ class CameraRig2D final {
     }
 
     // Moves the camera after the target. A zones rig first picks the zone of the target and eases the limits, zoom and offset of the camera toward it, where limits ease between two zones that have them and arrive at once from outside every zone, where the limit smoothing eases the view. A rail rig follows the point of its rail nearest the target.
-    void update(math::Vec2 target, float deltaSeconds, const math::Rect& screen);
+    void update(math::Vec2 target, float deltaSeconds, const math::Rect2D& screen);
 
     // Follows the middle of the points and zooms the camera until they fit inside the view with the padding in world units, within its zoom limits. The zoom eases like the position when position smoothing is on. Throws `std::invalid_argument` without points and `std::logic_error` on a rig that is not a follow rig.
-    void frame(std::span<const math::Vec2> points, float padding, float deltaSeconds, const math::Rect& screen);
+    void frame(std::span<const math::Vec2> points, float padding, float deltaSeconds, const math::Rect2D& screen);
 
     // Moves the view to the point at once and follows on from there.
-    void snapTo(math::Vec2 point, const math::Rect& screen) noexcept;
+    void snapTo(math::Vec2 point, const math::Rect2D& screen) noexcept;
 
     // Puts the view where following wants it now, without easing the position or the rotation of the camera.
-    void resetSmoothing(const math::Rect& screen) noexcept;
+    void resetSmoothing(const math::Rect2D& screen) noexcept;
 
     // Recenters following on the last target, as if the target had just been reached, and lets the smoothing ease the view there.
-    void align(const math::Rect& screen) noexcept;
+    void align(const math::Rect2D& screen) noexcept;
 
     // Draws the area where the target moves without moving the view and a cross on the target, in world coordinates with lines two units of the destination thick, so a world canvas of any camera shows them.
-    void drawDebug(Renderer2D& renderer, const math::Rect& screen, const DrawOrder& order = {}) const;
+    void drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder& order = {}) const;
 
     // Adds a zone to a zones rig, in place of the zone of the same name. Throws `std::invalid_argument` for a zone without a name or an area and `std::logic_error` on a rig that is not a zones rig.
     void addZone(Zone zone);
@@ -131,7 +131,7 @@ class CameraRig2D final {
 
     // What the camera holds in a zone or outside every zone.
     struct Framing {
-        std::optional<math::Rect> limits{};
+        std::optional<math::Rect2D> limits{};
         math::Vec2 zoom{1.0F, 1.0F};
         math::Vec2 offset{};
     };
@@ -143,7 +143,7 @@ class CameraRig2D final {
     void frameZone(math::Vec2 target, float deltaSeconds);
 
     // Moves the camera toward the target with the dead zone, the drag margins, the look-ahead, the smoothing and the limits.
-    void follow(math::Vec2 target, float deltaSeconds, const math::Rect& screen) noexcept;
+    void follow(math::Vec2 target, float deltaSeconds, const math::Rect2D& screen) noexcept;
 
     // Returns how far in world units the goal may trail the target on each side before it moves.
     [[nodiscard]] math::Insets getSlack(math::Vec2 worldView) const noexcept;

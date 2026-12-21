@@ -10,7 +10,7 @@
 #include "haylen/2d/spatial/Neighbor.hpp"
 #include "haylen/2d/spatial/RayHit.hpp"
 #include "haylen/math/Ray2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::spatial2d {
@@ -21,12 +21,12 @@ class HashGrid final {
     explicit HashGrid(float gridCellSize);
 
     // Adds an entry, or moves an existing one to new bounds.
-    void set(std::uint64_t id, const math::Rect& bounds);
+    void set(std::uint64_t id, const math::Rect2D& bounds);
     bool remove(std::uint64_t id);
     void clear() noexcept;
 
     [[nodiscard]] bool contains(std::uint64_t id) const;
-    [[nodiscard]] std::optional<math::Rect> getBounds(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Rect2D> getBounds(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return entries.size();
     }
@@ -35,7 +35,7 @@ class HashGrid final {
     }
 
     // Queries fill `ids` with each matching id once, in ascending order, so results never depend on insertion history.
-    void query(const math::Rect& area, std::vector<std::uint64_t>& ids) const;
+    void query(const math::Rect2D& area, std::vector<std::uint64_t>& ids) const;
     void queryCircle(math::Vec2 center, float radius, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec2 point, std::vector<std::uint64_t>& ids) const;
 
@@ -56,7 +56,7 @@ class HashGrid final {
     };
 
     struct Entry {
-        math::Rect bounds;
+        math::Rect2D bounds;
         CellRange cells;
     };
 
@@ -67,10 +67,10 @@ class HashGrid final {
 
     // Returns the cell of a coordinate as a whole number, which is infinite when the coordinate lies too far for any cell.
     [[nodiscard]] float cellOf(float value) const noexcept;
-    [[nodiscard]] CellRange entryCellsOf(const math::Rect& bounds) const;
+    [[nodiscard]] CellRange entryCellsOf(const math::Rect2D& bounds) const;
 
     // Returns the cells of an area that lie inside the occupied cells, which is empty when the area misses them.
-    [[nodiscard]] CellRange occupiedCellsOf(const math::Rect& area) const noexcept;
+    [[nodiscard]] CellRange occupiedCellsOf(const math::Rect2D& area) const noexcept;
     void collect(const CellRange& cells, std::vector<std::uint64_t>& ids) const;
     void link(std::uint64_t id, const CellRange& cells);
     void unlink(std::uint64_t id, const CellRange& cells);

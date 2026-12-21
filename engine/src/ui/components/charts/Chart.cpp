@@ -396,7 +396,7 @@ math::Vec2 Chart::measureContent(LayoutContext& layout, const Constraints& const
 }
 
 // The legend takes a line of captions along the top, the labels of the values the side the UI starts on, the labels of the slots a line along the bottom, and the frame of the plot the rest.
-Chart::Areas Chart::getAreas(Context& context, const math::Rect& bounds) {
+Chart::Areas Chart::getAreas(Context& context, const math::Rect2D& bounds) {
     const float line = Typography::getLineHeight(context, Theme::Font::Caption);
     const float gap = context.getLength(Theme::Length::SpaceSmall);
     const math::Insets padding = getPartStyle("plot").padding.value_or(math::Insets{});
@@ -448,39 +448,39 @@ int Chart::getTickCount(const Ticks& ticks, const Range& shown) noexcept {
     return static_cast<int>(std::clamp(count, 0.0, static_cast<double>(kMaxTicks)));
 }
 
-double Chart::getContentWidth(const math::Rect& plot) const noexcept {
+double Chart::getContentWidth(const math::Rect2D& plot) const noexcept {
     return static_cast<double>(plot.width) * zoom;
 }
 
 // Values run from the side the UI starts on, and the plot moves back by the offset of the pan.
-float Chart::toX(Context& context, const math::Rect& plot, double value) const {
+float Chart::toX(Context& context, const math::Rect2D& plot, double value) const {
     const double along = (value - domain.low) / (domain.high - domain.low) * getContentWidth(plot) - pan.getOffset();
     return context.isRightToLeft() ? plot.getRight() - static_cast<float>(along) : plot.x + static_cast<float>(along);
 }
 
-double Chart::toValue(Context& context, const math::Rect& plot, float x) const {
+double Chart::toValue(Context& context, const math::Rect2D& plot, float x) const {
     const double content = std::max(1.0, getContentWidth(plot));
     return (static_cast<double>(toAlong(context, plot, x)) + pan.getOffset()) / content * (domain.high - domain.low) + domain.low;
 }
 
 // Values past an end of the range stop at it.
-float Chart::toY(const math::Rect& plot, double value) const noexcept {
+float Chart::toY(const math::Rect2D& plot, double value) const noexcept {
     const double share = (std::clamp(value, range.low, range.high) - range.low) / (range.high - range.low);
     return plot.getBottom() - static_cast<float>(share) * plot.height;
 }
 
-float Chart::toAlong(Context& context, const math::Rect& plot, float x) {
+float Chart::toAlong(Context& context, const math::Rect2D& plot, float x) {
     return context.isRightToLeft() ? plot.getRight() - x : x - plot.x;
 }
 
-Chart::Range Chart::getShownDomain(Context& context, const math::Rect& plot) const {
+Chart::Range Chart::getShownDomain(Context& context, const math::Rect2D& plot) const {
     const double start = toValue(context, plot, plot.x);
     const double end = toValue(context, plot, plot.getRight());
     return {.low = std::min(start, end), .high = std::max(start, end)};
 }
 
 // Returns the first and the last slot in view with one more past each end, so a line reaches the edges of the plot, for a chart that has slots.
-std::pair<std::size_t, std::size_t> Chart::getShownSlots(Context& context, const math::Rect& plot) const {
+std::pair<std::size_t, std::size_t> Chart::getShownSlots(Context& context, const math::Rect2D& plot) const {
     const Range shown = getShownDomain(context, plot);
     const double origin = getSlotCenter(0);
     const double width = getSlotWidth();
@@ -491,7 +491,7 @@ std::pair<std::size_t, std::size_t> Chart::getShownSlots(Context& context, const
 }
 
 // The slot or bin under a place of the plot, or the nearest point within reach of a finger.
-std::optional<std::size_t> Chart::findInspected(Context& context, const math::Rect& plot, math::Vec2 point) const {
+std::optional<std::size_t> Chart::findInspected(Context& context, const math::Rect2D& plot, math::Vec2 point) const {
     if (point.x < plot.x || point.x > plot.getRight()) {
         return std::nullopt;
     }
@@ -535,7 +535,7 @@ GestureInterest Chart::getGestureInterest(const PointerEvent& down) const {
     return {.tap = true, .scrollsHorizontally = pan.getMaximum() > 0.0, .gliding = pan.isGliding()};
 }
 
-void Chart::render(Context& context, const math::Rect& bounds) {
+void Chart::render(Context& context, const math::Rect2D& bounds) {
     const Areas areas = getAreas(context, bounds);
     drawnPlot = areas.plot;
 
@@ -560,7 +560,7 @@ void Chart::render(Context& context, const math::Rect& bounds) {
 }
 
 // The vertical wheel and the trackpad zoom in as they scroll up and out as they scroll down, around the place under the pointer and gliding between the steps of a wheel, while a zoom that the app sets shows at once.
-void Chart::followZoom(Context& context, const math::Rect& plot) {
+void Chart::followZoom(Context& context, const math::Rect2D& plot) {
     const double length = std::log2(kMaxZoom) * kZoomDoubling;
     zoomWheel.setRange(length, length);
     if (zoom != wheelZoom && zoomWheel.isResting()) {
@@ -596,7 +596,7 @@ void Chart::followZoom(Context& context, const math::Rect& plot) {
 }
 
 // The plot keeps the value at the anchor of the zoom in place as the zoom changes, and moves along its length on the pixels of a trackpad and the lines of a wheel, and with a finger past the slop.
-void Chart::followPan(Context& context, const math::Rect& plot) {
+void Chart::followPan(Context& context, const math::Rect2D& plot) {
     double offset = pan.getOffset();
     const bool zoomed = zoom != shownZoom;
     if (zoomed) {
@@ -624,7 +624,7 @@ void Chart::followPan(Context& context, const math::Rect& plot) {
 }
 
 // The mouse shows the values under it, a finger shows them while it holds the plot without moving it, and a tap keeps the values it lands on shown once the pointer leaves, until a tap on the same place lets them go.
-void Chart::followPointer(Context& context, const math::Rect& plot) {
+void Chart::followPointer(Context& context, const math::Rect2D& plot) {
     const PointerState& state = getPointerState();
     const std::optional<PointerState::Press>& press = state.getPress();
     std::optional<std::size_t> shown = pinned ? inspected : std::nullopt;
@@ -648,7 +648,7 @@ void Chart::followPointer(Context& context, const math::Rect& plot) {
 }
 
 // Left and right show the values of the slot, bin or point before or after the one shown, which stays shown, and the plot moves to keep it in view.
-void Chart::followKeys(Context& context, const math::Rect& plot, FocusDirection direction) {
+void Chart::followKeys(Context& context, const math::Rect2D& plot, FocusDirection direction) {
     const bool pointsOnly = isPointsOnly();
     const std::size_t count = pointsOnly ? getPointCount() : getSlotCount();
     if (count == 0) {
@@ -683,7 +683,7 @@ void Chart::inspect(std::optional<std::size_t> value) {
 }
 
 // The plot moves the least that shows the value.
-void Chart::reveal(Context& context, const math::Rect& plot, double value) {
+void Chart::reveal(Context& context, const math::Rect2D& plot, double value) {
     const double from = (value - domain.low) / (domain.high - domain.low) * getContentWidth(plot);
     const double shift = Scroller::getNearestShift(from - pan.getOffset(), 0.0, plot.width);
     if (shift != 0.0) {
@@ -791,14 +791,14 @@ std::optional<std::size_t> Chart::getTipSeries(std::size_t line) const noexcept 
 // The axes and the legend draw around the plot, what moves with the pan draws inside the frame, faded along the edges past which the plot continues, in the order areas, bars, lines and points, and the values that the person inspects draw over everything.
 void Chart::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const Areas areas = getAreas(context, bounds);
     Surfaces::drawBox(painter, context, areas.frame, getPartStyle("plot"));
     if (legend) {
         paintLegend(painter, context, areas.legend);
     }
 
-    const math::Rect& plot = areas.plot;
+    const math::Rect2D& plot = areas.plot;
     const bool empty = isPointsOnly() ? getPointCount() == 0 : getSlotCount() == 0;
     if (plot.width <= 0.0F || plot.height <= 0.0F || empty) {
         return;
@@ -808,7 +808,7 @@ void Chart::paint(PaintContext& paintContext, Painter& painter) {
         paintValueAxis(painter, context, areas);
     }
 
-    const math::Rect moving{areas.frame.x, areas.frame.y, areas.frame.width, (axes ? areas.labels.getBottom() : areas.frame.getBottom()) - areas.frame.y};
+    const math::Rect2D moving{areas.frame.x, areas.frame.y, areas.frame.width, (axes ? areas.labels.getBottom() : areas.frame.getBottom()) - areas.frame.y};
     const double offset = pan.getOffset();
     const bool mirrored = context.isRightToLeft();
     const std::optional<graphics2d::Renderer2D::Fade> fade = ScrollFade::getEdges(context, moving, true, mirrored ? pan.getMaximum() - offset : offset, mirrored ? offset : pan.getMaximum() - offset);
@@ -835,7 +835,7 @@ void Chart::paint(PaintContext& paintContext, Painter& painter) {
 }
 
 // Each series shows a swatch of its color and its name, one after another from the side the UI starts, as many as the line holds.
-void Chart::paintLegend(Painter& painter, Context& context, const math::Rect& area) {
+void Chart::paintLegend(Painter& painter, Context& context, const math::Rect2D& area) {
     const float swatch = area.height * 0.6F;
     const float radius = swatch * 0.25F;
     const float gap = context.getLength(Theme::Length::SpaceSmall);
@@ -847,12 +847,12 @@ void Chart::paintLegend(Painter& painter, Context& context, const math::Rect& ar
             return;
         }
 
-        const math::Rect mark{area.x + along, area.y + (area.height - swatch) * 0.5F, swatch, swatch};
+        const math::Rect2D mark{area.x + along, area.y + (area.height - swatch) * 0.5F, swatch, swatch};
         painter.drawShape({.bounds = context.mirror(mark, area), .radii = {radius, radius, radius, radius}, .color = getColor(context, index)});
 
         const std::string_view name = getName(context, series[index]);
         const float width = std::min(room, Typography::measure(context, Theme::Font::Caption, name).x);
-        const math::Rect label{mark.getRight() + gap, area.y, width, area.height};
+        const math::Rect2D label{mark.getRight() + gap, area.y, width, area.height};
         Typography::drawAligned(painter, context, Theme::Font::Caption, context.mirror(label, area), color, name, Alignment::Start);
         along = label.getRight() - area.x + gap * 3.0F;
     }
@@ -860,7 +860,7 @@ void Chart::paintLegend(Painter& painter, Context& context, const math::Rect& ar
 
 // The values take marks on whole steps up the plot, each with a line across the plot and its label beside it.
 void Chart::paintValueAxis(Painter& painter, Context& context, const Areas& areas) {
-    const math::Rect& plot = areas.plot;
+    const math::Rect2D& plot = areas.plot;
     const Ticks ticks = getTicks(range, plot.height, kValueSpacing);
     const float line = Typography::getLineHeight(context, Theme::Font::Caption);
     const float border = context.getMetric(Theme::Metric::BorderWidth);
@@ -879,8 +879,8 @@ void Chart::paintValueAxis(Painter& painter, Context& context, const Areas& area
 
 // The labels of the slots, or the numbers along the plot for points and histograms, lie under their places as far apart as their room needs, and only those in view draw.
 void Chart::paintSlotAxis(Painter& painter, Context& context, const Areas& areas) {
-    const math::Rect& plot = areas.plot;
-    const math::Rect& strip = areas.labels;
+    const math::Rect2D& plot = areas.plot;
+    const math::Rect2D& strip = areas.labels;
     const math::Color color = context.getColor(Theme::Color::TextMuted);
     const double perUnit = getContentWidth(plot) / (domain.high - domain.low);
     if (isPointsOnly() || hasType(SeriesType::Histogram)) {
@@ -911,7 +911,7 @@ void Chart::paintSlotAxis(Painter& painter, Context& context, const Areas& areas
 }
 
 // The points of a line run through the middle of its slots, and only those in view and one past each end of the view join it, so a zoomed plot paints only what shows.
-void Chart::collectLine(Context& context, const math::Rect& plot, const Series& entry) {
+void Chart::collectLine(Context& context, const math::Rect2D& plot, const Series& entry) {
     points.clear();
     if (entry.values.empty()) {
         return;
@@ -925,7 +925,7 @@ void Chart::collectLine(Context& context, const math::Rect& plot, const Series& 
 }
 
 // An area fills the room between its line and the line of zero in a light share of its color.
-void Chart::paintAreas(Painter& painter, Context& context, const math::Rect& plot) {
+void Chart::paintAreas(Painter& painter, Context& context, const math::Rect2D& plot) {
     const float zeroLine = toY(plot, std::clamp(0.0, range.low, range.high));
     for (std::size_t index = 0; index < series.size(); ++index) {
         const Series& entry = series[index];
@@ -947,7 +947,7 @@ void Chart::paintAreas(Painter& painter, Context& context, const math::Rect& plo
 }
 
 // The bars of one slot stand side by side across a share of its width, from the baseline to their values, with the corners away from the baseline rounded, and the bins of histograms fill nearly their whole width.
-void Chart::paintBars(Painter& painter, Context& context, const math::Rect& plot) {
+void Chart::paintBars(Painter& painter, Context& context, const math::Rect2D& plot) {
     const bool histogram = hasType(SeriesType::Histogram);
     const SeriesType drawn = histogram ? SeriesType::Histogram : SeriesType::Bar;
     const auto bars = static_cast<float>(std::ranges::count(series, drawn, &Series::type));
@@ -979,7 +979,7 @@ void Chart::paintBars(Painter& painter, Context& context, const math::Rect& plot
 
             const float top = toY(plot, *value);
             const float center = toX(context, plot, getSlotCenter(at));
-            const math::Rect laid{mirrored ? center - along - width : center + along, std::min(top, zeroLine), width, std::fabs(zeroLine - top)};
+            const math::Rect2D laid{mirrored ? center - along - width : center + along, std::min(top, zeroLine), width, std::fabs(zeroLine - top)};
             if (laid.height > 0.0F) {
                 const bool rising = top < zeroLine;
                 const float upper = rising ? radius : 0.0F;
@@ -993,7 +993,7 @@ void Chart::paintBars(Painter& painter, Context& context, const math::Rect& plot
 }
 
 // Lines and the edges of areas draw as one stroke each, through the middle of their slots when the chart has bars and from one edge of the plot to the other otherwise.
-void Chart::paintLines(Painter& painter, Context& context, const math::Rect& plot) {
+void Chart::paintLines(Painter& painter, Context& context, const math::Rect2D& plot) {
     for (std::size_t index = 0; index < series.size(); ++index) {
         const Series& entry = series[index];
         if (entry.type != SeriesType::Line && entry.type != SeriesType::Area) {
@@ -1006,7 +1006,7 @@ void Chart::paintLines(Painter& painter, Context& context, const math::Rect& plo
 }
 
 // A point is a dot of its color a little wider than the lines, and only the points in view draw.
-void Chart::paintPoints(Painter& painter, Context& context, const math::Rect& plot) {
+void Chart::paintPoints(Painter& painter, Context& context, const math::Rect2D& plot) {
     const float radius = lineWidth * kPointScale;
     for (std::size_t index = 0; index < series.size(); ++index) {
         const Series& entry = series[index];
@@ -1028,7 +1028,7 @@ void Chart::paintPoints(Painter& painter, Context& context, const math::Rect& pl
 }
 
 // The slot or bin that the person inspects shows a line across the plot with a dot on each line and area at its value, and the point that the person inspects a ring around it.
-void Chart::paintGuide(Painter& painter, Context& context, const math::Rect& plot) {
+void Chart::paintGuide(Painter& painter, Context& context, const math::Rect2D& plot) {
     if (!inspected) {
         return;
     }
@@ -1059,7 +1059,7 @@ void Chart::paintGuide(Painter& painter, Context& context, const math::Rect& plo
 }
 
 // The values of what the person inspects show in the part `tooltip` beside the guide, on the side with room for it, each line of a series beside a swatch of its color.
-void Chart::paintTip(Painter& painter, Context& context, const math::Rect& bounds, const math::Rect& plot) {
+void Chart::paintTip(Painter& painter, Context& context, const math::Rect2D& bounds, const math::Rect2D& plot) {
     if (!inspected) {
         return;
     }
@@ -1094,15 +1094,15 @@ void Chart::paintTip(Painter& painter, Context& context, const math::Rect& bound
     const math::Vec2 size{widest + padding.left + padding.right, line * static_cast<float>(lines) + padding.top + padding.bottom};
     const float after = anchor.x + gap;
     const float x = after + size.x > bounds.getRight() ? anchor.x - gap - size.x : after;
-    const math::Rect box{std::clamp(x, bounds.x, std::max(bounds.x, bounds.getRight() - size.x)), std::clamp(anchor.y, bounds.y, std::max(bounds.y, bounds.getBottom() - size.y)), size.x, size.y};
+    const math::Rect2D box{std::clamp(x, bounds.x, std::max(bounds.x, bounds.getRight() - size.x)), std::clamp(anchor.y, bounds.y, std::max(bounds.y, bounds.getBottom() - size.y)), size.x, size.y};
     Surfaces::drawBox(painter, context, box, part);
 
     const math::Color color = part.textColor.value_or(context.getColor(Theme::Color::OnTooltip));
     for (std::size_t index = 0; index < lines; ++index) {
-        const math::Rect row{box.x + padding.left, box.y + padding.top + line * static_cast<float>(index), widest, line};
+        const math::Rect2D row{box.x + padding.left, box.y + padding.top + line * static_cast<float>(index), widest, line};
         float start = 0.0F;
         if (const std::optional<std::size_t> owner = getTipSeries(index)) {
-            const math::Rect mark{row.x, row.y + (line - swatch) * 0.5F, swatch, swatch};
+            const math::Rect2D mark{row.x, row.y + (line - swatch) * 0.5F, swatch, swatch};
             painter.drawShape({.bounds = context.mirror(mark, row), .radii = {radius, radius, radius, radius}, .color = getColor(context, *owner)});
             start = swatch + gap;
         }

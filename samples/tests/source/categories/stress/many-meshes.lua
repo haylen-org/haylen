@@ -85,7 +85,7 @@ world:setTransforms(toys, buffer)  -- 20,000 toys, 16 floats each.
 print(debug.stats().rendering.instances3D, debug.stats().rendering.culled3D)]]
 
 function ManyMeshes:enter()
-    self:look({bounds = m.box({-22, 0, -22}, {22, 1.5, 22})})
+    self:look({bounds = m.box3d({-22, 0, -22}, {22, 1.5, 22})})
     local field = 2 * ManyMeshes.spacing * math.sqrt(ManyMeshes.maximum) + 2 * Stage3D.plinthRoom
     self:ground({size = m.vec2(field, field), center = m.vec2(0, 0)})
     self.materials = {
@@ -238,7 +238,7 @@ end
 
 -- A tap or the action button sends a wave out from the point of the plinth under it.
 function ManyMeshes:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         self:startWave(hit.point.x, hit.point.z)
     end

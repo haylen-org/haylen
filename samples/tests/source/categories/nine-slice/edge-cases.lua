@@ -115,7 +115,7 @@ end
 -- Looks at a part of the stage through a camera of its own whose view starts at the corner of `rect`, so what follows draws there at `zoom` times its size.
 function EdgeCases:look(camera, rect, zoom)
     camera.zoom = {zoom, zoom}
-    camera.viewport = m.rect(self.stage.x + rect[1], self.stage.y + rect[2], rect[3], rect[4])
+    camera.viewport = m.rect2d(self.stage.x + rect[1], self.stage.y + rect[2], rect[3], rect[4])
     graphics2d.beginWorld(camera)
 end
 

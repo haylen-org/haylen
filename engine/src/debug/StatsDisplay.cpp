@@ -128,9 +128,9 @@ void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) 
 
     const float padding = kPadding * unit;
     const float lineHeight = font.getLineHeight(style.size);
-    const math::Rect safe = engine.getService<graphics::Viewport>().getSafeRect();
+    const math::Rect2D safe = engine.getService<graphics::Viewport>().getSafeRect();
     const math::Vec2 size{width + padding * 2.0F, lineHeight * static_cast<float>(lineCount) + padding * 2.0F};
-    const math::Rect panel{safe.x + kMargin * unit, safe.getBottom() - kMargin * unit - size.y, size.x, size.y};
+    const math::Rect2D panel{safe.x + kMargin * unit, safe.getBottom() - kMargin * unit - size.y, size.x, size.y};
 
     // The highest canvas order keeps the display above every canvas of the app.
     canvas.begin({.order = std::numeric_limits<int>::max()});

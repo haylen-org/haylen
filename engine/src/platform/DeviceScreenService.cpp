@@ -46,7 +46,7 @@ DeviceScreenClient::Cutouts DeviceScreenService::getCutouts() noexcept {
     cutouts.clear();
     functions.cutouts(cutouts);
     areas.clear();
-    for (const math::Rect& cutout : cutouts) {
+    for (const math::Rect2D& cutout : cutouts) {
         areas.push_back(core::ContractValues::toC(cutout));
     }
 

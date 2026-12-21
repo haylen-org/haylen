@@ -74,7 +74,7 @@ math::Vec2 Tree::measureContent(LayoutContext& layout, const Constraints& constr
 }
 
 // The focus goes to the selected item when it shows and can take it, or to the first item that can.
-void Tree::render(Context& context, const math::Rect& bounds) {
+void Tree::render(Context& context, const math::Rect2D& bounds) {
     pressedDirection = takeFocusDirection(context);
     focused.clear();
     if (takeFocusRequest()) {
@@ -104,11 +104,11 @@ void Tree::paintHighlight(PaintContext& paintContext, Painter& painter) {
 // The rows paint as they draw, with the arrow of an item that holds others and the content of each row, or with the background of each row for the highlight, and a disabled row fades as the items of a disabled node do.
 void Tree::paintItems(PaintContext& paintContext, Painter& painter, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row, bool highlight) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float indent = context.getMetric(Theme::Metric::IconSize);
     for (const ChoiceItem& item : branch) {
-        const math::Rect area{bounds.x, y, bounds.width, height};
+        const math::Rect2D area{bounds.x, y, bounds.width, height};
         const float left = bounds.x + indent * static_cast<float>(depth);
         const bool open = expanded.contains(item.id);
         const std::size_t index = row;
@@ -124,11 +124,11 @@ void Tree::paintItems(PaintContext& paintContext, Painter& painter, const std::v
             ListRow::paintHighlight(painter, context, area, shown.getState(index), item.id == selected, radii);
         } else {
             if (!item.children.empty()) {
-                const math::Rect arrow = context.mirror({left, area.y, indent, height}, area);
+                const math::Rect2D arrow = context.mirror({left, area.y, indent, height}, area);
                 Widgets::arrow(painter, context, arrow.getCenter(), indent * 0.4F, Widgets::mirror(context, open ? ImGuiDir_Down : ImGuiDir_Right), context.getColor(Theme::Color::TextMuted));
             }
 
-            ListRow::paintContent(painter, context, context.mirror(math::Rect::fromMinMax({left + indent - context.getMetric(Theme::Metric::RowPadding), area.y}, area.getMax()), area), item);
+            ListRow::paintContent(painter, context, context.mirror(math::Rect2D::fromMinMax({left + indent - context.getMetric(Theme::Metric::RowPadding), area.y}, area.getMax()), area), item);
         }
 
         if (!item.enabled) {
@@ -181,11 +181,11 @@ std::size_t Tree::countVisible(const std::vector<ChoiceItem>& branch) const {
     return count;
 }
 
-void Tree::drawItems(Context& context, const math::Rect& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row) {
+void Tree::drawItems(Context& context, const math::Rect2D& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row) {
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float indent = context.getMetric(Theme::Metric::IconSize);
     for (const ChoiceItem& item : branch) {
-        const math::Rect area{bounds.x, y, bounds.width, height};
+        const math::Rect2D area{bounds.x, y, bounds.width, height};
         const float left = bounds.x + indent * static_cast<float>(depth);
         const bool open = expanded.contains(item.id);
         const std::size_t index = row;
@@ -197,7 +197,7 @@ void Tree::drawItems(Context& context, const math::Rect& bounds, const std::vect
 
         // The arrow lies above the row, so it takes the pointer over it, and only the row takes the focus, where left and right close and open the item.
         const Widgets::Interaction state = ListRow::interact(context, area);
-        const math::Rect arrow = context.mirror({left, area.y, indent, height}, area);
+        const math::Rect2D arrow = context.mirror({left, area.y, indent, height}, area);
         bool toggled = !item.children.empty() && Widgets::interact(context, arrow, context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##toggle", ImGuiButtonFlags_NoNavFocus).clicked;
         shown.show(index, state);
         addPart(context, state.id, item, area, open);
@@ -244,7 +244,7 @@ void Tree::toggle(Context& context, const ChoiceItem& item) {
 }
 
 // Every row reads as an element of the tree, with its text and whether it is selected, open and disabled.
-void Tree::addPart(Context& context, ImGuiID row, const ChoiceItem& item, const math::Rect& area, bool open) const {
+void Tree::addPart(Context& context, ImGuiID row, const ChoiceItem& item, const math::Rect2D& area, bool open) const {
     std::uint8_t states = item.id == selected ? platform::AccessibilityElement::Selected : 0;
     if (!item.enabled) {
         states |= platform::AccessibilityElement::Disabled;

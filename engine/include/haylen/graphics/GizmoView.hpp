@@ -4,7 +4,7 @@
 
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -15,13 +15,13 @@ namespace haylen::graphics {
 class GizmoView final {
   public:
     // Throws `std::invalid_argument` for a matrix that is not finite or has no inverse, or an area that is empty or not finite.
-    GizmoView(const math::Mat4& matrix, const math::Rect& viewArea);
+    GizmoView(const math::Mat4& matrix, const math::Rect2D& viewArea);
 
     // The depth in clip space per meter of a flat view, small enough that every thing of 2D lies between its near and far planes.
     static constexpr float kFlatDepthScale = 1.0e-4F;
 
     // A view of the plane of a thing of 2D, whose frame takes the points of the plane to the destination, seen along positive `z`, so `x` and `y` run along the plane and `z` points into the screen. Throws `std::invalid_argument` for a frame without an inverse or an area that `GizmoView` refuses.
-    [[nodiscard]] static GizmoView flat(const math::Transform2D& frame, const math::Rect& viewArea);
+    [[nodiscard]] static GizmoView flat(const math::Transform2D& frame, const math::Rect2D& viewArea);
 
     // Where a point of the world lands in the destination, or nothing for a point on or behind the plane of the eye.
     [[nodiscard]] std::optional<math::Vec2> project(math::Vec3 point) const noexcept;
@@ -38,7 +38,7 @@ class GizmoView final {
     [[nodiscard]] const math::Mat4& getViewProjection() const noexcept {
         return viewProjection;
     }
-    [[nodiscard]] const math::Rect& getArea() const noexcept {
+    [[nodiscard]] const math::Rect2D& getArea() const noexcept {
         return area;
     }
 
@@ -46,11 +46,11 @@ class GizmoView final {
     // The point of the world at a point of the destination and a depth of clip space.
     [[nodiscard]] math::Vec3 unproject(math::Vec2 point, float depth) const noexcept;
     [[nodiscard]] math::Vec2 toDevice(math::Vec2 point) const noexcept;
-    static void checkArea(const math::Rect& value);
+    static void checkArea(const math::Rect2D& value);
 
     math::Mat4 viewProjection;
     math::Mat4 inverse;
-    math::Rect area;
+    math::Rect2D area;
 };
 
 } // namespace haylen::graphics

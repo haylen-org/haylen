@@ -146,13 +146,13 @@ TEST_F(AccessibilityServiceTest, PlacesEveryElementByTheContentOfItsParent) {
     const std::vector<AccessibilityElement> shown = getShown();
     ASSERT_EQ(getLabels(), (std::vector<std::string>{"Songs", "Shown", "Below"}));
     EXPECT_EQ(shownFocus, 2U);
-    EXPECT_EQ(shown[0].bounds, (math::Rect{10.0F, 20.0F, 200.0F, 100.0F}));
-    EXPECT_EQ(shown[1].bounds, (math::Rect{15.0F, 30.0F, 100.0F, 40.0F}));
+    EXPECT_EQ(shown[0].bounds, (math::Rect2D{10.0F, 20.0F, 200.0F, 100.0F}));
+    EXPECT_EQ(shown[1].bounds, (math::Rect2D{15.0F, 30.0F, 100.0F, 40.0F}));
     EXPECT_EQ(shown[1].role, AccessibilityElement::Role::Button);
     EXPECT_TRUE(shown[1].can(AccessibilityElement::Activate));
 
     // An element that the list scrolled out of sight keeps a line without area on the edge of the list, so a reader still moves to it.
-    EXPECT_EQ(shown[2].bounds, (math::Rect{10.0F, 120.0F, 100.0F, 0.0F}));
+    EXPECT_EQ(shown[2].bounds, (math::Rect2D{10.0F, 120.0F, 100.0F, 0.0F}));
 }
 
 TEST_F(AccessibilityServiceTest, AppliesTheElementsThatChangedAndRemovesWholeBranches) {
@@ -228,7 +228,7 @@ TEST_F(AccessibilityServiceTest, AWindowThatMovesChangesOnlyItself) {
     update(moved, {}, false);
     EXPECT_EQ(lastChanged, std::vector<std::uint64_t>{1});
     ASSERT_NE(shownElements, nullptr);
-    EXPECT_EQ(shownElements->getScreenBounds(2), (math::Rect{80.0F, 70.0F, 80.0F, 20.0F}));
+    EXPECT_EQ(shownElements->getScreenBounds(2), (math::Rect2D{80.0F, 70.0F, 80.0F, 20.0F}));
     EXPECT_EQ(shownElements->findAt({100.0F, 80.0F}), 2U);
 }
 

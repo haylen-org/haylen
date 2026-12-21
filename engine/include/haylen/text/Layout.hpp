@@ -10,7 +10,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Gradient.hpp"
 #include "haylen/text/RichTextDocument.hpp"
@@ -46,7 +46,7 @@ struct Layout {
         math::Vec2 position{};
         math::Vec2 size{};
         float baseline = 0.0F;
-        math::Rect source{};
+        math::Rect2D source{};
         std::uint16_t page = 0;
         math::Color color = math::Color::white();
         bool visible = true;
@@ -65,7 +65,7 @@ struct Layout {
         };
 
         Kind kind = Kind::Background;
-        math::Rect rect{};
+        math::Rect2D rect{};
         math::Color color = math::Color::white();
         std::size_t firstCharacter = 0;
         std::size_t lastCharacter = 0;
@@ -75,8 +75,8 @@ struct Layout {
 
     struct Image {
         graphics::Texture texture;
-        math::Rect rect{};
-        math::Rect source{};
+        math::Rect2D rect{};
+        math::Rect2D source{};
         math::Color color = math::Color::white();
         std::size_t character = 0;
         bool visible = true;
@@ -84,13 +84,13 @@ struct Layout {
 
     // One rectangle a link or a hint covers, several when it wraps or its text changes direction, with the index of its link or hint in the document.
     struct Area {
-        math::Rect rect{};
+        math::Rect2D rect{};
         std::size_t index = 0;
     };
 
     // Where each character sits and which code points of the text it draws, counted in the text without markup where paragraphs end with a line break, the style of its text, whether it reads right to left, and how the reveal reaches it: the pause before it and the speed of its style.
     struct Character {
-        math::Rect box{};
+        math::Rect2D box{};
         std::size_t begin = 0;
         std::size_t end = 0;
         std::size_t style = 0;
@@ -101,7 +101,7 @@ struct Layout {
 
     // A line of text: the box its characters fill, which is empty where the line starts when it has none, its baseline, the range of its characters, the range of the code points of the text without markup it holds and the direction of its paragraph.
     struct Line {
-        math::Rect box{};
+        math::Rect2D box{};
         float baseline = 0.0F;
         std::size_t firstCharacter = 0;
         std::size_t endCharacter = 0;

@@ -12,10 +12,10 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat4.hpp"
-#include "haylen/math/Rect.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -91,7 +91,7 @@ class ShadowPlanner3D final {
     // A tile of the atlas: the projection of its light, its pixels in the atlas, its casters of depth and its transparent casters, each sorted by pipeline, whether one of them has a surface shader of its own, whose vertex hook may move it with the time of its world or turn it to the camera, its filter with the blur of its moments, and for the moments of a spot or point light its position with 1 over its range, which the casters write the distance from, or 0 for a cascade of the sun, whose casters write their depth.
     struct Tile {
         math::Mat4 viewProjection;
-        math::Rect pixels;
+        math::Rect2D pixels;
         std::vector<Caster> casters;
         std::vector<Caster> transparent;
         bool hooked = false;
@@ -149,7 +149,7 @@ class ShadowPlanner3D final {
     }
 
     // The square of the atlas that holds the tiles of spot and point lights, at its place in the atlas, and the sides that those tiles take: the smallest, the largest for a spot light and the largest for a face of a point light.
-    [[nodiscard]] math::Rect getLocalRegion() const noexcept;
+    [[nodiscard]] math::Rect2D getLocalRegion() const noexcept;
     [[nodiscard]] int getMinTileSize() const noexcept {
         return minTileSize;
     }
@@ -183,7 +183,7 @@ class ShadowPlanner3D final {
     [[nodiscard]] float addPoint(Plan& plan, std::uint32_t place, std::size_t index, const RenderWorld3D::LightOptions& light, const math::Mat4& viewProjection, math::Vec3 up, float height) const;
 
     // Prepares the tile of a spot light, or of a face of a point light, at its pixels: its projection, its casters and what the block holds for it. Returns the digest of what it shows, which changes whenever the light or one of its casters changes what the tile holds.
-    [[nodiscard]] std::uint64_t prepareLocal(Tile& tile, Slot& slot, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light, std::uint32_t face, const math::Rect& pixels) const;
+    [[nodiscard]] std::uint64_t prepareLocal(Tile& tile, Slot& slot, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light, std::uint32_t face, const math::Rect2D& pixels) const;
 
     // Puts what the block holds for a tile at its place.
     static void setSlot(Block& block, std::size_t index, const Slot& slot) noexcept;
@@ -217,8 +217,8 @@ class ShadowPlanner3D final {
     [[nodiscard]] static math::Mat4 lookFrom(math::Vec3 eye, math::Vec3 direction);
     [[nodiscard]] static math::Vec3 unproject(const math::Mat4& inverseViewProjection, float x, float y, float depth) noexcept;
     [[nodiscard]] static float fitSide(float side, float most) noexcept;
-    [[nodiscard]] static float measureTexels(const math::Sphere& reach, const math::Mat4& viewProjection, math::Vec3 up, float height) noexcept;
-    [[nodiscard]] static math::Sphere getSpotReach(const RenderWorld3D::LightOptions& light) noexcept;
+    [[nodiscard]] static float measureTexels(const math::Sphere3D& reach, const math::Mat4& viewProjection, math::Vec3 up, float height) noexcept;
+    [[nodiscard]] static math::Sphere3D getSpotReach(const RenderWorld3D::LightOptions& light) noexcept;
     void measureFootprints(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& lightView) const;
     [[nodiscard]] static std::uint64_t makeKey(std::uint32_t bits, const Mesh3D& mesh, const Material3D& material) noexcept;
     [[nodiscard]] static std::uint64_t mix(std::uint64_t value) noexcept;
@@ -226,13 +226,13 @@ class ShadowPlanner3D final {
     static void sortCasters(std::vector<Caster>& casters);
     static void markTransmittance(const Tile& tile, Slot& slot) noexcept;
 
-    [[nodiscard]] math::Rect getCascadePixels(std::size_t cascade) const noexcept;
-    [[nodiscard]] math::Mat4 makeLookup(const math::Mat4& viewProjection, const math::Rect& pixels) const noexcept;
-    [[nodiscard]] std::array<float, 4> makeRect(const math::Rect& pixels) const noexcept;
+    [[nodiscard]] math::Rect2D getCascadePixels(std::size_t cascade) const noexcept;
+    [[nodiscard]] math::Mat4 makeLookup(const math::Mat4& viewProjection, const math::Rect2D& pixels) const noexcept;
+    [[nodiscard]] std::array<float, 4> makeRect(const math::Rect2D& pixels) const noexcept;
     [[nodiscard]] std::array<float, 4> makeFilter(const RenderWorld3D::LightOptions& light, const math::Mat4& projection, bool perspective) const noexcept;
-    void fillTile(Tile& tile, Slot& slot, const RenderWorld3D::LightOptions& light, const math::Mat4& projection, const math::Mat4& lightView, const math::Rect& pixels, const std::array<float, 4>& info, bool perspective) const;
+    void fillTile(Tile& tile, Slot& slot, const RenderWorld3D::LightOptions& light, const math::Mat4& projection, const math::Mat4& lightView, const math::Rect2D& pixels, const std::array<float, 4>& info, bool perspective) const;
     void addRequest(Plan& plan, std::uint32_t place, std::size_t index, const RenderWorld3D::LightOptions& light, std::uint32_t face, float texels) const;
-    [[nodiscard]] std::uint64_t collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum& frustum) const;
+    [[nodiscard]] std::uint64_t collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum3D& frustum) const;
 
     DepthConvention3D depth;
     bool momentsDrawn = false;

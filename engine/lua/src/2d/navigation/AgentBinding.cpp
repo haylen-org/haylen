@@ -14,7 +14,7 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/math/Circle.hpp"
+#include "haylen/math/Circle2D.hpp"
 
 namespace haylen::lua {
 
@@ -90,7 +90,7 @@ int AgentBinding::agentCohesion(lua_State* L) {
 
 // Steers around circles with `avoid(circles, lookAhead)`, where each circle is `{center, radius}`.
 int AgentBinding::agentAvoid(lua_State* L) {
-    lua::Stack::push(L, checkAgent(L).avoid(lua::Stack::read<std::vector<haylen::math::Circle>>(L, 2), lua::Stack::read<float>(L, 3)));
+    lua::Stack::push(L, checkAgent(L).avoid(lua::Stack::read<std::vector<haylen::math::Circle2D>>(L, 2), lua::Stack::read<float>(L, 3)));
     return 1;
 }
 

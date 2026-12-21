@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/SystemDisplaysProvider.hpp"
 
 namespace haylen::platform {
@@ -14,7 +14,7 @@ class TestPortDisplays final : public SystemDisplaysProvider {
     [[nodiscard]] std::string_view getWindowDisplayId() override;
     [[nodiscard]] bool hasUnlistedDisplays() noexcept override;
     void requestEveryScreen(HaylenCallback answer) override;
-    [[nodiscard]] math::Rect getWindowFrame() override;
+    [[nodiscard]] math::Rect2D getWindowFrame() override;
 
   private:
     static constexpr std::string_view kId = "test-port";

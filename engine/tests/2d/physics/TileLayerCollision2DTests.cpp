@@ -91,7 +91,7 @@ TEST_F(TileLayerCollision2DTest, MergesTouchingCellsAndTracesHoles) {
 
     for (int step = 0; step < 120; ++step) {
         space.step(1.0F / 60.0F);
-        const math::Rect hole{kCell, kCell, kCell, kCell};
+        const math::Rect2D hole{kCell, kCell, kCell, kCell};
         EXPECT_TRUE(hole.contains(ball.getPosition()));
     }
 }

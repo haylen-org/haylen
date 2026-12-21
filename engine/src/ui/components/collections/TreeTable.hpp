@@ -11,7 +11,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -63,9 +63,9 @@ class TreeTable final : public GridCollection {
     }
 
     void prepare(Context& context) override;
-    void render(Context& context, const math::Rect& bounds) override;
-    [[nodiscard]] bool takePress(Context& context, std::size_t index, const math::Rect& rect, std::optional<math::Vec2> point) override;
-    void paintCell(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect& rect) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
+    [[nodiscard]] bool takePress(Context& context, std::size_t index, const math::Rect2D& rect, std::optional<math::Vec2> point) override;
+    void paintCell(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect) override;
     void saveKeptState(NodeStateStore::State& state) const override {
         state.expanded = tree.getExpanded();
     }
@@ -88,7 +88,7 @@ class TreeTable final : public GridCollection {
     // Lists the rows of the tree again once the items, the open items or the room of a level changed, gives them to the collection and returns whether they changed.
     bool refreshRows();
 
-    [[nodiscard]] math::Rect getArrow(Context& context, const math::Rect& rect, std::uint16_t depth) const;
+    [[nodiscard]] math::Rect2D getArrow(Context& context, const math::Rect2D& rect, std::uint16_t depth) const;
     void toggle(Context& context, const std::string& item);
 
     CollectionTree tree;

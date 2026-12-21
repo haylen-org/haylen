@@ -50,7 +50,7 @@ void AndroidTextInput::submitForm(std::uint64_t) {
 }
 
 // The menu pastes through the hidden field that edits, so it shows only for the field that edits.
-void AndroidTextInput::showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) {
+void AndroidTextInput::showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands) {
     if (field == kKeyboardField || field != edited) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "Android shows the edit menu only for the field that edits, which the system pastes into, so the UI shows its own for this field.");
     }
@@ -97,7 +97,7 @@ core::Json AndroidTextInput::toJson(const Field& value) {
 
 // The frame arrives in pixels of the window.
 void AndroidTextInput::receiveKeyboard(jint x, jint y, jint width, jint height) {
-    const math::Rect frame{static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height)};
+    const math::Rect2D frame{static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height)};
     Process::getCurrent().getCapabilities().get<AndroidRuntime>().postWindowEvent({.type = Event::Type::KeyboardChanged, .keyboardFrame = frame});
 }
 

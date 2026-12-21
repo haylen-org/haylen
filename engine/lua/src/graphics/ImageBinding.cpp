@@ -51,7 +51,7 @@ haylen::graphics::Image::Area ImageBinding::readArea(lua_State* L, int index, co
         return image.getArea();
     }
 
-    const auto area = lua::Stack::read<haylen::math::Rect>(L, index);
+    const auto area = lua::Stack::read<haylen::math::Rect2D>(L, index);
     const std::array<float, 4> values{area.x, area.y, area.width, area.height};
     if (std::ranges::any_of(values, [](float value) { return !std::isfinite(value) || std::fabs(value) > kMaxAreaPixels; })) {
         throw std::invalid_argument("The corner and the size of an area of an image are numbers of pixels from -1073741824 to 1073741824.");
@@ -295,7 +295,7 @@ int ImageBinding::visibleArea(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, haylen::math::Rect{static_cast<float>(area.x), static_cast<float>(area.y), static_cast<float>(area.width), static_cast<float>(area.height)});
+    lua::Stack::push(L, haylen::math::Rect2D{static_cast<float>(area.x), static_cast<float>(area.y), static_cast<float>(area.width), static_cast<float>(area.height)});
     return 1;
 }
 

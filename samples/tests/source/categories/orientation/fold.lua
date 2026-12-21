@@ -65,13 +65,13 @@ function Folds:regions()
     for _, segment in ipairs(window.segments()) do
         local part = segment:intersection(stage)
         if part.width > 1 and part.height > 1 then
-            parts[#parts + 1] = m.rect(part.x - stage.x, part.y - stage.y, part.width, part.height)
+            parts[#parts + 1] = m.rect2d(part.x - stage.x, part.y - stage.y, part.width, part.height)
         end
     end
     local fold = window.fold()
     local crossing = fold and fold.bounds:expanded(1):intersection(stage)
     if crossing and crossing.width > 0 and crossing.height > 0 then
-        crossing = m.rect(crossing.x - stage.x, crossing.y - stage.y, crossing.width, crossing.height)
+        crossing = m.rect2d(crossing.x - stage.x, crossing.y - stage.y, crossing.width, crossing.height)
     else
         crossing = nil
     end
@@ -101,7 +101,7 @@ function Folds:draw(area)
         local whole = parts[1] or area
         self:drawMap(whole)
         local size = math.min(whole.width, whole.height) * 0.5
-        self:drawInstruments(m.rect(whole:right() - size * 0.86 - 24, whole:bottom() - size - 24, size * 0.86, size))
+        self:drawInstruments(m.rect2d(whole:right() - size * 0.86 - 24, whole:bottom() - size - 24, size * 0.86, size))
     end
     if crossing then
         self:drawFold(crossing, fold)

@@ -19,7 +19,7 @@
 #include "haylen/2d/tiled/Tileset.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::text {
@@ -36,7 +36,7 @@ class TileMapRenderer2D final {
     // What the camera sees. Parallax layers move by their factor relative to the center, and repeated image layers and culling use the visible area.
     struct View {
         math::Vec2 center{};
-        math::Rect visible{};
+        math::Rect2D visible{};
     };
 
     // How a map draws: the draw order of its layers and the place of the map origin in the world, so the maps of a Tiled world share one camera. With `ysort`, tile layers draw row by row and object layers object by object, each sorted by the y it stands on, so entities of a canvas that sorts by y or by depth pass behind and in front of map objects.
@@ -76,7 +76,7 @@ class TileMapRenderer2D final {
 
     // A block of cells, or with `ysort` a stretch of cells that stand on the same y, the ground of the region.
     struct Region {
-        math::Rect bounds{};
+        math::Rect2D bounds{};
         float ground = 0.0F;
         std::vector<Run> runs;
     };
@@ -106,7 +106,7 @@ class TileMapRenderer2D final {
     // Returns the draw order that makes a draw standing on `standing` sort by the ground in canvases that sort by depth and in canvases that sort by y.
     [[nodiscard]] static DrawOrder groundOrder(const DrawOrder& order, float ground, float standing) noexcept;
     [[nodiscard]] static SpriteFlip flipsOf(std::uint32_t gid, bool diagonal) noexcept;
-    [[nodiscard]] static math::Rect instanceBounds(const SpriteInstance& instance) noexcept;
+    [[nodiscard]] static math::Rect2D instanceBounds(const SpriteInstance& instance) noexcept;
     [[nodiscard]] static math::Color fade(math::Color color, float opacity) noexcept;
     [[nodiscard]] static Inherited inherit(const Inherited& parent, const tiled::Layer& layer) noexcept;
     [[nodiscard]] static RegionKey regionOf(int column, int row, float ground, bool rows) noexcept;

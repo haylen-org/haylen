@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -79,7 +79,7 @@ class SelectionSurface final : public ui::Component {
     [[nodiscard]] math::Vec2 measureContent(ui::LayoutContext&, const ui::Constraints&) override {
         return {};
     }
-    void render(ui::Context&, const math::Rect&) override {}
+    void render(ui::Context&, const math::Rect2D&) override {}
     void paint(ui::PaintContext& paintContext, ui::Painter& painter) override;
 
   private:

@@ -60,7 +60,7 @@ bool DebugLayer::hitTest(math::Vec2 point) const {
 }
 
 bool DebugLayer::isOnWindow(math::Vec2 point) const {
-    return hasWindows() && std::ranges::any_of(windows, [point](const math::Rect& window) { return window.contains(point); });
+    return hasWindows() && std::ranges::any_of(windows, [point](const math::Rect2D& window) { return window.contains(point); });
 }
 
 bool DebugLayer::isFocused() const {

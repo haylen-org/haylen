@@ -118,7 +118,7 @@ class Marker final : public haylen::ui::Component {
         return {48.0F, 48.0F};
     }
 
-    void render(haylen::ui::Context&, const haylen::math::Rect&) override {
+    void render(haylen::ui::Context&, const haylen::math::Rect2D&) override {
         const haylen::ui::PointerState& pointer = getPointerState();
         const std::optional<haylen::ui::PointerState::Press>& press = pointer.getPress();
         highlighted = pointer.isHovered() || pointer.isPressed();
@@ -177,7 +177,7 @@ class Joystick final : public haylen::ui::Component {
         return {200.0F, 200.0F};
     }
 
-    void render(haylen::ui::Context&, const haylen::math::Rect&) override {}
+    void render(haylen::ui::Context&, const haylen::math::Rect2D&) override {}
 
   private:
     haylen::math::Vec2 knob;

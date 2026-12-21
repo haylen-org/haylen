@@ -6,7 +6,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "ui/Popup.hpp"
 #include "ui/components/ChoiceItem.hpp"
@@ -30,7 +30,7 @@ class MenuButton final : public ButtonBase {
     static void describe(KindBuilder<MenuButton>& builder);
 
   protected:
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
 
   private:
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);

@@ -22,7 +22,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/platform/Window.hpp"
@@ -122,7 +122,7 @@ class Backend final {
     void setFocused(bool value);
 
     // Follows the area of the on-screen keyboard in design units, empty while it is hidden, which the engine publishes as `keyboardShown` and `keyboardHidden`.
-    void setKeyboardArea(const math::Rect& designArea);
+    void setKeyboardArea(const math::Rect2D& designArea);
 
     // Starts a frame over the visible area of the viewport. A frame the app left open, which happens when a script fails halfway, is closed first. The navigation actions that another layer of the UI holds stay up for ImGui.
     void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld = {});
@@ -159,10 +159,10 @@ class Backend final {
     }
 
     // Whether the pointer stands inside an area in UI units and inside the clip of the window being built, which hides what a scroll area scrolled out of sight.
-    [[nodiscard]] bool isPointerIn(const math::Rect& area) const;
+    [[nodiscard]] bool isPointerIn(const math::Rect2D& area) const;
 
     // Returns the frame of a tooltip of a size by the pointer of the UI inside the popup area: above a finger, and below and after a mouse or a pen, or on the other side where the room is short, keeping the side of the frame before. Without a pointer there is no frame.
-    [[nodiscard]] std::optional<math::Rect> placeTooltip(math::Vec2 size);
+    [[nodiscard]] std::optional<math::Rect2D> placeTooltip(math::Vec2 size);
 
     // The gestures of the wheels, the trackpads and the fingers that scroll the areas of the UI.
     [[nodiscard]] ScrollArbiter& getScrollArbiter() noexcept {
@@ -191,8 +191,8 @@ class Backend final {
     }
 
     // The visible and safe areas in ImGui coordinates, whose origin is the top left of the visible area.
-    [[nodiscard]] math::Rect getDisplayRect() const noexcept;
-    [[nodiscard]] math::Rect getSafeRect() const noexcept {
+    [[nodiscard]] math::Rect2D getDisplayRect() const noexcept;
+    [[nodiscard]] math::Rect2D getSafeRect() const noexcept {
         return safeRect;
     }
 
@@ -209,8 +209,8 @@ class Backend final {
     [[nodiscard]] bool isSettling() const;
 
     // A touch control marks its area in UI coordinates every frame it draws, and the UI plugin hands the areas of the frame to the input, so a finger that lands on one belongs to the touch controls until it lifts and the app never sees it.
-    void addTouchControl(const math::Rect& area);
-    [[nodiscard]] std::span<const math::Rect> getTouchControls() const noexcept {
+    void addTouchControl(const math::Rect2D& area);
+    [[nodiscard]] std::span<const math::Rect2D> getTouchControls() const noexcept {
         return touchControls;
     }
 
@@ -233,7 +233,7 @@ class Backend final {
 
     // An area in UI coordinates whose content fades out toward its edges.
     struct Fade {
-        math::Rect area;
+        math::Rect2D area;
         graphics2d::Renderer2D::Fade edges;
     };
 
@@ -311,17 +311,17 @@ class Backend final {
     [[nodiscard]] float getKeyboardOffset() const noexcept;
 
     // How much of the bottom of an area of the screen the on-screen keyboard covers, in UI units, which an area that scrolls adds to the end of its content so the person scrolls what lies under the keyboard above it.
-    [[nodiscard]] float getKeyboardCover(const math::Rect& area) const noexcept;
+    [[nodiscard]] float getKeyboardCover(const math::Rect2D& area) const noexcept;
 
     // The top of the on-screen keyboard in UI units, or nothing while it is hidden.
     [[nodiscard]] std::optional<float> getKeyboardTop() const noexcept;
 
     // The display and safe areas moved up by the keyboard offset, where every GUI places what it draws, its anchored nodes, dialogs, windows, toasts and popups alike, so the whole UI moves together and a focused field always moves with it.
-    [[nodiscard]] math::Rect getLiftedDisplayRect() const noexcept;
-    [[nodiscard]] math::Rect getLiftedSafeRect() const noexcept;
+    [[nodiscard]] math::Rect2D getLiftedDisplayRect() const noexcept;
+    [[nodiscard]] math::Rect2D getLiftedSafeRect() const noexcept;
 
     // The area that popups, menus and tooltips stay inside: the lifted safe area above the top of the on-screen keyboard, inside the margin that the UI keeps around popups.
-    [[nodiscard]] math::Rect getPopupArea() const noexcept;
+    [[nodiscard]] math::Rect2D getPopupArea() const noexcept;
 
   private:
     struct Recovery;
@@ -368,7 +368,7 @@ class Backend final {
     // Checks every file of a font before any reaches ImGui, so a broken one registers nothing.
     static void checkFiles(const std::string& name, const FontFiles& files);
     [[nodiscard]] static Backend& getOwner(ImGuiContext* context);
-    [[nodiscard]] static math::Rect getClip(const ImDrawCmd& command) noexcept;
+    [[nodiscard]] static math::Rect2D getClip(const ImDrawCmd& command) noexcept;
     [[nodiscard]] static const char* getClipboardText(ImGuiContext* context);
     static void setClipboardText(ImGuiContext* context, const char* text);
     static void resetRenderState(const ImDrawList* list, const ImDrawCmd* command);
@@ -446,8 +446,8 @@ class Backend final {
     float scale = 1.0F;
     float pointsPerUnit = 1.0F;
     math::Vec2 density{1.0F, 1.0F};
-    math::Rect safeRect;
-    std::vector<math::Rect> touchControls;
+    math::Rect2D safeRect;
+    std::vector<math::Rect2D> touchControls;
     [[nodiscard]] const ImGuiWindow* findWindowAt(math::Vec2 point) const;
 
     // Whether a window is one of Dear ImGui alone, such as one of `haylen.imgui`, which is not the window that holds the ids of the GUIs.

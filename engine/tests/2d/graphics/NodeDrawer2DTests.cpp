@@ -21,7 +21,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -73,9 +73,9 @@ TEST_F(NodeDrawer2DTest, DrawsVisibleNodesInOneBatchAndCullsTheOthers) {
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
         getGraphics().getRenderer().beginWorld(camera);
-        const math::Rect view = getGraphics().getRenderer().getCanvasBounds();
+        const math::Rect2D view = getGraphics().getRenderer().getCanvasBounds();
         for (int index = 0; index < 10; ++index) {
-            inside += view.intersects(math::Rect::fromCenter({static_cast<float>(index) * 400.0F, 0.0F}, {16.0F, 16.0F})) ? 1U : 0U;
+            inside += view.intersects(math::Rect2D::fromCenter({static_cast<float>(index) * 400.0F, 0.0F}, {16.0F, 16.0F})) ? 1U : 0U;
         }
 
         result = getGraphics().drawTree(*tree);

@@ -238,7 +238,7 @@ local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
 
 local reflection = graphics3d.newCamera({position = m.vec3(0, -2, 6), target = m.vec3(0, 0, 0)})
-reflection.obliquePlane = m.plane(m.vec3(0, 1, 0), 0)
+reflection.obliquePlane = m.plane3d(m.vec3(0, 1, 0), 0)
 ```
 
 ## Mirrors, refractors and portals

@@ -7,7 +7,7 @@
 
 namespace haylen::graphics {
 
-GizmoView::GizmoView(const math::Mat4& matrix, const math::Rect& viewArea) : viewProjection(matrix), area(viewArea) {
+GizmoView::GizmoView(const math::Mat4& matrix, const math::Rect2D& viewArea) : viewProjection(matrix), area(viewArea) {
     for (std::size_t column = 0; column < 4; ++column) {
         if (!matrix.getColumn(column).isFinite()) {
             throw std::invalid_argument("The view of a gizmo needs a matrix of finite numbers.");
@@ -22,7 +22,7 @@ GizmoView::GizmoView(const math::Mat4& matrix, const math::Rect& viewArea) : vie
 }
 
 // The frame takes the plane to the destination, the area to the square of clip space with `y` up, and the depth grows slowly along `z` around the middle of its range.
-GizmoView GizmoView::flat(const math::Transform2D& frame, const math::Rect& viewArea) {
+GizmoView GizmoView::flat(const math::Transform2D& frame, const math::Rect2D& viewArea) {
     const math::Mat4 plane = math::Mat4::fromColumns({frame.a, frame.b, 0.0F, 0.0F}, {frame.c, frame.d, 0.0F, 0.0F}, {0.0F, 0.0F, 1.0F, 0.0F}, {frame.tx, frame.ty, 0.0F, 1.0F});
     checkArea(viewArea);
     const math::Mat4 device = math::Mat4::fromColumns({2.0F / viewArea.width, 0.0F, 0.0F, 0.0F}, {0.0F, -2.0F / viewArea.height, 0.0F, 0.0F}, {0.0F, 0.0F, kFlatDepthScale, 0.0F}, {-1.0F - 2.0F * viewArea.x / viewArea.width, 1.0F + 2.0F * viewArea.y / viewArea.height, 0.5F, 1.0F});
@@ -67,7 +67,7 @@ math::Vec3 GizmoView::unproject(math::Vec2 point, float depth) const noexcept {
     return world.getXyz() / world.w;
 }
 
-void GizmoView::checkArea(const math::Rect& value) {
+void GizmoView::checkArea(const math::Rect2D& value) {
     if (!(std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.width) && std::isfinite(value.height)) || value.width <= 0.0F || value.height <= 0.0F) {
         throw std::invalid_argument("The view of a gizmo needs an area of finite numbers with a width and a height above 0.");
     }

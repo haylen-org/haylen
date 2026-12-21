@@ -12,7 +12,7 @@
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextInput.hpp"
@@ -40,9 +40,9 @@ class ThemeTokenTest : public ::testing::Test, public test::UiFixture {
     }
 
     // The boxes that the selection of the field being edited drew in the last frame, in the color of the selection of the theme.
-    [[nodiscard]] std::vector<math::Rect> getSelectionBoxes() {
+    [[nodiscard]] std::vector<math::Rect2D> getSelectionBoxes() {
         const std::uint32_t selection = getUi().getTheme().getColor(Theme::Color::Selection).toRgba8();
-        std::vector<math::Rect> boxes;
+        std::vector<math::Rect2D> boxes;
         for (const graphics2d::Shape& shape : inspect(getUi()).shapes) {
             if (shape.color.toRgba8() == selection) {
                 boxes.push_back(shape.bounds);
@@ -160,7 +160,7 @@ TEST_F(ThemeTokenTest, KeepsTheSelectionOfAFieldWhenTheThemeReloads) {
     edit.textEdit = {.field = field.id, .revision = field.revision, .text = "Hello world", .selectionStart = 6, .selectionEnd = 11};
     getEngine().handleEvent(edit);
     frames(2);
-    const std::vector<math::Rect> selected = getSelectionBoxes();
+    const std::vector<math::Rect2D> selected = getSelectionBoxes();
     ASSERT_FALSE(selected.empty());
 
     addTheme(R"({"name": "edited", "colors": {"accent": "#FF00C800", "selection": "#803366CC"}})");

@@ -67,7 +67,7 @@ int FluidBinding::spawn(lua_State* L) {
 
 int FluidBinding::fill(lua_State* L) {
     haylen::physics2d::Fluid2D& fluid = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, 1).object;
-    const auto area = lua::Stack::read<haylen::math::Rect>(L, 2);
+    const auto area = lua::Stack::read<haylen::math::Rect2D>(L, 2);
     const haylen::math::Vec2 velocity{lua::Converter<float>::readOr(L, 3, 0.0), lua::Converter<float>::readOr(L, 4, 0.0)};
     lua::Stack::push(L, fluid.fill(area, velocity));
     return 1;

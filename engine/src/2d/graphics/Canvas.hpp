@@ -7,7 +7,7 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Geometry2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -28,7 +28,7 @@ struct Canvas {
     math::Transform2D view{};
 
     // The part of its destination the canvas covers, from (0, 0) at the top-left to (1, 1) at the bottom-right.
-    math::Rect frame{0.0F, 0.0F, 1.0F, 1.0F};
+    math::Rect2D frame{0.0F, 0.0F, 1.0F, 1.0F};
 
     // The flash of the camera of a world canvas, which covers the view as the canvas closes.
     math::Color flash = math::Color::transparent();
@@ -85,7 +85,7 @@ struct Canvas {
     std::size_t postImage = 0;
 
     // Returns the part of the destination that the area covers, both in the same coordinates, or nothing while the destination has no area, such as the screen before the first frame.
-    [[nodiscard]] static math::Rect frameOf(const math::Rect& area, const math::Rect& destination) noexcept {
+    [[nodiscard]] static math::Rect2D frameOf(const math::Rect2D& area, const math::Rect2D& destination) noexcept {
         const math::Vec2 size = destination.getSize();
         if (!(size.x > 0.0F && size.y > 0.0F)) {
             return {};
@@ -95,7 +95,7 @@ struct Canvas {
     }
 
     // Returns the area of the world or of the design space the canvas shows.
-    [[nodiscard]] math::Rect getWorldBounds() const noexcept {
+    [[nodiscard]] math::Rect2D getWorldBounds() const noexcept {
         const math::Transform2D inverse = view.getInverse();
         const std::array<math::Vec2, 4> corners{inverse.apply(math::Vec2{}), inverse.apply(math::Vec2{viewSize.x, 0.0F}), inverse.apply(viewSize), inverse.apply(math::Vec2{0.0F, viewSize.y})};
         return math::Geometry2D::bounds(corners);

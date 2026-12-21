@@ -14,7 +14,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -31,7 +31,7 @@ class VectorAtlas final {
   public:
     struct Raster {
         graphics::Texture texture;
-        math::Rect source;
+        math::Rect2D source;
     };
 
     static constexpr int kStepsPerOctave = 4;
@@ -65,7 +65,7 @@ class VectorAtlas final {
   private:
     struct Entry {
         std::size_t page = 0;
-        math::Rect source;
+        math::Rect2D source;
     };
 
     struct Page {

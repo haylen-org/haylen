@@ -6,8 +6,8 @@
 #include <stdexcept>
 
 #include "2d/spatial/EntryBounds.hpp"
-#include "haylen/math/Circle.hpp"
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Circle2D.hpp"
+#include "haylen/math/Raycast2D.hpp"
 
 namespace haylen::spatial2d {
 
@@ -107,7 +107,7 @@ template <typename Visit> void KdTree::visitBox(Range range, math::Vec2 low, mat
     }
 }
 
-void KdTree::query(const math::Rect& area, std::vector<std::uint64_t>& ids) const {
+void KdTree::query(const math::Rect2D& area, std::vector<std::uint64_t>& ids) const {
     requireBuilt();
     EntryBounds::requireValid(area);
     ids.clear();
@@ -125,7 +125,7 @@ void KdTree::query(const math::Rect& area, std::vector<std::uint64_t>& ids) cons
 void KdTree::queryCircle(math::Vec2 center, float radius, std::vector<std::uint64_t>& ids) const {
     requireBuilt();
     EntryBounds::requireRadius(radius);
-    const math::Rect box = math::Rect::fromCenter(center, {radius * 2.0F, radius * 2.0F});
+    const math::Rect2D box = math::Rect2D::fromCenter(center, {radius * 2.0F, radius * 2.0F});
     EntryBounds::requireValid(box);
     ids.clear();
     // clang-format off
@@ -162,7 +162,7 @@ void KdTree::raycast(const math::Ray2D& ray, std::size_t limit, std::vector<RayH
 
     // clang-format off
     const auto visit = [&](const Entry& entry) {
-        if (const std::optional<math::RayHit2D> hit = math::Raycast::circle(ray, {entry.point, entry.radius})) {
+        if (const std::optional<math::RayHit2D> hit = math::Raycast2D::circle(ray, {entry.point, entry.radius})) {
             EntryBounds::insertHit(hits, {.id = entry.id, .point = hit->point, .normal = hit->normal, .distance = hit->distance});
         }
     };

@@ -20,7 +20,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
 
 namespace haylen::graphics3d {
@@ -28,7 +28,7 @@ namespace haylen::graphics3d {
 // Places GUIs over points of a 3D world as a camera at 5 meters on the z axis sees them on a display of 1920 by 1080 units: the projection, points behind the camera, the scale by distance, the fade of the occlusion and the targets that come and go.
 class Anchor3DTest : public ::testing::Test {
   protected:
-    static constexpr math::Rect kDisplay{0.0F, 0.0F, 1920.0F, 1080.0F};
+    static constexpr math::Rect2D kDisplay{0.0F, 0.0F, 1920.0F, 1080.0F};
     static constexpr float kTolerance = 1e-3F;
 
     void SetUp() override {

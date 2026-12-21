@@ -92,8 +92,8 @@ class Device final : public gpu::Device {
         return 0;
     }
 
-    void applyViewport(const math::Rect& pixels) override;
-    void applyScissor(const math::Rect& pixels) override;
+    void applyViewport(const math::Rect2D& pixels) override;
+    void applyScissor(const math::Rect2D& pixels) override;
     void applyPipeline(Pipeline pipeline) override;
     void applyBindings(const Bindings& bindings) override;
     void applyUniforms(int slot, std::span<const std::byte> data) override;

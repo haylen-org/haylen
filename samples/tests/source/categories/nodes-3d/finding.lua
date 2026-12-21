@@ -20,7 +20,7 @@ Finding.yaw = math.rad(-8)
 Finding.pitch = math.rad(24)
 
 -- The box of the three beds and their plants, which the camera frames whole.
-Finding.bounds = m.box({-3.5, 0, -0.6}, {3.5, 2.6, 0.6})
+Finding.bounds = m.box3d({-3.5, 0, -0.6}, {3.5, 2.6, 0.6})
 
 Finding.tagItems = {{id = 'red', text = 'Red'}, {id = 'flower', text = 'Flower'}, {id = 'yellow', text = 'Yellow'}, {id = 'tall', text = 'Tall'}, {id = 'shrub', text = 'Shrub'}, {id = 'watered', text = 'Watered'}}
 
@@ -140,7 +140,7 @@ function Finding:plant()
             self:addLooks(node, plant.kind)
             node:on('destroyed', function(gone) self.removed[#self.removed + 1] = gone.key end, {owner = self})
             local height, width = Finding.heights[plant.kind], Finding.widths[plant.kind]
-            local label = self:label({node = node, text = '', box = m.box({-width, 0, -width}, {width, height, width}), side = 'above', scaleDistance = 7})
+            local label = self:label({node = node, text = '', box = m.box3d({-width, 0, -width}, {width, height, width}), side = 'above', scaleDistance = 7})
             self.plantLabels[#self.plantLabels + 1] = {node = node, label = label}
         end
     end
@@ -230,7 +230,7 @@ function Finding:act(ray)
     for _, bed in ipairs(self.garden:children()) do
         for _, plant in ipairs(bed:children()) do
             local height, width = Finding.heights[plant.data.kind], Finding.widths[plant.data.kind]
-            local box = m.obb(plant:toWorld(m.vec3(0, height / 2, 0)), plant.worldRotation, m.vec3(width, height / 2, width))
+            local box = m.obb3d(plant:toWorld(m.vec3(0, height / 2, 0)), plant.worldRotation, m.vec3(width, height / 2, width))
             local hit = plant.worldEnabled and ray:cast(box)
             if hit and hit.distance < best then
                 nearest, best = plant, hit.distance

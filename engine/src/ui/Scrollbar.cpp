@@ -41,20 +41,20 @@ float Scrollbar::getReserve(const Context& context, float padding, bool horizont
     return std::max(0.0F, getLane(context, horizontal) - padding);
 }
 
-math::Rect Scrollbar::getContentBox(const Context& context, const math::Rect& area, const math::Rect& box, bool horizontal) {
+math::Rect2D Scrollbar::getContentBox(const Context& context, const math::Rect2D& area, const math::Rect2D& box, bool horizontal) {
     const float lane = getLane(context, horizontal);
     if (horizontal) {
-        return math::Rect::fromMinMax(box.getMin(), {box.getRight(), std::max(box.y, std::min(box.getBottom(), area.getBottom() - lane))});
+        return math::Rect2D::fromMinMax(box.getMin(), {box.getRight(), std::max(box.y, std::min(box.getBottom(), area.getBottom() - lane))});
     }
 
     if (context.isRightToLeft()) {
-        return math::Rect::fromMinMax({std::min(box.getRight(), std::max(box.x, area.x + lane)), box.y}, box.getMax());
+        return math::Rect2D::fromMinMax({std::min(box.getRight(), std::max(box.x, area.x + lane)), box.y}, box.getMax());
     }
 
-    return math::Rect::fromMinMax(box.getMin(), {std::max(box.x, std::min(box.getRight(), area.getRight() - lane)), box.getBottom()});
+    return math::Rect2D::fromMinMax(box.getMin(), {std::max(box.x, std::min(box.getRight(), area.getRight() - lane)), box.getBottom()});
 }
 
-std::optional<double> Scrollbar::interact(Context& context, const math::Rect& area, bool horizontal, bool reversed, double offset, double maximum, float viewLength, float radius) {
+std::optional<double> Scrollbar::interact(Context& context, const math::Rect2D& area, bool horizontal, bool reversed, double offset, double maximum, float viewLength, float radius) {
     // The bar runs along the end edge an inset away from it, and its ends keep the inset from the other edges and, where the area rounds its corners, from the curve of each corner.
     const float size = context.getMetric(Theme::Metric::ScrollbarSize);
     const float inset = context.getMetric(Theme::Metric::ScrollbarInset);
@@ -62,7 +62,7 @@ std::optional<double> Scrollbar::interact(Context& context, const math::Rect& ar
     const float reach = getBarReach(context, horizontal);
     const float end = std::max(inset, radius - size * 0.5F);
     const bool atLeft = !horizontal && context.isRightToLeft();
-    math::Rect hit;
+    math::Rect2D hit;
     if (horizontal) {
         track = {area.x + end, area.getBottom() - reach, std::max(0.0F, area.width - end * 2.0F), size};
         hit = {area.x, area.getBottom() - lane, area.width, lane};
@@ -77,7 +77,7 @@ std::optional<double> Scrollbar::interact(Context& context, const math::Rect& ar
     const float travel = trackLength - length;
     const float progress = maximum > 0.0 ? static_cast<float>(std::clamp(offset / maximum, 0.0, 1.0)) : 0.0F;
     const float start = (reversed ? 1.0F - progress : progress) * travel;
-    thumb = horizontal ? math::Rect{track.x + start, track.y, length, size} : math::Rect{track.x, track.y + start, size, length};
+    thumb = horizontal ? math::Rect2D{track.x + start, track.y, length, size} : math::Rect2D{track.x, track.y + start, size, length};
 
     const ImGuiID id = ImGui::GetID("##scrollbar");
     Component* node = context.getDrawingNode();
@@ -134,7 +134,7 @@ void Scrollbar::paintLook(Painter& painter, Context& context, const Look& look) 
 }
 
 // The thumb runs in a groove as wide as itself with the same round ends, painted by the image of the track surface or by the track color. A hovered or held thumb takes the hover surface, or the normal one when the theme has no hover image.
-void Scrollbar::paintThumb(Painter& painter, Context& context, const math::Rect& groove, const math::Rect& handle, bool active) {
+void Scrollbar::paintThumb(Painter& painter, Context& context, const math::Rect2D& groove, const math::Rect2D& handle, bool active) {
     const float radius = std::min(handle.width, handle.height) * 0.5F;
     if (const Theme::Image* image = context.getSurface(Theme::Surface::ScrollbarTrack)) {
         Surfaces::drawNineSlice(painter, context, *image, groove, context.getColor(Theme::Color::Track));

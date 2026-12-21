@@ -419,7 +419,7 @@ std::size_t TextEditing::moveHead(const text::Selection::Range& range, Command c
             return command == Command::MovePageUp ? 0 : document.size();
         }
 
-        const math::Rect caret = view->getCaret(toCodePoints(document, head)).main;
+        const math::Rect2D caret = view->getCaret(toCodePoints(document, head)).main;
         const float step = command == Command::MovePageUp ? -surroundings.page : surroundings.page;
         return toBytes(document, view->hitTest({caret.x, caret.getCenter().y + step}));
     }

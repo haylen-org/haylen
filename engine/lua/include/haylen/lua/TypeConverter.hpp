@@ -34,32 +34,32 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Capsule.hpp"
-#include "haylen/math/Circle.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Capsule3D.hpp"
+#include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/DualQuat.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/FloatRange.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Noise2D.hpp"
-#include "haylen/math/Obb.hpp"
-#include "haylen/math/Plane.hpp"
+#include "haylen/math/Obb3D.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Segment2D.hpp"
 #include "haylen/math/Segment3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Transform3D.hpp"
-#include "haylen/math/Triangle.hpp"
+#include "haylen/math/Triangle3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -137,9 +137,9 @@ template <> struct Type<haylen::math::Quat> {
     using Storage = haylen::math::Quat;
 };
 
-template <> struct Type<haylen::math::Plane> {
-    static constexpr const char* kName = "haylen.Plane";
-    using Storage = haylen::math::Plane;
+template <> struct Type<haylen::math::Plane3D> {
+    static constexpr const char* kName = "haylen.Plane3D";
+    using Storage = haylen::math::Plane3D;
 };
 
 template <> struct Type<haylen::math::Transform3D> {
@@ -162,39 +162,39 @@ template <> struct Type<haylen::math::Segment3D> {
     using Storage = haylen::math::Segment3D;
 };
 
-template <> struct Type<haylen::math::Box> {
-    static constexpr const char* kName = "haylen.Box";
-    using Storage = haylen::math::Box;
+template <> struct Type<haylen::math::Box3D> {
+    static constexpr const char* kName = "haylen.Box3D";
+    using Storage = haylen::math::Box3D;
 };
 
-template <> struct Type<haylen::math::Sphere> {
-    static constexpr const char* kName = "haylen.Sphere";
-    using Storage = haylen::math::Sphere;
+template <> struct Type<haylen::math::Sphere3D> {
+    static constexpr const char* kName = "haylen.Sphere3D";
+    using Storage = haylen::math::Sphere3D;
 };
 
-template <> struct Type<haylen::math::Obb> {
-    static constexpr const char* kName = "haylen.Obb";
-    using Storage = haylen::math::Obb;
+template <> struct Type<haylen::math::Obb3D> {
+    static constexpr const char* kName = "haylen.Obb3D";
+    using Storage = haylen::math::Obb3D;
 };
 
-template <> struct Type<haylen::math::Capsule> {
-    static constexpr const char* kName = "haylen.Capsule";
-    using Storage = haylen::math::Capsule;
+template <> struct Type<haylen::math::Capsule3D> {
+    static constexpr const char* kName = "haylen.Capsule3D";
+    using Storage = haylen::math::Capsule3D;
 };
 
-template <> struct Type<haylen::math::Triangle> {
-    static constexpr const char* kName = "haylen.Triangle";
-    using Storage = haylen::math::Triangle;
+template <> struct Type<haylen::math::Triangle3D> {
+    static constexpr const char* kName = "haylen.Triangle3D";
+    using Storage = haylen::math::Triangle3D;
 };
 
-template <> struct Type<haylen::math::Frustum> {
-    static constexpr const char* kName = "haylen.Frustum";
-    using Storage = haylen::math::Frustum;
+template <> struct Type<haylen::math::Frustum3D> {
+    static constexpr const char* kName = "haylen.Frustum3D";
+    using Storage = haylen::math::Frustum3D;
 };
 
-template <> struct Type<haylen::math::Rect> {
-    static constexpr const char* kName = "haylen.Rect";
-    using Storage = haylen::math::Rect;
+template <> struct Type<haylen::math::Rect2D> {
+    static constexpr const char* kName = "haylen.Rect2D";
+    using Storage = haylen::math::Rect2D;
 };
 
 template <> struct Type<haylen::math::Color> {
@@ -316,20 +316,20 @@ template <> struct Converter<haylen::math::Quat> {
     static bool is(lua_State* L, int index);
 };
 
-// Planes accept a `Plane` or a table with `normal` and `distance` fields or the two values in order, whose normal the converter scales to a length of one.
-template <> struct Converter<haylen::math::Plane> {
-    static void push(lua_State* L, const haylen::math::Plane& value) {
-        Userdata::emplace<haylen::math::Plane>(L, value);
+// Planes accept a `Plane3D` or a table with `normal` and `distance` fields or the two values in order, whose normal the converter scales to a length of one.
+template <> struct Converter<haylen::math::Plane3D> {
+    static void push(lua_State* L, const haylen::math::Plane3D& value) {
+        Userdata::emplace<haylen::math::Plane3D>(L, value);
     }
-    static haylen::math::Plane read(lua_State* L, int index);
+    static haylen::math::Plane3D read(lua_State* L, int index);
 };
 
-// Rectangles accept a `Rect` or a table with `x`, `y`, `width` and `height` fields or the same four values in order.
-template <> struct Converter<haylen::math::Rect> {
-    static void push(lua_State* L, haylen::math::Rect value) {
-        Userdata::emplace<haylen::math::Rect>(L, value);
+// Rectangles accept a `Rect2D` or a table with `x`, `y`, `width` and `height` fields or the same four values in order.
+template <> struct Converter<haylen::math::Rect2D> {
+    static void push(lua_State* L, haylen::math::Rect2D value) {
+        Userdata::emplace<haylen::math::Rect2D>(L, value);
     }
-    static haylen::math::Rect read(lua_State* L, int index);
+    static haylen::math::Rect2D read(lua_State* L, int index);
     static bool is(lua_State* L, int index);
 };
 
@@ -343,8 +343,8 @@ template <> struct Converter<haylen::math::Color> {
 };
 
 // Circles accept a table with `center` and `radius` fields or the same two values in order.
-template <> struct Converter<haylen::math::Circle> {
-    static haylen::math::Circle read(lua_State* L, int index);
+template <> struct Converter<haylen::math::Circle2D> {
+    static haylen::math::Circle2D read(lua_State* L, int index);
     // A table counts as a circle when it has a `radius` field or holds exactly two values in order.
     static bool is(lua_State* L, int index);
 };

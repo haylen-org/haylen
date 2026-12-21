@@ -4,7 +4,7 @@
 
 namespace haylen::graphics {
 
-void ScreenCanvas::drawProgress(const math::Rect& track, float fraction, math::Color trackColor, math::Color fillColor) {
+void ScreenCanvas::drawProgress(const math::Rect2D& track, float fraction, math::Color trackColor, math::Color fillColor) {
     const float radius = track.height * 0.5F;
     drawPanel({.bounds = track, .radius = radius, .color = trackColor});
     if (!(fraction > 0.0F)) {

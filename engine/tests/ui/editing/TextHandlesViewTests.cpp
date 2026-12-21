@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextInput.hpp"
@@ -54,7 +54,7 @@ class TextHandlesViewTest : public ::testing::Test {
 
     test::UiFixture ui;
     std::shared_ptr<Gui> gui;
-    math::Rect field;
+    math::Rect2D field;
 };
 
 // A tap of a finger starts the editing with a drop under the caret, and typing hides it, as the keyboard took over.

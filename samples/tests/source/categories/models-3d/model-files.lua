@@ -31,13 +31,13 @@ function ModelFiles:enter()
     self.background = false
     self.results = Results(self.entry.code)
     self:readAll()
-    self:look({bounds = m.box({-1.6, 0, -1.6}, {1.6, 2, 1.6})})
+    self:look({bounds = m.box3d({-1.6, 0, -1.6}, {1.6, 2, 1.6})})
     self:ground()
     for pane, text in ipairs(ModelFiles.titles) do
         self:title(pane, text)
     end
 
-    local box = m.box({-1.2, 0, -1.2}, {1.2, 0, 1.2})
+    local box = m.box3d({-1.2, 0, -1.2}, {1.2, 0, 1.2})
     for pane = 1, 2 do
         self:addHandle({id = 'cottage' .. pane, text = 'Cottage', pane = pane, box = box, color = pane == 1 and Test.warm or Test.accent, get = function() return self.places[pane] end, set = function(point) self:move(pane, point) end})
     end

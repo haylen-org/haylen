@@ -55,7 +55,7 @@ std::optional<TargetId> OverlayCollector::getTop() const noexcept {
     return entries.back().key;
 }
 
-void OverlayCollector::cover(TargetId key, const math::Rect& frame, std::optional<Panes::Id> pane) {
+void OverlayCollector::cover(TargetId key, const math::Rect2D& frame, std::optional<Panes::Id> pane) {
     const auto found = std::ranges::find(entries, key, &Entry::key);
     if (found == entries.end()) {
         return;

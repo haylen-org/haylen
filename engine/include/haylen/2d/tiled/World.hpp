@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::tiled {
 
@@ -13,7 +13,7 @@ namespace haylen::tiled {
 struct World {
     struct Placement {
         std::string path;
-        math::Rect bounds{};
+        math::Rect2D bounds{};
     };
 
     // Parses a world stored at `file` inside the package content folder. Maps listed by pattern are matched against the given package files.

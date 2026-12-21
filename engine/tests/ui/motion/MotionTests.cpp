@@ -11,7 +11,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/EasingCurve.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Component.hpp"
@@ -343,8 +343,8 @@ TEST_F(MotionTest, FliesASharedElementFromItsSource) {
     frames(2);
     const math::Vec2 own = findDrawnText(getUi(), "Photo").origin;
     Component& photo = getComponent(*gui, "photo");
-    const math::Rect source = photo.getBounds().translated({0.0F, 100.0F});
-    const math::Rect area = gui->getRoot().getBounds();
+    const math::Rect2D source = photo.getBounds().translated({0.0F, 100.0F});
+    const math::Rect2D area = gui->getRoot().getBounds();
     gui->shareFrom(photo, source, area, 0.0F);
     frames(1);
     EXPECT_NEAR(findDrawnText(getUi(), "Photo").origin.y, own.y + 100.0F, 1.0F);

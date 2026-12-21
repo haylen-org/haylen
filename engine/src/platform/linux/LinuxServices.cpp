@@ -63,8 +63,8 @@ void LinuxServices::provide(RuntimePlugin& runtime, const std::shared_ptr<LinuxA
             window->setStyle(value);
         },
         .background = &sdl::LinuxDesktop::setBackground,
-        .frame = [desktop](const math::Rect& value) { desktop->setFrame(value); },
-        .passthrough = [desktop](Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) { desktop->setPassthrough(mode, regions); },
+        .frame = [desktop](const math::Rect2D& value) { desktop->setFrame(value); },
+        .passthrough = [desktop](Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions) { desktop->setPassthrough(mode, regions); },
         .drag = [desktop] { desktop->startDrag(); },
         .limits = &sdl::LinuxDesktop::getLimits,
         .watch = [desktop] { desktop->watch(); },

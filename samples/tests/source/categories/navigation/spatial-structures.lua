@@ -20,7 +20,7 @@ SpatialStructures.structures = {{id = 'hashGrid', text = 'Spatial hash'}, {id = 
 SpatialStructures.queries = {{id = 'box', text = 'Box'}, {id = 'sphere', text = 'Sphere'}, {id = 'frustum', text = 'Frustum'}, {id = 'ray', text = 'Ray'}, {id = 'nearest', text = 'Nearest'}}
 
 -- The space the boxes float in, how many there are and the seed they scatter from.
-SpatialStructures.space = m.box({-10, 0.2, -10}, {10, 6, 10})
+SpatialStructures.space = m.box3d({-10, 0.2, -10}, {10, 6, 10})
 SpatialStructures.itemCount = 300
 SpatialStructures.seed = 5
 
@@ -44,12 +44,12 @@ function SpatialStructures:enter()
     self.lit = {}
     self:showItems()
     self:makeStructure()
-    self:look({bounds = m.box({-10, 0, -10}, {10, 6, 10})})
+    self:look({bounds = m.box3d({-10, 0, -10}, {10, 6, 10})})
     self:ground()
     self:legend({{'resting', 'Box'}, {'bad', 'Found'}, {'accent', 'Query'}})
 
-    self:addHandle({id = 'probe', text = 'Probe', color = Test.warm, box = m.box({-10, 0.5, -10}, {10, 6, 10}), get = function() return self.probe end, set = function(point) self.probe = point end})
-    self:addHandle({id = 'aim', text = 'Aim', color = Test.accent, box = m.box({-10, 0.5, -10}, {10, 6, 10}), get = function() return self.aim end, set = function(point) self.aim = point end})
+    self:addHandle({id = 'probe', text = 'Probe', color = Test.warm, box = m.box3d({-10, 0.5, -10}, {10, 6, 10}), get = function() return self.probe end, set = function(point) self.probe = point end})
+    self:addHandle({id = 'aim', text = 'Aim', color = Test.accent, box = m.box3d({-10, 0.5, -10}, {10, 6, 10}), get = function() return self.aim end, set = function(point) self.aim = point end})
     self:frame({
         hint = 'Every structure finds the same boxes, and the k-d tree keeps a sphere around each box, so it finds a few more. They differ in how fast they move entries and answer queries, which the status line times. The frustum and the ray look from the probe toward the aim, the box and the sphere stand around the probe, and the nearest boxes join the probe with lines.',
         act = 'Move the probe to the spot',
@@ -122,7 +122,7 @@ function SpatialStructures:makeStructure()
     if kind == 'hashGrid' then
         self.structure = spatial3d.newHashGrid(1.5)
     elseif kind == 'octree' then
-        self.structure = spatial3d.newOctree(m.box({-11, 0, -11}, {11, 7, 11}), {maxEntries = 8})
+        self.structure = spatial3d.newOctree(m.box3d({-11, 0, -11}, {11, 7, 11}), {maxEntries = 8})
     elseif kind == 'aabbTree' then
         self.structure = spatial3d.newAabbTree(0.1)
     elseif kind == 'bvh' then
@@ -162,16 +162,16 @@ end
 -- The frustum of the small camera at the probe that looks at the aim, out to the size on screen.
 function SpatialStructures:frustum()
     local projection = m.perspective({fieldOfView = SpatialStructures.fieldOfView, aspect = SpatialStructures.aspect, nearPlane = SpatialStructures.nearPlane, farPlane = self.size + SpatialStructures.nearPlane})
-    return m.frustum(projection * m.lookAt(self.probe, self.aim))
+    return m.frustum3d(projection * m.lookAt(self.probe, self.aim))
 end
 
 -- Runs the query on screen into the reused list of results and returns the hits of a ray when the query is a ray.
 function SpatialStructures:ask()
     local query = self.query
     if query == 'box' then
-        return self.structure:query(m.boxFromCenter(self.probe, {self.size, self.size, self.size}), self.answers)
+        return self.structure:query(m.box3dFromCenter(self.probe, {self.size, self.size, self.size}), self.answers)
     elseif query == 'sphere' then
-        return self.structure:querySphere(m.sphere(self.probe, self.size), self.answers)
+        return self.structure:querySphere(m.sphere3d(self.probe, self.size), self.answers)
     elseif query == 'frustum' then
         return self.structure:queryFrustum(self:frustum(), self.answers)
     elseif query == 'ray' then
@@ -259,7 +259,7 @@ end
 
 -- A tap or the action button moves the probe where the ray meets the floor, at the height it floats at.
 function SpatialStructures:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.up(), m.vec3(0, self.probe.y, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.up(), m.vec3(0, self.probe.y, 0)))
     if hit then
         self.probe = m.vec3(m.clamp(hit.point.x, -10, 10), self.probe.y, m.clamp(hit.point.z, -10, 10))
     end
@@ -269,16 +269,16 @@ end
 function SpatialStructures:source()
     local makers = {
         hashGrid = 'local structure = spatial3d.newHashGrid(1.5)',
-        octree = 'local structure = spatial3d.newOctree(m.box({-11, 0, -11}, {11, 7, 11}), {maxEntries = 8})',
+        octree = 'local structure = spatial3d.newOctree(m.box3d({-11, 0, -11}, {11, 7, 11}), {maxEntries = 8})',
         aabbTree = 'local structure = spatial3d.newAabbTree(0.1)',
         bvh = 'local structure = spatial3d.newBvh()',
         kdTree = 'local structure = spatial3d.newKdTree()',
     }
     local probe = string.format('m.vec3(%.1f, %.1f, %.1f)', self.probe.x, self.probe.y, self.probe.z)
     local queries = {
-        box = string.format('structure:query(m.boxFromCenter(%s, {%.1f, %.1f, %.1f}), results)', probe, self.size, self.size, self.size),
-        sphere = string.format('structure:querySphere(m.sphere(%s, %.1f), results)', probe, self.size),
-        frustum = string.format('structure:queryFrustum(m.frustum(projection * m.lookAt(%s, aim)), results)', probe),
+        box = string.format('structure:query(m.box3dFromCenter(%s, {%.1f, %.1f, %.1f}), results)', probe, self.size, self.size, self.size),
+        sphere = string.format('structure:querySphere(m.sphere3d(%s, %.1f), results)', probe, self.size),
+        frustum = string.format('structure:queryFrustum(m.frustum3d(projection * m.lookAt(%s, aim)), results)', probe),
         ray = string.format('local hits = structure:raycast(m.ray3d(%s, aim - probe), %d)', probe, self.limit),
         nearest = string.format('structure:kNearest(%s, %d, math.huge, results)', probe, self.limit),
     }

@@ -62,8 +62,8 @@ int MeshBinding::createGrid(lua_State* L) {
     haylen::graphics::Texture texture = lua_isnil(L, 1) ? haylen::graphics::Texture{} : lua::Stack::read<haylen::graphics::Texture>(L, 1);
     const auto columns = lua::Stack::read<int>(L, 2);
     const auto rows = lua::Stack::read<int>(L, 3);
-    haylen::math::Rect area{0.0F, 0.0F, texture.isValid() ? texture.getSize().x : 1.0F, texture.isValid() ? texture.getSize().y : 1.0F};
-    std::optional<haylen::math::Rect> source;
+    haylen::math::Rect2D area{0.0F, 0.0F, texture.isValid() ? texture.getSize().x : 1.0F, texture.isValid() ? texture.getSize().y : 1.0F};
+    std::optional<haylen::math::Rect2D> source;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         lua::Table::checkFields(L, 4, {kGridFields});

@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "haylen/input/Key.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "haylen/ui/paint/Panes.hpp"
@@ -76,7 +76,7 @@ class DebugLayer final : public Layer {
     std::vector<std::shared_ptr<Gui>> drawnSurfaces;
 
     // The areas of the panes that the GUIs of the debug tools drew with input in the frame of ImGui that the count names, which the input of the next frame lands on.
-    std::vector<math::Rect> windows;
+    std::vector<math::Rect2D> windows;
     int windowsFrame = -1;
 
     // The pointers, keys and actions that are down, and whether this layer took them, since a press that the game keeps reaches every layer without being theirs.

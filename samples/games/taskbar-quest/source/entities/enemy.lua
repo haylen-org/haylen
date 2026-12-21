@@ -18,7 +18,7 @@ end
 
 function enemy:bounds()
     local kind = self.kind
-    return m.rect(self.x + self.push - kind.width / 2, self.quest.lane.ground - kind.height, kind.width, kind.height)
+    return m.rect2d(self.x + self.push - kind.width / 2, self.quest.lane.ground - kind.height, kind.width, kind.height)
 end
 
 function enemy:update(dt, hero, lane)

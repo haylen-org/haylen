@@ -36,7 +36,7 @@ function hero.new(quest, x)
 end
 
 function hero:bounds()
-    return m.rect(self.x - bodyWidth / 2, self.y + self.lift - bodyHeight, bodyWidth, bodyHeight)
+    return m.rect2d(self.x - bodyWidth / 2, self.y + self.lift - bodyHeight, bodyWidth, bodyHeight)
 end
 
 function hero:attacking()

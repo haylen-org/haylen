@@ -788,12 +788,12 @@ The skeletons of [`haylen.animation2d`](animation.md#skeletons) keep their pose:
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SkeletonRenderer2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 class Knights final {
   public:
     // Draws the knight when its pose reaches into the view, the part of the world that the camera shows.
-    void draw(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Camera& camera, const haylen::math::Rect& view, const haylen::animation2d::Skeleton& knight) {
+    void draw(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Camera& camera, const haylen::math::Rect2D& view, const haylen::animation2d::Skeleton& knight) {
         renderer.beginWorld(camera);
         if (view.intersects(skeletons.getBounds(knight))) {
             skeletons.draw(renderer, knight, {.layer = 2});
@@ -1099,7 +1099,7 @@ class BandTransition final : public haylen::core::TransitionEffect {
     void render(haylen::core::Engine& engine, const Frames& frames, float progress) override {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
-        const haylen::math::Rect area = renderer.getCanvasBounds();
+        const haylen::math::Rect2D area = renderer.getCanvasBounds();
         renderer.draw({.texture = frames.outgoing.getTexture(), .position = area.getMin(), .size = area.getSize(), .pivot = {}});
         const float height = area.height * progress;
         const haylen::math::Vec2 pixels = frames.incoming.getSize();

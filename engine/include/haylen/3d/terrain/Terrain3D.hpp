@@ -13,7 +13,7 @@
 #include "haylen/3d/navigation/SourceGeometry.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -105,7 +105,7 @@ class Terrain3D final {
     }
 
     // The box around every sample.
-    [[nodiscard]] math::Box getBounds() const noexcept;
+    [[nodiscard]] math::Box3D getBounds() const noexcept;
 
     // Grows with every change of the samples.
     [[nodiscard]] std::uint32_t getRevision() const noexcept {

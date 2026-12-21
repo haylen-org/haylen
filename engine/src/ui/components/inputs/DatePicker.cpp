@@ -127,7 +127,7 @@ math::Vec2 DatePicker::measureCalendar(Context& context) const {
 }
 
 // The button of the month before stands on the side where the UI starts, and the days run from that side.
-DatePicker::Places DatePicker::place(Context& context, const math::Rect& box) const {
+DatePicker::Places DatePicker::place(Context& context, const math::Rect2D& box) const {
     const float cell = context.getMetric(Theme::Metric::ControlHeight);
     const float names = Typography::getLineHeight(context, Theme::Font::Caption) + context.getLength(Theme::Length::SpaceSmall);
     Places places;
@@ -140,7 +140,7 @@ DatePicker::Places DatePicker::place(Context& context, const math::Rect& box) co
     return places;
 }
 
-math::Rect DatePicker::getDayRect(const Places& places, int slot) const noexcept {
+math::Rect2D DatePicker::getDayRect(const Places& places, int slot) const noexcept {
     const float column = static_cast<float>(slot % kWeekDays);
     const float row = static_cast<float>(slot / kWeekDays);
     return {places.days.x + column * places.cell, places.days.y + row * places.cell, places.cell, places.cell};
@@ -194,8 +194,8 @@ math::Vec2 DatePicker::measureContent(LayoutContext& layout, const Constraints&)
     return measured.size;
 }
 
-void DatePicker::render(Context& context, const math::Rect&) {
-    const math::Rect& box = getBounds();
+void DatePicker::render(Context& context, const math::Rect2D&) {
+    const math::Rect2D& box = getBounds();
     const Widgets::Interaction state = Widgets::interact(context, box, context.getMetric(Theme::Metric::ControlRadius), "##date");
     if (takeFocusRequest()) {
         Widgets::focusItem(context, state.id, state.bounds);
@@ -231,7 +231,7 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
 
     const float padding = context.getMetric(Theme::Metric::PanelPadding);
     const math::Vec2 size = measureCalendar(context);
-    const std::optional<math::Rect> box = popup.begin(context, padding, size, getBounds(), size.x + padding * 2.0F);
+    const std::optional<math::Rect2D> box = popup.begin(context, padding, size, getBounds(), size.x + padding * 2.0F);
     if (!box) {
         previousItem = 0;
         nextItem = 0;
@@ -243,7 +243,7 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
     AccessibilityTree& tree = context.getAccessibility();
     const bool appearing = popup.isAppearing();
 
-    const std::array<std::pair<const math::Rect*, int>, 2> buttons{{{&places.previous, -1}, {&places.next, 1}}};
+    const std::array<std::pair<const math::Rect2D*, int>, 2> buttons{{{&places.previous, -1}, {&places.next, 1}}};
     for (const auto& [area, step] : buttons) {
         const Date target = getMonth(step);
         const bool enabled = isMonthShown(target);
@@ -269,7 +269,7 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
     std::optional<Date> picked;
     for (int day = 1; day <= count; ++day) {
         const Date shown{.year = shownMonth.year, .month = shownMonth.month, .day = day};
-        const math::Rect rect = context.mirror(getDayRect(places, lead + day - 1), places.days);
+        const math::Rect2D rect = context.mirror(getDayRect(places, lead + day - 1), places.days);
         const bool pickable = isPickable(shown);
         const auto index = static_cast<std::size_t>(day - 1);
         ImGui::PushID(day);
@@ -316,7 +316,7 @@ void DatePicker::paintCalendar(Painter& painter, Context& context, const Places&
     Typography::drawAligned(painter, context, Theme::Font::Body, places.title, context.getColor(Theme::Color::Text), title, Alignment::Center);
 
     const bool mirrored = context.isRightToLeft();
-    const std::array<std::pair<const math::Rect*, ImGuiID>, 2> buttons{{{&places.previous, previousItem}, {&places.next, nextItem}}};
+    const std::array<std::pair<const math::Rect2D*, ImGuiID>, 2> buttons{{{&places.previous, previousItem}, {&places.next, nextItem}}};
     for (std::size_t index = 0; index < buttons.size(); ++index) {
         const auto& [area, item] = buttons[index];
         const bool backward = index == 0;
@@ -331,7 +331,7 @@ void DatePicker::paintCalendar(Painter& painter, Context& context, const Places&
     const math::Color muted = context.getColor(Theme::Color::TextMuted);
     for (int column = 0; column < kWeekDays; ++column) {
         const auto weekday = static_cast<localization::Calendar::Weekday>((first + column) % kWeekDays);
-        const math::Rect name = context.mirror({places.weekdays.x + places.cell * static_cast<float>(column), places.weekdays.y, places.cell, places.weekdays.height}, places.weekdays);
+        const math::Rect2D name = context.mirror({places.weekdays.x + places.cell * static_cast<float>(column), places.weekdays.y, places.cell, places.weekdays.height}, places.weekdays);
         Typography::drawAligned(painter, context, Theme::Font::Caption, name, muted, localization::Calendar::getDayName(language, weekday, localization::Calendar::Width::Short), Alignment::Center);
     }
 
@@ -345,8 +345,8 @@ void DatePicker::paintDays(Painter& painter, Context& context, const Places& pla
     for (std::size_t index = 0; index < dayItems.size(); ++index) {
         const int day = static_cast<int>(index) + 1;
         const Date shown{.year = shownMonth.year, .month = shownMonth.month, .day = day};
-        const math::Rect rect = context.mirror(getDayRect(places, lead + day - 1), places.days);
-        const math::Rect circle = rect.expanded(-rect.height * 0.08F);
+        const math::Rect2D rect = context.mirror(getDayRect(places, lead + day - 1), places.days);
+        const math::Rect2D circle = rect.expanded(-rect.height * 0.08F);
         const InteractionState& state = dayStates[index];
         const bool selected = date == shown;
         const bool pickable = isPickable(shown);
@@ -378,7 +378,7 @@ void DatePicker::paintDays(Painter& painter, Context& context, const Places& pla
 }
 
 // The rings of the focus paint over the calendar, since the layers of the field lie under its popup.
-void DatePicker::paintRing(Painter& painter, Context& context, const math::Rect& area, ImGuiID item) const {
+void DatePicker::paintRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item) const {
     if (item == 0 || !context.getFocus().isRingShown(item)) {
         return;
     }

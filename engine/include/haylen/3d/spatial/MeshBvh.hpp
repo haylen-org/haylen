@@ -7,10 +7,10 @@
 #include <vector>
 
 #include "haylen/3d/spatial/BvhNodes.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
-#include "haylen/math/Triangle.hpp"
+#include "haylen/math/Sphere3D.hpp"
+#include "haylen/math/Triangle3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::spatial3d {
@@ -59,12 +59,12 @@ class MeshBvh final {
     }
 
     // Returns the box that holds every triangle, or nothing for a mesh without triangles.
-    [[nodiscard]] std::optional<math::Box> getBounds() const noexcept {
+    [[nodiscard]] std::optional<math::Box3D> getBounds() const noexcept {
         return tree.getBounds();
     }
 
     // Throws `std::invalid_argument` for a triangle past the last one.
-    [[nodiscard]] math::Triangle getTriangle(std::uint32_t triangle) const;
+    [[nodiscard]] math::Triangle3D getTriangle(std::uint32_t triangle) const;
 
     // Returns the nearest hit of the ray on the surface, and of hits at the same distance the one on the triangle that comes first.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray) const;
@@ -76,17 +76,17 @@ class MeshBvh final {
     [[nodiscard]] std::optional<ClosestPoint> closestPoint(math::Vec3 point, float maxDistance = std::numeric_limits<float>::infinity()) const;
 
     // Fills `triangles` with the triangles that touch the shape, in ascending order.
-    void queryBox(const math::Box& area, std::vector<std::uint32_t>& triangles) const;
-    void querySphere(const math::Sphere& sphere, std::vector<std::uint32_t>& triangles) const;
+    void queryBox(const math::Box3D& area, std::vector<std::uint32_t>& triangles) const;
+    void querySphere(const math::Sphere3D& sphere, std::vector<std::uint32_t>& triangles) const;
 
   private:
     [[nodiscard]] math::Vec3 getVertex(std::uint32_t vertex) const noexcept {
         const std::size_t base = static_cast<std::size_t>(vertex) * 3;
         return {positions[base], positions[base + 1], positions[base + 2]};
     }
-    [[nodiscard]] math::Triangle getCorners(std::uint32_t triangle) const noexcept;
+    [[nodiscard]] math::Triangle3D getCorners(std::uint32_t triangle) const noexcept;
 
-    [[nodiscard]] static math::Vec3 getBarycentric(const math::Triangle& triangle, math::Vec3 point) noexcept;
+    [[nodiscard]] static math::Vec3 getBarycentric(const math::Triangle3D& triangle, math::Vec3 point) noexcept;
 
     void validate() const;
 

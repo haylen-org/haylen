@@ -232,8 +232,8 @@ Canvas& RendererState::getCanvas() {
     return canvases.back();
 }
 
-math::Rect RendererState::getPassRect(const Canvas& canvas) const {
-    math::Rect destination = pixelRect;
+math::Rect2D RendererState::getPassRect(const Canvas& canvas) const {
+    math::Rect2D destination = pixelRect;
     if (canvas.kind == Canvas::Kind::Target) {
         destination = {0.0F, 0.0F, canvas.target.getSize().x, canvas.target.getSize().y};
     } else if (canvas.capture != 0) {
@@ -242,10 +242,10 @@ math::Rect RendererState::getPassRect(const Canvas& canvas) const {
     }
 
     // The edges land on whole pixels, where the GPU places the viewport, so canvases that split a destination share their edges without a gap.
-    const math::Rect& part = canvas.frame;
+    const math::Rect2D& part = canvas.frame;
     const math::Vec2 first{destination.x + part.x * destination.width, destination.y + part.y * destination.height};
     const math::Vec2 last = first + math::Vec2{part.width * destination.width, part.height * destination.height};
-    return math::Rect::fromMinMax(math::Vec2::round(first), math::Vec2::round(last));
+    return math::Rect2D::fromMinMax(math::Vec2::round(first), math::Vec2::round(last));
 }
 
 // The view takes canvas units to the units of the view size, which the pass stretches over its pixels.
@@ -278,7 +278,7 @@ std::optional<TextPainter::PixelGrid> RendererState::getPixelGrid() {
         return std::nullopt;
     }
 
-    const math::Rect pass = getPassRect(canvas);
+    const math::Rect2D pass = getPassRect(canvas);
     const math::Vec2 pixels = pass.getSize() / canvas.viewSize;
     return TextPainter::PixelGrid{.scale = {view.a * pixels.x, view.d * pixels.y}, .offset = {view.tx * pixels.x + pass.x, view.ty * pixels.y + pass.y}};
 }
@@ -471,7 +471,7 @@ void RendererState::resetFrame() {
 }
 
 // Each edge that fades starts at its strength below full coverage and reaches full coverage at the length inside the rectangle, which lies in the coordinates of the transform of the next draw. The draws under a transform without an inverse cover no pixel, so their fade keeps no edge.
-void RendererState::pushFade(const math::Rect& rect, const Renderer2D::Fade& value) {
+void RendererState::pushFade(const math::Rect2D& rect, const Renderer2D::Fade& value) {
     const std::array<float, 4> strengths{value.left, value.top, value.right, value.bottom};
     if (!(value.length >= 0.0F) || std::ranges::any_of(strengths, [](float strength) { return !(strength >= 0.0F && strength <= 1.0F); })) {
         throw std::invalid_argument("A fade needs a length of zero or more and strengths from 0 to 1.");
@@ -523,7 +523,7 @@ std::uint32_t RendererState::getFade(std::uint32_t clip) {
     }
 
     const auto begin = static_cast<std::uint32_t>(fadeEdges.size());
-    const math::Rect* area = clip == 0 ? nullptr : &clips[clip - 1U];
+    const math::Rect2D* area = clip == 0 ? nullptr : &clips[clip - 1U];
     FrameStorage::reserveFor(fadeEdges, begin + openFadeEdges.size());
     for (const FadeEdge& edge : openFadeEdges) {
         if (area == nullptr || reachesInto(edge, *area)) {
@@ -551,7 +551,7 @@ std::uint32_t RendererState::getFade(std::uint32_t clip) {
 }
 
 // An edge reaches into a clip when it covers one of its corners with less than all.
-bool RendererState::reachesInto(const FadeEdge& edge, const math::Rect& area) noexcept {
+bool RendererState::reachesInto(const FadeEdge& edge, const math::Rect2D& area) noexcept {
     const float least = std::min({edge.getCoverage(area.getMin()), edge.getCoverage(area.getMax()), edge.getCoverage({area.x, area.getBottom()}), edge.getCoverage({area.getRight(), area.y})});
     return least < 1.0F;
 }
@@ -781,7 +781,7 @@ void RendererState::addShape(const Shape& shape, const DrawOrder& order) {
     addInstances(Program::Shape, order, texture, std::span(&packed, 1), lowest);
 }
 
-void RendererState::addBox(const math::Rect& rect, const Box2D& box, const DrawOrder& order) {
+void RendererState::addBox(const math::Rect2D& rect, const Box2D& box, const DrawOrder& order) {
     const float margin = getPixelSize();
     const BoxInstance::Part body = BoxInstance::layOut(rect, box);
     const float standing = body.frame.getBottom();

@@ -5,7 +5,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "platform/NativeViews.hpp"
 #include "support/LuaFixture.hpp"
@@ -18,7 +18,7 @@ class SafeAreaTest : public ::testing::Test {
         return R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"width": 960, "height": 540, "scaling": ")" + std::string(scaling) + R"("}})";
     }
 
-    static void expectSameRect(const haylen::math::Rect& actual, const haylen::math::Rect& expected) {
+    static void expectSameRect(const haylen::math::Rect2D& actual, const haylen::math::Rect2D& expected) {
         EXPECT_NEAR(actual.x, expected.x, 0.01F);
         EXPECT_NEAR(actual.y, expected.y, 0.01F);
         EXPECT_NEAR(actual.width, expected.width, 0.01F);

@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "platform/android/AndroidJni.hpp"
@@ -31,7 +31,7 @@ class AndroidActivity final {
 
     // Turn the window pixels that the Java side reports into framebuffer pixels, which are fewer when the app turns high DPI off. They run on the frame thread, which owns the size of the framebuffer.
     [[nodiscard]] static math::Insets toFramebuffer(const math::Insets& value) noexcept;
-    [[nodiscard]] static math::Rect toFramebuffer(const math::Rect& value) noexcept;
+    [[nodiscard]] static math::Rect2D toFramebuffer(const math::Rect2D& value) noexcept;
 
     // The pixels of the display per density-independent pixel, which the activity reports when it starts and whenever the configuration changes.
     void setDensity(float value) noexcept;
@@ -59,7 +59,7 @@ class AndroidActivity final {
 
     // The cutouts of the screen over the window, in pixels of the window, which the activity reports with its insets as the left, top, right and bottom edges of each cutout in turn.
     void setCutouts(std::span<const std::int32_t> edges);
-    void getCutouts(std::vector<math::Rect>& value);
+    void getCutouts(std::vector<math::Rect2D>& value);
 
     // Whether Android leaves the shape of the window free, as it does on a large screen for an app that targets API level 36 or later and is no game, and whether the window fills the display, which `HaylenTurnScreen` reports whenever the layout or the configuration of the activity changes.
     void setWindowShape(bool free, bool filling) noexcept;
@@ -116,7 +116,7 @@ class AndroidActivity final {
     std::mutex mutex;
     math::Insets safeAreaInsets;
     std::optional<Fold> fold;
-    std::vector<math::Rect> cutouts;
+    std::vector<math::Rect2D> cutouts;
     std::atomic<bool> framePresented = false;
     std::atomic<float> splashFadeOut = 0.0F;
     std::atomic<bool> television = false;

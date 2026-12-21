@@ -23,7 +23,7 @@ class SharedTextInput final : public TextInput {
     void submitForm(std::uint64_t form) override {
         input.submitForm(form);
     }
-    void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) override {
+    void showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands) override {
         input.showEditMenu(field, target, commands);
     }
     void hideEditMenu() override {

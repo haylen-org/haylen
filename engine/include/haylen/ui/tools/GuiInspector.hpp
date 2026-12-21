@@ -11,7 +11,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
@@ -37,8 +37,8 @@ class GuiInspector final {
         std::size_t depth = 0;
         std::string_view kind;
         std::string_view id;
-        math::Rect bounds;
-        std::optional<math::Rect> clip;
+        math::Rect2D bounds;
+        std::optional<math::Rect2D> clip;
         std::optional<Constraints> constraints;
         std::optional<math::Vec2> measured;
         math::Insets margin;
@@ -117,7 +117,7 @@ class GuiInspector final {
     void beginFrame();
 
     // Records where a node draws its bounds in the units of the nodes being drawn, while it records.
-    void noteDrawn(const Context& context, const Component& node, const math::Rect& bounds);
+    void noteDrawn(const Context& context, const Component& node, const math::Rect2D& bounds);
 
     // Draws the layout bounds of the nodes recorded since the count that `getRecordedCount` returned as the GUI began to draw, over that GUI.
     [[nodiscard]] std::size_t getRecordedCount() const noexcept {
@@ -139,11 +139,11 @@ class GuiInspector final {
     struct Drawn {
         const Component* node = nullptr;
         std::uint64_t frame = 0;
-        std::optional<math::Rect> clip;
-        math::Rect margin;
-        math::Rect border;
-        math::Rect content;
-        std::optional<math::Rect> screenClip;
+        std::optional<math::Rect2D> clip;
+        math::Rect2D margin;
+        math::Rect2D border;
+        math::Rect2D content;
+        std::optional<math::Rect2D> screenClip;
     };
 
     // The margin shades in orange, the padding in green, the border box outlines in blue and a clip that cuts a node outlines in red.
@@ -158,7 +158,7 @@ class GuiInspector final {
     static void addStyleBlock(const StyleBlock& block, const StyleValue& origin, std::vector<StyleValue>& out);
     static void markApplied(std::vector<StyleValue>& values);
     [[nodiscard]] static bool collectFocusPathFrom(const Component& node, std::vector<const Component*>& out);
-    [[nodiscard]] static math::Rect outset(const math::Rect& rect, const math::Insets& insets) noexcept;
+    [[nodiscard]] static math::Rect2D outset(const math::Rect2D& rect, const math::Insets& insets) noexcept;
 
     bool inspecting = false;
     bool layoutBoundsVisible = false;

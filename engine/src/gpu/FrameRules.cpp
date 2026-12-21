@@ -69,7 +69,7 @@ void FrameRules::requireNoPass(ContractError::Rule broken) const {
     }
 }
 
-void FrameRules::applyRectangle(const math::Rect& pixels) const {
+void FrameRules::applyRectangle(const math::Rect2D& pixels) const {
     requirePass();
 
     if (pixels.width < 0.0F || pixels.height < 0.0F) {

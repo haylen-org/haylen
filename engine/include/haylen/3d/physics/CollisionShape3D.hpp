@@ -12,7 +12,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -186,7 +186,7 @@ class CollisionShape3D {
     [[nodiscard]] virtual std::string_view getBackendName() const noexcept = 0;
 
     // The box that holds the shape in its own space.
-    [[nodiscard]] virtual math::Box getBounds() const = 0;
+    [[nodiscard]] virtual math::Box3D getBounds() const = 0;
 
     // The center of mass in the space of the shape, the volume in cubic meters and the mass in kilograms that the density gives it. A mesh, a heightfield and a plane have no volume and no mass.
     [[nodiscard]] virtual math::Vec3 getCenterOfMass() const = 0;

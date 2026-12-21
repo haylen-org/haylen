@@ -21,7 +21,7 @@
 #include "haylen/core/Names.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
@@ -114,15 +114,15 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     // The box of the shapes the UI drew in a color inside an area in the last frame.
-    [[nodiscard]] std::optional<haylen::math::Rect> findDrawn(std::uint32_t color, const haylen::math::Rect& area) {
+    [[nodiscard]] std::optional<haylen::math::Rect2D> findDrawn(std::uint32_t color, const haylen::math::Rect2D& area) {
         haylen::math::Vec2 low{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
         haylen::math::Vec2 high{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
         bool found = false;
-        const haylen::math::Rect reach = area.expanded(1.0F);
+        const haylen::math::Rect2D reach = area.expanded(1.0F);
         const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
         for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
             const std::uint32_t packed = shape.color.toRgba8();
-            const haylen::math::Rect inside = shape.bounds.intersection(reach);
+            const haylen::math::Rect2D inside = shape.bounds.intersection(reach);
             if ((packed & 0x00FFFFFFU) == color && (packed >> 24U) != 0 && inside.width > 0.0F && inside.height > 0.0F) {
                 low = haylen::math::Vec2::min(low, inside.getMin());
                 high = haylen::math::Vec2::max(high, inside.getMax());
@@ -130,7 +130,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
             }
         }
 
-        return found ? std::optional(haylen::math::Rect::fromMinMax(low, high)) : std::nullopt;
+        return found ? std::optional(haylen::math::Rect2D::fromMinMax(low, high)) : std::nullopt;
     }
 
     // The top of the first shape the UI drew in a color in the last frame, wherever its area clipped it, such as a row that a popup scrolled out of sight.
@@ -155,8 +155,8 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
         return haylen::ui::LayoutContext::ceilTo(height, getUi().getBackend().getDensity().y);
     }
 
-    [[nodiscard]] haylen::math::Rect findBar(const haylen::math::Rect& area) {
-        const std::optional<haylen::math::Rect> bar = findDrawn(kBarColor, area);
+    [[nodiscard]] haylen::math::Rect2D findBar(const haylen::math::Rect2D& area) {
+        const std::optional<haylen::math::Rect2D> bar = findDrawn(kBarColor, area);
         if (!bar) {
             throw std::logic_error("No scroll bar was drawn in the area.");
         }
@@ -165,7 +165,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     // The bar lies beside the content and keeps the gap of the theme from it, which never spans fewer than four points, and the inset from the edge of its area.
-    void expectApart(const haylen::math::Rect& content, const haylen::math::Rect& bar, const haylen::math::Rect& area, Side side) {
+    void expectApart(const haylen::math::Rect2D& content, const haylen::math::Rect2D& bar, const haylen::math::Rect2D& area, Side side) {
         const haylen::ui::Theme& theme = getUi().getTheme();
         const float points = getPointsPerUnit();
         const float gap = side == Side::Below ? bar.y - content.getBottom() : side == Side::End ? bar.x - content.getRight() : content.x - bar.getRight();
@@ -177,7 +177,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
         EXPECT_FALSE(content.intersects(bar));
     }
 
-    [[nodiscard]] static const haylen::math::Rect& getItemBounds(const haylen::ui::Collection& collection, std::size_t index) {
+    [[nodiscard]] static const haylen::math::Rect2D& getItemBounds(const haylen::ui::Collection& collection, std::size_t index) {
         const haylen::ui::CollectionCell* cell = collection.findCell(index);
         if (cell == nullptr) {
             throw std::logic_error("The collection shows no cell for the item " + std::to_string(index) + ".");
@@ -197,9 +197,9 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
         return source;
     }
 
-    [[nodiscard]] static haylen::math::Rect merge(const std::vector<haylen::math::Rect>& pieces) {
-        haylen::math::Rect box = pieces.front();
-        for (const haylen::math::Rect& piece : pieces) {
+    [[nodiscard]] static haylen::math::Rect2D merge(const std::vector<haylen::math::Rect2D>& pieces) {
+        haylen::math::Rect2D box = pieces.front();
+        for (const haylen::math::Rect2D& piece : pieces) {
             box = box.merged(piece);
         }
 
@@ -207,9 +207,9 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     // The clip of the text a field draws, which is where its text may show.
-    [[nodiscard]] haylen::math::Rect findTextClip(const haylen::math::Rect& field) {
+    [[nodiscard]] haylen::math::Rect2D findTextClip(const haylen::math::Rect2D& field) {
         const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
-        const auto clip = std::ranges::find_if(drawn.clips, [&field](const haylen::math::Rect& candidate) { return field.contains(candidate); });
+        const auto clip = std::ranges::find_if(drawn.clips, [&field](const haylen::math::Rect2D& candidate) { return field.contains(candidate); });
         if (clip == drawn.clips.end()) {
             throw std::logic_error("The field drew no text.");
         }
@@ -232,7 +232,7 @@ TEST_F(ScrollbarTest, KeepsTheBarOfAScrollInALaneBesideItsContentAtEveryScale) {
     for (const Display& screen : kScreens) {
         SCOPED_TRACE(screen.name);
         use(screen);
-        const haylen::math::Rect area = getBounds(*gui, "area");
+        const haylen::math::Rect2D area = getBounds(*gui, "area");
         expectApart(getBounds(*gui, "content"), findBar(area), area, Side::End);
     }
 
@@ -266,14 +266,14 @@ TEST_F(ScrollbarTest, DrawsNoBarUnlessTheAppAsksForOne) {
     list.setSource(makeItems(100));
     frames(3);
 
-    const haylen::math::Rect area = getBounds(*gui, "area");
+    const haylen::math::Rect2D area = getBounds(*gui, "area");
     EXPECT_FLOAT_EQ(getBounds(*gui, "content").width, area.width);
     EXPECT_FALSE(findDrawn(kBarColor, area).has_value());
     EXPECT_FLOAT_EQ(getItemBounds(list, 0).width, list.getBounds().width);
     EXPECT_FALSE(findDrawn(kBarColor, list.getBounds()).has_value());
 
-    const haylen::math::Rect plain = getBounds(*gui, "plain");
-    const haylen::math::Rect barred = getBounds(*gui, "barred");
+    const haylen::math::Rect2D plain = getBounds(*gui, "plain");
+    const haylen::math::Rect2D barred = getBounds(*gui, "barred");
     EXPECT_FALSE(findDrawn(kBarColor, plain).has_value());
     EXPECT_TRUE(findDrawn(kBarColor, barred).has_value());
     EXPECT_GE(findTextClip(plain).width - findTextClip(barred).width, haylen::ui::Scrollbar::getLane(getUi().getContext(), false) - 0.5F);
@@ -283,7 +283,7 @@ TEST_F(ScrollbarTest, DrawsNoBarUnlessTheAppAsksForOne) {
 TEST_F(ScrollbarTest, ScrollsTheTextOfATextAreaWithAFinger) {
     auto gui = mount(marked(R"({"kind": "textArea", "id": "notes", "width": 400, "rows": 4, "value": ")" + std::string(kNotes) + R"("})"));
     frames(2);
-    const haylen::math::Rect field = getBounds(*gui, "notes");
+    const haylen::math::Rect2D field = getBounds(*gui, "notes");
     float top = 0.0F;
     const std::uint64_t overlay = followTextTop(top);
     frames();
@@ -302,9 +302,9 @@ TEST_F(ScrollbarTest, RunsTheThumbInAGrooveOfTheTrackColor) {
         {"kind": "scroll", "id": "area", "scrollbar": true, "width": 300, "height": 240, "children": [{"kind": "column", "id": "content", "children": [)" + labels(30) + R"(]}]}
     ]})");
     // clang-format on
-    const haylen::math::Rect area = getBounds(*gui, "area");
-    const haylen::math::Rect thumb = findBar(area);
-    const std::optional<haylen::math::Rect> groove = findDrawn(0x00FF00U, area);
+    const haylen::math::Rect2D area = getBounds(*gui, "area");
+    const haylen::math::Rect2D thumb = findBar(area);
+    const std::optional<haylen::math::Rect2D> groove = findDrawn(0x00FF00U, area);
     ASSERT_TRUE(groove.has_value());
     expectApart(getBounds(*gui, "content"), *groove, area, Side::End);
     EXPECT_TRUE(groove->contains(thumb));
@@ -319,8 +319,8 @@ TEST_F(ScrollbarTest, TakesTheGapFromTheStyleOfANodeButNeverLessThanFourPoints) 
         {"kind": "scroll", "id": "none", "scrollbar": true, "width": 300, "height": 240, "style": {"metrics": {"scrollbarGap": 0}}, "children": [{"kind": "column", "id": "noneContent", "children": [)" + labels(30) + R"(]}]}
     ]})"));
     // clang-format on
-    const haylen::math::Rect wide = getBounds(*gui, "wide");
-    const haylen::math::Rect bar = findBar(wide);
+    const haylen::math::Rect2D wide = getBounds(*gui, "wide");
+    const haylen::math::Rect2D bar = findBar(wide);
     EXPECT_FLOAT_EQ(bar.x - getBounds(*gui, "wideContent").getRight(), 20.0F);
     EXPECT_FLOAT_EQ(bar.width, 14.0F);
     EXPECT_FLOAT_EQ(wide.getRight() - bar.getRight(), 6.0F);
@@ -335,8 +335,8 @@ TEST_F(ScrollbarTest, TakesTheGapFromTheStyleOfANodeButNeverLessThanFourPoints) 
 
 TEST_F(ScrollbarTest, ScrollsAScrollWithTheThumbAndTheTrackOfItsBar) {
     auto gui = mount(marked(R"({"kind": "scroll", "id": "area", "scrollbar": true, "width": 300, "height": 240, "children": [{"kind": "column", "id": "content", "children": [)" + labels(30) + "]}]}"));
-    const haylen::math::Rect area = getBounds(*gui, "area");
-    const haylen::math::Rect thumb = findBar(area);
+    const haylen::math::Rect2D area = getBounds(*gui, "area");
+    const haylen::math::Rect2D thumb = findBar(area);
 
     // Dragging the thumb down moves the content up, and a press on the track below the thumb moves it by one view.
     drag(thumb.getCenter(), thumb.getCenter() + haylen::math::Vec2{0.0F, 60.0F});
@@ -357,8 +357,8 @@ TEST_F(ScrollbarTest, PutsTheBarOfAHorizontalScrollBelowItsContent) {
     for (const Display& screen : kScreens) {
         SCOPED_TRACE(screen.name);
         use(screen);
-        const haylen::math::Rect area = getBounds(*gui, "area");
-        const haylen::math::Rect content = getBounds(*gui, "content");
+        const haylen::math::Rect2D area = getBounds(*gui, "area");
+        const haylen::math::Rect2D content = getBounds(*gui, "content");
         expectApart(content, findBar(area), area, Side::Below);
         // The lane adds to the height of the scroll, so the content keeps the height it measures, on the pixels of the screen.
         EXPECT_FLOAT_EQ(content.height, toPixelsUp(getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ControlHeight)));
@@ -373,7 +373,7 @@ TEST_F(ScrollbarTest, KeepsTheCellsOfACollectionOutOfTheLaneOfItsBar) {
     for (const Display& screen : kScreens) {
         SCOPED_TRACE(screen.name);
         use(screen);
-        const haylen::math::Rect area = list.getBounds();
+        const haylen::math::Rect2D area = list.getBounds();
         expectApart(getItemBounds(list, 0), findBar(area), area, Side::End);
     }
 
@@ -397,8 +397,8 @@ TEST_F(ScrollbarTest, PutsTheBarOfAHorizontalCollectionBelowItsCells) {
     for (const Display& screen : kScreens) {
         SCOPED_TRACE(screen.name);
         use(screen);
-        const haylen::math::Rect area = shelf.getBounds();
-        const haylen::math::Rect cell = getItemBounds(shelf, 0);
+        const haylen::math::Rect2D area = shelf.getBounds();
+        const haylen::math::Rect2D cell = getItemBounds(shelf, 0);
         expectApart(cell, findBar(area), area, Side::Below);
         EXPECT_FLOAT_EQ(cell.height, toPixels(80.0F));
     }
@@ -415,8 +415,8 @@ TEST_F(ScrollbarTest, KeepsListsTreesAndTablesInAScrollApartFromItsBar) {
     for (const Display& screen : kScreens) {
         SCOPED_TRACE(screen.name);
         use(screen);
-        const haylen::math::Rect area = getBounds(*gui, "area");
-        const haylen::math::Rect bar = findBar(area);
+        const haylen::math::Rect2D area = getBounds(*gui, "area");
+        const haylen::math::Rect2D bar = findBar(area);
         for (const char* id : {"list", "tree", "table"}) {
             SCOPED_TRACE(id);
             expectApart(getBounds(*gui, id), bar, area, Side::End);
@@ -429,9 +429,9 @@ TEST_F(ScrollbarTest, KeepsTheTextOfATextAreaApartFromItsBar) {
     for (const Display& screen : kScreens) {
         SCOPED_TRACE(screen.name);
         use(screen);
-        const haylen::math::Rect field = getBounds(*gui, "notes");
+        const haylen::math::Rect2D field = getBounds(*gui, "notes");
         // The bar keeps the inset from the border of the field, which runs inside its bounds.
-        const haylen::math::Rect inner = field.inset(haylen::math::Insets::uniform(getUi().getTheme().getMetric(haylen::ui::Theme::Metric::BorderWidth)));
+        const haylen::math::Rect2D inner = field.inset(haylen::math::Insets::uniform(getUi().getTheme().getMetric(haylen::ui::Theme::Metric::BorderWidth)));
         expectApart(findTextClip(field), findBar(field), inner, Side::End);
     }
 }
@@ -439,8 +439,8 @@ TEST_F(ScrollbarTest, KeepsTheTextOfATextAreaApartFromItsBar) {
 TEST_F(ScrollbarTest, ScrollsTheTextOfATextAreaWithItsBar) {
     auto gui = mount(marked(R"({"kind": "textArea", "id": "notes", "scrollbar": true, "width": 400, "rows": 4, "value": ")" + std::string(kNotes) + R"("})"));
     frames(2);
-    const haylen::math::Rect field = getBounds(*gui, "notes");
-    const haylen::math::Rect thumb = findBar(field);
+    const haylen::math::Rect2D field = getBounds(*gui, "notes");
+    const haylen::math::Rect2D thumb = findBar(field);
 
     // The thumb of a field that is not edited drags its text, which the field draws higher the further the thumb goes.
     haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
@@ -457,8 +457,8 @@ TEST_F(ScrollbarTest, ScrollsTheTextOfATextAreaWithItsBar) {
 TEST_F(ScrollbarTest, FadesTheTextOfATextAreaWhereItContinues) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textArea", "id": "notes", "width": 400, "rows": 4, "value": ")" + std::string(kNotes) + R"("}]})");
     frames(2);
-    const haylen::math::Rect field = getBounds(*gui, "notes");
-    const haylen::math::Rect clip = findTextClip(field);
+    const haylen::math::Rect2D field = getBounds(*gui, "notes");
+    const haylen::math::Rect2D clip = findTextClip(field);
     const std::vector<haylen::ui::DrawListPlayer::DrawnFade> before = inspect(getUi()).fades;
     ASSERT_EQ(before.size(), 1U);
     EXPECT_EQ(before.front().area, clip);
@@ -539,8 +539,8 @@ TEST_F(ScrollbarTest, ScrollsTheRowsOfALongComboWithoutABar) {
     frames(3);
     const std::span<const haylen::ui::OverlayCollector::Entry> open = getUi().getFocus().getOverlays().getEntries();
     ASSERT_EQ(open.size(), 1U);
-    const haylen::math::Rect popup = open.front().frame;
-    const std::optional<haylen::math::Rect> row = findDrawn(kRowColor, popup);
+    const haylen::math::Rect2D popup = open.front().frame;
+    const std::optional<haylen::math::Rect2D> row = findDrawn(kRowColor, popup);
     ASSERT_TRUE(row.has_value());
     EXPECT_NEAR(row->width, popup.width - getUi().getTheme().getMetric(haylen::ui::Theme::Metric::MenuPadding) * 2.0F, 1.0F);
     EXPECT_FALSE(findDrawn(kBarColor, popup).has_value());
@@ -582,15 +582,15 @@ TEST_F(ScrollbarTest, KeepsALongPopupInsideTheDisplayOnTheSideOfItsAnchorWithMor
     }
 
     auto gui = mount(marked(R"({"kind": "column", "justify": "spaceBetween", "height": 1080, "children": [{"kind": "combo", "id": "top", "width": 300, "items": [)" + items + R"(]}, {"kind": "combo", "id": "bottom", "width": 300, "items": [)" + items + "]}]}"));
-    const haylen::math::Rect display = getUi().getBackend().getDisplayRect();
+    const haylen::math::Rect2D display = getUi().getBackend().getDisplayRect();
     for (const char* id : {"top", "bottom"}) {
         SCOPED_TRACE(id);
-        const haylen::math::Rect anchor = getBounds(*gui, id);
+        const haylen::math::Rect2D anchor = getBounds(*gui, id);
         click(anchor.getCenter());
         frames(3);
         const std::span<const haylen::ui::OverlayCollector::Entry> open = getUi().getFocus().getOverlays().getEntries();
         ASSERT_EQ(open.size(), 1U);
-        const haylen::math::Rect popup = open.front().frame;
+        const haylen::math::Rect2D popup = open.front().frame;
         EXPECT_TRUE(display.contains(popup));
         EXPECT_TRUE(std::string(id) == "top" ? popup.y >= anchor.getBottom() : popup.getBottom() <= anchor.y);
         EXPECT_FALSE(findDrawn(kBarColor, popup).has_value());
@@ -602,7 +602,7 @@ TEST_F(ScrollbarTest, KeepsALongPopupInsideTheDisplayOnTheSideOfItsAnchorWithMor
 TEST_F(ScrollbarTest, ScrollsTheBodyOfATallDialogWithoutABar) {
     auto gui = mount(marked(R"({"kind": "dialog", "id": "credits", "title": "Credits", "buttons": [{"id": "close", "text": "Close"}], "children": [{"kind": "column", "id": "content", "children": [)" + labels(120) + "]}]}"));
     frames(12);
-    const haylen::math::Rect frame = getBounds(*gui, "credits");
+    const haylen::math::Rect2D frame = getBounds(*gui, "credits");
     EXPECT_NEAR(getBounds(*gui, "content").width, frame.width - getUi().getTheme().getMetric(haylen::ui::Theme::Metric::PanelPadding) * 2.0F, 0.5F);
     EXPECT_FALSE(findDrawn(kBarColor, frame).has_value());
 
@@ -621,12 +621,12 @@ TEST_F(ScrollbarTest, BringsTheFocusIntoViewInTheBodyOfATallDialog) {
     const std::string children = labels(60) + R"(, {"kind": "button", "id": "agree", "text": "Agree"})";
     auto gui = mount(marked(R"({"kind": "dialog", "id": "terms", "title": "Terms", "buttons": [{"id": "close", "text": "Close"}], "children": [{"kind": "column", "id": "content", "children": [)" + children + "]}]}"));
     frames(12);
-    const haylen::math::Rect frame = getBounds(*gui, "terms");
+    const haylen::math::Rect2D frame = getBounds(*gui, "terms");
     EXPECT_GT(getBounds(*gui, "agree").y, frame.getBottom());
 
     gui->command(getUi().getContext(), "agree", "focus", haylen::core::Json::object());
     frames(30);
-    const haylen::math::Rect agree = getBounds(*gui, "agree");
+    const haylen::math::Rect2D agree = getBounds(*gui, "agree");
     EXPECT_GE(agree.y, frame.y);
     EXPECT_LE(agree.getBottom(), frame.getBottom());
 
@@ -659,9 +659,9 @@ TEST_F(ScrollbarTest, KeepsTheGapForBarsDrawnWithThemeImages) {
     ]})");
     // clang-format on
     // The renderer names the texture of a draw on its first quad, so the quads after it belong to the same image.
-    std::vector<haylen::math::Rect> thumbs;
-    std::vector<haylen::math::Rect> grooves;
-    std::vector<haylen::math::Rect>* image = nullptr;
+    std::vector<haylen::math::Rect2D> thumbs;
+    std::vector<haylen::math::Rect2D> grooves;
+    std::vector<haylen::math::Rect2D>* image = nullptr;
     haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     // clang-format off
     const std::uint64_t overlay = renderer.addCanvasOverlay([&](haylen::graphics2d::Renderer2D& drawing) {
@@ -686,7 +686,7 @@ TEST_F(ScrollbarTest, KeepsTheGapForBarsDrawnWithThemeImages) {
     ASSERT_FALSE(thumbs.empty());
     ASSERT_FALSE(grooves.empty());
 
-    const haylen::math::Rect area = getBounds(*gui, "area");
+    const haylen::math::Rect2D area = getBounds(*gui, "area");
     expectApart(getBounds(*gui, "content"), merge(grooves), area, Side::End);
     EXPECT_TRUE(merge(grooves).contains(merge(thumbs)));
 }

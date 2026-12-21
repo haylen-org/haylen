@@ -43,7 +43,7 @@ math::Vec2 ContextMenu::measureContent(LayoutContext& layout, const Constraints&
     return size;
 }
 
-void ContextMenu::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void ContextMenu::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     if (auto visible = getLayoutChildren(); !visible.empty()) {
         visible.front()->arrange(layout, bounds);
     }
@@ -62,7 +62,7 @@ void ContextMenu::command(Context& context, std::string_view name, const core::J
     openRequested = true;
 }
 
-void ContextMenu::render(Context& context, const math::Rect&) {
+void ContextMenu::render(Context& context, const math::Rect2D&) {
     drawChildren(context);
 
     if (const std::optional<math::Vec2> opening = findOpening(context, getBounds())) {
@@ -77,7 +77,7 @@ void ContextMenu::render(Context& context, const math::Rect&) {
 }
 
 // Returns where the menu opens this frame: at the pointer for a right click or a long press, below the focused control for `uiMenu`, and below the child for the `open` command. The menu hangs from that point toward the end of the UI.
-std::optional<math::Vec2> ContextMenu::findOpening(Context& context, const math::Rect& bounds) {
+std::optional<math::Vec2> ContextMenu::findOpening(Context& context, const math::Rect2D& bounds) {
     const PointerFrame& frame = context.getBackend().getPointer();
     const math::Vec2 pointer = frame.getLastPosition();
     const bool over = getPointerState().isOver() && frame.getPosition() && bounds.contains(pointer);
@@ -97,7 +97,7 @@ std::optional<math::Vec2> ContextMenu::findOpening(Context& context, const math:
     }
 
     if (context.getFocus().isMenuPressed()) {
-        if (const std::optional<math::Rect> focused = context.getFocus().findFocusIn(bounds)) {
+        if (const std::optional<math::Rect2D> focused = context.getFocus().findFocusIn(bounds)) {
             return math::Vec2{context.isRightToLeft() ? focused->getRight() : focused->x, focused->getBottom()};
         }
     }

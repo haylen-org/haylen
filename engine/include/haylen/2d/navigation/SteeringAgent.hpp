@@ -2,7 +2,7 @@
 
 #include <span>
 
-#include "haylen/math/Circle.hpp"
+#include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::navigation2d {
@@ -32,7 +32,7 @@ struct SteeringAgent {
     [[nodiscard]] math::Vec2 cohesion(std::span<const math::Vec2> neighborPositions) const;
 
     // Swerves around the closest circle that the path ahead of the agent enters within the look-ahead distance, sideways and harder the closer it is, the obstacle avoidance of Reynolds. Circles should include the radius of the agent.
-    [[nodiscard]] math::Vec2 avoid(std::span<const math::Circle> obstacles, float lookAhead) const;
+    [[nodiscard]] math::Vec2 avoid(std::span<const math::Circle2D> obstacles, float lookAhead) const;
 
     // Changes the velocity by the wanted amount at up to `maxForce` per second, caps the speed at `maxSpeed` and moves the agent.
     void apply(math::Vec2 force, float deltaSeconds) noexcept;

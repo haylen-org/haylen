@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::ui {
@@ -28,9 +28,9 @@ class PopupPlacement final {
 
     // The rectangle the popup hangs from, the size its content asks for, the area it must stay in, such as the safe area above the on-screen keyboard, and the gap between the anchor and the popup.
     struct Request {
-        math::Rect anchor;
+        math::Rect2D anchor;
         math::Vec2 size;
-        math::Rect area;
+        math::Rect2D area;
         Side side = Side::Bottom;
         Align align = Align::Start;
         float gap = 0.0F;
@@ -38,7 +38,7 @@ class PopupPlacement final {
 
     // The frame of the popup, the side it took, and where along that side an arrow points at the middle of the anchor, from the start of the frame.
     struct Placement {
-        math::Rect frame;
+        math::Rect2D frame;
         Side side = Side::Bottom;
         float arrow = 0.0F;
     };

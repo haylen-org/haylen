@@ -18,13 +18,13 @@
 namespace haylen::lua::math {
 
 int Geometry3DBinding::planeToString(lua_State* L) {
-    const haylen::math::Plane& plane = lua::Userdata::check<haylen::math::Plane>(L, 1);
+    const haylen::math::Plane3D& plane = lua::Userdata::check<haylen::math::Plane3D>(L, 1);
     lua_pushfstring(L, "Plane((%f, %f, %f), %f)", NumberText::plain(plane.normal.x), NumberText::plain(plane.normal.y), NumberText::plain(plane.normal.z), NumberText::plain(plane.distance));
     return 1;
 }
 
 int Geometry3DBinding::planeEqual(lua_State* L) {
-    lua_pushboolean(L, lua::Stack::read<haylen::math::Plane>(L, 1) == lua::Stack::read<haylen::math::Plane>(L, 2) ? 1 : 0);
+    lua_pushboolean(L, lua::Stack::read<haylen::math::Plane3D>(L, 1) == lua::Stack::read<haylen::math::Plane3D>(L, 2) ? 1 : 0);
     return 1;
 }
 
@@ -68,8 +68,8 @@ int Geometry3DBinding::rayFromView(lua_State* L) {
     return 1;
 }
 
-haylen::math::Box Geometry3DBinding::boxBounds(std::vector<haylen::math::Vec3> points) {
-    return haylen::math::Box::bounds(points);
+haylen::math::Box3D Geometry3DBinding::boxBounds(std::vector<haylen::math::Vec3> points) {
+    return haylen::math::Box3D::bounds(points);
 }
 
 void Geometry3DBinding::pushHit(lua_State* L, const std::optional<haylen::math::RayHit3D>& hit) {
@@ -92,20 +92,20 @@ void Geometry3DBinding::pushHit(lua_State* L, const std::optional<haylen::math::
 // Casts against the shape at index 2, which its type names.
 int Geometry3DBinding::rayCast(lua_State* L) {
     const haylen::math::Ray3D& ray = lua::Userdata::check<haylen::math::Ray3D>(L, 1);
-    if (const auto* triangle = lua::Userdata::test<haylen::math::Triangle>(L, 2)) {
+    if (const auto* triangle = lua::Userdata::test<haylen::math::Triangle3D>(L, 2)) {
         pushHit(L, haylen::math::Geometry3D::raycast(ray, *triangle));
-    } else if (const auto* box = lua::Userdata::test<haylen::math::Box>(L, 2)) {
+    } else if (const auto* box = lua::Userdata::test<haylen::math::Box3D>(L, 2)) {
         pushHit(L, haylen::math::Geometry3D::raycast(ray, *box));
-    } else if (const auto* oriented = lua::Userdata::test<haylen::math::Obb>(L, 2)) {
+    } else if (const auto* oriented = lua::Userdata::test<haylen::math::Obb3D>(L, 2)) {
         pushHit(L, haylen::math::Geometry3D::raycast(ray, *oriented));
-    } else if (const auto* sphere = lua::Userdata::test<haylen::math::Sphere>(L, 2)) {
+    } else if (const auto* sphere = lua::Userdata::test<haylen::math::Sphere3D>(L, 2)) {
         pushHit(L, haylen::math::Geometry3D::raycast(ray, *sphere));
-    } else if (const auto* plane = lua::Userdata::test<haylen::math::Plane>(L, 2)) {
+    } else if (const auto* plane = lua::Userdata::test<haylen::math::Plane3D>(L, 2)) {
         pushHit(L, haylen::math::Geometry3D::raycast(ray, *plane));
-    } else if (const auto* capsule = lua::Userdata::test<haylen::math::Capsule>(L, 2)) {
+    } else if (const auto* capsule = lua::Userdata::test<haylen::math::Capsule3D>(L, 2)) {
         pushHit(L, haylen::math::Geometry3D::raycast(ray, *capsule));
     } else {
-        return luaL_error(L, "A ray casts against a Triangle, a Box, an Obb, a Sphere, a Plane or a Capsule, not a %s.", luaL_typename(L, 2));
+        return luaL_error(L, "A ray casts against a Triangle3D, a Box3D, an Obb3D, a Sphere3D, a Plane3D or a Capsule3D, not a %s.", luaL_typename(L, 2));
     }
 
     return 1;
@@ -113,8 +113,8 @@ int Geometry3DBinding::rayCast(lua_State* L) {
 
 // Tells points and boxes apart by their type.
 int Geometry3DBinding::boxContains(lua_State* L) {
-    const haylen::math::Box& self = lua::Userdata::check<haylen::math::Box>(L, 1);
-    if (const auto* other = lua::Userdata::test<haylen::math::Box>(L, 2)) {
+    const haylen::math::Box3D& self = lua::Userdata::check<haylen::math::Box3D>(L, 1);
+    if (const auto* other = lua::Userdata::test<haylen::math::Box3D>(L, 2)) {
         lua::Stack::push(L, self.contains(*other));
         return 1;
     }
@@ -124,23 +124,23 @@ int Geometry3DBinding::boxContains(lua_State* L) {
 }
 
 int Geometry3DBinding::boxIntersects(lua_State* L) {
-    const haylen::math::Box& self = lua::Userdata::check<haylen::math::Box>(L, 1);
-    if (const auto* sphere = lua::Userdata::test<haylen::math::Sphere>(L, 2)) {
+    const haylen::math::Box3D& self = lua::Userdata::check<haylen::math::Box3D>(L, 1);
+    if (const auto* sphere = lua::Userdata::test<haylen::math::Sphere3D>(L, 2)) {
         lua::Stack::push(L, sphere->intersects(self));
         return 1;
     }
-    if (const auto* triangle = lua::Userdata::test<haylen::math::Triangle>(L, 2)) {
+    if (const auto* triangle = lua::Userdata::test<haylen::math::Triangle3D>(L, 2)) {
         lua::Stack::push(L, haylen::math::Geometry3D::intersects(*triangle, self));
         return 1;
     }
 
-    lua::Stack::push(L, self.intersects(lua::Userdata::check<haylen::math::Box>(L, 2)));
+    lua::Stack::push(L, self.intersects(lua::Userdata::check<haylen::math::Box3D>(L, 2)));
     return 1;
 }
 
 int Geometry3DBinding::boxMerged(lua_State* L) {
-    const haylen::math::Box& self = lua::Userdata::check<haylen::math::Box>(L, 1);
-    if (const auto* other = lua::Userdata::test<haylen::math::Box>(L, 2)) {
+    const haylen::math::Box3D& self = lua::Userdata::check<haylen::math::Box3D>(L, 1);
+    if (const auto* other = lua::Userdata::test<haylen::math::Box3D>(L, 2)) {
         lua::Stack::push(L, self.merged(*other));
         return 1;
     }
@@ -149,26 +149,26 @@ int Geometry3DBinding::boxMerged(lua_State* L) {
     return 1;
 }
 
-haylen::math::Box Geometry3DBinding::boxTransformed(const haylen::math::Box& self, const haylen::math::Mat4& placement) {
+haylen::math::Box3D Geometry3DBinding::boxTransformed(const haylen::math::Box3D& self, const haylen::math::Mat4& placement) {
     return self.transformed(placement);
 }
 
 int Geometry3DBinding::sphereIntersects(lua_State* L) {
-    const haylen::math::Sphere& self = lua::Userdata::check<haylen::math::Sphere>(L, 1);
-    if (const auto* box = lua::Userdata::test<haylen::math::Box>(L, 2)) {
+    const haylen::math::Sphere3D& self = lua::Userdata::check<haylen::math::Sphere3D>(L, 1);
+    if (const auto* box = lua::Userdata::test<haylen::math::Box3D>(L, 2)) {
         lua::Stack::push(L, self.intersects(*box));
         return 1;
     }
 
-    lua::Stack::push(L, self.intersects(lua::Userdata::check<haylen::math::Sphere>(L, 2)));
+    lua::Stack::push(L, self.intersects(lua::Userdata::check<haylen::math::Sphere3D>(L, 2)));
     return 1;
 }
 
-bool Geometry3DBinding::obbIntersects(const haylen::math::Obb& self, const haylen::math::Obb& other) {
+bool Geometry3DBinding::obbIntersects(const haylen::math::Obb3D& self, const haylen::math::Obb3D& other) {
     return haylen::math::Geometry3D::intersects(self, other);
 }
 
-haylen::math::Vec3 Geometry3DBinding::triangleNormal(const haylen::math::Triangle& self) {
+haylen::math::Vec3 Geometry3DBinding::triangleNormal(const haylen::math::Triangle3D& self) {
     return self.getNormal();
 }
 
@@ -179,12 +179,12 @@ int Geometry3DBinding::segmentClosestPoints(lua_State* L) {
     return 2;
 }
 
-haylen::math::Frustum Geometry3DBinding::newFrustum(const haylen::math::Mat4& viewProjection, std::optional<haylen::math::Mat4::DepthRange> depthRange) {
-    return haylen::math::Frustum::fromMatrix(viewProjection, depthRange.value_or(haylen::math::Mat4::DepthRange::ZeroToOne));
+haylen::math::Frustum3D Geometry3DBinding::newFrustum(const haylen::math::Mat4& viewProjection, std::optional<haylen::math::Mat4::DepthRange> depthRange) {
+    return haylen::math::Frustum3D::fromMatrix(viewProjection, depthRange.value_or(haylen::math::Mat4::DepthRange::ZeroToOne));
 }
 
 int Geometry3DBinding::frustumPlanes(lua_State* L) {
-    const std::span<const haylen::math::Plane> planes = lua::Userdata::check<haylen::math::Frustum>(L, 1).getPlanes();
+    const std::span<const haylen::math::Plane3D> planes = lua::Userdata::check<haylen::math::Frustum3D>(L, 1).getPlanes();
     lua_createtable(L, static_cast<int>(planes.size()), 0);
     for (std::size_t index = 0; index < planes.size(); ++index) {
         lua::Stack::push(L, planes[index]);
@@ -194,27 +194,27 @@ int Geometry3DBinding::frustumPlanes(lua_State* L) {
     return 1;
 }
 
-bool Geometry3DBinding::frustumContains(const haylen::math::Frustum& self, haylen::math::Vec3 point, std::optional<float> tolerance) {
-    return self.contains(point, tolerance.value_or(haylen::math::Frustum::kTolerance));
+bool Geometry3DBinding::frustumContains(const haylen::math::Frustum3D& self, haylen::math::Vec3 point, std::optional<float> tolerance) {
+    return self.contains(point, tolerance.value_or(haylen::math::Frustum3D::kTolerance));
 }
 
 int Geometry3DBinding::frustumClassify(lua_State* L) {
-    const haylen::math::Frustum& self = lua::Userdata::check<haylen::math::Frustum>(L, 1);
-    const float tolerance = lua::Converter<float>::readOr(L, 3, haylen::math::Frustum::kTolerance);
-    if (const auto* sphere = lua::Userdata::test<haylen::math::Sphere>(L, 2)) {
+    const haylen::math::Frustum3D& self = lua::Userdata::check<haylen::math::Frustum3D>(L, 1);
+    const float tolerance = lua::Converter<float>::readOr(L, 3, haylen::math::Frustum3D::kTolerance);
+    if (const auto* sphere = lua::Userdata::test<haylen::math::Sphere3D>(L, 2)) {
         lua::Stack::push(L, self.classify(*sphere, tolerance));
         return 1;
     }
 
-    lua::Stack::push(L, self.classify(lua::Userdata::check<haylen::math::Box>(L, 2), tolerance));
+    lua::Stack::push(L, self.classify(lua::Userdata::check<haylen::math::Box3D>(L, 2), tolerance));
     return 1;
 }
 
 // Returns the positions in the list of the boxes that are not wholly outside, from 1.
 int Geometry3DBinding::frustumCull(lua_State* L) {
-    const haylen::math::Frustum& self = lua::Userdata::check<haylen::math::Frustum>(L, 1);
-    const std::vector<haylen::math::Box> boxes = lua::Stack::read<std::vector<haylen::math::Box>>(L, 2);
-    const float tolerance = lua::Converter<float>::readOr(L, 3, haylen::math::Frustum::kTolerance);
+    const haylen::math::Frustum3D& self = lua::Userdata::check<haylen::math::Frustum3D>(L, 1);
+    const std::vector<haylen::math::Box3D> boxes = lua::Stack::read<std::vector<haylen::math::Box3D>>(L, 2);
+    const float tolerance = lua::Converter<float>::readOr(L, 3, haylen::math::Frustum3D::kTolerance);
     std::vector<std::uint32_t> visible(boxes.size());
     const std::size_t count = self.cull(boxes, visible, tolerance);
     lua_createtable(L, static_cast<int>(count), 0);
@@ -227,38 +227,38 @@ int Geometry3DBinding::frustumCull(lua_State* L) {
 }
 
 void Geometry3DBinding::install(lua_State* L) {
-    using haylen::math::Box;
-    using haylen::math::Capsule;
-    using haylen::math::Frustum;
-    using haylen::math::Obb;
-    using haylen::math::Plane;
+    using haylen::math::Box3D;
+    using haylen::math::Capsule3D;
+    using haylen::math::Frustum3D;
+    using haylen::math::Obb3D;
+    using haylen::math::Plane3D;
     using haylen::math::Ray3D;
     using haylen::math::Segment3D;
-    using haylen::math::Sphere;
-    using haylen::math::Triangle;
+    using haylen::math::Sphere3D;
+    using haylen::math::Triangle3D;
 
-    lua::ClassBuilder<Plane>(L).checkedField<&Plane::normal, &checkNormal>("normal").field<&Plane::distance>("distance").method<&Plane::getSignedDistance>("signedDistance").method<&Plane::getClosestPoint>("closestPoint").method<&Plane::getCoefficients>("coefficients").meta("__eq", &lua::Binding::native<&planeEqual>).meta("__tostring", &lua::Binding::native<&planeToString>).install();
+    lua::ClassBuilder<Plane3D>(L).checkedField<&Plane3D::normal, &checkNormal>("normal").field<&Plane3D::distance>("distance").method<&Plane3D::getSignedDistance>("signedDistance").method<&Plane3D::getClosestPoint>("closestPoint").method<&Plane3D::getCoefficients>("coefficients").meta("__eq", &lua::Binding::native<&planeEqual>).meta("__tostring", &lua::Binding::native<&planeToString>).install();
 
     lua::ClassBuilder<Ray3D>(L).field<&Ray3D::origin>("origin").checkedField<&Ray3D::direction, &checkDirection>("direction").field<&Ray3D::length>("length").method<&Ray3D::at>("at").method<&Ray3D::getEndPoint>("endPoint").method<&Ray3D::fractionAt>("fractionAt").function("cast", &lua::Binding::native<&rayCast>).install();
 
     lua::ClassBuilder<Segment3D>(L).field<&Segment3D::start>("start").field<&Segment3D::end>("end").method<&Segment3D::getLength>("length").method<&Segment3D::getClosestPoint>("closestPoint").function("closestPoints", &lua::Binding::native<&segmentClosestPoints>).install();
 
-    lua::ClassBuilder<Box>(L).field<&Box::min>("min").field<&Box::max>("max").method<&Box::getCenter>("center").method<&Box::getSize>("size").method<&Box::getHalfExtents>("halfExtents").method<&Box::isEmpty>("isEmpty").function("contains", &lua::Binding::native<&boxContains>).function("intersects", &lua::Binding::native<&boxIntersects>).function("merged", &lua::Binding::native<&boxMerged>).method<&Box::expanded>("expanded").method<&Box::clamp>("clamp").function("transformed", &lua::Binding::function<&boxTransformed>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Box>>).install();
+    lua::ClassBuilder<Box3D>(L).field<&Box3D::min>("min").field<&Box3D::max>("max").method<&Box3D::getCenter>("center").method<&Box3D::getSize>("size").method<&Box3D::getHalfExtents>("halfExtents").method<&Box3D::isEmpty>("isEmpty").function("contains", &lua::Binding::native<&boxContains>).function("intersects", &lua::Binding::native<&boxIntersects>).function("merged", &lua::Binding::native<&boxMerged>).method<&Box3D::expanded>("expanded").method<&Box3D::clamp>("clamp").function("transformed", &lua::Binding::function<&boxTransformed>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Box3D>>).install();
 
-    lua::ClassBuilder<Sphere>(L).field<&Sphere::center>("center").checkedField<&Sphere::radius, &checkRadius>("radius").method<&Sphere::contains>("contains").function("intersects", &lua::Binding::native<&sphereIntersects>).method<&Sphere::getBounds>("bounds").install();
+    lua::ClassBuilder<Sphere3D>(L).field<&Sphere3D::center>("center").checkedField<&Sphere3D::radius, &checkRadius>("radius").method<&Sphere3D::contains>("contains").function("intersects", &lua::Binding::native<&sphereIntersects>).method<&Sphere3D::getBounds>("bounds").install();
 
-    lua::ClassBuilder<Obb>(L).field<&Obb::center>("center").field<&Obb::rotation>("rotation").checkedField<&Obb::halfExtents, &checkExtents>("halfExtents").method<&Obb::getAxes>("axes").method<&Obb::contains>("contains").method<&Obb::getClosestPoint>("closestPoint").method<&Obb::getBounds>("bounds").function("intersects", &lua::Binding::function<&obbIntersects>).install();
+    lua::ClassBuilder<Obb3D>(L).field<&Obb3D::center>("center").field<&Obb3D::rotation>("rotation").checkedField<&Obb3D::halfExtents, &checkExtents>("halfExtents").method<&Obb3D::getAxes>("axes").method<&Obb3D::contains>("contains").method<&Obb3D::getClosestPoint>("closestPoint").method<&Obb3D::getBounds>("bounds").function("intersects", &lua::Binding::function<&obbIntersects>).install();
 
-    lua::ClassBuilder<Capsule>(L).field<&Capsule::start>("start").field<&Capsule::end>("end").checkedField<&Capsule::radius, &checkRadius>("radius").method<&Capsule::getAxis>("axis").method<&Capsule::contains>("contains").method<&Capsule::getBounds>("bounds").install();
+    lua::ClassBuilder<Capsule3D>(L).field<&Capsule3D::start>("start").field<&Capsule3D::end>("end").checkedField<&Capsule3D::radius, &checkRadius>("radius").method<&Capsule3D::getAxis>("axis").method<&Capsule3D::contains>("contains").method<&Capsule3D::getBounds>("bounds").install();
 
-    lua::ClassBuilder<Triangle>(L).field<&Triangle::a>("a").field<&Triangle::b>("b").field<&Triangle::c>("c").method<&Triangle::getArea>("area").function("normal", &lua::Binding::function<&triangleNormal>).method<&Triangle::getClosestPoint>("closestPoint").install();
+    lua::ClassBuilder<Triangle3D>(L).field<&Triangle3D::a>("a").field<&Triangle3D::b>("b").field<&Triangle3D::c>("c").method<&Triangle3D::getArea>("area").function("normal", &lua::Binding::function<&triangleNormal>).method<&Triangle3D::getClosestPoint>("closestPoint").install();
 
-    lua::ClassBuilder<Frustum>(L).function("planes", &lua::Binding::native<&frustumPlanes>).function("contains", &lua::Binding::function<&frustumContains>).function("classify", &lua::Binding::native<&frustumClassify>).function("cull", &lua::Binding::native<&frustumCull>).install();
+    lua::ClassBuilder<Frustum3D>(L).function("planes", &lua::Binding::native<&frustumPlanes>).function("contains", &lua::Binding::function<&frustumContains>).function("classify", &lua::Binding::native<&frustumClassify>).function("cull", &lua::Binding::native<&frustumCull>).install();
 }
 
 void Geometry3DBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"plane", &lua::Binding::function<&haylen::math::Plane::fromNormal>}, {"planeFromPoint", &lua::Binding::function<&haylen::math::Plane::fromPoint>}, {"planeFromPoints", &lua::Binding::function<&haylen::math::Plane::fromPoints>}, {"ray3d", &lua::Binding::function<&newRay>}, {"ray3dBetween", &lua::Binding::function<&haylen::math::Ray3D::between>}, {"ray3dFromView", &lua::Binding::native<&rayFromView>}, {"segment3d", &lua::Binding::function<&newSegment>}, {"box", &lua::Binding::function<&newBox>}, {"boxFromCenter", &lua::Binding::function<&haylen::math::Box::fromCenter>}, {"boxBounds", &lua::Binding::function<&boxBounds>}, {"sphere", &lua::Binding::function<&newSphere>}, {"obb", &lua::Binding::function<&newObb>}, {"obbFromTransform", &lua::Binding::function<&haylen::math::Obb::fromTransform>}, {"capsule", &lua::Binding::function<&newCapsule>}, {"triangle", &lua::Binding::function<&newTriangle>}, {"frustum", &lua::Binding::function<&newFrustum>}, {nullptr, nullptr},
+        {"plane3d", &lua::Binding::function<&haylen::math::Plane3D::fromNormal>}, {"plane3dFromPoint", &lua::Binding::function<&haylen::math::Plane3D::fromPoint>}, {"plane3dFromPoints", &lua::Binding::function<&haylen::math::Plane3D::fromPoints>}, {"ray3d", &lua::Binding::function<&newRay>}, {"ray3dBetween", &lua::Binding::function<&haylen::math::Ray3D::between>}, {"ray3dFromView", &lua::Binding::native<&rayFromView>}, {"segment3d", &lua::Binding::function<&newSegment>}, {"box3d", &lua::Binding::function<&newBox>}, {"box3dFromCenter", &lua::Binding::function<&haylen::math::Box3D::fromCenter>}, {"box3dBounds", &lua::Binding::function<&boxBounds>}, {"sphere3d", &lua::Binding::function<&newSphere>}, {"obb3d", &lua::Binding::function<&newObb>}, {"obb3dFromTransform", &lua::Binding::function<&haylen::math::Obb3D::fromTransform>}, {"capsule3d", &lua::Binding::function<&newCapsule>}, {"triangle3d", &lua::Binding::function<&newTriangle>}, {"frustum3d", &lua::Binding::function<&newFrustum>}, {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
 }
@@ -267,26 +267,26 @@ haylen::math::Segment3D Geometry3DBinding::newSegment(haylen::math::Vec3 start, 
     return {start, end};
 }
 
-haylen::math::Box Geometry3DBinding::newBox(haylen::math::Vec3 minimum, haylen::math::Vec3 maximum) {
+haylen::math::Box3D Geometry3DBinding::newBox(haylen::math::Vec3 minimum, haylen::math::Vec3 maximum) {
     return {minimum, maximum};
 }
 
-haylen::math::Sphere Geometry3DBinding::newSphere(haylen::math::Vec3 center, float radius) {
+haylen::math::Sphere3D Geometry3DBinding::newSphere(haylen::math::Vec3 center, float radius) {
     checkRadius(radius);
     return {center, radius};
 }
 
-haylen::math::Obb Geometry3DBinding::newObb(haylen::math::Vec3 center, std::optional<haylen::math::Quat> rotation, haylen::math::Vec3 halfExtents) {
+haylen::math::Obb3D Geometry3DBinding::newObb(haylen::math::Vec3 center, std::optional<haylen::math::Quat> rotation, haylen::math::Vec3 halfExtents) {
     checkExtents(halfExtents);
     return {center, rotation.value_or(haylen::math::Quat::identity()), halfExtents};
 }
 
-haylen::math::Capsule Geometry3DBinding::newCapsule(haylen::math::Vec3 start, haylen::math::Vec3 end, float radius) {
+haylen::math::Capsule3D Geometry3DBinding::newCapsule(haylen::math::Vec3 start, haylen::math::Vec3 end, float radius) {
     checkRadius(radius);
     return {start, end, radius};
 }
 
-haylen::math::Triangle Geometry3DBinding::newTriangle(haylen::math::Vec3 a, haylen::math::Vec3 b, haylen::math::Vec3 c) {
+haylen::math::Triangle3D Geometry3DBinding::newTriangle(haylen::math::Vec3 a, haylen::math::Vec3 b, haylen::math::Vec3 c) {
     return {a, b, c};
 }
 

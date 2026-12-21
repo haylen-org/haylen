@@ -81,7 +81,7 @@ int ViewGizmo3DBinding::pick(lua_State* L) {
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 2);
     const haylen::math::Vec2 point{static_cast<float>(luaL_checknumber(L, 3)), static_cast<float>(luaL_checknumber(L, 4))};
     bool touch = false;
-    std::optional<haylen::math::Rect> destination;
+    std::optional<haylen::math::Rect2D> destination;
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
         lua::Table::checkFields(L, 5, {kPickFields});
@@ -89,7 +89,7 @@ int ViewGizmo3DBinding::pick(lua_State* L) {
         lua::Table::readField(L, 5, "destination", destination);
     }
 
-    const haylen::math::Rect area = destination ? *destination : lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect();
+    const haylen::math::Rect2D area = destination ? *destination : lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect();
     lua::Stack::push(L, gizmo.pick(camera, area, point, touch));
     return 1;
 }

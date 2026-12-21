@@ -38,7 +38,7 @@ class LineHeightTest : public ::testing::Test {
     // The top and the bottom of the ink of a laid out glyph, which its font measures from the pen at its native size.
     [[nodiscard]] static std::pair<float, float> inkOf(const Layout& layout, const Layout::Glyph& glyph) {
         const Layout::Look& look = layout.looks[glyph.look];
-        const math::Rect ink = look.font->getGlyph(glyph.index).ink;
+        const math::Rect2D ink = look.font->getGlyph(glyph.index).ink;
         const float factor = look.size / look.font->getNativeSize();
         return {glyph.baseline + ink.y * factor, glyph.baseline + ink.getBottom() * factor};
     }

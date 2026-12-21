@@ -440,7 +440,7 @@ void FrameSubmitter::upload() {
     state.lightInstances.resize(state.lights.size());
 
     for (const Canvas& canvas : state.canvases) {
-        const math::Rect bounds = canvas.getWorldBounds();
+        const math::Rect2D bounds = canvas.getWorldBounds();
         for (std::size_t index = canvas.lightBegin; index < canvas.lightEnd; ++index) {
             state.lightInstances[index] = LightInstance::make(state.lights[index], bounds);
         }
@@ -508,7 +508,7 @@ void FrameSubmitter::renderFields(const Canvas& canvas) {
 void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
     if (!canvas.isComposited()) {
         if (canvas.kind == Canvas::Kind::Target) {
-            const math::Rect rect = state.getPassRect(canvas);
+            const math::Rect2D rect = state.getPassRect(canvas);
             beginOffscreenPass(canvas.target, canvas.options.clear.value_or(math::Color::transparent()).getPremultiplied());
             state.getGpu().applyViewport(rect);
             drawCommands(canvas, canvas.sceneBegin, canvas.sceneEnd, PassTarget2D::Offscreen, rect, &canvas.target);
@@ -523,7 +523,7 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
     }
 
     LitTargets& targets = state.litTargets[canvas.litIndex];
-    const math::Rect full{0.0F, 0.0F, static_cast<float>(targets.scene.getWidth()), static_cast<float>(targets.scene.getHeight())};
+    const math::Rect2D full{0.0F, 0.0F, static_cast<float>(targets.scene.getWidth()), static_cast<float>(targets.scene.getHeight())};
     const math::Color clear = canvas.options.clear.value_or(canvas.kind == Canvas::Kind::Target ? math::Color::transparent() : composer.getClearColor()).getPremultiplied();
 
     // The distortion map blurs by a deviation that grows with the bend distance, so the slope the composite bends the image along stays smooth and never folds the image into copies of itself, whatever the sharp edges of the textures of the distortion draws.
@@ -554,7 +554,7 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
 
     // A render target canvas takes its finished image the way a world canvas reaches the screen.
     if (canvas.kind == Canvas::Kind::Target) {
-        const math::Rect rect = state.getPassRect(canvas);
+        const math::Rect2D rect = state.getPassRect(canvas);
         beginOffscreenPass(canvas.target, clear);
         state.getGpu().applyViewport(rect);
         drawFinal(canvas, PassTarget2D::Offscreen);
@@ -674,7 +674,7 @@ void FrameSubmitter::composite(std::size_t entry, const graphics::FramePass& pas
         passLayout = {};
     }
 
-    const math::Rect rect = state.getPassRect(canvas);
+    const math::Rect2D rect = state.getPassRect(canvas);
     state.getGpu().applyViewport(rect);
     if (canvas.isComposited()) {
         state.getGpu().applyScissor(rect);
@@ -715,7 +715,7 @@ void FrameSubmitter::openPass(const gpu::Device::PassDesc& desc, const PassLayou
 }
 
 // A tile GPU loads none of what a pass that discards its target held, and the pixels around the region of such a pass hold whatever the GPU leaves there.
-void FrameSubmitter::beginFilterPass(const graphics::RenderTarget& destination, const std::optional<math::Rect>& region, gpu::Device::Load load) {
+void FrameSubmitter::beginFilterPass(const graphics::RenderTarget& destination, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
     if (!region || load == gpu::Device::Load::Clear) {
         beginOffscreenPass(destination, math::Color::transparent());
         return;
@@ -791,7 +791,7 @@ void FrameSubmitter::composite(const Canvas& canvas, PassTarget2D pass, Stage st
     ++state.stats.drawCalls;
 }
 
-void FrameSubmitter::filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect>& region, gpu::Device::Load load) {
+void FrameSubmitter::filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
     const math::Vec2 size = source.getSize();
     beginFilterPass(destination, region, load);
     state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
@@ -816,7 +816,7 @@ void FrameSubmitter::filter(const graphics::RenderTarget& source, const graphics
     endPass();
 }
 
-void FrameSubmitter::copy(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, const std::optional<math::Rect>& region, gpu::Device::Load load) {
+void FrameSubmitter::copy(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
     beginFilterPass(destination, region, load);
     state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
     if (region) {
@@ -842,7 +842,7 @@ void FrameSubmitter::blurGroup(const Canvas& canvas) {
     }
 
     GroupTargets& targets = state.groupTargets[canvas.groupTarget];
-    const std::optional<math::Rect> region = getDrawnPixels(canvas, state.getPassRect(canvas));
+    const std::optional<math::Rect2D> region = getDrawnPixels(canvas, state.getPassRect(canvas));
     if (canvas.blurPixels > 0.0F) {
         blurInto(targets.image, targets.blur, -1.0F, canvas.blurPixels, region, gpu::Device::Load::Clear);
     }
@@ -853,10 +853,10 @@ void FrameSubmitter::blurGroup(const Canvas& canvas) {
 }
 
 // The pixels of the pass that the draws of a canvas may change, or nothing when a draw cannot tell or no draw changes a pixel, where the blur works on the whole image, so no blur keeps what an earlier frame left.
-std::optional<math::Rect> FrameSubmitter::getDrawnPixels(const Canvas& canvas, const math::Rect& passRect) const {
-    std::optional<math::Rect> drawn;
+std::optional<math::Rect2D> FrameSubmitter::getDrawnPixels(const Canvas& canvas, const math::Rect2D& passRect) const {
+    std::optional<math::Rect2D> drawn;
     for (std::size_t index = canvas.sceneBegin; index < canvas.sceneEnd; ++index) {
-        const std::optional<math::Rect> pixels = getCommandPixels(canvas, state.commands[index], passRect);
+        const std::optional<math::Rect2D> pixels = getCommandPixels(canvas, state.commands[index], passRect);
         if (!pixels) {
             return std::nullopt;
         }
@@ -865,7 +865,7 @@ std::optional<math::Rect> FrameSubmitter::getDrawnPixels(const Canvas& canvas, c
             continue;
         }
 
-        drawn = drawn ? math::Rect::fromMinMax(math::Vec2::min(drawn->getMin(), pixels->getMin()), math::Vec2::max(drawn->getMax(), pixels->getMax())) : *pixels;
+        drawn = drawn ? math::Rect2D::fromMinMax(math::Vec2::min(drawn->getMin(), pixels->getMin()), math::Vec2::max(drawn->getMax(), pixels->getMax())) : *pixels;
     }
 
     return drawn;
@@ -912,12 +912,12 @@ Filter2D::ColorMatrix FrameSubmitter::getGlassGrade(const Glass& glass) noexcept
 }
 
 // Nine taps of the blur span four steps on each side, so the steps of a radius are a quarter of it in texels. The image shrinks into smaller sizes until the radius spans at most four texels, where the taps lie a texel or less apart and leave no gap for rings, blurs there and grows back size by size, each step averaging four taps around every texel. A blur of a region writes at each size the region moved out by a margin of texels of the smallest size, which holds every texel the taps reach from the region, so it costs what the region covers whatever the radius.
-void FrameSubmitter::blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect>& region, gpu::Device::Load load) {
+void FrameSubmitter::blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
     const std::size_t level = getBlurLevel(image.getWidth(), image.getHeight(), radius);
     growChain(chain, level + 1, image.getWidth(), image.getHeight());
     const float reach = std::ldexp(radius * chain.front()[0].getSize().x / image.getSize().x, -static_cast<int>(level));
 
-    const std::optional<math::Rect> around = region ? std::optional<math::Rect>(region->expanded(kBlurMargin * std::ldexp(1.0F, static_cast<int>(level) + 1))) : std::nullopt;
+    const std::optional<math::Rect2D> around = region ? std::optional<math::Rect2D>(region->expanded(kBlurMargin * std::ldexp(1.0F, static_cast<int>(level) + 1))) : std::nullopt;
     filter(image, chain[0][0], threshold, {}, getChainRegion(around, chain, 0), load);
 
     for (std::size_t index = 1; index <= level; ++index) {
@@ -946,7 +946,7 @@ std::size_t FrameSubmitter::getBlurLevel(int width, int height, float radius) no
     return level;
 }
 
-std::optional<math::Rect> FrameSubmitter::getChainRegion(const std::optional<math::Rect>& region, const std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t index) noexcept {
+std::optional<math::Rect2D> FrameSubmitter::getChainRegion(const std::optional<math::Rect2D>& region, const std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t index) noexcept {
     if (!region) {
         return std::nullopt;
     }
@@ -954,8 +954,8 @@ std::optional<math::Rect> FrameSubmitter::getChainRegion(const std::optional<mat
     const float scale = std::ldexp(1.0F, -static_cast<int>(index) - 1);
     const math::Vec2 low = math::Vec2::floor(region->getMin() * scale);
     const math::Vec2 high{std::ceil(region->getRight() * scale), std::ceil(region->getBottom() * scale)};
-    const math::Rect bounds{0.0F, 0.0F, chain[index][0].getSize().x, chain[index][0].getSize().y};
-    return math::Rect::fromMinMax(low, high).intersection(bounds);
+    const math::Rect2D bounds{0.0F, 0.0F, chain[index][0].getSize().x, chain[index][0].getSize().y};
+    return math::Rect2D::fromMinMax(low, high).intersection(bounds);
 }
 
 // A post-processing material draws the image as one sprite over the unit square, which covers the viewport of the pass.
@@ -977,44 +977,44 @@ void FrameSubmitter::drawPostMaterial(std::size_t shadeIndex, const graphics::Te
 }
 
 // A pixel belongs to a clip when its center does, so each edge of the clip rounds to the nearest pixel boundary on its own.
-math::Rect FrameSubmitter::getScissor(const Canvas& canvas, const math::Rect& clip, const math::Rect& passRect) noexcept {
+math::Rect2D FrameSubmitter::getScissor(const Canvas& canvas, const math::Rect2D& clip, const math::Rect2D& passRect) noexcept {
     const std::array<math::Vec2, 4> corners{clip.getMin(), math::Vec2{clip.getRight(), clip.getTop()}, clip.getMax(), math::Vec2{clip.getLeft(), clip.getBottom()}};
-    const math::Rect scissor = getPixels(canvas, corners, passRect, false).intersection(passRect);
+    const math::Rect2D scissor = getPixels(canvas, corners, passRect, false).intersection(passRect);
     return {scissor.x, scissor.y, std::max(0.0F, scissor.width), std::max(0.0F, scissor.height)};
 }
 
-math::Rect FrameSubmitter::getPixels(const Canvas& canvas, const std::array<math::Vec2, 4>& corners, const math::Rect& passRect, bool touched) noexcept {
+math::Rect2D FrameSubmitter::getPixels(const Canvas& canvas, const std::array<math::Vec2, 4>& corners, const math::Rect2D& passRect, bool touched) noexcept {
     const math::Vec2 scale = passRect.getSize() / canvas.viewSize;
     std::array<math::Vec2, 4> placed = corners;
     for (math::Vec2& corner : placed) {
         corner = canvas.view.apply(corner);
     }
 
-    const math::Rect units = math::Geometry2D::bounds(placed);
+    const math::Rect2D units = math::Geometry2D::bounds(placed);
     const math::Vec2 low = passRect.getMin() + units.getMin() * scale;
     const math::Vec2 high = passRect.getMin() + units.getMax() * scale;
     if (touched) {
-        return math::Rect::fromMinMax(math::Vec2::floor(low), {std::ceil(high.x), std::ceil(high.y)});
+        return math::Rect2D::fromMinMax(math::Vec2::floor(low), {std::ceil(high.x), std::ceil(high.y)});
     }
 
-    return math::Rect::fromMinMax(math::Vec2::round(low), math::Vec2::round(high));
+    return math::Rect2D::fromMinMax(math::Vec2::round(low), math::Vec2::round(high));
 }
 
 // The clip 0 covers the whole pass.
-math::Rect FrameSubmitter::getClipScissor(const Canvas& canvas, std::uint32_t clip, const math::Rect& passRect) const noexcept {
+math::Rect2D FrameSubmitter::getClipScissor(const Canvas& canvas, std::uint32_t clip, const math::Rect2D& passRect) const noexcept {
     return clip == 0 ? passRect : getScissor(canvas, state.clips[clip - 1U], passRect);
 }
 
-bool FrameSubmitter::showsPixels(const Canvas& canvas, std::uint32_t clip, const math::Rect& passRect) const noexcept {
-    const math::Rect scissor = getClipScissor(canvas, clip, passRect);
+bool FrameSubmitter::showsPixels(const Canvas& canvas, std::uint32_t clip, const math::Rect2D& passRect) const noexcept {
+    const math::Rect2D scissor = getClipScissor(canvas, clip, passRect);
     return scissor.width > 0.0F && scissor.height > 0.0F;
 }
 
-void FrameSubmitter::applyClip(const Canvas& canvas, std::uint32_t clip, const math::Rect& passRect) {
+void FrameSubmitter::applyClip(const Canvas& canvas, std::uint32_t clip, const math::Rect2D& passRect) {
     state.getGpu().applyScissor(getClipScissor(canvas, clip, passRect));
 }
 
-void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::size_t end, PassTarget2D pass, const math::Rect& passRect, const graphics::RenderTarget* image) {
+void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::size_t end, PassTarget2D pass, const math::Rect2D& passRect, const graphics::RenderTarget* image) {
     const Matrix matrix = gpu::SurfaceTurn::turnClip(projection(canvas.view, canvas.viewSize), state.getGpu().getPassTurns());
     gpu::Device::Pipeline currentPipeline;
     graphics::TextureResource* currentTexture = nullptr;
@@ -1240,7 +1240,7 @@ void FrameSubmitter::drawImageBlend(const Command& command, const Matrix& matrix
 }
 
 // The canvas stops its pass, copies the image it drew so far and goes on with a pass that keeps it, where the image of the group blends with the copy and replaces the pixels it covers. Only the scene of a canvas without lights holds such a group.
-void FrameSubmitter::drawBackdrop(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect& passRect) {
+void FrameSubmitter::drawBackdrop(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect2D& passRect) {
     const LitTargets& targets = state.litTargets[canvas.litIndex];
     endPass();
     copy(targets.scene, targets.backdrop);
@@ -1280,9 +1280,9 @@ void FrameSubmitter::drawBackdrop(const Canvas& canvas, const Command& command, 
 }
 
 // A glass whose image behind it reads no pixel draws nothing.
-void FrameSubmitter::prepareGlasses(const Canvas& canvas, std::size_t first, std::size_t end, const math::Rect& passRect, const graphics::RenderTarget& image) {
-    const math::Rect bounds{0.0F, 0.0F, image.getSize().x, image.getSize().y};
-    std::optional<math::Rect> drawn;
+void FrameSubmitter::prepareGlasses(const Canvas& canvas, std::size_t first, std::size_t end, const math::Rect2D& passRect, const graphics::RenderTarget& image) {
+    const math::Rect2D bounds{0.0F, 0.0F, image.getSize().x, image.getSize().y};
+    std::optional<math::Rect2D> drawn;
     std::size_t last = first;
     for (std::size_t index = first; index < end; ++index) {
         const Command& command = state.commands[index];
@@ -1292,8 +1292,8 @@ void FrameSubmitter::prepareGlasses(const Canvas& canvas, std::size_t first, std
 
         if (command.program == Program::Glass) {
             GlassDraw& draw = state.glasses[command.first];
-            const math::Rect clip = getClipScissor(canvas, command.clip, passRect);
-            const math::Rect read = getPixels(canvas, draw.corners, passRect, true).intersection(clip.expanded(std::ceil(draw.refractionPixels))).intersection(bounds);
+            const math::Rect2D clip = getClipScissor(canvas, command.clip, passRect);
+            const math::Rect2D read = getPixels(canvas, draw.corners, passRect, true).intersection(clip.expanded(std::ceil(draw.refractionPixels))).intersection(bounds);
             const bool reads = read.width > 0.0F && read.height > 0.0F;
             const bool untouched = !drawn || !drawn->intersects(getGlassSource(read, draw.blurPixels, image));
             bool apart = true;
@@ -1307,12 +1307,12 @@ void FrameSubmitter::prepareGlasses(const Canvas& canvas, std::size_t first, std
                 break;
             }
 
-            draw.read = reads ? read : math::Rect{};
+            draw.read = reads ? read : math::Rect2D{};
             draw.ready = true;
             last = index;
         }
 
-        const std::optional<math::Rect> pixels = getCommandPixels(canvas, command, passRect);
+        const std::optional<math::Rect2D> pixels = getCommandPixels(canvas, command, passRect);
         if (!pixels) {
             break;
         }
@@ -1354,7 +1354,7 @@ void FrameSubmitter::renderBehindGlass(const GlassDraw& draw, const graphics::Re
     }
 }
 
-math::Rect FrameSubmitter::getGlassSource(const math::Rect& read, float blurPixels, const graphics::RenderTarget& image) noexcept {
+math::Rect2D FrameSubmitter::getGlassSource(const math::Rect2D& read, float blurPixels, const graphics::RenderTarget& image) noexcept {
     if (blurPixels <= 0.0F) {
         return read;
     }
@@ -1363,8 +1363,8 @@ math::Rect FrameSubmitter::getGlassSource(const math::Rect& read, float blurPixe
     return read.expanded(kBlurMargin * std::ldexp(1.0F, static_cast<int>(level) + 1));
 }
 
-std::optional<math::Rect> FrameSubmitter::getCommandPixels(const Canvas& canvas, const Command& command, const math::Rect& passRect) const {
-    const std::optional<math::Rect> units = getCommandBounds(command);
+std::optional<math::Rect2D> FrameSubmitter::getCommandPixels(const Canvas& canvas, const Command& command, const math::Rect2D& passRect) const {
+    const std::optional<math::Rect2D> units = getCommandBounds(command);
     if (!units) {
         return std::nullopt;
     }
@@ -1375,7 +1375,7 @@ std::optional<math::Rect> FrameSubmitter::getCommandPixels(const Canvas& canvas,
 }
 
 // The quads of sprites, glyphs and shapes, the vertices of meshes and the bounds of baked batches hold what their draws change, while the quads of effects reach past their sprites by an outline and a glow, and image blends, groups and metaballs cover areas of their own.
-std::optional<math::Rect> FrameSubmitter::getCommandBounds(const Command& command) const {
+std::optional<math::Rect2D> FrameSubmitter::getCommandBounds(const Command& command) const {
     if (command.program == Program::Glass) {
         return math::Geometry2D::bounds(state.glasses[command.first].corners);
     }
@@ -1384,13 +1384,13 @@ std::optional<math::Rect> FrameSubmitter::getCommandBounds(const Command& comman
         return command.batch->bounds;
     }
 
-    std::optional<math::Rect> bounds;
-    const auto merge = [&bounds](const math::Rect& next) { bounds = bounds ? bounds->merged(next) : next; };
+    std::optional<math::Rect2D> bounds;
+    const auto merge = [&bounds](const math::Rect2D& next) { bounds = bounds ? bounds->merged(next) : next; };
     switch (command.program) {
     case Program::Mesh:
         for (std::size_t index = command.first; index < command.first + command.count; ++index) {
             const GpuVertex& vertex = state.vertices[state.uploadIndices[index]];
-            merge(math::Rect{vertex.position[0], vertex.position[1], 0.0F, 0.0F});
+            merge(math::Rect2D{vertex.position[0], vertex.position[1], 0.0F, 0.0F});
         }
 
         return bounds;
@@ -1442,7 +1442,7 @@ std::optional<math::Rect> FrameSubmitter::getCommandBounds(const Command& comman
 }
 
 // The shape draws over the image behind it, read at its own pixels, with the program of the glass or the shape program of its material.
-void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect& passRect) {
+void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect2D& passRect) {
     const GlassDraw& draw = state.glasses[command.first];
     if (draw.read.isEmpty()) {
         return;

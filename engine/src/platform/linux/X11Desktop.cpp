@@ -74,7 +74,7 @@ std::vector<long> X11Desktop::readCardinals(::Display* display, ::Window window,
 }
 
 // The window manager publishes one work area for the whole screen on every virtual desktop, and the current desktop picks its own.
-math::Rect X11Desktop::readWorkArea(::Display* display, float scale) {
+math::Rect2D X11Desktop::readWorkArea(::Display* display, float scale) {
     const ::Window root = DefaultRootWindow(display);
     const std::vector<long> current = readCardinals(display, root, "_NET_CURRENT_DESKTOP");
     const std::vector<long> areas = readCardinals(display, root, "_NET_WORKAREA");
@@ -142,9 +142,9 @@ void X11Desktop::describeOutput(::Display* display, XRRScreenResources* resource
 
 std::vector<platform::Display> X11Desktop::readDisplays(::Display* display) {
     const float scale = getDesktopScale(display);
-    const math::Rect workArea = readWorkArea(display, scale);
-    const auto toPoints = [scale](int x, int y, int width, int height) { return math::Rect{static_cast<float>(x) / scale, static_cast<float>(y) / scale, static_cast<float>(width) / scale, static_cast<float>(height) / scale}; };
-    const auto clip = [&workArea](const math::Rect& bounds) { return workArea.intersects(bounds) ? workArea.intersection(bounds) : bounds; };
+    const math::Rect2D workArea = readWorkArea(display, scale);
+    const auto toPoints = [scale](int x, int y, int width, int height) { return math::Rect2D{static_cast<float>(x) / scale, static_cast<float>(y) / scale, static_cast<float>(width) / scale, static_cast<float>(height) / scale}; };
+    const auto clip = [&workArea](const math::Rect2D& bounds) { return workArea.intersects(bounds) ? workArea.intersection(bounds) : bounds; };
 
     std::vector<platform::Display> displays;
     const ::Window root = DefaultRootWindow(display);
@@ -154,7 +154,7 @@ std::vector<platform::Display> X11Desktop::readDisplays(::Display* display) {
     for (int index = 0; index < count; ++index) {
         const XRRMonitorInfo& info = infos[index];
         char* name = XGetAtomName(display, info.name);
-        const math::Rect bounds = toPoints(info.x, info.y, info.width, info.height);
+        const math::Rect2D bounds = toPoints(info.x, info.y, info.width, info.height);
         platform::Display& added = displays.emplace_back(platform::Display{.id = name != nullptr ? name : "", .name = name != nullptr ? name : "", .bounds = bounds, .workArea = clip(bounds), .scale = scale, .primary = info.primary != 0});
         XFree(name);
 
@@ -174,7 +174,7 @@ std::vector<platform::Display> X11Desktop::readDisplays(::Display* display) {
     // Servers that report no monitors through RandR, such as some virtual displays, have their whole screen as the only display.
     if (displays.empty()) {
         const int screen = DefaultScreen(display);
-        const math::Rect bounds = toPoints(0, 0, DisplayWidth(display, screen), DisplayHeight(display, screen));
+        const math::Rect2D bounds = toPoints(0, 0, DisplayWidth(display, screen), DisplayHeight(display, screen));
         displays.push_back({.id = "screen", .name = "screen", .bounds = bounds, .workArea = clip(bounds), .scale = scale, .primary = true});
     }
 
@@ -268,7 +268,7 @@ void X11Desktop::setStyle(const WindowStyle& value) {
 }
 
 // The scale of the window turns its framebuffer into its pixels, which are the units of X11.
-math::Rect X11Desktop::getFrame() {
+math::Rect2D X11Desktop::getFrame() {
     const math::Vec2 pixels = NativeWindow::getFramebufferSize() / NativeWindow::getScale();
     ::Display* display = getDisplay();
     if (display == nullptr) {
@@ -308,7 +308,7 @@ math::Vec2 X11Desktop::getOrigin() {
     return {static_cast<float>(x), static_cast<float>(y)};
 }
 
-void X11Desktop::setFrame(const math::Rect& value) {
+void X11Desktop::setFrame(const math::Rect2D& value) {
     ::Display* display = getDisplay();
     if (display == nullptr) {
         return;
@@ -324,7 +324,7 @@ void X11Desktop::setFrame(const math::Rect& value) {
 }
 
 // The window takes the mouse only inside its input shape, which changes only when the regions do, since apps may give them every frame.
-void X11Desktop::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value) {
+void X11Desktop::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value) {
     if (mode == passthrough && std::ranges::equal(value, regions)) {
         return;
     }
@@ -348,7 +348,7 @@ void X11Desktop::setPassthrough(Window::Passthrough mode, std::span<const math::
     Region shape = XCreateRegion();
     if (mode == Window::Passthrough::Regions) {
         const float scale = NativeWindow::getScale();
-        for (const math::Polygon::Outline& region : regions) {
+        for (const math::Polygon2D::Outline& region : regions) {
             std::vector<XPoint> points;
             points.reserve(region.size());
             for (const math::Vec2 point : region) {

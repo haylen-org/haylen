@@ -55,7 +55,7 @@ std::optional<AccessibilityElements::Entry> AccessibilityElements::find(std::uin
     return found->second.entry;
 }
 
-std::optional<math::Rect> AccessibilityElements::getScreenBounds(std::uint64_t id) const {
+std::optional<math::Rect2D> AccessibilityElements::getScreenBounds(std::uint64_t id) const {
     const std::scoped_lock lock(mutex);
     if (!nodes.contains(id)) {
         return std::nullopt;
@@ -64,7 +64,7 @@ std::optional<math::Rect> AccessibilityElements::getScreenBounds(std::uint64_t i
     return place(id).shown;
 }
 
-std::optional<math::Rect> AccessibilityElements::getScreenBox(std::uint64_t id) const {
+std::optional<math::Rect2D> AccessibilityElements::getScreenBox(std::uint64_t id) const {
     const std::scoped_lock lock(mutex);
     if (!nodes.contains(id)) {
         return std::nullopt;
@@ -388,18 +388,18 @@ std::vector<std::uint64_t>& AccessibilityElements::getChildList(std::uint64_t pa
 AccessibilityElements::Placement AccessibilityElements::place(std::uint64_t id) const {
     const Entry& entry = nodes.at(id).entry;
     math::Vec2 origin{};
-    std::optional<math::Rect> clip;
+    std::optional<math::Rect2D> clip;
     if (entry.element.parent != 0) {
         const Placement parent = place(entry.element.parent);
         origin = parent.content;
         clip = parent.clip;
     }
 
-    const math::Rect& bounds = entry.element.bounds;
-    const math::Rect placed{origin.x + bounds.x, origin.y + bounds.y, bounds.width, bounds.height};
-    const math::Rect shown = clip ? math::Rect::fromMinMax(clip->clamp(placed.getMin()), clip->clamp(placed.getMax())) : placed;
+    const math::Rect2D& bounds = entry.element.bounds;
+    const math::Rect2D placed{origin.x + bounds.x, origin.y + bounds.y, bounds.width, bounds.height};
+    const math::Rect2D shown = clip ? math::Rect2D::fromMinMax(clip->clamp(placed.getMin()), clip->clamp(placed.getMax())) : placed;
     const math::Vec2 content{placed.x - entry.offset.x, placed.y - entry.offset.y};
-    return {.placed = placed, .shown = shown, .content = content, .clip = entry.clipsChildren ? std::optional<math::Rect>(shown) : clip};
+    return {.placed = placed, .shown = shown, .content = content, .clip = entry.clipsChildren ? std::optional<math::Rect2D>(shown) : clip};
 }
 
 std::uint64_t AccessibilityElements::findAtLocked(std::uint64_t parent, math::Vec2 point) const {

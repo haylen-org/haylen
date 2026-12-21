@@ -259,7 +259,7 @@ TEST(MeshTest, DeformsKeptVerticesAndDrawsThemWithoutAllocating) {
     Mesh grid = Mesh::grid({}, 4, 2, {10.0F, 20.0F, 40.0F, 20.0F});
     EXPECT_EQ(grid.getVertices().size(), 15U);
     EXPECT_EQ(grid.getIndices().size(), 4U * 2U * 6U);
-    EXPECT_EQ(grid.getBounds(), (math::Rect{10.0F, 20.0F, 40.0F, 20.0F}));
+    EXPECT_EQ(grid.getBounds(), (math::Rect2D{10.0F, 20.0F, 40.0F, 20.0F}));
     EXPECT_EQ(grid.getVertices()[14].uv, math::Vec2(1.0F, 1.0F));
 
     std::vector<float> positions(30);
@@ -271,7 +271,7 @@ TEST(MeshTest, DeformsKeptVerticesAndDrawsThemWithoutAllocating) {
     }
 
     grid.setPositions(positions);
-    EXPECT_EQ(grid.getBounds(), (math::Rect{10.0F, 25.0F, 40.0F, 20.0F}));
+    EXPECT_EQ(grid.getBounds(), (math::Rect2D{10.0F, 25.0F, 40.0F, 20.0F}));
     const std::array<float, 2> moved{0.0F, 0.0F};
     grid.setPositions(moved, 14);
     EXPECT_EQ(grid.getVertices()[14].position, math::Vec2(0.0F, 0.0F));

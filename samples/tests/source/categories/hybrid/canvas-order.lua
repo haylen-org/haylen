@@ -109,7 +109,7 @@ end
 function CanvasOrder:mapRect()
     local stage = self.stage
     local side = math.min(stage.width, stage.height) * CanvasOrder.mapShare
-    return m.rect(stage.x + stage.width - side - CanvasOrder.margin, stage.y + stage.height - side - CanvasOrder.margin, side, side)
+    return m.rect2d(stage.x + stage.width - side - CanvasOrder.margin, stage.y + stage.height - side - CanvasOrder.margin, side, side)
 end
 
 -- Paints the screen behind the frame as the harness does, then begins every layer with its own order, the views of 3D in the play area and the canvases of 2D clipped to it.

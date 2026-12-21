@@ -9,7 +9,7 @@
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Plane.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
 
@@ -215,7 +215,7 @@ TEST_F(MatrixTest, RefusesProjectionsOutOfRange) {
 
 TEST_F(MatrixTest, ClipsTheViewAtAnObliquePlane) {
     const Mat4 projection = Mat4::perspective({.nearPlane = 0.1F, .farPlane = 100.0F});
-    const Plane mirror = Plane::fromPoint({0.2F, 0.0F, -1.0F}, {0.0F, 0.0F, -5.0F});
+    const Plane3D mirror = Plane3D::fromPoint({0.2F, 0.0F, -1.0F}, {0.0F, 0.0F, -5.0F});
     const Mat4 oblique = projection.getObliqueNearPlane(mirror, Mat4::DepthRange::ZeroToOne, true);
 
     const Vec3 onPlane = mirror.getClosestPoint({0.5F, 0.3F, -5.0F});
@@ -230,23 +230,23 @@ TEST_F(MatrixTest, ClipsTheViewAtAnObliquePlane) {
     const Mat4 openGlOblique = openGl.getObliqueNearPlane(mirror, Mat4::DepthRange::NegativeOneToOne, false);
     EXPECT_NEAR(openGlOblique.apply(onPlane).z, -1.0F, 1e-4F);
 
-    const Plane facingCamera = Plane::fromPoint({0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -5.0F});
+    const Plane3D facingCamera = Plane3D::fromPoint({0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -5.0F});
     EXPECT_EQ(errorOf([&] { (void)projection.getObliqueNearPlane(facingCamera, Mat4::DepthRange::ZeroToOne, true); }), "An oblique near plane must face away from the camera, so the camera must lie behind the plane.");
 }
 
 TEST_F(MatrixTest, PlanesMeasureSignedDistances) {
-    const Plane floor = Plane::fromNormal({0.0F, 2.0F, 0.0F}, 4.0F);
+    const Plane3D floor = Plane3D::fromNormal({0.0F, 2.0F, 0.0F}, 4.0F);
     EXPECT_EQ(floor.normal, Vec3::up());
     EXPECT_EQ(floor.distance, 2.0F);
     EXPECT_EQ(floor.getSignedDistance({3.0F, 5.0F, 1.0F}), 3.0F);
     EXPECT_EQ(floor.getClosestPoint({3.0F, 5.0F, 1.0F}), Vec3(3.0F, 2.0F, 1.0F));
     EXPECT_EQ(floor.getCoefficients(), Vec4(0.0F, 1.0F, 0.0F, -2.0F));
 
-    const Plane ground = Plane::fromPoints({0.0F, 1.0F, 0.0F}, {0.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 0.0F});
+    const Plane3D ground = Plane3D::fromPoints({0.0F, 1.0F, 0.0F}, {0.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 0.0F});
     EXPECT_TRUE(Vec3::approximately(ground.normal, Vec3::up()));
     EXPECT_FLOAT_EQ(ground.distance, 1.0F);
-    EXPECT_EQ(errorOf([] { (void)Plane::fromPoints({}, {1.0F, 1.0F, 1.0F}, {2.0F, 2.0F, 2.0F}); }), "The three points lie on one line, so they span no plane.");
-    EXPECT_THROW((void)Plane::fromNormal({}, 1.0F), std::invalid_argument);
+    EXPECT_EQ(errorOf([] { (void)Plane3D::fromPoints({}, {1.0F, 1.0F, 1.0F}, {2.0F, 2.0F, 2.0F}); }), "The three points lie on one line, so they span no plane.");
+    EXPECT_THROW((void)Plane3D::fromNormal({}, 1.0F), std::invalid_argument);
 }
 
 } // namespace haylen::math

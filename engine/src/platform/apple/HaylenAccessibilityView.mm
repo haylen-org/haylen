@@ -3,7 +3,7 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "platform/NativeWindow.hpp"
 #import "platform/apple/HaylenAccessibilityElement.h"
 
@@ -152,7 +152,7 @@ using haylen::platform::AccessibilityElements;
 }
 
 - (CGRect)frameOfElement:(std::uint64_t)identifier {
-    const std::optional<haylen::math::Rect> bounds = elements->getScreenBounds(identifier);
+    const std::optional<haylen::math::Rect2D> bounds = elements->getScreenBounds(identifier);
     if (!bounds) {
         return CGRectZero;
     }

@@ -11,7 +11,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -97,7 +97,7 @@ class Timeline final : public Component {
   protected:
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
 
@@ -164,12 +164,12 @@ class Timeline final : public Component {
     void readKeys(const PropertyReader& reader, std::string_view name, const core::Json& entry, Track& track) const;
 
     [[nodiscard]] float getRowHeight(Context& context) const;
-    [[nodiscard]] math::Rect getRuler(Context& context, const math::Rect& bounds) const;
-    [[nodiscard]] math::Rect getLanes(Context& context, const math::Rect& bounds) const;
-    [[nodiscard]] math::Rect getRow(Context& context, const math::Rect& lanes, std::size_t track) const;
-    [[nodiscard]] float getContentWidth(const math::Rect& lanes) const noexcept;
-    [[nodiscard]] float toX(Context& context, const math::Rect& lanes, double time) const;
-    [[nodiscard]] double toTime(Context& context, const math::Rect& lanes, float x) const;
+    [[nodiscard]] math::Rect2D getRuler(Context& context, const math::Rect2D& bounds) const;
+    [[nodiscard]] math::Rect2D getLanes(Context& context, const math::Rect2D& bounds) const;
+    [[nodiscard]] math::Rect2D getRow(Context& context, const math::Rect2D& lanes, std::size_t track) const;
+    [[nodiscard]] float getContentWidth(const math::Rect2D& lanes) const noexcept;
+    [[nodiscard]] float toX(Context& context, const math::Rect2D& lanes, double time) const;
+    [[nodiscard]] double toTime(Context& context, const math::Rect2D& lanes, float x) const;
     [[nodiscard]] double snapTime(double time) const noexcept;
     [[nodiscard]] double getStep() const noexcept;
 
@@ -179,26 +179,26 @@ class Timeline final : public Component {
     [[nodiscard]] std::size_t getShownTrack(const Target& target) const noexcept;
     [[nodiscard]] double getShownStart(const Target& target) const noexcept;
     [[nodiscard]] double getShownLength(const Target& target) const noexcept;
-    [[nodiscard]] math::Rect getClipRect(Context& context, const math::Rect& lanes, const Target& target) const;
-    [[nodiscard]] math::Rect getKeyRect(Context& context, const math::Rect& lanes, const Target& target) const;
-    [[nodiscard]] std::optional<Target> findTarget(Context& context, const math::Rect& lanes, math::Vec2 point) const;
+    [[nodiscard]] math::Rect2D getClipRect(Context& context, const math::Rect2D& lanes, const Target& target) const;
+    [[nodiscard]] math::Rect2D getKeyRect(Context& context, const math::Rect2D& lanes, const Target& target) const;
+    [[nodiscard]] std::optional<Target> findTarget(Context& context, const math::Rect2D& lanes, math::Vec2 point) const;
     [[nodiscard]] std::vector<Target> listTargets() const;
 
-    void followPan(Context& context, const math::Rect& lanes, const math::Rect& area);
-    void followPress(Context& context, const math::Rect& ruler, const math::Rect& lanes);
-    void followDrag(Context& context, const math::Rect& lanes, math::Vec2 grabbed, math::Vec2 position);
+    void followPan(Context& context, const math::Rect2D& lanes, const math::Rect2D& area);
+    void followPress(Context& context, const math::Rect2D& ruler, const math::Rect2D& lanes);
+    void followDrag(Context& context, const math::Rect2D& lanes, math::Vec2 grabbed, math::Vec2 position);
     void finishDrag(Context& context);
     void followKeys(Context& context, FocusDirection direction);
     void moveTarget(Context& context, const Target& target, double by);
     void seek(Context& context, double value);
-    void reveal(Context& context, const math::Rect& lanes, double start, double end);
-    void describeParts(Context& context, const math::Rect& lanes);
+    void reveal(Context& context, const math::Rect2D& lanes, double start, double end);
+    void describeParts(Context& context, const math::Rect2D& lanes);
 
-    void paintRuler(Painter& painter, Context& context, const math::Rect& ruler, const math::Rect& lanes);
-    void paintTracks(Painter& painter, Context& context, const math::Rect& bounds, const math::Rect& lanes);
-    void paintClip(Painter& painter, Context& context, const math::Rect& lanes, const Target& target);
-    void paintKey(Painter& painter, Context& context, const math::Rect& lanes, const Target& target);
-    void paintPlayhead(Painter& painter, Context& context, const math::Rect& ruler, const math::Rect& lanes);
+    void paintRuler(Painter& painter, Context& context, const math::Rect2D& ruler, const math::Rect2D& lanes);
+    void paintTracks(Painter& painter, Context& context, const math::Rect2D& bounds, const math::Rect2D& lanes);
+    void paintClip(Painter& painter, Context& context, const math::Rect2D& lanes, const Target& target);
+    void paintKey(Painter& painter, Context& context, const math::Rect2D& lanes, const Target& target);
+    void paintPlayhead(Painter& painter, Context& context, const math::Rect2D& ruler, const math::Rect2D& lanes);
 
     std::vector<Track> tracks;
     double duration = 10.0;
@@ -221,8 +221,8 @@ class Timeline final : public Component {
     float paintedOffset = 0.0F;
 
     // Where the ruler and the lanes drew last, which tells the gestures of a press before the frame draws.
-    math::Rect drawnRuler;
-    math::Rect drawnLanes;
+    math::Rect2D drawnRuler;
+    math::Rect2D drawnLanes;
 
     // The points of a key or of the handle of the playhead while they paint, whose storage the next recording reuses.
     std::vector<math::Vec2> points;

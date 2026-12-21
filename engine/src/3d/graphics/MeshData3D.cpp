@@ -275,15 +275,15 @@ void MeshData3D::recomputeBounds() {
     std::tie(box, sphere) = computeBounds(positions);
 }
 
-std::pair<math::Box, math::Sphere> MeshData3D::computeBounds(std::span<const math::Vec3> points) {
-    const math::Box bounds = math::Box::bounds(points);
+std::pair<math::Box3D, math::Sphere3D> MeshData3D::computeBounds(std::span<const math::Vec3> points) {
+    const math::Box3D bounds = math::Box3D::bounds(points);
     const math::Vec3 center = bounds.getCenter();
     float radius = 0.0F;
     for (const math::Vec3 point : points) {
         radius = std::max(radius, math::Vec3::distance(center, point));
     }
 
-    return {bounds, math::Sphere{center, radius}};
+    return {bounds, math::Sphere3D{center, radius}};
 }
 
 std::size_t MeshData3D::getCount(Semantic semantic) const noexcept {

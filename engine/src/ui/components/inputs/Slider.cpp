@@ -44,7 +44,7 @@ math::Vec2 Slider::measureContent(LayoutContext& layout, const Constraints& cons
     return {std::min(constraints.getAvailableWidth(), 360.0F), context.getMetric(Theme::Metric::ControlHeight)};
 }
 
-void Slider::render(Context& context, const math::Rect& bounds) {
+void Slider::render(Context& context, const math::Rect2D& bounds) {
     const Widgets::SliderInteraction sliding = Widgets::slider(context, getTrack(context, bounds), value, minimum, maximum, step);
     bool changed = sliding.changed;
 
@@ -77,7 +77,7 @@ void Slider::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& area = paintContext.getContent();
+    const math::Rect2D& area = paintContext.getContent();
     const float label = getValueWidth(context);
     std::string& shown = context.getFrameText();
     Typography::appendNumber(shown, value, decimals);
@@ -130,7 +130,7 @@ float Slider::getValueWidth(Context& context) const {
     return std::max(widest, context.getMetric(Theme::Metric::SliderValueWidth)) + context.getMetric(Theme::Metric::ItemSpacing);
 }
 
-math::Rect Slider::getTrack(Context& context, const math::Rect& bounds) const {
+math::Rect2D Slider::getTrack(Context& context, const math::Rect2D& bounds) const {
     const float label = getValueWidth(context);
     return context.mirror({bounds.x, bounds.y, std::max(0.0F, bounds.width - label), bounds.height}, bounds);
 }

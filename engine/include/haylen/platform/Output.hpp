@@ -11,7 +11,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Theme.hpp"
 
@@ -89,7 +89,7 @@ class Output final {
     }
 
     // The part of the output that its display leaves free, in its points from its top left corner, such as the map of a car display without the panels that the system draws over it, or the whole output where nothing covers it.
-    [[nodiscard]] const math::Rect& getWorkArea() const noexcept {
+    [[nodiscard]] const math::Rect2D& getWorkArea() const noexcept {
         return workArea;
     }
 
@@ -110,7 +110,7 @@ class Output final {
     math::Color clearColor;
     int surface = 0;
     math::Vec2 surfaceSize;
-    math::Rect workArea;
+    math::Rect2D workArea;
     std::optional<Theme> appearance;
     bool provided = false;
 };

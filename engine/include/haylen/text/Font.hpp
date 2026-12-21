@@ -10,7 +10,7 @@
 #include "haylen/debug/TrackedObject.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
@@ -24,13 +24,13 @@ class Font {
   public:
     // One glyph at the native size of the font: the region of its image in a page, where the image goes from the pen on the baseline, and how far the pen moves after it. A color glyph has the vector image of its colors instead of a region of a page, and its source is the box of that image at the origin. The ink is the box that the outline of a TrueType glyph, or the paint of a color glyph, covers from the pen, which a line grows to hold where it reaches past the metrics of the font, and it stays empty for a bitmap font, whose line height holds its images.
     struct Glyph {
-        math::Rect source{};
+        math::Rect2D source{};
         math::Vec2 offset{};
         float advance = 0.0F;
         std::uint16_t page = 0;
         bool visible = false;
         graphics::VectorImage image{};
-        math::Rect ink{};
+        math::Rect2D ink{};
     };
 
     // A glyph of shaped text at the native size: its index in the font, the code point where its cluster starts, how far the pen moves after it, and where it sits from the pen with y pointing down.

@@ -39,7 +39,7 @@ fountain:writeTo(dots, eye.position)]]
 function ManyParticles:enter()
     local width = (ManyParticles.columns - 1) * ManyParticles.spacing / 2 + 0.6
     local depth = (ManyParticles.rows - 1) * ManyParticles.spacing / 2 + 0.6
-    self:look({bounds = m.box({-width, 0, -depth}, {width, 2.4, depth})})
+    self:look({bounds = m.box3d({-width, 0, -depth}, {width, 2.4, depth})})
     self:ground()
     self.nozzle = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 0.05, bottomRadius = 0.12, height = ManyParticles.mouth, radialSegments = 24}))
     self.fountains = {}

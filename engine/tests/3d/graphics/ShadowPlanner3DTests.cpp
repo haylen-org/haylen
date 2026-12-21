@@ -23,7 +23,7 @@ namespace haylen::graphics3d {
 class ShadowPlanner3DTest : public ::testing::Test {
   protected:
     static constexpr int kMaxImageSize = 8192;
-    static constexpr math::Rect kPixels{2048.0F, 0.0F, 256.0F, 256.0F};
+    static constexpr math::Rect2D kPixels{2048.0F, 0.0F, 256.0F, 256.0F};
 
     void SetUp() override {
         MeshData3D data;

@@ -239,7 +239,7 @@ math::Vec2 Map2D::objectToWorld(math::Vec2 position) const noexcept {
     return {(across - down) * tileSize.x * 0.5F + static_cast<float>(height) * tileSize.x * 0.5F, (across + down) * tileSize.y * 0.5F};
 }
 
-math::Rect Map2D::getPixelBounds() const noexcept {
+math::Rect2D Map2D::getPixelBounds() const noexcept {
     const auto columns = static_cast<float>(width);
     const auto rows = static_cast<float>(height);
     switch (orientation) {
@@ -584,7 +584,7 @@ math::Vec2 Map2D::getCellAnchor(int column, int row) const noexcept {
     return {cell.x, cell.y + tileSize.y};
 }
 
-math::Vec2 Map2D::drawSize(const Tileset& tileset, math::Rect source, math::Vec2 grid) noexcept {
+math::Vec2 Map2D::drawSize(const Tileset& tileset, math::Rect2D source, math::Vec2 grid) noexcept {
     if (!tileset.renderGridSize) {
         return source.getSize();
     }
@@ -598,7 +598,7 @@ math::Vec2 Map2D::drawSize(const Tileset& tileset, math::Rect source, math::Vec2
 }
 
 Map2D::PlacedTile Map2D::placeTile(const Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const {
-    const math::Rect source = tileset.getSource(localId);
+    const math::Rect2D source = tileset.getSource(localId);
     const math::Vec2 imageSize = drawSize(tileset, source, tileSize);
     const math::Vec2 scale{imageSize.x / source.width, imageSize.y / source.height};
     const bool diagonal = (gid & kFlipDiagonal) != 0;

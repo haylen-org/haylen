@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::ui {
@@ -33,10 +33,10 @@ class PopupField final {
     }
 
     // Paints the text, in the muted color of a placeholder when `empty`, and the chevron over the field.
-    static void paint(Painter& painter, Context& context, const math::Rect& content, std::string_view shown, bool empty);
+    static void paint(Painter& painter, Context& context, const math::Rect2D& content, std::string_view shown, bool empty);
 
     // Paints the surface of the field, which the pointer and an open popup change.
-    void paintHighlight(Painter& painter, Context& context, const math::Rect& bounds, bool hovering) const;
+    void paintHighlight(Painter& painter, Context& context, const math::Rect2D& bounds, bool hovering) const;
 
   private:
     bool opened = false;

@@ -39,7 +39,7 @@ bool Popup::isOpen(Context& context) const {
     return context.getFocus().getOverlays().isOpen(getKey());
 }
 
-std::optional<math::Rect> Popup::begin(Context& context, float contentPadding, math::Vec2 content, const math::Rect& anchor, float minimumWidth) {
+std::optional<math::Rect2D> Popup::begin(Context& context, float contentPadding, math::Vec2 content, const math::Rect2D& anchor, float minimumWidth) {
     key = getKey();
     FocusNavigator& focus = context.getFocus();
     if (!focus.getOverlays().isOpen(key)) {

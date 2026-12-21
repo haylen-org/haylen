@@ -55,7 +55,7 @@ class ContractType:
         "quat": "math::Quat",
         "mat3": "math::Mat3",
         "mat4": "math::Mat4",
-        "rect": "math::Rect",
+        "rect": "math::Rect2D",
         "color": "math::Color",
         "transform2d": "math::Transform2D",
         "variant": "core::Variant",

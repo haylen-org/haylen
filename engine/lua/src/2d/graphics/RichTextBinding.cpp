@@ -431,7 +431,7 @@ void RichTextBinding::pushGlyphs(lua_State* L, const haylen::text::Layout& frame
         lua_setfield(L, -2, "index");
         lua::Stack::push(L, glyph.character + 1);
         lua_setfield(L, -2, "character");
-        lua::Stack::push(L, haylen::math::Rect{glyph.position.x, glyph.position.y, glyph.size.x, glyph.size.y});
+        lua::Stack::push(L, haylen::math::Rect2D{glyph.position.x, glyph.position.y, glyph.size.x, glyph.size.y});
         lua_setfield(L, -2, "rect");
         lua::Stack::push(L, glyph.baseline);
         lua_setfield(L, -2, "baseline");

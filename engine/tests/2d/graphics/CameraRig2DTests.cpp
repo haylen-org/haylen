@@ -18,12 +18,12 @@ namespace haylen::graphics2d {
 
 class CameraRig2DTest : public ::testing::Test {
   protected:
-    static constexpr math::Rect kScreen{0.0F, 0.0F, 200.0F, 100.0F};
+    static constexpr math::Rect2D kScreen{0.0F, 0.0F, 200.0F, 100.0F};
 };
 
 TEST_F(CameraRig2DTest, FollowsThroughTheDeadZoneSmoothingAndLimits) {
     Camera camera;
-    camera.limits = math::Rect{0.0F, 0.0F, 1000.0F, 1000.0F};
+    camera.limits = math::Rect2D{0.0F, 0.0F, 1000.0F, 1000.0F};
     CameraRig2D rig(CameraRig2D::Kind::Follow, camera);
     rig.deadZone = {20.0F, 20.0F};
     rig.update({5.0F, 5.0F}, 1.0F, kScreen);
@@ -44,7 +44,7 @@ TEST_F(CameraRig2DTest, FollowsThroughTheDeadZoneSmoothingAndLimits) {
 
     // With limit smoothing the view eases toward the limit instead of stopping at it.
     Camera eased;
-    eased.limits = math::Rect{0.0F, 0.0F, 1000.0F, 1000.0F};
+    eased.limits = math::Rect2D{0.0F, 0.0F, 1000.0F, 1000.0F};
     CameraRig2D easing(CameraRig2D::Kind::Follow, eased);
     easing.positionSmoothing = true;
     easing.limitSmoothing = true;
@@ -147,15 +147,15 @@ TEST_F(CameraRig2DTest, FramesSeveralTargets) {
 TEST_F(CameraRig2DTest, HoldsTheCameraInTheZoneOfTheTargetAndEasesBetweenZones) {
     Camera camera;
     CameraRig2D rig(CameraRig2D::Kind::Zones, camera);
-    rig.setZoneDefaults({.limits = math::Rect{0.0F, 0.0F, 2000.0F, 1000.0F}, .blendTime = 1.0F});
+    rig.setZoneDefaults({.limits = math::Rect2D{0.0F, 0.0F, 2000.0F, 1000.0F}, .blendTime = 1.0F});
     rig.addZone({.name = "hall", .area = {0.0F, 0.0F, 400.0F, 300.0F}});
-    rig.addZone({.name = "arena", .area = {400.0F, 0.0F, 600.0F, 300.0F}, .limits = math::Rect{400.0F, 0.0F, 600.0F, 400.0F}, .zoom = math::Vec2{0.5F, 0.5F}, .offset = {0.0F, -20.0F}});
+    rig.addZone({.name = "arena", .area = {400.0F, 0.0F, 600.0F, 300.0F}, .limits = math::Rect2D{400.0F, 0.0F, 600.0F, 400.0F}, .zoom = math::Vec2{0.5F, 0.5F}, .offset = {0.0F, -20.0F}});
     rig.addZone({.name = "boss", .area = {700.0F, 0.0F, 100.0F, 100.0F}, .priority = 2});
 
     rig.update({100.0F, 100.0F}, 0.0F, kScreen);
     ASSERT_NE(rig.getZone(), nullptr);
     EXPECT_EQ(rig.getZone()->name, "hall");
-    EXPECT_EQ(camera.limits, (math::Rect{0.0F, 0.0F, 400.0F, 300.0F}));
+    EXPECT_EQ(camera.limits, (math::Rect2D{0.0F, 0.0F, 400.0F, 300.0F}));
 
     // Entering another zone eases the limits, the zoom and the offset over the blend time.
     rig.update({500.0F, 150.0F}, 0.5F, kScreen);
@@ -167,7 +167,7 @@ TEST_F(CameraRig2DTest, HoldsTheCameraInTheZoneOfTheTargetAndEasesBetweenZones) 
     EXPECT_NEAR(camera.limits->getBottom(), 350.0F, 0.001F);
     rig.update({500.0F, 150.0F}, 0.6F, kScreen);
     EXPECT_EQ(camera.getZoom(), math::Vec2(0.5F, 0.5F));
-    EXPECT_EQ(camera.limits, (math::Rect{400.0F, 0.0F, 600.0F, 400.0F}));
+    EXPECT_EQ(camera.limits, (math::Rect2D{400.0F, 0.0F, 600.0F, 400.0F}));
 
     // A zone of higher priority wins where zones overlap, and outside every zone the camera takes the limits of the rig.
     rig.update({750.0F, 50.0F}, 2.0F, kScreen);
@@ -175,7 +175,7 @@ TEST_F(CameraRig2DTest, HoldsTheCameraInTheZoneOfTheTargetAndEasesBetweenZones) 
     EXPECT_EQ(rig.getZone()->name, "boss");
     rig.update({1500.0F, 500.0F}, 2.0F, kScreen);
     EXPECT_EQ(rig.getZone(), nullptr);
-    EXPECT_EQ(camera.limits, (math::Rect{0.0F, 0.0F, 2000.0F, 1000.0F}));
+    EXPECT_EQ(camera.limits, (math::Rect2D{0.0F, 0.0F, 2000.0F, 1000.0F}));
     EXPECT_EQ(camera.getZoom(), math::Vec2(1.0F, 1.0F));
 
     rig.removeZone("boss");
@@ -213,7 +213,7 @@ TEST_F(CameraRig2DTest, FollowsTheTargetAlongTheRail) {
 
 TEST_F(CameraRig2DTest, DrawsTheBoxAndTheTargetItFollows) {
     test::EngineFixture fixture;
-    const math::Rect screen = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
+    const math::Rect2D screen = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
     Camera camera;
     CameraRig2D rig(CameraRig2D::Kind::Follow, camera);
     rig.deadZone = {40.0F, 40.0F};

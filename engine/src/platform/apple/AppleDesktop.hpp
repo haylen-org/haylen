@@ -10,8 +10,8 @@
 #include <vector>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Window.hpp"
@@ -25,11 +25,11 @@ class AppleDesktop final {
   public:
     static void setStyle(const WindowStyle& value);
     static void setBackground(const math::Color& value);
-    [[nodiscard]] static math::Rect getFrame();
-    static void setFrame(const math::Rect& value);
+    [[nodiscard]] static math::Rect2D getFrame();
+    static void setFrame(const math::Rect2D& value);
     [[nodiscard]] static std::vector<Display> getDisplays();
     [[nodiscard]] static std::string getWindowDisplayId();
-    void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value);
+    void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value);
     void startDrag();
     void watch();
     void update();
@@ -37,8 +37,8 @@ class AppleDesktop final {
 
   private:
     [[nodiscard]] static NSWindow* getWindow();
-    [[nodiscard]] static math::Rect toDesktop(NSRect rect);
-    [[nodiscard]] static NSRect toScreen(const math::Rect& rect);
+    [[nodiscard]] static math::Rect2D toDesktop(NSRect rect);
+    [[nodiscard]] static NSRect toScreen(const math::Rect2D& rect);
     [[nodiscard]] static std::string getDisplayId(NSScreen* screen);
     [[nodiscard]] static std::vector<Display::Mode> getModes(CGDirectDisplayID display);
     [[nodiscard]] bool isOverRegion(math::Vec2 pixel) const;
@@ -47,7 +47,7 @@ class AppleDesktop final {
 
     NSEvent* lastMouseDown = nil;
     Window::Passthrough passthrough = Window::Passthrough::Off;
-    std::vector<math::Polygon::Outline> regions;
+    std::vector<math::Polygon2D::Outline> regions;
     math::Vec2 pointer;
     bool pointerInside = false;
     bool dragging = false;

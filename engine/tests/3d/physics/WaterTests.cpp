@@ -15,7 +15,7 @@
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Obb.hpp"
+#include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "support/AllocationTracker.hpp"
 
@@ -164,14 +164,14 @@ TEST_F(Water3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     harbor.exclusions = {{.position = {0.0F, -2.0F, 0.0F}, .size = {4.0F, 2.0F, 6.0F}}, {.body = hull, .position = {0.5F, 0.25F, 0.0F}, .size = {1.0F, 0.5F, 0.8F}}};
     const ForceField3D water(world, harbor);
 
-    std::vector<math::Obb> boxes{math::Obb{}};
+    std::vector<math::Obb3D> boxes{math::Obb3D{}};
     water.readExclusionBoxes(boxes);
     ASSERT_EQ(boxes.size(), 2U);
     EXPECT_NEAR(boxes[0].center.y, -2.0F, 1.0e-5F);
     EXPECT_NEAR(boxes[0].halfExtents.z, 3.0F, 1.0e-5F);
 
     // The body turns a quarter around up, so the point half a meter along its x lies half a meter along the negative z of the world.
-    const math::Obb& hold = boxes[1];
+    const math::Obb3D& hold = boxes[1];
     EXPECT_NEAR(hold.center.x, 4.0F, 1.0e-4F);
     EXPECT_NEAR(hold.center.y, 3.25F, 1.0e-4F);
     EXPECT_NEAR(hold.center.z, -0.5F, 1.0e-4F);

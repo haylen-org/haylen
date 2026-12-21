@@ -645,7 +645,7 @@ scene.push({
 
 ## Image
 
-An `Image` holds RGBA pixels on the CPU, for art that code makes, composes or packs before it becomes a texture. Examples are generated portraits, decals stamped into a map or the frames of a [runtime atlas](animation2d.md#atlasbuilder). Areas are rectangles of whole pixels, `{x, y, width, height}` or a `Rect`, and an area left out means the whole image.
+An `Image` holds RGBA pixels on the CPU, for art that code makes, composes or packs before it becomes a texture. Examples are generated portraits, decals stamped into a map or the frames of a [runtime atlas](animation2d.md#atlasbuilder). Areas are rectangles of whole pixels, `{x, y, width, height}` or a `Rect2D`, and an area left out means the whole image.
 
 Work on the task pool, such as `image:blitAsync` and `builder:buildAsync`, reads an image while Lua runs on. So an image that such work still reads is copied before Lua changes it: the work never sees a later change, and Lua never waits for it. The images of the asset cache stay as they were loaded.
 
@@ -940,7 +940,7 @@ local texture = graphics.newTexture(leaf, {filter = 'linear'})
 
 ### image:visibleArea()
 
-Returns the `Rect` around every pixel that shows, or `nil` for an image without visible pixels.
+Returns the `Rect2D` around every pixel that shows, or `nil` for an image without visible pixels.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -1307,7 +1307,7 @@ Lays `text` out with the layout keys of `style`, like `graphics2d.drawText` does
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `quads` | table | One entry per visible glyph in the order the lines show them, each with `position` (`Vec2`, the top-left corner), `size` (`Vec2`), `source` (`Rect` in the page), `page` (counted from 1) and `font`, the font that draws it. A color glyph also has `image`, the `VectorImage` of its colors, which its quad shows in place of a region of a page. Spaces and line breaks have no entry. A shaped cluster, such as a ligature or a letter with its marks, has one entry per glyph the font draws for it. |
+| `quads` | table | One entry per visible glyph in the order the lines show them, each with `position` (`Vec2`, the top-left corner), `size` (`Vec2`), `source` (`Rect2D` in the page), `page` (counted from 1) and `font`, the font that draws it. A color glyph also has `image`, the `VectorImage` of its colors, which its quad shows in place of a region of a page. Spaces and line breaks have no entry. A shaped cluster, such as a ligature or a letter with its marks, has one entry per glyph the font draws for it. |
 | `size` | Vec2 | Width and height of the whole block, as `font:measure` returns them. |
 | `lineCount` | integer | Number of lines after wrapping. |
 
@@ -1358,12 +1358,12 @@ Returns the glyph that `character` shapes to on its own, at the native size, as 
 | Field | Meaning |
 | --- | --- |
 | `index` | The glyph index in the font, 0 for a missing glyph. |
-| `source` | The `Rect` of the glyph in its page. A color glyph lies in no page, and its source is the box of its image at the origin. |
+| `source` | The `Rect2D` of the glyph in its page. A color glyph lies in no page, and its source is the box of its image at the origin. |
 | `offset` | The `Vec2` from the pen on the baseline to the top-left corner of the image. |
 | `advance` | How far the pen moves after the glyph. |
 | `page` | The page that holds the glyph, counted from 1. |
 | `visible` | Whether the glyph draws anything. |
-| `ink` | The `Rect` that the outline of the glyph, or the paint of a color glyph, covers from the pen on the baseline, with y pointing down, which a [natural line](../graphics/text.md#line-heights) grows to hold. It is empty for a glyph without an outline, such as a space, and for every glyph of a bitmap font. |
+| `ink` | The `Rect2D` that the outline of the glyph, or the paint of a color glyph, covers from the pen on the baseline, with y pointing down, which a [natural line](../graphics/text.md#line-heights) grows to hold. It is empty for a glyph without an outline, such as a space, and for every glyph of a bitmap font. |
 | `image` | The `VectorImage` of the colors of a color glyph, as large as its box at the native size, and `nil` for every other glyph. It draws at any size with `graphics2d.drawVector`. |
 
 ```lua

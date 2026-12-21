@@ -181,7 +181,7 @@ math::Vec2 Context::getWheelDistance() const noexcept {
     return wheel.lines * getMetric(Theme::Metric::ScrollLine) + (wheel.points + wheel.momentum) / getBackend().getPointsPerUnit();
 }
 
-Context::WheelScroll Context::takeWheel(ImGuiID area, const math::Rect& bounds, bool horizontal, double position, double maximum, bool hovered) {
+Context::WheelScroll Context::takeWheel(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered) {
     using Motion = WheelScroll::Motion;
     const ScrollArbiter::AxisWheel wheel = getBackend().getScrollArbiter().takeWheel(area, bounds, horizontal, position, maximum, hovered);
     Motion motion = Motion::None;
@@ -202,11 +202,11 @@ void Context::keepDrag(ImGuiID item) {
     getBackend().keepDrag(item);
 }
 
-bool Context::takeDrag(ImGuiID area, const math::Rect& bounds, bool horizontal) {
+bool Context::takeDrag(ImGuiID area, const math::Rect2D& bounds, bool horizontal) {
     return getBackend().getScrollArbiter().takeDrag(area, bounds, horizontal);
 }
 
-float Context::takeEdgeScroll(ImGuiID area, const math::Rect& bounds, bool horizontal, double position, double maximum) {
+float Context::takeEdgeScroll(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum) {
     const float edge = std::min((horizontal ? bounds.width : bounds.height) * 0.25F, getMetric(Theme::Metric::ListRowHeight));
     return getBackend().getScrollArbiter().takeEdgeScroll(area, bounds, horizontal, position, maximum, edge);
 }
@@ -451,8 +451,8 @@ math::Vec2 Context::toDesign(math::Vec2 uiPoint) const noexcept {
     return backend.toDesign(uiPoint);
 }
 
-math::Rect Context::toDesign(const math::Rect& uiRect) const noexcept {
-    return math::Rect::fromMinMax(backend.toDesign(uiRect.getMin()), backend.toDesign(uiRect.getMax()));
+math::Rect2D Context::toDesign(const math::Rect2D& uiRect) const noexcept {
+    return math::Rect2D::fromMinMax(backend.toDesign(uiRect.getMin()), backend.toDesign(uiRect.getMax()));
 }
 
 void Context::holdButton(std::string_view name) {
@@ -564,7 +564,7 @@ const NodeEvent::Cell& Context::describeCell(const Component& component, bool no
     return redirectCollection->describeCell(*redirectCell, component, notice);
 }
 
-void Context::blockPointer(const math::Rect& area) {
+void Context::blockPointer(const math::Rect2D& area) {
     if (displayList == nullptr || drawingNode == nullptr) {
         return;
     }
@@ -577,7 +577,7 @@ std::optional<Panes::Id> Context::getPointerPane() const noexcept {
     return backend.getPane();
 }
 
-void Context::addPointerPart(const math::Rect& area, std::uint32_t part, bool claims) {
+void Context::addPointerPart(const math::Rect2D& area, std::uint32_t part, bool claims) {
     if (displayList == nullptr || drawingNode == nullptr) {
         return;
     }
@@ -596,11 +596,11 @@ void Context::popTranslation() {
     }
 }
 
-void Context::addTouchControl(const math::Rect& area) {
+void Context::addTouchControl(const math::Rect2D& area) {
     backend.addTouchControl(area);
 }
 
-void Context::pushEnclosure(const math::Rect& bounds, float radius) {
+void Context::pushEnclosure(const math::Rect2D& bounds, float radius) {
     enclosures.push_back({.bounds = bounds, .radius = radius, .pane = backend.getPane()});
 }
 
@@ -609,7 +609,7 @@ void Context::popEnclosure() {
 }
 
 // A corner of the highlight that lies within the radius of the matching corner of the enclosure, on both axes, rounds by that radius less the inset, so the gap between the two curves stays even.
-std::array<float, 4> Context::getInnerRadii(const math::Rect& bounds, float radius) const {
+std::array<float, 4> Context::getInnerRadii(const math::Rect2D& bounds, float radius) const {
     std::array<float, 4> radii{radius, radius, radius, radius};
     if (enclosures.empty() || enclosures.back().radius <= 0.0F || enclosures.back().pane != backend.getPane()) {
         return radii;
@@ -667,7 +667,7 @@ void Context::endPane() {
 }
 
 // Each pane has its flight pane, which every flight of the frame drawn in it adds to, so its draws stay with the draws of its pane, such as the GUIs under a modal presentation.
-void Context::beginFlight(const math::Rect& area) {
+void Context::beginFlight(const math::Rect2D& area) {
     const std::optional<Panes::Id> outer = backend.getPane();
     beginPane({.id = Panes::makeId("flight", outer.value_or(0)), .area = area, .input = false, .stack = Panes::Stack::Front});
 }
@@ -737,7 +737,7 @@ void Context::play(const DrawList& list) {
     }
 }
 
-std::optional<math::Rect> Context::getClip() const {
+std::optional<math::Rect2D> Context::getClip() const {
     const Reshape shape = getPaneReshape();
     if (shape.scale.x == 0.0F || shape.scale.y == 0.0F) {
         return std::nullopt;
@@ -747,8 +747,8 @@ std::optional<math::Rect> Context::getClip() const {
     return toNodes.apply(ImGuiConverter::toRect(ImGui::GetCurrentWindow()->ClipRect));
 }
 
-void Context::pushClip(const math::Rect& bounds) {
-    const math::Rect clip = getPaneReshape().apply(bounds);
+void Context::pushClip(const math::Rect2D& bounds) {
+    const math::Rect2D clip = getPaneReshape().apply(bounds);
     ImGui::PushClipRect(ImGuiConverter::toImVec2(clip.getMin()), ImGuiConverter::toImVec2(clip.getMax()), true);
     if (displayList != nullptr) {
         displayList->pushClip(bounds, getPointerPane());
@@ -792,7 +792,7 @@ const std::string& Context::getLanguage() const noexcept {
     return writings.back().language;
 }
 
-math::Rect Context::mirror(const math::Rect& rect, const math::Rect& area) const noexcept {
+math::Rect2D Context::mirror(const math::Rect2D& rect, const math::Rect2D& area) const noexcept {
     if (!isRightToLeft()) {
         return rect;
     }

@@ -261,7 +261,7 @@ TEST(Renderer2DTest, RendersLitWorldsTargetsAndStaticBatches) {
     EXPECT_EQ(stats.sprites, 20000U + 100U + 2U);
     EXPECT_GE(stats.passes, 4U);
     EXPECT_EQ(StaticSpriteBatch{}.size(), 0U);
-    EXPECT_EQ(StaticSpriteBatch{}.getBounds(), math::Rect{});
+    EXPECT_EQ(StaticSpriteBatch{}.getBounds(), math::Rect2D{});
     EXPECT_FALSE(StaticSpriteBatch{}.getTexture().isValid());
 }
 
@@ -272,14 +272,14 @@ TEST(Renderer2DTest, RejectsInvalidUse) {
 
     EXPECT_THROW(renderer.draw({.texture = texture}), std::logic_error);
     EXPECT_THROW((void)renderer.getCanvasUnitSize(), std::logic_error);
-    EXPECT_EQ(renderer.getCanvasBounds(), math::Rect{});
+    EXPECT_EQ(renderer.getCanvasBounds(), math::Rect2D{});
     renderer.beginScreen();
     EXPECT_THROW(renderer.draw({}), std::invalid_argument);
     EXPECT_THROW(renderer.drawBatch({}, std::vector<SpriteInstance>(1)), std::invalid_argument);
     EXPECT_THROW(renderer.drawNineSlice({}, {}), std::invalid_argument);
     EXPECT_THROW(renderer.drawNineSlice({.texture = texture, .fill = NineSlice::Fill::Tile}, {0.0F, 0.0F, 100.0F, 40.0F}, math::Color::white(), {}, 0.0F), std::invalid_argument);
     Camera shapeless;
-    shapeless.viewport = math::Rect{0.0F, 0.0F, std::nanf(""), 10.0F};
+    shapeless.viewport = math::Rect2D{0.0F, 0.0F, std::nanf(""), 10.0F};
     EXPECT_THROW(renderer.beginWorld(shapeless), std::invalid_argument);
     EXPECT_THROW(renderer.drawMesh(texture, std::vector<MeshVertex>(1), std::vector<std::uint32_t>{0, 0, 3}), std::invalid_argument);
     EXPECT_THROW(renderer.drawMesh(texture, std::vector<MeshVertex>(4), std::vector<std::uint32_t>{0, 1, 2, 3}), std::invalid_argument);
@@ -626,24 +626,24 @@ TEST(Renderer2DTest, DrawsCameraViewports) {
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 64);
     Camera left;
-    left.viewport = math::Rect{0.0F, 0.0F, 960.0F, 1080.0F};
+    left.viewport = math::Rect2D{0.0F, 0.0F, 960.0F, 1080.0F};
     Camera right = left;
-    right.viewport = math::Rect{960.0F, 0.0F, 960.0F, 1080.0F};
+    right.viewport = math::Rect2D{960.0F, 0.0F, 960.0F, 1080.0F};
     right.setZoom({2.0F, 2.0F});
     Camera minimap;
-    minimap.viewport = math::Rect{16.0F, 16.0F, 32.0F, 32.0F};
+    minimap.viewport = math::Rect2D{16.0F, 16.0F, 32.0F, 32.0F};
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(left, {.ambientLight = math::Color::black()});
-        EXPECT_EQ(renderer.getCanvasBounds(), (math::Rect{-480.0F, -540.0F, 960.0F, 1080.0F}));
+        EXPECT_EQ(renderer.getCanvasBounds(), (math::Rect2D{-480.0F, -540.0F, 960.0F, 1080.0F}));
         renderer.draw({.texture = texture});
         renderer.beginWorld(right, {.postProcess = PostProcess{}});
         EXPECT_FLOAT_EQ(renderer.getCanvasUnitSize(), 0.5F);
         renderer.draw({.texture = texture});
         renderer.beginTarget(target, minimap);
-        EXPECT_EQ(renderer.getCanvasBounds(), (math::Rect{-16.0F, -16.0F, 32.0F, 32.0F}));
+        EXPECT_EQ(renderer.getCanvasBounds(), (math::Rect2D{-16.0F, -16.0F, 32.0F, 32.0F}));
         renderer.pushClip({-8.0F, -8.0F, 16.0F, 16.0F});
         renderer.draw({.texture = texture});
     });
@@ -652,7 +652,7 @@ TEST(Renderer2DTest, DrawsCameraViewports) {
     // Every lit or post-processed viewport keeps its own targets, sized to its part of the screen.
     EXPECT_EQ(stats.passes, 4U);
     Camera empty;
-    empty.viewport = math::Rect{0.0F, 0.0F, 0.0F, 10.0F};
+    empty.viewport = math::Rect2D{0.0F, 0.0F, 0.0F, 10.0F};
     fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginScreen();
     EXPECT_THROW(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(empty), std::invalid_argument);
     EXPECT_THROW(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginTarget(target, empty), std::invalid_argument);
@@ -1003,13 +1003,13 @@ TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
 // A clip covers the pixels whose centers lie inside it, whatever the fractions of its edges, so content never shows one pixel past a scroll area nor loses one inside it.
 TEST(Renderer2DTest, ClipsToThePixelsWhoseCentersLieInside) {
     const Canvas canvas{.viewSize = {100.0F, 100.0F}};
-    const math::Rect pass{0.0F, 0.0F, 100.0F, 100.0F};
-    EXPECT_EQ(FrameSubmitter::getScissor(canvas, {10.6F, 10.6F, 19.8F, 19.8F}, pass), (math::Rect{11.0F, 11.0F, 19.0F, 19.0F}));
-    EXPECT_EQ(FrameSubmitter::getScissor(canvas, {10.4F, 0.0F, 20.2F, 5.0F}, pass), (math::Rect{10.0F, 0.0F, 21.0F, 5.0F}));
+    const math::Rect2D pass{0.0F, 0.0F, 100.0F, 100.0F};
+    EXPECT_EQ(FrameSubmitter::getScissor(canvas, {10.6F, 10.6F, 19.8F, 19.8F}, pass), (math::Rect2D{11.0F, 11.0F, 19.0F, 19.0F}));
+    EXPECT_EQ(FrameSubmitter::getScissor(canvas, {10.4F, 0.0F, 20.2F, 5.0F}, pass), (math::Rect2D{10.0F, 0.0F, 21.0F, 5.0F}));
 
     // A pass one and a half times the size of the view puts the clip on the pixels it covers there, inside the pass.
-    const math::Rect scaled{20.0F, 0.0F, 150.0F, 150.0F};
-    EXPECT_EQ(FrameSubmitter::getScissor(canvas, {-10.0F, 50.0F, 70.0F, 70.0F}, scaled), (math::Rect{20.0F, 75.0F, 90.0F, 75.0F}));
+    const math::Rect2D scaled{20.0F, 0.0F, 150.0F, 150.0F};
+    EXPECT_EQ(FrameSubmitter::getScissor(canvas, {-10.0F, 50.0F, 70.0F, 70.0F}, scaled), (math::Rect2D{20.0F, 75.0F, 90.0F, 75.0F}));
     EXPECT_EQ(FrameSubmitter::getScissor(canvas, {200.0F, 0.0F, 10.0F, 10.0F}, scaled).width, 0.0F);
 }
 
@@ -1090,10 +1090,10 @@ TEST(Renderer2DTest, SplitsADestinationIntoWholePixels) {
     test::EngineFixture fixture;
     RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     state.pixelRect = {0.0F, 0.0F, 1365.0F, 767.0F};
-    const math::Rect left = state.getPassRect({.kind = Canvas::Kind::World, .frame = {0.0F, 0.0F, 0.5F, 0.5F}});
-    const math::Rect right = state.getPassRect({.kind = Canvas::Kind::World, .frame = {0.5F, 0.5F, 0.5F, 0.5F}});
-    EXPECT_EQ(left, (math::Rect{0.0F, 0.0F, 683.0F, 384.0F}));
-    EXPECT_EQ(right, (math::Rect{683.0F, 384.0F, 682.0F, 383.0F}));
+    const math::Rect2D left = state.getPassRect({.kind = Canvas::Kind::World, .frame = {0.0F, 0.0F, 0.5F, 0.5F}});
+    const math::Rect2D right = state.getPassRect({.kind = Canvas::Kind::World, .frame = {0.5F, 0.5F, 0.5F, 0.5F}});
+    EXPECT_EQ(left, (math::Rect2D{0.0F, 0.0F, 683.0F, 384.0F}));
+    EXPECT_EQ(right, (math::Rect2D{683.0F, 384.0F, 682.0F, 383.0F}));
 }
 
 // Labels whose numbers change every frame lay out new text in the layouts that the font gives up and draw it without allocating, once the font holds as many layouts as it keeps and their storage has grown.

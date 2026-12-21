@@ -10,7 +10,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 struct lua_State;
 
@@ -46,7 +46,7 @@ class Gizmo3DBinding final {
     struct Pointer {
         haylen::math::Ray3D ray{};
         bool touch = false;
-        haylen::math::Rect destination{};
+        haylen::math::Rect2D destination{};
     };
 
     [[nodiscard]] static haylen::graphics3d::Gizmo3D& check(lua_State* L);
@@ -61,7 +61,7 @@ class Gizmo3DBinding final {
 
     // Reads the pointer at the index: a ray, or two numbers of a point of the destination, then the options.
     [[nodiscard]] static Pointer readPointer(lua_State* L, const haylen::graphics3d::Camera3D& camera, int index);
-    [[nodiscard]] static haylen::graphics::GizmoView getView(const haylen::graphics3d::Camera3D& camera, const haylen::math::Rect& destination);
+    [[nodiscard]] static haylen::graphics::GizmoView getView(const haylen::graphics3d::Camera3D& camera, const haylen::math::Rect2D& destination);
 
     // Pushes the name of a handle, or `nil` for none.
     static void pushHandle(lua_State* L, const haylen::graphics::GizmoHandle* handle);

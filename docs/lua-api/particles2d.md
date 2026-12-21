@@ -79,7 +79,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `texture` | Texture | required | The particle image. |
-| `frames` | table | none | The source `Rect` values of the frames. Without frames or a frame grid, each particle shows the whole texture. |
+| `frames` | table | none | The source `Rect2D` values of the frames. Without frames or a frame grid, each particle shows the whole texture. |
 | `frameGrid` | table | none | `{columns, rows, count = 0}` cuts the texture into equal frames, row by row, of which the first `count` play, all of them when it is 0. An emitter takes frames or a frame grid, not both. |
 | `frameMode` | string | `'overLife'` | The frames play once across the life with `'overLife'`, loop at the frame rate with `'loop'`, loop from a random frame with `'loopRandomStart'`, or stay on one random frame for the whole life with `'random'`. |
 | `frameRate` | number | `10` | Frames per second of the looping modes. |
@@ -385,7 +385,7 @@ local blue = particles2d.newEmitter(sparks, {colors = {'#FFA0E0FF', '#002080FF'}
 | `cycleTime` | number | read | The seconds that have passed in the current emission cycle. |
 | `config` | table | read | The current configuration as an emitter options table without `seed`. |
 
-The table of `config` is a copy, so change the emitter with `emitter:configure`. It goes back into `particles2d.newEmitter` as it is. Its ranges and counts are `{min, max}` pairs, and its curves are in the forms the options take. Its `gravity`, `shapeSize` and points are `Vec2` values, its `colors` are `Color` values, its `frames` and `bounds` are `Rect` values, and the `effect` of each sub-emitter is its options table.
+The table of `config` is a copy, so change the emitter with `emitter:configure`. It goes back into `particles2d.newEmitter` as it is. Its ranges and counts are `{min, max}` pairs, and its curves are in the forms the options take. Its `gravity`, `shapeSize` and points are `Vec2` values, its `colors` are `Color` values, its `frames` and `bounds` are `Rect2D` values, and the `effect` of each sub-emitter is its options table.
 
 ```lua
 local graphics = require('haylen.graphics')

@@ -23,7 +23,7 @@ core::Json MenuButton::writeItems(std::string_view) const {
     return ChoiceItem::writeList(items);
 }
 
-void MenuButton::render(Context& context, const math::Rect&) {
+void MenuButton::render(Context& context, const math::Rect2D&) {
     if (pressButton(context)) {
         popup.open(context);
     }

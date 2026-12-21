@@ -12,7 +12,7 @@ namespace haylen::math {
 // Remembers which sample occupies each cell of a grid whose cells are small enough to hold at most one sample.
 class PoissonDisk2D::Grid final {
   public:
-    Grid(const Rect& sampledArea, float size) : area(sampledArea), cellSize(size), columns(cellCount(sampledArea.width, size, sampledArea.height)), rows(cellCount(sampledArea.height, size, sampledArea.width)), cells(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows), -1) {}
+    Grid(const Rect2D& sampledArea, float size) : area(sampledArea), cellSize(size), columns(cellCount(sampledArea.width, size, sampledArea.height)), rows(cellCount(sampledArea.height, size, sampledArea.width)), cells(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows), -1) {}
 
     void insert(Vec2 point, int sampleIndex) {
         cells[cellIndex(columnOf(point), rowOf(point))] = sampleIndex;
@@ -71,7 +71,7 @@ class PoissonDisk2D::Grid final {
         return static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
     }
 
-    Rect area;
+    Rect2D area;
     float cellSize;
     int columns;
     int rows;

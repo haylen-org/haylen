@@ -104,8 +104,8 @@ TEST_F(DatePickerTest, StartsTheWeeksOnTheFirstDayOfTheLanguage) {
     EXPECT_LT(findDrawnText(getUi(), "Sa.").origin.x, findDrawnText(getUi(), "So.").origin.x);
 
     // The first of December 2026 is a Tuesday, the second cell of a German week.
-    const math::Rect first = findElement("Dienstag, 1. Dezember 2026").bounds;
-    const math::Rect monday = findElement("Montag, 7. Dezember 2026").bounds;
+    const math::Rect2D first = findElement("Dienstag, 1. Dezember 2026").bounds;
+    const math::Rect2D monday = findElement("Montag, 7. Dezember 2026").bounds;
     EXPECT_GT(first.x, monday.x);
     EXPECT_LT(first.y, monday.y);
 }

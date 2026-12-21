@@ -21,7 +21,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextCurve.hpp"
@@ -82,10 +82,10 @@ class Context final {
         math::Color color = math::Color::white();
 
         // Returns where a rectangle of the node lands on the screen.
-        [[nodiscard]] math::Rect apply(const math::Rect& rect) const noexcept {
+        [[nodiscard]] math::Rect2D apply(const math::Rect2D& rect) const noexcept {
             const math::Vec2 first = rect.getMin() * scale + offset;
             const math::Vec2 second = rect.getMax() * scale + offset;
-            return math::Rect::fromMinMax(math::Vec2::min(first, second), math::Vec2::max(first, second));
+            return math::Rect2D::fromMinMax(math::Vec2::min(first, second), math::Vec2::max(first, second));
         }
 
         [[nodiscard]] math::Transform2D toTransform() const noexcept {
@@ -253,16 +253,16 @@ class Context final {
     [[nodiscard]] math::Vec2 getWheelDistance() const noexcept;
 
     // Returns the wheel of the frame for an area that scrolls along one axis, and nothing while the gesture belongs to another area. A gesture keeps the axis it starts along and goes to the innermost area under the pointer that can move along it the way it scrolls, then stays with that area until it pauses. The `position` is how far the area shows from its top or left end, out of `maximum`, and `hovered` says whether the pointer is over the area and nothing covers it.
-    [[nodiscard]] WheelScroll takeWheel(ImGuiID area, const math::Rect& bounds, bool horizontal, double position, double maximum, bool hovered);
+    [[nodiscard]] WheelScroll takeWheel(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered);
 
     // Returns whether the finger that drags belongs to an area that it pressed and that can scroll along `horizontal`. The finger goes to the innermost such area once it travels past the slop along that axis more than across it, or at once to an area whose gliding content it caught, and stays with it until it lifts.
-    [[nodiscard]] bool takeDrag(ImGuiID area, const math::Rect& bounds, bool horizontal);
+    [[nodiscard]] bool takeDrag(ImGuiID area, const math::Rect2D& bounds, bool horizontal);
 
     // Keeps the finger that holds `item` when it travels or shares the screen, for a control that follows the pointer while held, such as a slider. A finger lets go of every other item then, so a swipe or a pinch never clicks it.
     void keepDrag(ImGuiID item);
 
     // Returns how far an area scrolls in this frame, toward its bottom or right end when positive, while the player drags an item near one of its ends: within a quarter of its length or the theme metric `listRowHeight`, whichever is shorter, in the innermost area that can move that way, faster the closer the item gets to the edge. The `position` is how far the area shows from its top or left end, out of `maximum`.
-    [[nodiscard]] float takeEdgeScroll(ImGuiID area, const math::Rect& bounds, bool horizontal, double position, double maximum);
+    [[nodiscard]] float takeEdgeScroll(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum);
 
     // A scroll that brings a node into view hands the arguments of its `scrollTo` to the scrolls that draw in this frame and the next one, since a command may come between two frames, so every scroll that holds the node brings it into view too, from the innermost one out to the scrolls around it.
     void revealNode(const core::Json& arguments);
@@ -346,7 +346,7 @@ class Context final {
     [[nodiscard]] std::u32string_view getFrameCodePoints(std::string_view text);
 
     // Returns storage for the boxes of a selection that a component draws, which frames reuse.
-    [[nodiscard]] std::vector<math::Rect>& getSelectionBoxes() noexcept {
+    [[nodiscard]] std::vector<math::Rect2D>& getSelectionBoxes() noexcept {
         return selectionBoxes;
     }
 
@@ -402,7 +402,7 @@ class Context final {
     // Converts between design coordinates, such as those of a touch, and UI coordinates.
     [[nodiscard]] math::Vec2 toUi(math::Vec2 designPoint) const noexcept;
     [[nodiscard]] math::Vec2 toDesign(math::Vec2 uiPoint) const noexcept;
-    [[nodiscard]] math::Rect toDesign(const math::Rect& uiRect) const noexcept;
+    [[nodiscard]] math::Rect2D toDesign(const math::Rect2D& uiRect) const noexcept;
 
     void beginFrame(double now, float delta) noexcept;
     [[nodiscard]] std::uint64_t getFrame() const noexcept {
@@ -454,7 +454,7 @@ class Context final {
     }
 
     // The node being drawn takes the pointer over an area of the window being built, such as the frame of its popup or the box of a touch control while it shows, which keeps the pointer from the app and from what lies under it, unless the node draws inside a node that lets the pointer through.
-    void blockPointer(const math::Rect& area);
+    void blockPointer(const math::Rect2D& area);
 
     // A node whose `pointer` is `none` draws itself and the nodes inside it between these calls, so the areas they block or take keep no pointer.
     void beginIgnoringPointer() noexcept {
@@ -484,7 +484,7 @@ class Context final {
     [[nodiscard]] std::optional<Panes::Id> getPointerPane() const noexcept;
 
     // Adds a part of the node being drawn that a press presses on its own, such as the arrow of a stepper or a row of a list, to the display list of its GUI, inside the node, with the id that names it in the pointer state of the node and whether a press on it claims the pointer at once, such as the knob of a slider that follows the pointer wherever it moves.
-    void addPointerPart(const math::Rect& area, std::uint32_t part, bool claims = false);
+    void addPointerPart(const math::Rect2D& area, std::uint32_t part, bool claims = false);
 
     // The layout of the GUIs depends on what every node reads from around it, the theme, the fonts, the text scale, the direction of the UI and the images, so a change of any of them changes the revision, and every measure that the GUIs kept from an earlier revision is measured again.
     void changeLayoutEnvironment() noexcept {
@@ -566,14 +566,14 @@ class Context final {
     }
 
     // A touch control marks its area every frame it draws, so a finger that lands on it belongs to the touch controls until it lifts, as `Backend` describes.
-    void addTouchControl(const math::Rect& area);
+    void addTouchControl(const math::Rect2D& area);
 
     // A rounded surface pushes its area and corner radius around the drawing of the nodes inside it, so their highlights round concentric with its corners. Popups, dialogs and the other windows of their own never take the corners of a surface around them.
-    void pushEnclosure(const math::Rect& bounds, float radius);
+    void pushEnclosure(const math::Rect2D& bounds, float radius);
     void popEnclosure();
 
     // Returns the radii of the top-left, top-right, bottom-right and bottom-left corners of a highlight, such as a selected row: concentric with a corner of the innermost enclosure that the highlight comes within its radius of, and `radius` elsewhere.
-    [[nodiscard]] std::array<float, 4> getInnerRadii(const math::Rect& bounds, float radius) const;
+    [[nodiscard]] std::array<float, 4> getInnerRadii(const math::Rect2D& bounds, float radius) const;
 
     // Nodes whose transform scales, fades or tints them push it around their drawing, with the shift that moves only how they look, such as a node that slides to its new place.
     void pushReshape(const Transform& shape, math::Vec2 center, math::Vec2 shift = {});
@@ -584,7 +584,7 @@ class Context final {
     void endPane();
 
     // Draws what follows until `endFlight` in the flight pane of the pane being drawn, above the panes of every GUI, cut to the area and without the transforms of the nodes around it, as a shared element that flies between two screens. The pane takes no input.
-    void beginFlight(const math::Rect& area);
+    void beginFlight(const math::Rect2D& area);
     void endFlight();
 
     // Draws what follows until `endDragLayer` in the drag layer, a pane above the panes of every GUI that takes no input, without the transforms of the nodes around it, such as what the pointer drags.
@@ -596,10 +596,10 @@ class Context final {
     [[nodiscard]] Reshape getPaneReshape() const;
 
     // Returns the clip of the current pane in the units of the nodes being drawn, which is the part of the screen where they show, or nothing while the transforms drawn in the window scale them to nothing.
-    [[nodiscard]] std::optional<math::Rect> getClip() const;
+    [[nodiscard]] std::optional<math::Rect2D> getClip() const;
 
     // Clips what the node draws next to a rectangle in its units until `popClip`, which the display list of the GUI being drawn records too, for the window it draws in.
-    void pushClip(const math::Rect& bounds);
+    void pushClip(const math::Rect2D& bounds);
     void popClip() const;
 
     // The direction and language of the whole UI, which nodes change for themselves and their children by pushing their own around their measuring and drawing. The direction is left to right or right to left, and the language is a BCP 47 tag or empty.
@@ -613,7 +613,7 @@ class Context final {
     [[nodiscard]] const std::string& getLanguage() const noexcept;
 
     // Returns where a rectangle laid out inside an area from the left goes in the direction of the UI, which is its mirror image across the area when the UI reads right to left.
-    [[nodiscard]] math::Rect mirror(const math::Rect& rect, const math::Rect& area) const noexcept;
+    [[nodiscard]] math::Rect2D mirror(const math::Rect2D& rect, const math::Rect2D& area) const noexcept;
 
     // Returns where an extent starts along the width of an area, where start and end follow the direction of the UI.
     [[nodiscard]] float alignHorizontally(Alignment alignment, float start, float available, float size) const noexcept;
@@ -668,7 +668,7 @@ class Context final {
     [[nodiscard]] static Reshape compose(const Reshape& outer, const Transform& shape, math::Vec2 center, math::Vec2 shift) noexcept;
 
     struct Enclosure {
-        math::Rect bounds;
+        math::Rect2D bounds;
         float radius = 0.0F;
         std::optional<Panes::Id> pane;
     };
@@ -706,7 +706,7 @@ class Context final {
     std::size_t frameCodePointCount = 0;
     std::deque<DrawList> frameDrawLists;
     std::size_t frameDrawListCount = 0;
-    std::vector<math::Rect> selectionBoxes;
+    std::vector<math::Rect2D> selectionBoxes;
 
     // The direction and language in effect, from the whole UI at the bottom to the node being drawn at the top.
     std::vector<Writing> writings{Writing{}};

@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "haylen/3d/spatial/KdTree.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Random.hpp"
@@ -45,7 +45,7 @@ class KdTree3DTest : public ::testing::Test {
     }
 
     Ids ids;
-    std::vector<math::Sphere> spheres;
+    std::vector<math::Sphere3D> spheres;
     KdTree tree;
 };
 
@@ -56,23 +56,23 @@ TEST_F(KdTree3DTest, AnswersEveryQueryLikeASearchThroughEverySphere) {
     std::vector<Neighbor> neighbors;
     for (int round = 0; round < 80; ++round) {
         const math::Vec3 center{random.range(-40.0F, 40.0F), random.range(-40.0F, 40.0F), random.range(-40.0F, 40.0F)};
-        const math::Box area = math::Box::fromCenter(center, {random.range(0.0F, 20.0F), random.range(0.0F, 20.0F), random.range(0.0F, 20.0F)});
+        const math::Box3D area = math::Box3D::fromCenter(center, {random.range(0.0F, 20.0F), random.range(0.0F, 20.0F), random.range(0.0F, 20.0F)});
         tree.query(area, found);
-        EXPECT_EQ(found, bruteForce([&area](const math::Sphere& sphere) { return sphere.intersects(area); })) << round;
+        EXPECT_EQ(found, bruteForce([&area](const math::Sphere3D& sphere) { return sphere.intersects(area); })) << round;
 
-        const math::Sphere probe{center, random.range(0.0F, 10.0F)};
+        const math::Sphere3D probe{center, random.range(0.0F, 10.0F)};
         tree.querySphere(probe, found);
-        EXPECT_EQ(found, bruteForce([&probe](const math::Sphere& sphere) { return sphere.intersects(probe); })) << round;
+        EXPECT_EQ(found, bruteForce([&probe](const math::Sphere3D& sphere) { return sphere.intersects(probe); })) << round;
 
         const math::Mat4 view = math::Mat4::lookAt(center * 2.0F, {});
-        const math::Frustum frustum = math::Frustum::fromMatrix(math::Mat4::perspective({.nearPlane = 0.5F, .farPlane = random.range(10.0F, 120.0F)}) * view, math::Mat4::DepthRange::ZeroToOne);
+        const math::Frustum3D frustum = math::Frustum3D::fromMatrix(math::Mat4::perspective({.nearPlane = 0.5F, .farPlane = random.range(10.0F, 120.0F)}) * view, math::Mat4::DepthRange::ZeroToOne);
         tree.queryFrustum(frustum, found);
-        EXPECT_EQ(found, bruteForce([&frustum](const math::Sphere& sphere) { return frustum.classify(sphere) != math::Frustum::Containment::Outside; })) << round;
+        EXPECT_EQ(found, bruteForce([&frustum](const math::Sphere3D& sphere) { return frustum.classify(sphere) != math::Frustum3D::Containment::Outside; })) << round;
 
         const math::Ray3D ray{center * 1.5F, (-center).getNormalized(), std::numeric_limits<float>::infinity()};
         tree.raycast(ray, 0, hits);
         std::vector<float> distances;
-        for (const math::Sphere& sphere : spheres) {
+        for (const math::Sphere3D& sphere : spheres) {
             if (const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, sphere)) {
                 distances.push_back(hit->distance);
             }
@@ -107,12 +107,12 @@ TEST_F(KdTree3DTest, NeedsABuildAfterEveryChange) {
     tree.build();
     tree.queryPoint({1.0F, 2.0F, 3.4F}, found);
     EXPECT_TRUE(std::ranges::binary_search(found, std::uint64_t{9999}));
-    EXPECT_EQ(tree.getSphere(9999), (math::Sphere{{1.0F, 2.0F, 3.0F}, 0.5F}));
+    EXPECT_EQ(tree.getSphere(9999), (math::Sphere3D{{1.0F, 2.0F, 3.0F}, 0.5F}));
     EXPECT_TRUE(tree.remove(9999));
     EXPECT_FALSE(tree.remove(9999));
     EXPECT_FALSE(tree.getSphere(9999).has_value());
 
-    const std::vector<math::Sphere> refused{{{0.0F, 0.0F, 0.0F}, 1.0F}, {{0.0F, 0.0F, 0.0F}, -1.0F}};
+    const std::vector<math::Sphere3D> refused{{{0.0F, 0.0F, 0.0F}, 1.0F}, {{0.0F, 0.0F, 0.0F}, -1.0F}};
     EXPECT_THROW(tree.setAll(std::vector<std::uint64_t>{1, 2}, refused), std::invalid_argument);
     EXPECT_THROW(tree.set(1, {std::numeric_limits<float>::infinity(), 0.0F, 0.0F}), std::invalid_argument);
     tree.build();

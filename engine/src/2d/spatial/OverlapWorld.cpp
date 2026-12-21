@@ -74,7 +74,7 @@ OverlapWorld::Entity& OverlapWorld::find(std::uint32_t entity) {
 }
 
 // A mirrored entity places the box `x, y, width, height` at `-x - width, y`, which flips it around the origin of the entity.
-math::Rect OverlapWorld::placeBox(const Entity& entity, const math::Rect& rect) const noexcept {
+math::Rect2D OverlapWorld::placeBox(const Entity& entity, const math::Rect2D& rect) const noexcept {
     const float x = entity.mirrored ? -rect.x - rect.width : rect.x;
     return {entity.position.x + x, entity.position.y + rect.y, rect.width, rect.height};
 }
@@ -154,7 +154,7 @@ void OverlapWorld::step() noexcept {
     std::erase_if(rests, [](auto& rest) { return --rest.second == 0; });
 }
 
-bool OverlapWorld::overlaps(const math::Rect& first, const math::Rect& second) const noexcept {
+bool OverlapWorld::overlaps(const math::Rect2D& first, const math::Rect2D& second) const noexcept {
     if (options.touching) {
         return first.getLeft() <= second.getRight() && first.getRight() >= second.getLeft() && first.getTop() <= second.getBottom() && first.getBottom() >= second.getTop();
     }
@@ -178,21 +178,21 @@ void OverlapWorld::collectPair(std::uint32_t source, std::uint32_t target, std::
             continue;
         }
 
-        const math::Rect hitRect = placeBox(from, hitting.rect);
+        const math::Rect2D hitRect = placeBox(from, hitting.rect);
         for (std::size_t second = 0; second < toBoxes.size(); ++second) {
             const Box& hit = toBoxes[second];
             if ((hitting.mask & hit.layers) == 0 || distance > hitting.depth + hit.depth) {
                 continue;
             }
 
-            const math::Rect hitBy = placeBox(to, hit.rect);
+            const math::Rect2D hitBy = placeBox(to, hit.rect);
             if (!overlaps(hitRect, hitBy)) {
                 continue;
             }
 
             const math::Vec2 minimum = math::Vec2::max(hitRect.getMin(), hitBy.getMin());
             const math::Vec2 maximum = math::Vec2::min(hitRect.getMax(), hitBy.getMax());
-            contacts.push_back({.source = source, .sourceBox = static_cast<std::uint32_t>(first + 1), .target = target, .targetBox = static_cast<std::uint32_t>(second + 1), .overlap = math::Rect::fromMinMax(minimum, maximum)});
+            contacts.push_back({.source = source, .sourceBox = static_cast<std::uint32_t>(first + 1), .target = target, .targetBox = static_cast<std::uint32_t>(second + 1), .overlap = math::Rect2D::fromMinMax(minimum, maximum)});
         }
     }
 }
@@ -217,7 +217,7 @@ void OverlapWorld::collect(std::vector<Contact>& contacts) const {
 
         // Candidates of the hash grid come in the order the entities were added, the same order the test of every pair uses.
         candidates.clear();
-        const math::Rect bounds = placeBox(from, sets[from.set - 1].bounds);
+        const math::Rect2D bounds = placeBox(from, sets[from.set - 1].bounds);
         grid->query(options.touching ? bounds.expanded(1.0e-3F) : bounds, candidates);
         std::ranges::sort(candidates, [this](std::uint64_t first, std::uint64_t second) { return ranks[static_cast<std::size_t>(first - 1)] < ranks[static_cast<std::size_t>(second - 1)]; });
         candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
@@ -230,7 +230,7 @@ void OverlapWorld::collect(std::vector<Contact>& contacts) const {
 }
 
 // The outline lies inside the rectangle, and a box too thin to hold two lines fills as one line along its middle.
-void OverlapWorld::drawOutline(const debug::DebugDrawClient& target, const math::Rect& rect, math::Color color) {
+void OverlapWorld::drawOutline(const debug::DebugDrawClient& target, const math::Rect2D& rect, math::Color color) {
     const math::Vec2 center = rect.getCenter();
     if (kDebugThickness * 2.0F >= std::min(rect.width, rect.height)) {
         const bool wide = rect.width >= rect.height;

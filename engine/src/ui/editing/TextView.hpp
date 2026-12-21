@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/text/Document.hpp"
@@ -22,8 +22,8 @@ class TextView final {
   public:
     // The caret where the next character goes, and where the direction of the text changes the second caret at the end of the character before it.
     struct Caret {
-        math::Rect main;
-        std::optional<math::Rect> split{};
+        math::Rect2D main;
+        std::optional<math::Rect2D> split{};
     };
 
     // Where a paragraph lies in the text as it shows: from the byte `begin` to the byte `end` of `getShown`, at `top` below the top of the text block.
@@ -69,7 +69,7 @@ class TextView final {
     [[nodiscard]] std::size_t moveAlong(std::size_t position, bool down) const;
 
     // Appends the boxes a selection covers to storage that the caller reuses.
-    void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect>& boxes) const;
+    void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;
 
     // Writes the text as screen readers move through it into runs whose storage the caller reuses, with the selection from the position `selectionStart` to `selectionEnd` counted in its characters.
     void describeRuns(std::size_t selectionStart, std::size_t selectionEnd, platform::AccessibilityElement::TextRuns& runs) const;

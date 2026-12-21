@@ -7,20 +7,20 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Capsule.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Capsule3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Obb.hpp"
+#include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Transform3D.hpp"
-#include "haylen/math/Triangle.hpp"
+#include "haylen/math/Triangle3D.hpp"
 
 namespace haylen::math {
 
@@ -31,9 +31,9 @@ class Geometry3DTest : public ::testing::Test {
     }
 
     // Returns the gap between the shadows of two boxes on a unit axis, which is negative where the shadows overlap.
-    static float separation(const Obb& first, const Obb& second, Vec3 axis) {
+    static float separation(const Obb3D& first, const Obb3D& second, Vec3 axis) {
         // clang-format off
-        const auto reach = [axis](const Obb& box) {
+        const auto reach = [axis](const Obb3D& box) {
             const Mat3 axes = box.getAxes();
             return box.halfExtents.x * std::fabs(Vec3::dot(axes.getColumn(0), axis)) + box.halfExtents.y * std::fabs(Vec3::dot(axes.getColumn(1), axis)) + box.halfExtents.z * std::fabs(Vec3::dot(axes.getColumn(2), axis));
         };
@@ -43,7 +43,7 @@ class Geometry3DTest : public ::testing::Test {
 };
 
 TEST_F(Geometry3DTest, HitsTrianglesFromBothSidesWithTheirNormal) {
-    const Triangle floor{{-1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}};
+    const Triangle3D floor{{-1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}};
     const std::optional<RayHit3D> hit = Geometry3D::raycast(down(0.0F, 0.0F), floor);
     ASSERT_TRUE(hit.has_value());
     EXPECT_FLOAT_EQ(hit->distance, 10.0F);
@@ -58,7 +58,7 @@ TEST_F(Geometry3DTest, HitsTrianglesFromBothSidesWithTheirNormal) {
     EXPECT_FALSE(Geometry3D::raycast(Ray3D::between({0.0F, 10.0F, 0.0F}, {0.0F, 5.0F, 0.0F}), floor).has_value());
     EXPECT_FALSE(Geometry3D::raycast(Ray3D{{0.0F, 1.0F, 0.0F}, {1.0F, 0.0F, 0.0F}}, floor).has_value());
     EXPECT_EQ(floor.getNormal(), Vec3::up());
-    EXPECT_THROW((void)Triangle{}.getNormal(), std::invalid_argument);
+    EXPECT_THROW((void)Triangle3D{}.getNormal(), std::invalid_argument);
 }
 
 TEST_F(Geometry3DTest, LetsNoRaySlipBetweenTrianglesThatShareAnEdge) {
@@ -66,7 +66,7 @@ TEST_F(Geometry3DTest, LetsNoRaySlipBetweenTrianglesThatShareAnEdge) {
     const Vec3 b{1.0F, 0.0F, -1.0F};
     const Vec3 c{1.0F, 0.0F, 1.0F};
     const Vec3 d{-1.0F, 0.0F, 1.0F};
-    const std::array<Triangle, 2> quad{{{a, c, b}, {a, d, c}}};
+    const std::array<Triangle3D, 2> quad{{{a, c, b}, {a, d, c}}};
 
     Random random(3);
     for (int index = 0; index < 2000; ++index) {
@@ -78,7 +78,7 @@ TEST_F(Geometry3DTest, LetsNoRaySlipBetweenTrianglesThatShareAnEdge) {
 }
 
 TEST_F(Geometry3DTest, HitsBoxesAtTheFaceTheyEnter) {
-    const Box box{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}};
+    const Box3D box{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}};
     const std::optional<RayHit3D> side = Geometry3D::raycast(Ray3D::between({-5.0F, 0.0F, 0.0F}, {5.0F, 0.0F, 0.0F}), box);
     ASSERT_TRUE(side.has_value());
     EXPECT_FLOAT_EQ(side->distance, 4.0F);
@@ -105,7 +105,7 @@ TEST_F(Geometry3DTest, HitsBoxesAtTheFaceTheyEnter) {
     EXPECT_EQ(endless->fraction, 0.0F);
     EXPECT_FALSE(Geometry3D::raycast(Ray3D::between({-5.0F, 0.0F, 0.0F}, {-3.0F, 0.0F, 0.0F}), box).has_value());
 
-    const Obb turned{{10.0F, 0.0F, 0.0F}, Quat::fromAxisAngle(Vec3::up(), Math::kPi / 4.0F), {1.0F, 1.0F, 1.0F}};
+    const Obb3D turned{{10.0F, 0.0F, 0.0F}, Quat::fromAxisAngle(Vec3::up(), Math::kPi / 4.0F), {1.0F, 1.0F, 1.0F}};
     const std::optional<RayHit3D> diamond = Geometry3D::raycast(Ray3D::between({0.0F, 0.0F, 0.0F}, {20.0F, 0.0F, 0.0F}), turned);
     ASSERT_TRUE(diamond.has_value());
     EXPECT_NEAR(diamond->distance, 10.0F - std::sqrt(2.0F), 1e-4F);
@@ -113,23 +113,23 @@ TEST_F(Geometry3DTest, HitsBoxesAtTheFaceTheyEnter) {
 }
 
 TEST_F(Geometry3DTest, HitsSpheresPlanesAndCapsules) {
-    const std::optional<RayHit3D> ball = Geometry3D::raycast(Ray3D::between({0.0F, 0.0F, 10.0F}, {0.0F, 0.0F, -10.0F}), Sphere{{}, 2.0F});
+    const std::optional<RayHit3D> ball = Geometry3D::raycast(Ray3D::between({0.0F, 0.0F, 10.0F}, {0.0F, 0.0F, -10.0F}), Sphere3D{{}, 2.0F});
     ASSERT_TRUE(ball.has_value());
     EXPECT_FLOAT_EQ(ball->distance, 8.0F);
     EXPECT_EQ(ball->normal, Vec3(0.0F, 0.0F, 1.0F));
-    const std::optional<RayHit3D> grazing = Geometry3D::raycast(Ray3D::between({2.0F, 0.0F, 10.0F}, {2.0F, 0.0F, -10.0F}), Sphere{{}, 2.0F});
+    const std::optional<RayHit3D> grazing = Geometry3D::raycast(Ray3D::between({2.0F, 0.0F, 10.0F}, {2.0F, 0.0F, -10.0F}), Sphere3D{{}, 2.0F});
     ASSERT_TRUE(grazing.has_value());
     EXPECT_NEAR(grazing->distance, 10.0F, 1e-4F);
-    EXPECT_FALSE(Geometry3D::raycast(Ray3D::between({2.1F, 0.0F, 10.0F}, {2.1F, 0.0F, -10.0F}), Sphere{{}, 2.0F}).has_value());
+    EXPECT_FALSE(Geometry3D::raycast(Ray3D::between({2.1F, 0.0F, 10.0F}, {2.1F, 0.0F, -10.0F}), Sphere3D{{}, 2.0F}).has_value());
 
-    const Plane ground = Plane::fromPoint(Vec3::up(), {0.0F, 1.0F, 0.0F});
+    const Plane3D ground = Plane3D::fromPoint(Vec3::up(), {0.0F, 1.0F, 0.0F});
     const std::optional<RayHit3D> land = Geometry3D::raycast(down(3.0F, 4.0F), ground);
     ASSERT_TRUE(land.has_value());
     EXPECT_FLOAT_EQ(land->distance, 9.0F);
     EXPECT_EQ(land->normal, Vec3::up());
     EXPECT_FALSE(Geometry3D::raycast(Ray3D{{0.0F, 5.0F, 0.0F}, Vec3::right()}, ground).has_value());
 
-    const Capsule body{{0.0F, 0.0F, 0.0F}, {0.0F, 2.0F, 0.0F}, 0.5F};
+    const Capsule3D body{{0.0F, 0.0F, 0.0F}, {0.0F, 2.0F, 0.0F}, 0.5F};
     const std::optional<RayHit3D> side = Geometry3D::raycast(Ray3D::between({5.0F, 1.0F, 0.0F}, {-5.0F, 1.0F, 0.0F}), body);
     ASSERT_TRUE(side.has_value());
     EXPECT_NEAR(side->distance, 4.5F, 1e-5F);
@@ -143,13 +143,13 @@ TEST_F(Geometry3DTest, HitsSpheresPlanesAndCapsules) {
 }
 
 TEST_F(Geometry3DTest, SeparatesOrientedBoxesOnTheirAxes) {
-    const Obb first{{}, Quat::identity(), {1.0F, 1.0F, 1.0F}};
-    EXPECT_TRUE(Geometry3D::intersects(first, Obb{{1.9F, 0.0F, 0.0F}, Quat::identity(), {1.0F, 1.0F, 1.0F}}));
-    EXPECT_FALSE(Geometry3D::intersects(first, Obb{{2.1F, 0.0F, 0.0F}, Quat::identity(), {1.0F, 1.0F, 1.0F}}));
+    const Obb3D first{{}, Quat::identity(), {1.0F, 1.0F, 1.0F}};
+    EXPECT_TRUE(Geometry3D::intersects(first, Obb3D{{1.9F, 0.0F, 0.0F}, Quat::identity(), {1.0F, 1.0F, 1.0F}}));
+    EXPECT_FALSE(Geometry3D::intersects(first, Obb3D{{2.1F, 0.0F, 0.0F}, Quat::identity(), {1.0F, 1.0F, 1.0F}}));
 
-    const Obb diamond{{2.3F, 0.0F, 0.0F}, Quat::fromAxisAngle(Vec3::up(), Math::kPi / 4.0F), {1.0F, 1.0F, 1.0F}};
+    const Obb3D diamond{{2.3F, 0.0F, 0.0F}, Quat::fromAxisAngle(Vec3::up(), Math::kPi / 4.0F), {1.0F, 1.0F, 1.0F}};
     EXPECT_TRUE(Geometry3D::intersects(first, diamond));
-    const Obb farDiamond{{2.5F, 0.0F, 0.0F}, Quat::fromAxisAngle(Vec3::up(), Math::kPi / 4.0F), {1.0F, 1.0F, 1.0F}};
+    const Obb3D farDiamond{{2.5F, 0.0F, 0.0F}, Quat::fromAxisAngle(Vec3::up(), Math::kPi / 4.0F), {1.0F, 1.0F, 1.0F}};
     EXPECT_FALSE(Geometry3D::intersects(first, farDiamond));
 
     EXPECT_TRUE(diamond.contains({2.3F + 1.3F, 0.0F, 0.0F}));
@@ -160,11 +160,11 @@ TEST_F(Geometry3DTest, SeparatesOrientedBoxesOnTheirAxes) {
 
 // Two unit cubes, one turned 45 degrees about x and the other 45 degrees about z, show diamonds to the axis y that crosses their edges, x of the first and z of the second. Each reaches half the diagonal of a face, sqrt(2) / 2, along y, so with the second one `offset` above the first the gap along y is offset - sqrt(2). The faces see more of each other: along the face normal (1, 1, 0) / sqrt(2) of the second cube the first reaches (sqrt(2) + 2) / 4, about 0.854, against 0.5 of the second and a distance of offset / sqrt(2), and the same holds for the face normals (0, 1, 1) / sqrt(2) of the first cube, so no face separates them before an offset of about 1.914, while the axis y separates them past sqrt(2).
 TEST_F(Geometry3DTest, SeparatesOrientedBoxesOnTheAxisAcrossTheirEdges) {
-    const Obb rolled{{}, Quat::fromAxisAngle(Vec3::right(), Math::kPi / 4.0F), {0.5F, 0.5F, 0.5F}};
-    const auto tilted = [](float offset) { return Obb{{0.0F, offset, 0.0F}, Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, Math::kPi / 4.0F), {0.5F, 0.5F, 0.5F}}; };
+    const Obb3D rolled{{}, Quat::fromAxisAngle(Vec3::right(), Math::kPi / 4.0F), {0.5F, 0.5F, 0.5F}};
+    const auto tilted = [](float offset) { return Obb3D{{0.0F, offset, 0.0F}, Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, Math::kPi / 4.0F), {0.5F, 0.5F, 0.5F}}; };
 
     const float touching = std::sqrt(2.0F);
-    const Obb apart = tilted(touching + 0.08F);
+    const Obb3D apart = tilted(touching + 0.08F);
     EXPECT_FALSE(Geometry3D::intersects(rolled, apart));
     EXPECT_FALSE(Geometry3D::intersects(apart, rolled));
     EXPECT_GT(separation(rolled, apart, Vec3::up()), 0.07F);
@@ -180,41 +180,41 @@ TEST_F(Geometry3DTest, SeparatesOrientedBoxesOnTheAxisAcrossTheirEdges) {
 
 // A floor triangle at the height of the box touches it and one just above it does not, a small triangle inside the box touches it, and a slanted triangle across the edge of the box touches it until its plane passes the edge.
 TEST_F(Geometry3DTest, SeparatesTrianglesAndBoxesOnTheirAxes) {
-    const Box box{{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}};
-    EXPECT_TRUE(Geometry3D::intersects(Triangle{{-1.0F, 0.5F, -1.0F}, {-1.0F, 0.5F, 2.0F}, {2.0F, 0.5F, -1.0F}}, box));
-    EXPECT_TRUE(Geometry3D::intersects(Triangle{{-1.0F, 1.0F, -1.0F}, {-1.0F, 1.0F, 2.0F}, {2.0F, 1.0F, -1.0F}}, box));
-    EXPECT_FALSE(Geometry3D::intersects(Triangle{{-1.0F, 1.1F, -1.0F}, {-1.0F, 1.1F, 2.0F}, {2.0F, 1.1F, -1.0F}}, box));
-    EXPECT_TRUE(Geometry3D::intersects(Triangle{{0.2F, 0.2F, 0.2F}, {0.4F, 0.2F, 0.2F}, {0.2F, 0.4F, 0.2F}}, box));
+    const Box3D box{{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}};
+    EXPECT_TRUE(Geometry3D::intersects(Triangle3D{{-1.0F, 0.5F, -1.0F}, {-1.0F, 0.5F, 2.0F}, {2.0F, 0.5F, -1.0F}}, box));
+    EXPECT_TRUE(Geometry3D::intersects(Triangle3D{{-1.0F, 1.0F, -1.0F}, {-1.0F, 1.0F, 2.0F}, {2.0F, 1.0F, -1.0F}}, box));
+    EXPECT_FALSE(Geometry3D::intersects(Triangle3D{{-1.0F, 1.1F, -1.0F}, {-1.0F, 1.1F, 2.0F}, {2.0F, 1.1F, -1.0F}}, box));
+    EXPECT_TRUE(Geometry3D::intersects(Triangle3D{{0.2F, 0.2F, 0.2F}, {0.4F, 0.2F, 0.2F}, {0.2F, 0.4F, 0.2F}}, box));
 
-    const auto slanted = [](float reach) { return Triangle{{reach, 0.0F, -1.0F}, {reach, 0.0F, 2.0F}, {0.0F, reach, 0.5F}}; };
+    const auto slanted = [](float reach) { return Triangle3D{{reach, 0.0F, -1.0F}, {reach, 0.0F, 2.0F}, {0.0F, reach, 0.5F}}; };
     EXPECT_TRUE(Geometry3D::intersects(slanted(1.9F), box));
     EXPECT_FALSE(Geometry3D::intersects(slanted(2.1F), box));
 }
 
 TEST_F(Geometry3DTest, BoxesMergeTransformAndStayStableAtAnyScale) {
-    const Box box = Box::fromCenter({1.0F, 2.0F, 3.0F}, {2.0F, 4.0F, 6.0F});
+    const Box3D box = Box3D::fromCenter({1.0F, 2.0F, 3.0F}, {2.0F, 4.0F, 6.0F});
     EXPECT_EQ(box.min, Vec3(0.0F, 0.0F, 0.0F));
     EXPECT_EQ(box.max, Vec3(2.0F, 4.0F, 6.0F));
     EXPECT_TRUE(box.contains(Vec3{2.0F, 4.0F, 6.0F}));
-    EXPECT_TRUE(box.intersects(Box{{2.0F, 0.0F, 0.0F}, {3.0F, 1.0F, 1.0F}}));
-    EXPECT_FALSE(box.intersects(Box{{2.1F, 0.0F, 0.0F}, {3.0F, 1.0F, 1.0F}}));
-    EXPECT_EQ(box.merged(Vec3{-1.0F, 5.0F, 0.0F}), Box({-1.0F, 0.0F, 0.0F}, {2.0F, 5.0F, 6.0F}));
+    EXPECT_TRUE(box.intersects(Box3D{{2.0F, 0.0F, 0.0F}, {3.0F, 1.0F, 1.0F}}));
+    EXPECT_FALSE(box.intersects(Box3D{{2.1F, 0.0F, 0.0F}, {3.0F, 1.0F, 1.0F}}));
+    EXPECT_EQ(box.merged(Vec3{-1.0F, 5.0F, 0.0F}), Box3D({-1.0F, 0.0F, 0.0F}, {2.0F, 5.0F, 6.0F}));
     EXPECT_EQ(box.expanded(1.0F).getSize(), Vec3(4.0F, 6.0F, 8.0F));
 
     const Mat4 turn = Mat4::compose({10.0F, 0.0F, 0.0F}, Quat::fromAxisAngle(Vec3::up(), Math::kHalfPi), {1.0F, 1.0F, 1.0F});
-    const Box turned = Box{{0.0F, 0.0F, 0.0F}, {2.0F, 1.0F, 1.0F}}.transformed(turn);
+    const Box3D turned = Box3D{{0.0F, 0.0F, 0.0F}, {2.0F, 1.0F, 1.0F}}.transformed(turn);
     EXPECT_TRUE(Vec3::approximately(turned.min, {10.0F, 0.0F, -2.0F}, 1e-5F));
     EXPECT_TRUE(Vec3::approximately(turned.max, {11.0F, 1.0F, 0.0F}, 1e-5F));
     EXPECT_THROW((void)box.transformed(Mat4::perspective({})), std::invalid_argument);
 
     const std::vector<Vec3> huge{{1e30F, -1e30F, 3e29F}, {-2e30F, 5e29F, -1e30F}};
-    const Box hugeBounds = Box::bounds(huge);
+    const Box3D hugeBounds = Box3D::bounds(huge);
     EXPECT_EQ(hugeBounds.min, Vec3(-2e30F, -1e30F, -1e30F));
     EXPECT_EQ(hugeBounds.max, Vec3(1e30F, 5e29F, 3e29F));
     EXPECT_TRUE(hugeBounds.getCenter().isFinite());
     const std::vector<Vec3> tiny{{1e-30F, 0.0F, -1e-30F}, {-1e-30F, 2e-30F, 1e-30F}};
-    EXPECT_TRUE(Box::bounds(tiny).contains(Vec3{0.0F, 1e-30F, 0.0F}));
-    EXPECT_THROW((void)Box::bounds({}), std::invalid_argument);
+    EXPECT_TRUE(Box3D::bounds(tiny).contains(Vec3{0.0F, 1e-30F, 0.0F}));
+    EXPECT_THROW((void)Box3D::bounds({}), std::invalid_argument);
 }
 
 TEST_F(Geometry3DTest, CullsNothingThatTheViewSees) {
@@ -222,7 +222,7 @@ TEST_F(Geometry3DTest, CullsNothingThatTheViewSees) {
     const Mat4 view = Mat4::lookAt({0.0F, 2.0F, 10.0F}, {0.0F, 2.0F, 0.0F});
     const Mat4 viewProjection = projection * view;
     const Mat4 back = viewProjection.getInverse();
-    const Frustum frustum = Frustum::fromMatrix(viewProjection, Mat4::DepthRange::ZeroToOne);
+    const Frustum3D frustum = Frustum3D::fromMatrix(viewProjection, Mat4::DepthRange::ZeroToOne);
     ASSERT_EQ(frustum.getPlanes().size(), 6U);
 
     Random random(11);
@@ -230,8 +230,8 @@ TEST_F(Geometry3DTest, CullsNothingThatTheViewSees) {
         const Vec3 ndc{random.range(-1.0F, 1.0F), random.range(-1.0F, 1.0F), random.range(0.0F, 1.0F)};
         const Vec3 inside = back.apply(ndc);
         EXPECT_TRUE(frustum.contains(inside)) << index;
-        EXPECT_NE(frustum.classify(Sphere{inside, 0.01F}), Frustum::Containment::Outside) << index;
-        EXPECT_NE(frustum.classify(Box::fromCenter(inside, {0.02F, 0.02F, 0.02F})), Frustum::Containment::Outside) << index;
+        EXPECT_NE(frustum.classify(Sphere3D{inside, 0.01F}), Frustum3D::Containment::Outside) << index;
+        EXPECT_NE(frustum.classify(Box3D::fromCenter(inside, {0.02F, 0.02F, 0.02F})), Frustum3D::Containment::Outside) << index;
 
         // A point on a face of the frustum, which rounding may put a hair outside, still counts as inside.
         Vec3 onFace = ndc;
@@ -240,21 +240,21 @@ TEST_F(Geometry3DTest, CullsNothingThatTheViewSees) {
         EXPECT_TRUE(frustum.contains(back.apply(onFace))) << index;
     }
 
-    EXPECT_EQ(frustum.classify(Sphere{{0.0F, 2.0F, 0.0F}, 1.0F}), Frustum::Containment::Inside);
-    EXPECT_EQ(frustum.classify(Sphere{{0.0F, 2.0F, 20.0F}, 1.0F}), Frustum::Containment::Outside);
-    EXPECT_EQ(frustum.classify(Sphere{{0.0F, 2.0F, 9.5F}, 1.0F}), Frustum::Containment::Intersecting);
-    EXPECT_EQ(frustum.classify(Box::fromCenter({0.0F, 2.0F, -200.0F}, {1.0F, 1.0F, 1.0F})), Frustum::Containment::Outside);
+    EXPECT_EQ(frustum.classify(Sphere3D{{0.0F, 2.0F, 0.0F}, 1.0F}), Frustum3D::Containment::Inside);
+    EXPECT_EQ(frustum.classify(Sphere3D{{0.0F, 2.0F, 20.0F}, 1.0F}), Frustum3D::Containment::Outside);
+    EXPECT_EQ(frustum.classify(Sphere3D{{0.0F, 2.0F, 9.5F}, 1.0F}), Frustum3D::Containment::Intersecting);
+    EXPECT_EQ(frustum.classify(Box3D::fromCenter({0.0F, 2.0F, -200.0F}, {1.0F, 1.0F, 1.0F})), Frustum3D::Containment::Outside);
     EXPECT_FALSE(frustum.contains({50.0F, 2.0F, 0.0F}));
 
-    const Frustum endless = Frustum::fromMatrix(Mat4::perspective({.nearPlane = 0.5F}) * view, Mat4::DepthRange::ZeroToOne);
+    const Frustum3D endless = Frustum3D::fromMatrix(Mat4::perspective({.nearPlane = 0.5F}) * view, Mat4::DepthRange::ZeroToOne);
     EXPECT_EQ(endless.getPlanes().size(), 5U);
     EXPECT_TRUE(endless.contains({0.0F, 2.0F, -1e6F}));
 
     const Mat4 openGl = Mat4::perspective({.nearPlane = 0.5F, .farPlane = 100.0F, .depthRange = Mat4::DepthRange::NegativeOneToOne, .reversedDepth = false}) * view;
-    const Frustum openGlFrustum = Frustum::fromMatrix(openGl, Mat4::DepthRange::NegativeOneToOne);
+    const Frustum3D openGlFrustum = Frustum3D::fromMatrix(openGl, Mat4::DepthRange::NegativeOneToOne);
     EXPECT_TRUE(openGlFrustum.contains({0.0F, 2.0F, 9.0F}));
     EXPECT_FALSE(openGlFrustum.contains({0.0F, 2.0F, 9.9F}));
-    EXPECT_EQ(core::EnumNames<Frustum::Containment>::fromName("intersecting"), Frustum::Containment::Intersecting);
+    EXPECT_EQ(core::EnumNames<Frustum3D::Containment>::fromName("intersecting"), Frustum3D::Containment::Intersecting);
 }
 
 TEST_F(Geometry3DTest, SeesThroughEveryPointOfTheViewInEveryRangeOfDepth) {
@@ -309,7 +309,7 @@ TEST_F(Geometry3DTest, RefusesViewsThatNoCameraHas) {
 }
 
 TEST_F(Geometry3DTest, FindsTheClosestPoints) {
-    const Triangle triangle{{0.0F, 0.0F, 0.0F}, {4.0F, 0.0F, 0.0F}, {0.0F, 0.0F, -4.0F}};
+    const Triangle3D triangle{{0.0F, 0.0F, 0.0F}, {4.0F, 0.0F, 0.0F}, {0.0F, 0.0F, -4.0F}};
     EXPECT_EQ(triangle.getClosestPoint({1.0F, 5.0F, -1.0F}), Vec3(1.0F, 0.0F, -1.0F));
     EXPECT_EQ(triangle.getClosestPoint({-3.0F, 1.0F, 3.0F}), Vec3(0.0F, 0.0F, 0.0F));
     EXPECT_EQ(triangle.getClosestPoint({2.0F, 0.0F, 3.0F}), Vec3(2.0F, 0.0F, 0.0F));
@@ -326,10 +326,10 @@ TEST_F(Geometry3DTest, FindsTheClosestPoints) {
     EXPECT_TRUE(Vec3::approximately(parallelFirst, {10.0F, 0.0F, 0.0F}));
     EXPECT_TRUE(Vec3::approximately(parallelSecond, {12.0F, 1.0F, 0.0F}));
 
-    EXPECT_TRUE(Sphere({}, 1.0F).intersects(Box{{0.5F, 0.5F, 0.5F}, {2.0F, 2.0F, 2.0F}}));
-    EXPECT_FALSE(Sphere({}, 1.0F).intersects(Box{{0.7F, 0.7F, 0.7F}, {2.0F, 2.0F, 2.0F}}));
-    EXPECT_TRUE(Capsule({}, {0.0F, 2.0F, 0.0F}, 0.5F).contains({0.4F, 1.0F, 0.0F}));
-    const Obb placed = Obb::fromTransform(Box{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}, Transform3D{{5.0F, 0.0F, 0.0F}, Quat::identity(), {-2.0F, 1.0F, 1.0F}});
+    EXPECT_TRUE(Sphere3D({}, 1.0F).intersects(Box3D{{0.5F, 0.5F, 0.5F}, {2.0F, 2.0F, 2.0F}}));
+    EXPECT_FALSE(Sphere3D({}, 1.0F).intersects(Box3D{{0.7F, 0.7F, 0.7F}, {2.0F, 2.0F, 2.0F}}));
+    EXPECT_TRUE(Capsule3D({}, {0.0F, 2.0F, 0.0F}, 0.5F).contains({0.4F, 1.0F, 0.0F}));
+    const Obb3D placed = Obb3D::fromTransform(Box3D{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}, Transform3D{{5.0F, 0.0F, 0.0F}, Quat::identity(), {-2.0F, 1.0F, 1.0F}});
     EXPECT_EQ(placed.halfExtents, Vec3(2.0F, 1.0F, 1.0F));
     EXPECT_EQ(placed.center, Vec3(5.0F, 0.0F, 0.0F));
 }

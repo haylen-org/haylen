@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -153,7 +153,7 @@ class SoftBodyShape3D {
     }
 
     // The box that holds the vertices at rest.
-    [[nodiscard]] math::Box getBounds() const noexcept;
+    [[nodiscard]] math::Box3D getBounds() const noexcept;
 
   private:
     // The fewest vertices along a side of a cloth, a box or a sphere, and the most, which keep a template within `kMaxVertices`.

@@ -8,8 +8,8 @@
 #include <span>
 #include <vector>
 
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -24,7 +24,7 @@ class BvhNodes final {
 
     // A node covers the boxes of the list from `first` on, `count` of them, its whole subtree. Its first child follows it in the array, and `second` names its other child, which is zero for a leaf.
     struct Node {
-        math::Box box;
+        math::Box3D box;
         std::uint32_t first = 0;
         std::uint32_t count = 0;
         std::uint32_t second = 0;
@@ -35,7 +35,7 @@ class BvhNodes final {
     };
 
     // Builds the nodes over the boxes, which must be finite, and fills `order` with the index of every box in the order of the leaves, in time proportional to n log n. Throws `std::invalid_argument` for more boxes than 32 bits count.
-    void build(std::span<const math::Box> boxes, std::vector<std::uint32_t>& order);
+    void build(std::span<const math::Box3D> boxes, std::vector<std::uint32_t>& order);
 
     // Fits every node to its boxes again without changing the shape of the tree, where `boundsOf(first, count)` returns the box that holds the boxes of a leaf.
     template <typename BoundsOf> void refit(const BoundsOf& boundsOf) {
@@ -56,8 +56,8 @@ class BvhNodes final {
     }
 
     // Returns the box of the root, which holds every box, or nothing for a tree without boxes.
-    [[nodiscard]] std::optional<math::Box> getBounds() const noexcept {
-        return nodes.empty() ? std::nullopt : std::optional<math::Box>{nodes.front().box};
+    [[nodiscard]] std::optional<math::Box3D> getBounds() const noexcept {
+        return nodes.empty() ? std::nullopt : std::optional<math::Box3D>{nodes.front().box};
     }
 
     // Returns the number of levels below the root.
@@ -91,7 +91,7 @@ class BvhNodes final {
     }
 
     // Calls `inside(first, count)` for the boxes of every node that lies wholly inside the frustum and `leaf(first, count)` for every leaf that crosses it, skipping what lies outside.
-    template <typename Inside, typename Leaf> void visitFrustum(const math::Frustum& frustum, const Inside& inside, const Leaf& leaf) const {
+    template <typename Inside, typename Leaf> void visitFrustum(const math::Frustum3D& frustum, const Inside& inside, const Leaf& leaf) const {
         Stack stack;
         std::size_t top = 0;
         if (!nodes.empty()) {
@@ -101,12 +101,12 @@ class BvhNodes final {
         while (top > 0) {
             const std::uint32_t index = stack[--top].node;
             const Node& node = nodes[index];
-            const math::Frustum::Containment containment = frustum.classify(node.box);
-            if (containment == math::Frustum::Containment::Outside) {
+            const math::Frustum3D::Containment containment = frustum.classify(node.box);
+            if (containment == math::Frustum3D::Containment::Outside) {
                 continue;
             }
 
-            if (containment == math::Frustum::Containment::Inside) {
+            if (containment == math::Frustum3D::Containment::Inside) {
                 inside(node.first, node.count);
                 continue;
             }
@@ -202,14 +202,14 @@ class BvhNodes final {
 
     using Stack = std::array<Pending, kStackSize>;
 
-    [[nodiscard]] static std::optional<float> enter(const math::Ray3D& ray, const math::Box& box) noexcept {
+    [[nodiscard]] static std::optional<float> enter(const math::Ray3D& ray, const math::Box3D& box) noexcept {
         const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, box);
         return hit ? std::optional<float>{hit->distance} : std::nullopt;
     }
-    [[nodiscard]] static float distanceTo(const math::Box& box, math::Vec3 point) noexcept {
+    [[nodiscard]] static float distanceTo(const math::Box3D& box, math::Vec3 point) noexcept {
         return math::Vec3::distance(box.clamp(point), point);
     }
-    [[nodiscard]] static math::Vec3 centroidOf(const math::Box& bounds) noexcept {
+    [[nodiscard]] static math::Vec3 centroidOf(const math::Box3D& bounds) noexcept {
         return bounds.min * 0.5F + bounds.max * 0.5F;
     }
     [[nodiscard]] static float along(math::Vec3 point, int axis) noexcept {
@@ -217,19 +217,19 @@ class BvhNodes final {
     }
 
     // Half the surface area of a box, which grows with the chance that a query meets the box.
-    [[nodiscard]] static float halfSurface(const math::Box& box) noexcept {
+    [[nodiscard]] static float halfSurface(const math::Box3D& box) noexcept {
         const math::Vec3 size = box.getSize();
         return size.x * size.y + size.y * size.z + size.z * size.x;
     }
 
     // Builds the node of the boxes of `order` from `first` on, `count` of them, and returns its index.
-    std::uint32_t split(std::span<const math::Box> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int level);
+    std::uint32_t split(std::span<const math::Box3D> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int level);
 
     // Reorders the boxes of a node into two groups and returns the size of the first, by the surface area heuristic, or at the median from `kMedianLevel` on and where the heuristic finds no split.
-    [[nodiscard]] static std::uint32_t partition(std::span<const math::Box> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int level);
+    [[nodiscard]] static std::uint32_t partition(std::span<const math::Box3D> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int level);
 
     // Puts the half of the boxes whose centers come first along the axis before the other half, and returns the size of that half.
-    [[nodiscard]] static std::uint32_t splitAtMedian(std::span<const math::Box> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int axis);
+    [[nodiscard]] static std::uint32_t splitAtMedian(std::span<const math::Box3D> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int axis);
 
     std::vector<Node> nodes;
     int depth = 0;

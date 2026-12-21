@@ -110,7 +110,7 @@ std::optional<Fold> ServiceWindow::getFold() const {
     return ContractScreen::read(deviceScreen.getFold());
 }
 
-void ServiceWindow::getCutouts(std::vector<math::Rect>& cutouts) const {
+void ServiceWindow::getCutouts(std::vector<math::Rect2D>& cutouts) const {
     ContractScreen::read(deviceScreen.getCutouts(), cutouts);
 }
 
@@ -231,12 +231,12 @@ void ServiceWindow::setFocusable(bool value) {
     window.setFocusable(value);
 }
 
-math::Rect ServiceWindow::getFrame() const {
+math::Rect2D ServiceWindow::getFrame() const {
     return systemDisplays.getWindowFrame();
 }
 
 // A window without a desktop to place it on, such as a window of visionOS in the space around the person, takes the size alone where the platform lets the app ask for one.
-void ServiceWindow::setFrame(const math::Rect& value) {
+void ServiceWindow::setFrame(const math::Rect2D& value) {
     if (desktop.isPresent()) {
         desktop.setWindowFrame(value);
         return;
@@ -250,7 +250,7 @@ Window::Passthrough ServiceWindow::getMousePassthrough() const noexcept {
 }
 
 // A window without a desktop, such as the screen of a phone, takes every touch and stays where the system shows it.
-void ServiceWindow::setMousePassthrough(Passthrough mode, std::span<const math::Polygon::Outline> regions) {
+void ServiceWindow::setMousePassthrough(Passthrough mode, std::span<const math::Polygon2D::Outline> regions) {
     passthrough = mode;
     if (desktop.isPresent()) {
         desktop.setMousePassthrough(ContractDesktop::write(mode), passthroughRegions.write(regions));

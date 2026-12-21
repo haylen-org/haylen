@@ -11,7 +11,7 @@
 
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/localization/DateFormat.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/InteractionState.hpp"
@@ -52,7 +52,7 @@ class DatePicker final : public Component {
 
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
@@ -68,11 +68,11 @@ class DatePicker final : public Component {
 
     // Where the parts of the calendar lie: the buttons of the month before and after and the title between them, the names of the days of the week, and the grid of the days.
     struct Places {
-        math::Rect previous;
-        math::Rect next;
-        math::Rect title;
-        math::Rect weekdays;
-        math::Rect days;
+        math::Rect2D previous;
+        math::Rect2D next;
+        math::Rect2D title;
+        math::Rect2D weekdays;
+        math::Rect2D days;
         float cell = 0.0F;
     };
 
@@ -94,9 +94,9 @@ class DatePicker final : public Component {
     // The first day of the month `step` months after the shown one.
     [[nodiscard]] Date getMonth(int step) const noexcept;
 
-    [[nodiscard]] Places place(Context& context, const math::Rect& box) const;
+    [[nodiscard]] Places place(Context& context, const math::Rect2D& box) const;
     [[nodiscard]] math::Vec2 measureCalendar(Context& context) const;
-    [[nodiscard]] math::Rect getDayRect(const Places& places, int slot) const noexcept;
+    [[nodiscard]] math::Rect2D getDayRect(const Places& places, int slot) const noexcept;
     [[nodiscard]] int getLeadingDays(Context& context) const;
 
     // Follows the language and the date, and writes the text of the field and the names of the days of the shown month again when either changed.
@@ -107,7 +107,7 @@ class DatePicker final : public Component {
     [[nodiscard]] std::optional<Date> drawCalendar(Context& context);
     void paintCalendar(Painter& painter, Context& context, const Places& places) const;
     void paintDays(Painter& painter, Context& context, const Places& places) const;
-    void paintRing(Painter& painter, Context& context, const math::Rect& area, ImGuiID item) const;
+    void paintRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item) const;
 
     std::string value;
     std::string minimum;

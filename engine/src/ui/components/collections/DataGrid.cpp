@@ -65,7 +65,7 @@ void DataGrid::sortBy(Context& context, std::size_t column) {
 }
 
 // The arrows act once the rows drew, and the editor draws over the rows.
-void DataGrid::render(Context& context, const math::Rect& bounds) {
+void DataGrid::render(Context& context, const math::Rect2D& bounds) {
     const std::optional<FocusDirection> direction = takeFocusDirection(context);
     GridCollection::render(context, bounds);
 
@@ -92,18 +92,18 @@ void DataGrid::moveAcross(Context& context, FocusDirection direction) {
     revealColumn(context, focusedColumn);
 }
 
-math::Rect DataGrid::getCellRect(Context& context, std::size_t column, const math::Rect& row) const {
-    const math::Rect& span = getRowSpan();
+math::Rect2D DataGrid::getCellRect(Context& context, std::size_t column, const math::Rect2D& row) const {
+    const math::Rect2D& span = getRowSpan();
     return getColumns().getColumn(context, column, {span.x, row.y, span.width, row.height}, getSidewaysOffset());
 }
 
-math::Rect DataGrid::getShownRect(Context& context, std::size_t column, const math::Rect& row) const {
-    const math::Rect cell = getCellRect(context, column, row);
+math::Rect2D DataGrid::getShownRect(Context& context, std::size_t column, const math::Rect2D& row) const {
+    const math::Rect2D cell = getCellRect(context, column, row);
     if (getColumns().get(column).pinned) {
         return cell;
     }
 
-    const math::Rect& span = getRowSpan();
+    const math::Rect2D& span = getRowSpan();
     return cell.intersection(getColumns().getBody(context, {span.x, row.y, span.width, row.height}));
 }
 
@@ -112,10 +112,10 @@ bool DataGrid::isSelectedCell(std::size_t index, std::size_t column) const {
 }
 
 // A press on the mark of an editable check column turns it, a press on an editable cell that is already selected or on a grid that selects nothing edits it, as accept does on the focused cell, and any other press of a grid that selects cells selects its cell.
-bool DataGrid::takePress(Context& context, std::size_t index, const math::Rect& rect, std::optional<math::Vec2> point) {
+bool DataGrid::takePress(Context& context, std::size_t index, const math::Rect2D& rect, std::optional<math::Vec2> point) {
     std::optional<std::size_t> column;
     if (point) {
-        const math::Rect& span = getRowSpan();
+        const math::Rect2D& span = getRowSpan();
         column = getColumns().findAt(context, {span.x, rect.y, span.width, rect.height}, getSidewaysOffset(), *point);
     } else if (unit == SelectionUnit::Cell) {
         column = focusedColumn;
@@ -177,14 +177,14 @@ void DataGrid::startEditing(Context& context, std::size_t index, std::size_t col
 void DataGrid::drawEditor(Context& context) {
     const std::optional<std::size_t> index = findItem(edited->item);
     const CollectionCell* cell = index ? findCell(*index) : nullptr;
-    const std::optional<math::Rect> row = cell != nullptr ? cell->getBounds(context) : std::nullopt;
+    const std::optional<math::Rect2D> row = cell != nullptr ? cell->getBounds(context) : std::nullopt;
     if (!row) {
         edited.reset();
         return;
     }
 
     const GridColumns::Column& entry = getColumns().get(edited->column);
-    const math::Rect area = getShownRect(context, edited->column, *row);
+    const math::Rect2D area = getShownRect(context, edited->column, *row);
     ImGui::PushID("##edit");
     if (entry.type == GridColumns::Type::Choice) {
         drawChoices(context, *index, area);
@@ -221,7 +221,7 @@ void DataGrid::drawEditor(Context& context) {
 }
 
 // The list of options hangs from the cell, and closing it without a pick ends the edit without a value.
-void DataGrid::drawChoices(Context& context, std::size_t index, const math::Rect& anchor) {
+void DataGrid::drawChoices(Context& context, std::size_t index, const math::Rect2D& anchor) {
     if (std::exchange(editFocus, false)) {
         choicePopup.open(context);
     }
@@ -277,7 +277,7 @@ bool DataGrid::handleAction(InputContext& input, const ActionEvent& event) {
 }
 
 // Check columns show the mark of the boolean of each item, and a grid that selects cells marks its selected cell and the cell that the arrows reach in the focused row. What lies in the body is clipped to it, as its cells are.
-void DataGrid::paintCell(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect& rect) {
+void DataGrid::paintCell(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect) {
     const std::size_t index = cell.getIndex();
     const GridColumns& shown = getColumns();
     const float radius = context.getMetric(Theme::Metric::CellRadius);
@@ -289,7 +289,7 @@ void DataGrid::paintCell(Painter& painter, Context& context, const CollectionCel
             continue;
         }
 
-        const math::Rect area = getShownRect(context, column, rect);
+        const math::Rect2D area = getShownRect(context, column, rect);
         if (area.isEmpty()) {
             continue;
         }
@@ -305,10 +305,10 @@ void DataGrid::paintCell(Painter& painter, Context& context, const CollectionCel
 
         if (entry.type == GridColumns::Type::Check) {
             const float size = context.getMetric(Theme::Metric::IconSize);
-            const math::Rect cellRect = getCellRect(context, column, rect);
+            const math::Rect2D cellRect = getCellRect(context, column, rect);
             core::Json value;
             getSource()->readValue(index, entry.key, value);
-            Widgets::paintCheckMark(painter, context, math::Rect::fromCenter(cellRect.getCenter(), {size, size}), value.is_boolean() && value.get<bool>(), getPartStyle("box"), getPartStyle("mark"));
+            Widgets::paintCheckMark(painter, context, math::Rect2D::fromCenter(cellRect.getCenter(), {size, size}), value.is_boolean() && value.get<bool>(), getPartStyle("box"), getPartStyle("mark"));
         }
 
         painter.popClip();

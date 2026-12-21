@@ -18,11 +18,11 @@
 namespace haylen::ui {
 
 // The menu keeps the theme menu padding around its rows, so with the width of its anchor it lines up with it, and the rows round their corners in parallel with the corners of the menu.
-std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const std::vector<ChoiceItem>& items, std::string_view current, const math::Rect& anchor, float minimumWidth) {
+std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const std::vector<ChoiceItem>& items, std::string_view current, const math::Rect2D& anchor, float minimumWidth) {
     const float padding = context.getMetric(Theme::Metric::MenuPadding);
     const float height = getRowHeight(context);
     const float width = std::max(minimumWidth - padding * 2.0F, measureWidth(context, items));
-    const std::optional<math::Rect> box = popup.begin(context, padding, {width, height * static_cast<float>(items.size())}, anchor, minimumWidth);
+    const std::optional<math::Rect2D> box = popup.begin(context, padding, {width, height * static_cast<float>(items.size())}, anchor, minimumWidth);
     if (!box) {
         return std::nullopt;
     }
@@ -42,7 +42,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const
     std::optional<std::string> picked;
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
-        const math::Rect row{box->x, box->y + height * static_cast<float>(index), box->width, height};
+        const math::Rect2D row{box->x, box->y + height * static_cast<float>(index), box->width, height};
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
         const Widgets::Interaction state = ListRow::interact(context, row, rowRadius);

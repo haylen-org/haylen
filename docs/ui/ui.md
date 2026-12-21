@@ -421,13 +421,13 @@ A kind of C++ records its paint by overriding `paint` and, for what follows the 
 
 ```cpp
 // The gauge draws its children, such as a label, between its track and its frame. A change of its `value` property invalidates its paint, so the gauge records its list again in that frame alone.
-void Gauge::render(ui::Context& context, const math::Rect&) {
+void Gauge::render(ui::Context& context, const math::Rect2D&) {
     drawChildren(context);
 }
 
 void Gauge::paint(ui::PaintContext& paintContext, ui::Painter& painter) {
-    const math::Rect& bounds = paintContext.getBounds();
-    const math::Rect filled{bounds.x, bounds.y, bounds.width * value, bounds.height};
+    const math::Rect2D& bounds = paintContext.getBounds();
+    const math::Rect2D filled{bounds.x, bounds.y, bounds.width * value, bounds.height};
     painter.drawShape({.bounds = bounds, .radii = {8.0F, 8.0F, 8.0F, 8.0F}, .color = math::Color::fromHex(0x20242AFF)});
     painter.drawShape({.bounds = filled, .radii = {8.0F, 8.0F, 8.0F, 8.0F}, .color = math::Color::fromHex(0x4CAF50FF)});
     painter.drawChildren();
@@ -1539,7 +1539,7 @@ class Gauge final : public haylen::ui::Component {
 
   protected:
     haylen::math::Vec2 measureContent(haylen::ui::Context& context, float availableWidth) override;
-    void render(haylen::ui::Context& context, const haylen::math::Rect& bounds) override;
+    void render(haylen::ui::Context& context, const haylen::math::Rect2D& bounds) override;
 
   private:
     double level = 0.0;

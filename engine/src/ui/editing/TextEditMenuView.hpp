@@ -4,7 +4,7 @@
 #include <memory>
 #include <string_view>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "ui/editing/TextSession.hpp"
 
@@ -20,14 +20,14 @@ class TextEditMenuView final {
     TextEditMenuView(Context& drawingContext, GuiLayer& pointerLayer, TextSession& textSession);
 
     // Draws the menu, which keeps inside `screen`, in UI coordinates.
-    void draw(const math::Rect& screen);
+    void draw(const math::Rect2D& screen);
 
   private:
     // The labels of the commands, in the order of their values.
     static constexpr std::array<std::string_view, 4> kLabels{"Cut", "Copy", "Paste", "Select All"};
 
     // Returns the frame of the menu of the size inside the screen: centered above the target of a row, or below it where the room above runs out, and hanging from the point of a column toward the end of the UI, or toward its start where the room runs out.
-    [[nodiscard]] math::Rect place(const math::Rect& screen, math::Vec2 size, const TextSession::EditMenu& menu) const;
+    [[nodiscard]] math::Rect2D place(const math::Rect2D& screen, math::Vec2 size, const TextSession::EditMenu& menu) const;
 
     Context& context;
     GuiLayer& layer;

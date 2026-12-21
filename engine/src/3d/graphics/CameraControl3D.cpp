@@ -76,7 +76,7 @@ CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, c
     return result;
 }
 
-float CameraControl3D::getFramingDistance(const Camera3D& camera, const math::Sphere& sphere, float aspect, float padding) {
+float CameraControl3D::getFramingDistance(const Camera3D& camera, const math::Sphere3D& sphere, float aspect, float padding) {
     if (!(std::isfinite(aspect) && aspect > 0.0F) || !(std::isfinite(sphere.radius) && sphere.radius > 0.0F)) {
         throw std::invalid_argument("Framing needs an aspect and a radius that are finite numbers above 0.");
     }
@@ -92,14 +92,14 @@ float CameraControl3D::getFramingDistance(const Camera3D& camera, const math::Sp
 }
 
 // The camera stands where each edge of the area, turned into tangents of the angles of the view, touches the box: along each axis the two edges meet the box at one depth, the axis that needs the greater depth decides it, and the other axis keeps the box in its middle.
-CameraControl3D::Framing CameraControl3D::getFraming(const Camera3D& camera, const math::Box& box, float aspect, const FramingOptions& options) {
+CameraControl3D::Framing CameraControl3D::getFraming(const Camera3D& camera, const math::Box3D& box, float aspect, const FramingOptions& options) {
     const math::Vec3 size = box.getSize();
     const bool finite = std::isfinite(box.min.x) && std::isfinite(box.min.y) && std::isfinite(box.min.z) && std::isfinite(box.max.x) && std::isfinite(box.max.y) && std::isfinite(box.max.z);
     if (!finite || box.isEmpty() || size.getLength() <= 0.0F) {
         throw std::invalid_argument("Framing needs a box with a size, whose corners are finite numbers.");
     }
 
-    const math::Rect& area = options.area;
+    const math::Rect2D& area = options.area;
     const bool inside = area.x >= 0.0F && area.y >= 0.0F && area.width > 0.0F && area.height > 0.0F && area.x + area.width <= 1.0F + kAreaTolerance && area.y + area.height <= 1.0F + kAreaTolerance;
     if (!inside) {
         throw std::invalid_argument("The area of framing must lie inside the view, from 0 to 1 along each axis, with a width and a height above 0.");

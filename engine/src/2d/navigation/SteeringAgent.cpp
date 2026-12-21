@@ -5,7 +5,7 @@
 
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/RayHit2D.hpp"
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Raycast2D.hpp"
 
 namespace haylen::navigation2d {
 
@@ -77,7 +77,7 @@ math::Vec2 SteeringAgent::cohesion(std::span<const math::Vec2> neighborPositions
     return seek(center / static_cast<float>(neighborPositions.size()));
 }
 
-math::Vec2 SteeringAgent::avoid(std::span<const math::Circle> obstacles, float lookAhead) const {
+math::Vec2 SteeringAgent::avoid(std::span<const math::Circle2D> obstacles, float lookAhead) const {
     if (velocity.isZero() || lookAhead <= 0.0F) {
         return {};
     }
@@ -86,10 +86,10 @@ math::Vec2 SteeringAgent::avoid(std::span<const math::Circle> obstacles, float l
 
     // The closest circle the path ahead enters is the threat, and the push points from its center across the heading.
     const math::Ray2D ahead{position, heading, lookAhead};
-    const math::Circle* threat = nullptr;
+    const math::Circle2D* threat = nullptr;
     float closest = lookAhead;
-    for (const math::Circle& obstacle : obstacles) {
-        const std::optional<math::RayHit2D> hit = math::Raycast::circle(ahead, obstacle);
+    for (const math::Circle2D& obstacle : obstacles) {
+        const std::optional<math::RayHit2D> hit = math::Raycast2D::circle(ahead, obstacle);
         if (hit && hit->distance <= closest) {
             closest = hit->distance;
             threat = &obstacle;

@@ -36,7 +36,7 @@ math::Vec2 ImageButton::measureContent(LayoutContext& layout, const Constraints&
     return size;
 }
 
-void ImageButton::render(Context& context, const math::Rect&) {
+void ImageButton::render(Context& context, const math::Rect2D&) {
     const Widgets::Interaction state = Widgets::interact(context, getBounds(), context.getMetric(Theme::Metric::ControlRadius));
 
     if (takeFocusRequest()) {
@@ -60,7 +60,7 @@ void ImageButton::paintHighlight(PaintContext& paintContext, Painter& painter) {
     const bool dimmed = hovering && hoverImage.empty() && !(held && !pressedImage.empty());
     const math::Color shade = dimmed ? math::Color{tint.r * 0.9F, tint.g * 0.9F, tint.b * 0.9F, tint.a} : tint;
     const float pressed = held && pressedImage.empty() ? 2.0F : 0.0F;
-    const math::Rect area = paintContext.getBounds().translated({0.0F, pressed});
+    const math::Rect2D area = paintContext.getBounds().translated({0.0F, pressed});
     painter.drawImage(context.getImage(path, area.getSize()), area, shade);
 
     if (const std::string_view shown = context.getText(text); !shown.empty()) {

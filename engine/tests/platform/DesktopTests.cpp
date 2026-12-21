@@ -9,8 +9,8 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
@@ -28,9 +28,9 @@ class DesktopTest : public ::testing::Test {
     struct Desktop {
         WindowStyle style;
         math::Color background;
-        math::Rect frame;
+        math::Rect2D frame;
         Window::Passthrough passthrough = Window::Passthrough::Off;
-        std::vector<math::Polygon::Outline> regions;
+        std::vector<math::Polygon2D::Outline> regions;
         int drags = 0;
         DesktopClient::Limits limits{.placesWindows = true, .listsEveryWindow = true};
         int updates = 0;
@@ -41,8 +41,8 @@ class DesktopTest : public ::testing::Test {
             return {
                 .style = [this](const WindowStyle& value) { style = value; },
                 .background = [this](const math::Color& value) { background = value; },
-                .frame = [this](const math::Rect& value) { frame = value; },
-                .passthrough = [this](Window::Passthrough mode, std::span<const math::Polygon::Outline> value) { passthrough = mode; regions.assign(value.begin(), value.end()); },
+                .frame = [this](const math::Rect2D& value) { frame = value; },
+                .passthrough = [this](Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value) { passthrough = mode; regions.assign(value.begin(), value.end()); },
                 .drag = [this] { ++drags; },
                 .limits = [this] { return limits; },
                 .watch = [] {},
@@ -70,7 +70,7 @@ TEST_F(DesktopTest, HandsWhatTheAppAsksOfItsWindowThroughTheContract) {
     EXPECT_TRUE(desktop.style.alwaysOnTop);
     EXPECT_FALSE(desktop.style.shownInTaskbar);
     EXPECT_EQ(desktop.background, (math::Color{0.25F, 0.5F, 0.75F, 1.0F}));
-    EXPECT_EQ(desktop.frame, (math::Rect{40.0F, 60.0F, 800.0F, 600.0F}));
+    EXPECT_EQ(desktop.frame, (math::Rect2D{40.0F, 60.0F, 800.0F, 600.0F}));
     EXPECT_EQ(desktop.drags, 1);
     EXPECT_TRUE(client.getWindowLimits().placesWindows);
     EXPECT_FALSE(client.getWindowLimits().choosesLevels);
@@ -85,7 +85,7 @@ TEST_F(DesktopTest, HandsTheRegionsOfAPassthroughThroughTheContract) {
     DesktopService service(desktop.describe());
     const DesktopClient client = service.getClient();
     ContractDesktop::Regions regions;
-    const std::vector<math::Polygon::Outline> outlines{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 50.0F}, {0.0F, 50.0F}}, {{200.0F, 200.0F}, {300.0F, 200.0F}, {250.0F, 280.0F}}};
+    const std::vector<math::Polygon2D::Outline> outlines{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 50.0F}, {0.0F, 50.0F}}, {{200.0F, 200.0F}, {300.0F, 200.0F}, {250.0F, 280.0F}}};
 
     client.setMousePassthrough(ContractDesktop::write(Window::Passthrough::Regions), regions.write(outlines));
     EXPECT_EQ(desktop.passthrough, Window::Passthrough::Regions);
@@ -116,7 +116,7 @@ TEST_F(DesktopTest, AnswersForADesktopThatThePlatformLacks) {
 TEST_F(DesktopTest, HandsTheRefusalOfTheWindowSystemToTheApp) {
     Desktop desktop;
     DesktopService::Functions functions = desktop.describe();
-    functions.frame = [](const math::Rect&) { throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The compositor places every window itself."); };
+    functions.frame = [](const math::Rect2D&) { throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The compositor places every window itself."); };
     functions.drag = [] { throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The compositor moves a window only from its press."); };
     DesktopService service(std::move(functions));
     const DesktopClient client = service.getClient();

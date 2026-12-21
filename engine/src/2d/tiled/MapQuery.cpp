@@ -8,7 +8,7 @@
 
 #include "haylen/2d/spatial/GridRay.hpp"
 #include "haylen/math/RayHit2D.hpp"
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Raycast2D.hpp"
 
 namespace haylen::tiled {
 
@@ -56,13 +56,13 @@ math::Vec2 MapQuery::alignmentPivot(std::string_view alignment, Map2D::Orientati
     return orientation == Map2D::Orientation::Isometric ? math::Vec2{0.5F, 1.0F} : math::Vec2{0.0F, 1.0F};
 }
 
-math::Rect MapQuery::getCellBounds(const Layer& layer) noexcept {
+math::Rect2D MapQuery::getCellBounds(const Layer& layer) noexcept {
     if (!layer.infinite) {
         return {0.0F, 0.0F, static_cast<float>(layer.width), static_cast<float>(layer.height)};
     }
 
-    const auto cellsOf = [](const Layer::Chunk& chunk) { return math::Rect{static_cast<float>(chunk.x), static_cast<float>(chunk.y), static_cast<float>(chunk.width), static_cast<float>(chunk.height)}; };
-    math::Rect bounds = cellsOf(layer.chunks.front());
+    const auto cellsOf = [](const Layer::Chunk& chunk) { return math::Rect2D{static_cast<float>(chunk.x), static_cast<float>(chunk.y), static_cast<float>(chunk.width), static_cast<float>(chunk.height)}; };
+    math::Rect2D bounds = cellsOf(layer.chunks.front());
     for (const Layer::Chunk& chunk : layer.chunks) {
         bounds = bounds.merged(cellsOf(chunk));
     }
@@ -221,7 +221,7 @@ std::optional<MapQuery::ObjectHit> MapQuery::castObjects(std::string_view layer,
     // clang-format off
     forEachObject(layer, [&](const Object& object, math::Vec2 offset) {
         getOutline(object, offset, points);
-        const std::optional<math::RayHit2D> hit = object.shape == Object::Shape::Polyline ? math::Raycast::chain(ray, points, false) : math::Raycast::polygon(ray, points);
+        const std::optional<math::RayHit2D> hit = object.shape == Object::Shape::Polyline ? math::Raycast2D::chain(ray, points, false) : math::Raycast2D::polygon(ray, points);
         if (hit && (!closest || hit->distance < closest->distance)) {
             closest = ObjectHit{.object = &object, .point = hit->point, .normal = hit->normal, .distance = hit->distance};
         }
@@ -270,9 +270,9 @@ std::optional<MapQuery::TileHit> MapQuery::castTiles(std::string_view layer, con
     const math::Vec2 step = worldToCell(ray.direction) - worldToCell({});
     const float cellsPerUnit = step.getLength();
     const math::Ray2D cellRay{start, step / cellsPerUnit, ray.length * cellsPerUnit};
-    const math::Rect area = getCellBounds(tiles);
-    const std::optional<math::RayHit2D> entry = math::Raycast::rect(cellRay, area);
-    const std::optional<std::array<float, 2>> travel = math::Raycast::clip(cellRay, area);
+    const math::Rect2D area = getCellBounds(tiles);
+    const std::optional<math::RayHit2D> entry = math::Raycast2D::rect(cellRay, area);
+    const std::optional<std::array<float, 2>> travel = math::Raycast2D::clip(cellRay, area);
     if (!entry || !travel) {
         return std::nullopt;
     }

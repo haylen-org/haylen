@@ -45,7 +45,7 @@ haylen::navigation3d::BuildSettings NavigationOptions::readSettings(lua_State* L
 
     lua_getfield(L, index, "bounds");
     if (!lua_isnil(L, -1)) {
-        haylen::math::Box bounds;
+        haylen::math::Box3D bounds;
         lua::Table::readValue(L, "bounds", bounds);
         settings.bounds = bounds;
     }
@@ -158,7 +158,7 @@ haylen::navigation3d::NavVolume3D::Settings NavigationOptions::readVolumeSetting
     lua::Table::readField(L, index, "agentRadius", settings.agentRadius);
     lua_getfield(L, index, "bounds");
     if (!lua_isnil(L, -1)) {
-        haylen::math::Box bounds;
+        haylen::math::Box3D bounds;
         lua::Table::readValue(L, "bounds", bounds);
         settings.bounds = bounds;
     }

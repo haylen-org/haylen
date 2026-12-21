@@ -177,7 +177,7 @@ BuildSettings NavMeshFile::readSettings(content::BinaryReader& reader) {
     if (readFlag(reader)) {
         const std::array<float, 3> min = readVector(reader);
         const std::array<float, 3> max = readVector(reader);
-        settings.bounds = math::Box{{min[0], min[1], min[2]}, {max[0], max[1], max[2]}};
+        settings.bounds = math::Box3D{{min[0], min[1], min[2]}, {max[0], max[1], max[2]}};
     }
 
     try {
@@ -235,7 +235,7 @@ void NavMeshFile::checkTile(content::BinaryReader& reader, const TileGrid& grid,
     }
 
     // A tile covers its own column of the grid on the ground, within half a voxel, so tiles never overlap.
-    const math::Box column = grid.getColumnBounds(x, z);
+    const math::Box3D column = grid.getColumnBounds(x, z);
     const float tolerance = cellSize * 0.5F;
     const bool placed = std::fabs(min[0] - column.min.x) <= tolerance && std::fabs(min[2] - column.min.z) <= tolerance && std::fabs(max[0] - column.max.x) <= tolerance && std::fabs(max[2] - column.max.z) <= tolerance;
     if (!placed) {

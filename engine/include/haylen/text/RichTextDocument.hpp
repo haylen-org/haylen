@@ -9,7 +9,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Alignment.hpp"
 #include "haylen/text/Direction.hpp"
@@ -74,7 +74,7 @@ struct RichTextDocument {
         std::string path;
         std::optional<float> width{};
         std::optional<float> height{};
-        std::optional<math::Rect> region{};
+        std::optional<math::Rect2D> region{};
         math::Color color = math::Color::white();
         VerticalAlign align = VerticalAlign::Center;
     };

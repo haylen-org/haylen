@@ -25,11 +25,11 @@ math::Vec2 SectionTitle::measureContent(LayoutContext& layout, const Constraints
     return {size.x, size.y + context.getMetric(Theme::Metric::ItemSpacing) * 0.5F};
 }
 
-void SectionTitle::render(Context&, const math::Rect&) {}
+void SectionTitle::render(Context&, const math::Rect2D&) {}
 
 void SectionTitle::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     Typography::drawParagraph(painter, context, Theme::Font::Heading, bounds, context.getColor(Theme::Color::Text), context.getText(text), Alignment::Start);
 }
 

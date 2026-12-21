@@ -8,8 +8,8 @@
 
 namespace haylen::lua::math {
 
-// Adds the ray casts of `math::Raycast` to `haylen.math`. Hits cross into Lua as `{x, y, normalX, normalY, distance, fraction}` tables, which the ray casts of other modules extend with fields of their own.
-class RaycastBinding final {
+// Adds the ray casts of `math::Raycast2D` to `haylen.math`. Hits cross into Lua as `{x, y, normalX, normalY, distance, fraction}` tables, which the ray casts of other modules extend with fields of their own.
+class Raycast2DBinding final {
   public:
     // Sets the ray cast functions on the module table at the top of the stack.
     static void addFunctions(lua_State* L);

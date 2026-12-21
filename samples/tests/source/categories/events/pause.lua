@@ -96,7 +96,7 @@ end
 
 -- The coins bounce over the meadow of the world box, between its top and the grass, so they start once the stage has a size.
 function Pause:resize(area)
-    local world = m.rect(24, EventsTest.titleRoom, area.width - 48, math.max(240, area.height * 0.56 - EventsTest.titleRoom + 24))
+    local world = m.rect2d(24, EventsTest.titleRoom, area.width - 48, math.max(240, area.height * 0.56 - EventsTest.titleRoom + 24))
     self.world, self.grass = world, world:bottom() - 44
     self.bounds = {world.x, world.y, world.width, self.grass - world.y}
     if #self.coins == 0 then

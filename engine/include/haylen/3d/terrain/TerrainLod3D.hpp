@@ -8,7 +8,7 @@
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::terrain3d {
@@ -34,7 +34,7 @@ class TerrainLod3D final {
         int column = 0;
         int row = 0;
         std::uint8_t stitches = 0;
-        math::Box bounds{};
+        math::Box3D bounds{};
         std::uint32_t revision = 0;
     };
 
@@ -68,7 +68,7 @@ class TerrainLod3D final {
     [[nodiscard]] bool balance(std::span<const Tile> tiles);
     [[nodiscard]] int getLevelAt(std::span<const Tile> tiles, std::size_t tile, int column, int row) const noexcept;
     [[nodiscard]] std::uint8_t getStitches(std::span<const Tile> tiles, const Leaf& leaf) const noexcept;
-    [[nodiscard]] static math::Box getBounds(const Terrain3D& terrain, int level, int column, int row);
+    [[nodiscard]] static math::Box3D getBounds(const Terrain3D& terrain, int level, int column, int row);
     [[nodiscard]] static std::optional<std::size_t> findTile(std::span<const Tile> tiles, int column, int row) noexcept;
     [[nodiscard]] static std::optional<float> getWorldHeight(std::span<const Tile> tiles, std::size_t tile, int column, int row) noexcept;
     [[nodiscard]] static math::Vec3 getSlope(std::span<const Tile> tiles, std::size_t tile, int column, int row) noexcept;

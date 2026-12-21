@@ -137,7 +137,7 @@ TextView::Caret TextView::getCaret(std::size_t position) const {
     const Paragraph& paragraph = paragraphs[findParagraph(position)];
     const std::size_t local = std::min(position, paragraph.end) - paragraph.begin;
     Caret caret{.main = paragraph.layout.getCaret(local).translated({0.0F, paragraph.top})};
-    if (const std::optional<math::Rect> split = paragraph.layout.getSplitCaret(local)) {
+    if (const std::optional<math::Rect2D> split = paragraph.layout.getSplitCaret(local)) {
         caret.split = split->translated({0.0F, paragraph.top});
     }
 
@@ -182,7 +182,7 @@ std::size_t TextView::moveAlong(std::size_t position, bool down) const {
     const std::size_t index = findParagraph(position);
     const Paragraph& paragraph = paragraphs[index];
     const std::size_t local = std::min(position, paragraph.end) - paragraph.begin;
-    const math::Rect caret = paragraph.layout.getCaret(local);
+    const math::Rect2D caret = paragraph.layout.getCaret(local);
     const text::Layout& laid = paragraph.layout.getLayout();
     const bool firstLine = laid.lines.empty() || caret.y <= laid.lines.front().box.y + 0.5F;
     const bool lastLine = laid.lines.empty() || caret.y >= laid.lines.back().box.y - 0.5F;
@@ -202,7 +202,7 @@ std::size_t TextView::moveAlong(std::size_t position, bool down) const {
     return paragraph.begin + paragraph.layout.moveAlong(local, down);
 }
 
-void TextView::getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect>& boxes) const {
+void TextView::getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const {
     for (const Paragraph& paragraph : paragraphs) {
         if (paragraph.end < begin || paragraph.begin > end) {
             continue;

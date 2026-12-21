@@ -35,8 +35,8 @@ math::Vec2 Toggle::measureContent(LayoutContext& layout, const Constraints& cons
     return size;
 }
 
-void Toggle::render(Context& context, const math::Rect&) {
-    const math::Rect& box = getBounds();
+void Toggle::render(Context& context, const math::Rect2D&) {
+    const math::Rect2D& box = getBounds();
     const Widgets::Interaction state = Widgets::interact(context, box, box.height * 0.5F);
     if (state.clicked) {
         checked = !checked;

@@ -25,8 +25,8 @@ GestureInterest PlayArea::getGestureInterest(const PointerEvent&) const {
     return {.tap = true, .appPress = true};
 }
 
-void PlayArea::render(Context& context, const math::Rect&) {
-    const math::Rect& bounds = getBounds();
+void PlayArea::render(Context& context, const math::Rect2D&) {
+    const math::Rect2D& bounds = getBounds();
     const ImGuiID itemId = ImGui::GetID("##play");
     context.getFocus().addPlayArea(itemId, bounds);
 
@@ -44,7 +44,7 @@ void PlayArea::paint(PaintContext& paintContext, Painter& painter) {
         return;
     }
 
-    const math::Rect& area = paintContext.getBounds();
+    const math::Rect2D& area = paintContext.getBounds();
     const float corner = std::min(radius, std::min(area.width, area.height) * 0.5F);
     const float reach = corner * 2.0F;
     const math::Color color = cornerColor.value_or(paintContext.getContext().getColor(Theme::Color::Background));

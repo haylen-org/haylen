@@ -11,8 +11,8 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
@@ -131,7 +131,7 @@ class Window {
     [[nodiscard]] virtual std::optional<Fold> getFold() const = 0;
 
     // Writes into `cutouts` the parts of the window that cutouts of the screen hide, such as the camera housing of a notch, a dynamic island or the hole of a camera, in framebuffer pixels: the regions of UIKit on iPhones from iOS 27.1, the cutouts of Android and the housing of the camera of a notched Mac. Other platforms report none, and the vector keeps its storage.
-    virtual void getCutouts(std::vector<math::Rect>& cutouts) const = 0;
+    virtual void getCutouts(std::vector<math::Rect2D>& cutouts) const = 0;
 
     // Shows or hides the status bar where the platform has one, which iPhones, iPads and Android do, and keeps reporting the value that was set elsewhere.
     [[nodiscard]] virtual StatusBar getStatusBar() const noexcept = 0;
@@ -177,12 +177,12 @@ class Window {
     virtual void setFocusable(bool value) = 0;
 
     // The content area of the window in desktop points, with y down from the top left corner of the primary monitor. Platforms whose window fills the screen report the screen and ignore changes.
-    [[nodiscard]] virtual math::Rect getFrame() const = 0;
-    virtual void setFrame(const math::Rect& value) = 0;
+    [[nodiscard]] virtual math::Rect2D getFrame() const = 0;
+    virtual void setFrame(const math::Rect2D& value) = 0;
 
     // Lets clicks pass through the whole window, or through all of it outside the regions, polygons in framebuffer pixels where the app keeps the mouse.
     [[nodiscard]] virtual Passthrough getMousePassthrough() const noexcept = 0;
-    virtual void setMousePassthrough(Passthrough mode, std::span<const math::Polygon::Outline> regions) = 0;
+    virtual void setMousePassthrough(Passthrough mode, std::span<const math::Polygon2D::Outline> regions) = 0;
 
     // Moves the window with the mouse for as long as the button that just went down stays down, so the player drags the app by its content.
     virtual void startDrag() = 0;

@@ -10,7 +10,7 @@ local Stage3D = require('harness.stage3d')
 
 local DepthTransitions = haylen.class('DepthTransitions', Stage3D)
 
-DepthTransitions.bounds = m.box({-1.6, 0, -1.4}, {1.6, 1.6, 1.4})
+DepthTransitions.bounds = m.box3d({-1.6, 0, -1.4}, {1.6, 1.6, 1.4})
 DepthTransitions.yaw = math.rad(-20)
 DepthTransitions.pitch = math.rad(18)
 

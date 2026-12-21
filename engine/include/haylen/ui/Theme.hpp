@@ -21,7 +21,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
@@ -880,7 +880,7 @@ class Theme final {
     // A number of 0 or more, such as a metric, a size or a duration.
     [[nodiscard]] static float readAmount(const core::JsonReader& value);
     [[nodiscard]] static math::Insets readInsets(const core::JsonReader& value);
-    [[nodiscard]] static math::Rect readRect(const core::JsonReader& value);
+    [[nodiscard]] static math::Rect2D readRect(const core::JsonReader& value);
     static void checkTiles(const Image& image, const core::JsonReader& value);
 
     static void readColors(Theme& theme, const core::JsonReader& section);

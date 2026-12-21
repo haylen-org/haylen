@@ -104,7 +104,7 @@ Returns the elements of the [screen reader tree](#screen-readers) of the last fr
 | `label` | string | What the screen reader says the element is. |
 | `value` | string | What the element holds, such as the number of a slider or the text of a field. |
 | `hint` | string | What the element does, which screen readers say after a pause. |
-| `bounds` | `Rect` | The part of the element that shows, in design units. An element that a scroll area hides has a line without area on the edge of the area toward it. |
+| `bounds` | `Rect2D` | The part of the element that shows, in design units. An element that a scroll area hides has a line without area on the edge of the area toward it. |
 | `disabled`, `checked`, `selected`, `focused`, `expanded`, `busy` | boolean | The states of the element. |
 | `clipsChildren` | boolean | Whether the element cuts the elements under it to its bounds, as an area that scrolls does. |
 | `actions` | list of strings | What a screen reader can do with it: `'focus'`, `'activate'`, `'increment'`, `'decrement'`, `'setSelection'` and `'replaceText'`. |

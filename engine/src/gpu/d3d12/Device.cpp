@@ -1383,7 +1383,7 @@ D3D12_CPU_DESCRIPTOR_HANDLE Device::getAttachment(ImageRecord& image, int mipLev
     return image.attachments.emplace_back(Attachment{.mipLevel = mipLevel, .layer = layer, .handle = handle}).handle;
 }
 
-void Device::applyViewport(const math::Rect& pixels) {
+void Device::applyViewport(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }
@@ -1397,7 +1397,7 @@ void Device::applyViewport(const math::Rect& pixels) {
     commands->RSSetViewports(1, &viewport);
 }
 
-void Device::applyScissor(const math::Rect& pixels) {
+void Device::applyScissor(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }

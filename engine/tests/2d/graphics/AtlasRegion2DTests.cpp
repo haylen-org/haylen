@@ -59,9 +59,9 @@ TEST_F(AtlasRegion2DTest, PlacesBoxesAndPointsThroughTheSprite) {
     const AtlasRegion2D region(frame);
     Sprite sprite{.position = {100.0F, 50.0F}, .size = {8.0F, 8.0F}, .pivot = region.getPivot({0.5F, 0.5F}, {})};
 
-    const std::optional<math::Rect> body = region.getBox("body", sprite);
+    const std::optional<math::Rect2D> body = region.getBox("body", sprite);
     ASSERT_TRUE(body.has_value());
-    EXPECT_EQ(*body, (math::Rect{94.0F, 46.0F, 8.0F, 8.0F}));
+    EXPECT_EQ(*body, (math::Rect2D{94.0F, 46.0F, 8.0F, 8.0F}));
 
     const std::optional<math::Vec2> hand = region.getPoint("hand", sprite);
     ASSERT_TRUE(hand.has_value());

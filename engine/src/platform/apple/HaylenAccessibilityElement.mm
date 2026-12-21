@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/AccessibilityText.hpp"
@@ -25,7 +25,7 @@ using haylen::platform::BoundaryGuard;
 @implementation HaylenAccessibilityElement {
     __weak HaylenAccessibilityView* view;
     std::uint8_t actions;
-    haylen::math::Rect bounds;
+    haylen::math::Rect2D bounds;
     haylen::math::Vec2 offset;
     bool clipsChildren;
     bool placed;

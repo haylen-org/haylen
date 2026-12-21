@@ -8,7 +8,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::platform {
@@ -22,7 +22,7 @@ class SafeAreaSimulation final {
         math::Vec2 screen;
         math::Insets portrait;
         math::Insets landscape;
-        math::Rect cutout;
+        math::Rect2D cutout;
     };
 
     static constexpr std::array<Device, 5> kDevices{{
@@ -40,7 +40,7 @@ class SafeAreaSimulation final {
     [[nodiscard]] math::Insets getInsets(math::Vec2 framebuffer, float dpiScale) const noexcept;
 
     // Writes the cutout of the simulated device in framebuffer pixels, which turns with the window, into `cutouts`, which explicit insets leave empty.
-    void getCutouts(math::Vec2 framebuffer, std::vector<math::Rect>& cutouts) const;
+    void getCutouts(math::Vec2 framebuffer, std::vector<math::Rect2D>& cutouts) const;
 
     // Writes the device name or the four insets from the top clockwise.
     [[nodiscard]] core::Json toJson() const;

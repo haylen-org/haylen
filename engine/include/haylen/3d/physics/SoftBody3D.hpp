@@ -10,7 +10,7 @@
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -79,7 +79,7 @@ class SoftBody3D final {
     [[nodiscard]] std::size_t getVertexCount() const;
 
     // The box that holds every vertex in the world.
-    [[nodiscard]] math::Box getBounds() const;
+    [[nodiscard]] math::Box3D getBounds() const;
 
     // A soft body sleeps once its vertices rest, like a rigid body, and anything that moves into it wakes it.
     [[nodiscard]] bool isAwake() const;

@@ -12,7 +12,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/Variant.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -60,7 +60,7 @@ class Inspector final : public Collection {
     void compile(const ComponentRegistry& components) override;
     void completeProperties(const PropertyReader& reader) override;
     void prepare(Context& context) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
 
   private:
     class Rows;

@@ -25,7 +25,7 @@ void AndroidPluginDisplays::add(JNIEnv& env, std::string id, std::string plugin,
         throw std::invalid_argument("The display \"" + id + "\" exists already, so the plugin adds it once.");
     }
 
-    const math::Rect bounds{0.0F, 0.0F, static_cast<float>(width) / density, static_cast<float>(height) / density};
+    const math::Rect2D bounds{0.0F, 0.0F, static_cast<float>(width) / density, static_cast<float>(height) / density};
     Entry entry{.window = ANativeWindow_fromSurface(&env, surface), .display = {.id = id, .name = std::move(title), .bounds = bounds, .workArea = bounds, .scale = density}, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}};
     entry.display.plugin = std::move(plugin);
     gpu::Surface native{.kind = gpu::Surface::Kind::Android, .window = entry.window, .size = entry.size};
@@ -39,7 +39,7 @@ void AndroidPluginDisplays::add(JNIEnv& env, std::string id, std::string plugin,
     entries.emplace(std::move(id), std::move(entry));
 }
 
-void AndroidPluginDisplays::setWorkArea(std::string_view id, const math::Rect& pixels) {
+void AndroidPluginDisplays::setWorkArea(std::string_view id, const math::Rect2D& pixels) {
     const std::scoped_lock lock(mutex);
     Entry& entry = find(id);
     const float density = entry.display.scale;

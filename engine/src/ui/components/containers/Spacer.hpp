@@ -1,7 +1,7 @@
 #pragma once
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -17,7 +17,7 @@ class Spacer final : public Component {
 
   protected:
     [[nodiscard]] math::Vec2 measureContent(LayoutContext&, const Constraints&) override;
-    void render(Context&, const math::Rect&) override {}
+    void render(Context&, const math::Rect2D&) override {}
 };
 
 } // namespace haylen::ui

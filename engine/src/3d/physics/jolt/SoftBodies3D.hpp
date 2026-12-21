@@ -39,7 +39,7 @@ class SoftBodies3D final {
     [[nodiscard]] std::size_t countActiveVertices() const;
 
     [[nodiscard]] std::shared_ptr<const physics3d::SoftBodyShape3D> getShape(SoftBodyId id) const;
-    [[nodiscard]] math::Box getBounds(SoftBodyId id) const;
+    [[nodiscard]] math::Box3D getBounds(SoftBodyId id) const;
     [[nodiscard]] bool isAwake(SoftBodyId id) const;
     void setAwake(SoftBodyId id, bool value);
     [[nodiscard]] int getIterations(SoftBodyId id) const;
@@ -55,7 +55,7 @@ class SoftBodies3D final {
     void moveVertex(SoftBodyId id, std::uint32_t vertex, math::Vec3 target, float seconds);
     void blow(SoftBodyId id, math::Vec3 air, float drag, bool acceleration, float deltaSeconds);
     void skin(SoftBodyId id, std::span<const math::Mat4> joints, bool hard);
-    void collect(const math::Box& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const;
+    void collect(const math::Box3D& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const;
 
   private:
     // What a soft body keeps beside its body of Jolt. The pushes and areas of the vertices hold the wind of a step, and the joints hold the matrices of its skin.

@@ -17,7 +17,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
@@ -55,7 +55,7 @@ class EngineEventsTest : public ::testing::Test {
         std::vector<std::string>& log;
     };
 
-    void sendKeyboard(const math::Rect& frame) {
+    void sendKeyboard(const math::Rect2D& frame) {
         fixture.engine().handleEvent({.type = platform::Event::Type::KeyboardChanged, .keyboardFrame = frame});
     }
 

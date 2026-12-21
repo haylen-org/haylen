@@ -5,13 +5,13 @@
 #include <stdexcept>
 
 #include "haylen/2d/tiled/Object.hpp"
-#include "haylen/math/Circle.hpp"
+#include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::procedural2d {
 
-Region Region::rect(const math::Rect& value) {
+Region Region::rect(const math::Rect2D& value) {
     Region region;
     region.kind = Kind::Rect;
     region.bounds = value;
@@ -33,7 +33,7 @@ Region Region::ring(math::Vec2 middle, float inner, float outer) {
     region.center = middle;
     region.innerRadius = inner;
     region.outerRadius = outer;
-    region.bounds = math::Circle{middle, outer}.getBounds();
+    region.bounds = math::Circle2D{middle, outer}.getBounds();
     region.area = math::Math::kPi * (outer * outer - inner * inner);
     return region;
 }

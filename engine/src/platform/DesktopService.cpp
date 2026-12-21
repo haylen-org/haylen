@@ -17,12 +17,12 @@ void DesktopService::setWindowBackground(math::Color color) noexcept {
     functions.background(color);
 }
 
-void DesktopService::setWindowFrame(math::Rect frame) {
+void DesktopService::setWindowFrame(math::Rect2D frame) {
     functions.frame(frame);
 }
 
 void DesktopService::setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) {
-    const std::vector<math::Polygon::Outline> outlines = ContractDesktop::read(regions);
+    const std::vector<math::Polygon2D::Outline> outlines = ContractDesktop::read(regions);
     functions.passthrough(ContractDesktop::read(mode), outlines);
 }
 

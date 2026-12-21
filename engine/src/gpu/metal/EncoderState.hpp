@@ -8,7 +8,7 @@
 #include <span>
 
 #include "haylen/gpu/Device.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::gpu::metal {
 
@@ -49,10 +49,10 @@ class EncoderState final {
     void setBytes(gpu::Device::Stage stage, std::span<const std::byte> data, NSUInteger index);
     void setTexture(gpu::Device::Stage stage, id<MTLTexture> texture, NSUInteger index);
     void setSampler(gpu::Device::Stage stage, id<MTLSamplerState> sampler, NSUInteger index);
-    void setViewport(const math::Rect& pixels);
+    void setViewport(const math::Rect2D& pixels);
 
     // Sets the scissor to the pixels of the rectangle inside the attachment, since Metal refuses a scissor that leaves it.
-    void setScissor(const math::Rect& pixels);
+    void setScissor(const math::Rect2D& pixels);
     void setStencilReference(std::uint32_t value);
     void setBlendColor(math::Color value);
 

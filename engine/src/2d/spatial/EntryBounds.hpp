@@ -5,7 +5,7 @@
 
 #include "haylen/2d/spatial/Neighbor.hpp"
 #include "haylen/2d/spatial/RayHit.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::spatial2d {
@@ -13,15 +13,15 @@ namespace haylen::spatial2d {
 // The rules every spatial structure shares for entry bounds and query results. Bounds that touch count as overlapping, so point-sized entries are found too.
 class EntryBounds final {
   public:
-    static void requireValid(const math::Rect& bounds);
+    static void requireValid(const math::Rect2D& bounds);
     static void requireRadius(float radius);
     static void requirePoint(math::Vec2 point);
 
-    [[nodiscard]] static bool overlaps(const math::Rect& lhs, const math::Rect& rhs) noexcept {
+    [[nodiscard]] static bool overlaps(const math::Rect2D& lhs, const math::Rect2D& rhs) noexcept {
         return lhs.getLeft() <= rhs.getRight() && rhs.getLeft() <= lhs.getRight() && lhs.getTop() <= rhs.getBottom() && rhs.getTop() <= lhs.getBottom();
     }
 
-    [[nodiscard]] static float distanceSquared(const math::Rect& bounds, math::Vec2 point) noexcept {
+    [[nodiscard]] static float distanceSquared(const math::Rect2D& bounds, math::Vec2 point) noexcept {
         return math::Vec2::distanceSquared(bounds.clamp(point), point);
     }
 

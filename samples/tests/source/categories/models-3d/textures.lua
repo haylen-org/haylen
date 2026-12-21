@@ -34,7 +34,7 @@ function Textures:enter()
         local at = self.model:find(source.name).worldPosition
         self.blocks[index] = {at = at, label = self:label({at = at, text = source.name, size = 0.5, side = 'below'})}
     end
-    self:look({bounds = m.box({-2.8, 0, -0.6}, {2.8, 1.2, 0.6})})
+    self:look({bounds = m.box3d({-2.8, 0, -0.6}, {2.8, 1.2, 0.6})})
     self:ground()
 
     self:frame({
@@ -78,7 +78,7 @@ function Textures:act(ray)
     local half = Textures.blockSize / 2
     for index, source in ipairs(self.document.textures) do
         local center = self.model:find(source.name).worldPosition + m.vec3(0, Textures.blockCenter, 0)
-        if ray:cast(m.box(center - m.vec3(half, half, half), center + m.vec3(half, half, half))) then
+        if ray:cast(m.box3d(center - m.vec3(half, half, half), center + m.vec3(half, half, half))) then
             self.picked = index
             self:showCode()
             return

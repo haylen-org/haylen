@@ -271,7 +271,7 @@ Presentation::Layout Presentation::getSheetLayout(const Frame& frame) const {
         const float width = std::min(options.maxWidth, frame.safe.width - kSheetMargin * 2.0F);
         const float height = std::min(getCardHeight(frame), frame.safe.height - kSheetMargin * 2.0F);
         const float moved = offset >= 0.0F ? offset : offset * kStretch;
-        const math::Rect card{frame.safe.getCenter().x - width * 0.5F, frame.safe.getCenter().y - height * 0.5F + moved, width, height};
+        const math::Rect2D card{frame.safe.getCenter().x - width * 0.5F, frame.safe.getCenter().y - height * 0.5F + moved, width, height};
         layout.surface = card;
         layout.area = card;
         layout.radii = {radius, radius, radius, radius};
@@ -310,7 +310,7 @@ Presentation::Layout Presentation::getSheetLayout(const Frame& frame) const {
     layout.surface = {left, resized + shift, width, frame.display.getBottom() - resized};
     layout.area = {areaLeft, resized + band + shift, areaWidth, std::max(0.0F, frame.safe.getBottom() - resized - band)};
     layout.radii = {radius, radius, 0.0F, 0.0F};
-    layout.grabber = grabbed ? math::Rect::fromCenter({left + width * 0.5F, layout.surface.y + band * 0.5F}, kGrabberSize) : math::Rect{};
+    layout.grabber = grabbed ? math::Rect2D::fromCenter({left + width * 0.5F, layout.surface.y + band * 0.5F}, kGrabberSize) : math::Rect2D{};
 
     // The GUIs behind a modal sheet shrink as it nears the top of the screen, from half the screen up.
     const float half = frame.display.getBottom() - frame.display.height * 0.5F;
@@ -373,12 +373,12 @@ Presentation::Layout Presentation::getPopoverLayout(const Frame& frame) const {
     Layout layout{.radii = {radius, radius, radius, radius}};
     if (!frame.anchor) {
         const float height = std::min(frame.contentHeight, frame.safe.height - kSheetMargin * 2.0F);
-        layout.surface = math::Rect::fromCenter(frame.safe.getCenter(), {width, height});
+        layout.surface = math::Rect2D::fromCenter(frame.safe.getCenter(), {width, height});
         layout.area = layout.surface;
         return layout;
     }
 
-    const math::Rect& anchor = *frame.anchor;
+    const math::Rect2D& anchor = *frame.anchor;
     const float below = frame.safe.getBottom() - anchor.getBottom() - kArrowSize - kSheetMargin;
     const float above = anchor.y - frame.safe.y - kArrowSize - kSheetMargin;
     const bool under = frame.contentHeight <= below || below >= above;

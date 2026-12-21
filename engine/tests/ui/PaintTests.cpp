@@ -17,7 +17,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -260,7 +260,7 @@ TEST_F(PaintTest, KeepsTheHeaderLineOfATableOutOfItsRows) {
     ]})");
     // clang-format on
     frames(2);
-    const math::Rect table = getBounds(*gui, "scores");
+    const math::Rect2D table = getBounds(*gui, "scores");
     const float rowTop = table.y + getMetric(Theme::Metric::ListRowHeight) * 0.75F;
     const float border = getMetric(Theme::Metric::BorderWidth);
     const DrawListPlayer::Drawn frame = inspect(getUi());

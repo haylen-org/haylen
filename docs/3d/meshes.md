@@ -88,7 +88,7 @@ local graphics3d = require('haylen.graphics3d')
 
 local wave = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true})
 wave:updateVertices({positions = {m.vec3(0, 1.5, 0)}, first = 3})
-wave:setBounds(m.box({0, 0, 0}, {1, 1.5, 0}))
+wave:setBounds(m.box3d({0, 0, 0}, {1, 1.5, 0}))
 ```
 
 ## Skinned and morphed meshes

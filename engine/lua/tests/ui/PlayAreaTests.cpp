@@ -261,7 +261,7 @@ TEST_F(PlayAreaTest, CoversTheCornersOfARoundedPlayArea) {
     getUi().unmount(*gui);
     auto rounded = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "playArea", "id": "stage", "width": 600, "height": 400, "radius": 16, "cornerColor": "#FF101418"}]})");
     frames();
-    const haylen::math::Rect stage = getBounds(*rounded, "stage");
+    const haylen::math::Rect2D stage = getBounds(*rounded, "stage");
     const std::optional<haylen::math::Color> parsed = haylen::math::Color::parse("#FF101418");
     ASSERT_TRUE(parsed.has_value());
     const haylen::math::Color corner = *parsed;
@@ -270,7 +270,7 @@ TEST_F(PlayAreaTest, CoversTheCornersOfARoundedPlayArea) {
     for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
         if (shape.borderColor == corner) {
             covered = true;
-            const haylen::math::Rect inner = shape.bounds.inset(haylen::math::Insets::uniform(shape.borderWidth));
+            const haylen::math::Rect2D inner = shape.bounds.inset(haylen::math::Insets::uniform(shape.borderWidth));
             EXPECT_NEAR(inner.x, stage.x, 0.01F);
             EXPECT_NEAR(inner.y, stage.y, 0.01F);
             EXPECT_NEAR(inner.width, stage.width, 0.01F);

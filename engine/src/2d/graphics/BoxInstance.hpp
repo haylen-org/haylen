@@ -11,7 +11,7 @@
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -32,7 +32,7 @@ class BoxInstance final {
 
     // A box laid out in the units of its canvas: its outer edge with the radii and exponents of its corners from the top-left one clockwise, the widths and colors of its sides from the top one clockwise, inside the edge, its fill and the gradients of its fill and its border, which lie over the area.
     struct Part {
-        math::Rect frame{};
+        math::Rect2D frame{};
         std::array<math::Vec2, 4> radii{};
         std::array<float, 4> exponents{2.0F, 2.0F, 2.0F, 2.0F};
         std::array<float, 4> widths{};
@@ -40,7 +40,7 @@ class BoxInstance final {
         math::Color fill = math::Color::transparent();
         const graphics::Gradient* fillGradient = nullptr;
         const graphics::Gradient* borderGradient = nullptr;
-        math::Rect area{};
+        math::Rect2D area{};
         Box2D::BorderStyle style = Box2D::BorderStyle::Solid;
         float dash = 0.0F;
         float gap = 0.0F;
@@ -58,7 +58,7 @@ class BoxInstance final {
     static void check(const Box2D& box);
 
     // Lays out the body of a box over the rectangle: its border inside, across or outside the rectangle by its alignment, with the radii of its corners grown by as much, and every radius shrunk by one share when the corners of a side do not fit it.
-    [[nodiscard]] static Part layOut(const math::Rect& rect, const Box2D& box);
+    [[nodiscard]] static Part layOut(const math::Rect2D& rect, const Box2D& box);
 
     // Lays out the outline around a body at its offset, or nothing when the outline has no width or no room.
     [[nodiscard]] static std::optional<Part> layOutOutline(const Part& body, const Box2D::Outline& outline);
@@ -85,7 +85,7 @@ class BoxInstance final {
     static void packShadow(std::span<GpuInstance, kShadowRecords> records, const Part& part, const Box2D::Shadow& shadow, float margin);
 
     // Returns the box on its canvas that the quad of a box or of a shadow covers.
-    [[nodiscard]] static math::Rect getBounds(std::span<const GpuInstance> records, bool shadow) noexcept;
+    [[nodiscard]] static math::Rect2D getBounds(std::span<const GpuInstance> records, bool shadow) noexcept;
 
   private:
     // The center and half size of the box, the margin of its quad and its flags, its fill and border colors, the widths of its sides as shares of its height or width, and the horizontal radii of its corners as shares of its width.
@@ -127,10 +127,10 @@ class BoxInstance final {
     [[nodiscard]] static float exponentOf(const Box2D::Corner& corner) noexcept;
 
     // Shrinks every radius of the frame by one share when the radii of a side reach past it, and makes a corner without a radius on one axis sharp.
-    static void fitRadii(const math::Rect& frame, std::array<math::Vec2, 4>& radii) noexcept;
+    static void fitRadii(const math::Rect2D& frame, std::array<math::Vec2, 4>& radii) noexcept;
 
     // Returns where a gradient lies on a box centered at the center, for the box program, with its kind, 4 more when dithered.
-    [[nodiscard]] static std::array<float, 4> placeGradient(const graphics::Gradient& gradient, const math::Rect& area, math::Vec2 center) noexcept;
+    [[nodiscard]] static std::array<float, 4> placeGradient(const graphics::Gradient& gradient, const math::Rect2D& area, math::Vec2 center) noexcept;
     [[nodiscard]] static float kindOf(const graphics::Gradient* gradient) noexcept;
     [[nodiscard]] static FrameRecord makeFrame(const Part& part, float margin, float flags) noexcept;
 };

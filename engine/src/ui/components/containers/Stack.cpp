@@ -26,9 +26,9 @@ math::Vec2 Stack::measureContent(LayoutContext& layout, const Constraints& const
 }
 
 // Every child sits by its own alignment in both directions, or by `alignItems` when it sets none, and a stretched child stays within its size bounds. A stack shares no line among its children, so the alignment by baseline places a child at the start.
-void Stack::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void Stack::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
-    const math::Rect inner = bounds.inset(padding.resolve(context.isRightToLeft()));
+    const math::Rect2D inner = bounds.inset(padding.resolve(context.isRightToLeft()));
     for (Component* child : getLayoutChildren()) {
         const Alignment alignment = child->getCommon().align.value_or(alignItems.value_or(child->getAlignment()));
         if (alignment == Alignment::Stretch) {
@@ -41,7 +41,7 @@ void Stack::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
     }
 }
 
-void Stack::render(Context& context, const math::Rect&) {
+void Stack::render(Context& context, const math::Rect2D&) {
     drawChildren(context);
 }
 

@@ -25,7 +25,7 @@ class SystemDisplaysTest : public ::testing::Test {
         };
     }
 
-    [[nodiscard]] static math::Rect windowFrame() {
+    [[nodiscard]] static math::Rect2D windowFrame() {
         return {100.0F, 100.0F, 800.0F, 600.0F};
     }
 };

@@ -24,8 +24,8 @@
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
@@ -158,7 +158,7 @@ class HeadlessDevice : public NativeWindow {
     }
 
     // Where the window is on the desktop, which the person moves and which follows what the app asks for.
-    [[nodiscard]] math::Rect getFrame() const noexcept {
+    [[nodiscard]] math::Rect2D getFrame() const noexcept {
         return frame;
     }
 
@@ -257,7 +257,7 @@ class HeadlessDevice : public NativeWindow {
     void answerEveryScreen(const std::function<void(SystemAnswer answer)>& callback);
     void lockOrientation(Orientation value, const std::function<void(SystemAnswer answer)>& callback);
     void applyStyle(const WindowStyle& value);
-    void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> regions);
+    void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions);
     [[nodiscard]] std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) const;
     void recordCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
     [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint);
@@ -306,11 +306,11 @@ class HeadlessDevice : public NativeWindow {
     float statusBarHeight = 0.0F;
     math::Insets safeAreaInsets{};
     std::optional<Fold> fold;
-    std::vector<math::Rect> screenCutouts;
+    std::vector<math::Rect2D> screenCutouts;
     WindowStyle style;
-    math::Rect frame;
+    math::Rect2D frame;
     Window::Passthrough passthrough = Window::Passthrough::Off;
-    std::vector<math::Polygon::Outline> passthroughRegions;
+    std::vector<math::Polygon2D::Outline> passthroughRegions;
     int dragCount = 0;
     DesktopClient::Limits windowLimits{};
     std::array<input::GamepadState, input::Input::kMaxGamepads> gamepads{};
@@ -407,12 +407,12 @@ class HeadlessDevice : public NativeWindow {
         .statusBarHeight = [this] { return statusBar == Window::StatusBar::Hidden ? 0.0F : statusBarHeight; },
         .systemGestures = [this](Window::SystemGestures value) { systemGestures = value; },
         .fold = [this] { return fold; },
-        .cutouts = [this](std::vector<math::Rect>& cutouts) { cutouts.assign(screenCutouts.begin(), screenCutouts.end()); }}};
+        .cutouts = [this](std::vector<math::Rect2D>& cutouts) { cutouts.assign(screenCutouts.begin(), screenCutouts.end()); }}};
     DesktopService desktop{{
         .style = [this](const WindowStyle& value) { applyStyle(value); },
         .background = [](const math::Color&) {},
-        .frame = [this](const math::Rect& value) { frame = value; },
-        .passthrough = [this](Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) { setPassthrough(mode, regions); },
+        .frame = [this](const math::Rect2D& value) { frame = value; },
+        .passthrough = [this](Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions) { setPassthrough(mode, regions); },
         .drag = [this] { ++dragCount; },
         .limits = [this] { return windowLimits; },
         .watch = [] {},

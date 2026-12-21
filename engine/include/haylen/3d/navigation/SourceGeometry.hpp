@@ -8,11 +8,11 @@
 #include <vector>
 
 #include "haylen/3d/navigation/Link.hpp"
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Capsule.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Capsule3D.hpp"
 #include "haylen/math/Mat4.hpp"
-#include "haylen/math/Obb.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Obb3D.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::navigation3d {
@@ -56,9 +56,9 @@ class SourceGeometry final {
     void addMesh(std::span<const math::Vec3> positions, std::span<const std::uint32_t> indices, const math::Mat4& placement = math::Mat4::identity(), std::string_view area = kGround);
 
     // These add the surface of a shape of physics, cut into triangles. A cylinder runs between the centers of its caps.
-    void addBox(const math::Obb& box, std::string_view area = kGround);
-    void addSphere(const math::Sphere& sphere, std::string_view area = kGround);
-    void addCapsule(const math::Capsule& capsule, std::string_view area = kGround);
+    void addBox(const math::Obb3D& box, std::string_view area = kGround);
+    void addSphere(const math::Sphere3D& sphere, std::string_view area = kGround);
+    void addCapsule(const math::Capsule3D& capsule, std::string_view area = kGround);
     void addCylinder(math::Vec3 start, math::Vec3 end, float radius, std::string_view area = kGround);
 
     void addHeightfield(const Heightfield& terrain, std::string_view area = kGround);
@@ -75,7 +75,7 @@ class SourceGeometry final {
     [[nodiscard]] const std::vector<std::string>& getAreas() const noexcept {
         return areas;
     }
-    [[nodiscard]] const math::Box& getBounds() const noexcept {
+    [[nodiscard]] const math::Box3D& getBounds() const noexcept {
         return bounds;
     }
     [[nodiscard]] bool isEmpty() const noexcept {
@@ -125,7 +125,7 @@ class SourceGeometry final {
     std::vector<std::uint8_t> triangleAreas;
     std::vector<MarkedVolume> volumes;
     std::vector<Link> links;
-    math::Box bounds;
+    math::Box3D bounds;
 };
 
 } // namespace haylen::navigation3d

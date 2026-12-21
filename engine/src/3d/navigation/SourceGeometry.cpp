@@ -108,7 +108,7 @@ void SourceGeometry::addMesh(std::span<const math::Vec3> positions, std::span<co
     }
 }
 
-void SourceGeometry::addBox(const math::Obb& box, std::string_view area) {
+void SourceGeometry::addBox(const math::Obb3D& box, std::string_view area) {
     const std::uint8_t areaId = requireArea(area);
     reserve(8, 12);
 
@@ -174,7 +174,7 @@ void SourceGeometry::addRevolution(math::Vec3 start, math::Vec3 end, std::span<c
     }
 }
 
-void SourceGeometry::addSphere(const math::Sphere& sphere, std::string_view area) {
+void SourceGeometry::addSphere(const math::Sphere3D& sphere, std::string_view area) {
     if (!(sphere.radius > 0.0F) || !std::isfinite(sphere.radius)) {
         throw std::invalid_argument("The radius of a sphere of the geometry of a navigation mesh must be a finite number above zero.");
     }
@@ -192,7 +192,7 @@ void SourceGeometry::addSphere(const math::Sphere& sphere, std::string_view area
     addRevolution(center - math::Vec3{0.0F, sphere.radius, 0.0F}, center + math::Vec3{0.0F, sphere.radius, 0.0F}, offsets, radii, areaId);
 }
 
-void SourceGeometry::addCapsule(const math::Capsule& capsule, std::string_view area) {
+void SourceGeometry::addCapsule(const math::Capsule3D& capsule, std::string_view area) {
     if (!(capsule.radius > 0.0F) || !std::isfinite(capsule.radius)) {
         throw std::invalid_argument("The radius of a capsule of the geometry of a navigation mesh must be a finite number above zero.");
     }

@@ -61,9 +61,9 @@ ui::DrawListPlayer::Drawn UiFixture::inspect(ui::UiPlugin& ui) {
     return ui.getBackend().inspect();
 }
 
-bool UiFixture::hasClip(ui::UiPlugin& ui, const math::Rect& area, float tolerance) {
+bool UiFixture::hasClip(ui::UiPlugin& ui, const math::Rect2D& area, float tolerance) {
     const ui::DrawListPlayer::Drawn drawn = inspect(ui);
-    for (const math::Rect& clip : drawn.clips) {
+    for (const math::Rect2D& clip : drawn.clips) {
         const bool near = std::fabs(clip.x - area.x) <= tolerance && std::fabs(clip.y - area.y) <= tolerance && std::fabs(clip.getRight() - area.getRight()) <= tolerance && std::fabs(clip.getBottom() - area.getBottom()) <= tolerance;
         if (near) {
             return true;
@@ -198,7 +198,7 @@ ui::Component& UiFixture::getComponent(const ui::Gui& gui, std::string_view id) 
     return *component;
 }
 
-const math::Rect& UiFixture::getBounds(const ui::Gui& gui, std::string_view id) const {
+const math::Rect2D& UiFixture::getBounds(const ui::Gui& gui, std::string_view id) const {
     return getComponent(gui, id).getBounds();
 }
 

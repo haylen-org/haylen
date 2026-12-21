@@ -6,7 +6,7 @@
 #include <stdexcept>
 
 #include "haylen/graphics/Device.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 
 namespace haylen::particles3d {
 
@@ -174,7 +174,7 @@ void Trail3D::upload(graphics::Device& device) {
     vertices.colors.resize(used);
     if (used > 0) {
         mesh.updateVertices(device, vertices, 0);
-        mesh.setBounds(math::Box{lowest, highest});
+        mesh.setBounds(math::Box3D{lowest, highest});
     }
 
     const std::size_t segments = count > 1 ? count - 1 : 0;

@@ -30,7 +30,7 @@ class Procedural2DLuaTest : public ::testing::Test {
 
 TEST_F(Procedural2DLuaTest, RegionsDescribeAreas) {
     EXPECT_EQ(lua("local r = procedural2d.region({0, 0, 100, 50}) return r.kind .. ' ' .. r.area .. ' ' .. r.bounds.width"), "rect 5000.0 100.0");
-    EXPECT_EQ(lua("local r = procedural2d.region(m.rect(0, 0, 10, 10)) return r.kind .. ' ' .. tostring(r:contains({5, 5}))"), "rect true");
+    EXPECT_EQ(lua("local r = procedural2d.region(m.rect2d(0, 0, 10, 10)) return r.kind .. ' ' .. tostring(r:contains({5, 5}))"), "rect true");
     EXPECT_EQ(lua("local r = procedural2d.region({center = {0, 0}, radius = 10, innerRadius = 5}) return r.kind .. ' ' .. tostring(r:contains({7, 0})) .. ' ' .. tostring(r:contains({2, 0}))"), "ring true false");
     EXPECT_EQ(lua("local r = procedural2d.region({center = {0, 0}, radius = 10}) return r.kind"), "circle");
     EXPECT_EQ(lua("local r = procedural2d.region({polygon = {{0, 0}, {10, 0}, {0, 10}}}) return r.kind .. ' ' .. r.area"), "polygon 50.0");

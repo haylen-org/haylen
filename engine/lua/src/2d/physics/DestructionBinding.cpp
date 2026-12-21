@@ -17,7 +17,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "math/PolygonBinding.hpp"
+#include "math/Polygon2DBinding.hpp"
 
 namespace haylen::lua {
 
@@ -140,12 +140,12 @@ int DestructionBinding::terrainIsSolid(lua_State* L) {
 }
 
 int DestructionBinding::terrainFill(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.fill(haylen::math::Circle{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)});
+    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.fill(haylen::math::Circle2D{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)});
     return 0;
 }
 
 int DestructionBinding::terrainCarve(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.carve(haylen::math::Circle{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)});
+    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.carve(haylen::math::Circle2D{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)});
     return 0;
 }
 
@@ -162,7 +162,7 @@ int DestructionBinding::terrainCarvePolygon(lua_State* L) {
 // Carves a crater with `explode(x, y, radius, blast)` and returns the hits of the blast, whose options default to the center of the crater and twice its radius.
 int DestructionBinding::terrainExplode(lua_State* L) {
     haylen::physics2d::Terrain2D& terrain = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object;
-    const haylen::math::Circle crater{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)};
+    const haylen::math::Circle2D crater{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)};
     haylen::physics2d::Explosion2D::Options blast{.center = crater.center, .radius = crater.radius * 2.0F};
     if (!lua_isnoneornil(L, 5)) {
         blast = readExplosion(L, 5, blast);
@@ -258,7 +258,7 @@ int DestructionBinding::splitPolygon(lua_State* L) {
         lua::Table::readField(L, 2, "minimumArea", options.minimumArea);
     }
 
-    lua::Stack::push(L, haylen::physics2d::Fracture2D::split(lua::math::PolygonBinding::readShape(L, 1), options));
+    lua::Stack::push(L, haylen::physics2d::Fracture2D::split(lua::math::Polygon2DBinding::readShape(L, 1), options));
     return 1;
 }
 

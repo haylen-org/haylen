@@ -327,7 +327,7 @@ math::Mat4 Camera3D::getProjectionMatrix(math::Vec2 size, math::Mat4::DepthRange
     // The plane reaches the projection in the space of the camera, where the camera sits at the origin and looks along negative z.
     if (obliquePlane) {
         const math::Vec3 normal = getOrientation().getInverse().rotate(obliquePlane->normal);
-        const math::Plane local{normal, obliquePlane->distance - math::Vec3::dot(obliquePlane->normal, position)};
+        const math::Plane3D local{normal, obliquePlane->distance - math::Vec3::dot(obliquePlane->normal, position)};
         result = result.getObliqueNearPlane(local, depthRange, reversedDepth);
     }
 
@@ -345,13 +345,13 @@ math::Mat4 Camera3D::getProjectionMatrix(math::Vec2 size, math::Mat4::DepthRange
     return result;
 }
 
-math::Rect Camera3D::getViewArea(const math::Rect& destination) const {
+math::Rect2D Camera3D::getViewArea(const math::Rect2D& destination) const {
     checkPart(viewport);
     return {destination.x + viewport.x * destination.width, destination.y + viewport.y * destination.height, viewport.width * destination.width, viewport.height * destination.height};
 }
 
-math::Vec3 Camera3D::project(math::Vec3 point, const math::Rect& destination) const {
-    const math::Rect area = getViewArea(destination);
+math::Vec3 Camera3D::project(math::Vec3 point, const math::Rect2D& destination) const {
+    const math::Rect2D area = getViewArea(destination);
     const math::Vec3 local = getViewMatrix().apply(point);
     const math::Vec4 clip = getPlainProjection(area.width / area.height) * math::Vec4::fromVec3(local, 1.0F);
     const math::Vec2 device{clip.x / clip.w, clip.y / clip.w};
@@ -359,12 +359,12 @@ math::Vec3 Camera3D::project(math::Vec3 point, const math::Rect& destination) co
 }
 
 // A perspective scales the point of the near plane out to the depth along its line through the camera, and an orthographic view keeps it and moves it to the depth.
-math::Vec3 Camera3D::unproject(math::Vec2 point, float depth, const math::Rect& destination) const {
+math::Vec3 Camera3D::unproject(math::Vec2 point, float depth, const math::Rect2D& destination) const {
     if (!std::isfinite(depth)) {
         throw std::invalid_argument("The depth of a point that a camera unprojects must be a finite number of meters.");
     }
 
-    const math::Rect area = getViewArea(destination);
+    const math::Rect2D area = getViewArea(destination);
     const math::Mat4 inverse = getPlainProjection(area.width / area.height).getInverse();
     const math::Vec2 device = toDevice(point, area);
     const math::Vec3 onNear = inverse.apply({device.x, device.y, 0.0F});
@@ -372,8 +372,8 @@ math::Vec3 Camera3D::unproject(math::Vec2 point, float depth, const math::Rect& 
     return getWorldMatrix().apply(local);
 }
 
-math::Ray3D Camera3D::getRay(math::Vec2 point, const math::Rect& destination) const {
-    const math::Rect area = getViewArea(destination);
+math::Ray3D Camera3D::getRay(math::Vec2 point, const math::Rect2D& destination) const {
+    const math::Rect2D area = getViewArea(destination);
     const math::Mat4 viewProjection = getPlainProjection(area.width / area.height) * getViewMatrix();
     return math::Ray3D::fromView(viewProjection, toDevice(point, area), math::Mat4::DepthRange::ZeroToOne, false);
 }
@@ -402,7 +402,7 @@ void Camera3D::checkExposure(float value) {
     }
 }
 
-void Camera3D::checkPart(const math::Rect& value) {
+void Camera3D::checkPart(const math::Rect2D& value) {
     const bool valid = std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.width) && std::isfinite(value.height) && value.width > 0.0F && value.height > 0.0F;
     if (!valid) {
         throw std::invalid_argument("The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0.");
@@ -453,7 +453,7 @@ math::Mat4 Camera3D::makeScreenProjection(math::Vec3 eye, math::Mat4::DepthRange
     return math::Mat4::asymmetricPerspective({.left = left, .right = rightEdge, .bottom = bottom, .top = top, .nearPlane = nearPlane, .farPlane = farPlane, .depthRange = depthRange, .reversedDepth = reversedDepth});
 }
 
-math::Vec2 Camera3D::toDevice(math::Vec2 point, const math::Rect& area) {
+math::Vec2 Camera3D::toDevice(math::Vec2 point, const math::Rect2D& area) {
     if (!(std::isfinite(point.x) && std::isfinite(point.y))) {
         throw std::invalid_argument("A point of the view of a camera must have finite coordinates.");
     }

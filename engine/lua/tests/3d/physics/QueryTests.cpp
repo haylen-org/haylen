@@ -46,8 +46,8 @@ TEST_F(PhysicsQuery3DLuaTest, CastsAndOverlapsShapesAndFindsBodiesByPointSphereA
     EXPECT_EQ(fixture.lua("local hits = world:collideShape(ball, {0, 0.3, 0}, {rotation = m.quat()}) return string.format('%d %s %.2f %.1f', #hits, tostring(hits[1].body == floor), hits[1].depth, hits[1].normal.y)"), "1 true 0.20 1.0");
     EXPECT_EQ(fixture.lua("local bodies = world:overlapShape(ball, {0, 0.3, 0}) return #bodies .. ' ' .. tostring(bodies[1] == floor)"), "1 true");
     EXPECT_EQ(fixture.lua("local bodies = world:queryPoint({0, 2, 0}) return #bodies .. ' ' .. tostring(bodies[1] == crate)"), "1 true");
-    EXPECT_EQ(fixture.lua("return #world:querySphere(m.sphere({0, 1, 0}, 1.05)) .. ' ' .. #world:querySphere(m.sphere({0, 5, 0}, 0.1), {sensors = true})"), "2 1");
-    EXPECT_EQ(fixture.lua("return #world:queryBox(m.box({-1, -1, -1}, {1, 3, 1}))"), "2");
+    EXPECT_EQ(fixture.lua("return #world:querySphere(m.sphere3d({0, 1, 0}, 1.05)) .. ' ' .. #world:querySphere(m.sphere3d({0, 5, 0}, 0.1), {sensors = true})"), "2 1");
+    EXPECT_EQ(fixture.lua("return #world:queryBox(m.box3d({-1, -1, -1}, {1, 3, 1}))"), "2");
 }
 
 TEST_F(PhysicsQuery3DLuaTest, FillsTheResultsTablesThatQueriesTake) {
@@ -58,7 +58,7 @@ TEST_F(PhysicsQuery3DLuaTest, FillsTheResultsTablesThatQueriesTake) {
         results = {'a', 'b', 'c', 'd'}
         hits = world:raycastAll(down, nil, results)
         hitCount = #results
-        bodies = world:queryBox(m.box({-1, -1, -1}, {1, 3, 1}), {}, results)
+        bodies = world:queryBox(m.box3d({-1, -1, -1}, {1, 3, 1}), {}, results)
         rail = world:addBody({type = 'static', shape = physics3d.newCompound({{shape = ball, position = {-1, 0, 0}}, {shape = ball, position = {1, 0, 0}}}), position = {10, 1, 0}})
         part = world:raycast(m.ray3d({11, 10, 0}, {0, -1, 0}, 20)).shape
     )");

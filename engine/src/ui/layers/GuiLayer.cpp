@@ -27,11 +27,11 @@ void GuiLayer::beginShowing() noexcept {
     shown.clear();
 }
 
-void GuiLayer::show(const std::shared_ptr<Gui>& gui, const std::optional<math::Rect>& clip, bool inert) {
+void GuiLayer::show(const std::shared_ptr<Gui>& gui, const std::optional<math::Rect2D>& clip, bool inert) {
     shown.push_back({.gui = gui, .clip = clip, .inert = inert});
 }
 
-void GuiLayer::showRegion(const std::shared_ptr<PointerRegion>& region, const math::Rect& area, std::optional<Panes::Id> pane) {
+void GuiLayer::showRegion(const std::shared_ptr<PointerRegion>& region, const math::Rect2D& area, std::optional<Panes::Id> pane) {
     shown.push_back({.region = region, .area = area, .pane = pane});
 }
 

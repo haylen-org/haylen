@@ -13,7 +13,7 @@
 #include "haylen/input/Key.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/MouseButton.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Pen.hpp"
 #include "haylen/platform/TextInput.hpp"
@@ -107,7 +107,7 @@ struct Event {
     TextInput::EditCommand textCommand = TextInput::EditCommand::Cut;
 
     // The area the on-screen keyboard covers, in framebuffer pixels, which is empty while it is hidden.
-    math::Rect keyboardFrame{};
+    math::Rect2D keyboardFrame{};
 
     // Whether the device reaches the network, as `NetworkChanged` reports it.
     bool online = false;

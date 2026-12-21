@@ -18,10 +18,10 @@ AmbientOcclusion.pitch = math.rad(26)
 -- The radius of the ball and the size of the box that the person moves, the part of the floor they stay on, inside the walls, the height and the thickness of the walls, and the box of the scene that the camera frames.
 AmbientOcclusion.ballRadius = 0.4
 AmbientOcclusion.boxSize = 0.8
-AmbientOcclusion.floor = m.box({-2.25, 0, -1.75}, {2.4, 0, 2.4})
+AmbientOcclusion.floor = m.box3d({-2.25, 0, -1.75}, {2.4, 0, 2.4})
 AmbientOcclusion.wallHeight = 2.4
 AmbientOcclusion.wallThickness = 0.16
-AmbientOcclusion.bounds = m.box({-2.5, 0, -2}, {2.4, 2.4, 2.4})
+AmbientOcclusion.bounds = m.box3d({-2.5, 0, -2}, {2.4, 2.4, 2.4})
 
 AmbientOcclusion.code = [[
 local occlusion = graphics3d.newAmbientOcclusion({radius = 0.5, intensity = 1, method = 'horizons'})
@@ -94,7 +94,7 @@ end
 
 -- A tap or the action button rolls the ball to the point of the floor that it meets.
 function AmbientOcclusion:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         self:moveBall(hit.point)
     end

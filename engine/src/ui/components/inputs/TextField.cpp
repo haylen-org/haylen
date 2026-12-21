@@ -10,7 +10,7 @@ void TextField::describe(KindBuilder<TextField>& builder) {
     builder.choiceOf<kKeyboards, &TextField::keyboard>("keyboard", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
 }
 
-void TextField::render(Context& context, const math::Rect&) {
+void TextField::render(Context& context, const math::Rect2D&) {
     drawEntry(context);
 }
 

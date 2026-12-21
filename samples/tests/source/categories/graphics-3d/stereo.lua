@@ -36,7 +36,7 @@ camera.stereo = {
 }]]
 
 function Stereo:enter()
-    self:look({bounds = m.box({-2, 0, -10}, {2, 2.2, 2.5}), yaw = Stereo.yaw, pitch = Stereo.pitch})
+    self:look({bounds = m.box3d({-2, 0, -10}, {2, 2.2, 2.5}), yaw = Stereo.yaw, pitch = Stereo.pitch})
     local world = self:renderWorld()
     self.layout = 'sideBySide'
     self.swapEyes = false

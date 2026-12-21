@@ -37,7 +37,7 @@ void CollectionCell::command(Context& context, std::string_view part, std::strin
     nodes[requirePart(part)]->command(context, name, arguments);
 }
 
-std::optional<math::Rect> CollectionCell::getBounds(const Context& context, std::optional<std::string_view> part) const {
+std::optional<math::Rect2D> CollectionCell::getBounds(const Context& context, std::optional<std::string_view> part) const {
     const Component& node = part ? *nodes[requirePart(*part)] : *root;
     if (node.getDrawnFrame() == 0 || node.getDrawnFrame() + 1 < context.getFrame()) {
         return std::nullopt;

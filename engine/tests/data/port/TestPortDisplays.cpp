@@ -7,7 +7,7 @@
 namespace haylen::platform {
 
 SystemDisplaysClient::List TestPortDisplays::getDisplays() {
-    const math::Rect frame = getWindowFrame();
+    const math::Rect2D frame = getWindowFrame();
     screen = SystemDisplaysClient::Display::toC({.id = kId, .name = "Test port", .bounds = frame, .workArea = frame, .scale = 1.0F, .primary = true});
     return {.displays = {&screen, 1}};
 }
@@ -27,7 +27,7 @@ void TestPortDisplays::requestEveryScreen(HaylenCallback answer) {
     callback.invoke(granted.header);
 }
 
-math::Rect TestPortDisplays::getWindowFrame() {
+math::Rect2D TestPortDisplays::getWindowFrame() {
     return {0.0F, 0.0F, TestPortWindow::kSize.x, TestPortWindow::kSize.y};
 }
 

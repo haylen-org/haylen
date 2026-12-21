@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -59,7 +59,7 @@ class WindowsAccessibilityTree final : public std::enable_shared_from_this<Windo
     [[nodiscard]] std::uint64_t findAt(math::Vec2 point) const;
 
     // Turns bounds in pixels of the framebuffer into pixels of the screen.
-    [[nodiscard]] math::Rect toScreen(const math::Rect& bounds) const;
+    [[nodiscard]] math::Rect2D toScreen(const math::Rect2D& bounds) const;
 
     [[nodiscard]] HWND getWindow() const noexcept {
         return window;

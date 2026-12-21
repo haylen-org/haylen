@@ -62,7 +62,7 @@ float BoxInstance::exponentOf(const Box2D::Corner& corner) noexcept {
 }
 
 // A corner without a radius on one axis is sharp on both, and every radius shrinks by the share that fits the most crowded side, so the corners keep their proportions.
-void BoxInstance::fitRadii(const math::Rect& frame, std::array<math::Vec2, 4>& radii) noexcept {
+void BoxInstance::fitRadii(const math::Rect2D& frame, std::array<math::Vec2, 4>& radii) noexcept {
     for (math::Vec2& radius : radii) {
         if (!(radius.x > 0.0F && radius.y > 0.0F)) {
             radius = {};
@@ -88,7 +88,7 @@ void BoxInstance::fitRadii(const math::Rect& frame, std::array<math::Vec2, 4>& r
 }
 
 // The border lies inside the rectangle, half outside it or wholly outside it, and the rectangle grows by as much on each side, with the radii of its round corners, so the curve of the border keeps its center.
-BoxInstance::Part BoxInstance::layOut(const math::Rect& rect, const Box2D& box) {
+BoxInstance::Part BoxInstance::layOut(const math::Rect2D& rect, const Box2D& box) {
     const Box2D::Border& border = box.border;
     const float share = border.align == Box2D::BorderAlign::Inside ? 0.0F : (border.align == Box2D::BorderAlign::Center ? 0.5F : 1.0F);
     const float top = border.sides[0].width * share;
@@ -265,7 +265,7 @@ float BoxInstance::kindOf(const graphics::Gradient* gradient) noexcept {
 }
 
 // A linear gradient runs from 0 to 1 between the two corners of the area furthest along its direction, a radial one reaches 1 at its radius and a conic one goes once around its center, as `graphics::Gradient` paints them, measured from the center of the box.
-std::array<float, 4> BoxInstance::placeGradient(const graphics::Gradient& gradient, const math::Rect& area, math::Vec2 center) noexcept {
+std::array<float, 4> BoxInstance::placeGradient(const graphics::Gradient& gradient, const math::Rect2D& area, math::Vec2 center) noexcept {
     const math::Vec2 size = area.getSize();
     const math::Vec2 middle = area.getMin() + gradient.getCenter() * size - center;
     switch (gradient.getKind()) {
@@ -356,20 +356,20 @@ void BoxInstance::packShadow(std::span<GpuInstance, kShadowRecords> records, con
 }
 
 // An outer shadow reaches three deviations of its blur past the box it casts, which its offset moves and its spread grows, as its quad does.
-math::Rect BoxInstance::getBounds(std::span<const GpuInstance> records, bool shadow) noexcept {
+math::Rect2D BoxInstance::getBounds(std::span<const GpuInstance> records, bool shadow) noexcept {
     const FrameRecord frame = std::bit_cast<FrameRecord>(records[0]);
     const math::Vec2 center{frame.frame[0], frame.frame[1]};
     const math::Vec2 half{frame.frame[2], frame.frame[3]};
     const float margin = frame.form[0];
     if (!shadow || frame.form[1] >= kInsetFlag) {
-        return math::Rect::fromCenter(center, (half + math::Vec2{margin, margin}) * 2.0F);
+        return math::Rect2D::fromCenter(center, (half + math::Vec2{margin, margin}) * 2.0F);
     }
 
     const ShadowRecord record = std::bit_cast<ShadowRecord>(records[1]);
     const float spread = record.shadow[3];
     const float reach = 3.0F * record.shadow[2] + margin;
     const math::Vec2 caster = math::Vec2::max(half + math::Vec2{spread, spread}, {});
-    return math::Rect::fromCenter(center + math::Vec2{record.shadow[0], record.shadow[1]}, (caster + math::Vec2{reach, reach}) * 2.0F);
+    return math::Rect2D::fromCenter(center + math::Vec2{record.shadow[0], record.shadow[1]}, (caster + math::Vec2{reach, reach}) * 2.0F);
 }
 
 } // namespace haylen::graphics2d

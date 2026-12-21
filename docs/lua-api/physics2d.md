@@ -1499,7 +1499,7 @@ print(hit.body == wall)
 
 ### world:queryRect(rect, filter)
 
-Returns a list of the shapes whose bounding boxes overlap `rect`. The rectangle is a `Rect` or a table `{x, y, width, height}`. The optional filter is a [query filter](#query-filters). Bounding boxes are larger than rotated or round shapes, so check the result further when exact overlap matters. A negative width or height raises `A rectangle query needs a width and height of zero or more.`. So build a rectangle that the player dragged up or to the left with `m.fromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))` of [`haylen.math`](math.md) before the query.
+Returns a list of the shapes whose bounding boxes overlap `rect`. The rectangle is a `Rect2D` or a table `{x, y, width, height}`. The optional filter is a [query filter](#query-filters). Bounding boxes are larger than rotated or round shapes, so check the result further when exact overlap matters. A negative width or height raises `A rectangle query needs a width and height of zero or more.`. So build a rectangle that the player dragged up or to the left with `m.fromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))` of [`haylen.math`](math.md) before the query.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -3550,7 +3550,7 @@ scene.push({
 
 ### fluid:fill(rect, vx, vy)
 
-Fills a rectangle, a `Rect` or `{x, y, width, height}`, with particles half a smoothing radius apart. They are nudged off a perfect grid, so the pressure spreads them. The optional velocity `vx, vy` is 0 by default. It returns how many particles it added before the fluid was full.
+Fills a rectangle, a `Rect2D` or `{x, y, width, height}`, with particles half a smoothing radius apart. They are nudged off a perfect grid, so the pressure spreads them. The optional velocity `vx, vy` is 0 by default. It returns how many particles it added before the fluid was full.
 
 ```lua
 local physics2d = require('haylen.physics2d')

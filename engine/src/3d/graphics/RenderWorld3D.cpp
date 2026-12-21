@@ -10,7 +10,7 @@
 
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Quat.hpp"
 
@@ -384,7 +384,7 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::raycast(const math::Ray3D& ray,
     return nearest;
 }
 
-bool RenderWorld3D::missesSphere(const math::Ray3D& ray, const math::Sphere& sphere, float reach) noexcept {
+bool RenderWorld3D::missesSphere(const math::Ray3D& ray, const math::Sphere3D& sphere, float reach) noexcept {
     const math::Vec3 toCenter = sphere.center - ray.origin;
     const float along = math::Vec3::dot(toCenter, ray.direction);
     const float apart = toCenter.getLengthSquared() - along * along;
@@ -530,7 +530,7 @@ const RenderWorld3D::Batch& RenderWorld3D::getBatch(MeshInstance3D instance) con
     return batches[placeOf(instance)];
 }
 
-const math::Sphere& RenderWorld3D::getBounds(MeshInstance3D instance) const {
+const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
     return bounds[placeOf(instance)];
 }
 
@@ -861,7 +861,7 @@ void RenderWorld3D::checkOutline(const std::optional<Outline>& value) {
 }
 
 // The sphere follows the matrix, and its radius grows by the longest axis that the matrix scales.
-math::Sphere RenderWorld3D::placeBounds(const math::Sphere& local, const math::Mat4& transform) noexcept {
+math::Sphere3D RenderWorld3D::placeBounds(const math::Sphere3D& local, const math::Mat4& transform) noexcept {
     const math::Vec4 center = transform * math::Vec4::fromVec3(local.center, 1.0F);
     const float scaleX = transform.getColumn(0).getXyz().getLength();
     const float scaleY = transform.getColumn(1).getXyz().getLength();
@@ -871,14 +871,14 @@ math::Sphere RenderWorld3D::placeBounds(const math::Sphere& local, const math::M
 }
 
 // The sphere of a batch takes the sphere of every copy of the mesh as it was made, so a palette or morph weights that move the sphere of the mesh grow it by how far they move that sphere, scaled by the longest axis of a copy, which holds the moved sphere of every copy without a pass over the copies.
-math::Sphere RenderWorld3D::getLocalBounds(std::uint32_t place) const noexcept {
-    const math::Sphere mesh = getMeshSphere(place);
+math::Sphere3D RenderWorld3D::getLocalBounds(std::uint32_t place) const noexcept {
+    const math::Sphere3D mesh = getMeshSphere(place);
     const Batch& batch = batches[place];
     if (!batch.batched) {
         return mesh;
     }
 
-    const math::Sphere& made = meshes[place].getSphere();
+    const math::Sphere3D& made = meshes[place].getSphere();
     const float shift = math::Vec3::distance(mesh.center, made.center) + std::max(mesh.radius - made.radius, 0.0F);
     return {.center = batch.bounds.center, .radius = batch.bounds.radius + batch.scale * shift};
 }
@@ -891,12 +891,12 @@ void RenderWorld3D::placeBatch(std::uint32_t place, std::vector<math::Mat4> copi
     batch.batched = true;
     ++batch.revision;
 
-    const math::Sphere& mesh = meshes[place].getSphere();
+    const math::Sphere3D& mesh = meshes[place].getSphere();
     batch.scale = 0.0F;
     math::Vec3 lowest{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
     math::Vec3 highest = -lowest;
     for (const math::Mat4& copy : batch.transforms) {
-        const math::Sphere placed = placeBounds(mesh, copy);
+        const math::Sphere3D placed = placeBounds(mesh, copy);
         batch.scale = std::max({batch.scale, copy.getColumn(0).getXyz().getLength(), copy.getColumn(1).getXyz().getLength(), copy.getColumn(2).getXyz().getLength()});
         lowest = math::Vec3::min(lowest, placed.center - math::Vec3{placed.radius, placed.radius, placed.radius});
         highest = math::Vec3::max(highest, placed.center + math::Vec3{placed.radius, placed.radius, placed.radius});
@@ -907,7 +907,7 @@ void RenderWorld3D::placeBatch(std::uint32_t place, std::vector<math::Mat4> copi
         const math::Vec3 center = (lowest + highest) * 0.5F;
         float radius = 0.0F;
         for (const math::Mat4& copy : batch.transforms) {
-            const math::Sphere placed = placeBounds(mesh, copy);
+            const math::Sphere3D placed = placeBounds(mesh, copy);
             radius = std::max(radius, (placed.center - center).getLength() + placed.radius);
         }
 
@@ -919,7 +919,7 @@ void RenderWorld3D::placeBatch(std::uint32_t place, std::vector<math::Mat4> copi
 }
 
 // The sphere of the mesh in the space of the mesh, or for a skinned mesh the smallest sphere around the box of the spheres of its joints carried by its palette, grown by the farthest that the morph weights of the instance move a vertex. A vertex in the pose is a blend of its places under each of its joints, so it stays inside the spheres of its joints.
-math::Sphere RenderWorld3D::getMeshSphere(std::uint32_t place) const noexcept {
+math::Sphere3D RenderWorld3D::getMeshSphere(std::uint32_t place) const noexcept {
     const Mesh3D& mesh = meshes[place];
     const std::span<const float> reaches = mesh.getMorphReaches();
     const std::span<const float> weights = morphWeights[place];
@@ -934,9 +934,9 @@ math::Sphere RenderWorld3D::getMeshSphere(std::uint32_t place) const noexcept {
 
     const std::span<const float> rows = palettes[place];
     constexpr float kFar = std::numeric_limits<float>::max();
-    math::Box box{{kFar, kFar, kFar}, {-kFar, -kFar, -kFar}};
+    math::Box3D box{{kFar, kFar, kFar}, {-kFar, -kFar, -kFar}};
     for (const Mesh3D::JointBounds& joint : mesh.getJointBounds()) {
-        const math::Sphere carried = carrySphere(rows, joint, reach);
+        const math::Sphere3D carried = carrySphere(rows, joint, reach);
         const math::Vec3 extent{carried.radius, carried.radius, carried.radius};
         box.min = math::Vec3::min(box.min, carried.center - extent);
         box.max = math::Vec3::max(box.max, carried.center + extent);
@@ -945,7 +945,7 @@ math::Sphere RenderWorld3D::getMeshSphere(std::uint32_t place) const noexcept {
     const math::Vec3 center = (box.min + box.max) * 0.5F;
     float radius = 0.0F;
     for (const Mesh3D::JointBounds& joint : mesh.getJointBounds()) {
-        const math::Sphere carried = carrySphere(rows, joint, reach);
+        const math::Sphere3D carried = carrySphere(rows, joint, reach);
         radius = std::max(radius, math::Vec3::distance(center, carried.center) + carried.radius);
     }
 
@@ -953,7 +953,7 @@ math::Sphere RenderWorld3D::getMeshSphere(std::uint32_t place) const noexcept {
 }
 
 // The rows of the matrix of the joint carry the center of its sphere, and its radius grows by the reach of the morph targets and the longest axis that the matrix scales.
-math::Sphere RenderWorld3D::carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept {
+math::Sphere3D RenderWorld3D::carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept {
     const float* row = rows.data() + static_cast<std::size_t>(joint.joint) * animation3d::Skin3D::kRowFloats;
     const math::Vec3 point = joint.sphere.center;
     const math::Vec3 center{row[0] * point.x + row[1] * point.y + row[2] * point.z + row[3], row[4] * point.x + row[5] * point.y + row[6] * point.z + row[7], row[8] * point.x + row[9] * point.y + row[10] * point.z + row[11]};

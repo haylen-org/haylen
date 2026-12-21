@@ -11,7 +11,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -60,7 +60,7 @@ class Tree final : public Component {
     }
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void saveKeptState(NodeStateStore::State& state) const override {
@@ -78,10 +78,10 @@ class Tree final : public Component {
     // Returns the first item that shows and can take the focus, the one with the id when an id is given.
     [[nodiscard]] const ChoiceItem* findShown(const std::vector<ChoiceItem>& branch, std::string_view wanted) const;
     [[nodiscard]] std::size_t countVisible(const std::vector<ChoiceItem>& branch) const;
-    void drawItems(Context& context, const math::Rect& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row);
+    void drawItems(Context& context, const math::Rect2D& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row);
     void paintItems(PaintContext& paintContext, Painter& painter, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row, bool highlight);
     void toggle(Context& context, const ChoiceItem& item);
-    void addPart(Context& context, ImGuiID row, const ChoiceItem& item, const math::Rect& area, bool open) const;
+    void addPart(Context& context, ImGuiID row, const ChoiceItem& item, const math::Rect2D& area, bool open) const;
 
     std::vector<ChoiceItem> items;
     std::string selected;

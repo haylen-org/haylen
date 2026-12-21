@@ -502,7 +502,7 @@ std::optional<platform::Fold> Engine::getFold() const {
     return state->platform->getFold();
 }
 
-std::span<const math::Rect> Engine::getCutouts() const noexcept {
+std::span<const math::Rect2D> Engine::getCutouts() const noexcept {
     return state->platform->getCutouts();
 }
 

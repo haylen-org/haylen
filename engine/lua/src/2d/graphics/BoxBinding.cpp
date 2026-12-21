@@ -14,14 +14,14 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::lua::graphics2d {
 
 using haylen::graphics2d::Box2D;
 
 int BoxBinding::drawBox(lua_State* L) {
-    const haylen::math::Rect rect = lua::Stack::read<haylen::math::Rect>(L, 1);
+    const haylen::math::Rect2D rect = lua::Stack::read<haylen::math::Rect2D>(L, 1);
     reset(scratch);
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);

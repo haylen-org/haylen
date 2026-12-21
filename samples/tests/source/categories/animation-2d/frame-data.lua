@@ -150,7 +150,7 @@ end
 -- The sack of a dummy, which the hitbox has to reach, in the world.
 function FrameData:dummyBox(dummy)
     local width, height = self.dummyTexture.width * FrameData.scale, self.dummyTexture.height * FrameData.scale
-    return m.rect(dummy.x - width * 0.42, FrameData.ground - height * 0.86, width * 0.84, height * 0.5)
+    return m.rect2d(dummy.x - width * 0.42, FrameData.ground - height * 0.86, width * 0.84, height * 0.5)
 end
 
 function FrameData:draw(area)

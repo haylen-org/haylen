@@ -8,7 +8,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/InteractionState.hpp"
@@ -95,7 +95,7 @@ class GridCollection : public Collection {
     [[nodiscard]] float getSidewaysOffset() const noexcept {
         return static_cast<float>(sideways.getOffset());
     }
-    [[nodiscard]] const math::Rect& getRowSpan() const noexcept {
+    [[nodiscard]] const math::Rect2D& getRowSpan() const noexcept {
         return rowSpan;
     }
 
@@ -119,8 +119,8 @@ class GridCollection : public Collection {
 
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layoutPass, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layoutPass, const math::Rect& bounds) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void arrangeContent(LayoutContext& layoutPass, const math::Rect2D& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void prepareCell(Context& context, CollectionCell& cell) override;
@@ -151,24 +151,24 @@ class GridCollection : public Collection {
     [[nodiscard]] core::Json writeFilters(std::string_view name) const;
 
     // Returns where the header lies in the content of the grid, across the span of the cells, and where its titles lie in it.
-    [[nodiscard]] math::Rect getHeader(Context& context, const math::Rect& content) const;
-    [[nodiscard]] static math::Rect getTitles(Context& context, const math::Rect& header);
+    [[nodiscard]] math::Rect2D getHeader(Context& context, const math::Rect2D& content) const;
+    [[nodiscard]] static math::Rect2D getTitles(Context& context, const math::Rect2D& header);
 
     // Lets the person press, move and resize the titles, and names every title to screen readers.
-    void drawTitles(Context& context, const math::Rect& titles);
-    [[nodiscard]] bool followTitle(Context& context, const math::Rect& titles, std::size_t column, bool resizing, const Widgets::Interaction& state);
-    void dropTitle(Context& context, const math::Rect& titles);
-    [[nodiscard]] std::size_t findDropPlace(Context& context, const math::Rect& titles, float pointer) const;
-    [[nodiscard]] float findDropEdge(Context& context, const math::Rect& titles, std::size_t place) const;
+    void drawTitles(Context& context, const math::Rect2D& titles);
+    [[nodiscard]] bool followTitle(Context& context, const math::Rect2D& titles, std::size_t column, bool resizing, const Widgets::Interaction& state);
+    void dropTitle(Context& context, const math::Rect2D& titles);
+    [[nodiscard]] std::size_t findDropPlace(Context& context, const math::Rect2D& titles, float pointer) const;
+    [[nodiscard]] float findDropEdge(Context& context, const math::Rect2D& titles, std::size_t place) const;
 
     // Runs the field of each filterable column under its title.
-    void drawFilters(Context& context, const math::Rect& band);
+    void drawFilters(Context& context, const math::Rect2D& band);
 
     // Follows the wheel, the trackpad and a finger across the rows, and moves the columns that are not pinned.
-    void followSideways(Context& context, const math::Rect& rows);
+    void followSideways(Context& context, const math::Rect2D& rows);
 
     // Paints the mark of a title being moved or the line of a column being resized over the header.
-    void paintTitleDrag(Context& context, const math::Rect& titles);
+    void paintTitleDrag(Context& context, const math::Rect2D& titles);
 
     // The filters follow the columns by their keys, so the text of a column stays when the columns change.
     void matchFilters();
@@ -187,13 +187,13 @@ class GridCollection : public Collection {
 
     Scroller sideways;
     ScrollFinger sidewaysFinger;
-    math::Rect rowSpan;
+    math::Rect2D rowSpan;
 
     // Where the titles drew last, which tells the gestures of a press before the frame draws.
-    math::Rect drawnTitles;
+    math::Rect2D drawnTitles;
 
     // Where the paint put the header, from the corner of the content, and the scroll it painted the titles at, which a scroll bar that comes or goes and a scroll sideways change.
-    math::Rect paintedHeader;
+    math::Rect2D paintedHeader;
     float paintedOffset = 0.0F;
 };
 

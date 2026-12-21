@@ -4,7 +4,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/Input.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "support/UiFixture.hpp"
 

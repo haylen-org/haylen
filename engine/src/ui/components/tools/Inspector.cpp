@@ -361,7 +361,7 @@ void Inspector::noteChange(std::size_t index, std::string_view field, const core
     changes.push_back({.item = std::string(shownRows->getId(index)), .field = std::string(field), .value = value});
 }
 
-void Inspector::render(Context& context, const math::Rect& bounds) {
+void Inspector::render(Context& context, const math::Rect2D& bounds) {
     now = context.getTime();
     Collection::render(context, bounds);
     applyChanges();

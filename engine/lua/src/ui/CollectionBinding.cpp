@@ -649,7 +649,7 @@ int CollectionBinding::cellBounds(lua_State* L) {
         part = lua::Stack::read<std::string_view>(L, 2);
     }
 
-    const std::optional<haylen::math::Rect> bounds = cell.getBounds(context, part);
+    const std::optional<haylen::math::Rect2D> bounds = cell.getBounds(context, part);
     if (!bounds || bounds->isEmpty()) {
         lua_pushnil(L);
         return 1;

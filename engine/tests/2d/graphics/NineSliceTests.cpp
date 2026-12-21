@@ -26,7 +26,7 @@ class NineSliceTest : public ::testing::Test {
         return fixture.engine().getGraphics().createTexture(graphics::Image(width, height));
     }
 
-    [[nodiscard]] static std::vector<NineSlice::Patch> layout(const NineSlice& slice, const math::Rect& area, float borderScale = 1.0F) {
+    [[nodiscard]] static std::vector<NineSlice::Patch> layout(const NineSlice& slice, const math::Rect2D& area, float borderScale = 1.0F) {
         std::vector<NineSlice::Patch> patches;
         slice.layout(area, borderScale, patches);
         return patches;
@@ -38,13 +38,13 @@ class NineSliceTest : public ::testing::Test {
 TEST_F(NineSliceTest, BuildsPiecesFromBorders) {
     const graphics::Texture texture = makeTexture(30, 20);
     const NineSlice slice = NineSlice::fromBorders(texture, {}, {5.0F, 4.0F, 6.0F, 3.0F});
-    EXPECT_EQ(slice.pieces[0], (math::Rect{0.0F, 0.0F, 5.0F, 4.0F}));
-    EXPECT_EQ(slice.pieces[4], (math::Rect{5.0F, 4.0F, 19.0F, 13.0F}));
-    EXPECT_EQ(slice.pieces[8], (math::Rect{24.0F, 17.0F, 6.0F, 3.0F}));
+    EXPECT_EQ(slice.pieces[0], (math::Rect2D{0.0F, 0.0F, 5.0F, 4.0F}));
+    EXPECT_EQ(slice.pieces[4], (math::Rect2D{5.0F, 4.0F, 19.0F, 13.0F}));
+    EXPECT_EQ(slice.pieces[8], (math::Rect2D{24.0F, 17.0F, 6.0F, 3.0F}));
     EXPECT_EQ(slice.getBorders(), (math::Insets{5.0F, 4.0F, 6.0F, 3.0F}));
     EXPECT_TRUE(slice.isValid());
 
-    std::array<math::Rect, 9> pieces{};
+    std::array<math::Rect2D, 9> pieces{};
     pieces.fill({0.0F, 0.0F, 2.0F, 2.0F});
     EXPECT_EQ(NineSlice::fromPieces(texture, pieces).getBorders(), math::Insets::uniform(2.0F));
 }
@@ -59,8 +59,8 @@ TEST_F(NineSliceTest, RejectsBordersThatDoNotFitTheirSource) {
 
 // Separate pieces of different sizes, such as those an atlas packs, give each side the size of its largest piece.
 TEST_F(NineSliceTest, TakesEachBorderFromTheLargestPieceOfItsSide) {
-    const std::array<math::Rect, 9> pieces{
-        math::Rect{0.0F, 0.0F, 6.0F, 5.0F}, math::Rect{10.0F, 0.0F, 4.0F, 3.0F}, math::Rect{20.0F, 0.0F, 2.0F, 2.0F}, math::Rect{0.0F, 10.0F, 4.0F, 4.0F}, math::Rect{10.0F, 10.0F, 4.0F, 4.0F}, math::Rect{20.0F, 10.0F, 7.0F, 4.0F}, math::Rect{0.0F, 20.0F, 3.0F, 1.0F}, math::Rect{10.0F, 20.0F, 4.0F, 8.0F}, math::Rect{20.0F, 20.0F, 2.0F, 2.0F},
+    const std::array<math::Rect2D, 9> pieces{
+        math::Rect2D{0.0F, 0.0F, 6.0F, 5.0F}, math::Rect2D{10.0F, 0.0F, 4.0F, 3.0F}, math::Rect2D{20.0F, 0.0F, 2.0F, 2.0F}, math::Rect2D{0.0F, 10.0F, 4.0F, 4.0F}, math::Rect2D{10.0F, 10.0F, 4.0F, 4.0F}, math::Rect2D{20.0F, 10.0F, 7.0F, 4.0F}, math::Rect2D{0.0F, 20.0F, 3.0F, 1.0F}, math::Rect2D{10.0F, 20.0F, 4.0F, 8.0F}, math::Rect2D{20.0F, 20.0F, 2.0F, 2.0F},
     };
     EXPECT_EQ(NineSlice::fromPieces(makeTexture(32, 32), pieces).getBorders(), (math::Insets{.left = 6.0F, .top = 5.0F, .right = 7.0F, .bottom = 8.0F}));
 }
@@ -69,9 +69,9 @@ TEST_F(NineSliceTest, LaysOutCornersEdgesAndCenterAtTheBorderScale) {
     const NineSlice slice = NineSlice::fromBorders(makeTexture(30, 20), {}, {5.0F, 4.0F, 6.0F, 3.0F});
     const std::vector<NineSlice::Patch> patches = layout(slice, {10.0F, 20.0F, 100.0F, 50.0F}, 2.0F);
     ASSERT_EQ(patches.size(), 9U);
-    EXPECT_EQ(patches[0].area, (math::Rect{10.0F, 20.0F, 10.0F, 8.0F}));
-    EXPECT_EQ(patches[4].area, (math::Rect{20.0F, 28.0F, 78.0F, 36.0F}));
-    EXPECT_EQ(patches[8].area, (math::Rect{98.0F, 64.0F, 12.0F, 6.0F}));
+    EXPECT_EQ(patches[0].area, (math::Rect2D{10.0F, 20.0F, 10.0F, 8.0F}));
+    EXPECT_EQ(patches[4].area, (math::Rect2D{20.0F, 28.0F, 78.0F, 36.0F}));
+    EXPECT_EQ(patches[8].area, (math::Rect2D{98.0F, 64.0F, 12.0F, 6.0F}));
 
     for (std::size_t index = 0; index < patches.size(); ++index) {
         EXPECT_EQ(patches[index].source, slice.pieces[index]);
@@ -83,18 +83,18 @@ TEST_F(NineSliceTest, ShrinksBordersThatDoNotFitTheArea) {
     const NineSlice slice = NineSlice::fromBorders(makeTexture(30, 20), {}, {5.0F, 4.0F, 6.0F, 3.0F});
     const std::vector<NineSlice::Patch> patches = layout(slice, {0.0F, 0.0F, 11.0F, 100.0F}, 2.0F);
     ASSERT_EQ(patches.size(), 6U);
-    EXPECT_EQ(patches[0].area, (math::Rect{0.0F, 0.0F, 5.0F, 4.0F}));
-    EXPECT_EQ(patches[1].area, (math::Rect{5.0F, 0.0F, 6.0F, 4.0F}));
-    EXPECT_EQ(patches[2].area, (math::Rect{0.0F, 4.0F, 5.0F, 93.0F}));
+    EXPECT_EQ(patches[0].area, (math::Rect2D{0.0F, 0.0F, 5.0F, 4.0F}));
+    EXPECT_EQ(patches[1].area, (math::Rect2D{5.0F, 0.0F, 6.0F, 4.0F}));
+    EXPECT_EQ(patches[2].area, (math::Rect2D{0.0F, 4.0F, 5.0F, 93.0F}));
     EXPECT_EQ(patches[2].source, slice.pieces[3]);
-    EXPECT_EQ(patches[5].area, (math::Rect{5.0F, 97.0F, 6.0F, 3.0F}));
+    EXPECT_EQ(patches[5].area, (math::Rect2D{5.0F, 97.0F, 6.0F, 3.0F}));
 
     // A round bar drawn thinner than its image keeps round ends: its end pieces stay as wide as they are tall.
     const NineSlice bar = NineSlice::fromBorders(makeTexture(64, 40), {}, math::Insets::uniform(16.0F));
     const std::vector<NineSlice::Patch> thin = layout(bar, {0.0F, 0.0F, 200.0F, 16.0F}, 1.2F);
     ASSERT_EQ(thin.size(), 6U);
-    EXPECT_EQ(thin[0].area, (math::Rect{0.0F, 0.0F, 8.0F, 8.0F}));
-    EXPECT_EQ(thin[5].area, (math::Rect{192.0F, 8.0F, 8.0F, 8.0F}));
+    EXPECT_EQ(thin[0].area, (math::Rect2D{0.0F, 0.0F, 8.0F, 8.0F}));
+    EXPECT_EQ(thin[5].area, (math::Rect2D{192.0F, 8.0F, 8.0F, 8.0F}));
 
     EXPECT_TRUE(layout(slice, {0.0F, 0.0F, 0.0F, 10.0F}).empty());
     EXPECT_TRUE(layout(slice, {0.0F, 0.0F, 10.0F, -5.0F}).empty());
@@ -111,16 +111,16 @@ TEST_F(NineSliceTest, TilesEdgesAndCenterAndCropsTheLastCopies) {
     ASSERT_EQ(patches.size(), 4U + 4U * 6U + 36U);
 
     const NineSlice::Patch& topLast = patches[6];
-    EXPECT_EQ(topLast.area, (math::Rect{24.0F, 0.0F, 2.0F, 4.0F}));
-    EXPECT_EQ(topLast.source, (math::Rect{4.0F, 0.0F, 2.0F, 4.0F}));
+    EXPECT_EQ(topLast.area, (math::Rect2D{24.0F, 0.0F, 2.0F, 4.0F}));
+    EXPECT_EQ(topLast.source, (math::Rect2D{4.0F, 0.0F, 2.0F, 4.0F}));
     const NineSlice::Patch& centerLast = patches[8 + 6 + 35];
-    EXPECT_EQ(centerLast.area, (math::Rect{24.0F, 24.0F, 2.0F, 2.0F}));
-    EXPECT_EQ(centerLast.source, (math::Rect{4.0F, 4.0F, 2.0F, 2.0F}));
+    EXPECT_EQ(centerLast.area, (math::Rect2D{24.0F, 24.0F, 2.0F, 2.0F}));
+    EXPECT_EQ(centerLast.source, (math::Rect2D{4.0F, 4.0F, 2.0F, 2.0F}));
 }
 
 // A tiled edge piece thinner than its border stretches across the border and keeps its shape along it, instead of repeating across it.
 TEST_F(NineSliceTest, KeepsTheShapeOfTiledEdgesAcrossTheirBorder) {
-    std::array<math::Rect, 9> pieces{};
+    std::array<math::Rect2D, 9> pieces{};
     pieces.fill({0.0F, 0.0F, 4.0F, 4.0F});
     pieces[1] = {4.0F, 0.0F, 4.0F, 2.0F};
     NineSlice slice = NineSlice::fromPieces(makeTexture(12, 12), pieces);
@@ -134,8 +134,8 @@ TEST_F(NineSliceTest, KeepsTheShapeOfTiledEdgesAcrossTheirBorder) {
     }
 
     ASSERT_EQ(top.size(), 2U);
-    EXPECT_EQ(top[0].area, (math::Rect{4.0F, 0.0F, 8.0F, 4.0F}));
-    EXPECT_EQ(top[1].area, (math::Rect{12.0F, 0.0F, 8.0F, 4.0F}));
+    EXPECT_EQ(top[0].area, (math::Rect2D{4.0F, 0.0F, 8.0F, 4.0F}));
+    EXPECT_EQ(top[1].area, (math::Rect2D{12.0F, 0.0F, 8.0F, 4.0F}));
 }
 
 // A tiled frame squeezed far below its borders, such as a panel whose width animates to zero, stretches its copies instead of making millions of them.
@@ -171,7 +171,7 @@ TEST_F(NineSliceTest, TurnsPiecesIntoTextureCoordinatesAtEverySize) {
     graphics::Device device(std::make_unique<gpu::NullDevice>(), jobs);
     for (const int size : {16, 1024, 4096, 16384}) {
         const graphics::RenderTarget upright = device.createRenderTarget(size, size / 2);
-        const math::Rect piece{static_cast<float>(size) * 0.25F + 1.0F, 3.0F, 7.0F, static_cast<float>(size / 4)};
+        const math::Rect2D piece{static_cast<float>(size) * 0.25F + 1.0F, 3.0F, 7.0F, static_cast<float>(size / 4)};
         const GpuInstance packed = GpuInstance::make(*upright.getTexture().getResource(), {.source = piece});
         EXPECT_NEAR(decode(packed.uv[0], size), piece.getLeft(), 0.25F) << size;
         EXPECT_NEAR(decode(packed.uv[2], size), piece.getRight(), 0.25F) << size;

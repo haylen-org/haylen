@@ -3,10 +3,10 @@
 #include <cstddef>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Quat.hpp"
-#include "haylen/math/Rect.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -51,7 +51,7 @@ class CameraControl3D {
     [[nodiscard]] static Input readInput(const input::Input& devices, const ReadOptions& options, float deltaTime);
 
     // The distance from the center of the sphere at which a perspective camera in a view of the aspect sees the whole sphere with the padding around it, a share of its radius, such as to frame what a person selected. Throws `std::invalid_argument` for an aspect or a radius that is not a finite number above 0, or padding that is not a finite number of 0 or more.
-    [[nodiscard]] static float getFramingDistance(const Camera3D& camera, const math::Sphere& sphere, float aspect, float padding);
+    [[nodiscard]] static float getFramingDistance(const Camera3D& camera, const math::Sphere3D& sphere, float aspect, float padding);
 
     // Where a camera stands to frame a box: the point on the direction it looks along at the depth of the middle of the box, its distance from there, its position, and the edges of a frustum projection whose middle is the middle of the area, so a control that orbits the target keeps the box in the area.
     struct Framing {
@@ -63,12 +63,12 @@ class CameraControl3D {
 
     // The part of the view that the box fills, from (0, 0) at the top-left to (1, 1) at the bottom-right, such as the part of a view beside a panel, and the share of its width and height kept clear on each side.
     struct FramingOptions {
-        math::Rect area{0.0F, 0.0F, 1.0F, 1.0F};
+        math::Rect2D area{0.0F, 0.0F, 1.0F, 1.0F};
         float padding = 0.05F;
     };
 
     // Frames the box in the area of a view of the aspect with the turn of the camera and its field of view, from `fieldOfView` and `fovAxis` or its physical camera, whatever its projection, so a camera that took the edges of an earlier framing frames again. Every corner of the box lies inside the area with its padding, and the box touches the area along the axis that limits it and stays in its middle along the other. Throws `std::invalid_argument` for an aspect that is not a finite number above 0, a box without a size or with a corner that is not finite, an area outside the view or without a size, or padding outside 0 up to 0.5.
-    [[nodiscard]] static Framing getFraming(const Camera3D& camera, const math::Box& box, float aspect, const FramingOptions& options);
+    [[nodiscard]] static Framing getFraming(const Camera3D& camera, const math::Box3D& box, float aspect, const FramingOptions& options);
 
   protected:
     // How far past the edge of the view an area of framing may end, which covers the rounding of an area measured in pixels and divided by the size of the view.

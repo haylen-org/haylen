@@ -228,7 +228,7 @@ std::optional<std::size_t> Gui::findDepth(const Component& component, const Comp
     return std::nullopt;
 }
 
-math::Rect Gui::place(const Context& context, const Component& component, math::Vec2 size, const math::Rect& area) {
+math::Rect2D Gui::place(const Context& context, const Component& component, math::Vec2 size, const math::Rect2D& area) {
     if (component.getAlignment() == Alignment::Stretch) {
         return area;
     }
@@ -527,7 +527,7 @@ void Gui::command(Context& context, std::string_view id, std::string_view name, 
 }
 
 // The root places itself in the direction it sets for the GUI.
-void Gui::draw(Context& context, const math::Rect& area, float opacity) {
+void Gui::draw(Context& context, const math::Rect2D& area, float opacity) {
     if (!visible) {
         skip(context);
         return;
@@ -571,7 +571,7 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
 }
 
 // A change of the area, of the screen, of its pixels or of what every node reads lays out the whole GUI, and otherwise the GUI lays out again only the subtrees of the nodes that changed, each in the rectangle it had, so a frame where nothing changed measures and arranges nothing.
-void Gui::layout(Context& context, const math::Rect& area) {
+void Gui::layout(Context& context, const math::Rect2D& area) {
     const Backend& backend = context.getBackend();
     const Surroundings now{.area = area, .safe = backend.getSafeRect(), .display = backend.getDisplayRect(), .density = backend.getDensity(), .revision = context.getLayoutRevision()};
     LayoutStats& stats = context.getLayoutStats();
@@ -609,10 +609,10 @@ void Gui::layout(Context& context, const math::Rect& area) {
     relayoutRoots.clear();
 }
 
-void Gui::placeRoot(LayoutContext& layout, const math::Rect& area) {
+void Gui::placeRoot(LayoutContext& layout, const math::Rect2D& area) {
     Context& context = layout.getContext();
     const bool writing = root->pushWriting(context);
-    const math::Rect placed = root->getCommon().anchor && !anchor ? root->getAnchoredBounds(layout, area) : place(context, *root, root->measure(layout, Constraints::forWidth(area.width)), area);
+    const math::Rect2D placed = root->getCommon().anchor && !anchor ? root->getAnchoredBounds(layout, area) : place(context, *root, root->measure(layout, Constraints::forWidth(area.width)), area);
     root->arrange(layout, placed);
     if (writing) {
         context.popWriting();
@@ -627,7 +627,7 @@ void Gui::relayout(LayoutContext& layout, Component& node) {
         return;
     }
 
-    const std::optional<math::Rect> rect = node.layoutCache.getArranged();
+    const std::optional<math::Rect2D> rect = node.layoutCache.getArranged();
     if (!rect) {
         return;
     }
@@ -723,7 +723,7 @@ void Gui::collectShared(Component& component, std::vector<Component*>& found) {
     }
 }
 
-void Gui::shareFrom(Component& node, const math::Rect& source, const math::Rect& area, float share) {
+void Gui::shareFrom(Component& node, const math::Rect2D& source, const math::Rect2D& area, float share) {
     motions->shareFrom(node, source, area, share);
 }
 

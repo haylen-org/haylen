@@ -8,8 +8,8 @@ std::size_t StaticSpriteBatch::size() const noexcept {
     return resource ? resource->count : 0;
 }
 
-math::Rect StaticSpriteBatch::getBounds() const noexcept {
-    return resource ? resource->bounds : math::Rect{};
+math::Rect2D StaticSpriteBatch::getBounds() const noexcept {
+    return resource ? resource->bounds : math::Rect2D{};
 }
 
 const graphics::Texture& StaticSpriteBatch::getTexture() const noexcept {

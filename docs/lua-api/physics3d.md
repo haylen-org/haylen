@@ -449,10 +449,10 @@ local inside = world:queryPoint(cursor, {sensors = true})
 
 ### world:querySphere(sphere, filter, results)
 
-Returns the list of the bodies whose shape overlaps the `Sphere` `sphere`, each once, such as the bodies in the blast of an explosion. A radius that is negative or past a thousand kilometers raises `The radius of the sphere of a 3D physics query must be a number from 0 to a thousand kilometers.`.
+Returns the list of the bodies whose shape overlaps the `Sphere3D` `sphere`, each once, such as the bodies in the blast of an explosion. A radius that is negative or past a thousand kilometers raises `The radius of the sphere of a 3D physics query must be a number from 0 to a thousand kilometers.`.
 
 ```lua
-for _, body in ipairs(world:querySphere(m.sphere(blast, 4))) do
+for _, body in ipairs(world:querySphere(m.sphere3d(blast, 4))) do
     if body.type == 'dynamic' then
         body:applyImpulse((body.position - blast):normalized() * 30)
     end
@@ -461,10 +461,10 @@ end
 
 ### world:queryBox(box, filter, results)
 
-Returns the list of the bodies whose bounds overlap the `Box` `box`. Only the broad phase answers it, so it costs the least. It also finds the bodies near the box whose bounds reach into it, such as the candidates of a selection that the app checks further. A box whose smallest corner lies above its largest one on an axis raises `The box of a 3D physics query must have its smallest corner at or below its largest corner on every axis.`.
+Returns the list of the bodies whose bounds overlap the `Box3D` `box`. Only the broad phase answers it, so it costs the least. It also finds the bodies near the box whose bounds reach into it, such as the candidates of a selection that the app checks further. A box whose smallest corner lies above its largest one on an axis raises `The box of a 3D physics query must have its smallest corner at or below its largest corner on every axis.`.
 
 ```lua
-local candidates = world:queryBox(m.box(dragStart:min(dragEnd), dragStart:max(dragEnd)))
+local candidates = world:queryBox(m.box3d(dragStart:min(dragEnd), dragStart:max(dragEnd)))
 ```
 
 ### world:raycastBatch(batch, filter)
@@ -727,7 +727,7 @@ end
 
 ### field:exclusionBoxes()
 
-Returns the boxes of the exclusions of the water where they lie now, a list of [`Obb`](math.md#obb), each moved and turned with its body, without the exclusions of destroyed bodies, such as for the water surface of the renderer, which cuts them away with [`graphics3d.setWaterExclusions`](graphics3d.md#graphics3dsetwaterexclusionsmaterial-boxes), so a dry hold shows dry.
+Returns the boxes of the exclusions of the water where they lie now, a list of [`Obb3D`](math.md#obb3d), each moved and turned with its body, without the exclusions of destroyed bodies, such as for the water surface of the renderer, which cuts them away with [`graphics3d.setWaterExclusions`](graphics3d.md#graphics3dsetwaterexclusionsmaterial-boxes), so a dry hold shows dry.
 
 ```lua
 graphics3d.setWaterExclusions(seaMaterial, sea:exclusionBoxes())
@@ -1599,12 +1599,12 @@ local flag = world:addSoftBody({shape = physics3d.newCloth({pin = 'leftEdge'}), 
 
 ### world:querySoftBodies(box, options)
 
-Returns a new list of the soft bodies whose bounds overlap the [`Box`](math.md#box), such as for a wind that blows only on the cloth near the camera. The table `options` takes `mask`, the categories that the query takes, as the other queries take it, and every soft body without it.
+Returns a new list of the soft bodies whose bounds overlap the [`Box3D`](math.md#box3d), such as for a wind that blows only on the cloth near the camera. The table `options` takes `mask`, the categories that the query takes, as the other queries take it, and every soft body without it.
 
 ```lua
 local m = require('haylen.math')
 
-for _, cloth in ipairs(world:querySoftBodies(m.box({-5, 0, -5}, {5, 4, 5}))) do
+for _, cloth in ipairs(world:querySoftBodies(m.box3d({-5, 0, -5}, {5, 4, 5}))) do
     print(cloth.vertexCount)
 end
 ```

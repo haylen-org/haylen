@@ -249,7 +249,7 @@ end
 -- The box around the vehicle that the person drives, which the camera frames and follows.
 function Vehicles:pickedBounds()
     local middle = self:pickedMiddle()
-    return m.box(middle - Vehicles.around, middle + Vehicles.around)
+    return m.box3d(middle - Vehicles.around, middle + Vehicles.around)
 end
 
 -- The tires and the tracks grip as the friction of the ground lets them, from ice to rubber.

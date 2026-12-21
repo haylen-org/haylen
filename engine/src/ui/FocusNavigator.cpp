@@ -206,7 +206,7 @@ void FocusNavigator::beginGui(const Gui& gui) {
     building.guis.push_back({.gui = &gui, .pane = panes.getCurrent(), .root = 0});
 }
 
-void FocusNavigator::enter(const Component& component, TargetId node, const math::Rect& bounds) {
+void FocusNavigator::enter(const Component& component, TargetId node, const math::Rect2D& bounds) {
     const Component::CommonProperties& common = component.getCommon();
     Level level{.component = &component, .id = node};
     if (!levels.empty()) {
@@ -235,28 +235,28 @@ void FocusNavigator::leave() {
     levels.pop_back();
 }
 
-void FocusNavigator::addTarget(TargetId item, const math::Rect& bounds) {
+void FocusNavigator::addTarget(TargetId item, const math::Rect2D& bounds) {
     addItem(item, bounds, false, isInClip(bounds), false);
 }
 
-void FocusNavigator::addTextTarget(TargetId item, const math::Rect& bounds) {
+void FocusNavigator::addTextTarget(TargetId item, const math::Rect2D& bounds) {
     addItem(item, bounds, false, isInClip(bounds), true);
 }
 
-bool FocusNavigator::isInClip(const math::Rect& bounds) {
+bool FocusNavigator::isInClip(const math::Rect2D& bounds) {
     const ImRect& clip = ImGui::GetCurrentWindow()->ClipRect;
     return bounds.x < clip.Max.x && bounds.getRight() > clip.Min.x && bounds.y < clip.Max.y && bounds.getBottom() > clip.Min.y;
 }
 
-void FocusNavigator::addPlayArea(TargetId item, const math::Rect& bounds) {
+void FocusNavigator::addPlayArea(TargetId item, const math::Rect2D& bounds) {
     addItem(item, bounds, true, true, false);
 }
 
-void FocusNavigator::addProxyTarget(TargetId item, const math::Rect& bounds) {
+void FocusNavigator::addProxyTarget(TargetId item, const math::Rect2D& bounds) {
     addItem(item, bounds, false, false, false);
 }
 
-void FocusNavigator::addItem(TargetId item, const math::Rect& bounds, bool play, bool shown, bool inputable) {
+void FocusNavigator::addItem(TargetId item, const math::Rect2D& bounds, bool play, bool shown, bool inputable) {
     if (suspended || levels.empty() || !levels.back().focusable || (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0) {
         return;
     }
@@ -298,7 +298,7 @@ std::size_t FocusNavigator::addNode(const Level& level) {
 }
 
 // The collection reuses the scope a focus wrap of its own opened, so its wraps along the axis reach it.
-void FocusNavigator::beginCollection(const math::Rect& bounds, bool horizontal, TargetId preferred) {
+void FocusNavigator::beginCollection(const math::Rect2D& bounds, bool horizontal, TargetId preferred) {
     Level& level = levels.back();
     if (!level.scope || building.scopes[*level.scope].id != level.id) {
         building.scopes.push_back({.id = level.id, .bounds = bounds, .trap = false, .wrap = FocusWrap::None, .parent = level.scope});
@@ -338,7 +338,7 @@ std::optional<TargetId> FocusNavigator::findFocusedSince(std::size_t first) cons
     return focusId;
 }
 
-std::optional<double> FocusNavigator::revealIn(std::size_t first, const math::Rect& view, bool horizontal, double current, double maximum) {
+std::optional<double> FocusNavigator::revealIn(std::size_t first, const math::Rect2D& view, bool horizontal, double current, double maximum) {
     if (reveal == 0) {
         return std::nullopt;
     }
@@ -349,7 +349,7 @@ std::optional<double> FocusNavigator::revealIn(std::size_t first, const math::Re
         return std::nullopt;
     }
 
-    const math::Rect shown = found->bounds.translated(revealMoved);
+    const math::Rect2D shown = found->bounds.translated(revealMoved);
     const double position = horizontal ? shown.x - view.x : shown.y - view.y;
     const double length = horizontal ? shown.width : shown.height;
     const double offset = std::clamp(current + Scroller::getNearestShift(position, length, horizontal ? view.width : view.height), 0.0, maximum);
@@ -441,7 +441,7 @@ void FocusNavigator::endDraw() {
     focusedCellItem.assign(node != nullptr ? std::string_view(node->item) : std::string_view());
     focusedPart.assign(node != nullptr ? std::string_view(node->part) : std::string_view());
     focusedPane = focused != nullptr ? focused->pane : std::nullopt;
-    focusedBounds = focused != nullptr ? focused->bounds : math::Rect{};
+    focusedBounds = focused != nullptr ? focused->bounds : math::Rect2D{};
 
     editing = heldId != 0 || (g.ActiveId != 0 && (g.ActiveIdWindow == nullptr || g.ActiveId != g.ActiveIdWindow->MoveId));
     cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || drag.isCarried() || std::ranges::find(cancelPanes, focusedPane) != cancelPanes.end();
@@ -457,7 +457,7 @@ FocusNavigator::Owner FocusNavigator::getOwner() const noexcept {
     return focusedPlay ? Owner::PlayArea : Owner::Control;
 }
 
-void FocusNavigator::focus(TargetId item, const math::Rect& bounds) {
+void FocusNavigator::focus(TargetId item, const math::Rect2D& bounds) {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
     reveal = item;
     revealMoved = {};
@@ -474,7 +474,7 @@ void FocusNavigator::focus(TargetId item, const math::Rect& bounds) {
     focusedBounds = bounds;
 }
 
-void FocusNavigator::focusPressed(TargetId item, const math::Rect& bounds) {
+void FocusNavigator::focusPressed(TargetId item, const math::Rect2D& bounds) {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
     if (const Target* target = find(building, item)) {
         remember(building, *target);
@@ -541,7 +541,7 @@ bool FocusNavigator::answerCancel(std::optional<Panes::Id> pane) {
     return cancelPressed && overlays.isEmpty() && focusedPane == pane;
 }
 
-std::optional<math::Rect> FocusNavigator::findFocusIn(const math::Rect& area) const {
+std::optional<math::Rect2D> FocusNavigator::findFocusIn(const math::Rect2D& area) const {
     if (focusedItem == 0 || focusedPane != panes.getCurrent() || !area.contains(focusedBounds.getCenter())) {
         return std::nullopt;
     }
@@ -680,8 +680,8 @@ bool FocusNavigator::isPeer(const Target& source, const Target& target) const no
     return isSameSpace(node.gui, origin.gui) && source.overlay == target.overlay && findTrap(node.scope) == findTrap(origin.scope);
 }
 
-const FocusNavigator::Target* FocusNavigator::search(const Target& source, const math::Rect& from, std::optional<std::size_t> scope, FocusDirection direction) const {
-    std::vector<math::Rect> bounds;
+const FocusNavigator::Target* FocusNavigator::search(const Target& source, const math::Rect2D& from, std::optional<std::size_t> scope, FocusDirection direction) const {
+    std::vector<math::Rect2D> bounds;
     std::vector<const Target*> candidates;
     for (const Target& target : drawn.targets) {
         if (target.id != source.id && target.navigable && isPeer(source, target) && isInside(target, scope)) {

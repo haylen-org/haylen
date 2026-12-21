@@ -37,13 +37,13 @@ void WaylandDesktop::applyStyle(SDL_Window* window, const WindowStyle& value) {
     SDL_SetWindowResizable(window, value.resizable);
 }
 
-math::Rect WaylandDesktop::getFrame() {
+math::Rect2D WaylandDesktop::getFrame() {
     const math::Vec2 points = NativeWindow::getFramebufferSize() / NativeWindow::getScale();
     return {0.0F, 0.0F, points.x, points.y};
 }
 
 // The compositor tells no window where it placed it, so the window keeps the origin as its place.
-void WaylandDesktop::setFrame(SDL_Window* window, const math::Rect& value) {
+void WaylandDesktop::setFrame(SDL_Window* window, const math::Rect2D& value) {
     if (value.getPosition() != math::Vec2{}) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "A Wayland compositor places every window itself, so the window of the app keeps the place that the compositor gives it in a Wayland session. Ask only for a size, at the place that \"window.frame()\" reports.");
     }
@@ -52,7 +52,7 @@ void WaylandDesktop::setFrame(SDL_Window* window, const math::Rect& value) {
 }
 
 // The surface takes the mouse only inside its input region, which changes only when the regions do, since apps may give them every frame. A region without rectangles lets every click through the whole window, and no region takes the mouse everywhere. The region applies with the next commit of the surface, which comes at once.
-void WaylandDesktop::setPassthrough(SDL_Window* window, float scale, platform::Window::Passthrough mode, std::span<const math::Polygon::Outline> value) {
+void WaylandDesktop::setPassthrough(SDL_Window* window, float scale, platform::Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value) {
     if (mode == passthrough && std::ranges::equal(value, regions)) {
         return;
     }

@@ -7,7 +7,7 @@
 
 #include <imgui.h>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::ui {
@@ -27,16 +27,16 @@ class DragAndDrop final {
     };
 
     // Runs after the part of an entry is drawn: drags it while the press of the part won the drag of the component, takes the drops of the pointer on it, and picks up or drops carried entries when the player activates it with accept, unless `carries` leaves that accept to the component.
-    [[nodiscard]] static Result handle(Context& context, const Component& component, std::string_view entry, std::string_view image, ImGuiID part, const math::Rect& bounds, bool carries = true);
+    [[nodiscard]] static Result handle(Context& context, const Component& component, std::string_view entry, std::string_view image, ImGuiID part, const math::Rect2D& bounds, bool carries = true);
 
     // Draws the picture of a carried item over the focused entry, so the player sees what moves.
-    static void drawCarried(Context& context, ImGuiID item, const math::Rect& bounds);
+    static void drawCarried(Context& context, ImGuiID item, const math::Rect2D& bounds);
 
   private:
     // The background of the picture of a drag is lighter than that of a tooltip, so the picture reads as something that moves.
     static constexpr float kPictureBackgroundAlpha = 0.6F;
 
-    static void drawPicture(Context& context, std::string_view image, const math::Rect& bounds, math::Vec2 start, math::Vec2 position);
+    static void drawPicture(Context& context, std::string_view image, const math::Rect2D& bounds, math::Vec2 start, math::Vec2 position);
 };
 
 } // namespace haylen::ui

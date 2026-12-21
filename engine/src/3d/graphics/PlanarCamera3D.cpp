@@ -3,8 +3,8 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "haylen/math/Plane.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Plane3D.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -19,7 +19,7 @@ std::optional<Camera3D> PlanarCamera3D::reflect(const Camera3D& camera, const Ca
 
     const math::Vec3 eye = camera.position - frame.normal * (2.0F * distance);
     const Camera3D::Screen back{.lowerLeft = mirror.lowerRight, .lowerRight = mirror.lowerLeft, .upperLeft = mirror.upperLeft + (mirror.lowerRight - mirror.lowerLeft)};
-    return makeCamera(camera, eye, back, math::Plane::fromPoint(frame.normal, frame.origin));
+    return makeCamera(camera, eye, back, math::Plane3D::fromPoint(frame.normal, frame.origin));
 }
 
 // A point at a depth behind the surface shows at that depth over the index for a view straight onto the surface, and an eye moved away from the surface to its distance times the index sees each point there.
@@ -36,7 +36,7 @@ std::optional<Camera3D> PlanarCamera3D::refract(const Camera3D& camera, const Ca
     }
 
     const math::Vec3 eye = camera.position + frame.normal * ((indexOfRefraction - 1.0F) * distance);
-    return makeCamera(camera, eye, surface, math::Plane::fromPoint(-frame.normal, frame.origin));
+    return makeCamera(camera, eye, surface, math::Plane3D::fromPoint(-frame.normal, frame.origin));
 }
 
 // The eye keeps its place relative to the entrance in the frame of the exit seen from behind, whose lower left corner is the lower right corner of the exit, so the left edge of the entrance shows the left edge of the view out of the exit.
@@ -62,7 +62,7 @@ std::optional<Camera3D> PlanarCamera3D::throughPortal(const Camera3D& camera, co
     const math::Vec3 alongNormal = -to.normal * (distance * scale);
     const math::Vec3 eye = exit.lowerRight + alongRight + alongUp + alongNormal;
     const Camera3D::Screen back{.lowerLeft = exit.lowerRight, .lowerRight = exit.lowerLeft, .upperLeft = exit.upperLeft + (exit.lowerRight - exit.lowerLeft)};
-    return makeCamera(camera, eye, back, math::Plane::fromPoint(to.normal, to.origin));
+    return makeCamera(camera, eye, back, math::Plane3D::fromPoint(to.normal, to.origin));
 }
 
 PlanarCamera3D::Frame PlanarCamera3D::getFrame(const Camera3D::Screen& surface) {
@@ -84,7 +84,7 @@ void PlanarCamera3D::checkCamera(const Camera3D& camera) {
     }
 }
 
-Camera3D PlanarCamera3D::makeCamera(const Camera3D& camera, math::Vec3 eye, const Camera3D::Screen& screen, const math::Plane& obliquePlane) {
+Camera3D PlanarCamera3D::makeCamera(const Camera3D& camera, math::Vec3 eye, const Camera3D::Screen& screen, const math::Plane3D& obliquePlane) {
     Camera3D result = camera;
     result.projection = Camera3D::Projection::Screen;
     result.screen = screen;
@@ -94,7 +94,7 @@ Camera3D PlanarCamera3D::makeCamera(const Camera3D& camera, math::Vec3 eye, cons
     result.effects.clear();
     result.logarithmicDepth = false;
     result.jitter = {};
-    result.viewport = math::Rect{0.0F, 0.0F, 1.0F, 1.0F};
+    result.viewport = math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F};
     result.scissor.reset();
     return result;
 }

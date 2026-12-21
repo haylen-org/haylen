@@ -11,11 +11,11 @@ namespace haylen::lua::platform {
 TEST(FoldLuaTest, ReportsTheFoldOfTheDeviceInDesignUnits) {
     test::LuaFixture fixture({{"haylen.json", R"({"design": {"width": 960, "height": 540}})"}});
     fixture.runLua("window = require('haylen.window')");
-    EXPECT_EQ(fixture.lua("return tostring(window.fold()) .. ' ' .. window.posture() .. ' ' .. #window.segments() .. ' ' .. tostring(window.segments()[1])"), "nil flat 1 Rect(0.0, 0.0, 960.0, 540.0)");
+    EXPECT_EQ(fixture.lua("return tostring(window.fold()) .. ' ' .. window.posture() .. ' ' .. #window.segments() .. ' ' .. tostring(window.segments()[1])"), "nil flat 1 Rect2D(0.0, 0.0, 960.0, 540.0)");
 
     fixture.device().setFold(haylen::platform::Fold{.bounds = {960.0F, 0.0F, 0.0F, 1080.0F}, .axis = haylen::platform::Fold::Axis::Vertical, .state = haylen::platform::Fold::State::HalfOpened, .separating = true});
-    EXPECT_EQ(fixture.lua("local fold = window.fold() return tostring(fold.bounds) .. ' ' .. fold.axis .. ' ' .. fold.state .. ' ' .. tostring(fold.separating) .. ' ' .. tostring(fold.occluding)"), "Rect(480.0, 0.0, 0.0, 540.0) vertical halfOpened true false");
-    EXPECT_EQ(fixture.lua("local left, right = table.unpack(window.segments()) return window.posture() .. ' ' .. tostring(left) .. ' ' .. tostring(right)"), "book Rect(0.0, 0.0, 480.0, 540.0) Rect(480.0, 0.0, 480.0, 540.0)");
+    EXPECT_EQ(fixture.lua("local fold = window.fold() return tostring(fold.bounds) .. ' ' .. fold.axis .. ' ' .. fold.state .. ' ' .. tostring(fold.separating) .. ' ' .. tostring(fold.occluding)"), "Rect2D(480.0, 0.0, 0.0, 540.0) vertical halfOpened true false");
+    EXPECT_EQ(fixture.lua("local left, right = table.unpack(window.segments()) return window.posture() .. ' ' .. tostring(left) .. ' ' .. tostring(right)"), "book Rect2D(0.0, 0.0, 480.0, 540.0) Rect2D(480.0, 0.0, 480.0, 540.0)");
 }
 
 TEST(FoldLuaTest, PublishesEveryChangeOfTheFoldOnce) {
@@ -36,11 +36,11 @@ TEST(FoldLuaTest, PublishesEveryChangeOfTheFoldOnce) {
 TEST(FoldLuaTest, SimulatesAFoldOverTheOneOfTheDevice) {
     test::LuaFixture fixture({{"haylen.json", R"({"debug": {"fold": "tabletop"}})"}});
     fixture.runLua("window = require('haylen.window') changes = {} require('haylen.events').on('windowFoldChanged', function(change) changes[#changes + 1] = change.posture end)");
-    EXPECT_EQ(fixture.lua("return window.foldSimulation() .. ' ' .. window.posture() .. ' ' .. tostring(window.fold().bounds)"), "tabletop tabletop Rect(0.0, 540.0, 1920.0, 0.0)");
+    EXPECT_EQ(fixture.lua("return window.foldSimulation() .. ' ' .. window.posture() .. ' ' .. tostring(window.fold().bounds)"), "tabletop tabletop Rect2D(0.0, 540.0, 1920.0, 0.0)");
 
     fixture.runLua("window.setFoldSimulation({axis = 'vertical', state = 'flat', hinge = 20})");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("local simulation = window.foldSimulation() return simulation.axis .. ' ' .. simulation.hinge .. ' ' .. window.posture() .. ' ' .. tostring(window.segments()[2]) .. ' ' .. changes[1]"), "vertical 20.0 flat Rect(970.0, 0.0, 950.0, 1080.0) flat");
+    EXPECT_EQ(fixture.lua("local simulation = window.foldSimulation() return simulation.axis .. ' ' .. simulation.hinge .. ' ' .. window.posture() .. ' ' .. tostring(window.segments()[2]) .. ' ' .. changes[1]"), "vertical 20.0 flat Rect2D(970.0, 0.0, 950.0, 1080.0) flat");
 
     fixture.device().setFold(haylen::platform::Fold{.bounds = {960.0F, 0.0F, 0.0F, 1080.0F}, .state = haylen::platform::Fold::State::HalfOpened, .separating = true});
     fixture.runLua("window.setFoldSimulation(nil)");

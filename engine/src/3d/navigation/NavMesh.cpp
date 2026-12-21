@@ -53,7 +53,7 @@ const BuildSettings& NavMesh::getSettings() const noexcept {
     return state->settings;
 }
 
-const math::Box& NavMesh::getBounds() const noexcept {
+const math::Box3D& NavMesh::getBounds() const noexcept {
     return state->grid.bounds;
 }
 
@@ -380,8 +380,8 @@ std::size_t NavMesh::getLinkCount() const noexcept {
     return state->links.size();
 }
 
-void NavMesh::rebuild(std::shared_ptr<const SourceGeometry> source, const math::Box& area) {
-    const math::Box& bounds = state->grid.bounds;
+void NavMesh::rebuild(std::shared_ptr<const SourceGeometry> source, const math::Box3D& area) {
+    const math::Box3D& bounds = state->grid.bounds;
     if (area.isEmpty() || area.max.x < bounds.min.x || area.min.x > bounds.max.x || area.max.z < bounds.min.z || area.min.z > bounds.max.z) {
         throw std::invalid_argument("The area of a rebuild must touch the bounds that the navigation mesh was baked for.");
     }

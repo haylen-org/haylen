@@ -6,7 +6,7 @@
 
 #include <imgui.h>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
@@ -59,10 +59,10 @@ class ScrollArbiter final {
     }
 
     // Returns the wheel of the frame for an area that scrolls along one axis, and nothing while the gesture belongs to another area. The `position` is how far the area shows from its top or left end, out of `maximum`.
-    [[nodiscard]] AxisWheel takeWheel(ImGuiID area, const math::Rect& bounds, bool horizontal, double position, double maximum, bool hovered);
+    [[nodiscard]] AxisWheel takeWheel(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered);
 
     // Returns whether the drag of the finger belongs to an area that can scroll along `horizontal`.
-    [[nodiscard]] bool takeDrag(ImGuiID area, const math::Rect& bounds, bool horizontal);
+    [[nodiscard]] bool takeDrag(ImGuiID area, const math::Rect2D& bounds, bool horizontal);
 
     // Gives the drag of the press to an area that it landed on while the content of the area glided, from where the finger is.
     void catchDrag(ImGuiID area) noexcept;
@@ -108,13 +108,13 @@ class ScrollArbiter final {
     }
 
     // Returns how far an area scrolls in this frame while the player drags an item within `edge` of one of its ends, toward its bottom or right end when positive. The `position` is how far the area shows from its top or left end, out of `maximum`.
-    [[nodiscard]] float takeEdgeScroll(ImGuiID area, const math::Rect& bounds, bool horizontal, double position, double maximum, float edge);
+    [[nodiscard]] float takeEdgeScroll(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, float edge);
 
   private:
     // An area that scrolls by the wheel, as it registered in a frame.
     struct Area {
         ImGuiID id = 0;
-        math::Rect bounds;
+        math::Rect2D bounds;
         bool horizontal = false;
         double position = 0.0;
         double maximum = 0.0;
@@ -124,7 +124,7 @@ class ScrollArbiter final {
     // An area that scrolls under a dragged item, as it registered in a frame.
     struct EdgeArea {
         ImGuiID id = 0;
-        math::Rect bounds;
+        math::Rect2D bounds;
         bool horizontal = false;
         double position = 0.0;
         double maximum = 0.0;

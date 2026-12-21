@@ -1,4 +1,4 @@
-#include "math/PolygonBinding.hpp"
+#include "math/Polygon2DBinding.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -9,12 +9,12 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/MarchingSquares.hpp"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 
 namespace haylen::lua::math {
 
 // A point is a `Vec2`, a table with an `x` field or a table whose first value is a number.
-bool PolygonBinding::isPoint(lua_State* L, int index) {
+bool Polygon2DBinding::isPoint(lua_State* L, int index) {
     if (lua::Userdata::test<haylen::math::Vec2>(L, index) != nullptr) {
         return true;
     }
@@ -30,7 +30,7 @@ bool PolygonBinding::isPoint(lua_State* L, int index) {
     return named || listed;
 }
 
-std::vector<std::vector<haylen::math::Vec2>> PolygonBinding::readShape(lua_State* L, int index) {
+std::vector<std::vector<haylen::math::Vec2>> Polygon2DBinding::readShape(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     lua_rawgeti(L, table, 1);
@@ -44,7 +44,7 @@ std::vector<std::vector<haylen::math::Vec2>> PolygonBinding::readShape(lua_State
     return lua::Stack::read<std::vector<std::vector<haylen::math::Vec2>>>(L, table);
 }
 
-void PolygonBinding::readShape(lua_State* L, int index, std::vector<haylen::math::Vec2>& points, std::vector<std::uint32_t>& counts) {
+void Polygon2DBinding::readShape(lua_State* L, int index, std::vector<haylen::math::Vec2>& points, std::vector<std::uint32_t>& counts) {
     luaL_checktype(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     points.clear();
@@ -70,7 +70,7 @@ void PolygonBinding::readShape(lua_State* L, int index, std::vector<haylen::math
 }
 
 // The points are read raw, as the lists of every shape are.
-void PolygonBinding::appendOutline(lua_State* L, int index, std::vector<haylen::math::Vec2>& points) {
+void Polygon2DBinding::appendOutline(lua_State* L, int index, std::vector<haylen::math::Vec2>& points) {
     luaL_checktype(L, index, LUA_TTABLE);
     const auto length = static_cast<lua_Integer>(lua_rawlen(L, index));
     for (lua_Integer place = 1; place <= length; ++place) {
@@ -80,35 +80,35 @@ void PolygonBinding::appendOutline(lua_State* L, int index, std::vector<haylen::
     }
 }
 
-std::vector<std::vector<haylen::math::Vec2>> PolygonBinding::readClips(lua_State* L, int index) {
+std::vector<std::vector<haylen::math::Vec2>> Polygon2DBinding::readClips(lua_State* L, int index) {
     return lua_isnoneornil(L, index) ? std::vector<std::vector<haylen::math::Vec2>>{} : readShape(L, index);
 }
 
-int PolygonBinding::unite(lua_State* L) {
-    lua::Stack::push(L, haylen::math::Polygon::unite(readShape(L, 1), readClips(L, 2)));
+int Polygon2DBinding::unite(lua_State* L) {
+    lua::Stack::push(L, haylen::math::Polygon2D::unite(readShape(L, 1), readClips(L, 2)));
     return 1;
 }
 
-int PolygonBinding::subtract(lua_State* L) {
-    lua::Stack::push(L, haylen::math::Polygon::subtract(readShape(L, 1), readShape(L, 2)));
+int Polygon2DBinding::subtract(lua_State* L) {
+    lua::Stack::push(L, haylen::math::Polygon2D::subtract(readShape(L, 1), readShape(L, 2)));
     return 1;
 }
 
-int PolygonBinding::intersect(lua_State* L) {
-    lua::Stack::push(L, haylen::math::Polygon::intersect(readShape(L, 1), readShape(L, 2)));
+int Polygon2DBinding::intersect(lua_State* L) {
+    lua::Stack::push(L, haylen::math::Polygon2D::intersect(readShape(L, 1), readShape(L, 2)));
     return 1;
 }
 
-int PolygonBinding::exclude(lua_State* L) {
-    lua::Stack::push(L, haylen::math::Polygon::exclude(readShape(L, 1), readShape(L, 2)));
+int Polygon2DBinding::exclude(lua_State* L) {
+    lua::Stack::push(L, haylen::math::Polygon2D::exclude(readShape(L, 1), readShape(L, 2)));
     return 1;
 }
 
 // Grows a shape with `offset(shape, distance, {join = 'round', miterLimit = 2})`.
-int PolygonBinding::offset(lua_State* L) {
+int Polygon2DBinding::offset(lua_State* L) {
     const std::vector<std::vector<haylen::math::Vec2>> shape = readShape(L, 1);
     const auto distance = lua::Stack::read<float>(L, 2);
-    haylen::math::Polygon::Join join = haylen::math::Polygon::Join::Round;
+    haylen::math::Polygon2D::Join join = haylen::math::Polygon2D::Join::Round;
     float miterLimit = 2.0F;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
@@ -117,32 +117,32 @@ int PolygonBinding::offset(lua_State* L) {
         lua::Table::readField(L, 3, "miterLimit", miterLimit);
     }
 
-    lua::Stack::push(L, haylen::math::Polygon::offset(shape, distance, join, miterLimit));
+    lua::Stack::push(L, haylen::math::Polygon2D::offset(shape, distance, join, miterLimit));
     return 1;
 }
 
-int PolygonBinding::simplify(lua_State* L) {
+int Polygon2DBinding::simplify(lua_State* L) {
     const auto points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1);
     const auto tolerance = lua::Stack::read<float>(L, 2);
     const bool closed = lua_isnoneornil(L, 3) || lua::Stack::read<bool>(L, 3);
-    lua::Stack::push(L, haylen::math::Polygon::simplify(points, tolerance, closed));
+    lua::Stack::push(L, haylen::math::Polygon2D::simplify(points, tolerance, closed));
     return 1;
 }
 
-int PolygonBinding::decompose(lua_State* L) {
+int Polygon2DBinding::decompose(lua_State* L) {
     const std::vector<std::vector<haylen::math::Vec2>> shape = readShape(L, 1);
     const std::size_t maxVertices = lua::Stack::read<std::optional<std::size_t>>(L, 2).value_or(8);
-    lua::Stack::push(L, haylen::math::Polygon::decompose(shape, maxVertices));
+    lua::Stack::push(L, haylen::math::Polygon2D::decompose(shape, maxVertices));
     return 1;
 }
 
-int PolygonBinding::area(lua_State* L) {
-    lua::Stack::push(L, haylen::math::Polygon::getArea(readShape(L, 1)));
+int Polygon2DBinding::area(lua_State* L) {
+    lua::Stack::push(L, haylen::math::Polygon2D::getArea(readShape(L, 1)));
     return 1;
 }
 
 // Traces a field with `trace(values, width, height, {threshold = 0.5, spacing = 1, origin = {0, 0}})`, where `values` hold `width` times `height` numbers row by row.
-int PolygonBinding::trace(lua_State* L) {
+int Polygon2DBinding::trace(lua_State* L) {
     const auto values = lua::Stack::read<std::vector<float>>(L, 1);
     const auto width = lua::Stack::read<int>(L, 2);
     const auto height = lua::Stack::read<int>(L, 3);
@@ -160,7 +160,7 @@ int PolygonBinding::trace(lua_State* L) {
 }
 
 // Traces the pixels that are `true` or not zero with `traceBitmap(pixels, width, height, {spacing = 1, origin = {0, 0}})`.
-int PolygonBinding::traceBitmap(lua_State* L) {
+int Polygon2DBinding::traceBitmap(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const auto width = lua::Stack::read<int>(L, 2);
     const auto height = lua::Stack::read<int>(L, 3);
@@ -185,7 +185,7 @@ int PolygonBinding::traceBitmap(lua_State* L) {
     return 1;
 }
 
-void PolygonBinding::addFunctions(lua_State* L) {
+void Polygon2DBinding::addFunctions(lua_State* L) {
     const luaL_Reg polygon[] = {
         {"unite", &lua::Binding::native<&unite>}, {"subtract", &lua::Binding::native<&subtract>}, {"intersect", &lua::Binding::native<&intersect>}, {"exclude", &lua::Binding::native<&exclude>}, {"offset", &lua::Binding::native<&offset>}, {"simplify", &lua::Binding::native<&simplify>}, {"decompose", &lua::Binding::native<&decompose>}, {"area", &lua::Binding::native<&area>}, {nullptr, nullptr},
     };

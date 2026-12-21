@@ -247,7 +247,7 @@ int NavMeshBinding::link(lua_State* L) {
 int NavMeshBinding::rebuildAsync(lua_State* L) {
     haylen::navigation3d::NavMesh& self = check(L);
     const haylen::navigation3d::SourceGeometry& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 2);
-    const auto box = lua::Stack::read<haylen::math::Box>(L, 3);
+    const auto box = lua::Stack::read<haylen::math::Box3D>(L, 3);
     lua::Promise::checkOptions(L, 4);
     self.rebuild(std::make_shared<const haylen::navigation3d::SourceGeometry>(geometry), box);
     return pushUpdated(L, self, 4, "mesh:rebuildAsync");

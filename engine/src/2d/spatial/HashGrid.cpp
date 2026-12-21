@@ -8,7 +8,7 @@
 
 #include "2d/spatial/EntryBounds.hpp"
 #include "haylen/2d/spatial/GridRay.hpp"
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Raycast2D.hpp"
 
 namespace haylen::spatial2d {
 
@@ -26,7 +26,7 @@ float HashGrid::cellOf(float value) const noexcept {
     return std::floor(value / cellSize);
 }
 
-HashGrid::CellRange HashGrid::entryCellsOf(const math::Rect& bounds) const {
+HashGrid::CellRange HashGrid::entryCellsOf(const math::Rect2D& bounds) const {
     const float left = cellOf(bounds.getLeft());
     const float top = cellOf(bounds.getTop());
     const float right = cellOf(bounds.getRight());
@@ -42,7 +42,7 @@ HashGrid::CellRange HashGrid::entryCellsOf(const math::Rect& bounds) const {
     return {.left = static_cast<int>(left), .top = static_cast<int>(top), .right = static_cast<int>(right), .bottom = static_cast<int>(bottom)};
 }
 
-HashGrid::CellRange HashGrid::occupiedCellsOf(const math::Rect& area) const noexcept {
+HashGrid::CellRange HashGrid::occupiedCellsOf(const math::Rect2D& area) const noexcept {
     const double left = std::max<double>(cellOf(area.getLeft()), occupied.left);
     const double top = std::max<double>(cellOf(area.getTop()), occupied.top);
     const double right = std::min<double>(cellOf(area.getRight()), occupied.right);
@@ -80,7 +80,7 @@ void HashGrid::unlink(std::uint64_t id, const CellRange& cells) {
     }
 }
 
-void HashGrid::set(std::uint64_t id, const math::Rect& bounds) {
+void HashGrid::set(std::uint64_t id, const math::Rect2D& bounds) {
     EntryBounds::requireValid(bounds);
     const CellRange cells = entryCellsOf(bounds);
 
@@ -123,7 +123,7 @@ bool HashGrid::contains(std::uint64_t id) const {
     return entries.contains(id);
 }
 
-std::optional<math::Rect> HashGrid::getBounds(std::uint64_t id) const {
+std::optional<math::Rect2D> HashGrid::getBounds(std::uint64_t id) const {
     const auto entry = entries.find(id);
     if (entry == entries.end()) {
         return std::nullopt;
@@ -161,7 +161,7 @@ void HashGrid::collect(const CellRange& cells, std::vector<std::uint64_t>& ids) 
     ids.erase(std::ranges::unique(ids).begin(), ids.end());
 }
 
-void HashGrid::query(const math::Rect& area, std::vector<std::uint64_t>& ids) const {
+void HashGrid::query(const math::Rect2D& area, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireValid(area);
     collect(occupiedCellsOf(area), ids);
     std::erase_if(ids, [&](std::uint64_t id) { return !EntryBounds::overlaps(entries.at(id).bounds, area); });
@@ -169,7 +169,7 @@ void HashGrid::query(const math::Rect& area, std::vector<std::uint64_t>& ids) co
 
 void HashGrid::queryCircle(math::Vec2 center, float radius, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireRadius(radius);
-    const math::Rect area = math::Rect::fromCenter(center, {radius * 2.0F, radius * 2.0F});
+    const math::Rect2D area = math::Rect2D::fromCenter(center, {radius * 2.0F, radius * 2.0F});
     EntryBounds::requireValid(area);
     collect(occupiedCellsOf(area), ids);
     std::erase_if(ids, [&](std::uint64_t id) { return EntryBounds::distanceSquared(entries.at(id).bounds, center) > radius * radius; });
@@ -181,8 +181,8 @@ void HashGrid::queryPoint(math::Vec2 point, std::vector<std::uint64_t>& ids) con
 
 void HashGrid::raycast(const math::Ray2D& ray, std::size_t limit, std::vector<RayHit>& hits) const {
     hits.clear();
-    const math::Rect extent{static_cast<float>(occupied.left) * cellSize, static_cast<float>(occupied.top) * cellSize, static_cast<float>(occupied.right - occupied.left + 1) * cellSize, static_cast<float>(occupied.bottom - occupied.top + 1) * cellSize};
-    const std::optional<std::array<float, 2>> travel = entries.empty() ? std::nullopt : math::Raycast::clip(ray, extent);
+    const math::Rect2D extent{static_cast<float>(occupied.left) * cellSize, static_cast<float>(occupied.top) * cellSize, static_cast<float>(occupied.right - occupied.left + 1) * cellSize, static_cast<float>(occupied.bottom - occupied.top + 1) * cellSize};
+    const std::optional<std::array<float, 2>> travel = entries.empty() ? std::nullopt : math::Raycast2D::clip(ray, extent);
     if (!travel) {
         return;
     }
@@ -193,7 +193,7 @@ void HashGrid::raycast(const math::Ray2D& ray, std::size_t limit, std::vector<Ra
     const double crossed = std::fabs(static_cast<double>(cellOf(end.x)) - cellOf(inside.origin.x)) + std::fabs(static_cast<double>(cellOf(end.y)) - cellOf(inside.origin.y)) + 1.0;
     if (crossed > static_cast<double>(entries.size())) {
         for (const auto& [id, entry] : entries) {
-            if (const std::optional<math::RayHit2D> hit = math::Raycast::rect(ray, entry.bounds)) {
+            if (const std::optional<math::RayHit2D> hit = math::Raycast2D::rect(ray, entry.bounds)) {
                 EntryBounds::insertHit(hits, {.id = id, .point = hit->point, .normal = hit->normal, .distance = hit->distance});
             }
         }
@@ -219,7 +219,7 @@ void HashGrid::raycast(const math::Ray2D& ray, std::size_t limit, std::vector<Ra
                 continue;
             }
 
-            if (const std::optional<math::RayHit2D> hit = math::Raycast::rect(ray, entries.at(id).bounds)) {
+            if (const std::optional<math::RayHit2D> hit = math::Raycast2D::rect(ray, entries.at(id).bounds)) {
                 EntryBounds::insertHit(hits, {.id = id, .point = hit->point, .normal = hit->normal, .distance = hit->distance});
             }
         }

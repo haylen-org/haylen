@@ -173,11 +173,11 @@ void MotionSet::moveLayout(Component& node, math::Vec2 offset, math::Vec2 scale,
     layout.progress = {.running = true};
 }
 
-void MotionSet::shareFrom(Component& node, const math::Rect& source, const math::Rect& area, float share) {
+void MotionSet::shareFrom(Component& node, const math::Rect2D& source, const math::Rect2D& area, float share) {
     acquire(node).flight = Flight{.source = source, .area = area, .share = share};
 }
 
-std::optional<math::Rect> MotionSet::findFlightArea(const Component& node) const noexcept {
+std::optional<math::Rect2D> MotionSet::findFlightArea(const Component& node) const noexcept {
     const Slot* slot = findSlot(node);
     if (slot == nullptr || !slot->flight) {
         return std::nullopt;
@@ -385,9 +385,9 @@ MotionSet::Visual MotionSet::getVisual(const Component& node) const noexcept {
 
     // A shared element flies from the rectangle of its source to the place it takes once its screen rests in the area of its stack, which it reaches at a share of 1, whatever moves its screen meanwhile.
     const Flight& flight = *slot->flight;
-    const math::Rect& own = node.drawnBounds;
-    const math::Rect destination = own.translated(flight.area.getMin() - drawnArea.getMin());
-    const math::Rect& source = flight.source;
+    const math::Rect2D& own = node.drawnBounds;
+    const math::Rect2D destination = own.translated(flight.area.getMin() - drawnArea.getMin());
+    const math::Rect2D& source = flight.source;
     const math::Vec2 size = source.getSize() + (destination.getSize() - source.getSize()) * flight.share;
     const math::Vec2 center = source.getCenter() + (destination.getCenter() - source.getCenter()) * flight.share;
     visual.shift = visual.shift + (center - own.getCenter());

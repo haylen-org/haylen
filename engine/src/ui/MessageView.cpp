@@ -29,7 +29,7 @@ namespace haylen::ui {
 
 MessageView::MessageView(Context& drawingContext, GuiLayer& pointerLayer, platform::Accessibility& screenReaders) : context(drawingContext), layer(pointerLayer), accessibility(screenReaders) {}
 
-void MessageView::draw(const std::vector<std::shared_ptr<Message>>& messages, const math::Rect& area) {
+void MessageView::draw(const std::vector<std::shared_ptr<Message>>& messages, const math::Rect2D& area) {
     for (const std::shared_ptr<Message>& message : messages) {
         if (message->phase != Message::Phase::Gone) {
             drawMessage(*message, area);
@@ -38,7 +38,7 @@ void MessageView::draw(const std::vector<std::shared_ptr<Message>>& messages, co
 }
 
 // A message waits while the list of its stack is full, and its time runs from the frame it comes on screen, while nothing holds its stack. A message behind the front of a closed deck shrinks toward the edge and fades once more messages than the limit of the theme lie in front of it.
-void MessageView::drawMessage(Message& message, const math::Rect& area) {
+void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
     MessageStack& stack = context.getMessages();
     if (message.key == 0) {
         message.key = stack.createKey();
@@ -142,7 +142,7 @@ void MessageView::drawMessage(Message& message, const math::Rect& area) {
     const float travel = reduced ? 0.0F : (toast ? margin : layout.size.y + margin);
     const float slide = (1.0F - message.appear) * travel;
     const float y = bottom ? area.getBottom() - margin - message.offset - layout.size.y + slide : area.y + margin + message.offset - slide;
-    const math::Rect frame{std::floor(x + message.swipe), std::floor(y), layout.size.x, layout.size.y};
+    const math::Rect2D frame{std::floor(x + message.swipe), std::floor(y), layout.size.x, layout.size.y};
     stack.cover(stacked, frame);
 
     const float scale = 1.0F - message.depth * kDeckShrink;
@@ -152,7 +152,7 @@ void MessageView::drawMessage(Message& message, const math::Rect& area) {
     // Each message draws in a pane of its own, above every GUI and every presentation, with the messages behind the front of a deck under it. The messages behind the front of a deck that never opens leave every press to the front one. The edges of the message fade over a pixel that reaches past its frame, so its paint may cross the frame by a little.
     const Panes::Id pane = Panes::makeId("message", static_cast<std::uintptr_t>(message.key));
     const bool input = fade >= 1.0F && !going && !(deck && !content.expandable && place->depth > 0);
-    const math::Rect reach = frame.expanded(context.getMetric(Theme::Metric::BorderWidth) + 2.0F);
+    const math::Rect2D reach = frame.expanded(context.getMetric(Theme::Metric::BorderWidth) + 2.0F);
     context.beginPane({.id = pane, .area = frame, .clip = reach, .input = input, .stack = Panes::Stack::Front, .rank = kMessageRank - place->depth});
     ImGui::PushID(static_cast<int>(pane));
     AccessibilityTree& tree = context.getAccessibility();
@@ -290,10 +290,10 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
     const Message::Content& content = *message.content;
     AccessibilityTree& tree = context.getAccessibility();
     const Colors colors = getColors(content);
-    const math::Rect frame{origin.x, origin.y, layout.size.x, layout.size.y};
+    const math::Rect2D frame{origin.x, origin.y, layout.size.x, layout.size.y};
     const bool pressable = message.phase == Message::Phase::Shown;
     // clang-format off
-    const auto place = [&](const math::Rect& part) {
+    const auto place = [&](const math::Rect2D& part) {
         return context.mirror(part.translated(origin), frame);
     };
     // clang-format on
@@ -319,7 +319,7 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
     Typography::drawParagraph(painter, context, Theme::Font::Body, place(layout.text), colors.ink, context.getText(content.text), Alignment::Start);
 
     if (!layout.action.isEmpty()) {
-        const math::Rect area = place(layout.action);
+        const math::Rect2D area = place(layout.action);
         const float radius = area.height * 0.5F;
         const std::string_view action = context.getText(content.action);
         message.actionRegion->setInterest({.tap = true});
@@ -342,7 +342,7 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
         return;
     }
 
-    const math::Rect area = place(layout.close);
+    const math::Rect2D area = place(layout.close);
     if (!layout.action.isEmpty()) {
         const float gap = context.getMetric(Theme::Metric::ContentSpacing);
         const float divider = context.isRightToLeft() ? area.getRight() + gap * 0.5F : area.x - gap * 0.5F;
@@ -363,7 +363,7 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
 }
 
 // The picture of a message is round, such as the avatar of whoever wrote, and the faint disc of the ink holds its place until the picture arrives.
-void MessageView::paintLead(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect& area) {
+void MessageView::paintLead(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect2D& area) {
     if (content.icon.empty()) {
         paintIndicator(painter, content, colors, area);
         return;
@@ -380,7 +380,7 @@ void MessageView::paintLead(Painter& painter, const Message::Content& content, c
 }
 
 // The symbol of a tone is a mark inside a disc: a check for success, a cross for danger, an exclamation mark for a warning and an "i" for the other tones.
-void MessageView::paintIndicator(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect& area) {
+void MessageView::paintIndicator(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect2D& area) {
     const math::Vec2 center = area.getCenter();
     const float radius = area.width * 0.5F;
     const float stroke = std::max(context.getMetric(Theme::Metric::StrokeWidth), radius * 0.2F);
@@ -392,7 +392,7 @@ void MessageView::paintIndicator(Painter& painter, const Message::Content& conte
         return;
     case Message::Content::Indicator::Progress: {
         constexpr float kTop = -std::numbers::pi_v<float> * 0.5F;
-        const math::Rect ring = area.inset(math::Insets::uniform(stroke * 0.5F));
+        const math::Rect2D ring = area.inset(math::Insets::uniform(stroke * 0.5F));
         painter.drawShape({.bounds = ring, .radii = round, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = colors.accent.withAlpha(colors.accent.a * 0.3F)});
 
         if (content.progress > 0.0F) {
@@ -419,7 +419,7 @@ void MessageView::paintIndicator(Painter& painter, const Message::Content& conte
         return;
     case Widgets::Tone::Warning:
         Surfaces::fill(painter, {center.x - stroke * 0.5F, center.y - radius * 0.5F, stroke, radius * 0.62F}, colors.accentInk, stroke * 0.5F);
-        Surfaces::fill(painter, math::Rect::fromCenter({center.x, center.y + radius * 0.42F}, {stroke * 1.2F, stroke * 1.2F}), colors.accentInk, stroke * 0.6F);
+        Surfaces::fill(painter, math::Rect2D::fromCenter({center.x, center.y + radius * 0.42F}, {stroke * 1.2F, stroke * 1.2F}), colors.accentInk, stroke * 0.6F);
         return;
     case Widgets::Tone::Neutral:
     case Widgets::Tone::Accent:
@@ -427,7 +427,7 @@ void MessageView::paintIndicator(Painter& painter, const Message::Content& conte
         break;
     }
 
-    Surfaces::fill(painter, math::Rect::fromCenter({center.x, center.y - radius * 0.44F}, {stroke * 1.2F, stroke * 1.2F}), colors.accentInk, stroke * 0.6F);
+    Surfaces::fill(painter, math::Rect2D::fromCenter({center.x, center.y - radius * 0.44F}, {stroke * 1.2F, stroke * 1.2F}), colors.accentInk, stroke * 0.6F);
     Surfaces::fill(painter, {center.x - stroke * 0.5F, center.y - radius * 0.14F, stroke, radius * 0.62F}, colors.accentInk, stroke * 0.5F);
 }
 

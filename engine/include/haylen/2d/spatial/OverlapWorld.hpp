@@ -10,7 +10,7 @@
 
 #include "haylen/2d/spatial/HashGrid.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::debug {
@@ -23,7 +23,7 @@ namespace haylen::spatial2d {
 class OverlapWorld final {
   public:
     struct Box {
-        math::Rect rect{};
+        math::Rect2D rect{};
         std::uint8_t kind = 0;
         std::uint32_t layers = 1;
         std::uint32_t mask = 0;
@@ -35,7 +35,7 @@ class OverlapWorld final {
         std::uint32_t sourceBox = 0;
         std::uint32_t target = 0;
         std::uint32_t targetBox = 0;
-        math::Rect overlap{};
+        math::Rect2D overlap{};
     };
 
     // The kinds name the boxes for debug drawing and the app. Touching edges count as an overlap unless `touching` is false, and a cell size above 0 finds candidate pairs through a hash grid instead of testing every pair.
@@ -84,7 +84,7 @@ class OverlapWorld final {
 
     struct Set {
         std::vector<Box> boxes;
-        math::Rect bounds{};
+        math::Rect2D bounds{};
     };
 
     struct Entity {
@@ -96,10 +96,10 @@ class OverlapWorld final {
     };
 
     [[nodiscard]] static std::uint64_t pairKey(std::uint32_t source, std::uint32_t target) noexcept;
-    static void drawOutline(const debug::DebugDrawClient& target, const math::Rect& rect, math::Color color);
+    static void drawOutline(const debug::DebugDrawClient& target, const math::Rect2D& rect, math::Color color);
     [[nodiscard]] Entity& find(std::uint32_t entity);
-    [[nodiscard]] math::Rect placeBox(const Entity& entity, const math::Rect& rect) const noexcept;
-    [[nodiscard]] bool overlaps(const math::Rect& first, const math::Rect& second) const noexcept;
+    [[nodiscard]] math::Rect2D placeBox(const Entity& entity, const math::Rect2D& rect) const noexcept;
+    [[nodiscard]] bool overlaps(const math::Rect2D& first, const math::Rect2D& second) const noexcept;
     void collectPair(std::uint32_t source, std::uint32_t target, std::vector<Contact>& contacts) const;
 
     Options options;

@@ -5,7 +5,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -30,7 +30,7 @@ struct ImageBlend {
     Pattern pattern = Pattern::Dissolve;
     graphics::Texture from;
     graphics::Texture to{};
-    math::Rect area{};
+    math::Rect2D area{};
     float progress = 0.0F;
 
     // Where the radial and iris patterns center, from (0, 0) at the top-left of the area to (1, 1) at its bottom-right.

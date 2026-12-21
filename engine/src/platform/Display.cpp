@@ -25,7 +25,7 @@ const Display::Mode* Display::findMode(int width, int height, float rate) const 
     return found;
 }
 
-const Display& Display::findHolding(std::span<const Display> displays, const math::Rect& frame) {
+const Display& Display::findHolding(std::span<const Display> displays, const math::Rect2D& frame) {
     const auto overlap = [&frame](const Display& display) { return display.bounds.intersection(frame).getArea(); };
     const auto largest = std::ranges::max_element(displays, {}, overlap);
     if (overlap(*largest) > 0.0F) {

@@ -10,7 +10,7 @@
 #include <unordered_map>
 
 #include "haylen/gpu/Surface.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
 
@@ -28,7 +28,7 @@ class AndroidPluginDisplays final {
     void add(JNIEnv& env, std::string id, std::string plugin, std::string title, jobject surface, int width, int height, float density);
 
     // Changes the part of the display that nothing covers, in pixels of its surface, and its appearance, with 0 where the plugin does not tell, 1 for light and 2 for dark.
-    void setWorkArea(std::string_view id, const math::Rect& pixels);
+    void setWorkArea(std::string_view id, const math::Rect2D& pixels);
     void setAppearance(std::string_view id, int appearance);
 
     void setForeground(std::string_view id, bool value);

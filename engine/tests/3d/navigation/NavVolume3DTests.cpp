@@ -33,7 +33,7 @@ class NavVolume3DTest : public ::testing::Test {
         return source;
     }
 
-    [[nodiscard]] static NavVolume3D::Settings settings(math::Box bounds) {
+    [[nodiscard]] static NavVolume3D::Settings settings(math::Box3D bounds) {
         NavVolume3D::Settings value;
         value.cellSize = 0.5F;
         value.agentRadius = 0.5F;
@@ -81,17 +81,17 @@ TEST_F(NavVolume3DTest, KeepsOpenSkyInLargeCellsAndEveryCellClearOfTheGeometry) 
     // The space holds 400 by 100 by 400 voxels, and only the voxels near the ground and the tower split.
     EXPECT_LT(volume.getCellCount(), std::size_t{100000});
     EXPECT_GT(volume.getCellCount(), std::size_t{1000});
-    EXPECT_EQ(volume.getBounds(), (math::Box{{-100.0F, 0.0F, -100.0F}, {100.0F, 50.0F, 100.0F}}));
+    EXPECT_EQ(volume.getBounds(), (math::Box3D{{-100.0F, 0.0F, -100.0F}, {100.0F, 50.0F, 100.0F}}));
 
     // The inside of the tower stays open but cut off, so only the cells outside it count.
-    const math::Box tower{{-4.0F, 0.0F, -4.0F}, {4.0F, 40.0F, 4.0F}};
+    const math::Box3D tower{{-4.0F, 0.0F, -4.0F}, {4.0F, 40.0F, 4.0F}};
     std::size_t large = 0;
     for (const NavVolume3D::Cell& cell : volume.getCells()) {
         if (tower.contains(cell.box)) {
             continue;
         }
 
-        EXPECT_FALSE(math::Geometry3D::intersects(math::Triangle{{-100.0F, 0.0F, -100.0F}, {-100.0F, 0.0F, 100.0F}, {100.0F, 0.0F, 100.0F}}, cell.box.expanded(0.49F)));
+        EXPECT_FALSE(math::Geometry3D::intersects(math::Triangle3D{{-100.0F, 0.0F, -100.0F}, {-100.0F, 0.0F, 100.0F}, {100.0F, 0.0F, 100.0F}}, cell.box.expanded(0.49F)));
         EXPECT_FALSE(cell.box.expanded(0.49F).intersects(tower));
         EXPECT_EQ(cell.area, NavVolume3D::kOpenArea);
         large += cell.box.getSize().x >= 16.0F ? 1U : 0U;

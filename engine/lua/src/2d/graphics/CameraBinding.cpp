@@ -18,7 +18,7 @@
 
 namespace haylen::lua::graphics2d {
 
-haylen::math::Rect CameraBinding::getScreen(lua_State* L) {
+haylen::math::Rect2D CameraBinding::getScreen(lua_State* L) {
     return lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect();
 }
 

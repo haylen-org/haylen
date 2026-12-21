@@ -84,16 +84,16 @@ void FrameComponent2D::Pool::cut(Entry& entry) {
 }
 
 NineSlice FrameComponent2D::Pool::cutBorders(const graphics::Texture& texture, const Settings& settings) {
-    const math::Rect source{settings.source.x, settings.source.y, settings.source.z, settings.source.w};
+    const math::Rect2D source{settings.source.x, settings.source.y, settings.source.z, settings.source.w};
     const math::Insets borders{.left = settings.borders.x, .top = settings.borders.y, .right = settings.borders.z, .bottom = settings.borders.w};
     return NineSlice::fromBorders(texture, source, borders);
 }
 
 NineSlice FrameComponent2D::Pool::cutPieces(const graphics::Texture& texture, const Settings& settings) {
-    std::array<math::Rect, kPieces> regions{};
+    std::array<math::Rect2D, kPieces> regions{};
     for (std::size_t piece = 0; piece < kPieces; ++piece) {
         const math::Vec4& region = settings.pieces[piece];
-        regions[piece] = math::Rect{region.x, region.y, region.z, region.w};
+        regions[piece] = math::Rect2D{region.x, region.y, region.z, region.w};
     }
 
     return NineSlice::fromPieces(texture, regions);
@@ -113,14 +113,14 @@ void FrameComponent2D::Pool::setTexture(std::size_t index, const graphics::Textu
     cut(entry);
 }
 
-std::optional<math::Rect> FrameComponent2D::Pool::getBounds(std::size_t index) const {
+std::optional<math::Rect2D> FrameComponent2D::Pool::getBounds(std::size_t index) const {
     const Entry& entry = entries[index];
     if (!entry.slice.isValid()) {
         return std::nullopt;
     }
 
     const Settings& settings = entry.settings;
-    return math::Rect{-settings.pivot.x * settings.size.x, -settings.pivot.y * settings.size.y, settings.size.x, settings.size.y};
+    return math::Rect2D{-settings.pivot.x * settings.size.x, -settings.pivot.y * settings.size.y, settings.size.x, settings.size.y};
 }
 
 // Every piece of the frame is a sprite turned with the node, so frames turn and scale like sprites.
@@ -131,7 +131,7 @@ void FrameComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const
     }
 
     const Settings& settings = entry.settings;
-    const math::Rect area{-settings.pivot.x * settings.size.x, -settings.pivot.y * settings.size.y, settings.size.x, settings.size.y};
+    const math::Rect2D area{-settings.pivot.x * settings.size.x, -settings.pivot.y * settings.size.y, settings.size.x, settings.size.y};
     patches.clear();
     entry.slice.layout(area, settings.borderScale, patches);
     const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world.transform);

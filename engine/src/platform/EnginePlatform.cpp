@@ -318,8 +318,8 @@ void EnginePlatform::receiveOutputEvent(const Event& event) {
 }
 
 // The keyboard frame reaches the app in design units, like the safe area. Every empty frame is the same hidden keyboard, wherever the platform places it.
-void EnginePlatform::publishKeyboard(const math::Rect& value) {
-    const math::Rect frame = value.isEmpty() ? math::Rect{} : value;
+void EnginePlatform::publishKeyboard(const math::Rect2D& value) {
+    const math::Rect2D frame = value.isEmpty() ? math::Rect2D{} : value;
     if (frame == keyboardFrame) {
         return;
     }
@@ -331,7 +331,7 @@ void EnginePlatform::publishKeyboard(const math::Rect& value) {
     }
 
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
-    const math::Rect area = math::Rect::fromMinMax(viewport.toDesign(frame.getMin()), viewport.toDesign(frame.getMax()));
+    const math::Rect2D area = math::Rect2D::fromMinMax(viewport.toDesign(frame.getMin()), viewport.toDesign(frame.getMax()));
     state.events.emit(core::Engine::KeyboardShown{.x = area.x, .y = area.y, .width = area.width, .height = area.height});
 }
 
@@ -458,7 +458,7 @@ void EnginePlatform::paintStatusBar() {
         return;
     }
 
-    const math::Rect visible = viewport.getVisibleRect();
+    const math::Rect2D visible = viewport.getVisibleRect();
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     canvas.begin({});
     canvas.drawRect({visible.x, visible.y, visible.width, coveredHeight / viewport.getPixelsPerUnit().y}, *statusBarColor);
@@ -632,7 +632,7 @@ const std::optional<FoldSimulation>& EnginePlatform::getFoldSimulation() const n
     return foldSimulation;
 }
 
-std::span<const math::Rect> EnginePlatform::getCutouts() const noexcept {
+std::span<const math::Rect2D> EnginePlatform::getCutouts() const noexcept {
     return cutouts;
 }
 

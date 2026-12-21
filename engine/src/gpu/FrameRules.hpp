@@ -15,7 +15,7 @@
 #include "gpu/SamplerRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/Device.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::gpu {
 
@@ -62,7 +62,7 @@ class FrameRules final {
     }
 
     // Throws `ContractError` of the rule `PassOrder` without a pass and of the rule `Draw` for a rectangle of a negative size.
-    void applyRectangle(const math::Rect& pixels) const;
+    void applyRectangle(const math::Rect2D& pixels) const;
 
     // Throws `ContractError` of the rule `PassOrder` without a pass and of the rule `PassAttachments` for a pipeline that draws into other attachments than the pass.
     void applyPipeline(Device::Pipeline handle, const PipelineRules::Description& pipeline);

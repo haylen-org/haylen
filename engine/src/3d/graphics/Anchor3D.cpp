@@ -10,7 +10,7 @@
 
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/math/Mat4.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -100,7 +100,7 @@ ui::GuiAnchor::Spot Anchor3D::locate(const Frame& frame) {
     }
 
     const math::Vec3 local = camera.getViewMatrix().apply(*point);
-    const math::Rect area = camera.getViewArea(frame.display);
+    const math::Rect2D area = camera.getViewArea(frame.display);
     const math::Vec3 projected = camera.project(*point, frame.display);
     const bool inFront = -local.z > 0.0F && projected.isFinite();
 

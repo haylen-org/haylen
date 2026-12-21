@@ -52,7 +52,7 @@ class ImageLibraryTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     // Returns the box the pictures of a tint the GUIs drew in the last frame cover, in UI units.
-    [[nodiscard]] haylen::math::Rect findColorBox(haylen::math::Color color) {
+    [[nodiscard]] haylen::math::Rect2D findColorBox(haylen::math::Color color) {
         const std::uint32_t packed = color.toRgba8();
         const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
         haylen::math::Vec2 minimum{1e9F, 1e9F};
@@ -64,7 +64,7 @@ class ImageLibraryTest : public ::testing::Test, public test::LuaUiFixture {
             }
         }
 
-        return haylen::math::Rect::fromMinMax(minimum, maximum);
+        return haylen::math::Rect2D::fromMinMax(minimum, maximum);
     }
 
     // Returns the tint of the first picture the GUIs drew from the texture in the last frame, or nothing when none drew.
@@ -245,16 +245,16 @@ TEST_F(ImageLibraryTest, PlacesTheIconOfAButtonAboveItsLabelOrWithTheContentAtTh
     const float iconSize = theme.getMetric(haylen::ui::Theme::Metric::IconSize);
 
     // The icon stands above the label, in the middle of a button taller than a control.
-    const haylen::math::Rect tab = getBounds(*gui, "tab");
-    const haylen::math::Rect tabIcon = findColorBox(theme.getColor(haylen::ui::Theme::Color::Danger));
+    const haylen::math::Rect2D tab = getBounds(*gui, "tab");
+    const haylen::math::Rect2D tabIcon = findColorBox(theme.getColor(haylen::ui::Theme::Color::Danger));
     EXPECT_GT(tab.height, theme.getMetric(haylen::ui::Theme::Metric::ControlHeight));
     EXPECT_NEAR(tabIcon.getCenter().x, tab.getCenter().x, 1.0F);
     EXPECT_LT(tabIcon.y, tab.getCenter().y - iconSize * 0.5F);
     EXPECT_NEAR(tabIcon.width, iconSize, 1.0F);
 
     // The content of the search bar starts after the padding of the control.
-    const haylen::math::Rect search = getBounds(*gui, "search");
-    const haylen::math::Rect searchIcon = findColorBox(theme.getColor(haylen::ui::Theme::Color::Success));
+    const haylen::math::Rect2D search = getBounds(*gui, "search");
+    const haylen::math::Rect2D searchIcon = findColorBox(theme.getColor(haylen::ui::Theme::Color::Success));
     EXPECT_NEAR(searchIcon.x, search.x + theme.getMetric(haylen::ui::Theme::Metric::ControlPaddingX), 1.0F);
     EXPECT_NEAR(searchIcon.getCenter().y, search.getCenter().y, 1.0F);
 

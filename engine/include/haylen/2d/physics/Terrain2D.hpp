@@ -8,8 +8,8 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/Explosion2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
-#include "haylen/math/Circle.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Circle2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -48,7 +48,7 @@ class Terrain2D final {
     [[nodiscard]] float getCellSize() const noexcept {
         return options.cellSize;
     }
-    [[nodiscard]] math::Rect getBounds() const noexcept;
+    [[nodiscard]] math::Rect2D getBounds() const noexcept;
 
     // Replaces every sample with values stored row by row, such as the alpha channel of an image. Throws `std::invalid_argument` when the count does not match.
     void setSamples(std::span<const std::uint8_t> values);
@@ -62,13 +62,13 @@ class Terrain2D final {
     [[nodiscard]] bool isSolid(math::Vec2 point) const noexcept;
 
     // Adds or removes material with soft edges, so outlines follow circles and polygons between samples.
-    void fill(const math::Circle& circle);
+    void fill(const math::Circle2D& circle);
     void fill(std::span<const math::Vec2> polygon);
-    void carve(const math::Circle& circle);
+    void carve(const math::Circle2D& circle);
     void carve(std::span<const math::Vec2> polygon);
 
     // Carves the crater and applies the blast to the bodies around it.
-    std::vector<Explosion2D::Hit> explode(const math::Circle& crater, const Explosion2D::Options& blast);
+    std::vector<Explosion2D::Hit> explode(const math::Circle2D& crater, const Explosion2D::Options& blast);
 
     // Rebuilds the collision of the chunks changed since the last update and returns how many it rebuilt.
     std::size_t update();
@@ -100,18 +100,18 @@ class Terrain2D final {
     };
 
     // Returns the samples near the area, which a stamp may change.
-    [[nodiscard]] Span spanAround(const math::Rect& area) const noexcept;
+    [[nodiscard]] Span spanAround(const math::Rect2D& area) const noexcept;
     void markDirty(const Span& span) noexcept;
     // Blends a shape into the samples, where `signedDistance` is negative inside the shape.
-    template <typename Distance> void stamp(const math::Rect& area, bool adding, Distance&& signedDistance);
+    template <typename Distance> void stamp(const math::Rect2D& area, bool adding, Distance&& signedDistance);
     [[nodiscard]] static float distanceToPolygon(std::span<const math::Vec2> polygon, math::Vec2 point) noexcept;
 
     void rebuild(std::size_t index);
     [[nodiscard]] Span spanOf(std::size_t index) const noexcept;
     // Simplifies an outline while keeping the points where it meets the chunk edge, so neighboring chunks still meet.
-    [[nodiscard]] std::vector<math::Vec2> simplify(const std::vector<math::Vec2>& outline, const math::Rect& area) const;
-    [[nodiscard]] std::vector<math::Vec2> smooth(const std::vector<math::Vec2>& outline, const math::Rect& area, std::span<const float> field, int width) const;
-    [[nodiscard]] float getFreedom(math::Vec2 point, const math::Rect& area, std::span<const float> field, int width) const noexcept;
+    [[nodiscard]] std::vector<math::Vec2> simplify(const std::vector<math::Vec2>& outline, const math::Rect2D& area) const;
+    [[nodiscard]] std::vector<math::Vec2> smooth(const std::vector<math::Vec2>& outline, const math::Rect2D& area, std::span<const float> field, int width) const;
+    [[nodiscard]] float getFreedom(math::Vec2 point, const math::Rect2D& area, std::span<const float> field, int width) const noexcept;
 
     World2D& world;
     Options options;

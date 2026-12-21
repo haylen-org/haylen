@@ -26,7 +26,7 @@ function Stacks:enter()
     self.crate = physics3d.newBox({0.5, 0.5, 0.5})
     self:build()
     local half = Stacks.floorSide / 2
-    self:look({yaw = math.rad(-20), pitch = math.rad(25), bounds = m.box({-half, 0, -half}, {half, 5.75, half})})
+    self:look({yaw = math.rad(-20), pitch = math.rad(25), bounds = m.box3d({-half, 0, -half}, {half, 5.75, half})})
     self:legend({{'body', 'Moving'}, {'resting', 'Asleep'}})
     self:frame{
         code = self:source(),

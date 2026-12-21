@@ -12,7 +12,7 @@
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/TextInput.hpp"
@@ -70,20 +70,20 @@ class EditableText final {
         Theme::Surface surface = Theme::Surface::Field;
         bool focused = false;
         bool invalid = false;
-        math::Rect bounds;
-        math::Rect inner;
+        math::Rect2D bounds;
+        math::Rect2D inner;
         std::optional<graphics2d::Renderer2D::Fade> fade;
         text::Style style;
         std::string text;
         std::vector<TextView::Block> paragraphs;
         bool placeholder = false;
         math::Vec2 origin;
-        std::vector<math::Rect> composition;
+        std::vector<math::Rect2D> composition;
         float compositionWidth = 0.0F;
         bool barShown = false;
         Scrollbar::Look bar;
-        std::vector<math::Rect> selection;
-        std::optional<math::Rect> caret;
+        std::vector<math::Rect2D> selection;
+        std::optional<math::Rect2D> caret;
         math::Vec2 offset;
     };
 
@@ -112,7 +112,7 @@ class EditableText final {
     bool handleAction(const ActionEvent& event);
 
     // Runs the field in bounds in UI coordinates over the value that its owner keeps, and keeps what it shows in the look, moved by the offset from the coordinates the node paints in to UI coordinates. A value that the owner changed since the last frame replaces the text with a new history.
-    Result update(Context& context, const math::Rect& bounds, math::Vec2 offset, std::string& value, const Options& options);
+    Result update(Context& context, const math::Rect2D& bounds, math::Vec2 offset, std::string& value, const Options& options);
 
     // Whether the field edits since it last drew.
     [[nodiscard]] bool isEditing() const noexcept {
@@ -171,9 +171,9 @@ class EditableText final {
     // Where the parts of a field lie inside its bounds: the frame of its surface and the area of its scroll bar inside it, the inner box that leaves the lane of the bar, and the area its text lays out in.
     struct Geometry {
         math::Insets frame;
-        math::Rect barArea;
-        math::Rect inner;
-        math::Rect area;
+        math::Rect2D barArea;
+        math::Rect2D inner;
+        math::Rect2D area;
     };
 
     // The caret keeps this far from the edges of the field while the text scrolls under it.
@@ -184,7 +184,7 @@ class EditableText final {
     static constexpr double kBlinkShown = 0.8;
     static constexpr double kBlinkPause = 0.3;
 
-    [[nodiscard]] static Geometry place(Context& context, const math::Rect& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown);
+    [[nodiscard]] static Geometry place(Context& context, const math::Rect2D& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown);
     [[nodiscard]] static text::Style getTextStyle(Context& context, const Geometry& geometry, bool multiline);
     [[nodiscard]] static TextEditing::Keys getKeys(const Context& context) noexcept;
     [[nodiscard]] static bool isNativeKey(input::Key key) noexcept;
@@ -193,27 +193,27 @@ class EditableText final {
     static void paintCaret(Painter& painter, Context& context, const Look& shown);
 
     // Returns the top-left of the text block in the area, in its middle while a centered line fits it and otherwise aligned where its direction starts, and moved by the scroll.
-    [[nodiscard]] static math::Vec2 getOrigin(math::Vec2 size, const math::Rect& area, math::Vec2 scroll, bool rightToLeft, bool multiline, bool centered);
-    [[nodiscard]] static float getTop(float height, const math::Rect& area, bool multiline) noexcept;
-    [[nodiscard]] static bool isCentered(math::Vec2 size, const math::Rect& area, bool multiline, bool centered) noexcept;
+    [[nodiscard]] static math::Vec2 getOrigin(math::Vec2 size, const math::Rect2D& area, math::Vec2 scroll, bool rightToLeft, bool multiline, bool centered);
+    [[nodiscard]] static float getTop(float height, const math::Rect2D& area, bool multiline) noexcept;
+    [[nodiscard]] static bool isCentered(math::Vec2 size, const math::Rect2D& area, bool multiline, bool centered) noexcept;
 
     // Moves the scroll so the caret stays inside the area, without leaving room at an end the text does not fill.
-    static void follow(math::Vec2& scroll, math::Vec2 size, const math::Rect& caret, const math::Rect& area, float cover, bool rightToLeft, bool multiline);
+    static void follow(math::Vec2& scroll, math::Vec2 size, const math::Rect2D& caret, const math::Rect2D& area, float cover, bool rightToLeft, bool multiline);
 
     [[nodiscard]] static bool isSameFade(const std::optional<graphics2d::Renderer2D::Fade>& first, const std::optional<graphics2d::Renderer2D::Fade>& second) noexcept;
 
     // Returns what the edit menu of a field points at in UI coordinates: the boxes of its selection together, or its caret without a selection.
-    [[nodiscard]] static math::Rect getMenuTarget(const Look& shown, const math::Rect& caret);
+    [[nodiscard]] static math::Rect2D getMenuTarget(const Look& shown, const math::Rect2D& caret);
 
     // Where the press of the field asks it to edit or moves its caret: a mouse where it went down, a finger where it tapped or where it held still long enough, or nothing.
     [[nodiscard]] static std::optional<EditingPress> findEditingPress(const Context& context, ImGuiID id);
 
     // Starts the editing of the field and gives it the focus, as a press of the pointer does when `pressed` and as the navigation or the app does otherwise.
-    void begin(Context& context, ImGuiID id, const math::Rect& bounds, std::string_view value, bool pressed);
+    void begin(Context& context, ImGuiID id, const math::Rect2D& bounds, std::string_view value, bool pressed);
     void end();
 
     // Applies the presses of the pointer, the handles of touch editing and the menu of a right click to the field being edited.
-    void press(Context& context, const math::Rect& bounds, const std::optional<EditingPress>& pressed, std::optional<math::Vec2> menuPoint, bool menuStarts);
+    void press(Context& context, const math::Rect2D& bounds, const std::optional<EditingPress>& pressed, std::optional<math::Vec2> menuPoint, bool menuStarts);
 
     // Applies the inputs that wait in order, and returns whether one submitted the field or cancelled its editing.
     void applySteps(Context& context, bool& submitted, bool& cancelled);
@@ -232,10 +232,10 @@ class EditableText final {
     [[nodiscard]] bool replaceForReader(Context& context, std::string& value, std::pair<std::uint32_t, std::uint32_t> characters, std::string_view text);
 
     // Starts the editing for a selection that a screen reader asked for and places it.
-    void selectForReader(Context& context, ImGuiID id, const math::Rect& bounds, std::string_view value, std::pair<std::uint32_t, std::uint32_t> characters);
+    void selectForReader(Context& context, ImGuiID id, const math::Rect2D& bounds, std::string_view value, std::pair<std::uint32_t, std::uint32_t> characters);
 
     // Returns the scroll of the text in this frame, from the wheel, a finger, the caret of a field being edited and the scroll bar.
-    [[nodiscard]] math::Vec2 scrollText(Context& context, ImGuiID id, const math::Rect& bounds, const Options& options, const Geometry& geometry, float overflow, bool barShown);
+    [[nodiscard]] math::Vec2 scrollText(Context& context, ImGuiID id, const math::Rect2D& bounds, const Options& options, const Geometry& geometry, float overflow, bool barShown);
 
     // Keeps what the field shows in the look and returns whether its parts changed.
     [[nodiscard]] bool keepText(Context& context, std::string_view placeholder, bool centered, math::Vec2 offset);
@@ -267,7 +267,7 @@ class EditableText final {
     bool nativeInput = false;
 
     // Where the text lies in this frame in UI coordinates, its scroll from the frames before and the edge where the placeholder of an empty field starts reading.
-    math::Rect area;
+    math::Rect2D area;
     math::Vec2 origin;
     math::Vec2 scroll;
     std::optional<float> placeholderEdge;

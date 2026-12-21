@@ -58,7 +58,7 @@ math::Insets Theme::readInsets(const core::JsonReader& value) {
     return {.left = readAmount(value.item(3)), .top = readAmount(value.item(0)), .right = readAmount(value.item(1)), .bottom = readAmount(value.item(2))};
 }
 
-math::Rect Theme::readRect(const core::JsonReader& value) {
+math::Rect2D Theme::readRect(const core::JsonReader& value) {
     if (!value.isList() || value.size() != 4) {
         value.fail("four numbers: x, y, width and height");
     }
@@ -92,14 +92,14 @@ Theme::Image Theme::readImage(const core::JsonReader& value, const TextureLoader
             pieces->fail("nine rectangles");
         }
 
-        std::array<math::Rect, 9> rects{};
+        std::array<math::Rect2D, 9> rects{};
         for (std::size_t index = 0; index < rects.size(); ++index) {
             rects[index] = readRect(pieces->item(index));
         }
 
         image.slice = graphics2d::NineSlice::fromPieces(texture, rects);
     } else if (!image.whole) {
-        const math::Rect area = source ? readRect(*source) : math::Rect{0.0F, 0.0F, texture.getSize().x, texture.getSize().y};
+        const math::Rect2D area = source ? readRect(*source) : math::Rect2D{0.0F, 0.0F, texture.getSize().x, texture.getSize().y};
         const math::Insets borders = slice ? readInsets(*slice) : math::Insets{};
         image.slice = graphics2d::NineSlice::fromBorders(texture, area, borders);
     }
@@ -156,7 +156,7 @@ Theme::Cue Theme::readCue(const core::JsonReader& value) {
 // Every copy of a tiled piece covers at least one design unit, so tiling always ends and never draws an unbounded number of copies. A piece without area draws nothing and needs no check.
 void Theme::checkTiles(const Image& image, const core::JsonReader& value) {
     for (const std::size_t index : kTiledPieces) {
-        const math::Rect& piece = image.slice.pieces[index];
+        const math::Rect2D& piece = image.slice.pieces[index];
         const bool drawn = piece.width > 0.0F && piece.height > 0.0F;
         if (drawn && (piece.width * image.scale < kMinTileSize || piece.height * image.scale < kMinTileSize)) {
             value.failBecause("tiles an edge or the center at less than 1 unit at its scale. Each tiled piece must be at least 1 unit wide and tall.");

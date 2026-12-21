@@ -174,7 +174,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   math/Noise3DLuaTests.cpp
   math/ProceduralTests.cpp
   math/QuatLuaTests.cpp
-  math/RaycastTests.cpp
+  math/Raycast2DTests.cpp
   math/SignalFilterTests.cpp
   math/SphericalLuaTests.cpp
   math/Transform3DLuaTests.cpp

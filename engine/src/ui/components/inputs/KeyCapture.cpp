@@ -177,7 +177,7 @@ math::Vec2 KeyCapture::measureContent(LayoutContext& layout, const Constraints& 
     return {std::min(constraints.getAvailableWidth(), 320.0F), height};
 }
 
-void KeyCapture::render(Context& context, const math::Rect&) {
+void KeyCapture::render(Context& context, const math::Rect2D&) {
     const bool wasCapturing = capturing;
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
     const Widgets::Interaction state = Widgets::interact(context, getBounds(), radius, "##capture");
@@ -206,7 +206,7 @@ void KeyCapture::render(Context& context, const math::Rect&) {
 // The binding, the placeholder or the prompt paints over the field, whose look follows the pointer and the listening and paints as the highlight.
 void KeyCapture::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect inner = paintContext.getContent().inset(Surfaces::getPadding(context, Theme::Surface::Field));
+    const math::Rect2D inner = paintContext.getContent().inset(Surfaces::getPadding(context, Theme::Surface::Field));
     std::string_view shown = value.empty() ? context.getText(placeholder) : std::string_view(bindingText);
     if (capturing) {
         const std::string_view asked = context.getText(prompt);

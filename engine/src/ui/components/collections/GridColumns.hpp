@@ -11,7 +11,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Invalidation.hpp"
@@ -108,19 +108,19 @@ class GridColumns final {
     [[nodiscard]] float getHeaderHeight(Context& context) const;
 
     // Returns where a column lies across an area as wide as the rows, from the side the UI starts, with the columns of the body moved back by the scroll.
-    [[nodiscard]] math::Rect getColumn(Context& context, std::size_t column, const math::Rect& area, float scroll) const;
+    [[nodiscard]] math::Rect2D getColumn(Context& context, std::size_t column, const math::Rect2D& area, float scroll) const;
 
     // Returns the part of an area as wide as the rows where the columns of the body show, beside the pinned columns.
-    [[nodiscard]] math::Rect getBody(Context& context, const math::Rect& area) const;
+    [[nodiscard]] math::Rect2D getBody(Context& context, const math::Rect2D& area) const;
 
     // Returns the column that a point of an area as wide as the rows lies in, or nothing past the columns.
-    [[nodiscard]] std::optional<std::size_t> findAt(Context& context, const math::Rect& area, float scroll, math::Vec2 point) const;
+    [[nodiscard]] std::optional<std::size_t> findAt(Context& context, const math::Rect2D& area, float scroll, math::Vec2 point) const;
 
     // Paints the titles of the columns over a line along the bottom of their band, with the arrow of the column the rows are sorted by. The titles of the body are clipped to it and fade where they continue past it.
-    void paintTitles(Painter& painter, Context& context, const math::Rect& titles, float scroll, std::optional<std::size_t> sorted, bool descending) const;
+    void paintTitles(Painter& painter, Context& context, const math::Rect2D& titles, float scroll, std::optional<std::size_t> sorted, bool descending) const;
 
     // Paints the surface of the state of each title under it.
-    void paintTitleHighlight(Painter& painter, Context& context, const math::Rect& titles, float scroll, const std::vector<InteractionState>& states) const;
+    void paintTitleHighlight(Painter& painter, Context& context, const math::Rect2D& titles, float scroll, const std::vector<InteractionState>& states) const;
 
   private:
     // Orders the columns that show, the pinned ones first, and sums the widths that the layout of the body starts from.

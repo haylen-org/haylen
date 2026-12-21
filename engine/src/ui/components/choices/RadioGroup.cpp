@@ -62,7 +62,7 @@ math::Vec2 RadioGroup::measureContent(LayoutContext& layout, const Constraints& 
     return size;
 }
 
-void RadioGroup::render(Context& context, const math::Rect& bounds) {
+void RadioGroup::render(Context& context, const math::Rect2D& bounds) {
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     optionStates.resize(items.size());
 
@@ -73,7 +73,7 @@ void RadioGroup::render(Context& context, const math::Rect& bounds) {
         const ChoiceItem& item = items[index];
         const std::string_view text = context.getText(item.text);
         const math::Vec2 size = Widgets::measureChoice(context, text, horizontal ? Constraints::kUnbounded : bounds.width);
-        const math::Rect option = context.mirror({cursor.x, cursor.y, horizontal ? size.x : bounds.width, size.y}, bounds);
+        const math::Rect2D option = context.mirror({cursor.x, cursor.y, horizontal ? size.x : bounds.width, size.y}, bounds);
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
         const Widgets::Interaction state = Widgets::interact(context, option, context.getMetric(Theme::Metric::ControlRadius), "##option");
@@ -110,7 +110,7 @@ void RadioGroup::paintHighlight(PaintContext& paintContext, Painter& painter) {
 // The options lie where `render` placed them, and an option that cannot be picked fades by the alpha that ImGui gives disabled items.
 void RadioGroup::paintOptions(PaintContext& paintContext, Painter& painter, bool marks) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float mark = context.getMetric(Theme::Metric::ChoiceSize);
     math::Vec2 cursor = bounds.getMin();
@@ -118,7 +118,7 @@ void RadioGroup::paintOptions(PaintContext& paintContext, Painter& painter, bool
         const ChoiceItem& item = items[index];
         const std::string_view text = context.getText(item.text);
         const math::Vec2 size = Widgets::measureChoice(context, text, horizontal ? Constraints::kUnbounded : bounds.width);
-        const math::Rect option = context.mirror({cursor.x, cursor.y, horizontal ? size.x : bounds.width, size.y}, bounds);
+        const math::Rect2D option = context.mirror({cursor.x, cursor.y, horizontal ? size.x : bounds.width, size.y}, bounds);
         if (!item.enabled) {
             painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
         }

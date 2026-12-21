@@ -31,14 +31,14 @@ function Tiles:enter()
     self.work = 'Baking the mesh'
     self.crates = self:scatterCrates()
     self:showLevel()
-    self:look({bounds = m.box({-Tiles.half, 0, -Tiles.half}, {Tiles.half, 1.2, Tiles.half})})
+    self:look({bounds = m.box3d({-Tiles.half, 0, -Tiles.half}, {Tiles.half, 1.2, Tiles.half})})
     self:ground({size = m.vec2(Tiles.half * 2, Tiles.half * 2)})
     self:label({text = 'River', at = m.vec3(-14, 0, 0), size = 1.5})
     self:label({text = 'Bridge', at = m.vec3(0, 0.6, 0), size = 2.6})
     self:legend({{'water', 'Walkable mesh'}, {'scenery', 'Tiles'}, {'accent', 'Path'}})
     self:bake()
 
-    local reach = m.box({-Tiles.half, 0, -Tiles.half}, {Tiles.half, 0, Tiles.half})
+    local reach = m.box3d({-Tiles.half, 0, -Tiles.half}, {Tiles.half, 0, Tiles.half})
     self:addHandle({id = 'start', text = 'Start', color = Test.green, box = reach, get = function() return self.start end, set = function(point) self:moveEnd('start', point) end})
     self:addHandle({id = 'goal', text = 'Goal', color = Test.red, box = reach, get = function() return self.goal end, set = function(point) self:moveEnd('goal', point) end})
     self:frame({
@@ -71,12 +71,12 @@ function Tiles:geometry(bridged)
     local half = Tiles.half
     geometry:addMesh({m.vec3(-half, 0, -half), m.vec3(-half, 0, half), m.vec3(half, 0, half), m.vec3(half, 0, -half)}, {1, 2, 3, 1, 3, 4})
     for _, crate in ipairs(self.crates) do
-        geometry:addBox(m.obb(crate.center, nil, crate.half))
+        geometry:addBox(m.obb3d(crate.center, nil, crate.half))
     end
     local river = Tiles.river
     geometry:addVolume({m.vec3(-half, 0, river[1]), m.vec3(-half, 0, river[2]), m.vec3(half, 0, river[2]), m.vec3(half, 0, river[1])}, -1, 0.4, {area = 'none'})
     if bridged then
-        geometry:addBox(m.obb(Tiles.bridge.center, nil, Tiles.bridge.half))
+        geometry:addBox(m.obb3d(Tiles.bridge.center, nil, Tiles.bridge.half))
     end
     return geometry
 end
@@ -126,7 +126,7 @@ function Tiles:setBridge(bridged)
         return
     end
     local mesh = self.mesh
-    local area = m.boxFromCenter(Tiles.bridge.center, {4, 1, 8})
+    local area = m.box3dFromCenter(Tiles.bridge.center, {4, 1, 8})
     self.work = 'Rebuilding the tiles of the bridge'
     self.workTime = 0
     self:spawn(function()
@@ -208,7 +208,7 @@ end
 function Tiles:source()
     local lines = {
         string.format('local mesh = navigation3d.buildAsync(level, {agentRadius = 0.5, tileSize = %d}):await()', self.tileSize),
-        string.format('mesh:rebuildAsync(%s, m.boxFromCenter({0, 0.35, 0}, {4, 1, 8})):await()', self.bridged and 'levelWithBridge' or 'levelWithoutBridge'),
+        string.format('mesh:rebuildAsync(%s, m.box3dFromCenter({0, 0.35, 0}, {4, 1, 8})):await()', self.bridged and 'levelWithBridge' or 'levelWithoutBridge'),
         "local copy = navigation3d.decode(mesh:encode(), 'field.navmesh')",
         'local path = mesh:findPath(start, goal)',
     }

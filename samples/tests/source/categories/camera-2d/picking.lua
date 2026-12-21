@@ -75,7 +75,7 @@ function Picking:scatter()
         local thing = Picking.things[(index - 1) % #Picking.things + 1]
         local spec = World.kinds[thing[1]]
         local object = {name = thing[2], x = point.x, y = point.y, spec = spec, flip = index % 2 == 0}
-        object.box = m.rect(point.x - spec.width / 2, point.y - spec.height * spec.pivotY, spec.width, spec.height)
+        object.box = m.rect2d(point.x - spec.width / 2, point.y - spec.height * spec.pivotY, spec.width, spec.height)
         self.batch:add({x = point.x, y = point.y, width = spec.width, height = spec.height, pivotY = spec.pivotY, texture = spec.texture, source = spec.source, flipHorizontal = object.flip})
         self.objects[#self.objects + 1] = object
     end

@@ -32,7 +32,7 @@ math::Vec2 Checkbox::measureContent(LayoutContext& layout, const Constraints& co
     return size;
 }
 
-void Checkbox::render(Context& context, const math::Rect&) {
+void Checkbox::render(Context& context, const math::Rect2D&) {
     const Widgets::Interaction state = Widgets::interact(context, getBounds(), context.getMetric(Theme::Metric::ControlRadius));
     if (state.clicked) {
         checked = !checked;

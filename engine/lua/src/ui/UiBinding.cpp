@@ -1348,9 +1348,9 @@ int UiBinding::popupArea(lua_State* L) {
 // Places a popup of a size next to an anchor inside an area with `placePopup(anchor, size, area, {side, align, gap})`, and returns its `frame`, the `side` it took and where its `arrow` points along that side.
 int UiBinding::placePopup(lua_State* L) {
     haylen::ui::PopupPlacement::Request request{
-        .anchor = lua::Stack::read<haylen::math::Rect>(L, 1),
+        .anchor = lua::Stack::read<haylen::math::Rect2D>(L, 1),
         .size = lua::Stack::read<haylen::math::Vec2>(L, 2),
-        .area = lua::Stack::read<haylen::math::Rect>(L, 3),
+        .area = lua::Stack::read<haylen::math::Rect2D>(L, 3),
     };
 
     if (!lua_isnoneornil(L, 4)) {

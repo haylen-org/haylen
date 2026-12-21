@@ -1125,13 +1125,13 @@ MeshData3D Primitives3D::tube(const math::Spline3D& curve, const TubeOptions& op
     checkSegments(options.tubularSegments, 1, "segments along the tube");
     checkSegments(options.radialSegments, 3, "segments around the tube");
     checkVertices(static_cast<std::size_t>(options.tubularSegments + 1) * static_cast<std::size_t>(options.radialSegments + 3), "tube");
-    const std::vector<math::CurveFrame> frames = curve.getFrames(static_cast<std::size_t>(options.tubularSegments) + 1);
+    const std::vector<math::CurveFrame3D> frames = curve.getFrames(static_cast<std::size_t>(options.tubularSegments) + 1);
 
     // The tube turns away from the binormal as it goes around, so `u` along the curve crossed with `v` around it points out of the tube.
     MeshData3D mesh;
     // clang-format off
     Grid(mesh, options.tubularSegments, options.radialSegments).build([&](int column, int row) {
-        const math::CurveFrame& frame = frames[static_cast<std::size_t>(column)];
+        const math::CurveFrame3D& frame = frames[static_cast<std::size_t>(column)];
         const float u = static_cast<float>(column) / static_cast<float>(options.tubularSegments);
         const float v = static_cast<float>(row) / static_cast<float>(options.radialSegments);
         const float turn = arcAngle(0.0F, math::Math::kTau, row, options.radialSegments);
@@ -1142,7 +1142,7 @@ MeshData3D Primitives3D::tube(const math::Spline3D& curve, const TubeOptions& op
 
     if (options.capped && !curve.isClosed()) {
         for (const bool end : {false, true}) {
-            const math::CurveFrame& frame = end ? frames.back() : frames.front();
+            const math::CurveFrame3D& frame = end ? frames.back() : frames.front();
             std::vector<math::Vec3> ring;
             for (int row = options.radialSegments; row >= 0; --row) {
                 const float turn = arcAngle(0.0F, math::Math::kTau, row, options.radialSegments);
@@ -1163,18 +1163,18 @@ MeshData3D Primitives3D::sweep(std::span<const math::Vec2> profile, const math::
     checkSegments(options.segments, 1, "segments along the curve");
     const std::vector<math::Vec2> outline = orientOutlines(single).front();
     checkVertices((outline.size() + 1) * static_cast<std::size_t>(options.segments + 3), "sweep");
-    const std::vector<math::CurveFrame> frames = curve.getFrames(static_cast<std::size_t>(options.segments) + 1);
+    const std::vector<math::CurveFrame3D> frames = curve.getFrames(static_cast<std::size_t>(options.segments) + 1);
     std::vector<float> lengths{0.0F};
     for (std::size_t point = 0; point < outline.size(); ++point) {
         lengths.push_back(lengths.back() + math::Vec2::distance(outline[point], outline[(point + 1) % outline.size()]));
     }
 
     // The grid runs `u` around the profile and `v` along the curve, so a profile that runs counter-clockwise on the plane of the normal and the binormal faces out.
-    const auto place = [](const math::CurveFrame& frame, math::Vec2 point) { return frame.position + frame.normal * point.x + frame.binormal * point.y; };
+    const auto place = [](const math::CurveFrame3D& frame, math::Vec2 point) { return frame.position + frame.normal * point.x + frame.binormal * point.y; };
     MeshData3D mesh;
     // clang-format off
     Grid(mesh, static_cast<int>(outline.size()), options.segments).build([&](int column, int row) {
-        const math::CurveFrame& frame = frames[static_cast<std::size_t>(row)];
+        const math::CurveFrame3D& frame = frames[static_cast<std::size_t>(row)];
         const float along = static_cast<float>(row) / static_cast<float>(options.segments) * curve.getLength();
         return Grid::Point{.position = place(frame, outline[static_cast<std::size_t>(column) % outline.size()]), .normal = {}, .uv = {lengths[static_cast<std::size_t>(column)], -along}};
     }, false);
@@ -1183,8 +1183,8 @@ MeshData3D Primitives3D::sweep(std::span<const math::Vec2> profile, const math::
 
     if (options.capped && !curve.isClosed()) {
         const std::array<std::vector<math::Vec2>, 1> caps{outline};
-        const math::CurveFrame& start = frames.front();
-        const math::CurveFrame& end = frames.back();
+        const math::CurveFrame3D& start = frames.front();
+        const math::CurveFrame3D& end = frames.back();
         appendCap(mesh, caps, [&end, &place](math::Vec2 point) { return place(end, point); }, end.tangent, false);
         appendCap(mesh, caps, [&start, &place](math::Vec2 point) { return place(start, point); }, start.tangent, true);
     }

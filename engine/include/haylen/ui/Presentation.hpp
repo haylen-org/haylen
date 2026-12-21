@@ -13,7 +13,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Scaling.hpp"
@@ -118,10 +118,10 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
 
     // Where a presentation lays out its screen and draws its surface in UI coordinates, the radius of each corner of the surface from the top left clockwise, the grabber of a sheet, the tip of the arrow of a popover and the side it points from, and how much the GUIs behind it shrink.
     struct Layout {
-        math::Rect area{};
-        math::Rect surface{};
+        math::Rect2D area{};
+        math::Rect2D surface{};
         std::array<float, 4> radii{};
-        math::Rect grabber{};
+        math::Rect2D grabber{};
         std::optional<math::Vec2> arrow{};
         bool arrowUp = false;
         bool compact = false;
@@ -130,12 +130,12 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
 
     // What a layout depends on besides the presentation: the visible and safe areas of the screen, the points of the screen one UI unit spans, the corner radius of the theme panels, the height the screen measures at the width of its area, where the anchor of a popover drew, and the direction of the UI.
     struct Frame {
-        math::Rect display;
-        math::Rect safe;
+        math::Rect2D display;
+        math::Rect2D safe;
         float pointsPerUnit = Scaling::kPointsPerUnit;
         float radius = 0.0F;
         float contentHeight = 0.0F;
-        std::optional<math::Rect> anchor{};
+        std::optional<math::Rect2D> anchor{};
         bool rightToLeft = false;
     };
 

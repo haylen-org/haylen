@@ -12,7 +12,7 @@
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/PolygonSampler2D.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Voronoi2D.hpp"
@@ -24,14 +24,14 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<co
         throw std::invalid_argument("A fracture makes from 1 to " + std::to_string(kMaxPieces) + " pieces.");
     }
 
-    const std::vector<std::vector<math::Vec2>> outlines = math::Polygon::unite(shape);
+    const std::vector<std::vector<math::Vec2>> outlines = math::Polygon2D::unite(shape);
     if (outlines.empty()) {
         return {};
     }
 
     // Sites near the impact point come from a distance that shrinks quadratically, and sites that miss the shape fall back to a uniform point inside it.
     const math::PolygonSampler2D sampler(outlines);
-    const math::Rect bounds = sampler.getBounds();
+    const math::Rect2D bounds = sampler.getBounds();
     const float reach = std::max(bounds.width, bounds.height) * 0.5F;
     math::Random random(options.seed);
     std::vector<math::Vec2> sites;
@@ -55,7 +55,7 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<co
         }
 
         const std::vector<std::vector<math::Vec2>> cells{cell};
-        const std::vector<std::vector<math::Vec2>> parts = math::Polygon::intersect(outlines, cells);
+        const std::vector<std::vector<math::Vec2>> parts = math::Polygon2D::intersect(outlines, cells);
         for (const std::vector<math::Vec2>& outer : parts) {
             if (math::Geometry2D::signedArea(outer) <= 0.0F) {
                 continue;
@@ -68,7 +68,7 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<co
                 }
             }
 
-            if (math::Polygon::getArea(piece) >= options.minimumArea) {
+            if (math::Polygon2D::getArea(piece) >= options.minimumArea) {
                 pieces.push_back(std::move(piece));
             }
         }
@@ -124,7 +124,7 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
     std::vector<Body2D> fragments;
     try {
         for (const std::vector<std::vector<math::Vec2>>& piece : split(outlines, local)) {
-            std::vector<std::vector<math::Vec2>> parts = math::Polygon::decompose(piece, B2_MAX_POLYGON_VERTICES);
+            std::vector<std::vector<math::Vec2>> parts = math::Polygon2D::decompose(piece, B2_MAX_POLYGON_VERTICES);
             std::erase_if(parts, [scale](const std::vector<math::Vec2>& part) { return !isSolid(part, scale); });
 
             if (parts.empty()) {

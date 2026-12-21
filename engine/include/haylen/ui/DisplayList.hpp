@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/input/PointerCoverage.hpp"
@@ -24,7 +24,7 @@ class DisplayList final {
         NodeHandle node;
         std::int32_t parent = kNone;
         std::int32_t clip = kNone;
-        math::Rect rect;
+        math::Rect2D rect;
         std::optional<Panes::Id> pane;
         PointerCoverage coverage = PointerCoverage::Pass;
         bool ignoresPointer = false;
@@ -36,7 +36,7 @@ class DisplayList final {
     // What a node or a part is drawn with as it enters the list.
     struct Node {
         NodeHandle handle{};
-        math::Rect rect;
+        math::Rect2D rect;
         std::optional<Panes::Id> pane;
         PointerCoverage coverage = PointerCoverage::Pass;
         bool ignoresPointer = false;
@@ -53,7 +53,7 @@ class DisplayList final {
     void leave() noexcept;
 
     // Cuts the nodes of a pane that enter until `popClip` to a rectangle in UI units, inside the clips around it in the same pane. The clips of the pane of the GUI never cut a pane of a node, such as a popup that hangs past the area that scrolls around its control.
-    void pushClip(const math::Rect& rect, std::optional<Panes::Id> pane);
+    void pushClip(const math::Rect2D& rect, std::optional<Panes::Id> pane);
     void popClip() noexcept;
 
     // Forgets every node, such as when the GUI stops drawing.
@@ -77,7 +77,7 @@ class DisplayList final {
 
   private:
     struct Clip {
-        math::Rect rect;
+        math::Rect2D rect;
         std::optional<Panes::Id> pane;
     };
 

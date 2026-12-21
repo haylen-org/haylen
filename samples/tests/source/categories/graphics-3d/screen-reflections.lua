@@ -17,7 +17,7 @@ ScreenReflections.pitch = math.rad(18)
 -- The radius of the orb, the height it floats at and the part of the floor it stays over.
 ScreenReflections.orbRadius = 0.25
 ScreenReflections.orbHeight = 0.45
-ScreenReflections.floor = m.box({-2.5, 0, -2}, {2.5, 0, 2.5})
+ScreenReflections.floor = m.box3d({-2.5, 0, -2}, {2.5, 0, 2.5})
 
 ScreenReflections.code = [[
 local floor = graphics3d.newMaterial({baseColor = {r = 0.08, g = 0.08, b = 0.1, a = 1}, roughness = 0.05})
@@ -29,7 +29,7 @@ camera.effects = {'floorReflections'}]]
 ScreenReflections.slabHeight = 0.12
 
 function ScreenReflections:enter()
-    self:look({bounds = m.box({-1.6, 0, -1.4}, {1.6, 1.8, 1.4}), yaw = ScreenReflections.yaw, pitch = ScreenReflections.pitch})
+    self:look({bounds = m.box3d({-1.6, 0, -1.4}, {1.6, 1.8, 1.4}), yaw = ScreenReflections.yaw, pitch = ScreenReflections.pitch})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
     self.floorMaterial = graphics3d.newMaterial({baseColor = {r = 0.08, g = 0.08, b = 0.1, a = 1}, roughness = 0.05})
@@ -83,7 +83,7 @@ end
 
 -- A tap or the action button moves the orb over the point of the floor that it meets.
 function ScreenReflections:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         self:moveOrb(hit.point)
     end

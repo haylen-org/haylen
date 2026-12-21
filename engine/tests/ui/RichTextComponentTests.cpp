@@ -10,7 +10,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -35,7 +35,7 @@ class RichTextComponentTest : public ::testing::Test, public test::UiFixture {
 
 TEST_F(RichTextComponentTest, ReportsLinksAndTheirHover) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "richText", "id": "story", "text": "[url=go]Go on now[/url]"}]})");
-    const math::Rect bounds = getBounds(*gui, "story");
+    const math::Rect2D bounds = getBounds(*gui, "story");
     EXPECT_GT(bounds.width, 60.0F);
 
     pointer(platform::Event::Type::MouseMove, bounds.getCenter());
@@ -53,7 +53,7 @@ TEST_F(RichTextComponentTest, ReportsLinksAndTheirHover) {
 // The text and its links lie inside the padding of the style of the node, so the pointer finds a link where it draws.
 TEST_F(RichTextComponentTest, KeepsItsLinksInsideThePaddingOfItsStyle) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "richText", "id": "story", "text": "[url=go]Go on now[/url]", "style": {"padding": 30}}]})");
-    const math::Rect bounds = getBounds(*gui, "story");
+    const math::Rect2D bounds = getBounds(*gui, "story");
     const float line = getUi().getTheme().getFont(Theme::Font::Body).size;
 
     pointer(platform::Event::Type::MouseMove, bounds.getMin() + math::Vec2{36.0F, 30.0F + line * 0.5F});

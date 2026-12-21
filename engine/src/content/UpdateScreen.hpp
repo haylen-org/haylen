@@ -4,7 +4,7 @@
 #include <string_view>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::core {
@@ -74,13 +74,13 @@ class UpdateScreen final {
     void run(Action action);
     void press(math::Vec2 point);
     void moveFocus();
-    [[nodiscard]] math::Rect drawButton(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const;
+    [[nodiscard]] math::Rect2D drawButton(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const;
 
     core::Engine& engine;
     ContentManager& content;
     Action focused = Action::Retry;
-    math::Rect retryButton{};
-    math::Rect quitButton{};
+    math::Rect2D retryButton{};
+    math::Rect2D quitButton{};
 };
 
 } // namespace haylen::content

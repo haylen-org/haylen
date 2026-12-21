@@ -11,7 +11,7 @@
 namespace haylen::ui {
 
 // The fields that draw inside the form belong to it, so the platform hears them as one form, and a field of the form that submits in this frame sends the form.
-void Form::render(Context& context, const math::Rect& bounds) {
+void Form::render(Context& context, const math::Rect2D& bounds) {
     TextSession& session = context.getBackend().getTextSession();
     const ImGuiID id = ImGui::GetID("##form");
     const std::uint64_t outer = session.enterForm(id);

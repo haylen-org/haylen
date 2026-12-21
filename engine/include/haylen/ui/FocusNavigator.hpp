@@ -15,7 +15,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/input/InputDevice.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/FocusWrap.hpp"
 #include "haylen/ui/NavigationInput.hpp"
@@ -74,15 +74,15 @@ class FocusNavigator final {
 
     void beginDraw();
     void beginGui(const Gui& gui);
-    void enter(const Component& component, TargetId node, const math::Rect& bounds);
+    void enter(const Component& component, TargetId node, const math::Rect2D& bounds);
     void leave();
 
     // Registers an item of the component being drawn as a place the focus can go, unless it or a node around it cannot take the focus or it is disabled. A target outside the clip of its window did not show, so a direction or accept while it has the focus brings it into view first.
-    void addTarget(TargetId item, const math::Rect& bounds);
+    void addTarget(TargetId item, const math::Rect2D& bounds);
 
     // Registers a text field as `addTarget` does, which starts editing when tab reaches it.
-    void addTextTarget(TargetId item, const math::Rect& bounds);
-    void addPlayArea(TargetId item, const math::Rect& bounds);
+    void addTextTarget(TargetId item, const math::Rect2D& bounds);
+    void addPlayArea(TargetId item, const math::Rect2D& bounds);
     void endDraw();
 
     // The overlays that float over the GUIs, which keep the focus inside the one on top and close with cancel.
@@ -101,7 +101,7 @@ class FocusNavigator final {
     }
 
     // Makes the component being drawn a collection that scrolls itself: its targets form a scope that answers paging and the wraps along its axis, and a move that enters it from outside lands on `preferred` when that target is registered.
-    void beginCollection(const math::Rect& bounds, bool horizontal, TargetId preferred);
+    void beginCollection(const math::Rect2D& bounds, bool horizontal, TargetId preferred);
 
     // Takes the paging the player asked of the collection being drawn this frame.
     [[nodiscard]] std::optional<Paging> takePaging();
@@ -116,7 +116,7 @@ class FocusNavigator final {
     void leaveCell() noexcept;
 
     // Registers the focused target of an item whose cell does not draw, at the place the item would take, so the focus stays on the item.
-    void addProxyTarget(TargetId item, const math::Rect& bounds);
+    void addProxyTarget(TargetId item, const math::Rect2D& bounds);
 
     [[nodiscard]] std::size_t getTargetCount() const noexcept {
         return building.targets.size();
@@ -131,7 +131,7 @@ class FocusNavigator final {
     bool stepTarget(TargetId item, FocusDirection direction);
 
     // Returns the offset that brings the target to show into view in an area that scrolls along an axis and drew the targets from `first` on, out of `maximum` from the offset `current`, as little as it moves, or nothing when the area drew no such target. The area moves the target by the change at once, so the areas around it, which draw after it, scroll it into view where it will show, from the innermost out in one frame.
-    [[nodiscard]] std::optional<double> revealIn(std::size_t first, const math::Rect& view, bool horizontal, double current, double maximum);
+    [[nodiscard]] std::optional<double> revealIn(std::size_t first, const math::Rect2D& view, bool horizontal, double current, double maximum);
 
     // Returns the focused target among the targets registered since `first`, or nothing.
     [[nodiscard]] std::optional<TargetId> findFocusedSince(std::size_t first) const;
@@ -152,10 +152,10 @@ class FocusNavigator final {
     }
 
     // Gives the focus to an item of the window being drawn, as a script or a component asks. The ring shows when the player already navigates, last used a gamepad or has no pointer device.
-    void focus(TargetId item, const math::Rect& bounds);
+    void focus(TargetId item, const math::Rect2D& bounds);
 
     // Gives the focus to an item of the window being drawn that a pointer pressed, the way a click focuses an item: its window comes to the front, nothing scrolls into view, and the ring stays hidden until the player navigates.
-    void focusPressed(TargetId item, const math::Rect& bounds);
+    void focusPressed(TargetId item, const math::Rect2D& bounds);
     void clear();
 
     // Drops the control a GUI keeps for when it draws again, once the GUI is unmounted, and lets go of the GUI in the frames drawn so far, which may outlive it.
@@ -171,7 +171,7 @@ class FocusNavigator final {
     [[nodiscard]] bool hasFocusHere() const;
 
     // Returns where the focused control of the ImGui window being drawn lies when it lies inside the area, such as the child of a context menu.
-    [[nodiscard]] std::optional<math::Rect> findFocusIn(const math::Rect& area) const;
+    [[nodiscard]] std::optional<math::Rect2D> findFocusIn(const math::Rect2D& area) const;
 
     [[nodiscard]] bool isRingVisible() const noexcept {
         return ringVisible;
@@ -250,7 +250,7 @@ class FocusNavigator final {
         std::string_view item;
         std::string_view part;
         const Gui* gui = nullptr;
-        math::Rect bounds;
+        math::Rect2D bounds;
         bool focused = false;
         bool play = false;
         bool shown = false;
@@ -282,7 +282,7 @@ class FocusNavigator final {
 
     struct Scope {
         TargetId id = 0;
-        math::Rect bounds;
+        math::Rect2D bounds;
         bool trap = false;
         FocusWrap wrap = FocusWrap::None;
         std::optional<std::size_t> parent;
@@ -295,7 +295,7 @@ class FocusNavigator final {
         TargetId id = 0;
         ImGuiWindow* window = nullptr;
         std::optional<Panes::Id> pane;
-        math::Rect bounds;
+        math::Rect2D bounds;
         std::size_t node = 0;
         bool inputable = false;
         bool play = false;
@@ -341,7 +341,7 @@ class FocusNavigator final {
     }};
 
     [[nodiscard]] static bool isManaged(const ImGuiWindow* window) noexcept;
-    [[nodiscard]] static bool isInClip(const math::Rect& bounds);
+    [[nodiscard]] static bool isInClip(const math::Rect2D& bounds);
     [[nodiscard]] static std::uint8_t toBit(FocusDirection direction) noexcept;
     [[nodiscard]] static bool wrapsAlong(FocusWrap wrap, FocusDirection direction) noexcept;
     [[nodiscard]] static bool isSameSpace(const Gui* first, const Gui* second) noexcept;
@@ -353,7 +353,7 @@ class FocusNavigator final {
     [[nodiscard]] std::optional<std::size_t> findWrap(std::optional<std::size_t> scope, std::optional<std::size_t> trap, FocusDirection direction) const noexcept;
     [[nodiscard]] bool isInside(const Target& target, std::optional<std::size_t> scope) const noexcept;
     [[nodiscard]] bool isPeer(const Target& source, const Target& target) const noexcept;
-    [[nodiscard]] const Target* search(const Target& source, const math::Rect& from, std::optional<std::size_t> scope, FocusDirection direction) const;
+    [[nodiscard]] const Target* search(const Target& source, const math::Rect2D& from, std::optional<std::size_t> scope, FocusDirection direction) const;
     [[nodiscard]] const Target* searchAround(const Target& source, FocusDirection direction);
     [[nodiscard]] TargetId getTrapId(const Frame& frame, const Target& target) const noexcept;
     [[nodiscard]] bool hasTargets(const Gui* gui) const noexcept;
@@ -364,7 +364,7 @@ class FocusNavigator final {
     [[nodiscard]] bool takeRevealing(const Target& current, bool accept);
     [[nodiscard]] bool takePageAction(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, const Target& current);
 
-    void addItem(TargetId item, const math::Rect& bounds, bool play, bool shown, bool inputable);
+    void addItem(TargetId item, const math::Rect2D& bounds, bool play, bool shown, bool inputable);
     [[nodiscard]] std::size_t addNode(const Level& level);
     void switchFocus(const Target* source);
     void move(const Target& source, FocusDirection direction);
@@ -428,7 +428,7 @@ class FocusNavigator final {
     std::string focusedCellItem;
     std::string focusedPart;
     std::optional<Panes::Id> focusedPane;
-    math::Rect focusedBounds;
+    math::Rect2D focusedBounds;
     TargetId activeAtEnd = 0;
     input::InputDevice lastInput = input::InputDevice::KeyboardMouse;
     bool pointerAvailable = true;

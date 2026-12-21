@@ -11,7 +11,7 @@
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -353,7 +353,7 @@ std::vector<Shape> Body2D::addPolygon(std::span<const math::Vec2> points, const 
     }
 
     const std::vector<std::vector<math::Vec2>> outline{{points.begin(), points.end()}};
-    for (const std::vector<math::Vec2>& piece : math::Polygon::decompose(outline, B2_MAX_POLYGON_VERTICES)) {
+    for (const std::vector<math::Vec2>& piece : math::Polygon2D::decompose(outline, B2_MAX_POLYGON_VERTICES)) {
         const std::vector<b2Vec2> corners = Box2DConverter::toLocalPoints(piece, options, world->getPixelsPerMeter());
         const b2Hull hull = b2ComputeHull(corners.data(), static_cast<int>(corners.size()));
         // Pieces thinner than the collision margin of Box2D add nothing to the collision.

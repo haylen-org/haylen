@@ -266,10 +266,10 @@ set(HAYLEN_TEST_SOURCES
   math/MatrixTests.cpp
   math/Noise3DTests.cpp
   math/PolygonSampler2DTests.cpp
-  math/PolygonTests.cpp
+  math/Polygon2DTests.cpp
   math/ProceduralTests.cpp
   math/QuatTests.cpp
-  math/RaycastTests.cpp
+  math/Raycast2DTests.cpp
   math/ParametricCurve3DTests.cpp
   math/Spline3DTests.cpp
   math/SignalFilterTests.cpp

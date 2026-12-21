@@ -25,12 +25,12 @@
 #include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -194,7 +194,7 @@ class Simulation {
     [[nodiscard]] virtual math::Mat3 getBodyInverseInertia(BodyId id) const = 0;
     // A push that does not wake acts only on an awake body and leaves its sleep timer running.
     virtual void pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) = 0;
-    [[nodiscard]] virtual math::Box getBodyBounds(BodyId id) const = 0;
+    [[nodiscard]] virtual math::Box3D getBodyBounds(BodyId id) const = 0;
 
     // Floats a dynamic body that the world checked for the next step of the time, with the gravity of the world, and tells whether any of it lies under the surface.
     virtual bool applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 gravity, float deltaSeconds, bool wake) = 0;
@@ -261,7 +261,7 @@ class Simulation {
     virtual void destroySoftBody(SoftBodyId id) = 0;
     [[nodiscard]] virtual bool isSoftBodyValid(SoftBodyId id) const noexcept = 0;
     [[nodiscard]] virtual std::shared_ptr<const SoftBodyShape3D> getSoftBodyShape(SoftBodyId id) const = 0;
-    [[nodiscard]] virtual math::Box getSoftBodyBounds(SoftBodyId id) const = 0;
+    [[nodiscard]] virtual math::Box3D getSoftBodyBounds(SoftBodyId id) const = 0;
     [[nodiscard]] virtual bool isSoftBodyAwake(SoftBodyId id) const = 0;
     virtual void setSoftBodyAwake(SoftBodyId id, bool value) = 0;
     [[nodiscard]] virtual int getSoftBodyIterations(SoftBodyId id) const = 0;
@@ -289,7 +289,7 @@ class Simulation {
     virtual void skinSoftBody(SoftBodyId id, std::span<const math::Mat4> matrices, bool hard) = 0;
 
     // Fills `ids` with the soft bodies whose bounds overlap the box and whose category the mask takes.
-    virtual void collectSoftBodies(const math::Box& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const = 0;
+    virtual void collectSoftBodies(const math::Box3D& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const = 0;
 
     // Fills `ids` with the bodies that are awake, in the storage it holds, so a world that keeps the vector allocates nothing once it grew.
     virtual void collectActiveBodies(std::vector<BodyId>& ids) const = 0;
@@ -299,7 +299,7 @@ class Simulation {
     virtual void collectJoints(std::vector<JointId>& ids) const = 0;
 
     // The box that holds every body in the simulation, which is empty without bodies, so a ray without end needs to reach no farther than it.
-    [[nodiscard]] virtual math::Box getBounds() const = 0;
+    [[nodiscard]] virtual math::Box3D getBounds() const = 0;
 
     // The queries of the world, whose rays, shapes, transforms, motions and areas the world checked: rays of a finite length, solid shapes of this backend, and values within `World::kMaxQueryCoordinate`. Queries never change the simulation and allocate nothing beyond the vectors they fill, which they clear first, so the threads of a batch run them side by side while nothing changes the simulation. Every list of hits comes sorted from the start of its cast.
     [[nodiscard]] virtual std::optional<Hit> castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const = 0;
@@ -312,8 +312,8 @@ class Simulation {
 
     // The queries of a point and a sphere fill `bodies` with the bodies whose shape holds the point or overlaps the sphere, each once, and the query of a box with the bodies whose bounds overlap the box, which the broad phase alone answers.
     virtual void collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
-    virtual void collideSphere(const math::Sphere& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
-    virtual void overlapBounds(const math::Box& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
+    virtual void collideSphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
+    virtual void overlapBounds(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
 };
 
 } // namespace haylen::physics3d

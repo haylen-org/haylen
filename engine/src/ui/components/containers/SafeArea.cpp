@@ -11,13 +11,13 @@ math::Vec2 SafeArea::measureContent(LayoutContext& layout, const Constraints& co
     return visible.empty() ? math::Vec2{} : visible.front()->measure(layout, Constraints::forWidth(constraints.getAvailableWidth()));
 }
 
-void SafeArea::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void SafeArea::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     if (auto visible = getLayoutChildren(); !visible.empty()) {
         visible.front()->arrange(layout, bounds.intersection(layout.getContext().getBackend().getLiftedSafeRect()));
     }
 }
 
-void SafeArea::render(Context& context, const math::Rect&) {
+void SafeArea::render(Context& context, const math::Rect2D&) {
     drawChildren(context);
 }
 

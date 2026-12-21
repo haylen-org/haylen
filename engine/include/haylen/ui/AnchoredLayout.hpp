@@ -2,7 +2,7 @@
 
 #include <array>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
 
@@ -16,7 +16,7 @@ class AnchoredLayout final {
 
     // Where the GUI draws at its scale, the point it scales around, which is where its pivot lies, whether it slid along the edge toward a point outside its area, the angle in radians from the middle of the area toward the point, 0 to the right and growing clockwise, as rows grow down, and the corners of its arrow, the tip first.
     struct Result {
-        math::Rect bounds{};
+        math::Rect2D bounds{};
         math::Vec2 pivot{};
         bool clamped = false;
         float angle = 0.0F;
@@ -24,15 +24,15 @@ class AnchoredLayout final {
     };
 
     // Lays out a GUI of the size it measures at a scale of 1.
-    [[nodiscard]] static Result place(const GuiAnchor::Spot& spot, math::Vec2 size, const math::Rect& safe) noexcept;
+    [[nodiscard]] static Result place(const GuiAnchor::Spot& spot, math::Vec2 size, const math::Rect2D& safe) noexcept;
 
   private:
     // The share of the arrow length that each half of its base spans.
     static constexpr float kArrowHalfBase = 0.6F;
 
-    [[nodiscard]] static math::Rect getKeptArea(const GuiAnchor::Spot& spot, const math::Rect& safe) noexcept;
-    [[nodiscard]] static Result slideInside(const math::Rect& bounds, math::Vec2 pivot, const math::Rect& kept) noexcept;
-    [[nodiscard]] static Result slideAlongEdge(const GuiAnchor::Spot& spot, math::Vec2 size, const math::Rect& kept) noexcept;
+    [[nodiscard]] static math::Rect2D getKeptArea(const GuiAnchor::Spot& spot, const math::Rect2D& safe) noexcept;
+    [[nodiscard]] static Result slideInside(const math::Rect2D& bounds, math::Vec2 pivot, const math::Rect2D& kept) noexcept;
+    [[nodiscard]] static Result slideAlongEdge(const GuiAnchor::Spot& spot, math::Vec2 size, const math::Rect2D& kept) noexcept;
 };
 
 } // namespace haylen::ui

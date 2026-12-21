@@ -5,7 +5,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/TurnScreenClient.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -39,7 +39,7 @@ TEST_F(WindowShapeTest, FitsTheWholeDesignIntoAWindowOfTheOtherShape) {
 
     frame(kTall);
     EXPECT_EQ(viewport().getScaling(), viewport::ScalingPolicy::Fit);
-    EXPECT_EQ(viewport().getVisibleRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
+    EXPECT_EQ(viewport().getVisibleRect(), (math::Rect2D{0.0F, 0.0F, 1920.0F, 1080.0F}));
     EXPECT_EQ(viewport().getPixelRect().width, kTall.x);
     EXPECT_LT(viewport().getPixelRect().height, kTall.y);
     EXPECT_FALSE(turnScreen().has_value()) << "A window that the person can resize takes the shape of the app without a turn of the device.";

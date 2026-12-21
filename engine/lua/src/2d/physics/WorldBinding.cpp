@@ -504,7 +504,7 @@ int WorldBinding::predictPath(lua_State* L) {
 }
 
 int WorldBinding::queryRect(lua_State* L) {
-    Physics2DBinding::pushList(L, 1, check(L).queryRect(lua::Stack::read<haylen::math::Rect>(L, 2), readQueryFilter(L, 3)));
+    Physics2DBinding::pushList(L, 1, check(L).queryRect(lua::Stack::read<haylen::math::Rect2D>(L, 2), readQueryFilter(L, 3)));
     return 1;
 }
 

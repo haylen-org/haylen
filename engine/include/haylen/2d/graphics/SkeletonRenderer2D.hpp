@@ -8,7 +8,7 @@
 #include "haylen/2d/animation/SkeletonData.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/MeshVertex.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -20,7 +20,7 @@ class SkeletonRenderer2D final {
     void draw(Renderer2D& renderer, const animation2d::Skeleton& skeleton, const DrawOrder& order = {});
 
     // Returns the rectangle around every region and mesh of the last pose of the skeleton in the world, or the place of its root when it shows none.
-    [[nodiscard]] math::Rect getBounds(const animation2d::Skeleton& skeleton);
+    [[nodiscard]] math::Rect2D getBounds(const animation2d::Skeleton& skeleton);
 
   private:
     // Appends the world vertices of the attachment of a slot to the vertices of the draw.

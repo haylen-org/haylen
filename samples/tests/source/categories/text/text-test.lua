@@ -21,7 +21,7 @@ TextTest.boxRadius = 12
 -- Takes the options of `Test:frame` and `page`, the smallest size of the page, which defaults to the narrow page next to a panel of controls and to the wide one without it.
 function TextTest:frame(options)
     self.page = options.page or (options.controls and TextTest.narrow or TextTest.wide)
-    self.layout = m.rect(0, 0, self.page[1], self.page[2])
+    self.layout = m.rect2d(0, 0, self.page[1], self.page[2])
     TextTest.super.frame(self, options)
 end
 
@@ -34,7 +34,7 @@ function TextTest:resize(area)
     local height = math.min(roomHeight - margin * 2, page[2] * stretch)
     self.camera.zoom = {zoom, zoom}
     self.camera.position = {-(roomWidth - width) / 2, -(roomHeight - height) / 2}
-    self.layout = m.rect(0, 0, width, height)
+    self.layout = m.rect2d(0, 0, width, height)
     self.zoom = zoom
 end
 

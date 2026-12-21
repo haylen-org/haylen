@@ -21,7 +21,7 @@ class ShadowMapTest : public ::testing::Test {
         std::vector<float> row = std::vector<float>(ShadowMap::kRowTexels);
         ShadowMap::Axis axis{};
 
-        CastRow(const Light& light, const std::vector<Occluder>& occluders, haylen::math::Rect bounds = {0.0F, 0.0F, 1000.0F, 1000.0F}) {
+        CastRow(const Light& light, const std::vector<Occluder>& occluders, haylen::math::Rect2D bounds = {0.0F, 0.0F, 1000.0F, 1000.0F}) {
             std::vector<ShadowMap::Segment> segments;
             for (const Occluder& occluder : occluders) {
                 ShadowMap::appendSegments(occluder, segments);

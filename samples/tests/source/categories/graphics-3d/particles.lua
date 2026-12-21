@@ -22,7 +22,7 @@ Particles.wheelRadius = 0.1
 -- The places of the wheels of the kart across and along it, in meters from its middle.
 Particles.wheelPlaces = {{-0.29, 0.27}, {0.29, 0.27}, {-0.29, -0.27}, {0.29, -0.27}}
 
-Particles.bounds = m.box({-2.4, 0, -1.4}, {3.1, 2.3, 1.4})
+Particles.bounds = m.box3d({-2.4, 0, -1.4}, {3.1, 2.3, 1.4})
 Particles.yaw = math.rad(-15)
 Particles.pitch = math.rad(24)
 

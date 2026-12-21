@@ -28,9 +28,9 @@
 #include "math/MatrixBatchBinding.hpp"
 #include "math/MatrixBinding.hpp"
 #include "math/Noise3DBinding.hpp"
-#include "math/PolygonBinding.hpp"
+#include "math/Polygon2DBinding.hpp"
 #include "math/QuatBinding.hpp"
-#include "math/RaycastBinding.hpp"
+#include "math/Raycast2DBinding.hpp"
 #include "math/SignalFilterBinding.hpp"
 #include "math/SphericalBinding.hpp"
 #include "math/Spline2DBinding.hpp"
@@ -120,52 +120,52 @@ haylen::math::Vec2 MathBinding::vec2Normalized(const haylen::math::Vec2& value) 
 
 int MathBinding::rectNew(lua_State* L) {
     if (isWholeValue(L)) {
-        lua::Stack::push(L, lua::Stack::read<haylen::math::Rect>(L, 1));
+        lua::Stack::push(L, lua::Stack::read<haylen::math::Rect2D>(L, 1));
         return 1;
     }
 
-    lua::Stack::push(L, haylen::math::Rect{lua::Converter<float>::readOr(L, 1, 0.0), lua::Converter<float>::readOr(L, 2, 0.0), lua::Converter<float>::readOr(L, 3, 0.0), lua::Converter<float>::readOr(L, 4, 0.0)});
+    lua::Stack::push(L, haylen::math::Rect2D{lua::Converter<float>::readOr(L, 1, 0.0), lua::Converter<float>::readOr(L, 2, 0.0), lua::Converter<float>::readOr(L, 3, 0.0), lua::Converter<float>::readOr(L, 4, 0.0)});
     return 1;
 }
 
 int MathBinding::rectEqual(lua_State* L) {
-    lua_pushboolean(L, lua::Stack::read<haylen::math::Rect>(L, 1) == lua::Stack::read<haylen::math::Rect>(L, 2) ? 1 : 0);
+    lua_pushboolean(L, lua::Stack::read<haylen::math::Rect2D>(L, 1) == lua::Stack::read<haylen::math::Rect2D>(L, 2) ? 1 : 0);
     return 1;
 }
 
 int MathBinding::rectToString(lua_State* L) {
-    const haylen::math::Rect value = lua::Stack::read<haylen::math::Rect>(L, 1);
-    lua_pushfstring(L, "Rect(%f, %f, %f, %f)", static_cast<double>(value.x), static_cast<double>(value.y), static_cast<double>(value.width), static_cast<double>(value.height));
+    const haylen::math::Rect2D value = lua::Stack::read<haylen::math::Rect2D>(L, 1);
+    lua_pushfstring(L, "Rect2D(%f, %f, %f, %f)", static_cast<double>(value.x), static_cast<double>(value.y), static_cast<double>(value.width), static_cast<double>(value.height));
     return 1;
 }
 
 // Accepts either a point or a rectangle, telling tables apart by their `width` field.
 int MathBinding::rectContains(lua_State* L) {
-    const haylen::math::Rect& self = lua::Userdata::check<haylen::math::Rect>(L, 1);
-    bool rectangle = lua::Userdata::test<haylen::math::Rect>(L, 2) != nullptr;
+    const haylen::math::Rect2D& self = lua::Userdata::check<haylen::math::Rect2D>(L, 1);
+    bool rectangle = lua::Userdata::test<haylen::math::Rect2D>(L, 2) != nullptr;
     if (!rectangle && lua::Userdata::test<haylen::math::Vec2>(L, 2) == nullptr) {
         luaL_checktype(L, 2, LUA_TTABLE);
         rectangle = lua_getfield(L, 2, "width") != LUA_TNIL;
         lua_pop(L, 1);
     }
 
-    lua_pushboolean(L, (rectangle ? self.contains(lua::Stack::read<haylen::math::Rect>(L, 2)) : self.contains(lua::Stack::read<haylen::math::Vec2>(L, 2))) ? 1 : 0);
+    lua_pushboolean(L, (rectangle ? self.contains(lua::Stack::read<haylen::math::Rect2D>(L, 2)) : self.contains(lua::Stack::read<haylen::math::Vec2>(L, 2))) ? 1 : 0);
     return 1;
 }
 
-bool MathBinding::rectIntersects(const haylen::math::Rect& self, haylen::math::Rect other) {
+bool MathBinding::rectIntersects(const haylen::math::Rect2D& self, haylen::math::Rect2D other) {
     return self.intersects(other);
 }
 
-haylen::math::Rect MathBinding::rectIntersection(const haylen::math::Rect& self, haylen::math::Rect other) {
+haylen::math::Rect2D MathBinding::rectIntersection(const haylen::math::Rect2D& self, haylen::math::Rect2D other) {
     return self.intersection(other);
 }
 
-haylen::math::Rect MathBinding::rectMerged(const haylen::math::Rect& self, haylen::math::Rect other) {
+haylen::math::Rect2D MathBinding::rectMerged(const haylen::math::Rect2D& self, haylen::math::Rect2D other) {
     return self.merged(other);
 }
 
-haylen::math::Rect MathBinding::rectExpanded(const haylen::math::Rect& self, float amount) {
+haylen::math::Rect2D MathBinding::rectExpanded(const haylen::math::Rect2D& self, float amount) {
     return self.expanded(amount);
 }
 
@@ -301,7 +301,7 @@ haylen::math::Vec3 MathBinding::randomInCone(haylen::math::Random& self, haylen:
     return self.inCone(axis, angle);
 }
 
-haylen::math::Vec3 MathBinding::randomInBox(haylen::math::Random& self, const haylen::math::Box& box) {
+haylen::math::Vec3 MathBinding::randomInBox(haylen::math::Random& self, const haylen::math::Box3D& box) {
     return self.inBox(box);
 }
 
@@ -553,12 +553,12 @@ bool MathBinding::approximatelyValue(float lhs, float rhs, std::optional<float> 
 }
 
 int MathBinding::circleIntersects(lua_State* L) {
-    const auto circle = lua::Stack::read<haylen::math::Circle>(L, 1);
-    lua::Stack::push(L, lua::Stack::is<haylen::math::Circle>(L, 2) ? haylen::math::Geometry2D::intersects(circle, lua::Stack::read<haylen::math::Circle>(L, 2)) : haylen::math::Geometry2D::intersects(circle, lua::Stack::read<haylen::math::Rect>(L, 2)));
+    const auto circle = lua::Stack::read<haylen::math::Circle2D>(L, 1);
+    lua::Stack::push(L, lua::Stack::is<haylen::math::Circle2D>(L, 2) ? haylen::math::Geometry2D::intersects(circle, lua::Stack::read<haylen::math::Circle2D>(L, 2)) : haylen::math::Geometry2D::intersects(circle, lua::Stack::read<haylen::math::Rect2D>(L, 2)));
     return 1;
 }
 
-haylen::math::Rect MathBinding::pointBounds(std::vector<haylen::math::Vec2> points) {
+haylen::math::Rect2D MathBinding::pointBounds(std::vector<haylen::math::Vec2> points) {
     return haylen::math::Geometry2D::bounds(points);
 }
 
@@ -583,7 +583,7 @@ std::vector<haylen::math::Vec2> MathBinding::hull(std::vector<haylen::math::Vec2
 }
 
 int MathBinding::triangulatePolygon(lua_State* L) {
-    const std::vector<std::uint32_t> indices = haylen::math::Geometry2D::triangulate(PolygonBinding::readShape(L, 1));
+    const std::vector<std::uint32_t> indices = haylen::math::Geometry2D::triangulate(Polygon2DBinding::readShape(L, 1));
     lua_createtable(L, static_cast<int>(indices.size()), 0);
     for (std::size_t index = 0; index < indices.size(); ++index) {
         lua_pushinteger(L, static_cast<lua_Integer>(indices[index] + 1));
@@ -698,7 +698,7 @@ int MathBinding::poissonDisk3D(lua_State* L) {
 void MathBinding::installClasses(lua_State* L) {
     lua::ClassBuilder<haylen::math::Vec2>(L).field<&haylen::math::Vec2::x>("x").field<&haylen::math::Vec2::y>("y").method<&haylen::math::Vec2::getLength>("length").method<&haylen::math::Vec2::getLengthSquared>("lengthSquared").method<&haylen::math::Vec2::getAngle>("angle").method<&haylen::math::Vec2::rotated>("rotated").method<&haylen::math::Vec2::getPerpendicular>("perpendicular").method<&haylen::math::Vec2::clampedLength>("clampedLength").method<&haylen::math::Vec2::isZero>("isZero").method<&haylen::math::Vec2::isFinite>("isFinite").function("normalized", &lua::Binding::function<&vec2Normalized>).function("dot", &lua::Binding::function<&haylen::math::Vec2::dot>).function("cross", &lua::Binding::function<&haylen::math::Vec2::cross>).function("distance", &lua::Binding::function<&haylen::math::Vec2::distance>).function("distanceSquared", &lua::Binding::function<&haylen::math::Vec2::distanceSquared>).function("lerp", &lua::Binding::function<&haylen::math::Vec2::lerp>).function("min", &lua::Binding::function<&haylen::math::Vec2::min>).function("max", &lua::Binding::function<&haylen::math::Vec2::max>).function("floor", &lua::Binding::function<&haylen::math::Vec2::floor>).function("round", &lua::Binding::function<&haylen::math::Vec2::round>).function("unpack", &vec2Unpack).meta("__add", &vec2Add).meta("__sub", &vec2Subtract).meta("__mul", &vec2Multiply).meta("__div", &vec2Divide).meta("__unm", &vec2Negate).meta("__eq", &vec2Equal).meta("__tostring", &vec2ToString).install();
 
-    lua::ClassBuilder<haylen::math::Rect>(L).field<&haylen::math::Rect::x>("x").field<&haylen::math::Rect::y>("y").field<&haylen::math::Rect::width>("width").field<&haylen::math::Rect::height>("height").method<&haylen::math::Rect::getLeft>("left").method<&haylen::math::Rect::getRight>("right").method<&haylen::math::Rect::getTop>("top").method<&haylen::math::Rect::getBottom>("bottom").method<&haylen::math::Rect::getPosition>("position").method<&haylen::math::Rect::getCenter>("center").method<&haylen::math::Rect::getSize>("size").method<&haylen::math::Rect::getMin>("min").method<&haylen::math::Rect::getMax>("max").method<&haylen::math::Rect::getArea>("area").method<&haylen::math::Rect::isEmpty>("empty").function("contains", &lua::Binding::native<&rectContains>).function("intersects", &lua::Binding::function<&rectIntersects>).function("intersection", &lua::Binding::function<&rectIntersection>).function("merged", &lua::Binding::function<&rectMerged>).function("expanded", &lua::Binding::function<&rectExpanded>).method<&haylen::math::Rect::inset>("inset").method<&haylen::math::Rect::translated>("translated").method<&haylen::math::Rect::clamp>("clamp").meta("__eq", &rectEqual).meta("__tostring", &rectToString).install();
+    lua::ClassBuilder<haylen::math::Rect2D>(L).field<&haylen::math::Rect2D::x>("x").field<&haylen::math::Rect2D::y>("y").field<&haylen::math::Rect2D::width>("width").field<&haylen::math::Rect2D::height>("height").method<&haylen::math::Rect2D::getLeft>("left").method<&haylen::math::Rect2D::getRight>("right").method<&haylen::math::Rect2D::getTop>("top").method<&haylen::math::Rect2D::getBottom>("bottom").method<&haylen::math::Rect2D::getPosition>("position").method<&haylen::math::Rect2D::getCenter>("center").method<&haylen::math::Rect2D::getSize>("size").method<&haylen::math::Rect2D::getMin>("min").method<&haylen::math::Rect2D::getMax>("max").method<&haylen::math::Rect2D::getArea>("area").method<&haylen::math::Rect2D::isEmpty>("empty").function("contains", &lua::Binding::native<&rectContains>).function("intersects", &lua::Binding::function<&rectIntersects>).function("intersection", &lua::Binding::function<&rectIntersection>).function("merged", &lua::Binding::function<&rectMerged>).function("expanded", &lua::Binding::function<&rectExpanded>).method<&haylen::math::Rect2D::inset>("inset").method<&haylen::math::Rect2D::translated>("translated").method<&haylen::math::Rect2D::clamp>("clamp").meta("__eq", &rectEqual).meta("__tostring", &rectToString).install();
 
     lua::ClassBuilder<haylen::math::Color>(L).field<&haylen::math::Color::r>("r").field<&haylen::math::Color::g>("g").field<&haylen::math::Color::b>("b").field<&haylen::math::Color::a>("a").function("withAlpha", &lua::Binding::function<&colorWithAlpha>).method<&haylen::math::Color::getPremultiplied>("premultiplied").function("lerp", &lua::Binding::function<&haylen::math::Color::lerp>).function("lerpHsv", &lua::Binding::function<&haylen::math::Color::lerpHsv>).function("toHsv", &colorToHsv).function("toHex", &colorToHex).method<&haylen::math::Color::getLinear>("linear").method<&haylen::math::Color::getLuminance>("luminance").method<&haylen::math::Color::isDark>("dark").method<&haylen::math::Color::getContrastingColor>("contrastingColor").meta("__eq", &colorEqual).meta("__mul", &colorMultiply).meta("__tostring", &colorToHex).install();
 
@@ -727,7 +727,7 @@ void MathBinding::installClasses(lua_State* L) {
 
 int MathBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"vec2", &vec2New}, {"fromAngle", &lua::Binding::function<&vec2FromAngle>}, {"rect", &rectNew}, {"fromMinMax", &lua::Binding::function<&haylen::math::Rect::fromMinMax>}, {"fromCenter", &lua::Binding::function<&haylen::math::Rect::fromCenter>}, {"color", &lua::Binding::native<&colorNew>}, {"white", &lua::Binding::function<&haylen::math::Color::white>}, {"black", &lua::Binding::function<&haylen::math::Color::black>}, {"transparent", &lua::Binding::function<&haylen::math::Color::transparent>}, {"fromRgba8", &colorFromRgba8}, {"fromHex", &colorFromHex}, {"fromHsv", &lua::Binding::function<&colorFromHsv>}, {"fromLinear", &lua::Binding::function<&haylen::math::Color::fromLinear>}, {"fromTemperature", &lua::Binding::function<&haylen::math::Color::fromTemperature>}, {"contrast", &lua::Binding::function<&haylen::math::Color::contrast>}, {"transform2d", &lua::Binding::function<&transformCompose>}, {"identity", &lua::Binding::function<&haylen::math::Transform2D::identity>}, {"translation", &lua::Binding::function<&haylen::math::Transform2D::translation>}, {"rotation", &lua::Binding::function<&haylen::math::Transform2D::rotation>}, {"scaling", &lua::Binding::function<&haylen::math::Transform2D::scaling>}, {"random", &randomNew}, {"noise2d", &noiseNew}, {"ease", &lua::Binding::function<&ease>}, {"clamp", &clampValue}, {"lerp", &lua::Binding::function<&haylen::math::Math::lerp>}, {"inverseLerp", &lua::Binding::function<&haylen::math::Math::inverseLerp>}, {"remap", &lua::Binding::function<&haylen::math::Math::remap>}, {"smoothstep", &lua::Binding::function<&haylen::math::Math::smoothstep>}, {"moveToward", &lua::Binding::function<&haylen::math::Math::moveToward>}, {"wrapAngle", &lua::Binding::function<&haylen::math::Math::wrapAngle>}, {"dampFactor", &lua::Binding::function<&haylen::math::Math::dampFactor>}, {"sin", &lua::Binding::function<&haylen::math::Math::sin>}, {"cos", &lua::Binding::function<&haylen::math::Math::cos>}, {"exp", &lua::Binding::function<&haylen::math::Math::exp>}, {"radians", &lua::Binding::function<&haylen::math::Math::radians>}, {"degrees", &lua::Binding::function<&haylen::math::Math::degrees>}, {"approximately", &lua::Binding::function<&approximatelyValue>}, {"sign", &lua::Binding::function<&haylen::math::Math::sign>}, {"saturate", &lua::Binding::function<&haylen::math::Math::saturate>}, {"intersects", &circleIntersects}, {"intersection", &lua::Binding::function<&haylen::math::Geometry2D::intersection>}, {"closestPoint", &lua::Binding::function<&haylen::math::Geometry2D::closestPoint>}, {"distanceToSegment", &lua::Binding::function<&haylen::math::Geometry2D::distanceToSegment>}, {"bounds", &lua::Binding::function<&pointBounds>}, {"polygonContains", &lua::Binding::function<&polygonContains>}, {"polygonSignedArea", &lua::Binding::function<&polygonSignedArea>}, {"polygonCentroid", &lua::Binding::function<&polygonCentroid>}, {"polygonConvex", &lua::Binding::function<&polygonConvex>}, {"convexHull", &lua::Binding::function<&hull>}, {"triangulate", &lua::Binding::native<&triangulatePolygon>}, {"poissonDisk2d", &lua::Binding::native<&poissonDisk2D>}, {"poissonDisk3d", &lua::Binding::native<&poissonDisk3D>}, {nullptr, nullptr},
+        {"vec2", &vec2New}, {"fromAngle", &lua::Binding::function<&vec2FromAngle>}, {"rect2d", &rectNew}, {"fromMinMax", &lua::Binding::function<&haylen::math::Rect2D::fromMinMax>}, {"fromCenter", &lua::Binding::function<&haylen::math::Rect2D::fromCenter>}, {"color", &lua::Binding::native<&colorNew>}, {"white", &lua::Binding::function<&haylen::math::Color::white>}, {"black", &lua::Binding::function<&haylen::math::Color::black>}, {"transparent", &lua::Binding::function<&haylen::math::Color::transparent>}, {"fromRgba8", &colorFromRgba8}, {"fromHex", &colorFromHex}, {"fromHsv", &lua::Binding::function<&colorFromHsv>}, {"fromLinear", &lua::Binding::function<&haylen::math::Color::fromLinear>}, {"fromTemperature", &lua::Binding::function<&haylen::math::Color::fromTemperature>}, {"contrast", &lua::Binding::function<&haylen::math::Color::contrast>}, {"transform2d", &lua::Binding::function<&transformCompose>}, {"identity", &lua::Binding::function<&haylen::math::Transform2D::identity>}, {"translation", &lua::Binding::function<&haylen::math::Transform2D::translation>}, {"rotation", &lua::Binding::function<&haylen::math::Transform2D::rotation>}, {"scaling", &lua::Binding::function<&haylen::math::Transform2D::scaling>}, {"random", &randomNew}, {"noise2d", &noiseNew}, {"ease", &lua::Binding::function<&ease>}, {"clamp", &clampValue}, {"lerp", &lua::Binding::function<&haylen::math::Math::lerp>}, {"inverseLerp", &lua::Binding::function<&haylen::math::Math::inverseLerp>}, {"remap", &lua::Binding::function<&haylen::math::Math::remap>}, {"smoothstep", &lua::Binding::function<&haylen::math::Math::smoothstep>}, {"moveToward", &lua::Binding::function<&haylen::math::Math::moveToward>}, {"wrapAngle", &lua::Binding::function<&haylen::math::Math::wrapAngle>}, {"dampFactor", &lua::Binding::function<&haylen::math::Math::dampFactor>}, {"sin", &lua::Binding::function<&haylen::math::Math::sin>}, {"cos", &lua::Binding::function<&haylen::math::Math::cos>}, {"exp", &lua::Binding::function<&haylen::math::Math::exp>}, {"radians", &lua::Binding::function<&haylen::math::Math::radians>}, {"degrees", &lua::Binding::function<&haylen::math::Math::degrees>}, {"approximately", &lua::Binding::function<&approximatelyValue>}, {"sign", &lua::Binding::function<&haylen::math::Math::sign>}, {"saturate", &lua::Binding::function<&haylen::math::Math::saturate>}, {"intersects", &circleIntersects}, {"intersection", &lua::Binding::function<&haylen::math::Geometry2D::intersection>}, {"closestPoint", &lua::Binding::function<&haylen::math::Geometry2D::closestPoint>}, {"distanceToSegment", &lua::Binding::function<&haylen::math::Geometry2D::distanceToSegment>}, {"bounds", &lua::Binding::function<&pointBounds>}, {"polygonContains", &lua::Binding::function<&polygonContains>}, {"polygonSignedArea", &lua::Binding::function<&polygonSignedArea>}, {"polygonCentroid", &lua::Binding::function<&polygonCentroid>}, {"polygonConvex", &lua::Binding::function<&polygonConvex>}, {"convexHull", &lua::Binding::function<&hull>}, {"triangulate", &lua::Binding::native<&triangulatePolygon>}, {"poissonDisk2d", &lua::Binding::native<&poissonDisk2D>}, {"poissonDisk3d", &lua::Binding::native<&poissonDisk3D>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     VectorBinding::addFunctions(L);
@@ -739,8 +739,8 @@ int MathBinding::open(lua_State* L) {
     Transform3DBinding::addFunctions(L);
     ColorSpaceBinding::addFunctions(L);
     MatrixBatchBinding::addFunctions(L);
-    RaycastBinding::addFunctions(L);
-    PolygonBinding::addFunctions(L);
+    Raycast2DBinding::addFunctions(L);
+    Polygon2DBinding::addFunctions(L);
     Spline2DBinding::addFunctions(L);
     Curve3DBinding::addFunctions(L);
     SphericalBinding::addFunctions(L);

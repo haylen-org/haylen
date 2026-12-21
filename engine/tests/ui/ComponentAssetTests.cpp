@@ -73,8 +73,8 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
           }) {}
 
     // Draws a frame and returns where each texture drawn through the 2D renderer landed, since every draw of a texture starts with a quad named after it and the quads after it belong to the same draw until a text starts another one.
-    std::map<std::string, math::Rect, std::less<>> drawFrame() {
-        std::map<std::string, math::Rect, std::less<>> drawn;
+    std::map<std::string, math::Rect2D, std::less<>> drawFrame() {
+        std::map<std::string, math::Rect2D, std::less<>> drawn;
         graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         // clang-format off
         const std::uint64_t overlay = renderer.addCanvasOverlay([&drawn](graphics2d::Renderer2D& drawing) {
@@ -86,7 +86,7 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
                 }
 
                 current = quad.label.empty() ? current : std::string(quad.label);
-                const math::Rect bounds = math::Geometry2D::bounds(quad.corners);
+                const math::Rect2D bounds = math::Geometry2D::bounds(quad.corners);
                 const auto found = drawn.find(current);
                 drawn.insert_or_assign(current, found == drawn.end() ? bounds : found->second.merged(bounds));
             });
@@ -252,8 +252,8 @@ TEST_F(ComponentAssetTest, KeepsTheTrackOfASwitchStillWhileItTurns) {
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/fill.png"); }));
     const auto steady = drawFrame();
     ASSERT_TRUE(steady.contains("ui/panel.png"));
-    const math::Rect track = steady.at("ui/panel.png");
-    const math::Rect groove = steady.at("ui/fill.png");
+    const math::Rect2D track = steady.at("ui/panel.png");
+    const math::Rect2D groove = steady.at("ui/fill.png");
     EXPECT_EQ(groove, track.inset(math::Insets::uniform(4.0F)));
 
     click(*gui, "sound");
@@ -316,7 +316,7 @@ TEST_F(ComponentAssetTest, PaintsTooltipsWithTheThemeSurface) {
 TEST_F(ComponentAssetTest, ShowsATooltipAfterTheMouseWhereItFitsAndBelowItByTheEdge) {
     getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
     frames();
-    const math::Rect display = getUi().getBackend().getDisplayRect();
+    const math::Rect2D display = getUi().getBackend().getDisplayRect();
     ASSERT_GT(display.width, 0.0F);
     const std::string start = std::to_string(static_cast<int>(display.width * 0.6F));
     auto gui = mount(R"({"kind": "stack", "children": [{"kind": "label", "id": "axe", "text": "Axe", "tooltip": "Chops trees", "position": "absolute", "inset": {"top": 40, "start": )" + start + R"(}}, {"kind": "label", "id": "saw", "text": "Saw", "tooltip": "Cuts planks", "position": "absolute", "inset": {"top": 40, "end": 0}}]})");
@@ -358,7 +358,7 @@ TEST_F(ComponentAssetTest, HighlightsTheRowsOfListsWithTheCellSurfaces) {
     getUi().setTheme(getUi().loadTheme(getEngine(), "themes/plates.json"));
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "list", "id": "crew", "width": 400, "height": 300, "items": [{"id": "ana", "text": "Ana"}, {"id": "leo", "text": "Leo"}], "selected": "ana"}]})");
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/row.png"); }));
-    const math::Rect chosen = drawFrame().at("ui/row.png");
+    const math::Rect2D chosen = drawFrame().at("ui/row.png");
     EXPECT_FLOAT_EQ(chosen.height, getUi().getTheme().getMetric(Theme::Metric::ListRowHeight));
     EXPECT_FLOAT_EQ(chosen.y, getBounds(*gui, "crew").y);
 
@@ -371,18 +371,18 @@ TEST_F(ComponentAssetTest, FramesTheTitlesOfWindowsAndDialogsWithTheTitleBar) {
     getUi().setTheme(getUi().loadTheme(getEngine(), "themes/plates.json"));
     auto gui = mount(R"({"kind": "window", "id": "bag", "title": "Bag", "x": 100, "y": 100, "width": 500, "height": 400})");
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/bar.png"); }));
-    const math::Rect window = getBounds(*gui, "bag");
-    EXPECT_EQ(drawFrame().at("ui/bar.png"), math::Rect(window.x, window.y, window.width, getUi().getTheme().getMetric(Theme::Metric::WindowTitleHeight)));
+    const math::Rect2D window = getBounds(*gui, "bag");
+    EXPECT_EQ(drawFrame().at("ui/bar.png"), math::Rect2D(window.x, window.y, window.width, getUi().getTheme().getMetric(Theme::Metric::WindowTitleHeight)));
 
     getUi().unmount(*gui);
     gui = mount(R"({"kind": "dialog", "id": "quit", "title": "Quit?", "message": "Progress is saved.", "buttons": [{"id": "no", "text": "Stay"}]})");
     frames(30);
-    const math::Rect dialog = getBounds(*gui, "quit");
+    const math::Rect2D dialog = getBounds(*gui, "quit");
     const float padding = getUi().getTheme().getMetric(Theme::Metric::PanelPadding);
     const float title = Typography::measureParagraph(getUi().getContext(), Theme::Font::Heading, "Quit?", dialog.width).y;
 
     // The body of a card in the middle of the screen starts at the whole unit that ImGui places its child window at.
-    const math::Rect bar = drawFrame().at("ui/bar.png");
+    const math::Rect2D bar = drawFrame().at("ui/bar.png");
     EXPECT_EQ(bar.x, dialog.x + padding);
     EXPECT_NEAR(bar.y, dialog.y + padding, 0.5F);
     EXPECT_EQ(bar.width, dialog.width - padding * 2.0F);
@@ -393,12 +393,12 @@ TEST_F(ComponentAssetTest, CapsWindowsWithTheTitleBarAndTheirCloseButtonOfTheThe
     getUi().setTheme(getUi().loadTheme(getEngine(), "themes/plates.json"));
     auto gui = mount(R"({"kind": "window", "id": "bag", "title": "Bag", "x": 100, "y": 100, "width": 500, "height": 400, "closable": true})");
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/close.png"); }));
-    const math::Rect window = getBounds(*gui, "bag");
+    const math::Rect2D window = getBounds(*gui, "bag");
     const float header = getUi().getTheme().getMetric(Theme::Metric::WindowTitleHeight);
     const float side = header - 10.0F - 12.0F;
-    const math::Rect button = math::Rect(window.getRight() - 16.0F - side, window.y + 10.0F, side, side).expanded(-side * 0.15F);
-    const auto covers = [&button](const math::Rect& drawn) { return (drawn.getMin() - button.getMin()).getLength() + (drawn.getMax() - button.getMax()).getLength() < 0.01F; };
-    EXPECT_EQ(drawFrame().at("ui/body.png"), math::Rect(window.x, window.y + header * 0.5F, window.width, window.height - header * 0.5F));
+    const math::Rect2D button = math::Rect2D(window.getRight() - 16.0F - side, window.y + 10.0F, side, side).expanded(-side * 0.15F);
+    const auto covers = [&button](const math::Rect2D& drawn) { return (drawn.getMin() - button.getMin()).getLength() + (drawn.getMax() - button.getMax()).getLength() < 0.01F; };
+    EXPECT_EQ(drawFrame().at("ui/body.png"), math::Rect2D(window.x, window.y + header * 0.5F, window.width, window.height - header * 0.5F));
     EXPECT_TRUE(covers(drawFrame().at("ui/close.png")));
 
     pointer(platform::Event::Type::MouseMove, button.getCenter());

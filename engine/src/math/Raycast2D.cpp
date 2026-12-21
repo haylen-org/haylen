@@ -1,4 +1,4 @@
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Raycast2D.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,12 +8,12 @@
 
 namespace haylen::math {
 
-Vec2 Raycast::facingNormal(Vec2 edge, Vec2 direction) noexcept {
+Vec2 Raycast2D::facingNormal(Vec2 edge, Vec2 direction) noexcept {
     const Vec2 normal = edge.getPerpendicular().getNormalized();
     return Vec2::dot(normal, direction) > 0.0F ? -normal : normal;
 }
 
-std::optional<float> Raycast::crossing(const Ray2D& ray, Vec2 start, Vec2 end) noexcept {
+std::optional<float> Raycast2D::crossing(const Ray2D& ray, Vec2 start, Vec2 end) noexcept {
     const Vec2 edge = end - start;
     const float denominator = Vec2::cross(ray.direction, edge);
     if (std::fabs(denominator) <= 1e-9F) {
@@ -31,7 +31,7 @@ std::optional<float> Raycast::crossing(const Ray2D& ray, Vec2 start, Vec2 end) n
     return distance;
 }
 
-std::optional<std::array<float, 2>> Raycast::clip(const Ray2D& ray, const Rect& area) noexcept {
+std::optional<std::array<float, 2>> Raycast2D::clip(const Ray2D& ray, const Rect2D& area) noexcept {
     float enter = 0.0F;
     float exit = ray.length;
     for (float Vec2::* axis : {&Vec2::x, &Vec2::y}) {
@@ -58,7 +58,7 @@ std::optional<std::array<float, 2>> Raycast::clip(const Ray2D& ray, const Rect& 
     return std::array<float, 2>{enter, exit};
 }
 
-std::optional<RayHit2D> Raycast::segment(const Ray2D& ray, const Segment2D& target) noexcept {
+std::optional<RayHit2D> Raycast2D::segment(const Ray2D& ray, const Segment2D& target) noexcept {
     const std::optional<float> distance = crossing(ray, target.start, target.end);
     if (!distance) {
         return std::nullopt;
@@ -67,7 +67,7 @@ std::optional<RayHit2D> Raycast::segment(const Ray2D& ray, const Segment2D& targ
     return RayHit2D{.point = ray.at(*distance), .normal = facingNormal(target.end - target.start, ray.direction), .distance = *distance};
 }
 
-std::optional<RayHit2D> Raycast::rect(const Ray2D& ray, const Rect& target) noexcept {
+std::optional<RayHit2D> Raycast2D::rect(const Ray2D& ray, const Rect2D& target) noexcept {
     const Vec2 minimum = target.getMin();
     const Vec2 maximum = target.getMax();
     float enter = -std::numeric_limits<float>::infinity();
@@ -109,7 +109,7 @@ std::optional<RayHit2D> Raycast::rect(const Ray2D& ray, const Rect& target) noex
     return RayHit2D{.point = ray.at(enter), .normal = normal, .distance = enter};
 }
 
-std::optional<RayHit2D> Raycast::circle(const Ray2D& ray, const Circle& target) noexcept {
+std::optional<RayHit2D> Raycast2D::circle(const Ray2D& ray, const Circle2D& target) noexcept {
     const Vec2 offset = ray.origin - target.center;
     const float outside = offset.getLengthSquared() - target.radius * target.radius;
     if (outside <= 0.0F) {
@@ -133,7 +133,7 @@ std::optional<RayHit2D> Raycast::circle(const Ray2D& ray, const Circle& target) 
     return RayHit2D{.point = point, .normal = outward.isZero() ? -ray.direction : outward.getNormalized(), .distance = distance};
 }
 
-std::optional<RayHit2D> Raycast::polygon(const Ray2D& ray, std::span<const Vec2> points) noexcept {
+std::optional<RayHit2D> Raycast2D::polygon(const Ray2D& ray, std::span<const Vec2> points) noexcept {
     if (points.size() < 3) {
         return std::nullopt;
     }
@@ -145,7 +145,7 @@ std::optional<RayHit2D> Raycast::polygon(const Ray2D& ray, std::span<const Vec2>
     return chain(ray, points, true);
 }
 
-std::optional<RayHit2D> Raycast::chain(const Ray2D& ray, std::span<const Vec2> points, bool loop) noexcept {
+std::optional<RayHit2D> Raycast2D::chain(const Ray2D& ray, std::span<const Vec2> points, bool loop) noexcept {
     if (points.size() < 2) {
         return std::nullopt;
     }
@@ -164,7 +164,7 @@ std::optional<RayHit2D> Raycast::chain(const Ray2D& ray, std::span<const Vec2> p
     return closest;
 }
 
-std::optional<RayHit2D> Raycast::segments(const Ray2D& ray, std::span<const Segment2D> targets) noexcept {
+std::optional<RayHit2D> Raycast2D::segments(const Ray2D& ray, std::span<const Segment2D> targets) noexcept {
     std::optional<RayHit2D> closest;
     for (std::size_t index = 0; index < targets.size(); ++index) {
         const Segment2D& target = targets[index];
@@ -177,7 +177,7 @@ std::optional<RayHit2D> Raycast::segments(const Ray2D& ray, std::span<const Segm
     return closest;
 }
 
-void Raycast::segmentsAll(const Ray2D& ray, std::span<const Segment2D> targets, std::size_t limit, std::vector<RayHit2D>& hits) {
+void Raycast2D::segmentsAll(const Ray2D& ray, std::span<const Segment2D> targets, std::size_t limit, std::vector<RayHit2D>& hits) {
     hits.clear();
     for (std::size_t index = 0; index < targets.size(); ++index) {
         const Segment2D& target = targets[index];

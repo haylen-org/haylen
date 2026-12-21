@@ -52,7 +52,7 @@ TEST_F(Trail3DTest, PlacesTheSidesOfAnAlignedRibbonAcrossItsAlignment) {
     aligned.update(0.0F, {0.0F, 0.0F, 0.0F});
     aligned.update(0.0F, {0.0F, 0.0F, -1.0F});
     aligned.upload(fixture.engine().getGraphics());
-    const math::Box& box = aligned.getMesh().getBox();
+    const math::Box3D& box = aligned.getMesh().getBox();
     EXPECT_FLOAT_EQ(box.max.x - box.min.x, 2.0F);
 }
 

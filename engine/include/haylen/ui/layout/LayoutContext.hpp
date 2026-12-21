@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/layout/LayoutStats.hpp"
 
@@ -38,7 +38,7 @@ class LayoutContext final {
     [[nodiscard]] float ceilY(float value) const noexcept;
 
     // Returns the rectangle whose edges lie on the nearest pixels, so two nodes that share an edge share the pixel too and no gap opens between them at a fractional scale.
-    [[nodiscard]] math::Rect roundEdges(const math::Rect& rect) const noexcept;
+    [[nodiscard]] math::Rect2D roundEdges(const math::Rect2D& rect) const noexcept;
 
     // Rounds a value in UI units to the nearest whole number of pixels, or up to the next one, for a grid of `pixels` pixels in each unit, and leaves it as it is on a grid without pixels.
     [[nodiscard]] static float roundTo(float value, float pixels) noexcept;

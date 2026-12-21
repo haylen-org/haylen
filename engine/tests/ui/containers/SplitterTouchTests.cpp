@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemInfo.hpp"
@@ -37,7 +37,7 @@ TEST_F(SplitterTouchTest, TakesAFingerAcrossATouchTarget) {
     ]}]})");
     // clang-format on
     frames(2);
-    const math::Rect& first = getBounds(*gui, "a");
+    const math::Rect2D& first = getBounds(*gui, "a");
     const float beside = getMetric(Theme::Metric::SplitterSize) * 0.5F + getMetric(Theme::Metric::ControlHeight) * 0.3F;
     const math::Vec2 finger{first.getRight() + beside, first.getCenter().y};
     ASSERT_TRUE(getBounds(*gui, "b").contains(finger));

@@ -3,7 +3,7 @@
 #include <cstddef>
 
 #include "haylen/3d/navigation/BuildSettings.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::navigation3d {
@@ -18,7 +18,7 @@ struct TileGrid {
         int maxZ = -1;
     };
 
-    math::Box bounds;
+    math::Box3D bounds;
     float tileWorld = 0.0F;
     int tileCells = 0;
     int borderCells = 0;
@@ -28,7 +28,7 @@ struct TileGrid {
     static constexpr std::size_t kMaxColumns = std::size_t{1} << 16U;
 
     // Throws `std::invalid_argument` for bounds that need more columns than a mesh holds.
-    [[nodiscard]] static TileGrid make(const BuildSettings& settings, const math::Box& area);
+    [[nodiscard]] static TileGrid make(const BuildSettings& settings, const math::Box3D& area);
 
     [[nodiscard]] std::size_t getColumnCount() const noexcept {
         return static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows);
@@ -38,11 +38,11 @@ struct TileGrid {
     }
 
     // The ground of a column with the height of the bounds of the mesh, without and with its border.
-    [[nodiscard]] math::Box getColumnBounds(int x, int z) const noexcept;
-    [[nodiscard]] math::Box getBakeBounds(int x, int z, float cellSize) const noexcept;
+    [[nodiscard]] math::Box3D getColumnBounds(int x, int z) const noexcept;
+    [[nodiscard]] math::Box3D getBakeBounds(int x, int z, float cellSize) const noexcept;
 
     // The columns that a box touches on the ground, within the grid.
-    [[nodiscard]] Range getRange(const math::Box& area) const noexcept;
+    [[nodiscard]] Range getRange(const math::Box3D& area) const noexcept;
 
   private:
     // The column or row of a coordinate, kept from one before the grid to one past it.

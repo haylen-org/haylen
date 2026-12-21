@@ -8,7 +8,7 @@
 
 namespace haylen::math {
 
-void ParallelTransport::carry(std::span<CurveFrame> frames, Vec3 up, bool closed) {
+void ParallelTransport::carry(std::span<CurveFrame3D> frames, Vec3 up, bool closed) {
     const Vec3 lift = up.getNormalized();
     if (frames.empty()) {
         return;
@@ -24,8 +24,8 @@ void ParallelTransport::carry(std::span<CurveFrame> frames, Vec3 up, bool closed
 
     frames[0].normal = (across - tangent * Vec3::dot(across, tangent)).getNormalized();
     for (std::size_t index = 0; index + 1 < frames.size(); ++index) {
-        const CurveFrame& current = frames[index];
-        CurveFrame& next = frames[index + 1];
+        const CurveFrame3D& current = frames[index];
+        CurveFrame3D& next = frames[index + 1];
         const Vec3 chord = next.position - current.position;
         const float chordSquared = chord.getLengthSquared();
         if (chordSquared == 0.0F) {
@@ -51,7 +51,7 @@ void ParallelTransport::carry(std::span<CurveFrame> frames, Vec3 up, bool closed
         }
     }
 
-    for (CurveFrame& frame : frames) {
+    for (CurveFrame3D& frame : frames) {
         frame.binormal = Vec3::cross(frame.tangent, frame.normal);
     }
 }

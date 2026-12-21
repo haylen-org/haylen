@@ -6,7 +6,7 @@
 
 namespace haylen::spatial2d {
 
-void EntryBounds::requireValid(const math::Rect& bounds) {
+void EntryBounds::requireValid(const math::Rect2D& bounds) {
     const bool finite = std::isfinite(bounds.x) && std::isfinite(bounds.y) && std::isfinite(bounds.width) && std::isfinite(bounds.height);
     if (!finite || bounds.width < 0.0F || bounds.height < 0.0F) {
         throw std::invalid_argument("Spatial bounds must be finite and have a non-negative size.");

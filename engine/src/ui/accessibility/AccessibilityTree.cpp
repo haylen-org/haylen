@@ -31,7 +31,7 @@ std::string_view AccessibilityTree::beginFieldLabel(std::string_view label) noex
 }
 
 // A node that the app hides from screen readers hides its children too, and a node that its kind leaves out still becomes an element when the app gives it a role or a label.
-void AccessibilityTree::enter(Context& context, const Component& component, ImGuiID drawId, const math::Rect& bounds) {
+void AccessibilityTree::enter(Context& context, const Component& component, ImGuiID drawId, const math::Rect2D& bounds) {
     const Component::CommonProperties& common = component.getCommon();
     const std::uint64_t node = getNodeId(context, component, drawId);
     if ((!levels.empty() && levels.back().hidden) || common.accessibilityHidden) {
@@ -113,7 +113,7 @@ void AccessibilityTree::leave(const FocusNavigator& focus) {
     element.actions |= Element::Focus;
 }
 
-void AccessibilityTree::addElement(const Context& context, std::uint64_t id, const math::Rect& bounds, Element::Role role, std::string_view label) {
+void AccessibilityTree::addElement(const Context& context, std::uint64_t id, const math::Rect2D& bounds, Element::Role role, std::string_view label) {
     if (!enabled || (!levels.empty() && levels.back().hidden)) {
         return;
     }
@@ -123,7 +123,7 @@ void AccessibilityTree::addElement(const Context& context, std::uint64_t id, con
     element.label.assign(label);
 }
 
-void AccessibilityTree::beginGroup(const Context& context, std::uint64_t id, const math::Rect& bounds, Element::Role role, std::string_view label) {
+void AccessibilityTree::beginGroup(const Context& context, std::uint64_t id, const math::Rect2D& bounds, Element::Role role, std::string_view label) {
     const std::size_t before = count;
     addElement(context, id, bounds, role, label);
     if (count == before) {
@@ -138,7 +138,7 @@ void AccessibilityTree::endGroup() {
     levels.pop_back();
 }
 
-void AccessibilityTree::beginMerged(const Context& context, ImGuiID target, const math::Rect& bounds, Element::Role role, std::uint8_t states) {
+void AccessibilityTree::beginMerged(const Context& context, ImGuiID target, const math::Rect2D& bounds, Element::Role role, std::uint8_t states) {
     const std::size_t before = count;
     addPart(context, target, bounds, role, {}, states);
     if (count == before) {
@@ -189,7 +189,7 @@ void AccessibilityTree::endMerged() {
     count = kept;
 }
 
-void AccessibilityTree::addPart(const Context& context, ImGuiID target, const math::Rect& bounds, Element::Role role, std::string_view label, std::uint8_t states) {
+void AccessibilityTree::addPart(const Context& context, ImGuiID target, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::uint8_t states) {
     const std::size_t before = count;
     addElement(context, target, bounds, role, label);
     if (count == before) {
@@ -204,7 +204,7 @@ void AccessibilityTree::addPart(const Context& context, ImGuiID target, const ma
     }
 }
 
-void AccessibilityTree::addValuePart(const Context& context, ImGuiID target, const math::Rect& bounds, Element::Role role, std::string_view label, std::string_view value, std::uint8_t actions) {
+void AccessibilityTree::addValuePart(const Context& context, ImGuiID target, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::string_view value, std::uint8_t actions) {
     const std::size_t before = count;
     addPart(context, target, bounds, role, label, 0);
     if (count == before) {
@@ -216,7 +216,7 @@ void AccessibilityTree::addValuePart(const Context& context, ImGuiID target, con
     element.actions = static_cast<std::uint8_t>(Element::Focus | actions);
 }
 
-void AccessibilityTree::addButton(const Context& context, ImGuiID item, const math::Rect& bounds, std::string_view label) {
+void AccessibilityTree::addButton(const Context& context, ImGuiID item, const math::Rect2D& bounds, std::string_view label) {
     const std::size_t before = count;
     addElement(context, item, bounds, Element::Role::Button, label);
     if (count == before) {
@@ -264,7 +264,7 @@ void AccessibilityTree::clipChildren(const Context& context, math::Vec2 offset) 
 }
 
 // The graft point is an element of its own under the element around it, and the elements of the provider lie under it by the ids the provider gives them.
-void AccessibilityTree::graft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, std::uint64_t id, const math::Rect& bounds, Element::Role role, std::string_view label) {
+void AccessibilityTree::graft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, std::uint64_t id, const math::Rect2D& bounds, Element::Role role, std::string_view label) {
     const std::size_t before = count;
     addElement(context, id, bounds, role, label);
     if (count == before) {
@@ -360,7 +360,7 @@ std::optional<ImGuiID> AccessibilityTree::findTarget(std::uint64_t element) cons
 
 // The bounds clamp into the clip of the window, which keeps the part that shows and turns bounds wholly outside it into a line on its nearest edge. Nodes that the transforms of the window scale to nothing show nowhere, so their element has no area.
 // The box of an element inside the content of an element that clips its children stays whole, since the screen reader cuts it there, so a scroll leaves it as it was. Any other clip cuts the box as it cuts the bounds.
-Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const math::Rect& bounds) {
+Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const math::Rect2D& bounds) {
     if (count == elements.size()) {
         elements.emplace_back();
         targets.push_back(0);
@@ -368,8 +368,8 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
         provided.emplace_back();
     }
 
-    const std::optional<math::Rect> clip = context.getClip();
-    const math::Rect shown = clip ? math::Rect::fromMinMax(clip->clamp(bounds.getMin()), clip->clamp(bounds.getMax())) : math::Rect{bounds.getCenter().x, bounds.getCenter().y, 0.0F, 0.0F};
+    const std::optional<math::Rect2D> clip = context.getClip();
+    const math::Rect2D shown = clip ? math::Rect2D::fromMinMax(clip->clamp(bounds.getMin()), clip->clamp(bounds.getMax())) : math::Rect2D{bounds.getCenter().x, bounds.getCenter().y, 0.0F, 0.0F};
     const Level* clipping = findClipping();
     const bool whole = clip && clipping != nullptr && clipping->contentClip && isSameClip(*clip, *clipping->contentClip);
 
@@ -433,7 +433,7 @@ std::uint64_t AccessibilityTree::combine(std::uint64_t node, std::uint64_t part)
     return value == 0 ? 1 : value;
 }
 
-bool AccessibilityTree::isSameClip(const math::Rect& first, const math::Rect& second) noexcept {
+bool AccessibilityTree::isSameClip(const math::Rect2D& first, const math::Rect2D& second) noexcept {
     const bool start = std::fabs(first.x - second.x) <= kClipTolerance && std::fabs(first.y - second.y) <= kClipTolerance;
     return start && std::fabs(first.width - second.width) <= kClipTolerance && std::fabs(first.height - second.height) <= kClipTolerance;
 }

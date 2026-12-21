@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/paint/WindowPaint.hpp"
 
@@ -28,8 +28,8 @@ class Panes final {
     // A pane takes the pointer in its area unless it takes no input, and its paint is cut to its clip, or to its area without one. An inert pane and every pane inside it take no input, such as the GUIs under a modal presentation and their popups. The rank orders the panes of one stack, the higher on top. A pane of a group draws only when that group replays, such as the GUIs of a view that leaves, which draw into the image of their view, and the panes without a group draw with the frame.
     struct Options {
         Id id = 0;
-        math::Rect area{};
-        std::optional<math::Rect> clip;
+        math::Rect2D area{};
+        std::optional<math::Rect2D> clip;
         bool input = true;
         bool inert = false;
         Stack stack = Stack::Base;
@@ -39,7 +39,7 @@ class Panes final {
 
     struct Pane {
         Id id = 0;
-        math::Rect area{};
+        math::Rect2D area{};
         bool input = true;
         bool inert = false;
         Stack stack = Stack::Base;
@@ -109,7 +109,7 @@ class Panes final {
 
     struct Shown {
         Id id = 0;
-        math::Rect area{};
+        math::Rect2D area{};
         bool input = true;
     };
 

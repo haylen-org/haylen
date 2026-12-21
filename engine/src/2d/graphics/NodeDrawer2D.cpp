@@ -16,7 +16,7 @@ namespace haylen::graphics2d {
 NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2D& tree) {
     tree.update();
     gatherColumns(tree);
-    const math::Rect view = renderer.getCanvasBounds();
+    const math::Rect2D view = renderer.getCanvasBounds();
     const std::span<const std::uint32_t> order = tree.getOrder();
     const std::span<const std::uint32_t> ends = tree.getSubtreeEnds();
     Result result;
@@ -48,9 +48,9 @@ NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2
             continue;
         }
 
-        const std::optional<math::Rect> local = pool->getBounds(component);
+        const std::optional<math::Rect2D> local = pool->getBounds(component);
         if (local) {
-            const math::Rect& area = *local;
+            const math::Rect2D& area = *local;
             const std::array<math::Vec2, 4> corners{world.transform.apply(area.getMin()), world.transform.apply({area.getRight(), area.y}), world.transform.apply(area.getMax()), world.transform.apply({area.x, area.getBottom()})};
             if (!math::Geometry2D::bounds(corners).intersects(view)) {
                 ++result.culled;
@@ -99,7 +99,7 @@ void NodeDrawer2D::gatherColumns(nodes2d::NodeTree2D& tree) {
 }
 
 // The outline follows the bounds of the component through the world transform, so a pick lands only on what the node draws.
-void NodeDrawer2D::offerPick(Renderer2D& renderer, const nodes2d::NodeTree2D& tree, std::uint32_t index, const math::Rect& bounds) {
+void NodeDrawer2D::offerPick(Renderer2D& renderer, const nodes2d::NodeTree2D& tree, std::uint32_t index, const math::Rect2D& bounds) {
     const nodes2d::Node2D node = tree.getNodeAt(index);
     const nodes2d::WorldState2D& world = tree.getWorldState(index);
     const nodes2d::Node2D parent = node.getParent();

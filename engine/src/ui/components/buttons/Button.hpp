@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "ui/components/buttons/ButtonBase.hpp"
 
 namespace haylen::ui {
@@ -23,7 +23,7 @@ class Button final : public ButtonBase {
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
   protected:
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
 
   private:
     bool checked = false;

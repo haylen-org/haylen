@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -16,10 +16,10 @@ class ShadowAtlas3D final {
     ShadowAtlas3D(int x, int y, int side, int minSize);
 
     // The pixels of a free tile of the side, filling the squares that are already split before it splits a free one, or nothing when no free square of the side is left.
-    [[nodiscard]] std::optional<math::Rect> allocate(int size);
+    [[nodiscard]] std::optional<math::Rect2D> allocate(int size);
 
     // Frees the tile that `allocate` gave.
-    void release(const math::Rect& pixels);
+    void release(const math::Rect2D& pixels);
 
     // Frees every tile.
     void clear() noexcept;
@@ -41,7 +41,7 @@ class ShadowAtlas3D final {
     [[nodiscard]] static std::size_t getFirst(int level) noexcept;
     [[nodiscard]] int getLevel(int size) const noexcept;
     [[nodiscard]] std::optional<std::size_t> find(int level, int column, int row, int target, bool splits);
-    [[nodiscard]] math::Rect getPixels(int level, int column, int row) const noexcept;
+    [[nodiscard]] math::Rect2D getPixels(int level, int column, int row) const noexcept;
 
     int originX = 0;
     int originY = 0;

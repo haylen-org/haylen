@@ -389,7 +389,7 @@ void FrameComposer::renderPresentations() {
         const math::Vec2 image = presentation.target.getSize();
         const float fit = std::min(presentation.size.x / image.x, presentation.size.y / image.y);
         const math::Vec2 shown{std::round(image.x * fit), std::round(image.y * fit)};
-        const math::Rect area{std::round((presentation.size.x - shown.x) * 0.5F), std::round((presentation.size.y - shown.y) * 0.5F), shown.x, shown.y};
+        const math::Rect2D area{std::round((presentation.size.x - shown.x) * 0.5F), std::round((presentation.size.y - shown.y) * 0.5F), shown.x, shown.y};
         const FramePass pass{.kind = FramePass::Kind::Swapchain, .bounds = {0.0F, 0.0F, presentation.size.x, presentation.size.y}};
         copy(presentation.target, area, pass, false, shown == image ? Texture::Filter::Nearest : Texture::Filter::Linear);
         endPass();
@@ -437,7 +437,7 @@ void FrameComposer::beginImagePass(const RenderTarget& image, math::Color clear)
 }
 
 // Copies the whole image into an area of the open pass with the copy of the filter program, replacing what lies there or over it with colors premultiplied by their alpha.
-void FrameComposer::copy(const RenderTarget& image, const math::Rect& area, const FramePass& pass, bool over, Texture::Filter filter) {
+void FrameComposer::copy(const RenderTarget& image, const math::Rect2D& area, const FramePass& pass, bool over, Texture::Filter filter) {
     State& current = *state;
     gpu::Device& gpu = current.device.getGpu();
     gpu.applyViewport(area);

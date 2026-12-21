@@ -16,11 +16,11 @@ MeshBvh::MeshBvh(std::vector<float> vertexPositions, std::vector<std::uint32_t> 
     validate();
 
     const std::size_t triangleCount = indices.empty() ? getVertexCount() / 3 : indices.size() / 3;
-    std::vector<math::Box> boxes;
+    std::vector<math::Box3D> boxes;
     boxes.reserve(triangleCount);
     for (std::size_t triangle = 0; triangle < triangleCount; ++triangle) {
-        const math::Triangle corners = getCorners(static_cast<std::uint32_t>(triangle));
-        boxes.push_back(math::Box{corners.a, corners.a}.merged(corners.b).merged(corners.c));
+        const math::Triangle3D corners = getCorners(static_cast<std::uint32_t>(triangle));
+        boxes.push_back(math::Box3D{corners.a, corners.a}.merged(corners.b).merged(corners.c));
     }
 
     tree.build(boxes, order);
@@ -58,7 +58,7 @@ void MeshBvh::validate() const {
     }
 }
 
-math::Triangle MeshBvh::getCorners(std::uint32_t triangle) const noexcept {
+math::Triangle3D MeshBvh::getCorners(std::uint32_t triangle) const noexcept {
     const std::size_t base = static_cast<std::size_t>(triangle) * 3;
     if (indices.empty()) {
         return {getVertex(static_cast<std::uint32_t>(base)), getVertex(static_cast<std::uint32_t>(base + 1)), getVertex(static_cast<std::uint32_t>(base + 2))};
@@ -67,7 +67,7 @@ math::Triangle MeshBvh::getCorners(std::uint32_t triangle) const noexcept {
     return {getVertex(indices[base]), getVertex(indices[base + 1]), getVertex(indices[base + 2])};
 }
 
-math::Triangle MeshBvh::getTriangle(std::uint32_t triangle) const {
+math::Triangle3D MeshBvh::getTriangle(std::uint32_t triangle) const {
     if (triangle >= getTriangleCount()) {
         throw std::invalid_argument(std::format("The triangle count of the mesh is {}, so it has no triangle {}.", getTriangleCount(), triangle));
     }
@@ -75,7 +75,7 @@ math::Triangle MeshBvh::getTriangle(std::uint32_t triangle) const {
     return getCorners(triangle);
 }
 
-math::Vec3 MeshBvh::getBarycentric(const math::Triangle& triangle, math::Vec3 point) noexcept {
+math::Vec3 MeshBvh::getBarycentric(const math::Triangle3D& triangle, math::Vec3 point) noexcept {
     const math::Vec3 ab = triangle.b - triangle.a;
     const math::Vec3 ac = triangle.c - triangle.a;
     const math::Vec3 ap = point - triangle.a;
@@ -97,7 +97,7 @@ std::optional<MeshBvh::Hit> MeshBvh::raycast(const math::Ray3D& ray) const {
     tree.visitRay(ray, settled, [&](std::uint32_t first, std::uint32_t count) {
         for (std::uint32_t position = first; position < first + count; ++position) {
             const std::uint32_t triangle = order[position];
-            const math::Triangle corners = getCorners(triangle);
+            const math::Triangle3D corners = getCorners(triangle);
             const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, corners);
             if (!hit) {
                 continue;
@@ -148,10 +148,10 @@ std::optional<MeshBvh::ClosestPoint> MeshBvh::closestPoint(math::Vec3 point, flo
     return closest;
 }
 
-void MeshBvh::queryBox(const math::Box& area, std::vector<std::uint32_t>& triangles) const {
+void MeshBvh::queryBox(const math::Box3D& area, std::vector<std::uint32_t>& triangles) const {
     EntryBounds::requireValid(area);
     triangles.clear();
-    const auto reaches = [&area](const math::Box& box) { return box.intersects(area); };
+    const auto reaches = [&area](const math::Box3D& box) { return box.intersects(area); };
     // clang-format off
     tree.visit(reaches, [&](std::uint32_t first, std::uint32_t count) {
         for (std::uint32_t position = first; position < first + count; ++position) {
@@ -164,10 +164,10 @@ void MeshBvh::queryBox(const math::Box& area, std::vector<std::uint32_t>& triang
     std::ranges::sort(triangles);
 }
 
-void MeshBvh::querySphere(const math::Sphere& sphere, std::vector<std::uint32_t>& triangles) const {
+void MeshBvh::querySphere(const math::Sphere3D& sphere, std::vector<std::uint32_t>& triangles) const {
     EntryBounds::requireSphere(sphere);
     triangles.clear();
-    const auto reaches = [&sphere](const math::Box& box) { return EntryBounds::touches(box, sphere); };
+    const auto reaches = [&sphere](const math::Box3D& box) { return EntryBounds::touches(box, sphere); };
     // clang-format off
     tree.visit(reaches, [&](std::uint32_t first, std::uint32_t count) {
         for (std::uint32_t position = first; position < first + count; ++position) {

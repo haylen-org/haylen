@@ -13,7 +13,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -103,7 +103,7 @@ class Accessibility final {
     struct Delivered {
         std::uint64_t parent = 0;
         std::uint32_t order = 0;
-        math::Rect bounds;
+        math::Rect2D bounds;
         math::Vec2 offset{};
         AccessibilityElement::Role role = AccessibilityElement::Role::Group;
         std::string label;

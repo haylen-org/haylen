@@ -8,7 +8,7 @@
 
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "math/Triangulator.hpp"
 
 namespace haylen::math {
@@ -16,8 +16,8 @@ namespace haylen::math {
 // Triangulates shapes and measures what their triangles cover.
 class TriangulatorTest : public ::testing::Test {
   protected:
-    static Polygon::Outline square(float x, float y, float size, bool reversed = false) {
-        Polygon::Outline outline{{x, y}, {x + size, y}, {x + size, y + size}, {x, y + size}};
+    static Polygon2D::Outline square(float x, float y, float size, bool reversed = false) {
+        Polygon2D::Outline outline{{x, y}, {x + size, y}, {x + size, y + size}, {x, y + size}};
         if (reversed) {
             std::reverse(outline.begin(), outline.end());
         }
@@ -25,8 +25,8 @@ class TriangulatorTest : public ::testing::Test {
         return outline;
     }
 
-    static Polygon::Outline circle(Vec2 center, float radius, int segments, bool reversed = false) {
-        Polygon::Outline outline;
+    static Polygon2D::Outline circle(Vec2 center, float radius, int segments, bool reversed = false) {
+        Polygon2D::Outline outline;
         for (int index = 0; index < segments; ++index) {
             const float turn = Math::kTau * static_cast<float>(index) / static_cast<float>(segments);
             outline.push_back(center + Vec2::fromAngle(reversed ? -turn : turn, radius));
@@ -35,10 +35,10 @@ class TriangulatorTest : public ::testing::Test {
         return outline;
     }
 
-    void triangulate(const std::vector<Polygon::Outline>& shape) {
+    void triangulate(const std::vector<Polygon2D::Outline>& shape) {
         points.clear();
         counts.clear();
-        for (const Polygon::Outline& outline : shape) {
+        for (const Polygon2D::Outline& outline : shape) {
             points.insert(points.end(), outline.begin(), outline.end());
             counts.push_back(static_cast<std::uint32_t>(outline.size()));
         }
@@ -132,12 +132,12 @@ TEST_F(TriangulatorTest, JoinsHolesThatTouch) {
 
 // The outlines that polygon booleans return triangulate whole, and an outline that crosses itself ends without a hang.
 TEST_F(TriangulatorTest, TriangulatesTheResultsOfBooleans) {
-    const std::vector<Polygon::Outline> ring{circle({0.0F, 0.0F}, 220.0F, 48), circle({0.0F, 0.0F}, 110.0F, 48, true)};
-    const std::vector<Polygon::Outline> star{circle({-120.0F, 0.0F}, 320.0F, 14)};
-    const std::vector<Polygon::Outline> result = Polygon::subtract(star, ring);
+    const std::vector<Polygon2D::Outline> ring{circle({0.0F, 0.0F}, 220.0F, 48), circle({0.0F, 0.0F}, 110.0F, 48, true)};
+    const std::vector<Polygon2D::Outline> star{circle({-120.0F, 0.0F}, 320.0F, 14)};
+    const std::vector<Polygon2D::Outline> result = Polygon2D::subtract(star, ring);
     ASSERT_GE(result.size(), 2U);
     triangulate(result);
-    EXPECT_NEAR(coveredArea(), Polygon::getArea(result), 2.0F);
+    EXPECT_NEAR(coveredArea(), Polygon2D::getArea(result), 2.0F);
 
     triangulate({{{0.0F, 0.0F}, {10.0F, 10.0F}, {10.0F, 0.0F}, {0.0F, 10.0F}}});
     EXPECT_LE(triangulator.getTriangles().size(), 6U);

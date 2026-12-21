@@ -321,7 +321,7 @@ TEST_F(NavMesh3DTest, ReadsLayersWhoseDamagedVoxelsBreakTheRemovalOfCorners) {
 
         ASSERT_EQ(error, "");
         ASSERT_TRUE(read.has_value());
-        const math::Box& bounds = read->getBounds();
+        const math::Box3D& bounds = read->getBounds();
         const NavMesh::Triangles triangles = read->getTriangles();
         EXPECT_FALSE(triangles.corners.empty());
         for (const math::Vec3& corner : triangles.corners) {

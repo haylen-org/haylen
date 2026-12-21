@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a306e273196995094748adbc0bfd282ebdd204c89fde2bd5191926dfe8e236e1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `16a628c7e9991dc06f3e1501a1be6b9fc0c3e2cde85134b848aa2fc48a18c95b`.
 #pragma once
 
 #include <array>
@@ -10,7 +10,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::platform {
@@ -58,8 +58,8 @@ class DisplaysClient final {
         std::string_view id{};
         std::string_view plugin{};
         std::string_view name{};
-        math::Rect bounds{};
-        math::Rect workArea{};
+        math::Rect2D bounds{};
+        math::Rect2D workArea{};
         float scale{};
         float refreshRate{};
         DisplaysClient::Appearance appearance{};

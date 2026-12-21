@@ -50,7 +50,7 @@ TEST(SpriteLayoutTest, StoresAndAppliesEveryField) {
     EXPECT_EQ(sprite.tilt, 3.0F);
     EXPECT_EQ(sprite.pivot, haylen::math::Vec2(3.5F, 4.0F));
     EXPECT_EQ(sprite.color, (haylen::math::Color{4.5F, 5.0F, 5.5F, 6.0F}));
-    EXPECT_EQ(sprite.source, (haylen::math::Rect{6.5F, 7.0F, 7.5F, 8.0F}));
+    EXPECT_EQ(sprite.source, (haylen::math::Rect2D{6.5F, 7.0F, 7.5F, 8.0F}));
     const haylen::graphics2d::SpriteData data = layout.makeData(values, 0);
     EXPECT_EQ(data, (haylen::graphics2d::SpriteData{.texture = 8, .values = {9.0F, 9.5F, 10.0F, 10.5F}}));
     EXPECT_TRUE(layout.hasData());

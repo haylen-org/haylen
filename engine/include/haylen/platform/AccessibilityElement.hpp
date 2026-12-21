@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::platform {
@@ -86,10 +86,10 @@ struct AccessibilityElement {
     std::uint64_t parent = 0;
 
     // The part of the element that shows on the screen, in framebuffer pixels from the top left corner of the window, or from the top left corner of the content of its parent in the elements that the screen reader of a platform keeps.
-    math::Rect bounds{};
+    math::Rect2D bounds{};
 
     // The whole box of the element in framebuffer pixels from the top left corner of the window, which the elements of its ancestors that clip their children cut to the part that shows, and how far the content of the element scrolled, which moves every element under it.
-    math::Rect box{};
+    math::Rect2D box{};
     math::Vec2 offset{};
 
     Role role = Role::Group;

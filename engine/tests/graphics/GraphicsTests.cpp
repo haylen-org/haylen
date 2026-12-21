@@ -751,8 +751,8 @@ TEST(DeviceTest, UpdatesDynamicTexturesEveryFrameWithoutAllocating) {
 TEST(ViewportTest, FitLetterboxesAndConvertsCoordinates) {
     graphics::Viewport viewport;
     viewport.update(math::Vec2(1920.0F, 1200.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::Fit);
-    EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 60.0F, 1920.0F, 1080.0F}));
-    EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
+    EXPECT_EQ(viewport.getPixelRect(), (math::Rect2D{0.0F, 60.0F, 1920.0F, 1080.0F}));
+    EXPECT_EQ(viewport.getVisibleRect(), (math::Rect2D{0.0F, 0.0F, 1920.0F, 1080.0F}));
     EXPECT_EQ(viewport.toDesign(math::Vec2(960.0F, 600.0F)), math::Vec2(960.0F, 540.0F));
     EXPECT_EQ(viewport.toFramebuffer(math::Vec2(0.0F, 0.0F)), math::Vec2(0.0F, 60.0F));
     EXPECT_EQ(viewport.getScaling(), viewport::ScalingPolicy::Fit);
@@ -763,9 +763,9 @@ TEST(ViewportTest, FitLetterboxesAndConvertsCoordinates) {
 TEST(ViewportTest, ExpandFillsTheScreenAroundTheDesignArea) {
     graphics::Viewport viewport;
     viewport.update(math::Vec2(2340.0F, 1080.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::Expand, math::Insets{90.0F, 0.0F, 90.0F, 40.0F});
-    EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 0.0F, 2340.0F, 1080.0F}));
-    EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{-210.0F, 0.0F, 2340.0F, 1080.0F}));
-    EXPECT_EQ(viewport.getSafeRect(), (math::Rect{-120.0F, 0.0F, 2160.0F, 1040.0F}));
+    EXPECT_EQ(viewport.getPixelRect(), (math::Rect2D{0.0F, 0.0F, 2340.0F, 1080.0F}));
+    EXPECT_EQ(viewport.getVisibleRect(), (math::Rect2D{-210.0F, 0.0F, 2340.0F, 1080.0F}));
+    EXPECT_EQ(viewport.getSafeRect(), (math::Rect2D{-120.0F, 0.0F, 2160.0F, 1040.0F}));
     EXPECT_EQ(viewport.getPixelsPerUnit(), math::Vec2(1.0F, 1.0F));
 }
 
@@ -774,7 +774,7 @@ TEST(ViewportTest, ShowsExactlyTheDesignAreaOnAScreenOfItsShape) {
     graphics::Viewport viewport;
     for (const viewport::ScalingPolicy policy : {viewport::ScalingPolicy::Expand, viewport::ScalingPolicy::Fill, viewport::ScalingPolicy::FitWidth}) {
         viewport.update(math::Vec2(2000.0F, 1125.0F), math::Vec2(1920.0F, 1080.0F), policy);
-        EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F})) << core::EnumNames<viewport::ScalingPolicy>::name(policy);
+        EXPECT_EQ(viewport.getVisibleRect(), (math::Rect2D{0.0F, 0.0F, 1920.0F, 1080.0F})) << core::EnumNames<viewport::ScalingPolicy>::name(policy);
         EXPECT_FALSE(std::signbit(viewport.getVisibleRect().x)) << core::EnumNames<viewport::ScalingPolicy>::name(policy);
         EXPECT_FALSE(std::signbit(viewport.getSafeRect().x)) << core::EnumNames<viewport::ScalingPolicy>::name(policy);
     }
@@ -783,13 +783,13 @@ TEST(ViewportTest, ShowsExactlyTheDesignAreaOnAScreenOfItsShape) {
 TEST(ViewportTest, FillStretchAndPixelPerfect) {
     graphics::Viewport viewport;
     viewport.update(math::Vec2(1000.0F, 1000.0F), math::Vec2(2000.0F, 1000.0F), viewport::ScalingPolicy::Fill);
-    EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{500.0F, 0.0F, 1000.0F, 1000.0F}));
+    EXPECT_EQ(viewport.getVisibleRect(), (math::Rect2D{500.0F, 0.0F, 1000.0F, 1000.0F}));
 
     viewport.update(math::Vec2(1000.0F, 1000.0F), math::Vec2(2000.0F, 1000.0F), viewport::ScalingPolicy::Stretch);
     EXPECT_EQ(viewport.getPixelsPerUnit(), math::Vec2(0.5F, 1.0F));
 
     viewport.update(math::Vec2(1000.0F, 700.0F), math::Vec2(320.0F, 180.0F), viewport::ScalingPolicy::PixelPerfect);
-    EXPECT_EQ(viewport.getPixelRect(), (math::Rect{20.0F, 80.0F, 960.0F, 540.0F}));
+    EXPECT_EQ(viewport.getPixelRect(), (math::Rect2D{20.0F, 80.0F, 960.0F, 540.0F}));
 
     viewport.update(math::Vec2(0.0F, 0.0F), math::Vec2(0.0F, 0.0F), viewport::ScalingPolicy::Fit);
     EXPECT_EQ(viewport.getFramebufferSize(), math::Vec2(1.0F, 1.0F));
@@ -799,8 +799,8 @@ TEST(ViewportTest, FitsTheWidthOrScalesNothing) {
     // A tall screen shows the whole design width and more height above and below the design area.
     graphics::Viewport viewport;
     viewport.update(math::Vec2(1080.0F, 2400.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::FitWidth);
-    EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 0.0F, 1080.0F, 2400.0F}));
-    const math::Rect visible = viewport.getVisibleRect();
+    EXPECT_EQ(viewport.getPixelRect(), (math::Rect2D{0.0F, 0.0F, 1080.0F, 2400.0F}));
+    const math::Rect2D visible = viewport.getVisibleRect();
     EXPECT_EQ(visible.x, 0.0F);
     EXPECT_EQ(visible.width, 1920.0F);
     EXPECT_NEAR(visible.height, 4266.67F, 0.01F);
@@ -808,31 +808,31 @@ TEST(ViewportTest, FitsTheWidthOrScalesNothing) {
 
     // Without scaling a design unit is a point, so the visible area follows the window from the top left.
     viewport.update(math::Vec2(2560.0F, 1600.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::None, {}, 2.0F);
-    EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{0.0F, 0.0F, 1280.0F, 800.0F}));
+    EXPECT_EQ(viewport.getVisibleRect(), (math::Rect2D{0.0F, 0.0F, 1280.0F, 800.0F}));
     EXPECT_EQ(viewport.getPixelsPerUnit(), math::Vec2(2.0F, 2.0F));
 }
 
 TEST(ViewportTest, PixelPerfectShrinksByWholeDivisorsOnSmallFramebuffers) {
     graphics::Viewport viewport;
     viewport.update(math::Vec2(800.0F, 600.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::PixelPerfect);
-    EXPECT_EQ(viewport.getPixelRect(), (math::Rect{80.0F, 120.0F, 640.0F, 360.0F}));
-    EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
+    EXPECT_EQ(viewport.getPixelRect(), (math::Rect2D{80.0F, 120.0F, 640.0F, 360.0F}));
+    EXPECT_EQ(viewport.getVisibleRect(), (math::Rect2D{0.0F, 0.0F, 1920.0F, 1080.0F}));
     EXPECT_EQ(viewport.getPixelsPerUnit(), math::Vec2(1.0F / 3.0F, 1.0F / 3.0F));
 
     viewport.update(math::Vec2(960.0F, 540.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::PixelPerfect);
-    EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 0.0F, 960.0F, 540.0F}));
+    EXPECT_EQ(viewport.getPixelRect(), (math::Rect2D{0.0F, 0.0F, 960.0F, 540.0F}));
 }
 
 // A centered viewport lands on whole pixels, where the GPU places it, so pixel art never starts half a pixel in and input maps to the pixels the screen shows.
 TEST(ViewportTest, LandsOnWholePixels) {
     graphics::Viewport viewport;
     viewport.update(math::Vec2(1001.0F, 601.0F), math::Vec2(500.0F, 300.0F), viewport::ScalingPolicy::PixelPerfect);
-    EXPECT_EQ(viewport.getPixelRect(), (math::Rect{1.0F, 1.0F, 1000.0F, 600.0F}));
+    EXPECT_EQ(viewport.getPixelRect(), (math::Rect2D{1.0F, 1.0F, 1000.0F, 600.0F}));
     EXPECT_EQ(viewport.getPixelsPerUnit(), math::Vec2(2.0F, 2.0F));
     EXPECT_EQ(viewport.toFramebuffer(math::Vec2(10.0F, 20.0F)), math::Vec2(21.0F, 41.0F));
 
     viewport.update(math::Vec2(1366.0F, 769.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::Fit);
-    const math::Rect fitted = viewport.getPixelRect();
+    const math::Rect2D fitted = viewport.getPixelRect();
 
     for (const float edge : {fitted.x, fitted.y, fitted.getRight(), fitted.getBottom()}) {
         EXPECT_EQ(edge, std::round(edge));
@@ -842,7 +842,7 @@ TEST(ViewportTest, LandsOnWholePixels) {
 
     // A design that fits into less than a pixel still takes one, so every conversion stays finite.
     viewport.update(math::Vec2(1.0F, 2.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::Fit);
-    EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 1.0F, 1.0F, 1.0F}));
+    EXPECT_EQ(viewport.getPixelRect(), (math::Rect2D{0.0F, 1.0F, 1.0F, 1.0F}));
     EXPECT_TRUE(std::isfinite(viewport.toDesign(math::Vec2(1.0F, 1.0F)).y));
     EXPECT_TRUE(std::isfinite(viewport.getSafeRect().height));
 }

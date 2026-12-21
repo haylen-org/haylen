@@ -51,7 +51,7 @@ class ServiceWindow final : public Window {
     [[nodiscard]] bool canQuit() const noexcept override;
     [[nodiscard]] Orientation getOrientation() const override;
     [[nodiscard]] std::optional<Fold> getFold() const override;
-    void getCutouts(std::vector<math::Rect>& cutouts) const override;
+    void getCutouts(std::vector<math::Rect2D>& cutouts) const override;
     [[nodiscard]] StatusBar getStatusBar() const noexcept override;
     void setStatusBar(StatusBar value) override;
     [[nodiscard]] SystemGestures getSystemGestures() const noexcept override;
@@ -73,10 +73,10 @@ class ServiceWindow final : public Window {
     void setShowInTaskbar(bool value) override;
     [[nodiscard]] bool isFocusable() const noexcept override;
     void setFocusable(bool value) override;
-    [[nodiscard]] math::Rect getFrame() const override;
-    void setFrame(const math::Rect& value) override;
+    [[nodiscard]] math::Rect2D getFrame() const override;
+    void setFrame(const math::Rect2D& value) override;
     [[nodiscard]] Passthrough getMousePassthrough() const noexcept override;
-    void setMousePassthrough(Passthrough mode, std::span<const math::Polygon::Outline> regions) override;
+    void setMousePassthrough(Passthrough mode, std::span<const math::Polygon2D::Outline> regions) override;
     void startDrag() override;
 
     // Records the options the window opens with, before it exists, so the options the engine applies when the app starts find the window as it already is.

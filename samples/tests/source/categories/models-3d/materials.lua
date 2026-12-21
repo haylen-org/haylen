@@ -37,12 +37,12 @@ function Materials:enter()
         end
     end
     self.picked = self.spheres[13]
-    self:look({bounds = m.box({-2, 0, -2}, {2, 0.9, 2})})
+    self:look({bounds = m.box3d({-2, 0, -2}, {2, 0.9, 2})})
     self:ground()
     self:label({node = self:corner(0, 0).node, text = 'Plastic, smooth', size = Materials.radius, side = 'left'})
     self:label({node = self:corner(1, 1).node, text = 'Metal, rough', size = Materials.radius, side = 'above'})
 
-    self:addHandle({id = 'lamp', text = 'Lamp', box = m.box({-2.5, Materials.lampHeight, -2.5}, {2.5, Materials.lampHeight, 2.5}), color = Test.warm, get = function() return self.lamp.position end, set = function(point) self.lamp.position = point end})
+    self:addHandle({id = 'lamp', text = 'Lamp', box = m.box3d({-2.5, Materials.lampHeight, -2.5}, {2.5, Materials.lampHeight, 2.5}), color = Test.warm, get = function() return self.lamp.position end, set = function(point) self.lamp.position = point end})
     self:frame({
         hint = 'The front row is plastic and the back row metal, and each row runs from smooth on the left to rough on the right. A smooth sphere shows a small sharp highlight and a rough one a wide soft glow, and the metal ones tint what they mirror with their own color.',
         act = 'Pick a sphere',
@@ -71,7 +71,7 @@ end
 function Materials:act(ray)
     local best, nearest = nil, math.huge
     for _, sphere in ipairs(self.spheres) do
-        local hit = ray:cast(m.sphere(sphere.node.worldPosition, Materials.radius))
+        local hit = ray:cast(m.sphere3d(sphere.node.worldPosition, Materials.radius))
         if hit and hit.distance < nearest then
             best, nearest = sphere, hit.distance
         end

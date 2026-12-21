@@ -16,7 +16,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/FloatRange.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::particles2d {
@@ -141,7 +141,7 @@ struct EmitterConfig {
 
         Type type = Type::None;
         float y = 0.0F;
-        math::Rect area{};
+        math::Rect2D area{};
         float bounce = 0.5F;
         float friction = 0.0F;
         Result result = Result::Bounce;
@@ -207,7 +207,7 @@ struct EmitterConfig {
     };
 
     graphics::Texture texture;
-    std::vector<math::Rect> frames{};
+    std::vector<math::Rect2D> frames{};
     FrameGrid frameGrid{};
     FrameMode frameMode = FrameMode::OverLife;
     float frameRate = 10.0F;
@@ -237,7 +237,7 @@ struct EmitterConfig {
     Turbulence turbulence{};
     std::vector<Attractor> attractors{};
     Collision collision{};
-    std::optional<math::Rect> bounds{};
+    std::optional<math::Rect2D> bounds{};
     BoundsMode boundsMode = BoundsMode::Kill;
 
     math::FloatRange startSize{16.0F, 16.0F};

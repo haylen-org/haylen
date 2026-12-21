@@ -11,7 +11,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionItems.hpp"
@@ -47,7 +47,7 @@ class TreeTableTest : public ::testing::Test, public test::UiFixture {
         return rows;
     }
 
-    [[nodiscard]] static math::Rect getRow(const Collection& tree, std::size_t index) {
+    [[nodiscard]] static math::Rect2D getRow(const Collection& tree, std::size_t index) {
         const CollectionCell* cell = tree.findCell(index);
         if (cell == nullptr) {
             throw std::logic_error("The row " + std::to_string(index) + " has no cell.");
@@ -81,7 +81,7 @@ TEST_F(TreeTableTest, ShowsTheOpenItemsAsRows) {
 TEST_F(TreeTableTest, OpensARowFromItsArrowAndSelectsItFromTheRest) {
     auto gui = mountTree(R"({"kind": "treeTable", "id": "files", "width": 400, "height": 600, "selection": "single", "columns": [{"key": "name", "text": "Name"}], "items": [{"id": "docs", "name": "Docs", "children": [{"id": "a", "name": "Alpha"}]}]})");
     Collection& tree = gui->getCollection("files");
-    const math::Rect row = getRow(tree, 0);
+    const math::Rect2D row = getRow(tree, 0);
     const float indent = getMetric(Theme::Metric::IconSize);
 
     click({row.x + indent * 0.5F, row.getCenter().y});

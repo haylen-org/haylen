@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -31,7 +31,7 @@ class PopupTest : public ::testing::Test, public test::UiFixture {
         return std::ranges::find(names, name) != names.end();
     }
 
-    [[nodiscard]] math::Rect getOpenFrame() {
+    [[nodiscard]] math::Rect2D getOpenFrame() {
         const std::span<const OverlayCollector::Entry> open = getOverlays().getEntries();
         if (open.size() != 1) {
             throw std::runtime_error("The UI does not show exactly one overlay.");
@@ -97,10 +97,10 @@ TEST_F(PopupTest, OpensAboveTheKeyboard) {
     frames(2);
     getEngine().handleEvent({.type = platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, 540.0F, 1920.0F, 540.0F}});
     frames(2);
-    const math::Rect anchor = getBounds(*gui, "mode");
+    const math::Rect2D anchor = getBounds(*gui, "mode");
     click(anchor.getCenter());
     frames(2);
-    const math::Rect frame = getOpenFrame();
+    const math::Rect2D frame = getOpenFrame();
     EXPECT_LE(frame.getBottom(), anchor.y);
     EXPECT_LE(frame.getBottom(), 540.0F);
 }
@@ -110,8 +110,8 @@ TEST_F(PopupTest, OpensAMenuAndATooltipAgainWithoutAllocating) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "gap": 40, "children": [{"kind": "menuButton", "id": "file", "text": "File", "items": [{"id": "new", "text": "New"}, {"id": "open", "text": "Open"}]}, {"kind": "label", "id": "hint", "text": "Hint", "tooltip": "Shows a hint."}]})");
     stopRecording();
     frames(2);
-    const math::Rect file = getBounds(*gui, "file");
-    const math::Rect hint = getBounds(*gui, "hint");
+    const math::Rect2D file = getBounds(*gui, "file");
+    const math::Rect2D hint = getBounds(*gui, "hint");
     const math::Vec2 away{1800.0F, 1000.0F};
     // clang-format off
     const auto openMenu = [&] {

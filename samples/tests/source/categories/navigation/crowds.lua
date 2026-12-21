@@ -48,7 +48,7 @@ function Crowds:enter()
     end
     self:showLevel()
     self:fill()
-    self:look({bounds = m.box({-18, 0, -12}, {18, 2.5, 12})})
+    self:look({bounds = m.box3d({-18, 0, -12}, {18, 2.5, 12})})
     self:ground({size = m.vec2(36, 24)})
     self:label({text = 'Pillar', at = m.vec3(Crowds.ringRadius, 2.5, 0), size = 0.8})
     self:label({text = 'Planter', at = m.vec3(0, 0.8, -10.2), size = 1})
@@ -72,7 +72,7 @@ function Crowds:showLevel()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
     local stone = self:material('stone')
-    geometry:addBox(m.obb(Crowds.floor.center, nil, Crowds.floor.half))
+    geometry:addBox(m.obb3d(Crowds.floor.center, nil, Crowds.floor.half))
     local pillar = NavDrawing.cylinder(0.8, 2.5)
     for index = 1, Crowds.pillarCount do
         local angle = math.pi * 2 * index / Crowds.pillarCount
@@ -180,7 +180,7 @@ end
 
 -- A tap or the action button sends every agent to its own place of a square formation around the spot, so the agents that arrive leave room for the others.
 function Crowds:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.up(), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.up(), m.vec3(0, 0, 0)))
     if not hit then
         return
     end

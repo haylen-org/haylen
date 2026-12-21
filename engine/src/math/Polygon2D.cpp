@@ -1,4 +1,4 @@
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 
 #include <algorithm>
 #include <array>
@@ -14,7 +14,7 @@
 namespace haylen::math {
 
 // Converts shapes to the paths of Clipper2 and back.
-class Polygon::Clipper final {
+class Polygon2D::Clipper final {
   public:
     [[nodiscard]] static Clipper2Lib::PathsD toPaths(std::span<const Outline> shape) {
         Clipper2Lib::PathsD paths;
@@ -74,7 +74,7 @@ class Polygon::Clipper final {
 };
 
 // Merges the triangles of a triangulation into convex pieces with the Hertel-Mehlhorn heuristic, trying the longest shared edges first.
-class Polygon::Merger final {
+class Polygon2D::Merger final {
   public:
     explicit Merger(const Clipper2Lib::Paths64& triangles) {
         for (const Clipper2Lib::Path64& triangle : triangles) {
@@ -232,7 +232,7 @@ class Polygon::Merger final {
     std::unordered_map<std::uint64_t, std::uint32_t> owners;
 };
 
-std::vector<Polygon::Outline> Polygon::combine(Operation operation, std::span<const Outline> subjects, std::span<const Outline> clips) {
+std::vector<Polygon2D::Outline> Polygon2D::combine(Operation operation, std::span<const Outline> subjects, std::span<const Outline> clips) {
     Clipper2Lib::ClipType type = Clipper2Lib::ClipType::Union;
     switch (operation) {
     case Operation::Difference:
@@ -250,29 +250,29 @@ std::vector<Polygon::Outline> Polygon::combine(Operation operation, std::span<co
     return Clipper::toShape(Clipper2Lib::BooleanOp(type, Clipper2Lib::FillRule::NonZero, Clipper::toPaths(subjects), Clipper::toPaths(clips), kPrecision));
 }
 
-std::vector<Polygon::Outline> Polygon::unite(std::span<const Outline> subjects, std::span<const Outline> clips) {
+std::vector<Polygon2D::Outline> Polygon2D::unite(std::span<const Outline> subjects, std::span<const Outline> clips) {
     return combine(Operation::Union, subjects, clips);
 }
 
-std::vector<Polygon::Outline> Polygon::subtract(std::span<const Outline> subjects, std::span<const Outline> clips) {
+std::vector<Polygon2D::Outline> Polygon2D::subtract(std::span<const Outline> subjects, std::span<const Outline> clips) {
     return combine(Operation::Difference, subjects, clips);
 }
 
-std::vector<Polygon::Outline> Polygon::intersect(std::span<const Outline> subjects, std::span<const Outline> clips) {
+std::vector<Polygon2D::Outline> Polygon2D::intersect(std::span<const Outline> subjects, std::span<const Outline> clips) {
     return combine(Operation::Intersection, subjects, clips);
 }
 
-std::vector<Polygon::Outline> Polygon::exclude(std::span<const Outline> subjects, std::span<const Outline> clips) {
+std::vector<Polygon2D::Outline> Polygon2D::exclude(std::span<const Outline> subjects, std::span<const Outline> clips) {
     return combine(Operation::Xor, subjects, clips);
 }
 
-std::vector<Polygon::Outline> Polygon::offset(std::span<const Outline> shape, float distance, Join join, float miterLimit) {
+std::vector<Polygon2D::Outline> Polygon2D::offset(std::span<const Outline> shape, float distance, Join join, float miterLimit) {
     const double arcTolerance = std::fabs(static_cast<double>(distance)) * static_cast<double>(kArcTolerance);
     const Clipper2Lib::PathsD normalized = Clipper2Lib::Union(Clipper::toPaths(shape), Clipper2Lib::FillRule::NonZero, kPrecision);
     return Clipper::toShape(Clipper2Lib::InflatePaths(normalized, static_cast<double>(distance), Clipper::toJoinType(join), Clipper2Lib::EndType::Polygon, static_cast<double>(miterLimit), kPrecision, arcTolerance));
 }
 
-float Polygon::distanceSquaredToSegment(Vec2 point, Vec2 start, Vec2 end) noexcept {
+float Polygon2D::distanceSquaredToSegment(Vec2 point, Vec2 start, Vec2 end) noexcept {
     const Vec2 direction = end - start;
     const float lengthSquared = direction.getLengthSquared();
     if (lengthSquared <= 0.0F) {
@@ -284,7 +284,7 @@ float Polygon::distanceSquaredToSegment(Vec2 point, Vec2 start, Vec2 end) noexce
 }
 
 // Keeps the farthest point of every span that strays beyond the tolerance, with an explicit stack so long lines never exhaust the call stack.
-void Polygon::simplifyRange(std::span<const Vec2> points, std::size_t first, std::size_t last, float toleranceSquared, std::vector<bool>& kept) {
+void Polygon2D::simplifyRange(std::span<const Vec2> points, std::size_t first, std::size_t last, float toleranceSquared, std::vector<bool>& kept) {
     std::vector<std::pair<std::size_t, std::size_t>> spans{{first, last}};
     while (!spans.empty()) {
         const auto [start, end] = spans.back();
@@ -308,7 +308,7 @@ void Polygon::simplifyRange(std::span<const Vec2> points, std::size_t first, std
     }
 }
 
-Polygon::Outline Polygon::simplify(std::span<const Vec2> points, float tolerance, bool closed) {
+Polygon2D::Outline Polygon2D::simplify(std::span<const Vec2> points, float tolerance, bool closed) {
     if (points.size() < 3) {
         return {points.begin(), points.end()};
     }
@@ -360,7 +360,7 @@ Polygon::Outline Polygon::simplify(std::span<const Vec2> points, float tolerance
     return result;
 }
 
-std::vector<Polygon::Outline> Polygon::decompose(std::span<const Outline> shape, std::size_t maxVertices) {
+std::vector<Polygon2D::Outline> Polygon2D::decompose(std::span<const Outline> shape, std::size_t maxVertices) {
     if (maxVertices < 3) {
         throw std::invalid_argument("Convex pieces need at least three vertices.");
     }
@@ -380,7 +380,7 @@ std::vector<Polygon::Outline> Polygon::decompose(std::span<const Outline> shape,
     return merger.getPieces();
 }
 
-float Polygon::getArea(std::span<const Outline> shape) {
+float Polygon2D::getArea(std::span<const Outline> shape) {
     float area = 0.0F;
     for (const Outline& outline : unite(shape)) {
         area += Geometry2D::signedArea(outline);

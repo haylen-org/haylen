@@ -15,7 +15,7 @@ RectangleLights.yaw = math.rad(-20)
 RectangleLights.pitch = math.rad(30)
 
 -- The box the panel moves in and the height it starts at.
-RectangleLights.reach = m.box({-3, 0.6, -2.6}, {3, 3.5, 2.6})
+RectangleLights.reach = m.box3d({-3, 0.6, -2.6}, {3, 3.5, 2.6})
 RectangleLights.height = 2.2
 
 RectangleLights.code = [[
@@ -29,7 +29,7 @@ RectangleLights.finishes = {{roughness = 0.9, text = 'Rough'}, {roughness = 0.12
 RectangleLights.stripHeight = 0.03
 
 function RectangleLights:enter()
-    self:look({bounds = m.box({-3, 0, -2.6}, {3, 2.4, 2.6}), yaw = RectangleLights.yaw, pitch = RectangleLights.pitch})
+    self:look({bounds = m.box3d({-3, 0, -2.6}, {3, 2.4, 2.6}), yaw = RectangleLights.yaw, pitch = RectangleLights.pitch})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
     self:ground()
@@ -118,7 +118,7 @@ end
 
 -- A tap or the action button moves the panel over the point of the floor that it meets, at the height it hangs at.
 function RectangleLights:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         local reach = RectangleLights.reach
         self:movePanel(m.vec3(m.clamp(hit.point.x, reach.min.x, reach.max.x), self.panel.position.y, m.clamp(hit.point.z, reach.min.z, reach.max.z)))

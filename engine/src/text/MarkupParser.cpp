@@ -703,7 +703,7 @@ void MarkupParser::addImage(const Tag& tag) {
 
         const math::Vec2 origin = pair(tag, std::string_view(region).substr(0, middle));
         const math::Vec2 extent = pair(tag, std::string_view(region).substr(middle + 1));
-        image.region = math::Rect{origin.x, origin.y, extent.x, extent.y};
+        image.region = math::Rect2D{origin.x, origin.y, extent.x, extent.y};
     }
 
     if (tag.attributes.contains("color")) {

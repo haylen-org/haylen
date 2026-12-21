@@ -19,7 +19,7 @@ Parents.yaw = math.rad(-30)
 Parents.pitch = math.rad(15)
 
 -- The box of the crane and of the reach of its jib, which the camera frames whole.
-Parents.bounds = m.box({-3.4, 0, -3.4}, {3.4, 5.3, 3.4})
+Parents.bounds = m.box3d({-3.4, 0, -3.4}, {3.4, 5.3, 3.4})
 
 -- The height of the jib over the turret, the drop of the trolley under the jib, the shortest and longest run of the trolley and the side of the crate, in meters.
 Parents.jibHeight = 3.3
@@ -80,7 +80,7 @@ function Parents:enter()
     self:pick()
     self:startPhase('lift')
 
-    self:addHandle({id = 'crane', text = 'Crane', color = Test.green, box = m.box({-1.5, 0, -1.5}, {1.5, 0, 1.5}), get = function() return self.crane.position end, set = function(point) self.crane.position = m.vec3(point.x, 0, point.z) end})
+    self:addHandle({id = 'crane', text = 'Crane', color = Test.green, box = m.box3d({-1.5, 0, -1.5}, {1.5, 0, 1.5}), get = function() return self.crane.position end, set = function(point) self.crane.position = m.vec3(point.x, 0, point.z) end})
     self:makeLabels()
 
     self:frame({

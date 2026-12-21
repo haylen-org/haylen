@@ -13,9 +13,9 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -80,8 +80,8 @@ class MeshData3D final {
     std::vector<Lod> lods{};
 
     // The box and the sphere around every position, which `recomputeBounds` computes.
-    math::Box box{};
-    math::Sphere sphere{};
+    math::Box3D box{};
+    math::Sphere3D sphere{};
 
     // The bytes that one value of an attribute takes in bytes that the mesh reads: floats of 32 bits, and the joints as integers of 16 bits.
     [[nodiscard]] static std::size_t getValueSize(Semantic semantic) noexcept;
@@ -129,7 +129,7 @@ class MeshData3D final {
     void recomputeBounds();
 
     // Returns the box around the points and the sphere around them from the middle of the box. Throws `std::invalid_argument` for no points.
-    [[nodiscard]] static std::pair<math::Box, math::Sphere> computeBounds(std::span<const math::Vec3> points);
+    [[nodiscard]] static std::pair<math::Box3D, math::Sphere3D> computeBounds(std::span<const math::Vec3> points);
 
   private:
     // The value of one attribute at each corner of the triangles.

@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Layout.hpp"
 
@@ -24,10 +24,10 @@ class TextFieldLayout final {
     }
 
     // Returns the caret at a position as a line from the top to the bottom of its line.
-    [[nodiscard]] math::Rect getCaret(std::size_t position) const;
+    [[nodiscard]] math::Rect2D getCaret(std::size_t position) const;
 
     // Returns the second caret of a position where the direction of the text changes, at the end of the character before it, which stands apart from the caret where the next character starts, or nothing where both stand together.
-    [[nodiscard]] std::optional<math::Rect> getSplitCaret(std::size_t position) const;
+    [[nodiscard]] std::optional<math::Rect2D> getSplitCaret(std::size_t position) const;
 
     // Returns the position whose caret stands nearest to a point.
     [[nodiscard]] std::size_t hitTest(math::Vec2 point) const;
@@ -39,7 +39,7 @@ class TextFieldLayout final {
     [[nodiscard]] std::size_t moveAlong(std::size_t position, bool down) const;
 
     // Appends the boxes a selection covers on screen to storage that the caller reuses, one per run of neighbouring characters, which is several when it crosses lines or directions.
-    void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect>& boxes) const;
+    void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;
 
     // Returns the word around a position, the run of characters between spaces.
     [[nodiscard]] std::pair<std::size_t, std::size_t> getWord(std::size_t position) const;

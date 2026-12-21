@@ -20,9 +20,9 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -262,10 +262,10 @@ int World3DQueryBinding::queryPoint(lua_State* L) {
     return 1;
 }
 
-// Returns the bodies whose shape overlaps a `Sphere` with `querySphere(sphere[, filter[, results]])`.
+// Returns the bodies whose shape overlaps a `Sphere3D` with `querySphere(sphere[, filter[, results]])`.
 int World3DQueryBinding::querySphere(lua_State* L) {
     World& world = WorldBinding::check(L);
-    const auto& sphere = lua::Userdata::check<haylen::math::Sphere>(L, 2);
+    const auto& sphere = lua::Userdata::check<haylen::math::Sphere3D>(L, 2);
     const Filter filter = readFilter(L, 3);
     std::vector<Body> bodies;
     world.querySphere(sphere, bodies, filter.get());
@@ -273,10 +273,10 @@ int World3DQueryBinding::querySphere(lua_State* L) {
     return 1;
 }
 
-// Returns the bodies whose bounds overlap a `Box` with `queryBox(box[, filter[, results]])`.
+// Returns the bodies whose bounds overlap a `Box3D` with `queryBox(box[, filter[, results]])`.
 int World3DQueryBinding::queryBox(lua_State* L) {
     World& world = WorldBinding::check(L);
-    const auto& box = lua::Userdata::check<haylen::math::Box>(L, 2);
+    const auto& box = lua::Userdata::check<haylen::math::Box3D>(L, 2);
     const Filter filter = readFilter(L, 3);
     std::vector<Body> bodies;
     world.queryBox(box, bodies, filter.get());

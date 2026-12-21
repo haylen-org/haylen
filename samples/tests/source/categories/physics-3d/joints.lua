@@ -21,7 +21,7 @@ function Joints:enter()
 
     local world = physics3d.newWorld({owner = self})
     self.world = world
-    self:look({yaw = math.rad(-18), bounds = m.box({-8.4, 0, -0.8}, {7.6, 6.4, 0.8})})
+    self:look({yaw = math.rad(-18), bounds = m.box3d({-8.4, 0, -0.8}, {7.6, 6.4, 0.8})})
     self.floor = world:addBody({type = 'static', shape = physics3d.newBox({17, 0.25, 4}), position = {0, -0.125, 0}})
     self.statics = {}
     self.links = {}
@@ -71,11 +71,11 @@ function Joints:enter()
     self:setSpeed(self.speed)
     self:setTarget(self.target)
     self:reach(world)
-    self:label({text = 'Hinge motor', at = m.vec3(-6.6, 4, 0), around = m.box({-8.2, 2.4, -0.3}, {-5, 5.6, 0.3})})
-    self:label({text = 'Slider motor', at = m.vec3(-3.3, 3, 0), around = m.box({-3.7, 0, -0.5}, {-2.9, 3.5, 0.5})})
-    self:label({text = 'Chain of point joints', at = m.vec3(-1, 6, 0), around = m.box({-1.3, 2.8, -0.3}, {2, 6.1, 0.3})})
-    self:label({text = 'Distance spring', at = m.vec3(2.8, 4.5, 0), around = m.box({2.3, 2, -0.4}, {3.3, 6.1, 0.4})})
-    self:label({text = 'Fixed joint that breaks', at = m.vec3(5.15, 2.6, 0), around = m.box({4.85, 0, -0.5}, {7.55, 3, 0.5})})
+    self:label({text = 'Hinge motor', at = m.vec3(-6.6, 4, 0), around = m.box3d({-8.2, 2.4, -0.3}, {-5, 5.6, 0.3})})
+    self:label({text = 'Slider motor', at = m.vec3(-3.3, 3, 0), around = m.box3d({-3.7, 0, -0.5}, {-2.9, 3.5, 0.5})})
+    self:label({text = 'Chain of point joints', at = m.vec3(-1, 6, 0), around = m.box3d({-1.3, 2.8, -0.3}, {2, 6.1, 0.3})})
+    self:label({text = 'Distance spring', at = m.vec3(2.8, 4.5, 0), around = m.box3d({2.3, 2, -0.4}, {3.3, 6.1, 0.4})})
+    self:label({text = 'Fixed joint that breaks', at = m.vec3(5.15, 2.6, 0), around = m.box3d({4.85, 0, -0.5}, {7.55, 3, 0.5})})
 
     self:frame({
         code = self:codeText(),

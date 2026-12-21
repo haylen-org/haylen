@@ -8,7 +8,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -74,7 +74,7 @@ class SlotGrid final : public Component {
     }
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
@@ -90,9 +90,9 @@ class SlotGrid final : public Component {
     [[nodiscard]] core::Json writeSlots(std::string_view name) const;
     [[nodiscard]] float getSlotSize(Context& context) const;
     [[nodiscard]] float getGap(Context& context) const;
-    [[nodiscard]] math::Rect getSlotArea(Context& context, const math::Rect& bounds, std::size_t index) const;
-    void drawSlot(Context& context, std::size_t index, const math::Rect& area, bool focusTarget);
-    static void paintCount(Painter& painter, Context& context, std::string_view count, const math::Rect& area);
+    [[nodiscard]] math::Rect2D getSlotArea(Context& context, const math::Rect2D& bounds, std::size_t index) const;
+    void drawSlot(Context& context, std::size_t index, const math::Rect2D& area, bool focusTarget);
+    static void paintCount(Painter& painter, Context& context, std::string_view count, const math::Rect2D& area);
 
     std::vector<Slot> slots;
     std::string selected;

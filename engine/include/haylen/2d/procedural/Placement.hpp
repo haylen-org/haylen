@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::math {
@@ -55,7 +55,7 @@ class Placement final {
 
     // The footprint of every entity lies inside the area, and `attempts` random positions are tried for each entity before it is left out.
     struct Options {
-        math::Rect area{};
+        math::Rect2D area{};
         std::vector<Kind> kinds{};
         std::vector<Shape> forbidden{};
         Order order = Order::Shuffled;

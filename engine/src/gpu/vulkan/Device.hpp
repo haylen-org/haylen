@@ -100,8 +100,8 @@ class Device final : public gpu::Device {
         return pass.turns;
     }
 
-    void applyViewport(const math::Rect& window) override;
-    void applyScissor(const math::Rect& window) override;
+    void applyViewport(const math::Rect2D& window) override;
+    void applyScissor(const math::Rect2D& window) override;
     void applyPipeline(Pipeline pipeline) override;
     void applyBindings(const Bindings& bindings) override;
     void applyUniforms(int slot, std::span<const std::byte> data) override;
@@ -386,7 +386,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] VkImageView makeSampleView(const ImageRecord& image, const ViewDesc& range);
     [[nodiscard]] VkImageView getAttachmentView(ImageRecord& record, int mipLevel, int layer);
-    [[nodiscard]] math::Rect getPassPixels(const math::Rect& window) const noexcept;
+    [[nodiscard]] math::Rect2D getPassPixels(const math::Rect2D& window) const noexcept;
     void uploadLevels(const ImageRecord& record, std::span<const std::span<const std::byte>> levels);
     void clearImage(const ImageRecord& record);
     void uploadBuffer(const BufferRecord& record, std::span<const std::byte> data);

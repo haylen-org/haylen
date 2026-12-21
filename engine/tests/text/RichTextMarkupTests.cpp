@@ -145,7 +145,7 @@ TEST_F(RichTextMarkupTest, ReadsObjectsLinksHintsAndRevealTags) {
     EXPECT_EQ(document.images[0].path, "icons/coin.png");
     EXPECT_EQ(document.images[0].width, 24.0F);
     EXPECT_FALSE(document.images[0].height);
-    EXPECT_EQ(document.images[0].region, math::Rect(0.0F, 0.0F, 16.0F, 16.0F));
+    EXPECT_EQ(document.images[0].region, math::Rect2D(0.0F, 0.0F, 16.0F, 16.0F));
     EXPECT_EQ(document.images[0].align, RichTextDocument::VerticalAlign::Top);
     EXPECT_EQ(document.icons[0].name, "jump");
     EXPECT_EQ(document.icons[0].height, 30.0F);

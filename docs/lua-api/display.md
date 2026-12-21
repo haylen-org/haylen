@@ -16,8 +16,8 @@ Returns every display of the device as a list of tables, in the order of the pla
 | --- | --- | --- |
 | `id` | string | The id of the display. It stays the same while the display stays connected, and across runs where the platform knows the display again. The place of a display in the list changes as other displays connect and disconnect, so apps keep ids, not numbers. |
 | `name` | string | The name that the system gives the display, or `''` where the system names none, as on iPhones, iPads and Android TVs without one. |
-| `bounds` | `Rect` | The whole display, in points. |
-| `workArea` | `Rect` | The part of the display that apps may use, in points: without the taskbar, the Dock and the menu bar of a desktop, the bars of the system of a phone or the edges that a TV crops. |
+| `bounds` | `Rect2D` | The whole display, in points. |
+| `workArea` | `Rect2D` | The part of the display that apps may use, in points: without the taskbar, the Dock and the menu bar of a desktop, the bars of the system of a phone or the edges that a TV crops. |
 | `scale` | number | The pixels in a point, such as `2` on a Retina display. |
 | `refreshRate` | number | The frames per second that the display shows, or `0` where the platform does not tell it, as browsers never do. |
 | `primary` | boolean | `true` for the primary display: the main monitor of a desktop and the built-in screen of a phone or a tablet. |
@@ -143,7 +143,7 @@ An output of the app on another display, which `display.open` returns.
 | `ending` | string or `nil` | Once closed, why: `'app'` for `output:close()`, `'person'` for a window that the person closed, `'disconnected'` for a display that went away, or `'unsupported'` where the platform or the graphics API cannot show it there. |
 | `width`, `height` | integer | The size of its target in pixels, the size of the drawable of its display, or `0` before it first shows. |
 | `scale` | number | The pixels in a point of its display. |
-| `workArea` | `Rect` | The part of the output that its display leaves free, in its points from its top left corner, such as the map of a car display without the panels that the system draws over it. It is the whole output where nothing covers it, and it follows `displayChanged`. |
+| `workArea` | `Rect2D` | The part of the output that its display leaves free, in its points from its top left corner, such as the map of a car display without the panels that the system draws over it. It is the whole output where nothing covers it, and it follows `displayChanged`. |
 | `appearance` | string or `nil` | `'light'` or `'dark'` where the display tells which colors it shows, and `nil` otherwise. It follows `displayChanged`. |
 | `target` | `RenderTarget` or `nil` | The render target that the app draws into, `nil` before the output first shows. It changes when the display changes its size. |
 | `clearColor` | `Color` | The color of the bars around the target. It can be set. |

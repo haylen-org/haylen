@@ -10,7 +10,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/InteractionState.hpp"
@@ -67,7 +67,7 @@ class CommandPalette final : public Component {
 
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
@@ -88,24 +88,24 @@ class CommandPalette final : public Component {
     void readRecent(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeRecent(std::string_view name) const;
 
-    [[nodiscard]] static math::Rect getField(Context& context, const math::Rect& bounds);
-    [[nodiscard]] static math::Rect getList(Context& context, const math::Rect& bounds);
-    [[nodiscard]] math::Rect getRow(Context& context, const math::Rect& list, std::size_t place) const;
+    [[nodiscard]] static math::Rect2D getField(Context& context, const math::Rect2D& bounds);
+    [[nodiscard]] static math::Rect2D getList(Context& context, const math::Rect2D& bounds);
+    [[nodiscard]] math::Rect2D getRow(Context& context, const math::Rect2D& list, std::size_t place) const;
 
     // Orders the commands the list shows for the query, and starts the list from its first row with the highlight on it.
     void rank(Context& context);
 
-    [[nodiscard]] EditableText::Result drawField(Context& context, const math::Rect& field);
+    [[nodiscard]] EditableText::Result drawField(Context& context, const math::Rect2D& field);
     void followKeys(Context& context);
-    void followScroll(Context& context, const math::Rect& list);
-    void drawRows(Context& context, const math::Rect& list);
+    void followScroll(Context& context, const math::Rect2D& list);
+    void drawRows(Context& context, const math::Rect2D& list);
     void move(Context& context, int by);
-    void reveal(Context& context, const math::Rect& list);
+    void reveal(Context& context, const math::Rect2D& list);
     void run(Context& context, std::size_t place);
     void recordSelection(Context& context);
     void recordCaret(Context& context);
 
-    void paintRow(Painter& painter, Context& context, const math::Rect& row, const Command& command);
+    void paintRow(Painter& painter, Context& context, const math::Rect2D& row, const Command& command);
 
     std::vector<Command> commands;
     std::string query;
@@ -140,7 +140,7 @@ class CommandPalette final : public Component {
     InteractionState litState;
 
     // Where the rows drew last, which tells the gestures of a press before the frame draws.
-    math::Rect drawnList;
+    math::Rect2D drawnList;
 
     // The label that screen readers read for a row, whose storage the next row reuses.
     std::string spoken;

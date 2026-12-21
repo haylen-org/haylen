@@ -73,7 +73,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         // Places the particles of every node that is on at their node and advances them by the time of the phase.
         void run(Phase phase, const Batch& batch) override;
         [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
-        [[nodiscard]] std::optional<math::Rect> getBounds(std::size_t index) const override;
+        [[nodiscard]] std::optional<math::Rect2D> getBounds(std::size_t index) const override;
         void draw(graphics2d::Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
 
         void setEffect(std::size_t index, std::shared_ptr<const Effect> value);

@@ -212,8 +212,8 @@ void Backend::setClipboardText(ImGuiContext* context, const char* text) {
     getOwner(context).system.setClipboard(text, {});
 }
 
-math::Rect Backend::getClip(const ImDrawCmd& command) noexcept {
-    return math::Rect::fromMinMax({command.ClipRect.x, command.ClipRect.y}, {command.ClipRect.z, command.ClipRect.w});
+math::Rect2D Backend::getClip(const ImDrawCmd& command) noexcept {
+    return math::Rect2D::fromMinMax({command.ClipRect.x, command.ClipRect.y}, {command.ClipRect.z, command.ClipRect.w});
 }
 
 // Every mesh carries its own render state, so a request to reset it needs no work.
@@ -310,8 +310,8 @@ float Backend::getKeyboardOffset() const noexcept {
     return textSession->getKeyboardOffset();
 }
 
-float Backend::getKeyboardCover(const math::Rect& area) const noexcept {
-    const math::Rect& keyboard = textSession->getKeyboardFrame();
+float Backend::getKeyboardCover(const math::Rect2D& area) const noexcept {
+    const math::Rect2D& keyboard = textSession->getKeyboardFrame();
     if (keyboard.isEmpty() || keyboard.getRight() <= area.x || keyboard.x >= area.getRight()) {
         return 0.0F;
     }
@@ -320,7 +320,7 @@ float Backend::getKeyboardCover(const math::Rect& area) const noexcept {
 }
 
 std::optional<float> Backend::getKeyboardTop() const noexcept {
-    const math::Rect& keyboard = textSession->getKeyboardFrame();
+    const math::Rect2D& keyboard = textSession->getKeyboardFrame();
     if (keyboard.isEmpty()) {
         return std::nullopt;
     }
@@ -329,24 +329,24 @@ std::optional<float> Backend::getKeyboardTop() const noexcept {
 }
 
 void Backend::noticeSafeArea(const graphics::Viewport& viewport) noexcept {
-    safeRect = math::Rect::fromMinMax(toUi(viewport.getSafeRect().getMin()), toUi(viewport.getSafeRect().getMax()));
+    safeRect = math::Rect2D::fromMinMax(toUi(viewport.getSafeRect().getMin()), toUi(viewport.getSafeRect().getMax()));
 }
 
-math::Rect Backend::getLiftedDisplayRect() const noexcept {
+math::Rect2D Backend::getLiftedDisplayRect() const noexcept {
     return getDisplayRect().translated({0.0F, -getKeyboardOffset()});
 }
 
-math::Rect Backend::getLiftedSafeRect() const noexcept {
+math::Rect2D Backend::getLiftedSafeRect() const noexcept {
     return safeRect.translated({0.0F, -getKeyboardOffset()});
 }
 
-math::Rect Backend::getPopupArea() const noexcept {
-    const math::Rect safe = getLiftedSafeRect();
+math::Rect2D Backend::getPopupArea() const noexcept {
+    const math::Rect2D safe = getLiftedSafeRect();
     const float bottom = std::min(safe.getBottom(), getKeyboardTop().value_or(safe.getBottom()));
     const ImVec2 margin = imguiContext->Style.DisplaySafeAreaPadding;
     const math::Vec2 minimum{safe.x + margin.x, safe.y + margin.y};
     const math::Vec2 maximum{std::max(minimum.x, safe.getRight() - margin.x), std::max(minimum.y, bottom - margin.y)};
-    return math::Rect::fromMinMax(minimum, maximum);
+    return math::Rect2D::fromMinMax(minimum, maximum);
 }
 
 // ImGui only reads a font when it first draws with it, so broken data is caught here while the caller can still hear about it. The height divides the scale of the em square by the scale of the height, as ImGui sizes a face.
@@ -561,8 +561,8 @@ void Backend::setFocused(bool value) {
     }
 }
 
-void Backend::setKeyboardArea(const math::Rect& designArea) {
-    textSession->setKeyboardFrame(designArea.isEmpty() ? math::Rect{} : math::Rect::fromMinMax(toUi(designArea.getMin()), toUi(designArea.getMax())));
+void Backend::setKeyboardArea(const math::Rect2D& designArea) {
+    textSession->setKeyboardFrame(designArea.isEmpty() ? math::Rect2D{} : math::Rect2D::fromMinMax(toUi(designArea.getMin()), toUi(designArea.getMax())));
 }
 
 void Backend::handlePointer(const PointerEvent& event) {
@@ -866,7 +866,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
         frameActive = false;
     }
 
-    const math::Rect visible = viewport.getVisibleRect();
+    const math::Rect2D visible = viewport.getVisibleRect();
     density = viewport.getPixelsPerUnit() * scale;
     pointsPerUnit = std::min(density.x, density.y) / window.getDpiScale();
     scrollArbiter->setPointsPerUnit(pointsPerUnit);
@@ -908,18 +908,18 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     frameActive = true;
 }
 
-bool Backend::isPointerIn(const math::Rect& area) const {
+bool Backend::isPointerIn(const math::Rect2D& area) const {
     const std::optional<math::Vec2> place = pointer.getPosition();
     if (!place) {
         return false;
     }
 
     const ImRect& clip = imguiContext->CurrentWindow->ClipRect;
-    const math::Rect shown = math::Rect::fromMinMax(math::Vec2::max(area.getMin(), {clip.Min.x, clip.Min.y}), math::Vec2::min(area.getMax(), {clip.Max.x, clip.Max.y}));
+    const math::Rect2D shown = math::Rect2D::fromMinMax(math::Vec2::max(area.getMin(), {clip.Min.x, clip.Min.y}), math::Vec2::min(area.getMax(), {clip.Max.x, clip.Max.y}));
     return shown.contains(*place);
 }
 
-std::optional<math::Rect> Backend::placeTooltip(math::Vec2 size) {
+std::optional<math::Rect2D> Backend::placeTooltip(math::Vec2 size) {
     const std::optional<ImVec2> pointed = getTooltipReference();
     if (!pointed) {
         return std::nullopt;
@@ -961,7 +961,7 @@ std::optional<ImVec2> Backend::getTooltipReference() const {
     return ImFloor(ImVec2{place->x, place->y});
 }
 
-math::Rect Backend::getDisplayRect() const noexcept {
+math::Rect2D Backend::getDisplayRect() const noexcept {
     const ImGuiIO& io = imguiContext->IO;
     return {0.0F, 0.0F, io.DisplaySize.x, io.DisplaySize.y};
 }
@@ -1019,8 +1019,8 @@ void Backend::yieldFocusToPress() {
     state.NavActivateFlags = ImGuiActivateFlags_None;
 }
 
-void Backend::addTouchControl(const math::Rect& area) {
-    touchControls.push_back(math::Rect::fromMinMax(toDesign(area.getMin()), toDesign(area.getMax())));
+void Backend::addTouchControl(const math::Rect2D& area) {
+    touchControls.push_back(math::Rect2D::fromMinMax(toDesign(area.getMin()), toDesign(area.getMax())));
 }
 
 bool Backend::isSettling() const {
@@ -1083,7 +1083,7 @@ std::optional<Panes::Id> Backend::findPointerPane(math::Vec2 point) const {
 // The window of the GUIs covers the display and holds the ids of every GUI, while each pane clips what it paints to its area, as a window of its own would.
 void Backend::beginPane(const Panes::Options& options) {
     if (!panes.isOpen()) {
-        const math::Rect display = getDisplayRect();
+        const math::Rect2D display = getDisplayRect();
         ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(display.getMin()));
         ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(display.getSize()));
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
@@ -1095,7 +1095,7 @@ void Backend::beginPane(const Panes::Options& options) {
         guiWindow = ImGui::GetCurrentWindow()->ID;
     }
 
-    const math::Rect clip = options.clip.value_or(options.area);
+    const math::Rect2D clip = options.clip.value_or(options.area);
     panes.begin(options);
     ImGui::PushClipRect(ImGuiConverter::toImVec2(clip.getMin()), ImGuiConverter::toImVec2(clip.getMax()), false);
 }
@@ -1135,7 +1135,7 @@ bool Backend::isUsingKeyboard() const {
 void Backend::addSegment(const DrawListPlayer::Segment& segment) {
     const ImVec4 clip = ImGui::GetWindowDrawList()->_CmdHeader.ClipRect;
     DrawListPlayer::Segment placed = segment;
-    placed.placeClip = math::Rect::fromMinMax({clip.x, clip.y}, {clip.z, clip.w});
+    placed.placeClip = math::Rect2D::fromMinMax({clip.x, clip.y}, {clip.z, clip.w});
     record(WindowPaint::Kind::Segment, player.add(placed));
 }
 
@@ -1189,7 +1189,7 @@ void Backend::record(WindowPaint::Kind kind, std::size_t index) {
     }
 
     const ImVec4 clip = list._CmdHeader.ClipRect;
-    const math::Rect area = math::Rect::fromMinMax({clip.x, clip.y}, {clip.z, clip.w});
+    const math::Rect2D area = math::Rect2D::fromMinMax({clip.x, clip.y}, {clip.z, clip.w});
     const WindowPaint::Command command{.kind = kind, .index = index, .clip = area, .meshEnd = static_cast<std::size_t>(list.IdxBuffer.Size)};
     if (panes.isOpen() && ImGui::GetCurrentWindow()->RootWindow->ID == guiWindow) {
         panes.record(command);
@@ -1388,7 +1388,7 @@ void Backend::replay(const WindowPaint::Command& command) {
     case WindowPaint::Kind::Segment: {
         player.take(command.index);
         const DrawListPlayer::Segment& segment = player.getSegment(command.index);
-        const math::Rect clip = DrawListPlayer::mapClip(segment, command.clip);
+        const math::Rect2D clip = DrawListPlayer::mapClip(segment, command.clip);
         if (!clip.isEmpty()) {
             player.play(renderer, segment, clip);
         }
@@ -1425,7 +1425,7 @@ void Backend::drawMeshes(const ImDrawList& list, std::size_t first, std::size_t 
         const std::size_t to = std::min<std::size_t>(command.IdxOffset + command.ElemCount, end);
         const ImTextureData* atlas = command.TexRef._TexData;
         const graphics::Texture* texture = atlas != nullptr && atlas->TexID == ImTextureID_Invalid ? nullptr : findTexture(command.GetTexID());
-        const math::Rect clip = getClip(command);
+        const math::Rect2D clip = getClip(command);
         if (texture == nullptr || from >= to || clip.isEmpty()) {
             continue;
         }

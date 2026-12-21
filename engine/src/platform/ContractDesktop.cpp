@@ -8,9 +8,9 @@
 namespace haylen::platform {
 
 // The points of every region lie in one buffer, which holds them all before the regions point into it.
-std::span<const HaylenPlatformDesktopRegion> ContractDesktop::Regions::write(std::span<const math::Polygon::Outline> outlines) {
+std::span<const HaylenPlatformDesktopRegion> ContractDesktop::Regions::write(std::span<const math::Polygon2D::Outline> outlines) {
     points.clear();
-    for (const math::Polygon::Outline& outline : outlines) {
+    for (const math::Polygon2D::Outline& outline : outlines) {
         for (const math::Vec2 point : outline) {
             points.push_back(core::ContractValues::toC(point));
         }
@@ -18,7 +18,7 @@ std::span<const HaylenPlatformDesktopRegion> ContractDesktop::Regions::write(std
 
     regions.clear();
     std::size_t first = 0;
-    for (const math::Polygon::Outline& outline : outlines) {
+    for (const math::Polygon2D::Outline& outline : outlines) {
         const std::span<const HaylenVec2> outlinePoints(points.data() + first, outline.size());
         regions.push_back(DesktopClient::Region::toC({.points = outlinePoints}));
         first += outline.size();
@@ -45,12 +45,12 @@ Window::Passthrough ContractDesktop::read(DesktopClient::Passthrough value) noex
     return static_cast<Window::Passthrough>(value);
 }
 
-std::vector<math::Polygon::Outline> ContractDesktop::read(std::span<const HaylenPlatformDesktopRegion> regions) {
-    std::vector<math::Polygon::Outline> outlines;
+std::vector<math::Polygon2D::Outline> ContractDesktop::read(std::span<const HaylenPlatformDesktopRegion> regions) {
+    std::vector<math::Polygon2D::Outline> outlines;
     outlines.reserve(regions.size());
     for (const HaylenPlatformDesktopRegion& region : regions) {
         const DesktopClient::Region described = DesktopClient::Region::fromC(region);
-        math::Polygon::Outline& outline = outlines.emplace_back();
+        math::Polygon2D::Outline& outline = outlines.emplace_back();
         outline.reserve(described.points.size());
         for (const HaylenVec2 point : described.points) {
             outline.push_back(core::ContractValues::fromC(point));

@@ -9,7 +9,7 @@
 #include "haylen/2d/spatial/Neighbor.hpp"
 #include "haylen/2d/spatial/RayHit.hpp"
 #include "haylen/math/Ray2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::spatial2d {
@@ -20,12 +20,12 @@ class AabbTree final {
     // The margin enlarges the box the tree keeps for each entry on every side.
     explicit AabbTree(float boundsMargin = 4.0F);
 
-    void set(std::uint64_t id, const math::Rect& bounds);
+    void set(std::uint64_t id, const math::Rect2D& bounds);
     bool remove(std::uint64_t id);
     void clear() noexcept;
 
     [[nodiscard]] bool contains(std::uint64_t id) const;
-    [[nodiscard]] std::optional<math::Rect> getBounds(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Rect2D> getBounds(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return leaves.size();
     }
@@ -36,7 +36,7 @@ class AabbTree final {
     // Returns the number of levels below the root, which balancing keeps near the logarithm of the entry count.
     [[nodiscard]] int getHeight() const noexcept;
 
-    void query(const math::Rect& area, std::vector<std::uint64_t>& ids) const;
+    void query(const math::Rect2D& area, std::vector<std::uint64_t>& ids) const;
     void queryCircle(math::Vec2 center, float radius, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec2 point, std::vector<std::uint64_t>& ids) const;
     void raycast(const math::Ray2D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
@@ -44,8 +44,8 @@ class AabbTree final {
 
   private:
     struct Node {
-        math::Rect box;
-        math::Rect bounds;
+        math::Rect2D box;
+        math::Rect2D bounds;
         std::int32_t parent = -1;
         std::int32_t left = -1;
         std::int32_t right = -1;
@@ -57,7 +57,7 @@ class AabbTree final {
         }
     };
 
-    [[nodiscard]] static float perimeter(const math::Rect& box) noexcept {
+    [[nodiscard]] static float perimeter(const math::Rect2D& box) noexcept {
         return 2.0F * (box.width + box.height);
     }
 
@@ -80,7 +80,7 @@ class AabbTree final {
     [[nodiscard]] std::int32_t balance(std::int32_t node);
     void replaceChild(std::int32_t parent, std::int32_t from, std::int32_t to) noexcept;
 
-    void collectOverlapping(std::int32_t node, const math::Rect& area, std::vector<std::uint64_t>& ids) const;
+    void collectOverlapping(std::int32_t node, const math::Rect2D& area, std::vector<std::uint64_t>& ids) const;
     void collectCrossed(std::int32_t node, const math::Ray2D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
     void collectNearest(std::int32_t node, math::Vec2 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
 

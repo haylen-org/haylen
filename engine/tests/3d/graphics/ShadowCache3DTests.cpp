@@ -59,7 +59,7 @@ TEST_F(ShadowCache3DTest, KeepsTheSideOfATileWhileWhatTheViewsWantStaysNearIt) {
     cache.begin();
     static_cast<void>(ask(0, 256.0F));
     cache.place();
-    const math::Rect first = *cache.getEntries()[0].pixels;
+    const math::Rect2D first = *cache.getEntries()[0].pixels;
 
     for (const float texels : {290.0F, 120.0F, 256.0F}) {
         cache.begin();
@@ -82,7 +82,7 @@ TEST_F(ShadowCache3DTest, LetsGoOfTheTilesThatNoViewAsksFor) {
     static_cast<void>(ask(1, 256.0F));
     static_cast<void>(ask(2, 256.0F));
     cache.place();
-    const math::Rect third = *cache.getEntries()[2].pixels;
+    const math::Rect2D third = *cache.getEntries()[2].pixels;
 
     cache.begin();
     const std::size_t kept = ask(2, 256.0F);

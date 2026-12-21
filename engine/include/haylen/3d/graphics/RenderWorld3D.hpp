@@ -21,7 +21,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -157,7 +157,7 @@ class RenderWorld3D final {
     struct Batch {
         std::vector<math::Mat4> transforms{};
         std::vector<math::Color> tints{};
-        math::Sphere bounds{};
+        math::Sphere3D bounds{};
         float scale = 0.0F;
         std::uint32_t revision = 0;
         bool batched = false;
@@ -179,7 +179,7 @@ class RenderWorld3D final {
         std::span<const Mesh3D> meshes;
         std::span<const std::vector<Material3D>> materials;
         std::span<const math::Mat4> transforms;
-        std::span<const math::Sphere> bounds;
+        std::span<const math::Sphere3D> bounds;
         std::span<const math::Color> tints;
         std::span<const std::uint32_t> layers;
         std::span<const std::uint8_t> stencils;
@@ -293,7 +293,7 @@ class RenderWorld3D final {
     [[nodiscard]] const Batch& getBatch(MeshInstance3D instance) const;
 
     // The sphere around the instance in the world, which culling reads. The sphere of an instance of a skinned mesh follows the spheres of its joints in its palette, and morph weights grow it by the farthest that their targets move a vertex.
-    [[nodiscard]] const math::Sphere& getBounds(MeshInstance3D instance) const;
+    [[nodiscard]] const math::Sphere3D& getBounds(MeshInstance3D instance) const;
 
     [[nodiscard]] Instances getInstances() const noexcept;
 
@@ -420,13 +420,13 @@ class RenderWorld3D final {
     [[nodiscard]] static bool isSquare(math::Vec3 first, math::Vec3 second, float lengths) noexcept;
     static void checkPlacement(std::span<const float> values);
     void moveInstance(std::uint32_t from, std::uint32_t to) noexcept;
-    [[nodiscard]] static bool missesSphere(const math::Ray3D& ray, const math::Sphere& sphere, float reach) noexcept;
+    [[nodiscard]] static bool missesSphere(const math::Ray3D& ray, const math::Sphere3D& sphere, float reach) noexcept;
     [[nodiscard]] static std::optional<Hit> hitMesh(const Mesh3D& mesh, const math::Mat4& transform, const math::Ray3D& ray, float reach);
-    [[nodiscard]] static math::Sphere placeBounds(const math::Sphere& local, const math::Mat4& transform) noexcept;
-    [[nodiscard]] math::Sphere getLocalBounds(std::uint32_t place) const noexcept;
+    [[nodiscard]] static math::Sphere3D placeBounds(const math::Sphere3D& local, const math::Mat4& transform) noexcept;
+    [[nodiscard]] math::Sphere3D getLocalBounds(std::uint32_t place) const noexcept;
     void placeBatch(std::uint32_t place, std::vector<math::Mat4> copies, std::vector<math::Color> copyTints);
-    [[nodiscard]] math::Sphere getMeshSphere(std::uint32_t place) const noexcept;
-    [[nodiscard]] static math::Sphere carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept;
+    [[nodiscard]] math::Sphere3D getMeshSphere(std::uint32_t place) const noexcept;
+    [[nodiscard]] static math::Sphere3D carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept;
     void resetDeformation(std::uint32_t place);
     [[nodiscard]] std::uint32_t placeSkinned(MeshInstance3D instance, std::size_t joints) const;
     void placeDeformation(std::uint32_t place);
@@ -444,7 +444,7 @@ class RenderWorld3D final {
     std::vector<math::Vec3> scales;
     std::vector<std::uint8_t> sheared;
     std::vector<Placement> placements;
-    std::vector<math::Sphere> bounds;
+    std::vector<math::Sphere3D> bounds;
     std::vector<math::Color> tints;
     std::vector<std::uint32_t> layers;
     std::vector<std::uint8_t> stencils;

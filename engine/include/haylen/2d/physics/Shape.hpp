@@ -9,7 +9,7 @@
 
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -76,7 +76,7 @@ class Shape final {
     void setFilter(const CollisionFilter2D& value);
 
     // Returns the bounds Box2D tracks for the shape, which include its small collision margin.
-    [[nodiscard]] math::Rect getBounds() const;
+    [[nodiscard]] math::Rect2D getBounds() const;
 
     // Destroys the shape, or the whole chain when the shape is one of its segments.
     void destroy();

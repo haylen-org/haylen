@@ -340,7 +340,7 @@ void NullDevice::beginPass(const PassDesc& desc) {
     recordPass(desc.colors.empty() && !desc.depthStencil, desc.surface, firstColor ? desc.colors.front().load : desc.load, firstColor ? desc.colors.front().clear : desc.clear, desc.colors.size());
 }
 
-void NullDevice::applyViewport(const math::Rect& pixels) {
+void NullDevice::applyViewport(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }
@@ -348,7 +348,7 @@ void NullDevice::applyViewport(const math::Rect& pixels) {
     rules.applyRectangle(pixels);
 }
 
-void NullDevice::applyScissor(const math::Rect& pixels) {
+void NullDevice::applyScissor(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }

@@ -30,7 +30,7 @@ void LinuxDesktop::setBackground(const math::Color& value) {
     }
 }
 
-math::Rect LinuxDesktop::getFrame() {
+math::Rect2D LinuxDesktop::getFrame() {
     if (WaylandDisplays::isSession()) {
         return WaylandDesktop::getFrame();
     }
@@ -38,7 +38,7 @@ math::Rect LinuxDesktop::getFrame() {
     return X11Desktop::getFrame();
 }
 
-void LinuxDesktop::setFrame(const math::Rect& value) {
+void LinuxDesktop::setFrame(const math::Rect2D& value) {
     if (WaylandDisplays::isSession()) {
         WaylandDesktop::setFrame(getWindow(), value);
         return;
@@ -47,7 +47,7 @@ void LinuxDesktop::setFrame(const math::Rect& value) {
     x11.setFrame(value);
 }
 
-void LinuxDesktop::setPassthrough(platform::Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) {
+void LinuxDesktop::setPassthrough(platform::Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions) {
     if (WaylandDisplays::isSession()) {
         wayland.setPassthrough(getWindow(), NativeWindow::getScale(), mode, regions);
         return;

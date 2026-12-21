@@ -184,7 +184,7 @@ std::vector<Vec3> ParametricCurve3D::sampleByDistance(float spacing) const {
     return Curve3DHelper::sampleByDistance(*this, spacing);
 }
 
-std::vector<CurveFrame> ParametricCurve3D::getFrames(std::size_t count, Vec3 up) const {
+std::vector<CurveFrame3D> ParametricCurve3D::getFrames(std::size_t count, Vec3 up) const {
     return Curve3DHelper::getFrames(*this, count, up);
 }
 

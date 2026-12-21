@@ -28,7 +28,7 @@ math::FloatRange Effect::readRange(const core::JsonReader& value) {
     return {value.item(0).readFloat(), value.item(1).readFloat()};
 }
 
-math::Rect Effect::readRect(const core::JsonReader& value) {
+math::Rect2D Effect::readRect(const core::JsonReader& value) {
     if (!value.isList() || value.size() != 4) {
         value.fail("a list of the x, the y, the width and the height of a rectangle");
     }
@@ -404,7 +404,7 @@ void Effect::readMotion(const std::string& key, const core::JsonReader& value, E
 
 void Effect::readLook(const std::string& key, const core::JsonReader& value, EmitterConfig& config) {
     if (key == "frames") {
-        config.frames = readList<math::Rect>(value, [](const core::JsonReader& frame) { return readRect(frame); });
+        config.frames = readList<math::Rect2D>(value, [](const core::JsonReader& frame) { return readRect(frame); });
     } else if (key == "frameGrid") {
         value.requireObject({"columns", "rows", "count"});
         config.frameGrid.columns = value.find("columns") ? static_cast<int>(readCount(value.at("columns"))) : 1;

@@ -10,7 +10,7 @@
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 struct lua_State;
 
@@ -34,7 +34,7 @@ class Camera3DBinding final {
     static int create(lua_State* L);
 
     // Reads the destination at the index, or the visible design area of the screen when the call names none, for every binding that places points through a camera.
-    [[nodiscard]] static haylen::math::Rect readDestination(lua_State* L, int index);
+    [[nodiscard]] static haylen::math::Rect2D readDestination(lua_State* L, int index);
 
   private:
     static constexpr std::array<std::string_view, 33> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "post", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "depthPrepass", "transparency", "jitter", "antialiasing", "samples", "resolutionScale", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "target"};

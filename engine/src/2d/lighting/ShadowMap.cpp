@@ -24,7 +24,7 @@ void ShadowMap::appendSegments(const Occluder& occluder, std::vector<Segment>& s
     }
 }
 
-ShadowMap::Axis ShadowMap::cast(const Light& light, std::span<const Segment> segments, const math::Rect& bounds, std::span<float> row) {
+ShadowMap::Axis ShadowMap::cast(const Light& light, std::span<const Segment> segments, const math::Rect2D& bounds, std::span<float> row) {
     std::fill(row.begin(), row.end(), kClear);
     const std::span<float> map = row.first(kResolution);
     Axis axis;
@@ -150,7 +150,7 @@ void ShadowMap::castRadial(const Light& light, std::span<const Segment> segments
     }
 }
 
-ShadowMap::Axis ShadowMap::castParallel(const Light& light, std::span<const Segment> segments, const math::Rect& bounds, std::span<float> row) {
+ShadowMap::Axis ShadowMap::castParallel(const Light& light, std::span<const Segment> segments, const math::Rect2D& bounds, std::span<float> row) {
     const math::Vec2 direction = math::Vec2::fromAngle(light.rotation);
     const math::Vec2 across = direction.getPerpendicular();
     const std::array<math::Vec2, 4> corners{bounds.getMin(), math::Vec2{bounds.getRight(), bounds.getTop()}, bounds.getMax(), math::Vec2{bounds.getLeft(), bounds.getBottom()}};

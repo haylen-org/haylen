@@ -478,8 +478,8 @@ TEST_F(FocusTest, ScrollsTheFocusedControlIntoView) {
 
     frames(2);
     ASSERT_TRUE(isFocused(*gui, "b9"));
-    const math::Rect list = getBounds(*gui, "list");
-    const math::Rect focused = getBounds(*gui, "b9");
+    const math::Rect2D list = getBounds(*gui, "list");
+    const math::Rect2D focused = getBounds(*gui, "b9");
     EXPECT_GE(focused.y, list.y);
     EXPECT_LE(focused.getBottom(), list.getBottom() + 0.5F);
 }

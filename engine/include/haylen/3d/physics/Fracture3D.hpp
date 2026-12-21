@@ -9,7 +9,7 @@
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/math/Plane.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -103,7 +103,7 @@ class Fracture3D final {
     [[nodiscard]] static std::vector<Piece> piecesFromGltf(const Backend& backend, const gltf::Document& document, std::size_t node);
 
     // Keeps the part of a convex solid, given by the triangles of its surface, behind a plane, and returns its corners: the corners behind the plane and the points where its edges cross it.
-    [[nodiscard]] static std::vector<math::Vec3> clip(std::span<const math::Vec3> triangles, const math::Plane& plane);
+    [[nodiscard]] static std::vector<math::Vec3> clip(std::span<const math::Vec3> triangles, const math::Plane3D& plane);
 
   private:
     // A rotation of a piece may be off a length of one by this much.
@@ -122,7 +122,7 @@ class Fracture3D final {
     static void check(const Options& value);
     static void checkCuttable(const CollisionShape3D& shape);
     [[nodiscard]] static std::shared_ptr<const CollisionShape3D> makeHull(const Backend& backend, std::vector<math::Vec3> points, math::Vec3& middle);
-    [[nodiscard]] static float getThickness(std::span<const math::Vec3> points, const math::Plane& plane) noexcept;
+    [[nodiscard]] static float getThickness(std::span<const math::Vec3> points, const math::Plane3D& plane) noexcept;
     [[nodiscard]] static std::vector<math::Vec3> weld(std::vector<math::Vec3> points);
 
     void update(float deltaSeconds);

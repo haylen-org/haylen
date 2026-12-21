@@ -10,7 +10,7 @@
 #include "haylen/audio/Listener.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Ray2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -39,8 +39,8 @@ class Camera final {
     Anchor anchor = Anchor::Center;
     float rotation = 0.0F;
     bool ignoreRotation = false;
-    std::optional<math::Rect> viewport;
-    std::optional<math::Rect> limits;
+    std::optional<math::Rect2D> viewport;
+    std::optional<math::Rect2D> limits;
     bool rotationSmoothing = false;
     float rotationSmoothingSpeed = 5.0F;
     float maxShakeOffset = 24.0F;
@@ -72,19 +72,19 @@ class Camera final {
     // Advances the shake, the flash and the rotation smoothing.
     void update(float deltaSeconds) noexcept;
 
-    void clampToLimits(const math::Rect& screen) noexcept;
+    void clampToLimits(const math::Rect2D& screen) noexcept;
 
     // Returns the position nearest the point that keeps the view inside the limits, and the point itself without limits. A limit smaller than the view centers the view on it.
-    [[nodiscard]] math::Vec2 limitPosition(math::Vec2 point, const math::Rect& screen) const noexcept;
+    [[nodiscard]] math::Vec2 limitPosition(math::Vec2 point, const math::Rect2D& screen) const noexcept;
 
     // Puts the drawn rotation on the rotation at once, without easing.
     void resetSmoothing() noexcept;
 
     // Moves the view to the point at once, inside the limits, and puts the drawn rotation on the rotation.
-    void snapTo(math::Vec2 point, const math::Rect& screen) noexcept;
+    void snapTo(math::Vec2 point, const math::Rect2D& screen) noexcept;
 
     // Multiplies the zoom by the factor and keeps the world point under the screen point in place, for pinch and wheel zoom. A factor that is not a number throws `std::invalid_argument`.
-    void zoomAt(float factor, math::Vec2 screenPoint, const math::Rect& screen);
+    void zoomAt(float factor, math::Vec2 screenPoint, const math::Rect2D& screen);
 
     void addTrauma(float amount) noexcept;
 
@@ -109,24 +109,24 @@ class Camera final {
     // Returns the listener of audio that hears from the place the camera looks at, its position plus its offset at `z` 0 and without its shake, with the directions of a 2D world, so `audio.setListener` makes it hear what the view shows.
     [[nodiscard]] audio::Listener getAudioListener() const noexcept;
     [[nodiscard]] float getRenderRotation() const noexcept;
-    [[nodiscard]] math::Rect getViewRect(const math::Rect& screen) const noexcept {
+    [[nodiscard]] math::Rect2D getViewRect(const math::Rect2D& screen) const noexcept {
         return viewport.value_or(screen);
     }
 
     // Returns the size of the view in world units.
-    [[nodiscard]] math::Vec2 getWorldViewSize(const math::Rect& screen) const noexcept;
+    [[nodiscard]] math::Vec2 getWorldViewSize(const math::Rect2D& screen) const noexcept;
 
     // Maps world coordinates to view coordinates, where (0, 0) is the top-left of the view and the view has the given size.
     [[nodiscard]] math::Transform2D viewTransform(math::Vec2 viewSize) const noexcept;
-    [[nodiscard]] math::Vec2 worldToScreen(math::Vec2 world, const math::Rect& screen) const noexcept;
-    [[nodiscard]] math::Vec2 screenToWorld(math::Vec2 point, const math::Rect& screen) const noexcept;
-    [[nodiscard]] math::Rect visibleBounds(const math::Rect& screen) const noexcept;
+    [[nodiscard]] math::Vec2 worldToScreen(math::Vec2 world, const math::Rect2D& screen) const noexcept;
+    [[nodiscard]] math::Vec2 screenToWorld(math::Vec2 point, const math::Rect2D& screen) const noexcept;
+    [[nodiscard]] math::Rect2D visibleBounds(const math::Rect2D& screen) const noexcept;
 
     // Returns the ray in the world from the point at the center of the view to the point under the screen point, such as the aim of a turret in the middle of the screen toward the cursor. Its length is the distance between the two points.
-    [[nodiscard]] math::Ray2D screenRay(math::Vec2 point, const math::Rect& screen) const noexcept;
+    [[nodiscard]] math::Ray2D screenRay(math::Vec2 point, const math::Rect2D& screen) const noexcept;
 
     // Draws the view and the limits, in world coordinates with lines two units of the destination thick, so a world canvas of any camera shows them.
-    void drawDebug(Renderer2D& renderer, const math::Rect& screen, const DrawOrder& order = {}) const;
+    void drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder& order = {}) const;
 
   private:
     static constexpr float kDebugThickness = 2.0F;
@@ -137,7 +137,7 @@ class Camera final {
     [[nodiscard]] float getViewRotation() const noexcept;
 
     // Returns the corners of the view in world coordinates, from the top-left one clockwise.
-    [[nodiscard]] std::array<math::Vec2, 4> getViewCorners(const math::Rect& screen) const noexcept;
+    [[nodiscard]] std::array<math::Vec2, 4> getViewCorners(const math::Rect2D& screen) const noexcept;
 
     math::Vec2 zoom{1.0F, 1.0F};
     float minZoom = 0.05F;

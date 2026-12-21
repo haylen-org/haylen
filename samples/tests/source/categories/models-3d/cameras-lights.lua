@@ -11,7 +11,7 @@ local Stage3D = require('harness.stage3d')
 local CamerasLights = haylen.class('CamerasLights', Stage3D)
 
 CamerasLights.file = 'models-3d/campsite.glb'
-CamerasLights.bounds = m.box({-2.6, 0, -2.4}, {2.6, 2.2, 2.4})
+CamerasLights.bounds = m.box3d({-2.6, 0, -2.4}, {2.6, 2.2, 2.4})
 
 -- The grass of the campsite reaches 10 cm under the origin of the file, so the campsite stands that much higher to lie on the plinth instead of sinking into it.
 CamerasLights.lift = 0.1

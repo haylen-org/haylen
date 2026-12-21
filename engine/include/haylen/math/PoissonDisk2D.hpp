@@ -3,7 +3,7 @@
 #include <functional>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::math {
@@ -15,7 +15,7 @@ class PoissonDisk2D final {
   public:
     // A distance function makes the spacing vary over the area, such as from a density or noise map. Its results are clamped between the minimum and maximum distances, and two points stay at least the larger of their own distances apart.
     struct Options {
-        Rect area{};
+        Rect2D area{};
         float minimumDistance = 64.0F;
         float maximumDistance = 0.0F;
         int attempts = 30;

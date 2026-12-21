@@ -15,7 +15,7 @@
 #include "haylen/graphics/Gizmo.hpp"
 #include "haylen/graphics/GizmoPiece.hpp"
 #include "haylen/graphics/GizmoView.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics {
 class Device;
@@ -41,7 +41,7 @@ class Gizmo3D final {
     Gizmo3D& operator=(const Gizmo3D&) = delete;
 
     // The view of a camera over a destination, such as the visible area of the screen in design units, which the gizmo and its handles see through.
-    [[nodiscard]] static graphics::GizmoView getView(const Camera3D& camera, const math::Rect& destination);
+    [[nodiscard]] static graphics::GizmoView getView(const Camera3D& camera, const math::Rect2D& destination);
 
     [[nodiscard]] graphics::Gizmo& getGizmo() noexcept {
         return gizmo;
@@ -51,10 +51,10 @@ class Gizmo3D final {
     }
 
     // Follows the input of a frame through the camera over the destination and draws the result, as `graphics::Gizmo::update` and `draw` do, and returns whether a handle changed what it changes.
-    bool update(const Camera3D& camera, const math::Rect& destination, const graphics::Gizmo::Input& input, float deltaTime);
+    bool update(const Camera3D& camera, const math::Rect2D& destination, const graphics::Gizmo::Input& input, float deltaTime);
 
     // Lays the gizmo out through the camera over the destination and places its pieces in its world, or hides them while the gizmo is hidden.
-    void draw(const Camera3D& camera, const math::Rect& destination);
+    void draw(const Camera3D& camera, const math::Rect2D& destination);
 
     // The world that the gizmo draws into, or none, which takes its meshes out of the world it drew into before.
     [[nodiscard]] const std::shared_ptr<RenderWorld3D>& getWorld() const noexcept {

@@ -736,7 +736,7 @@ bool Simulation::applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 g
     return body.ApplyBuoyancyImpulse(surface, normal, water.buoyancy, water.linearDrag, water.angularDrag, flow, pull, deltaSeconds);
 }
 
-math::Box Simulation::getBodyBounds(BodyId id) const {
+math::Box3D Simulation::getBodyBounds(BodyId id) const {
     return Converter::fromJolt(getBody(id).GetWorldSpaceBounds());
 }
 
@@ -840,7 +840,7 @@ std::shared_ptr<const physics3d::SoftBodyShape3D> Simulation::getSoftBodyShape(S
     return softBodies.getShape(id);
 }
 
-math::Box Simulation::getSoftBodyBounds(SoftBodyId id) const {
+math::Box3D Simulation::getSoftBodyBounds(SoftBodyId id) const {
     return softBodies.getBounds(id);
 }
 
@@ -904,7 +904,7 @@ void Simulation::skinSoftBody(SoftBodyId id, std::span<const math::Mat4> matrice
     softBodies.skin(id, matrices, hard);
 }
 
-void Simulation::collectSoftBodies(const math::Box& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const {
+void Simulation::collectSoftBodies(const math::Box3D& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const {
     softBodies.collect(box, mask, ids);
 }
 
@@ -957,7 +957,7 @@ void Simulation::setBodyOwner(BodyId id, BodyOwner owner) {
     getRecord(id).owner = owner;
 }
 
-math::Box Simulation::getBounds() const {
+math::Box3D Simulation::getBounds() const {
     const JPH::AABox bounds = system.GetBroadPhaseQuery().GetBounds();
     if (!bounds.IsValid()) {
         return {.min = {1.0F, 1.0F, 1.0F}, .max = {}};
@@ -990,11 +990,11 @@ void Simulation::collidePoint(math::Vec3 point, const QueryFilter& filter, std::
     queries.collidePoint(point, filter, bodies);
 }
 
-void Simulation::collideSphere(const math::Sphere& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
+void Simulation::collideSphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
     queries.collideSphere(sphere, filter, bodies);
 }
 
-void Simulation::overlapBounds(const math::Box& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
+void Simulation::overlapBounds(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
     queries.overlapBounds(box, filter, bodies);
 }
 

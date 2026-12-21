@@ -224,7 +224,7 @@ void HeadlessDevice::applyStyle(const WindowStyle& value) {
     style = value;
 }
 
-void HeadlessDevice::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) {
+void HeadlessDevice::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions) {
     passthrough = mode;
     passthroughRegions.assign(regions.begin(), regions.end());
 }

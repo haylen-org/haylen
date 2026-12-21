@@ -48,21 +48,21 @@ TEST_F(MatrixLuaTest, BuildsCamerasAndProjections) {
     EXPECT_EQ(lua("local p = m.perspective({nearPlane = 1, farPlane = 10, reversedDepth = false}) local q = m.perspective({nearPlane = 1, farPlane = 10, depthRange = 'negativeOneToOne', reversedDepth = false}) return (m.depthRangeConversion('zeroToOne', 'negativeOneToOne') * p):approximately(q)"), "true");
     EXPECT_EQ(lua("local p = m.asymmetricPerspective({left = -0.5, right = 0.5, bottom = -0.5, top = 0.5, nearPlane = 0.1}) return m.approximately(p:apply({math.tan(0.5), 0, -1}).x, 1)"), "true");
     EXPECT_EQ(lua("local p = m.orthographic({left = 0, right = 10, bottom = 0, top = 5, nearPlane = 1, farPlane = 3}) return tostring(p:apply({10, 5, -1}):approximately({1, 1, 1}))"), "true");
-    EXPECT_EQ(lua("local p = m.perspective({nearPlane = 0.1, farPlane = 100}) local o = p:obliqueNearPlane(m.planeFromPoint({0, 0, -1}, {0, 0, -5})) return m.approximately(o:apply({0.2, 0.1, -5}).z, 1, 0.001) and o:apply({0, 0, -3}).z > 1"), "true");
+    EXPECT_EQ(lua("local p = m.perspective({nearPlane = 0.1, farPlane = 100}) local o = p:obliqueNearPlane(m.plane3dFromPoint({0, 0, -1}, {0, 0, -5})) return m.approximately(o:apply({0.2, 0.1, -5}).z, 1, 0.001) and o:apply({0, 0, -3}).z > 1"), "true");
     EXPECT_NE(lua("return m.perspective({fieldOfView = 4})").find("The field of view of a perspective must be an angle above 0 and below pi radians."), std::string::npos);
     EXPECT_NE(lua("return m.perspective({near = 1})").find("Unknown option \"near\"."), std::string::npos);
     EXPECT_NE(lua("return m.perspective({depthRange = 'minusOneToOne'})").find("depthRange"), std::string::npos);
     EXPECT_NE(lua("return m.lookAt({1, 1, 1}, {1, 1, 1})").find("The eye and the target of a view are the same point, so the view has no direction."), std::string::npos);
-    EXPECT_NE(lua("return m.perspective():obliqueNearPlane(m.planeFromPoint({0, 0, 1}, {0, 0, -5}))").find("An oblique near plane must face away from the camera, so the camera must lie behind the plane."), std::string::npos);
+    EXPECT_NE(lua("return m.perspective():obliqueNearPlane(m.plane3dFromPoint({0, 0, 1}, {0, 0, -5}))").find("An oblique near plane must face away from the camera, so the camera must lie behind the plane."), std::string::npos);
 }
 
 TEST_F(MatrixLuaTest, WorksWithPlanes) {
-    EXPECT_EQ(lua("local p = m.plane({0, 2, 0}, 4) return tostring(p) .. ' ' .. p:signedDistance({0, 5, 0}) .. ' ' .. tostring(p:closestPoint({1, 5, 1}))"), "Plane((0.0, 1.0, 0.0), 2.0) 3.0 Vec3(1.0, 2.0, 1.0)");
-    EXPECT_EQ(lua("local p = m.planeFromPoints({0, 1, 0}, {0, 1, 1}, {1, 1, 0}) return tostring(p.normal) .. ' ' .. p.distance .. ' ' .. tostring(p:coefficients())"), "Vec3(0.0, 1.0, 0.0) 1.0 Vec4(0.0, 1.0, 0.0, -1.0)");
-    EXPECT_EQ(lua("local p = m.plane(m.up(), 0) p.distance = 3 p.normal = m.right() return tostring(p)"), "Plane((1.0, 0.0, 0.0), 3.0)");
-    EXPECT_NE(lua("local p = m.plane(m.up(), 0) p.normal = {0, 2, 0}").find("The normal of a plane must have a length of one. Make the plane with \"plane\" of \"haylen.math\", which scales its normal."), std::string::npos);
-    EXPECT_NE(lua("return m.planeFromPoints({0, 0, 0}, {1, 1, 1}, {2, 2, 2})").find("The three points lie on one line, so they span no plane."), std::string::npos);
-    EXPECT_NE(lua("return m.plane({0, 0, 0}, 1)").find("The vector has no direction, because its length is zero."), std::string::npos);
+    EXPECT_EQ(lua("local p = m.plane3d({0, 2, 0}, 4) return tostring(p) .. ' ' .. p:signedDistance({0, 5, 0}) .. ' ' .. tostring(p:closestPoint({1, 5, 1}))"), "Plane((0.0, 1.0, 0.0), 2.0) 3.0 Vec3(1.0, 2.0, 1.0)");
+    EXPECT_EQ(lua("local p = m.plane3dFromPoints({0, 1, 0}, {0, 1, 1}, {1, 1, 0}) return tostring(p.normal) .. ' ' .. p.distance .. ' ' .. tostring(p:coefficients())"), "Vec3(0.0, 1.0, 0.0) 1.0 Vec4(0.0, 1.0, 0.0, -1.0)");
+    EXPECT_EQ(lua("local p = m.plane3d(m.up(), 0) p.distance = 3 p.normal = m.right() return tostring(p)"), "Plane((1.0, 0.0, 0.0), 3.0)");
+    EXPECT_NE(lua("local p = m.plane3d(m.up(), 0) p.normal = {0, 2, 0}").find("The normal of a plane must have a length of one. Make the plane with \"plane\" of \"haylen.math\", which scales its normal."), std::string::npos);
+    EXPECT_NE(lua("return m.plane3dFromPoints({0, 0, 0}, {1, 1, 1}, {2, 2, 2})").find("The three points lie on one line, so they span no plane."), std::string::npos);
+    EXPECT_NE(lua("return m.plane3d({0, 0, 0}, 1)").find("The vector has no direction, because its length is zero."), std::string::npos);
 }
 
 TEST_F(MatrixLuaTest, MultipliesAndAppliesListsOfMatrices) {

@@ -21,7 +21,7 @@ int LightInstance::getShadowTaps(lighting2d::Light::ShadowFilter filter) noexcep
 }
 
 // Directional lights cover the view of the canvas, and the others a quad of their reach turned with them.
-LightInstance LightInstance::make(const LightDraw& draw, const math::Rect& bounds) noexcept {
+LightInstance LightInstance::make(const LightDraw& draw, const math::Rect2D& bounds) noexcept {
     const lighting2d::Light& light = draw.light;
     const bool directional = light.type == lighting2d::Light::Type::Directional;
     const math::Vec2 center = directional ? bounds.getCenter() : light.position;

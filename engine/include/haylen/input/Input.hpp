@@ -25,7 +25,7 @@
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/Recognizers.hpp"
 #include "haylen/input/Touch.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/platform/Event.hpp"
@@ -139,7 +139,7 @@ class Input final {
     [[nodiscard]] const Touch* findControlTouch(std::uint64_t id) const noexcept;
 
     // The areas of the touch controls, in design coordinates, which the UI sets after every frame it draws, so a finger that lands on one from then on belongs to the touch controls.
-    void setControlAreas(std::span<const math::Rect> areas);
+    void setControlAreas(std::span<const math::Rect2D> areas);
     [[nodiscard]] bool isOnControl(math::Vec2 position) const noexcept;
 
     [[nodiscard]] const GamepadState& getGamepad(std::size_t index) const noexcept;
@@ -247,7 +247,7 @@ class Input final {
     std::vector<char32_t> text;
     std::vector<Touch> touches;
     std::vector<Touch> controlTouches;
-    std::vector<math::Rect> controlAreas;
+    std::vector<math::Rect2D> controlAreas;
     std::array<GamepadState, kMaxGamepads> gamepads{};
     std::array<GamepadState, kMaxGamepads> previousGamepads{};
     std::array<std::bitset<Controls::kGamepadButtonCount>, kMaxGamepads> hiddenButtons{};

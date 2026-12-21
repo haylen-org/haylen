@@ -18,7 +18,7 @@ CameraControls.pillarHeight = 2.5
 CameraControls.ballRadius = 0.3
 CameraControls.ballLayer = 2
 
-CameraControls.bounds = m.box({-4.4, 0, -3.4}, {4.4, 2.8, 3.4})
+CameraControls.bounds = m.box3d({-4.4, 0, -3.4}, {4.4, 2.8, 3.4})
 
 CameraControls.code = [[
 local orbit = graphics3d.newOrbitControl(camera, {target = m.vec3(0, 0.5, 0)})

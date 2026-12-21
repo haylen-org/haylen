@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/math/CurveFrame.hpp"
+#include "haylen/math/CurveFrame3D.hpp"
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "math/ArcLength.hpp"
@@ -86,13 +86,13 @@ class Curve3DHelper final {
         return result;
     }
 
-    template <class Curve> [[nodiscard]] static std::vector<CurveFrame> getFrames(const Curve& curve, std::size_t count, Vec3 up) {
+    template <class Curve> [[nodiscard]] static std::vector<CurveFrame3D> getFrames(const Curve& curve, std::size_t count, Vec3 up) {
         if (count < 2) {
             throw std::invalid_argument("The frames of a curve need at least 2 frames, one at each end.");
         }
 
         ArcLength::checkCount(count);
-        std::vector<CurveFrame> frames(count);
+        std::vector<CurveFrame3D> frames(count);
         for (std::size_t index = 0; index < count; ++index) {
             const bool last = index + 1 == count;
             const float distance = curve.getLength() * static_cast<float>(index) / static_cast<float>(count - 1);

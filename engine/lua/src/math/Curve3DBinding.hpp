@@ -7,7 +7,7 @@
 #include <string_view>
 
 #include "haylen/lua/Type.hpp"
-#include "haylen/math/CurveFrame.hpp"
+#include "haylen/math/CurveFrame3D.hpp"
 #include "haylen/math/CurvePath3D.hpp"
 #include "haylen/math/NurbsSurface.hpp"
 #include "haylen/math/NurbsVolume.hpp"
@@ -135,7 +135,7 @@ class Curve3DBinding final {
 
     static void pushDerivatives(lua_State* L, const haylen::math::Spline3D::Derivatives& derivatives);
     static void pushClosest(lua_State* L, const haylen::math::Spline3D::ClosestPoint& closest);
-    static void pushFrames(lua_State* L, std::span<const haylen::math::CurveFrame> frames);
+    static void pushFrames(lua_State* L, std::span<const haylen::math::CurveFrame3D> frames);
     [[nodiscard]] static haylen::math::Vec3 readUp(lua_State* L, int index);
 };
 

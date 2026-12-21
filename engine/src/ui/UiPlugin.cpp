@@ -482,10 +482,10 @@ void UiPlugin::publishAccessibility(core::Engine& engine) {
     engine.getAccessibility().publish(tree.getElements(), tree.getFocused());
 }
 
-math::Rect UiPlugin::toFramebuffer(const graphics::Viewport& viewport, const math::Rect& rect) const {
+math::Rect2D UiPlugin::toFramebuffer(const graphics::Viewport& viewport, const math::Rect2D& rect) const {
     const math::Vec2 min = viewport.toFramebuffer(backend->toDesign(rect.getMin()));
     const math::Vec2 max = viewport.toFramebuffer(backend->toDesign(rect.getMax()));
-    return math::Rect::fromMinMax(min, max);
+    return math::Rect2D::fromMinMax(min, max);
 }
 
 // The navigation moves on with the real time of the UI, after the events of the GUIs, so a screen that a handler pushes starts its transition in this frame.

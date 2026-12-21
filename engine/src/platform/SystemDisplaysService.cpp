@@ -51,7 +51,7 @@ void SystemDisplaysService::requestEveryScreen(HaylenCallback answer) {
     requestEvery([held](SystemAnswer value) { ContractAnswers::send(*held, value); });
 }
 
-math::Rect SystemDisplaysService::getWindowFrame() {
+math::Rect2D SystemDisplaysService::getWindowFrame() {
     return readWindowFrame();
 }
 

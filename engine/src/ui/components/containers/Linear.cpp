@@ -284,7 +284,7 @@ void Linear::grow(std::size_t first, std::size_t last, float available, float sp
 }
 
 // The free length that growing children leave goes to `justify`, and children start at the nearest whole unit along the main axis, so spaces that do not divide evenly never drift by a unit. A row runs from the right in a right-to-left UI, while start and end across a column follow the direction.
-void Linear::place(LayoutContext& layout, const math::Rect& line, std::size_t first, std::size_t last, float spacing) {
+void Linear::place(LayoutContext& layout, const math::Rect2D& line, std::size_t first, std::size_t last, float spacing) {
     Context& context = layout.getContext();
     const std::optional<float> ascent = measureAscent(layout, first, last);
     const auto count = static_cast<float>(last - first);
@@ -325,7 +325,7 @@ void Linear::place(LayoutContext& layout, const math::Rect& line, std::size_t fi
             const float measured = alignment == Alignment::Stretch ? 0.0F : child.measure(layout, Constraints::forWidth(length)).y;
             const float height = alignment == Alignment::Stretch ? std::min(child.clampHeight(line.height), line.height) : std::min(measured, line.height);
             const float top = alignment == Alignment::Baseline && ascent ? line.y + *ascent - child.getBaseline().value_or(measured) : align(alignment, line.y, line.height, height);
-            const math::Rect placed = context.mirror({std::round(cursor), top, length, height}, line);
+            const math::Rect2D placed = context.mirror({std::round(cursor), top, length, height}, line);
             child.arrange(layout, {std::round(placed.x), std::floor(placed.y), length, height});
         } else {
             const float width = alignment == Alignment::Stretch ? std::min(child.clampWidth(line.width), line.width) : std::min(child.measure(layout, Constraints::forWidth(line.width)).x, line.width);
@@ -337,7 +337,7 @@ void Linear::place(LayoutContext& layout, const math::Rect& line, std::size_t fi
 }
 
 // Lines share the height the row has beyond what they take, so the children that stretch fill it, and lines taller than the row are cut at its edges as it draws.
-void Linear::arrangeLines(LayoutContext& layout, const math::Rect& inner) {
+void Linear::arrangeLines(LayoutContext& layout, const math::Rect2D& inner) {
     Context& context = layout.getContext();
     breakLines(layout, inner.width);
     lineHeights.clear();
@@ -360,11 +360,11 @@ void Linear::arrangeLines(LayoutContext& layout, const math::Rect& inner) {
 }
 
 // A container that clips its children, such as a panel, cuts them at the edges of its box, padding included, so content taller than the container never draws over what lies around it, and a row whose lines overflow it cuts them a little past those edges, so the focus rings of the children still show.
-void Linear::render(Context& context, const math::Rect&) {
+void Linear::render(Context& context, const math::Rect2D&) {
     drawClipped(context, getBounds());
 }
 
-void Linear::drawClipped(Context& context, const math::Rect& clip) {
+void Linear::drawClipped(Context& context, const math::Rect2D& clip) {
     const bool clipped = clipsChildren() || overflowing;
     if (clipsChildren()) {
         context.pushClip(clip);
@@ -381,8 +381,8 @@ void Linear::drawClipped(Context& context, const math::Rect& clip) {
 }
 
 // Children that grow start from nothing but their margin and share the room the others leave along the main axis, so their content never pushes the container past its bounds, and a scroll that grows scrolls inside that room.
-void Linear::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
-    const math::Rect inner = bounds.inset(getPadding(layout.getContext()));
+void Linear::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
+    const math::Rect2D inner = bounds.inset(getPadding(layout.getContext()));
     overflowing = false;
     if (horizontal && wrap) {
         if (!getLayoutChildren().empty()) {

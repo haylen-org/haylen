@@ -45,7 +45,7 @@ GroupPanoramas.waitColor = '#FF242A38'
 GroupPanoramas.waitText = '#FFE8EAF2'
 GroupPanoramas.waitTextSize = 34
 
-GroupPanoramas.bounds = m.box({-4.4, 0, -4.4}, {4.4, 2.8, 4.4})
+GroupPanoramas.bounds = m.box3d({-4.4, 0, -4.4}, {4.4, 2.8, 4.4})
 GroupPanoramas.yaw = math.rad(-20)
 GroupPanoramas.pitch = math.rad(30)
 
@@ -200,7 +200,7 @@ function GroupPanoramas:drawViews()
     self.group.fovAxis = 'horizontal'
     local width = (view.width - OrbitView.gap * 2) / 3
     for index, pane in ipairs(self.groupPanes) do
-        OrbitView.place(pane, m.rect(view.x + (index - 1) * (width + OrbitView.gap), view.y, width, view.height))
+        OrbitView.place(pane, m.rect2d(view.x + (index - 1) * (width + OrbitView.gap), view.y, width, view.height))
         pane.fovAxis = 'horizontal'
     end
     graphics3d.renderGroup(self:renderWorld(), self.group, self.groupPanes)

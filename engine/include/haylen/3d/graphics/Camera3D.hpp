@@ -18,10 +18,10 @@
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Plane.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -269,11 +269,11 @@ class Camera3D final {
     std::optional<AutoExposure> autoExposure{};
 
     // A plane of the world that replaces the near plane, so nothing in front of the camera and behind the plane draws, such as the world behind a mirror or a portal. The plane faces away from the camera, which lies behind it.
-    std::optional<math::Plane> obliquePlane{};
+    std::optional<math::Plane3D> obliquePlane{};
 
     // The part of the destination the view covers, and the part outside which it draws nothing, from (0, 0) at the top-left to (1, 1) at the bottom-right. Both may reach past the edges of the destination, such as a pane that scrolls half off the screen, whose view keeps the projection of its whole viewport and draws only inside the destination. The scissor is the viewport when it has none.
-    math::Rect viewport{0.0F, 0.0F, 1.0F, 1.0F};
-    std::optional<math::Rect> scissor{};
+    math::Rect2D viewport{0.0F, 0.0F, 1.0F, 1.0F};
+    std::optional<math::Rect2D> scissor{};
 
     // The layers the camera sees, as bits that the layers of what it draws share.
     std::uint32_t layers = 0xFFFFFFFFU;
@@ -356,16 +356,16 @@ class Camera3D final {
     [[nodiscard]] math::Mat4 getEyeProjectionMatrix(Eye eye, math::Vec2 size, math::Mat4::DepthRange depthRange, bool reversedDepth) const;
 
     // Returns the area that the view covers in a destination, in the units of the destination, such as the design units of the screen or the pixels of a render target.
-    [[nodiscard]] math::Rect getViewArea(const math::Rect& destination) const;
+    [[nodiscard]] math::Rect2D getViewArea(const math::Rect2D& destination) const;
 
     // Returns where a point of the world lands in the destination, in its units, with the distance in meters in front of the camera, which is negative behind it.
-    [[nodiscard]] math::Vec3 project(math::Vec3 point, const math::Rect& destination) const;
+    [[nodiscard]] math::Vec3 project(math::Vec3 point, const math::Rect2D& destination) const;
 
     // Returns the point of the world that lands on a point of the destination, in its units, at the distance in meters in front of the camera.
-    [[nodiscard]] math::Vec3 unproject(math::Vec2 point, float depth, const math::Rect& destination) const;
+    [[nodiscard]] math::Vec3 unproject(math::Vec2 point, float depth, const math::Rect2D& destination) const;
 
     // Returns the ray that the camera sees through a point of the destination, in its units, from the near plane and without an end, such as what lies under the pointer.
-    [[nodiscard]] math::Ray3D getRay(math::Vec2 point, const math::Rect& destination) const;
+    [[nodiscard]] math::Ray3D getRay(math::Vec2 point, const math::Rect2D& destination) const;
 
     // The checks of the fields that the methods use, which throw `std::invalid_argument` with a sentence that names the field.
     static void checkFieldOfView(float value);
@@ -396,7 +396,7 @@ class Camera3D final {
 
     // Throws `std::invalid_argument` for a camera with effects and an oblique plane, whose depth does not keep the distance that the effects read from it.
     void checkEffects() const;
-    static void checkPart(const math::Rect& value);
+    static void checkPart(const math::Rect2D& value);
 
   private:
     // Returns the projection of the aspect without the oblique plane and the jitter, with depth from 0 at the near plane to 1 at the far plane, which places points of the view.
@@ -407,7 +407,7 @@ class Camera3D final {
     [[nodiscard]] math::Mat4 makeScreenProjection(math::Vec3 eye, math::Mat4::DepthRange depthRange, bool reversedDepth) const;
     [[nodiscard]] const Stereo& getCheckedStereo() const;
     [[nodiscard]] static math::Mat4 getViewOf(const math::Quat& orientation, math::Vec3 from) noexcept;
-    [[nodiscard]] static math::Vec2 toDevice(math::Vec2 point, const math::Rect& area);
+    [[nodiscard]] static math::Vec2 toDevice(math::Vec2 point, const math::Rect2D& area);
 };
 
 } // namespace haylen::graphics3d

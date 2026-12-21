@@ -34,7 +34,7 @@ float Carousel::getIndicatorHeight(Context& context) const {
 }
 
 // The pages lie above the row of the dots.
-math::Rect Carousel::getPageArea(Context& context, const math::Rect& bounds) const {
+math::Rect2D Carousel::getPageArea(Context& context, const math::Rect2D& bounds) const {
     return {bounds.x, bounds.y, bounds.width, std::max(0.0F, bounds.height - getIndicatorHeight(context))};
 }
 
@@ -50,8 +50,8 @@ math::Vec2 Carousel::measureContent(LayoutContext& layout, const Constraints& co
 }
 
 // Every page lies over the whole area of the pages, and the carousel slides the pages sideways only as it draws them.
-void Carousel::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
-    const math::Rect area = getPageArea(layout.getContext(), bounds);
+void Carousel::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
+    const math::Rect2D area = getPageArea(layout.getContext(), bounds);
     for (Component* child : getLayoutChildren()) {
         child->arrange(layout, area);
     }
@@ -61,7 +61,7 @@ GestureInterest Carousel::getGestureInterest(const PointerEvent&) const {
     return {.tap = true, .scrollsHorizontally = countPages() > 1};
 }
 
-void Carousel::render(Context& context, const math::Rect& bounds) {
+void Carousel::render(Context& context, const math::Rect2D& bounds) {
     const std::size_t count = countPages();
     if (count == 0) {
         return;
@@ -72,7 +72,7 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
         invalidateHighlight();
     }
 
-    const math::Rect area = getPageArea(context, bounds);
+    const math::Rect2D area = getPageArea(context, bounds);
 
     // The swipe takes the area of the pages under their content, the arrows and the dots, which win the pointer over it. A drag over the pages follows the finger, also once the carousel takes a finger that went down on the content of a page and travelled along the pages, and a release past a fifth of the width turns the page.
     ImGuiButtonFlags swiping = ImGuiButtonFlags_None;
@@ -145,7 +145,7 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
 }
 
 // Pages other than the current one draw while they slide in or out, and their controls stay out of navigation.
-void Carousel::drawPages(Context& context, const math::Rect& area) {
+void Carousel::drawPages(Context& context, const math::Rect2D& area) {
     // The pages run from the right in a right-to-left UI, where a drag to the right moves forward.
     const float position = shown - (context.isRightToLeft() ? -dragged : dragged) / std::max(1.0F, area.width);
     const LayoutContext layout(context);
@@ -164,7 +164,7 @@ void Carousel::drawPages(Context& context, const math::Rect& area) {
         const bool outside = context.getFocus().areTargetsSuspended();
         context.getFocus().suspendTargets(outside || !current);
         // A page slides from the place the layout gave it by whole pixels of the screen.
-        const math::Rect placed = context.mirror({area.x + offset * area.width, area.y, area.width, area.height}, area);
+        const math::Rect2D placed = context.mirror({area.x + offset * area.width, area.y, area.width, area.height}, area);
         context.pushTranslation({layout.roundX(placed.x - area.x), 0.0F});
         shownPage->draw(context);
         context.popTranslation();
@@ -183,26 +183,26 @@ bool Carousel::hasArrow(int direction, std::size_t count) const noexcept {
     return loop || (next >= 1 && next <= static_cast<int>(count));
 }
 
-math::Rect Carousel::getArrow(Context& context, const math::Rect& area, int direction) const {
+math::Rect2D Carousel::getArrow(Context& context, const math::Rect2D& area, int direction) const {
     const float radius = context.getMetric(Theme::Metric::ControlHeight) * 0.4F;
     const float margin = context.getMetric(Theme::Metric::ItemSpacing);
     const float x = direction < 0 ? area.x + margin + radius : area.getRight() - margin - radius;
     return context.mirror({x - radius, area.getCenter().y - radius, radius * 2.0F, radius * 2.0F}, area);
 }
 
-math::Rect Carousel::getDots(Context& context, const math::Rect& bounds, std::size_t count) const {
-    const math::Rect row{bounds.x, getPageArea(context, bounds).getBottom(), bounds.width, getIndicatorHeight(context)};
+math::Rect2D Carousel::getDots(Context& context, const math::Rect2D& bounds, std::size_t count) const {
+    const math::Rect2D row{bounds.x, getPageArea(context, bounds).getBottom(), bounds.width, getIndicatorHeight(context)};
     const float size = context.getMetric(Theme::Metric::PageIndicatorSize);
     const float width = size * (static_cast<float>(count) * 2.0F - 1.0F);
     return {std::floor(row.getCenter().x - width * 0.5F), std::floor(row.getCenter().y - size * 0.5F), width, size};
 }
 
-math::Rect Carousel::getDot(Context& context, const math::Rect& dots, std::size_t index) const {
+math::Rect2D Carousel::getDot(Context& context, const math::Rect2D& dots, std::size_t index) const {
     const float size = context.getMetric(Theme::Metric::PageIndicatorSize);
     return context.mirror({dots.x + size * 2.0F * static_cast<float>(index), dots.y, size, size}, dots);
 }
 
-int Carousel::interactArrows(Context& context, const math::Rect& area, std::size_t count) {
+int Carousel::interactArrows(Context& context, const math::Rect2D& area, std::size_t count) {
     const float radius = context.getMetric(Theme::Metric::ControlHeight) * 0.4F;
     int moved = 0;
     for (const int direction : {-1, 1}) {
@@ -225,9 +225,9 @@ int Carousel::interactArrows(Context& context, const math::Rect& area, std::size
     return moved;
 }
 
-int Carousel::interactIndicators(Context& context, const math::Rect& bounds, std::size_t count) {
+int Carousel::interactIndicators(Context& context, const math::Rect2D& bounds, std::size_t count) {
     const float size = context.getMetric(Theme::Metric::PageIndicatorSize);
-    const math::Rect dots = getDots(context, bounds, count);
+    const math::Rect2D dots = getDots(context, bounds, count);
     int picked = 0;
     hoveredDot = -1;
 
@@ -268,8 +268,8 @@ void Carousel::paintHighlight(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
-    const math::Rect area = getPageArea(context, bounds);
+    const math::Rect2D& bounds = paintContext.getContent();
+    const math::Rect2D area = getPageArea(context, bounds);
     const float radius = context.getMetric(Theme::Metric::ControlHeight) * 0.4F;
     for (const int direction : {-1, 1}) {
         if (!arrows || !hasArrow(direction, count)) {
@@ -277,7 +277,7 @@ void Carousel::paintHighlight(PaintContext& paintContext, Painter& painter) {
         }
 
         const InteractionState& state = arrowStates[direction < 0 ? 0U : 1U];
-        const math::Rect button = getArrow(context, area, direction);
+        const math::Rect2D button = getArrow(context, area, direction);
         const math::Color raised = context.getColor(Theme::Color::Raised);
         math::Color fill = raised;
         if (state.has(InteractionState::State::Pressed)) {
@@ -295,7 +295,7 @@ void Carousel::paintHighlight(PaintContext& paintContext, Painter& painter) {
     }
 
     const float size = context.getMetric(Theme::Metric::PageIndicatorSize);
-    const math::Rect dots = getDots(context, bounds, count);
+    const math::Rect2D dots = getDots(context, bounds, count);
     for (std::size_t index = 0; index < count; ++index) {
         const bool current = static_cast<int>(index) + 1 == page;
         const Theme::Color otherPage = static_cast<int>(index) == hoveredDot ? Theme::Color::TextMuted : Theme::Color::BorderStrong;

@@ -30,9 +30,9 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
@@ -91,7 +91,7 @@ class World final {
     SoftBody3D addSoftBody(const SoftBody3D::Options& options);
 
     // Fills `softBodies` with the soft bodies whose bounds overlap the box and whose category the mask takes, which helpers such as wind act on. It clears the list first and allocates nothing once it grew.
-    void querySoftBodies(const math::Box& box, std::vector<SoftBody3D>& softBodies, std::uint32_t mask = ~std::uint32_t{0});
+    void querySoftBodies(const math::Box3D& box, std::vector<SoftBody3D>& softBodies, std::uint32_t mask = ~std::uint32_t{0});
 
     // The joints that the last step broke.
     [[nodiscard]] const std::vector<JointBreak>& getJointBreaks() const noexcept {
@@ -171,8 +171,8 @@ class World final {
 
     // The bodies whose shape holds the point or overlaps the sphere, each once, such as what lies under a finger or in the blast of an explosion, and the bodies whose bounds overlap the box, which the broad phase alone answers, so it costs the least and finds bodies near the box that a shape query would leave out.
     void queryPoint(math::Vec3 point, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter = {});
-    void querySphere(const math::Sphere& sphere, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter = {});
-    void queryBox(const math::Box& box, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter = {});
+    void querySphere(const math::Sphere3D& sphere, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter = {});
+    void queryBox(const math::Box3D& box, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter = {});
 
     // Casts every ray of the batch and keeps the closest hit of each. The rays spread over the workers of the job system, with the thread of the call taking its share. Throws as `raycast` does for a ray of the batch, and `std::logic_error` while a world casts the batch in the background.
     void raycastBatch(RayBatch3D& batch, const PhysicsQueryFilter3D& filter = {});
@@ -350,7 +350,7 @@ class World final {
     [[nodiscard]] Simulation::QueryFilter resolveFilter(const PhysicsQueryFilter3D& filter);
 
     // How far a ray needs to reach within the bounds of the bodies, or nothing when it can hit nothing.
-    [[nodiscard]] static std::optional<float> reachOf(const math::Ray3D& ray, const math::Box& bounds);
+    [[nodiscard]] static std::optional<float> reachOf(const math::Ray3D& ray, const math::Box3D& bounds);
 
     [[nodiscard]] RaycastHit3D makeHit(const Simulation::Hit& hit, float castLength, float reach);
     [[nodiscard]] std::optional<RaycastHit3D> castRay(const math::Ray3D& ray, Simulation::Collect collect, const PhysicsQueryFilter3D& filter);
@@ -359,8 +359,8 @@ class World final {
     void takeBodies(std::vector<Body>& bodies);
 
     // Checks every ray of a batch, marks the batch as cast and returns the bounds of the bodies that its rays reach within.
-    [[nodiscard]] math::Box prepareBatch(const RayBatch3D& batch) const;
-    void castBatchRays(RayBatch3D& batch, std::size_t begin, std::size_t end, const Simulation::QueryFilter& filter, const math::Box& bounds);
+    [[nodiscard]] math::Box3D prepareBatch(const RayBatch3D& batch) const;
+    void castBatchRays(RayBatch3D& batch, std::size_t begin, std::size_t end, const Simulation::QueryFilter& filter, const math::Box3D& bounds);
 
     // Checks the settings with a changed value and hands them to the simulation, so a value out of range leaves the world as it was.
     void reconfigure(const WorldSettings& changed);

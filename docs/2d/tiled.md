@@ -378,7 +378,7 @@ local loaded, loading = {}, {}
 
 -- Whether the area of an entry overlaps the visible area grown by a margin.
 local function near(entry, margin)
-    return m.rect(entry.x, entry.y, entry.width, entry.height):intersects(camera:visibleBounds():expanded(margin))
+    return m.rect2d(entry.x, entry.y, entry.width, entry.height):intersects(camera:visibleBounds():expanded(margin))
 end
 
 scene.push({

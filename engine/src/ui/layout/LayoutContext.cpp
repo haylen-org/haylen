@@ -44,7 +44,7 @@ float LayoutContext::ceilY(float value) const noexcept {
     return ceilTo(value, density.y);
 }
 
-math::Rect LayoutContext::roundEdges(const math::Rect& rect) const noexcept {
+math::Rect2D LayoutContext::roundEdges(const math::Rect2D& rect) const noexcept {
     const float left = roundX(rect.x);
     const float top = roundY(rect.y);
     const float right = roundX(rect.x + rect.width);

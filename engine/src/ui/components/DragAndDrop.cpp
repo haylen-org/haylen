@@ -12,7 +12,7 @@
 
 namespace haylen::ui {
 
-DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& component, std::string_view entry, std::string_view image, ImGuiID part, const math::Rect& bounds, bool carries) {
+DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& component, std::string_view entry, std::string_view image, ImGuiID part, const math::Rect2D& bounds, bool carries) {
     Result result;
     const ImGuiID item = part;
     const Component::CommonProperties& common = component.getCommon();
@@ -71,12 +71,12 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
 }
 
 // The picture draws in the drag layer above every GUI, centered where the entry would be if it followed the pointer from where the press took it, but never so far that the pointer leaves it, on a panel that lets what lies under it show through.
-void DragAndDrop::drawPicture(Context& context, std::string_view image, const math::Rect& bounds, math::Vec2 start, math::Vec2 position) {
+void DragAndDrop::drawPicture(Context& context, std::string_view image, const math::Rect2D& bounds, math::Vec2 start, math::Vec2 position) {
     const float side = std::min(bounds.width, bounds.height);
     const float half = side * 0.5F;
     const math::Vec2 grab = bounds.getCenter() - start;
     const math::Vec2 center = position + math::Vec2{std::clamp(grab.x, -half, half), std::clamp(grab.y, -half, half)};
-    const math::Rect picture{center.x - half, center.y - half, side, side};
+    const math::Rect2D picture{center.x - half, center.y - half, side, side};
     const math::Color panel = context.getColor(Theme::Color::Raised);
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
 
@@ -99,7 +99,7 @@ void DragAndDrop::drawPicture(Context& context, std::string_view image, const ma
     context.endDragLayer();
 }
 
-void DragAndDrop::drawCarried(Context& context, ImGuiID item, const math::Rect& bounds) {
+void DragAndDrop::drawCarried(Context& context, ImGuiID item, const math::Rect2D& bounds) {
     const DragSession& drag = context.getDrag();
     if (!drag.isCarried() || drag.getPayload().image.empty() || context.getFocus().getFocusedTarget() != item) {
         return;

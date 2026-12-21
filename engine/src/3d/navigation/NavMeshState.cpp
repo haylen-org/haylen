@@ -237,7 +237,7 @@ void NavMesh::State::start() {
 
 std::vector<MeshLink> NavMesh::State::collectLinks(int x, int z) const {
     std::vector<MeshLink> found;
-    const math::Box ground = grid.getColumnBounds(x, z);
+    const math::Box3D ground = grid.getColumnBounds(x, z);
     for (const auto& [id, link] : links) {
         const math::Vec3 start = link.link.start;
         if (start.x >= ground.min.x && start.x < ground.max.x && start.z >= ground.min.z && start.z < ground.max.z) {
@@ -250,9 +250,9 @@ std::vector<MeshLink> NavMesh::State::collectLinks(int x, int z) const {
 
 std::vector<Obstacle> NavMesh::State::collectObstacles(int x, int z) const {
     std::vector<Obstacle> found;
-    const math::Box reach = grid.getBakeBounds(x, z, settings.cellSize);
+    const math::Box3D reach = grid.getBakeBounds(x, z, settings.cellSize);
     for (const auto& [id, obstacle] : obstacles) {
-        const math::Box bounds = getObstacleBounds(obstacle);
+        const math::Box3D bounds = getObstacleBounds(obstacle);
         if (bounds.min.x <= reach.max.x && bounds.max.x >= reach.min.x && bounds.min.z <= reach.max.z && bounds.max.z >= reach.min.z) {
             found.push_back(obstacle);
         }
@@ -345,7 +345,7 @@ void NavMesh::State::finish(std::size_t index, core::JobSystem::Result<Built> re
     }
 }
 
-void NavMesh::State::markColumns(const math::Box& area, const std::shared_ptr<const SourceGeometry>& source) {
+void NavMesh::State::markColumns(const math::Box3D& area, const std::shared_ptr<const SourceGeometry>& source) {
     // Every column whose border reaches the area changes, so the edges of neighboring tiles keep meeting.
     const float border = static_cast<float>(grid.borderCells) * settings.cellSize;
     const TileGrid::Range range = grid.getRange(area.expanded(border));
@@ -380,7 +380,7 @@ void NavMesh::State::markLinkColumn(const Link& link) {
     markColumn(grid.getIndex(range.minX, range.minZ));
 }
 
-math::Box NavMesh::State::getObstacleBounds(const Obstacle& obstacle) const noexcept {
+math::Box3D NavMesh::State::getObstacleBounds(const Obstacle& obstacle) const noexcept {
     const float reach = settings.agentRadius;
     if (obstacle.shape == Obstacle::Shape::Cylinder) {
         const float radius = obstacle.radius + reach;

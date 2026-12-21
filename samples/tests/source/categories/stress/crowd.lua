@@ -150,7 +150,7 @@ end
 
 function Crowd:enter()
     local world = self:renderWorld()
-    self:look({bounds = m.box({-Crowd.extent, 0, -Crowd.extent}, {Crowd.extent, 1.5, Crowd.extent})})
+    self:look({bounds = m.box3d({-Crowd.extent, 0, -Crowd.extent}, {Crowd.extent, 1.5, Crowd.extent})})
     self:buildSquare(world)
     self.meshes = {}
     for name, shape in pairs(Crowd.shapes()) do
@@ -252,7 +252,7 @@ function Crowd:buildSquare(world)
         local size = Crowd.planterHalf * 2
         world:add({mesh = box, materials = {planterMaterial}, transform = m.compose({x, height / 2, z}, m.quat(), {size, height, size})})
         world:add({mesh = bush, materials = {bushMaterial}, transform = m.compose({x, 0, z})})
-        self.geometry:addBox(m.obb(m.vec3(x, height / 2, z), nil, m.vec3(Crowd.planterHalf, height / 2, Crowd.planterHalf)))
+        self.geometry:addBox(m.obb3d(m.vec3(x, height / 2, z), nil, m.vec3(Crowd.planterHalf, height / 2, Crowd.planterHalf)))
     end
 end
 
@@ -352,7 +352,7 @@ end
 
 -- A tap or the action button calls the walkers to the point of the square under it.
 function Crowd:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         self:call(hit.point)
     end

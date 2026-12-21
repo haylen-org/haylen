@@ -13,11 +13,11 @@ local Forces = haylen.class('Forces', Stage3D)
 
 Forces.yaw = math.rad(-25)
 Forces.pitch = math.rad(22)
-Forces.bounds = m.box({-2.6, 0, -1.6}, {2.6, 3, 1.6})
+Forces.bounds = m.box3d({-2.6, 0, -1.6}, {2.6, 3, 1.6})
 
 -- The height of the mouth of the nozzle, the part of the plinth it moves on and the particles of a burst.
 Forces.mouth = 0.25
-Forces.reach = m.box({-2.2, 0, -1.3}, {2.2, 0, 1.3})
+Forces.reach = m.box3d({-2.2, 0, -1.3}, {2.2, 0, 1.3})
 Forces.burstCount = 150
 
 Forces.code = [[

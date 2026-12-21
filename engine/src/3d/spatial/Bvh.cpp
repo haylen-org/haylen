@@ -10,7 +10,7 @@
 
 namespace haylen::spatial3d {
 
-void Bvh::set(std::uint64_t id, const math::Box& bounds) {
+void Bvh::set(std::uint64_t id, const math::Box3D& bounds) {
     EntryBounds::requireValid(bounds);
     const auto existing = positions.find(id);
     if (existing != positions.end()) {
@@ -28,9 +28,9 @@ void Bvh::set(std::uint64_t id, const math::Box& bounds) {
     state = State::Changed;
 }
 
-void Bvh::setAll(std::span<const std::uint64_t> ids, std::span<const math::Box> bounds) {
+void Bvh::setAll(std::span<const std::uint64_t> ids, std::span<const math::Box3D> bounds) {
     EntryBounds::requireBatch(ids.size(), bounds.size());
-    for (const math::Box& box : bounds) {
+    for (const math::Box3D& box : bounds) {
         EntryBounds::requireValid(box);
     }
 
@@ -65,7 +65,7 @@ void Bvh::clear() noexcept {
 }
 
 void Bvh::build() {
-    std::vector<math::Box> boxes;
+    std::vector<math::Box3D> boxes;
     boxes.reserve(entries.size());
     for (const Entry& entry : entries) {
         boxes.push_back(entry.bounds);
@@ -96,7 +96,7 @@ void Bvh::refit() {
 
     // clang-format off
     tree.refit([this](std::uint32_t first, std::uint32_t count) {
-        math::Box box = entries[first].bounds;
+        math::Box3D box = entries[first].bounds;
         for (std::uint32_t entry = first + 1; entry < first + count; ++entry) {
             box = box.merged(entries[entry].bounds);
         }
@@ -117,7 +117,7 @@ bool Bvh::contains(std::uint64_t id) const {
     return positions.contains(id);
 }
 
-std::optional<math::Box> Bvh::getBounds(std::uint64_t id) const {
+std::optional<math::Box3D> Bvh::getBounds(std::uint64_t id) const {
     const auto existing = positions.find(id);
     if (existing == positions.end()) {
         return std::nullopt;
@@ -134,20 +134,20 @@ template <typename Accepts> void Bvh::keep(std::uint32_t first, std::uint32_t co
     }
 }
 
-void Bvh::query(const math::Box& area, std::vector<std::uint64_t>& ids) const {
+void Bvh::query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const {
     requireBuilt();
     EntryBounds::requireValid(area);
     ids.clear();
-    const auto overlaps = [&area](const math::Box& box) { return box.intersects(area); };
+    const auto overlaps = [&area](const math::Box3D& box) { return box.intersects(area); };
     tree.visit(overlaps, [&](std::uint32_t first, std::uint32_t count) { keep(first, count, overlaps, ids); });
     std::ranges::sort(ids);
 }
 
-void Bvh::querySphere(const math::Sphere& sphere, std::vector<std::uint64_t>& ids) const {
+void Bvh::querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const {
     requireBuilt();
     EntryBounds::requireSphere(sphere);
     ids.clear();
-    const auto touches = [&sphere](const math::Box& box) { return EntryBounds::touches(box, sphere); };
+    const auto touches = [&sphere](const math::Box3D& box) { return EntryBounds::touches(box, sphere); };
     tree.visit(touches, [&](std::uint32_t first, std::uint32_t count) { keep(first, count, touches, ids); });
     std::ranges::sort(ids);
 }
@@ -158,11 +158,11 @@ void Bvh::queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const {
 }
 
 // A node whose box lies wholly inside the frustum holds only entries inside it, and they lie next to each other, so they join without a test.
-void Bvh::queryFrustum(const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const {
+void Bvh::queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const {
     requireBuilt();
     ids.clear();
-    const auto all = [](const math::Box&) { return true; };
-    const auto visible = [&frustum](const math::Box& box) { return frustum.classify(box) != math::Frustum::Containment::Outside; };
+    const auto all = [](const math::Box3D&) { return true; };
+    const auto visible = [&frustum](const math::Box3D& box) { return frustum.classify(box) != math::Frustum3D::Containment::Outside; };
     tree.visitFrustum(frustum, [&](std::uint32_t first, std::uint32_t count) { keep(first, count, all, ids); }, [&](std::uint32_t first, std::uint32_t count) { keep(first, count, visible, ids); });
     std::ranges::sort(ids);
 }

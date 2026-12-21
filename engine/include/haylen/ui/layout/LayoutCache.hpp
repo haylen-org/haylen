@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 
@@ -45,10 +45,10 @@ class LayoutCache final {
     }
 
     // The rectangle of the last arrange, margin included, and whether one happened.
-    [[nodiscard]] const std::optional<math::Rect>& getArranged() const noexcept {
+    [[nodiscard]] const std::optional<math::Rect2D>& getArranged() const noexcept {
         return arranged;
     }
-    void setArranged(const math::Rect& rect) noexcept {
+    void setArranged(const math::Rect2D& rect) noexcept {
         arranged = rect;
         arrangePending = false;
     }
@@ -59,7 +59,7 @@ class LayoutCache final {
     std::array<Measure, kMeasures> measures{};
     std::uint8_t count = 0;
     std::uint8_t next = 0;
-    std::optional<math::Rect> arranged;
+    std::optional<math::Rect2D> arranged;
     bool arrangePending = true;
 };
 

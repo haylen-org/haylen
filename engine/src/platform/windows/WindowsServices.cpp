@@ -67,7 +67,7 @@ void WindowsServices::provide(RuntimePlugin& runtime) {
         .style = [window](const WindowStyle& value) { window->setStyle(value); },
         .background = &WindowsServices::setWindowBackground,
         .frame = &WindowsDesktop::setFrame,
-        .passthrough = [windowsDesktop](Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) { windowsDesktop->setPassthrough(mode, regions); },
+        .passthrough = [windowsDesktop](Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions) { windowsDesktop->setPassthrough(mode, regions); },
         .drag = &WindowsDesktop::startDrag,
         .watch = [windowsDesktop] { windowsDesktop->watch(); },
         .update = [windowsDesktop] { windowsDesktop->update(); },

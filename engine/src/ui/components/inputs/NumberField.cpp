@@ -53,17 +53,17 @@ math::Vec2 NumberField::measureContent(LayoutContext& layout, const Constraints&
     return size;
 }
 
-NumberField::Parts NumberField::getParts(const Context& context, const math::Rect& bounds) {
+NumberField::Parts NumberField::getParts(const Context& context, const math::Rect2D& bounds) {
     const float side = bounds.height;
     return {
         .minus = context.mirror({bounds.x, bounds.y, side, side}, bounds),
         .plus = context.mirror({bounds.getRight() - side, bounds.y, side, side}, bounds),
-        .middle = math::Rect::fromMinMax({bounds.x + side + 4.0F, bounds.y}, {bounds.getRight() - side - 4.0F, bounds.getBottom()}),
+        .middle = math::Rect2D::fromMinMax({bounds.x + side + 4.0F, bounds.y}, {bounds.getRight() - side - 4.0F, bounds.getBottom()}),
     };
 }
 
 // The signs of the buttons are strokes of one weight, so the minus is as long and as thick as the bar of the plus, which the hyphen of a font is not.
-void NumberField::paintSign(Painter& painter, Context& context, const math::Rect& button, bool plus) {
+void NumberField::paintSign(Painter& painter, Context& context, const math::Rect2D& button, bool plus) {
     const math::Vec2 center = button.getCenter();
     const float arm = std::round(button.height * kSignArm);
     const float width = std::round(context.getMetric(Theme::Metric::StrokeWidth) * kSignWeight);
@@ -103,7 +103,7 @@ void NumberField::recordCaret(Context& context) {
     field.paintCaret(painter, context);
 }
 
-void NumberField::render(Context& context, const math::Rect& bounds) {
+void NumberField::render(Context& context, const math::Rect2D& bounds) {
     const Parts parts = getParts(context, bounds);
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
 

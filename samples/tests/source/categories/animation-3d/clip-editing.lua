@@ -66,7 +66,7 @@ function ClipEditing:enter()
         view.player:on('event', function() view.glow = ClipEditing.glowTime end, {owner = self})
         self.views[pane] = view
     end
-    self:look({bounds = m.box({-2.6, 0, -1.8}, {2.6, 2.6, 1.8})})
+    self:look({bounds = m.box3d({-2.6, 0, -1.8}, {2.6, 2.6, 1.8})})
     self:ground()
     self:title(1, 'Original, baked at 60 keys a second')
     self:applyEdit()

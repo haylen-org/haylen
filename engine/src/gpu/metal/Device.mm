@@ -1367,7 +1367,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     }
 }
 
-void Device::applyViewport(const math::Rect& pixels) {
+void Device::applyViewport(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }
@@ -1379,7 +1379,7 @@ void Device::applyViewport(const math::Rect& pixels) {
     }
 }
 
-void Device::applyScissor(const math::Rect& pixels) {
+void Device::applyScissor(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }

@@ -21,7 +21,7 @@ RawShaders.ballRadius = 0.28
 RawShaders.blobHeight = 0.42
 RawShaders.blobBox = m.vec3(1.3, 0.84, 0.84)
 
-RawShaders.bounds = m.box({-1.35, 0, -0.5}, {1.45, 1.15, 0.5})
+RawShaders.bounds = m.box3d({-1.35, 0, -0.5}, {1.45, 1.15, 0.5})
 RawShaders.yaw = math.rad(-12)
 RawShaders.pitch = math.rad(22)
 

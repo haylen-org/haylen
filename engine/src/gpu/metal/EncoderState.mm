@@ -136,11 +136,11 @@ void EncoderState::setSampler(gpu::Device::Stage stage, id<MTLSamplerState> samp
     }
 }
 
-void EncoderState::setViewport(const math::Rect& pixels) {
+void EncoderState::setViewport(const math::Rect2D& pixels) {
     setViewport({.originX = pixels.x, .originY = pixels.y, .width = pixels.width, .height = pixels.height, .znear = 0.0, .zfar = 1.0});
 }
 
-void EncoderState::setScissor(const math::Rect& pixels) {
+void EncoderState::setScissor(const math::Rect2D& pixels) {
     const long left = std::clamp(std::lround(pixels.x), 0L, static_cast<long>(width));
     const long top = std::clamp(std::lround(pixels.y), 0L, static_cast<long>(height));
     const long right = std::clamp(std::lround(pixels.x + pixels.width), left, static_cast<long>(width));

@@ -227,7 +227,7 @@ void Fracture3D::ageAndTrim(float deltaSeconds) {
 }
 
 // A side of a cut is as thick as its farthest corner from the plane.
-float Fracture3D::getThickness(std::span<const math::Vec3> points, const math::Plane& plane) noexcept {
+float Fracture3D::getThickness(std::span<const math::Vec3> points, const math::Plane3D& plane) noexcept {
     float thickness = 0.0F;
     for (const math::Vec3& point : points) {
         thickness = std::max(thickness, std::abs(plane.getSignedDistance(point)));
@@ -244,7 +244,7 @@ std::vector<math::Vec3> Fracture3D::weld(std::vector<math::Vec3> points) {
     return points;
 }
 
-std::vector<math::Vec3> Fracture3D::clip(std::span<const math::Vec3> triangles, const math::Plane& plane) {
+std::vector<math::Vec3> Fracture3D::clip(std::span<const math::Vec3> triangles, const math::Plane3D& plane) {
     std::vector<math::Vec3> kept;
     for (std::size_t first = 0; first + 2 < triangles.size(); first += 3) {
         for (std::size_t corner = 0; corner < 3; ++corner) {
@@ -304,7 +304,7 @@ std::vector<Fracture3D::Piece> Fracture3D::cut(const Backend& backend, const Col
         const math::Vec3 normal = random.onSphere();
         std::vector<Part> next;
         for (Part& part : parts) {
-            const math::Plane plane = math::Plane::fromPoint(normal, point - part.offset);
+            const math::Plane3D plane = math::Plane3D::fromPoint(normal, point - part.offset);
             const std::vector<math::Vec3> behind = clip(part.triangles, plane);
             const std::vector<math::Vec3> front = clip(part.triangles, {.normal = -plane.normal, .distance = -plane.distance});
             if (behind.size() < 4 || front.size() < 4 || getThickness(behind, plane) < minPieceSize || getThickness(front, plane) < minPieceSize) {
@@ -348,7 +348,7 @@ std::vector<Fracture3D::Piece> Fracture3D::splitVoronoi(const Backend& backend, 
     }
 
     const std::vector<math::Vec3> surface = shape.getTriangles();
-    const math::Box bounds = shape.getBounds();
+    const math::Box3D bounds = shape.getBounds();
     math::Random random(seed);
     std::vector<math::Vec3> sites;
     for (std::size_t attempt = 0; sites.size() < count && attempt < count * 64; ++attempt) {
@@ -376,7 +376,7 @@ std::vector<Fracture3D::Piece> Fracture3D::splitVoronoi(const Backend& backend, 
             }
 
             const math::Vec3 halfway = (sites[index] + sites[other]) * 0.5F - offset;
-            const math::Plane plane = math::Plane::fromPoint(sites[other] - sites[index], halfway);
+            const math::Plane3D plane = math::Plane3D::fromPoint(sites[other] - sites[index], halfway);
             corners = clip(triangles, plane);
             thin = corners.size() < 4 || getThickness(corners, plane) < minPieceSize;
             if (thin) {

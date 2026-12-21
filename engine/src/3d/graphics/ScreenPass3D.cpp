@@ -8,7 +8,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -35,7 +35,7 @@ void ScreenPass3D::drawUniforms(graphics::Device& device, graphics::FrameCompose
     gpu::Device& gpu = device.getGpu();
     composer.beginPass({.colors = std::span(&color, 1), .label = label});
 
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     gpu.applyPipeline(pipeline);

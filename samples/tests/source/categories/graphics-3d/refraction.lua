@@ -26,7 +26,7 @@ Refraction.tintDistance = 0.6
 
 -- The radius of the ball and the part of the floor it rolls over.
 Refraction.radius = 0.55
-Refraction.room = m.box({-2, Refraction.radius, -0.9}, {2, Refraction.radius, 2})
+Refraction.room = m.box3d({-2, Refraction.radius, -0.9}, {2, Refraction.radius, 2})
 
 -- The colors of the bars behind the ball.
 Refraction.bars = {
@@ -47,7 +47,7 @@ glass.attenuationDistance = math.huge
 ball.transform = m.compose({0.00, 0.55, 0.60})]]
 
 function Refraction:enter()
-    self:look({bounds = m.box({-2.3, 0, -2}, {2.3, 1.8, 1.3})})
+    self:look({bounds = m.box3d({-2.3, 0, -2}, {2.3, 1.8, 1.3})})
     local world = self:renderWorld()
     local light = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.83, b = 0.78, a = 1}, roughness = 0.8})
     local dark = graphics3d.newMaterial({baseColor = {r = 0.25, g = 0.25, b = 0.28, a = 1}, roughness = 0.8})
@@ -112,7 +112,7 @@ end
 
 -- A tap or the action button rolls the glass to the point of the floor that the ray meets.
 function Refraction:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), self.ballPoint))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), self.ballPoint))
     if hit then
         local room = Refraction.room
         self.ballPoint = m.vec3(m.clamp(hit.point.x, room.min.x, room.max.x), Refraction.radius, m.clamp(hit.point.z, room.min.z, room.max.z))

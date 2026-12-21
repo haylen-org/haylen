@@ -51,7 +51,7 @@ math::Vec2 FormField::measureContent(LayoutContext& layout, const Constraints& c
     return size;
 }
 
-void FormField::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void FormField::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing) * 0.5F;
     float y = bounds.y;
@@ -73,7 +73,7 @@ void FormField::arrangeContent(LayoutContext& layout, const math::Rect& bounds) 
 }
 
 // Screen readers read the control of the field by the label of the field, as the label names the control for the people who see it.
-void FormField::render(Context& context, const math::Rect&) {
+void FormField::render(Context& context, const math::Rect2D&) {
     AccessibilityTree& accessibility = context.getAccessibility();
     const std::string_view outer = accessibility.beginFieldLabel(context.getText(label));
     drawChildren(context);
@@ -83,7 +83,7 @@ void FormField::render(Context& context, const math::Rect&) {
 // The label paints above the control and the note below it, around the place of the children.
 void FormField::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     if (!label.isEmpty()) {
         std::string& labelText = context.getFrameText();
         labelText.append(context.getText(label));

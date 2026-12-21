@@ -34,8 +34,8 @@
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/3d/spatial/Octree.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/MatrixBatch.hpp"
@@ -43,7 +43,7 @@
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -304,7 +304,7 @@ class AlgorithmBenchmark final {
             const math::Vec3 center{random.range(-90.0F, 90.0F), 15.0F, random.range(-90.0F, 90.0F)};
             towers.addBox({.center = center, .rotation = math::Quat::identity(), .halfExtents = {random.range(2.0F, 6.0F), 15.0F, random.range(2.0F, 6.0F)}});
         }
-        const navigation3d::NavVolume3D::Settings settings{.cellSize = 0.5F, .agentRadius = 0.5F, .bounds = math::Box{{-100.0F, 0.0F, -100.0F}, {100.0F, 40.0F, 100.0F}}};
+        const navigation3d::NavVolume3D::Settings settings{.cellSize = 0.5F, .agentRadius = 0.5F, .bounds = math::Box3D{{-100.0F, 0.0F, -100.0F}, {100.0F, 40.0F, 100.0F}}};
         measureCold("3D volume bake 200x40x200 m, one thread", 3, [&] { (void)navigation3d::NavVolume3D::build(towers, settings); });
         measureCold("3D volume bake 200x40x200 m, job system", 3, [&] { (void)navigation3d::NavVolume3D::build(towers, settings, &jobs); });
 
@@ -360,8 +360,8 @@ class AlgorithmBenchmark final {
 
     // The queries that every 3D structure answers on one scene, so their times compare with each other and with a search through every box.
     struct SpatialQueries {
-        std::vector<math::Box> areas;
-        std::vector<math::Frustum> frustums;
+        std::vector<math::Box3D> areas;
+        std::vector<math::Frustum3D> frustums;
         std::vector<math::Ray3D> rays;
         std::vector<math::Vec3> points;
     };
@@ -371,12 +371,12 @@ class AlgorithmBenchmark final {
         for (int query = 0; query < 1000; ++query) {
             const math::Vec3 place{random.range(-500.0F, 500.0F), random.range(-50.0F, 50.0F), random.range(-500.0F, 500.0F)};
             const math::Vec3 aim{random.range(-500.0F, 500.0F), 0.0F, random.range(-500.0F, 500.0F)};
-            queries.areas.push_back(math::Box::fromCenter(place, {20.0F, 20.0F, 20.0F}));
+            queries.areas.push_back(math::Box3D::fromCenter(place, {20.0F, 20.0F, 20.0F}));
             queries.rays.push_back(math::Ray3D::between(place, aim));
             queries.points.push_back(place);
             if (query < 100) {
                 const math::Mat4 viewProjection = math::Mat4::perspective({.aspect = 16.0F / 9.0F, .nearPlane = 0.1F, .farPlane = 300.0F}) * math::Mat4::lookAt(place, aim);
-                queries.frustums.push_back(math::Frustum::fromMatrix(viewProjection, math::Mat4::DepthRange::ZeroToOne));
+                queries.frustums.push_back(math::Frustum3D::fromMatrix(viewProjection, math::Mat4::DepthRange::ZeroToOne));
             }
         }
 
@@ -390,12 +390,12 @@ class AlgorithmBenchmark final {
         const std::string prefix = name;
         // clang-format off
         measure((prefix + ", 1000 box queries").c_str(), 5, [&] {
-            for (const math::Box& area : queries.areas) {
+            for (const math::Box3D& area : queries.areas) {
                 structure.query(area, ids);
             }
         });
         measure((prefix + ", 100 frustum queries").c_str(), 5, [&] {
-            for (const math::Frustum& frustum : queries.frustums) {
+            for (const math::Frustum3D& frustum : queries.frustums) {
                 structure.queryFrustum(frustum, ids);
             }
         });
@@ -417,13 +417,13 @@ class AlgorithmBenchmark final {
         constexpr std::size_t kCount = 100000;
         math::Random random(31);
         std::vector<std::uint64_t> ids;
-        std::vector<math::Box> boxes;
-        std::vector<math::Sphere> spheres;
+        std::vector<math::Box3D> boxes;
+        std::vector<math::Sphere3D> spheres;
         for (std::size_t index = 0; index < kCount; ++index) {
             const math::Vec3 center{random.range(-500.0F, 500.0F), random.range(-50.0F, 50.0F), random.range(-500.0F, 500.0F)};
             const math::Vec3 size{random.range(1.0F, 4.0F), random.range(1.0F, 4.0F), random.range(1.0F, 4.0F)};
             ids.push_back(index);
-            boxes.push_back(math::Box::fromCenter(center, size));
+            boxes.push_back(math::Box3D::fromCenter(center, size));
             spheres.push_back({center, size.x * 0.5F});
         }
 
@@ -458,7 +458,7 @@ class AlgorithmBenchmark final {
         // clang-format off
         measure("Every box, 10 box queries", 3, [&] {
             for (std::size_t query = 0; query < 10; ++query) {
-                found = static_cast<std::size_t>(std::ranges::count_if(boxes, [&](const math::Box& box) { return box.intersects(queries.areas[query]); }));
+                found = static_cast<std::size_t>(std::ranges::count_if(boxes, [&](const math::Box3D& box) { return box.intersects(queries.areas[query]); }));
             }
         });
         // clang-format on
@@ -540,23 +540,23 @@ class AlgorithmBenchmark final {
         std::printf("Job system workers: %zu, hardware threads: %u\n", jobs.getWorkerCount(), std::thread::hardware_concurrency());
     }
 
-    // Compares the batches of matrices, points and culling with the same work done one value at a time by the scalar math of `Mat4` and `Frustum`.
+    // Compares the batches of matrices, points and culling with the same work done one value at a time by the scalar math of `Mat4` and `Frustum3D`.
     static void measureBatchMath() {
         constexpr std::size_t kCount = 100000;
         math::Random random(23);
         std::vector<math::Mat4> matrices;
         std::vector<math::Vec3> points;
-        std::vector<math::Box> boxes;
+        std::vector<math::Box3D> boxes;
         for (std::size_t index = 0; index < kCount; ++index) {
             const math::Vec3 position{random.range(-500.0F, 500.0F), random.range(-50.0F, 50.0F), random.range(-500.0F, 500.0F)};
             matrices.push_back(math::Mat4::compose(position, math::Quat::fromAxisAngle(math::Vec3::up(), random.range(0.0F, 6.28F)), {1.0F, 1.0F, 1.0F}));
             points.push_back(position);
-            boxes.push_back(math::Box::fromCenter(position, {random.range(0.5F, 8.0F), random.range(0.5F, 8.0F), random.range(0.5F, 8.0F)}));
+            boxes.push_back(math::Box3D::fromCenter(position, {random.range(0.5F, 8.0F), random.range(0.5F, 8.0F), random.range(0.5F, 8.0F)}));
         }
 
         const math::Mat4 parent = math::Mat4::compose({10.0F, 0.0F, -5.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), 0.4F), {2.0F, 2.0F, 2.0F});
         const math::Mat4 viewProjection = math::Mat4::perspective({.aspect = 16.0F / 9.0F, .farPlane = 400.0F}) * math::Mat4::lookAt({0.0F, 20.0F, 0.0F}, {100.0F, 0.0F, -100.0F});
-        const math::Frustum frustum = math::Frustum::fromMatrix(viewProjection, math::Mat4::DepthRange::ZeroToOne);
+        const math::Frustum3D frustum = math::Frustum3D::fromMatrix(viewProjection, math::Mat4::DepthRange::ZeroToOne);
         std::vector<math::Mat4> worlds(kCount);
         std::vector<math::Vec3> mapped(kCount);
         std::vector<std::uint32_t> visible(kCount);
@@ -579,7 +579,7 @@ class AlgorithmBenchmark final {
         measure("Cull 100000 boxes, scalar", 20, [&] {
             kept = 0;
             for (std::size_t index = 0; index < kCount; ++index) {
-                if (frustum.classify(boxes[index]) != math::Frustum::Containment::Outside) {
+                if (frustum.classify(boxes[index]) != math::Frustum3D::Containment::Outside) {
                     visible[kept] = static_cast<std::uint32_t>(index);
                     ++kept;
                 }

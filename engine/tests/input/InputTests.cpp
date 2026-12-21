@@ -10,7 +10,7 @@
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
 #include "input/InputFixture.hpp"
 #include "support/AllocationTracker.hpp"
@@ -169,7 +169,7 @@ TEST_F(InputTest, TouchesMoveThroughPhases) {
 TEST_F(InputTest, AFingerThatLandsOnATouchControlStaysWithTheControls) {
     Input input;
     const haylen::graphics::Viewport viewport = makeIdentityViewport();
-    const std::array<haylen::math::Rect, 1> controls{haylen::math::Rect{0.0F, 0.0F, 100.0F, 100.0F}};
+    const std::array<haylen::math::Rect2D, 1> controls{haylen::math::Rect2D{0.0F, 0.0F, 100.0F, 100.0F}};
     input.setControlAreas(controls);
 
     input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchBegan, 1, haylen::math::Vec2(50.0F, 50.0F)), viewport);

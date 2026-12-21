@@ -23,7 +23,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/Segment2D.hpp"
-#include "math/RaycastBinding.hpp"
+#include "math/Raycast2DBinding.hpp"
 
 namespace haylen::lua {
 
@@ -168,7 +168,7 @@ int GridBinding::raycastGrid(lua_State* L) {
         return 1;
     }
 
-    lua::math::RaycastBinding::pushHit(L, {.point = hit->point, .normal = hit->normal, .distance = hit->distance}, ray.length);
+    lua::math::Raycast2DBinding::pushHit(L, {.point = hit->point, .normal = hit->normal, .distance = hit->distance}, ray.length);
     lua_pushinteger(L, hit->cell.x);
     lua_setfield(L, -2, "column");
     lua_pushinteger(L, hit->cell.y);
@@ -254,7 +254,7 @@ int GridBinding::fieldOfView(lua_State* L) {
 // Returns the outline of the area visible from a point with `visibilityPolygon(origin, walls, bounds)`, as a list of `Vec2`.
 int GridBinding::visibilityPolygon(lua_State* L) {
     haylen::spatial2d::VisibilityPolygon polygon;
-    lua::Stack::push(L, polygon.compute(lua::Stack::read<haylen::math::Vec2>(L, 1), lua::Stack::read<std::vector<haylen::math::Segment2D>>(L, 2), lua::Stack::read<haylen::math::Rect>(L, 3)));
+    lua::Stack::push(L, polygon.compute(lua::Stack::read<haylen::math::Vec2>(L, 1), lua::Stack::read<std::vector<haylen::math::Segment2D>>(L, 2), lua::Stack::read<haylen::math::Rect2D>(L, 3)));
     return 1;
 }
 

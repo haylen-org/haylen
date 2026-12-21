@@ -13,7 +13,7 @@
 #include "haylen/3d/spatial/Bvh.hpp"
 #include "haylen/3d/spatial/HashGrid.hpp"
 #include "haylen/3d/spatial/Octree.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
@@ -29,7 +29,7 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
 
     struct Scene {
         Ids ids;
-        std::vector<math::Box> boxes;
+        std::vector<math::Box3D> boxes;
     };
 
     static constexpr bool kBuilds = std::is_same_v<Structure, Bvh>;
@@ -69,7 +69,7 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
             const math::Vec3 center = randomPoint(random, index % 50 == 0 ? 70.0F : 50.0F);
             const math::Vec3 size = index % 7 == 0 ? math::Vec3{} : math::Vec3{random.range(0.0F, 4.0F), random.range(0.0F, 4.0F), random.range(0.0F, 4.0F)};
             scene.ids.push_back(index * 3 + 7);
-            scene.boxes.push_back(math::Box::fromCenter(center, size));
+            scene.boxes.push_back(math::Box3D::fromCenter(center, size));
         }
 
         return scene;
@@ -120,12 +120,12 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
         return neighbors;
     }
 
-    [[nodiscard]] static math::Frustum randomFrustum(math::Random& random) {
+    [[nodiscard]] static math::Frustum3D randomFrustum(math::Random& random) {
         const math::Vec3 eye = randomPoint(random, 80.0F);
         const math::Vec3 target = randomPoint(random, 20.0F);
         const float farPlane = random.range(0.0F, 1.0F) < 0.3F ? std::numeric_limits<float>::infinity() : random.range(20.0F, 150.0F);
         const math::Mat4 projection = math::Mat4::perspective({.fieldOfView = math::Math::radians(random.range(30.0F, 90.0F)), .aspect = random.range(0.5F, 2.0F), .nearPlane = 0.5F, .farPlane = farPlane});
-        return math::Frustum::fromMatrix(projection * math::Mat4::lookAt(eye, target), math::Mat4::DepthRange::ZeroToOne);
+        return math::Frustum3D::fromMatrix(projection * math::Mat4::lookAt(eye, target), math::Mat4::DepthRange::ZeroToOne);
     }
 
     [[nodiscard]] static math::Ray3D randomRay(math::Random& random) {
@@ -157,21 +157,21 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
         std::vector<RayHit> hits;
         std::vector<Neighbor> neighbors;
         for (int round = 0; round < 60; ++round) {
-            const math::Box area = math::Box::fromCenter(randomPoint(random, 50.0F), {random.range(0.0F, 30.0F), random.range(0.0F, 30.0F), random.range(0.0F, 30.0F)});
+            const math::Box3D area = math::Box3D::fromCenter(randomPoint(random, 50.0F), {random.range(0.0F, 30.0F), random.range(0.0F, 30.0F), random.range(0.0F, 30.0F)});
             structure.query(area, ids);
-            EXPECT_EQ(ids, bruteForce(scene, [&area](const math::Box& box) { return box.intersects(area); })) << round;
+            EXPECT_EQ(ids, bruteForce(scene, [&area](const math::Box3D& box) { return box.intersects(area); })) << round;
 
-            const math::Sphere sphere{randomPoint(random, 50.0F), random.range(0.0F, 20.0F)};
+            const math::Sphere3D sphere{randomPoint(random, 50.0F), random.range(0.0F, 20.0F)};
             structure.querySphere(sphere, ids);
-            EXPECT_EQ(ids, bruteForce(scene, [&sphere](const math::Box& box) { return sphere.intersects(box); })) << round;
+            EXPECT_EQ(ids, bruteForce(scene, [&sphere](const math::Box3D& box) { return sphere.intersects(box); })) << round;
 
             const math::Vec3 point = scene.boxes[static_cast<std::size_t>(round) % scene.boxes.size()].getCenter();
             structure.queryPoint(point, ids);
-            EXPECT_EQ(ids, bruteForce(scene, [point](const math::Box& box) { return box.contains(point); })) << round;
+            EXPECT_EQ(ids, bruteForce(scene, [point](const math::Box3D& box) { return box.contains(point); })) << round;
 
-            const math::Frustum frustum = randomFrustum(random);
+            const math::Frustum3D frustum = randomFrustum(random);
             structure.queryFrustum(frustum, ids);
-            EXPECT_EQ(ids, bruteForce(scene, [&frustum](const math::Box& box) { return frustum.classify(box) != math::Frustum::Containment::Outside; })) << round;
+            EXPECT_EQ(ids, bruteForce(scene, [&frustum](const math::Box3D& box) { return frustum.classify(box) != math::Frustum3D::Containment::Outside; })) << round;
 
             const math::Ray3D ray = randomRay(random);
             const std::size_t limit = static_cast<std::size_t>(round % 3) * 2;
@@ -207,7 +207,7 @@ TYPED_TEST(Spatial3DTest, FollowsEntriesThatMoveComeAndGo) {
     TestFixture::ready(structure);
 
     for (std::size_t index = 0; index < scene.boxes.size(); index += 2) {
-        scene.boxes[index] = math::Box::fromCenter(scene.boxes[index].getCenter() + TestFixture::randomPoint(random, 6.0F), scene.boxes[index].getSize());
+        scene.boxes[index] = math::Box3D::fromCenter(scene.boxes[index].getCenter() + TestFixture::randomPoint(random, 6.0F), scene.boxes[index].getSize());
         structure.set(scene.ids[index], scene.boxes[index]);
     }
 
@@ -248,9 +248,9 @@ TYPED_TEST(Spatial3DTest, RefusesBoundsWithoutMeaningAndKeepsARefusedBatchOut) {
     EXPECT_THROW(structure.set(1, {{0.0F, 0.0F, 0.0F}, {std::numeric_limits<float>::infinity(), 1.0F, 1.0F}}), std::invalid_argument);
 
     const std::vector<std::uint64_t> ids{1, 2, 3};
-    const std::vector<math::Box> boxes{math::Box{{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, math::Box{{notANumber, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, math::Box{{2.0F, 2.0F, 2.0F}, {3.0F, 3.0F, 3.0F}}};
+    const std::vector<math::Box3D> boxes{math::Box3D{{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, math::Box3D{{notANumber, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, math::Box3D{{2.0F, 2.0F, 2.0F}, {3.0F, 3.0F, 3.0F}}};
     EXPECT_THROW(structure.setAll(ids, boxes), std::invalid_argument);
-    EXPECT_THROW(structure.setAll(ids, std::vector<math::Box>(2)), std::invalid_argument);
+    EXPECT_THROW(structure.setAll(ids, std::vector<math::Box3D>(2)), std::invalid_argument);
     EXPECT_EQ(structure.size(), 0U);
 
     TestFixture::ready(structure);
@@ -268,9 +268,9 @@ TYPED_TEST(Spatial3DTest, RepeatsQueriesWithoutAllocating) {
     TypeParam structure = TestFixture::make();
     structure.setAll(scene.ids, scene.boxes);
     TestFixture::ready(structure);
-    const math::Frustum frustum = TestFixture::randomFrustum(random);
+    const math::Frustum3D frustum = TestFixture::randomFrustum(random);
     const math::Ray3D ray = TestFixture::randomRay(random);
-    const math::Box area{{-20.0F, -20.0F, -20.0F}, {20.0F, 20.0F, 20.0F}};
+    const math::Box3D area{{-20.0F, -20.0F, -20.0F}, {20.0F, 20.0F, 20.0F}};
 
     typename TestFixture::Ids ids;
     std::vector<RayHit> hits;
@@ -297,7 +297,7 @@ TYPED_TEST(Spatial3DTest, KeepsBoxesAtTheEdgesOfTheFloatRange) {
     // Boxes as large as floats allow leave the area heuristic without finite costs, so the trees still split and answer, and cells as large as the boxes hold them in a spatial hash.
     TypeParam structure = TestFixture::makeForHugeBoxes();
     std::vector<std::uint64_t> ids;
-    std::vector<math::Box> boxes;
+    std::vector<math::Box3D> boxes;
     for (std::uint64_t id = 0; id < 40; ++id) {
         const float offset = static_cast<float>(id);
         const float side = id % 2 == 0 ? 3e38F : 1.0F + offset;
@@ -355,7 +355,7 @@ TEST(OctreeTest, SplitsByItsSettingsAndFoldsBackTogether) {
     }
 
     EXPECT_EQ(tree.getNodeCount(), 1U);
-    EXPECT_EQ(tree.getRegion(), (math::Box{{0.0F, 0.0F, 0.0F}, {64.0F, 64.0F, 64.0F}}));
+    EXPECT_EQ(tree.getRegion(), (math::Box3D{{0.0F, 0.0F, 0.0F}, {64.0F, 64.0F, 64.0F}}));
 }
 
 TEST(AabbTree3DTest, StaysBalancedAndSkipsMovesInsideItsMargin) {
@@ -369,7 +369,7 @@ TEST(AabbTree3DTest, StaysBalancedAndSkipsMovesInsideItsMargin) {
     EXPECT_LE(tree.getHeight(), 20);
     EXPECT_EQ(tree.getMargin(), 0.5F);
     tree.set(3, {{3.2F, 0.2F, 0.2F}, {3.7F, 0.7F, 0.7F}});
-    EXPECT_EQ(tree.getBounds(3), (math::Box{{3.2F, 0.2F, 0.2F}, {3.7F, 0.7F, 0.7F}}));
+    EXPECT_EQ(tree.getBounds(3), (math::Box3D{{3.2F, 0.2F, 0.2F}, {3.7F, 0.7F, 0.7F}}));
 }
 
 TEST(BvhTest, RefusesQueriesOnATreeThatChangedSinceItsBuild) {

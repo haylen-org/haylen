@@ -22,7 +22,7 @@ void ImGuiLayer::setFocused(bool value) {
     backend.setFocused(value);
 }
 
-void ImGuiLayer::setKeyboardArea(const math::Rect& designArea) {
+void ImGuiLayer::setKeyboardArea(const math::Rect2D& designArea) {
     backend.setKeyboardArea(designArea);
 }
 

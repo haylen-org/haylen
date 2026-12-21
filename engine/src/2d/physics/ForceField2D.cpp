@@ -137,12 +137,12 @@ void ForceField2D::setLift(float value) {
     wake();
 }
 
-math::Rect ForceField2D::getBounds() const {
+math::Rect2D ForceField2D::getBounds() const {
     if (options.radius > 0.0F) {
         return {options.position.x - options.radius, options.position.y - options.radius, options.radius * 2.0F, options.radius * 2.0F};
     }
 
-    math::Rect bounds = math::Geometry2D::bounds(area);
+    math::Rect2D bounds = math::Geometry2D::bounds(area);
     bounds.x += options.position.x;
     bounds.y += options.position.y;
     return bounds;
@@ -162,7 +162,7 @@ float ForceField2D::fade(float distance) const noexcept {
     case Falloff::None:
         return 1.0F;
     case Falloff::Linear: {
-        const math::Rect bounds = getBounds();
+        const math::Rect2D bounds = getBounds();
         const float reach = options.radius > 0.0F ? options.radius : std::max(bounds.width, bounds.height) * 0.5F;
         return std::max(0.0F, 1.0F - distance / reach);
     }
@@ -177,7 +177,7 @@ float ForceField2D::fade(float distance) const noexcept {
 void ForceField2D::gather() {
     targets.clear();
     const float scale = world.getPixelsPerMeter();
-    const math::Rect bounds = getBounds();
+    const math::Rect2D bounds = getBounds();
     const b2AABB box{Box2DConverter::toMeters(bounds.getMin(), scale), Box2DConverter::toMeters(bounds.getMax(), scale)};
     b2World_OverlapAABB(b2LoadWorldId(world.getHandle()), b2Pos_zero, box, b2DefaultQueryFilter(), &Overlap::add, this);
     std::ranges::sort(targets, [](const Target& lhs, const Target& rhs) { return lhs.body < rhs.body || (lhs.body == rhs.body && lhs.shape < rhs.shape); });

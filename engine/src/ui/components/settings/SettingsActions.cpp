@@ -32,7 +32,7 @@ math::Vec2 SettingsActions::measureContent(LayoutContext& layout, const Constrai
 }
 
 // The buttons stand below the spacing that parts them from the rows. In one row they line up to the end edge, which is the left one in a right-to-left UI, and center across the height of the tallest, so a link stands on the middle line of the buttons beside it. When they do not fit in one row they stack across the width, with the last one, usually the main action, on top.
-void SettingsActions::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void SettingsActions::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float top = bounds.y + spacing;
@@ -58,7 +58,7 @@ void SettingsActions::arrangeContent(LayoutContext& layout, const math::Rect& bo
 }
 
 // The buttons draw from the last one, the main action, so the focus and screen readers reach it first.
-void SettingsActions::render(Context& context, const math::Rect&) {
+void SettingsActions::render(Context& context, const math::Rect2D&) {
     for (Component* child : getLayoutChildren() | std::views::reverse) {
         child->draw(context);
     }

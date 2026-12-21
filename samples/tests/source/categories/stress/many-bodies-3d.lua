@@ -47,7 +47,7 @@ ManyBodies3D.actions = {
 
 function ManyBodies3D:enter()
     local reach = ManyBodies3D.half + ManyBodies3D.wall
-    self:look({bounds = m.box({-reach, 0, -reach}, {reach, ManyBodies3D.wallHeight, reach})})
+    self:look({bounds = m.box3d({-reach, 0, -reach}, {reach, ManyBodies3D.wallHeight, reach})})
     self.world = physics3d.newWorld({owner = self, interpolate = true, maxBodies = ManyBodies3D.maximum + 64, maxBodyPairs = 131072, maxContactConstraints = 65536})
     self:buildBin()
     self.tree = nodes3d.newTree()

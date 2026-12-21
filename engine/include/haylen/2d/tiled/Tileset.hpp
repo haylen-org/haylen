@@ -11,7 +11,7 @@
 #include "haylen/2d/tiled/WangSet.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::tiled {
@@ -55,7 +55,7 @@ struct Tileset {
     graphics::Texture texture{};
 
     // Returns the source rectangle of a tile inside its texture.
-    [[nodiscard]] math::Rect getSource(std::uint32_t tileId) const;
+    [[nodiscard]] math::Rect2D getSource(std::uint32_t tileId) const;
     [[nodiscard]] const graphics::Texture& getTexture(std::uint32_t tileId) const;
     [[nodiscard]] const Tile* findTile(std::uint32_t tileId) const noexcept;
 };

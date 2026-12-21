@@ -17,12 +17,12 @@ NSWindow* AppleDesktop::getWindow() {
 }
 
 // The primary screen is the first screen, the one whose bottom left corner is the origin of AppKit.
-math::Rect AppleDesktop::toDesktop(NSRect rect) {
+math::Rect2D AppleDesktop::toDesktop(NSRect rect) {
     const CGFloat top = NSMaxY(NSScreen.screens.firstObject.frame);
     return {static_cast<float>(rect.origin.x), static_cast<float>(top - NSMaxY(rect)), static_cast<float>(rect.size.width), static_cast<float>(rect.size.height)};
 }
 
-NSRect AppleDesktop::toScreen(const math::Rect& rect) {
+NSRect AppleDesktop::toScreen(const math::Rect2D& rect) {
     const CGFloat top = NSMaxY(NSScreen.screens.firstObject.frame);
     return NSMakeRect(rect.x, top - rect.y - rect.height, rect.width, rect.height);
 }
@@ -63,12 +63,12 @@ void AppleDesktop::setStyle(const WindowStyle& value) {
     }
 }
 
-math::Rect AppleDesktop::getFrame() {
+math::Rect2D AppleDesktop::getFrame() {
     NSWindow* window = getWindow();
     return toDesktop([window contentRectForFrameRect:window.frame]);
 }
 
-void AppleDesktop::setFrame(const math::Rect& value) {
+void AppleDesktop::setFrame(const math::Rect2D& value) {
     NSWindow* window = getWindow();
     [window setFrame:[window frameRectForContentRect:toScreen(value)] display:YES];
 }
@@ -137,7 +137,7 @@ std::vector<Display> AppleDesktop::getDisplays() {
 
 // AppKit gives a window that does not show yet no screen, so the display of the window is the screen that holds most of its frame, as AppKit decides once it shows, or the primary screen while it is off every screen.
 std::string AppleDesktop::getWindowDisplayId() {
-    const math::Rect frame = getFrame();
+    const math::Rect2D frame = getFrame();
     NSScreen* holding = NSScreen.screens.firstObject;
     float largest = 0.0F;
     for (NSScreen* screen in NSScreen.screens) {
@@ -151,7 +151,7 @@ std::string AppleDesktop::getWindowDisplayId() {
     return getDisplayId(holding);
 }
 
-void AppleDesktop::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value) {
+void AppleDesktop::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value) {
     passthrough = mode;
     regions.assign(value.begin(), value.end());
 
@@ -224,7 +224,7 @@ void AppleDesktop::update() {
 }
 
 bool AppleDesktop::isOverRegion(math::Vec2 pixel) const {
-    return std::ranges::any_of(regions, [pixel](const math::Polygon::Outline& region) { return math::Geometry2D::contains(region, pixel); });
+    return std::ranges::any_of(regions, [pixel](const math::Polygon2D::Outline& region) { return math::Geometry2D::contains(region, pixel); });
 }
 
 void AppleDesktop::followPointer(math::Vec2 pixel, bool inside) {

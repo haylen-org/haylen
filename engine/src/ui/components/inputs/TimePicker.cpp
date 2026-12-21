@@ -83,7 +83,7 @@ math::Vec2 TimePicker::measureGrids(Context& context) const {
 }
 
 // Each hour keeps the minutes of the chosen time and each minute its hour, so a press changes one of them, and the periods keep the hour on the clock and move it across noon.
-void TimePicker::placeCells(Context& context, const math::Rect& box) {
+void TimePicker::placeCells(Context& context, const math::Rect2D& box) {
     const float height = context.getMetric(Theme::Metric::ControlHeight);
     const float width = box.width / static_cast<float>(kColumns);
     const float gap = context.getMetric(Theme::Metric::ItemSpacing);
@@ -98,7 +98,7 @@ void TimePicker::placeCells(Context& context, const math::Rect& box) {
     const int hours = twelve ? 12 : 24;
     for (int slot = 0; slot < hours; ++slot) {
         const int hour = twelve ? slot + (afternoon ? 12 : 0) : slot;
-        const math::Rect area{box.x + width * static_cast<float>(slot % kColumns), top + height * static_cast<float>(slot / kColumns), width, height};
+        const math::Rect2D area{box.x + width * static_cast<float>(slot % kColumns), top + height * static_cast<float>(slot / kColumns), width, height};
         cells.push_back({.minutes = hour * 60 + minutePart, .period = false, .minute = false, .area = context.mirror(area, box)});
     }
 
@@ -106,7 +106,7 @@ void TimePicker::placeCells(Context& context, const math::Rect& box) {
     if (twelve) {
         const int morning = chosen % (kMinutesPerDay / 2);
         for (int half = 0; half < 2; ++half) {
-            const math::Rect area{box.x + box.width * 0.5F * static_cast<float>(half), top, box.width * 0.5F, height};
+            const math::Rect2D area{box.x + box.width * 0.5F * static_cast<float>(half), top, box.width * 0.5F, height};
             cells.push_back({.minutes = morning + half * kMinutesPerDay / 2, .period = true, .minute = false, .area = context.mirror(area, box)});
         }
 
@@ -115,7 +115,7 @@ void TimePicker::placeCells(Context& context, const math::Rect& box) {
 
     const int minuteCount = 60 / minuteStep;
     for (int slot = 0; slot < minuteCount; ++slot) {
-        const math::Rect area{box.x + width * static_cast<float>(slot % kColumns), top + height * static_cast<float>(slot / kColumns), width, height};
+        const math::Rect2D area{box.x + width * static_cast<float>(slot % kColumns), top + height * static_cast<float>(slot / kColumns), width, height};
         cells.push_back({.minutes = hourPart * 60 + slot * minuteStep, .period = false, .minute = true, .area = context.mirror(area, box)});
     }
 }
@@ -180,8 +180,8 @@ math::Vec2 TimePicker::measureContent(LayoutContext& layout, const Constraints&)
     return measured.size;
 }
 
-void TimePicker::render(Context& context, const math::Rect&) {
-    const math::Rect& box = getBounds();
+void TimePicker::render(Context& context, const math::Rect2D&) {
+    const math::Rect2D& box = getBounds();
     const Widgets::Interaction state = Widgets::interact(context, box, context.getMetric(Theme::Metric::ControlRadius), "##time");
     if (takeFocusRequest()) {
         Widgets::focusItem(context, state.id, state.bounds);
@@ -219,7 +219,7 @@ std::optional<TimePicker::Cell> TimePicker::drawGrids(Context& context) {
 
     const float padding = context.getMetric(Theme::Metric::PanelPadding);
     const math::Vec2 size = measureGrids(context);
-    const std::optional<math::Rect> box = popup.begin(context, padding, size, getBounds(), size.x + padding * 2.0F);
+    const std::optional<math::Rect2D> box = popup.begin(context, padding, size, getBounds(), size.x + padding * 2.0F);
     if (!box) {
         return std::nullopt;
     }
@@ -287,7 +287,7 @@ void TimePicker::paintGrids(Painter& painter, Context& context) const {
     for (std::size_t index = 0; index < cells.size(); ++index) {
         const Cell& cell = cells[index];
         const InteractionState& state = cellStates[index];
-        const math::Rect fill = cell.area.expanded(-context.getLength(Theme::Length::SpaceExtraSmall));
+        const math::Rect2D fill = cell.area.expanded(-context.getLength(Theme::Length::SpaceExtraSmall));
         const bool chosen = isChosen(cell);
         if (chosen) {
             painter.drawShape({.bounds = fill, .radii = {radius, radius, radius, radius}, .color = context.getColor(Theme::Color::Accent)});
@@ -304,7 +304,7 @@ void TimePicker::paintGrids(Painter& painter, Context& context) const {
 }
 
 // The rings of the focus paint over the grids, since the layers of the field lie under its popup.
-void TimePicker::paintRing(Painter& painter, Context& context, const math::Rect& area, ImGuiID item) const {
+void TimePicker::paintRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item) const {
     if (!context.getFocus().isRingShown(item)) {
         return;
     }

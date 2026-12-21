@@ -10,7 +10,7 @@
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
@@ -128,10 +128,10 @@ std::optional<graphics::GizmoView> SelectionOverlay::getView(const Picking::Plac
         return std::nullopt;
     }
 
-    const math::Rect safe = backend.getSafeRect();
+    const math::Rect2D safe = backend.getSafeRect();
     const math::Vec2 min = backend.toDesign(safe.getMin());
     const math::Vec2 max = backend.toDesign(safe.getMax());
-    const math::Rect area{min.x, min.y, std::max(max.x - min.x, 1.0F), std::max(max.y - min.y, 1.0F)};
+    const math::Rect2D area{min.x, min.y, std::max(max.x - min.x, 1.0F), std::max(max.y - min.y, 1.0F)};
     return graphics::GizmoView::flat(placement.frame, area);
 }
 

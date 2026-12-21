@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "ui/editing/TextHandles.hpp"
 
@@ -14,11 +14,11 @@ class TextHandlesTest : public ::testing::Test {
     using Handle = TextHandles::Handle;
     using Style = TextHandles::Style;
 
-    static constexpr math::Rect kClip{0.0F, 0.0F, 400.0F, 40.0F};
-    static constexpr math::Rect kStart{100.0F, 10.0F, 1.0F, 20.0F};
-    static constexpr math::Rect kEnd{200.0F, 10.0F, 1.0F, 20.0F};
+    static constexpr math::Rect2D kClip{0.0F, 0.0F, 400.0F, 40.0F};
+    static constexpr math::Rect2D kStart{100.0F, 10.0F, 1.0F, 20.0F};
+    static constexpr math::Rect2D kEnd{200.0F, 10.0F, 1.0F, 20.0F};
 
-    void place(Style style, const math::Rect& start, const math::Rect& end) {
+    void place(Style style, const math::Rect2D& start, const math::Rect2D& end) {
         handles.setStyle(style);
         handles.show();
         handles.place({.start = start, .end = end, .moving = end, .clip = kClip});
@@ -105,7 +105,7 @@ TEST_F(TextHandlesTest, KeepsBothHandlesWhileOneDragsAcrossTheOther) {
 // The loupe shows the line of the end that moves above it, centered on the point the finger names within the text, and stays on the screen, under the handles when the line is too close to the top.
 TEST_F(TextHandlesTest, PlacesTheLoupeOverTheLineAndOnTheScreen) {
     place(Style::Apple, kStart, kEnd);
-    EXPECT_FALSE(handles.getLoupe(math::Rect{0.0F, -200.0F, 800.0F, 600.0F}));
+    EXPECT_FALSE(handles.getLoupe(math::Rect2D{0.0F, -200.0F, 800.0F, 600.0F}));
 
     const math::Vec2 knob = handles.getShapes()[1].center;
     handles.press(Handle::End, knob);

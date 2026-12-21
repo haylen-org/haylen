@@ -28,8 +28,8 @@ class Queries3D final {
     void castShapeAll(const JPH::Shape& shape, const Body::Transform& start, math::Vec3 motion, const Simulation::QueryFilter& filter, std::vector<Simulation::Hit>& hits) const;
     void collideShape(const JPH::Shape& shape, const Body::Transform& transform, const Simulation::QueryFilter& filter, std::vector<Simulation::Hit>& hits) const;
     void collidePoint(math::Vec3 point, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const;
-    void collideSphere(const math::Sphere& sphere, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const;
-    void overlapBounds(const math::Box& box, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const;
+    void collideSphere(const math::Sphere3D& sphere, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const;
+    void overlapBounds(const math::Box3D& box, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const;
 
     // Turns the hit of a ray or a shape on a body into the hit of the engine, with the normal of the surface and the part of a compound that it hit.
     [[nodiscard]] Simulation::Hit makeHit(const JPH::RRayCast& ray, const JPH::RayCastResult& result) const;

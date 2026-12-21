@@ -63,7 +63,7 @@ TEST_F(FrameDataTest, ReadsBoxesPointsPivotsAndEventsFromAtlases) {
 
     EXPECT_EQ(atlas.getFrame("punch 0").findBox("hit"), nullptr);
     ASSERT_NE(atlas.getFrame("punch 1").findBox("hit"), nullptr);
-    EXPECT_EQ(atlas.getFrame("punch 1").findBox("hit")->area, (haylen::math::Rect{20.0F, 8.0F, 10.0F, 6.0F}));
+    EXPECT_EQ(atlas.getFrame("punch 1").findBox("hit")->area, (haylen::math::Rect2D{20.0F, 8.0F, 10.0F, 6.0F}));
     EXPECT_NE(atlas.getFrame("punch 2").findBox("hit"), nullptr);
     EXPECT_EQ(atlas.getFrame("punch 3").findBox("hit"), nullptr);
     EXPECT_EQ(atlas.getFrame("punch 2").pivot, haylen::math::Vec2(16.0F, 30.0F));
@@ -199,7 +199,7 @@ TEST_F(FrameDataTest, PlacesBoxesAndPointsWithTheSprite) {
     haylen::graphics2d::Sprite sprite{.position = {100.0F, 200.0F}};
     region.apply(sprite, atlas.getTexture(), animator.pivot);
     EXPECT_EQ(sprite.pivot, haylen::math::Vec2(8.0F / 24.0F, 30.0F / 32.0F));
-    const std::optional<haylen::math::Rect> box = region.getBox("hit", sprite);
+    const std::optional<haylen::math::Rect2D> box = region.getBox("hit", sprite);
     ASSERT_TRUE(box.has_value());
     EXPECT_FLOAT_EQ(box->x, 104.0F);
     EXPECT_FLOAT_EQ(box->y, 178.0F);
@@ -207,7 +207,7 @@ TEST_F(FrameDataTest, PlacesBoxesAndPointsWithTheSprite) {
 
     sprite.flip.horizontal = true;
     region.apply(sprite, atlas.getTexture(), animator.pivot);
-    const std::optional<haylen::math::Rect> mirrored = region.getBox("hit", sprite);
+    const std::optional<haylen::math::Rect2D> mirrored = region.getBox("hit", sprite);
     ASSERT_TRUE(mirrored.has_value());
     EXPECT_FLOAT_EQ(mirrored->x, 86.0F);
     EXPECT_FLOAT_EQ(mirrored->getRight(), 96.0F);

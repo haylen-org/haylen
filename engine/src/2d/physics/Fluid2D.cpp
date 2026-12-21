@@ -131,7 +131,7 @@ class Fluid2D::Collider final {
         std::array<math::Vec2, B2_MAX_POLYGON_VERTICES> normals{};
         int count = 0;
         float radius = 0.0F;
-        math::Rect bounds{};
+        math::Rect2D bounds{};
         std::uint32_t body = 0;
     };
 
@@ -512,7 +512,7 @@ class Fluid2D::Collider final {
         }
 
         const b2AABB box = b2Shape_GetBounds(shape);
-        solid.bounds = math::Rect::fromMinMax(Box2DConverter::toPixels(box.lowerBound, scale) - math::Vec2{travel, travel}, Box2DConverter::toPixels(box.upperBound, scale) + math::Vec2{travel, travel});
+        solid.bounds = math::Rect2D::fromMinMax(Box2DConverter::toPixels(box.lowerBound, scale) - math::Vec2{travel, travel}, Box2DConverter::toPixels(box.upperBound, scale) + math::Vec2{travel, travel});
         solid.body = addBody(owner);
         solids.push_back(solid);
     }
@@ -543,7 +543,7 @@ class Fluid2D::Collider final {
     // Lists every solid in each cell its bounds reach, cell by cell.
     void bin() {
         // clang-format off
-        const auto cellRange = [this](const math::Rect& bounds) {
+        const auto cellRange = [this](const math::Rect2D& bounds) {
             const int left = std::clamp(static_cast<int>((bounds.getLeft() - origin.x) / cellSize), 0, columns - 1);
             const int right = std::clamp(static_cast<int>((bounds.getRight() - origin.x) / cellSize), 0, columns - 1);
             const int top = std::clamp(static_cast<int>((bounds.getTop() - origin.y) / cellSize), 0, rows - 1);
@@ -633,7 +633,7 @@ bool Fluid2D::spawn(math::Vec2 position, math::Vec2 velocity) {
     return true;
 }
 
-std::size_t Fluid2D::fill(const math::Rect& area, math::Vec2 velocity) {
+std::size_t Fluid2D::fill(const math::Rect2D& area, math::Vec2 velocity) {
     const float spacing = options.smoothingRadius * 0.5F;
     const auto columns = static_cast<int>(area.width / spacing);
     const auto rows = static_cast<int>(area.height / spacing);

@@ -381,9 +381,9 @@ TEST_F(ParticlesTest, FramesPlayInEveryMode) {
     Emitter grid({.texture = sheet, .frameGrid = {.columns = 4, .rows = 2, .count = 6}, .rate = 0.0F, .lifetime = {1.0F, 1.0F}});
     grid.burst(1);
     grid.update(0.5F);
-    EXPECT_EQ(grid.getParticle(0).sprite.source, (math::Rect{48.0F, 0.0F, 16.0F, 16.0F}));
+    EXPECT_EQ(grid.getParticle(0).sprite.source, (math::Rect2D{48.0F, 0.0F, 16.0F, 16.0F}));
     grid.update(0.4F);
-    EXPECT_EQ(grid.getParticle(0).sprite.source, (math::Rect{16.0F, 16.0F, 16.0F, 16.0F}));
+    EXPECT_EQ(grid.getParticle(0).sprite.source, (math::Rect2D{16.0F, 16.0F, 16.0F, 16.0F}));
 
     Emitter looping({.texture = sheet, .frameGrid = {.columns = 4, .rows = 1}, .frameMode = EmitterConfig::FrameMode::Loop, .frameRate = 10.0F, .rate = 0.0F, .lifetime = {5.0F, 5.0F}});
     looping.burst(1);
@@ -538,19 +538,19 @@ TEST_F(ParticlesTest, ParticlesOfTheRateSpreadTheirBirthsOverTheStep) {
 }
 
 TEST_F(ParticlesTest, BoundsKillOrWrapParticles) {
-    Emitter killing({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F, .bounds = math::Rect{-50.0F, -50.0F, 100.0F, 100.0F}});
+    Emitter killing({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F, .bounds = math::Rect2D{-50.0F, -50.0F, 100.0F, 100.0F}});
     killing.burst(1);
     killing.update(0.4F);
     EXPECT_EQ(killing.getCount(), 1U);
     killing.update(0.2F);
     EXPECT_EQ(killing.getCount(), 0U);
 
-    Emitter wrapping({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F, .bounds = math::Rect{-50.0F, -50.0F, 100.0F, 100.0F}, .boundsMode = EmitterConfig::BoundsMode::Wrap, .particleOrder = EmitterConfig::ParticleOrder::NewestFirst});
+    Emitter wrapping({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F, .bounds = math::Rect2D{-50.0F, -50.0F, 100.0F, 100.0F}, .boundsMode = EmitterConfig::BoundsMode::Wrap, .particleOrder = EmitterConfig::ParticleOrder::NewestFirst});
     wrapping.burst(1);
     wrapping.update(0.6F);
     EXPECT_NEAR(wrapping.getPositions().front().x, -40.0F, 1e-3F);
     EXPECT_EQ(drawFrame({&wrapping}).sprites, 1U);
-    EXPECT_THROW(Emitter({.texture = texture(), .bounds = math::Rect{0.0F, 0.0F, 0.0F, 10.0F}}), std::invalid_argument);
+    EXPECT_THROW(Emitter({.texture = texture(), .bounds = math::Rect2D{0.0F, 0.0F, 0.0F, 10.0F}}), std::invalid_argument);
 }
 
 TEST_F(ParticlesTest, ShapesAndDirectionModesPlaceParticles) {
@@ -759,7 +759,7 @@ TEST_F(ParticlesTest, SubEmittersSpawnOnEveryTrigger) {
 
 TEST_F(ParticlesTest, LivingParticlesSpreadTheBirthsOfTheirSubEmittersOverTheStep) {
     using Trigger = EmitterConfig::SubEmitter::Trigger;
-    const auto smoke = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .bounds = math::Rect{5.0F, -50.0F, 100.0F, 100.0F}});
+    const auto smoke = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .bounds = math::Rect2D{5.0F, -50.0F, 100.0F, 100.0F}});
     Emitter rocket({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F, .subEmitters = {{.config = smoke, .trigger = Trigger::Alive, .rate = 100.0F}}});
     rocket.burst(1);
     rocket.update(0.1F);

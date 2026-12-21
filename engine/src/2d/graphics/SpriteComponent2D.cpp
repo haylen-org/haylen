@@ -114,7 +114,7 @@ void SpriteComponent2D::Pool::describeSprite(const Sprite& sprite, Settings& set
 }
 
 // A sprite without a texture draws nothing, so nothing of it is left out either.
-std::optional<math::Rect> SpriteComponent2D::Pool::getBounds(std::size_t index) const {
+std::optional<math::Rect2D> SpriteComponent2D::Pool::getBounds(std::size_t index) const {
     const Sprite& sprite = entries[index].sprite;
     if (!sprite.texture.isValid()) {
         return std::nullopt;
@@ -122,7 +122,7 @@ std::optional<math::Rect> SpriteComponent2D::Pool::getBounds(std::size_t index) 
 
     const math::Vec2 source = sprite.source.isEmpty() ? sprite.texture.getSize() : sprite.source.getSize();
     const math::Vec2 size = sprite.size.isZero() ? source : sprite.size;
-    const math::Rect area{-sprite.pivot.x * size.x, -sprite.pivot.y * size.y, size.x, size.y};
+    const math::Rect2D area{-sprite.pivot.x * size.x, -sprite.pivot.y * size.y, size.x, size.y};
     const math::Transform2D placed = math::Transform2D::compose(sprite.position, sprite.rotation, sprite.scale);
     const std::array<math::Vec2, 4> corners{placed.apply(area.getMin()), placed.apply({area.getRight(), area.y}), placed.apply(area.getMax()), placed.apply({area.x, area.getBottom()})};
     return math::Geometry2D::bounds(corners);
@@ -156,7 +156,7 @@ void SpriteComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, cons
         flush(renderer);
     }
 
-    const math::Rect source = sprite.source.isEmpty() ? math::Rect{0.0F, 0.0F, sprite.texture.getSize().x, sprite.texture.getSize().y} : sprite.source;
+    const math::Rect2D source = sprite.source.isEmpty() ? math::Rect2D{0.0F, 0.0F, sprite.texture.getSize().x, sprite.texture.getSize().y} : sprite.source;
     runTexture = sprite.texture;
     runOrder = order;
     run.push_back({.position = placement.position, .size = (sprite.size.isZero() ? source.getSize() : sprite.size) * placement.scale, .source = source, .pivot = sprite.pivot, .rotation = placement.rotation, .color = sprite.color * world.color, .flash = sprite.flash, .flip = sprite.flip});

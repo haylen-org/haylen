@@ -42,7 +42,7 @@ TEST_F(TerrainScatter3DTest, PlacesTheSameInstancesInEveryRegionAndRun) {
     EXPECT_EQ(again.front().position, whole.front().position);
 
     std::vector<TerrainScatter3D::Instance> corner;
-    TerrainScatter3D::scatter(terrain, {.map = 0, .spacing = 2.0F, .seed = 7, .region = math::Box{{0.0F, -1.0F, 0.0F}, {8.0F, 1.0F, 8.0F}}, .minScale = 0.5F, .maxScale = 1.5F}, corner);
+    TerrainScatter3D::scatter(terrain, {.map = 0, .spacing = 2.0F, .seed = 7, .region = math::Box3D{{0.0F, -1.0F, 0.0F}, {8.0F, 1.0F, 8.0F}}, .minScale = 0.5F, .maxScale = 1.5F}, corner);
     std::size_t inCorner = 0;
     for (const TerrainScatter3D::Instance& instance : whole) {
         inCorner += instance.position.x <= 8.0F && instance.position.z <= 8.0F ? 1U : 0U;

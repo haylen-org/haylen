@@ -99,11 +99,11 @@ math::Vec2 Typography::measureParagraph(Context& context, Theme::Font font, std:
     return measure(context, font, text, width);
 }
 
-void Typography::drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal) {
+void Typography::drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect2D& bounds, math::Color color, std::string_view text, Alignment horizontal) {
     drawParagraph(painter, context, font, bounds, color, text, horizontal, Paint{});
 }
 
-void Typography::drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal, const Paint& paint, float scale, float minScale) {
+void Typography::drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect2D& bounds, math::Color color, std::string_view text, Alignment horizontal, const Paint& paint, float scale, float minScale) {
     text::Alignment align = text::Alignment::Start;
     if (horizontal == Alignment::Center) {
         align = text::Alignment::Center;
@@ -128,7 +128,7 @@ void Typography::drawParagraph(Painter& painter, Context& context, Theme::Font f
     drawLayout(painter, context, font, text, style, bounds.getMin());
 }
 
-void Typography::drawAligned(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal) {
+void Typography::drawAligned(Painter& painter, Context& context, Theme::Font font, const math::Rect2D& bounds, math::Color color, std::string_view text, Alignment horizontal) {
     const std::string_view shown = elide(context, font, text, bounds.width);
     text::Style style = getStyle(context, font);
     style.color = color;

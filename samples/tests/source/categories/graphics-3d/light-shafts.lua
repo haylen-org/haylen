@@ -26,7 +26,7 @@ graphics3d.addPostEffect('shafts', shafts, {owner = self})
 camera.post = {effects = {'shafts'}}]]
 
 function LightShafts:enter()
-    self:look({bounds = m.box({-5, 0, -2}, {5, 4.4, 2}), yaw = LightShafts.yaw, pitch = LightShafts.pitch})
+    self:look({bounds = m.box3d({-5, 0, -2}, {5, 4.4, 2}), yaw = LightShafts.yaw, pitch = LightShafts.pitch})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
     local ground = graphics3d.newMaterial({baseColor = {r = 0.34, g = 0.3, b = 0.24, a = 1}, roughness = 0.9})

@@ -21,7 +21,7 @@ Fracture.period = 5
 Fracture.pieceLifetime = 3.5
 
 function Fracture:enter()
-    self:look({yaw = math.rad(-20), pitch = math.rad(25), bounds = m.box({-2.4, 0, -1.4}, {2.4, 2.4, 1.4})})
+    self:look({yaw = math.rad(-20), pitch = math.rad(25), bounds = m.box3d({-2.4, 0, -1.4}, {2.4, 2.4, 1.4})})
     self:title(1, 'Pieces made ahead of time')
     self:title(2, 'Pieces cut at the hit')
     self:frame{

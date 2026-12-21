@@ -729,7 +729,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/localization/LocaleData.cpp
   src/localization/NumberFormat.cpp
   src/localization/PluralRules.cpp
-  src/math/Box.cpp
+  src/math/Box3D.cpp
   src/math/Color.cpp
   src/math/CurvePath3D.cpp
   src/math/ColorSpace.cpp
@@ -738,7 +738,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Delaunay2D.cpp
   src/math/Easing.cpp
   src/math/EasingCurve.cpp
-  src/math/Frustum.cpp
+  src/math/Frustum3D.cpp
   src/math/Geometry2D.cpp
   src/math/Geometry3D.cpp
   src/math/GerstnerWaves3D.cpp
@@ -761,16 +761,16 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Panorama3D.cpp
   src/math/ParallelTransport.cpp
   src/math/ParametricCurve3D.cpp
-  src/math/Obb.cpp
+  src/math/Obb3D.cpp
   src/math/Photometry.cpp
   src/math/PoissonDisk2D.cpp
   src/math/PoissonDisk3D.cpp
-  src/math/Polygon.cpp
+  src/math/Polygon2D.cpp
   src/math/PolygonSampler2D.cpp
   src/math/Quat.cpp
   src/math/Random.cpp
   src/math/Ray3D.cpp
-  src/math/Raycast.cpp
+  src/math/Raycast2D.cpp
   src/math/ShuffleBag.cpp
   src/math/SignalFilterHelper.cpp
   src/math/Spherical.cpp
@@ -780,7 +780,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Spring.cpp
   src/math/Transform2D.cpp
   src/math/Transform3D.cpp
-  src/math/Triangle.cpp
+  src/math/Triangle3D.cpp
   src/math/Triangulator.cpp
   src/math/Voronoi2D.cpp
   src/math/WeightedChoice.cpp

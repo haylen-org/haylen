@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/io/Package.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/port/Provision.hpp"
@@ -41,7 +41,7 @@ class MinimalRuntime final {
     }
 
   private:
-    static constexpr math::Rect kScreen{0.0F, 0.0F, 1920.0F, 1080.0F};
+    static constexpr math::Rect2D kScreen{0.0F, 0.0F, 1920.0F, 1080.0F};
 
     static void provide(platform::RuntimePlugin& runtime, std::string_view missing, const platform::RuntimePlugin::Phases& phases) {
         const auto system = std::make_shared<platform::SystemService>("minimal", [] { return platform::SystemInfo{.os = platform::SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });

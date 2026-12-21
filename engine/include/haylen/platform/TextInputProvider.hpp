@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ee7126da0f3c703970516f58f542b9321c3526f70fa60d1ae21ce8cd5835b5d5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `936f812816c8fd1dee69dcea72fcac69438127a269ac101024b541bdc49ac9b8`.
 #pragma once
 
 #include <cstdint>
@@ -9,7 +9,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/TextInputClient.hpp"
 
 namespace haylen::platform {
@@ -41,7 +41,7 @@ class TextInputProvider {
     virtual void finish() noexcept = 0;
     virtual void setVisibleFields(std::span<const HaylenPlatformTextInputField> fields, float tapSlop) = 0;
     virtual void submitForm(std::uint64_t form) noexcept = 0;
-    virtual void showEditMenu(std::uint64_t field, math::Rect target, std::span<const uint32_t> commands) = 0;
+    virtual void showEditMenu(std::uint64_t field, math::Rect2D target, std::span<const uint32_t> commands) = 0;
     virtual void hideEditMenu() noexcept = 0;
 
   protected:

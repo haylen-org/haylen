@@ -4,8 +4,8 @@
 #include <span>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/DesktopProvider.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
@@ -19,8 +19,8 @@ class DesktopService final : public DesktopProvider {
     struct Functions {
         std::function<void(const WindowStyle& value)> style;
         std::function<void(const math::Color& value)> background;
-        std::function<void(const math::Rect& value)> frame;
-        std::function<void(Window::Passthrough mode, std::span<const math::Polygon::Outline> regions)> passthrough;
+        std::function<void(const math::Rect2D& value)> frame;
+        std::function<void(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions)> passthrough;
         std::function<void()> drag;
         std::function<DesktopClient::Limits()> limits;
         std::function<void()> watch;
@@ -32,7 +32,7 @@ class DesktopService final : public DesktopProvider {
 
     void setWindowStyle(const DesktopClient::Style& style) override;
     void setWindowBackground(math::Color color) noexcept override;
-    void setWindowFrame(math::Rect frame) override;
+    void setWindowFrame(math::Rect2D frame) override;
     void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) override;
     void startWindowDrag() override;
     [[nodiscard]] DesktopClient::Limits getWindowLimits() noexcept override;

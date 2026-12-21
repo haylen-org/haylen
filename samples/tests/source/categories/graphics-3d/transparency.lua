@@ -20,7 +20,7 @@ Transparency.pitch = math.rad(20)
 -- The heights the ghost and the glass ball move at, and the part of the floor they stay over.
 Transparency.ghostHeight = 0.6
 Transparency.ballHeight = 0.55
-Transparency.room = m.box({-3, 0, -1.5}, {3, 2, 2.5})
+Transparency.room = m.box3d({-3, 0, -1.5}, {3, 2, 2.5})
 
 -- The turn of the ghost about the vertical, which shows its crossing arms from the camera while it holds still, so the hashed surfaces of a still view gather into their alpha.
 Transparency.ghostTurn = 0.5
@@ -61,7 +61,7 @@ function Transparency.boxes(parts)
 end
 
 function Transparency:enter()
-    self:look({bounds = m.box({-2.9, 0, -1}, {2.7, 1.8, 2}), yaw = Transparency.yaw, pitch = Transparency.pitch})
+    self:look({bounds = m.box3d({-2.9, 0, -1}, {2.7, 1.8, 2}), yaw = Transparency.yaw, pitch = Transparency.pitch})
     self.alpha = 0.5
     local world = self:renderWorld()
     local pane = graphics3d.newMaterial({baseColor = {r = 1, g = 1, b = 1, a = 0.45}, roughness = 0.1, alphaMode = 'blend', doubleSided = true})
@@ -119,7 +119,7 @@ end
 
 -- A tap or the action button puts the ghost over the point of the floor that the ray meets.
 function Transparency:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         local room = Transparency.room
         self.ghostPoint = m.vec3(m.clamp(hit.point.x, room.min.x, room.max.x), Transparency.ghostHeight, m.clamp(hit.point.z, room.min.z, room.max.z))

@@ -28,7 +28,7 @@ LensFlares.pitch = math.rad(8)
 -- The middle of the portico, the height of the lamp and the part of the floor it stays over.
 LensFlares.center = m.vec3(0, 3, 0)
 LensFlares.lampHeight = 1.9
-LensFlares.lampBox = m.box({-5, LensFlares.lampHeight, -4}, {5, LensFlares.lampHeight, 5})
+LensFlares.lampBox = m.box3d({-5, LensFlares.lampHeight, -4}, {5, LensFlares.lampHeight, 5})
 
 -- Where the sun shows at the start, as shares of the free view across and down: in the clear sky beside the portico, so its glow and its ghosts show whole before the person drags it behind the pillars.
 LensFlares.sunAt = m.vec2(0.86, 0.24)
@@ -41,7 +41,7 @@ graphics3d.addPostEffect('flares', flares, {owner = self})
 camera.post = {effects = {'bloom', 'flares'}}]]
 
 function LensFlares:enter()
-    self:look({bounds = m.box({-5, 0, -1.5}, {5, 6.6, 3}), yaw = LensFlares.yaw, pitch = LensFlares.pitch})
+    self:look({bounds = m.box3d({-5, 0, -1.5}, {5, 6.6, 3}), yaw = LensFlares.yaw, pitch = LensFlares.pitch})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
     local ground = graphics3d.newMaterial({baseColor = {r = 0.32, g = 0.3, b = 0.26, a = 1}, roughness = 0.9})

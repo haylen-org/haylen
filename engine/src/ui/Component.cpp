@@ -583,7 +583,7 @@ void Component::addPartState(ImGuiID item, const InteractionState& state) noexce
     pendingPartSignature.mix(value);
 }
 
-void Component::setFocusRing(const math::Rect& ring, float radius, bool clipped) noexcept {
+void Component::setFocusRing(const math::Rect2D& ring, float radius, bool clipped) noexcept {
     pendingFocusRing = FocusRing{.bounds = ring, .radius = radius, .clipped = clipped};
 }
 
@@ -607,7 +607,7 @@ void Component::playPaint(Context& context, bool beforeChildren) {
     }
 }
 
-math::Rect Component::getPaintArea() const noexcept {
+math::Rect2D Component::getPaintArea() const noexcept {
     return {layoutBounds.x, layoutBounds.y, drawnBounds.width, drawnBounds.height};
 }
 
@@ -617,7 +617,7 @@ bool Component::isRepaintDue(const Context& context) const noexcept {
 
 // The node records its paint at the end of the frame it drew in, once its parts told their states, and only what changed: its paint, its highlight or its focus ring.
 void Component::recordPaint(Context& context) {
-    const math::Rect area = getPaintArea();
+    const math::Rect2D area = getPaintArea();
     const math::Insets padding = getStylePadding();
     const bool repainting = isRepaintDue(context);
     PaintStats& stats = context.getPaintStats();
@@ -778,7 +778,7 @@ math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constrai
 }
 
 // The edges of the bounds land on the pixels of the screen, so neighbors that share an edge never leave a gap between them, and the bounds keep the aspect ratio of the node.
-void Component::arrange(LayoutContext& layout, const math::Rect& rect) {
+void Component::arrange(LayoutContext& layout, const math::Rect2D& rect) {
     if (!common.visible) {
         return;
     }
@@ -789,14 +789,14 @@ void Component::arrange(LayoutContext& layout, const math::Rect& rect) {
 
     ++layout.getStats().arranges;
     Context& context = layout.getContext();
-    math::Rect bounds = rect.inset(getMargin(context.isRightToLeft()));
+    math::Rect2D bounds = rect.inset(getMargin(context.isRightToLeft()));
     if (common.aspectRatio) {
         bounds = fitAspect(bounds, *common.aspectRatio);
     }
 
     // A node that drew before, or that takes the place of a node of its key, knows where it was, which its children slide relative to while it arranges them.
     const bool placed = drawnFrame != 0 || handedBounds.has_value();
-    const math::Rect previous = handedBounds.value_or(layoutBounds);
+    const math::Rect2D previous = handedBounds.value_or(layoutBounds);
     handedBounds.reset();
     layoutBounds = layout.roundEdges(bounds);
     layoutCache.setArranged(rect);
@@ -821,7 +821,7 @@ void Component::arrange(LayoutContext& layout, const math::Rect& rect) {
 }
 
 // The node slides by how far it moved and grew relative to its parent, so a parent that moves as a whole, such as a page that scrolls or slides, moves its children without a slide of their own.
-void Component::slideFrom(LayoutContext& layout, const math::Rect& previous) {
+void Component::slideFrom(LayoutContext& layout, const math::Rect2D& previous) {
     const math::Vec2 before = previous.getCenter() - parent->arrangedFrom;
     const math::Vec2 after = layoutBounds.getCenter() - parent->layoutBounds.getMin();
     const math::Vec2 offset = before - after;
@@ -833,7 +833,7 @@ void Component::slideFrom(LayoutContext& layout, const math::Rect& previous) {
 }
 
 // Children outside the flow lie over their parent: anchored ones where their anchor places them, floating ones from the position of the parent, and absolute ones at their inset from its sides.
-void Component::arrangeDetachedChildren(LayoutContext& layout, const math::Rect& bounds) {
+void Component::arrangeDetachedChildren(LayoutContext& layout, const math::Rect2D& bounds) {
     for (const auto& child : children) {
         if (!child->common.visible) {
             continue;
@@ -850,7 +850,7 @@ void Component::arrangeDetachedChildren(LayoutContext& layout, const math::Rect&
 }
 
 // A node with both sides of an axis set stretches between them unless it has a size of its own, and a node with neither side set sits at the start of the area, where start follows the direction of the container.
-math::Rect Component::getAbsoluteBounds(LayoutContext& layout, const math::Rect& area) {
+math::Rect2D Component::getAbsoluteBounds(LayoutContext& layout, const math::Rect2D& area) {
     const bool rightToLeft = layout.getContext().isRightToLeft();
     const DirectionalInsets::Sides sides = common.inset.resolveSides(rightToLeft);
     const float room = std::max(0.0F, area.width - sides.left.value_or(0.0F) - sides.right.value_or(0.0F));
@@ -891,7 +891,7 @@ void Component::draw(Context& context) {
         context.pushTranslation(*lifted);
     }
 
-    const math::Rect bounds = layoutBounds.translated(context.getTranslation() + transform->offset);
+    const math::Rect2D bounds = layoutBounds.translated(context.getTranslation() + transform->offset);
     const bool appeared = drawnFrame == 0 || drawnFrame + 1 != context.getFrame();
     drawnBounds = bounds;
     unliftedBounds = layoutBounds.translated(context.getUnliftedTranslation() + transform->offset);
@@ -963,7 +963,7 @@ void Component::draw(Context& context) {
     }
 
     // A shared element that flies between two screens draws with what lies inside it above both screens.
-    const std::optional<math::Rect> flight = motionSlot != MotionSet::kNoSlot ? motions->findFlightArea(*this) : std::nullopt;
+    const std::optional<math::Rect2D> flight = motionSlot != MotionSet::kNoSlot ? motions->findFlightArea(*this) : std::nullopt;
     if (flight) {
         context.beginFlight(*flight);
     }
@@ -1059,7 +1059,7 @@ void Component::draw(Context& context) {
 // The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it, the content of its scroll areas included, take too, while popups, tooltips and the other windows of their own keep their look.
 // A plain opacity multiplies the colors of every draw, which matches a group only while nothing the node draws lies over something else it draws, so the node opens a group only for overlapping draws or for effects that need its whole image.
 // The move and the scale of the style and of a motion change only how the node looks, so its items keep their input where its layout put them.
-void Component::renderPainted(Context& context, const math::Rect& bounds) {
+void Component::renderPainted(Context& context, const math::Rect2D& bounds) {
     const ResolvedStyle::Part& own = getStyle().getNode();
     const bool grouped = own.isGrouped() || (own.opacity < 1.0F && drawsOverlapping());
     Transform shown = *transform;
@@ -1144,7 +1144,7 @@ bool Component::drawsOverlapping() const noexcept {
     }
 
     constexpr std::size_t kComparedChildren = 8;
-    std::array<math::Rect, kComparedChildren> areas{};
+    std::array<math::Rect2D, kComparedChildren> areas{};
     std::size_t count = 0;
     for (const auto& child : children) {
         if (!child->common.visible) {
@@ -1155,8 +1155,8 @@ bool Component::drawsOverlapping() const noexcept {
             return true;
         }
 
-        const math::Rect area = child->getPlacedArea();
-        const bool meets = std::ranges::any_of(std::span(areas).first(count), [&area](const math::Rect& other) { return other.intersects(area); });
+        const math::Rect2D area = child->getPlacedArea();
+        const bool meets = std::ranges::any_of(std::span(areas).first(count), [&area](const math::Rect2D& other) { return other.intersects(area); });
         if (meets) {
             return true;
         }
@@ -1169,18 +1169,18 @@ bool Component::drawsOverlapping() const noexcept {
 }
 
 // The place of the node among its siblings, as its layout and the offset of its transform put it.
-math::Rect Component::getPlacedArea() const noexcept {
+math::Rect2D Component::getPlacedArea() const noexcept {
     return layoutBounds.translated(transform->offset);
 }
 
 // The effects lie where the transforms around the node, its own included, draw it, so its clip and its mask follow its scale.
-std::size_t Component::pushEffect(Context& context, const math::Rect& bounds, const ResolvedStyle::Part& own, std::optional<float> groupOpacity) {
+std::size_t Component::pushEffect(Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& own, std::optional<float> groupOpacity) {
     if (!effect) {
         effect = std::make_shared<NodeEffect>();
     }
 
     const Context::Reshape shape = context.getReshape();
-    const math::Rect shown = shape.apply(bounds);
+    const math::Rect2D shown = shape.apply(bounds);
     const float scale = std::sqrt(std::fabs(shape.scale.x * shape.scale.y));
     effect->clip = own.clip;
     effect->bounds = shown;
@@ -1229,9 +1229,9 @@ std::size_t Component::pushEffect(Context& context, const math::Rect& bounds, co
     return context.getBackend().pushEffect(effect);
 }
 
-math::Rect Component::getAnchoredBounds(LayoutContext& layout, const math::Rect& container) {
+math::Rect2D Component::getAnchoredBounds(LayoutContext& layout, const math::Rect2D& container) {
     const Backend& backend = layout.getContext().getBackend();
-    math::Rect area = container;
+    math::Rect2D area = container;
     if (common.anchorArea == Anchor::Area::Safe) {
         area = backend.getSafeRect();
     } else if (common.anchorArea == Anchor::Area::Screen) {
@@ -1303,7 +1303,7 @@ std::optional<math::Vec2> Component::followDrag(Context& context) {
 }
 
 // A node of drag and drop needs an id, which names it as the source and the entry of what it gives. A target hears a payload of a type it accepts come over it, move over it and leave it, through the pointer over its bounds or the focus on the node, and takes its drop: the pointer that lets go over it or accept while the focus carries it there. Accept on a draggable node while nothing is carried picks the node up, and accept on the node that a payload came from puts it back. A payload of a type the node does not accept never drops on it.
-void Component::followDrop(Context& context, const math::Rect& bounds) {
+void Component::followDrop(Context& context, const math::Rect2D& bounds) {
     DragSession& drag = context.getDrag();
     FocusNavigator& focus = context.getFocus();
     const bool owned = !isFocusable();
@@ -1469,12 +1469,12 @@ void Component::drawTooltip(Context& context) {
     const math::Vec2 inset{spacing.x + std::max(padding.left, padding.right), spacing.y + std::max(padding.top, padding.bottom)};
     const std::string_view text = context.getText(common.tooltip);
     const math::Vec2 measured = Typography::measureParagraph(context, Theme::Font::Caption, text, context.getMetric(Theme::Metric::TooltipWidth));
-    const std::optional<math::Rect> placed = context.getBackend().placeTooltip({measured.x + inset.x * 2.0F, measured.y + inset.y * 2.0F});
+    const std::optional<math::Rect2D> placed = context.getBackend().placeTooltip({measured.x + inset.x * 2.0F, measured.y + inset.y * 2.0F});
     if (!placed) {
         return;
     }
 
-    const math::Rect& frame = *placed;
+    const math::Rect2D& frame = *placed;
     context.beginPane({.id = Panes::makeId("tooltip", ImGui::GetID("##tooltip")), .area = frame, .input = false, .stack = Panes::Stack::Front});
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
@@ -1550,7 +1550,7 @@ Component* Component::toPointer(const std::unique_ptr<Component>& child) noexcep
 }
 
 // A rectangle of another shape keeps the ratio by shrinking along its longer side around its center.
-math::Rect Component::fitAspect(const math::Rect& area, float ratio) noexcept {
+math::Rect2D Component::fitAspect(const math::Rect2D& area, float ratio) noexcept {
     if (area.height <= 0.0F || area.width / area.height > ratio) {
         const float width = area.height * ratio;
         return {std::floor(area.x + (area.width - width) * 0.5F), area.y, width, area.height};

@@ -118,7 +118,7 @@ GestureInterest SlotGrid::getGestureInterest(const PointerEvent&) const {
     return {.tap = true, .dragSource = getCommon().draggable};
 }
 
-void SlotGrid::render(Context& context, const math::Rect& bounds) {
+void SlotGrid::render(Context& context, const math::Rect2D& bounds) {
     if (!context.getDrag().isDragged()) {
         dragging.clear();
     }
@@ -148,7 +148,7 @@ void SlotGrid::render(Context& context, const math::Rect& bounds) {
     }
 }
 
-math::Rect SlotGrid::getSlotArea(Context& context, const math::Rect& bounds, std::size_t index) const {
+math::Rect2D SlotGrid::getSlotArea(Context& context, const math::Rect2D& bounds, std::size_t index) const {
     const float size = getSlotSize(context);
     const float spacing = getGap(context);
     const auto column = static_cast<float>(index % static_cast<std::size_t>(columns));
@@ -161,13 +161,13 @@ void SlotGrid::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     for (std::size_t index = 0; index < slots.size(); ++index) {
         const Slot& slot = slots[index];
-        const math::Rect area = getSlotArea(context, paintContext.getContent(), index);
+        const math::Rect2D area = getSlotArea(context, paintContext.getContent(), index);
         if (!slot.enabled) {
             painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
         }
 
         if (!slot.image.empty()) {
-            const math::Rect picture = area.expanded(-area.width * 0.12F);
+            const math::Rect2D picture = area.expanded(-area.width * 0.12F);
             painter.drawImage(context.getImage(slot.image, picture.getSize()), picture, math::Color::white().withAlpha(slot.id == leavingSlot ? 0.35F : 1.0F));
         }
 
@@ -186,7 +186,7 @@ void SlotGrid::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     for (std::size_t index = 0; index < slots.size(); ++index) {
         const Slot& slot = slots[index];
-        const math::Rect area = getSlotArea(context, paintContext.getContent(), index);
+        const math::Rect2D area = getSlotArea(context, paintContext.getContent(), index);
         const bool chosen = slot.id == selected;
         const bool slotHovered = shown.getState(index).has(InteractionState::State::Hovered);
         const Theme::Surface surface = chosen || slotHovered ? Theme::Surface::SlotHighlighted : Theme::Surface::Slot;
@@ -204,7 +204,7 @@ void SlotGrid::paintHighlight(PaintContext& paintContext, Painter& painter) {
     }
 }
 
-void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect& area, bool focusTarget) {
+void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect2D& area, bool focusTarget) {
     const Slot& slot = slots[index];
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
     ImGui::PushID(slot.id.c_str());
@@ -250,13 +250,13 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect& a
 }
 
 // The count sits on a dark pill in the end corner at the bottom of the slot, which keeps it readable over any picture, in the colors of tooltips, dark in every theme.
-void SlotGrid::paintCount(Painter& painter, Context& context, std::string_view count, const math::Rect& area) {
+void SlotGrid::paintCount(Painter& painter, Context& context, std::string_view count, const math::Rect2D& area) {
     const float inset = context.getMetric(Theme::Metric::BorderWidth) * 2.0F;
     const float paddingX = context.getMetric(Theme::Metric::BadgePaddingX) * 0.5F;
     const math::Vec2 text = Typography::measure(context, Theme::Font::Caption, count);
     const float height = text.y + context.getMetric(Theme::Metric::BadgePaddingY) * 2.0F;
     const float width = std::max(height, text.x + paddingX * 2.0F);
-    const math::Rect pill = context.mirror({area.getRight() - inset - width, area.getBottom() - inset - height, width, height}, area);
+    const math::Rect2D pill = context.mirror({area.getRight() - inset - width, area.getBottom() - inset - height, width, height}, area);
     Surfaces::fill(painter, pill, context.getColor(Theme::Color::Tooltip), height * 0.5F);
     Typography::drawAligned(painter, context, Theme::Font::Caption, pill, context.getColor(Theme::Color::OnTooltip), count, Alignment::Center);
 }

@@ -78,7 +78,7 @@ void Boat3D::setInput(const Input& value) {
 
 // The lowest corner of the bounds of the body along the up direction of the water stands for the keel.
 bool Boat3D::touchesWater(math::Vec3 surfaceUp) const {
-    const math::Box bounds = options.body.getBounds();
+    const math::Box3D bounds = options.body.getBounds();
     const math::Vec3 keel{surfaceUp.x >= 0.0F ? bounds.min.x : bounds.max.x, surfaceUp.y >= 0.0F ? bounds.min.y : bounds.max.y, surfaceUp.z >= 0.0F ? bounds.min.z : bounds.max.z};
     return water.contains(keel);
 }

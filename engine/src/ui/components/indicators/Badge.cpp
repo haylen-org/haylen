@@ -37,11 +37,11 @@ math::Vec2 Badge::measureContent(LayoutContext& layout, const Constraints&) {
     return {std::max(height, textSize.x + context.getMetric(Theme::Metric::BadgePaddingX) * 2.0F + image.getHorizontal()), height};
 }
 
-void Badge::render(Context&, const math::Rect&) {}
+void Badge::render(Context&, const math::Rect2D&) {}
 
 void Badge::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const Widgets::ToneColors colors = Widgets::getToneColors(tone);
     Surfaces::draw(painter, context, Theme::Surface::Badge, bounds, context.getColor(solid ? colors.fill : colors.background), std::nullopt, bounds.height * 0.5F);
     Typography::drawAligned(painter, context, Theme::Font::Caption, bounds.inset(Surfaces::getPadding(context, Theme::Surface::Badge)), context.getColor(solid ? colors.ink : colors.text), context.getText(text), Alignment::Center);

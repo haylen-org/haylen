@@ -50,10 +50,10 @@ math::Vec2 SettingsRow::measureContent(LayoutContext& layout, const Constraints&
     return size;
 }
 
-void SettingsRow::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void SettingsRow::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
-    const math::Rect inner = bounds.inset({0.0F, padding, 0.0F, padding});
+    const math::Rect2D inner = bounds.inset({0.0F, padding, 0.0F, padding});
     const float labelWidth = std::min(context.getMetric(Theme::Metric::SettingsLabelWidth), bounds.width * 0.5F);
     const std::string_view captionText = context.getText(caption);
     labelHeight = Typography::measureParagraph(context, Theme::Font::Body, context.getText(label), labelWidth).y;
@@ -69,15 +69,15 @@ void SettingsRow::arrangeContent(LayoutContext& layout, const math::Rect& bounds
     }
 }
 
-void SettingsRow::render(Context& context, const math::Rect&) {
+void SettingsRow::render(Context& context, const math::Rect2D&) {
     drawChildren(context);
 }
 
 void SettingsRow::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
-    const math::Rect inner = bounds.inset({0.0F, padding, 0.0F, padding});
+    const math::Rect2D inner = bounds.inset({0.0F, padding, 0.0F, padding});
     const float labelWidth = std::min(context.getMetric(Theme::Metric::SettingsLabelWidth), bounds.width * 0.5F);
     const std::string_view captionText = context.getText(caption);
     const float top = std::floor(inner.getCenter().y - (labelHeight + captionHeight) * 0.5F);

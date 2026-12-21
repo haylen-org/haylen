@@ -70,7 +70,7 @@ TEST(SpriteAtlasTest, PlacesTheSlicesOfTrimmedFramesInTheSheet) {
 
     const SpriteAtlas atlas = SpriteAtlas::parse(trimmed(R"({"x": 4, "y": 3, "w": 18, "h": 12})"), texture);
     const SpriteAtlas::Slice& slice = atlas.getSlice("panel");
-    EXPECT_EQ(slice.source, (haylen::math::Rect{42.0F, 10.0F, 18.0F, 12.0F}));
+    EXPECT_EQ(slice.source, (haylen::math::Rect2D{42.0F, 10.0F, 18.0F, 12.0F}));
     EXPECT_EQ(slice.borders, (haylen::math::Insets{.left = 4.0F, .top = 4.0F, .right = 4.0F, .bottom = 4.0F}));
     EXPECT_THROW((void)SpriteAtlas::parse(trimmed(R"({"x": 0, "y": 0, "w": 24, "h": 18})"), texture), std::invalid_argument);
 

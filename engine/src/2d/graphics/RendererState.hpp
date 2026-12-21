@@ -56,7 +56,7 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 
 namespace haylen::core {
@@ -181,7 +181,7 @@ struct RendererState {
 
     // The canvas of each entry that the canvases gave the frame composer, which moves as a group closes before the canvas it draws over.
     std::vector<std::size_t> entryCanvases;
-    std::vector<math::Rect> clips;
+    std::vector<math::Rect2D> clips;
     std::vector<std::uint32_t> clipStack;
 
     // The edges of the open fades from the outermost and how many of them the fades below each open fade hold. The fades that draws take are ranges of the fade edges of the frame, each the open edges that reach into the clip of its draws, and the last one is kept for the clip it was taken for until the open fades change.
@@ -277,8 +277,8 @@ struct RendererState {
     std::uint64_t nextOverlay = 1;
     bool drawingOverlays = false;
 
-    math::Rect pixelRect{};
-    math::Rect visibleRect{};
+    math::Rect2D pixelRect{};
+    math::Rect2D visibleRect{};
     math::Vec2 framebufferSize{};
     std::uint64_t frame = 0;
     std::uint32_t sequence = 0;
@@ -296,7 +296,7 @@ struct RendererState {
     [[nodiscard]] Canvas& getCanvas();
 
     // Returns the rectangle in pixels of its destination, the screen, a render target or a capture, that a canvas covers.
-    [[nodiscard]] math::Rect getPassRect(const Canvas& canvas) const;
+    [[nodiscard]] math::Rect2D getPassRect(const Canvas& canvas) const;
 
     // Returns how many pixels of its destination one unit of the open canvas covers through the transform of the next draw, along the axis the view stretches the most.
     [[nodiscard]] float getPixelsPerUnit();
@@ -336,7 +336,7 @@ struct RendererState {
     static void requireColors(const graphics::TextureResource* texture);
 
     // Opens a fade over the open fades with the edges of the rectangle that fade, and closes the last one.
-    void pushFade(const math::Rect& rect, const Renderer2D::Fade& value);
+    void pushFade(const math::Rect2D& rect, const Renderer2D::Fade& value);
     void popFade();
 
     // Closes every open fade, as a new canvas or the overlays of a canvas start without them.
@@ -357,7 +357,7 @@ struct RendererState {
     void addShape(const Shape& shape, const DrawOrder& order);
 
     // Records a box: its outer shadows from the last one up, its body, its inner shadows from the last one up and its outline, each with the shape program where it can and otherwise with the variant of the box program of its features. Every part stands on the bottom of the body.
-    void addBox(const math::Rect& rect, const Box2D& box, const DrawOrder& order);
+    void addBox(const math::Rect2D& rect, const Box2D& box, const DrawOrder& order);
 
     // Records a glass of the shape, which stands where the shape would and reads the corners of the shape moved out by the reach of its quad and of its refraction.
     void addGlass(const Shape& shape, const Glass& glass, const DrawOrder& order);
@@ -454,7 +454,7 @@ struct RendererState {
 
     // Returns how many pixels of the destination of the open canvas one unit of the placement covers along each of its axes.
     [[nodiscard]] math::Vec2 getAxisPixels(const math::Transform2D& placement);
-    [[nodiscard]] static bool reachesInto(const FadeEdge& edge, const math::Rect& area) noexcept;
+    [[nodiscard]] static bool reachesInto(const FadeEdge& edge, const math::Rect2D& area) noexcept;
     static void checkOrder(Program program, const DrawOrder& order, std::span<const graphics::Texture> textures, const Canvas& canvas);
     void requireReadableSources(Program program, const DrawOrder& order, const graphics::TextureResource* texture, std::span<const graphics::Texture> textures, const Canvas& canvas);
 

@@ -5,7 +5,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/PointerEmulation.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -288,7 +288,7 @@ TEST_F(ScrollArbiterTest, NeverStretchesTheContentWithAPreciseDeviceWithoutPhase
 
 TEST_F(ScrollArbiterTest, ScrollsTheAreaUnderAnItemDraggedNearItsEdge) {
     auto gui = mountDraggableList();
-    const math::Rect page = getBounds(*gui, "page");
+    const math::Rect2D page = getBounds(*gui, "page");
     const float top = getBounds(*gui, "rows").y;
     const math::Vec2 grab = {page.getCenter().x, page.y + 20.0F};
     pointer(platform::Event::Type::MouseMove, grab);
@@ -340,7 +340,7 @@ TEST_F(ScrollArbiterTest, AFingerScrollsWhileItAlsoDrivesTheMouse) {
 // A finger that holds a row for a long press picks it up, and the page then leaves the finger to the item.
 TEST_F(ScrollArbiterTest, PicksUpADraggableRowAfterALongPress) {
     auto gui = mountDraggableList();
-    const math::Rect page = getBounds(*gui, "page");
+    const math::Rect2D page = getBounds(*gui, "page");
     const float top = getBounds(*gui, "rows").y;
     const math::Vec2 grab = {page.getCenter().x, page.y + 20.0F};
     touch(platform::Event::Type::TouchBegan, 1, grab);
@@ -377,7 +377,7 @@ TEST_F(ScrollArbiterTest, ScrollsThePageAroundACollectionUnderItsLiftedItem) {
     queue.setSource(source);
     frames(3);
 
-    const math::Rect page = getBounds(*gui, "page");
+    const math::Rect2D page = getBounds(*gui, "page");
     const float top = getBounds(*gui, "content").y;
     const math::Vec2 grab = queue.getBounds().getMin() + math::Vec2{100.0F, 25.0F};
     pointer(platform::Event::Type::MouseMove, grab);

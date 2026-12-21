@@ -13,7 +13,7 @@
 
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Utf8.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "platform/ContractAnswers.hpp"
@@ -39,7 +39,7 @@ void WindowService::setStyle(const WindowStyle& value) {
 // The window opens where `haylen.json` places it on the desktop.
 void WindowService::openFor(GpuApi api) {
     Runtime::find()->getWindow().open(Player::getOpeningConfig().window, ContractWindow::read(api));
-    if (const std::optional<math::Rect> frame = Player::getOpeningFrame()) {
+    if (const std::optional<math::Rect2D> frame = Player::getOpeningFrame()) {
         RuntimeServices::find<DesktopClient>(Player::getKernel()).setWindowFrame(*frame);
     }
 }

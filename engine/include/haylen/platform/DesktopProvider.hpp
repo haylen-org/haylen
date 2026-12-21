@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5f7fdf01704b18f03bb38a169533f1810658481c03c558b55f3f235432b00c3a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `07070d5ea3a429c3d47d7014f677924c8b1d7c484030e40682e7f11e30b8695a`.
 #pragma once
 
 #include <cstdint>
@@ -10,7 +10,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 
 namespace haylen::platform {
@@ -39,7 +39,7 @@ class DesktopProvider {
 
     virtual void setWindowStyle(const DesktopClient::Style& style) = 0;
     virtual void setWindowBackground(math::Color color) noexcept = 0;
-    virtual void setWindowFrame(math::Rect frame) = 0;
+    virtual void setWindowFrame(math::Rect2D frame) = 0;
     virtual void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) = 0;
     virtual void startWindowDrag() = 0;
     [[nodiscard]] virtual DesktopClient::Limits getWindowLimits() noexcept = 0;

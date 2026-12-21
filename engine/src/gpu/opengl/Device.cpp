@@ -1234,7 +1234,7 @@ bool Device::isLayerDrawnInto(Gl::Enum target, int layer) const noexcept {
     return laterLayersByDrawing && layered && layer > 0;
 }
 
-StateCache::Rectangle Device::toWindow(const math::Rect& pixels) const noexcept {
+StateCache::Rectangle Device::toWindow(const math::Rect2D& pixels) const noexcept {
     const auto left = static_cast<Gl::Int>(std::lround(pixels.x));
     const auto right = static_cast<Gl::Int>(std::lround(pixels.x + pixels.width));
     const auto top = static_cast<Gl::Int>(std::lround(pixels.y));
@@ -1243,7 +1243,7 @@ StateCache::Rectangle Device::toWindow(const math::Rect& pixels) const noexcept 
     return {.x = left, .y = first, .width = std::max(0, right - left), .height = std::max(0, bottom - top)};
 }
 
-void Device::applyViewport(const math::Rect& pixels) {
+void Device::applyViewport(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }
@@ -1255,7 +1255,7 @@ void Device::applyViewport(const math::Rect& pixels) {
     }
 }
 
-void Device::applyScissor(const math::Rect& pixels) {
+void Device::applyScissor(const math::Rect2D& pixels) {
     if (isLost()) {
         return;
     }

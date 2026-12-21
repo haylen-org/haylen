@@ -10,10 +10,10 @@
 
 #include "haylen/3d/spatial/Neighbor.hpp"
 #include "haylen/3d/spatial/RayHit.hpp"
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::spatial3d {
@@ -25,7 +25,7 @@ class KdTree final {
     void set(std::uint64_t id, math::Vec3 point, float radius = 0.0F);
 
     // Sets every entry of the batch in order, each sphere giving the point and the radius of the id at the same position. It checks every entry before it sets any, so a batch with a wrong entry or counts that differ throws `std::invalid_argument` and changes nothing.
-    void setAll(std::span<const std::uint64_t> ids, std::span<const math::Sphere> spheres);
+    void setAll(std::span<const std::uint64_t> ids, std::span<const math::Sphere3D> spheres);
     bool remove(std::uint64_t id);
     void clear() noexcept;
 
@@ -36,22 +36,22 @@ class KdTree final {
     }
 
     [[nodiscard]] bool contains(std::uint64_t id) const;
-    [[nodiscard]] std::optional<math::Sphere> getSphere(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Sphere3D> getSphere(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return entries.size();
     }
 
-    void query(const math::Box& area, std::vector<std::uint64_t>& ids) const;
-    void querySphere(const math::Sphere& sphere, std::vector<std::uint64_t>& ids) const;
+    void query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const;
+    void querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const;
-    void queryFrustum(const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const;
+    void queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const;
     void raycast(const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
     void nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
 
   private:
     struct Entry {
         std::uint64_t id = 0;
-        math::Sphere sphere;
+        math::Sphere3D sphere;
     };
 
     // The part of the tree array a search visits, with the median of the range as its node.
@@ -85,17 +85,17 @@ class KdTree final {
     template <typename Visit> void visitBox(Range range, math::Vec3 low, math::Vec3 high, Visit& visit) const;
 
     // Keeps the entries of the range that the frustum does not classify as outside, where `region` holds every sphere of the range.
-    void collectVisible(Range range, const math::Box& region, const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const;
+    void collectVisible(Range range, const math::Box3D& region, const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const;
     // Returns the regions of the lower and the upper half of a range, which hold every sphere of each half.
-    [[nodiscard]] std::pair<math::Box, math::Box> splitRegion(Range range, const math::Box& region) const noexcept;
+    [[nodiscard]] std::pair<math::Box3D, math::Box3D> splitRegion(Range range, const math::Box3D& region) const noexcept;
 
     // Casts against the range that the ray enters at `entry`, and its halves in the order the ray enters their regions.
-    void collectCrossed(Range range, const math::Box& region, float entry, const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
+    void collectCrossed(Range range, const math::Box3D& region, float entry, const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
     void collectNearest(Range range, math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
 
     std::unordered_map<std::uint64_t, Entry> entries;
     std::vector<Entry> tree;
-    math::Box extent;
+    math::Box3D extent;
     float maxRadius = 0.0F;
     bool built = true;
 };

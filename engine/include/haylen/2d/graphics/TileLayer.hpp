@@ -10,7 +10,7 @@
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -22,7 +22,7 @@ class TileLayer final {
   public:
     struct Frame {
         std::size_t texture = 0;
-        math::Rect source{};
+        math::Rect2D source{};
         math::Vec2 offset{};
 
         // The size the frame draws at, or the size of its source when zero.
@@ -80,7 +80,7 @@ class TileLayer final {
     [[nodiscard]] static std::int64_t floorDivide(std::int64_t value, std::int64_t divisor) noexcept;
     [[nodiscard]] static bool drawsBefore(std::uint64_t lhs, std::uint64_t rhs) noexcept;
     [[nodiscard]] Place locate(int column, int row) const noexcept;
-    [[nodiscard]] math::Rect boundsOf(std::uint64_t key) const noexcept;
+    [[nodiscard]] math::Rect2D boundsOf(std::uint64_t key) const noexcept;
     void write(int column, int row, int frame);
     void bake(Renderer2D& renderer, std::uint64_t key, Chunk& chunk);
 

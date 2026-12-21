@@ -48,7 +48,7 @@ Presentation::Frame PresentationView::prepare(Presentation& presentation, Gui& g
 }
 
 math::Vec2 PresentationView::getOffset(const Presentation::Layout& layout, const Navigation::Look& look) const {
-    const math::Rect display = backend.getDisplayRect();
+    const math::Rect2D display = backend.getDisplayRect();
     switch (look.effect) {
     case NavigationTransition::Effect::Slide: {
         const float width = layout.surface.isEmpty() ? layout.area.width : layout.surface.width;
@@ -85,7 +85,7 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
     }
 
     // The backdrop of a modal presentation takes the presses that reach no part of it, the surface takes the presses that no control of the screen takes, so a drag on its empty parts moves it, and the grabber takes its own press, which cycles the detents. While the presentation moves in or out, they only keep the pointer from what lies under them.
-    const math::Rect surface = layout.surface.translated(offset);
+    const math::Rect2D surface = layout.surface.translated(offset);
     const std::optional<Panes::Id> pane = context.getPointerPane();
     presentation.backdropRegion->setInterest(look.inert ? GestureInterest{} : GestureInterest{.tap = true});
     if (presentation.isModal()) {
@@ -111,10 +111,10 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
 }
 
 // The grabber cycles the detents on a tap, a drag of the surface or the grabber moves the presentation and a press on the backdrop dismisses it.
-void PresentationView::followRegions(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect& surface, std::optional<Panes::Id> pane) {
+void PresentationView::followRegions(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect2D& surface, std::optional<Panes::Id> pane) {
     if (!layout.grabber.isEmpty()) {
-        const math::Rect grabber = layout.grabber.translated(offset);
-        const math::Rect reach = math::Rect::fromCenter(grabber.getCenter(), {grabber.width * 2.0F, Presentation::kGrabberBand});
+        const math::Rect2D grabber = layout.grabber.translated(offset);
+        const math::Rect2D reach = math::Rect2D::fromCenter(grabber.getCenter(), {grabber.width * 2.0F, Presentation::kGrabberBand});
         presentation.grabberRegion->setInterest({.tap = true, .pansVertically = true});
         layer.showRegion(presentation.grabberRegion, reach, pane);
         const std::optional<PointerState::Press>& press = presentation.grabberRegion->getState().getPress();
@@ -135,7 +135,7 @@ void PresentationView::followRegions(Presentation& presentation, const Presentat
 }
 
 void PresentationView::paintBackdrop(Painter& painter, float shown) {
-    const math::Rect display = backend.getLiftedDisplayRect();
+    const math::Rect2D display = backend.getLiftedDisplayRect();
     const math::Color dim = context.getColor(Theme::Color::Overlay);
     painter.drawShape({.bounds = display, .color = dim.withAlpha(dim.a * shown)});
 }
@@ -150,7 +150,7 @@ void PresentationView::paintSurface(Painter& painter, const Presentation& presen
     const Theme::Color role = style == Presentation::Style::FullScreen ? Theme::Color::Background : Theme::Color::Panel;
     const math::Color color = presentation.getOptions().color.value_or(context.getColor(role));
     const float alpha = look.effect == NavigationTransition::Effect::Fade ? 1.0F - look.distance : 1.0F;
-    const math::Rect surface = layout.surface.translated(offset);
+    const math::Rect2D surface = layout.surface.translated(offset);
     const bool card = presentation.isCard(*presentation.lastFrame);
     painter.pushOpacity(alpha);
     if (card || (style == Presentation::Style::Popover && !layout.compact)) {
@@ -166,7 +166,7 @@ void PresentationView::paintSurface(Painter& painter, const Presentation& presen
 
     if (!layout.grabber.isEmpty()) {
         const math::Color ink = context.getColor(Theme::Color::TextMuted);
-        const math::Rect grabber = layout.grabber.translated(offset);
+        const math::Rect2D grabber = layout.grabber.translated(offset);
         Surfaces::fill(painter, grabber, ink.withAlpha(ink.a * 0.5F), grabber.height * 0.5F);
     }
 
@@ -180,8 +180,8 @@ void PresentationView::paintArrow(Painter& painter, const Presentation::Layout& 
     const float toward = layout.arrowUp ? 1.0F : -1.0F;
     const math::Vec2 base{tip.x, tip.y + toward * reach};
     const float side = reach * std::numbers::sqrt2_v<float>;
-    painter.pushClip(math::Rect::fromMinMax({tip.x - reach, std::min(tip.y, base.y)}, {tip.x + reach, std::max(tip.y, base.y)}));
-    painter.drawShape({.bounds = math::Rect::fromCenter(base, {side, side}), .rotation = std::numbers::pi_v<float> * 0.25F, .color = color});
+    painter.pushClip(math::Rect2D::fromMinMax({tip.x - reach, std::min(tip.y, base.y)}, {tip.x + reach, std::max(tip.y, base.y)}));
+    painter.drawShape({.bounds = math::Rect2D::fromCenter(base, {side, side}), .rotation = std::numbers::pi_v<float> * 0.25F, .color = color});
     painter.popClip();
 }
 
@@ -220,14 +220,14 @@ void PresentationView::followDrag(Presentation& presentation) {
 }
 
 // A press outside the surface, or outside the root of a screen that draws its own card, dismisses a modal presentation in the next update, while a press that a control under the pointer takes never reaches the backdrop.
-void PresentationView::followBackdrop(Presentation& presentation, const math::Rect& surface, const Navigation::Look& look) {
+void PresentationView::followBackdrop(Presentation& presentation, const math::Rect2D& surface, const Navigation::Look& look) {
     const std::optional<PointerState::Press>& press = presentation.backdropRegion->getState().getPress();
     if (!presentation.isModal() || !presentation.isDismissible() || look.inert || !press || !press->began) {
         return;
     }
 
     const std::shared_ptr<Gui>& gui = presentation.getScreen()->getGui();
-    const math::Rect kept = surface.isEmpty() && gui ? gui->getRoot().getBounds() : surface;
+    const math::Rect2D kept = surface.isEmpty() && gui ? gui->getRoot().getBounds() : surface;
     if (!kept.contains(press->start)) {
         requests.tapped = presentation.weak_from_this();
     }

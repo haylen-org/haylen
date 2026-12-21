@@ -56,7 +56,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/math/Obb.hpp"
+#include "haylen/math/Obb3D.hpp"
 #include "math/GerstnerWaves3DBinding.hpp"
 #include "runtime/Owners.hpp"
 
@@ -158,10 +158,10 @@ int Graphics3DBinding::setWaterExclusions(lua_State* L) {
         return luaL_error(L, "The water surface cuts away at most %d boxes, while the list holds %d.", static_cast<int>(haylen::graphics3d::WaterExclusions3D::kMaxBoxes), static_cast<int>(count));
     }
 
-    std::array<haylen::math::Obb, haylen::graphics3d::WaterExclusions3D::kMaxBoxes> boxes{};
+    std::array<haylen::math::Obb3D, haylen::graphics3d::WaterExclusions3D::kMaxBoxes> boxes{};
     for (std::size_t index = 0; index < count; ++index) {
         lua_rawgeti(L, 2, static_cast<lua_Integer>(index + 1));
-        boxes[index] = lua::Userdata::check<haylen::math::Obb>(L, -1);
+        boxes[index] = lua::Userdata::check<haylen::math::Obb3D>(L, -1);
         lua_pop(L, 1);
     }
 

@@ -76,7 +76,7 @@ TEST_F(GameComponentTest, StepsNumbersAndOptions) {
         {"kind": "stepper", "id": "difficulty", "items": [{"id": "easy", "text": "Easy"}, {"id": "normal", "text": "Normal"}, {"id": "hard", "text": "Hard", "enabled": false}], "selected": "normal"}
     ]})");
     // clang-format on
-    const math::Rect players = getBounds(*gui, "players");
+    const math::Rect2D players = getBounds(*gui, "players");
     click({players.getRight() - players.height * 0.5F, players.getCenter().y});
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", 3.0}}));
 
@@ -97,7 +97,7 @@ TEST_F(GameComponentTest, StepsNumbersAndOptions) {
     // A disabled option is skipped, and the end stops the stepper unless it wraps.
     key(input::Key::Right);
     EXPECT_EQ(count("change"), 5U);
-    const math::Rect difficulty = getBounds(*gui, "difficulty");
+    const math::Rect2D difficulty = getBounds(*gui, "difficulty");
     click(difficulty.getCenter());
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "easy"}}));
     EXPECT_THROW(gui->set("players", {{"step", 0}}), std::invalid_argument);
@@ -109,7 +109,7 @@ TEST_F(GameComponentTest, PicksSegments) {
         {"id": "list", "text": "List"}, {"id": "grid", "text": "Grid"}, {"id": "map", "text": "Map", "enabled": false}, {"id": "stats", "text": "Stats"}
     ], "selected": "list"}]})");
     // clang-format on
-    const math::Rect view = getBounds(*gui, "view");
+    const math::Rect2D view = getBounds(*gui, "view");
     click({view.x + view.width * 0.375F, view.getCenter().y});
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "grid"}}));
     click({view.x + view.width * 0.625F, view.getCenter().y});
@@ -133,7 +133,7 @@ TEST_F(GameComponentTest, PicksSegments) {
 
 TEST_F(GameComponentTest, DragsAndStepsBothEndsOfARange) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "rangeSlider", "id": "price", "width": 420, "min": 0, "max": 100, "low": 20, "high": 80, "step": 10}]})");
-    const math::Rect price = getBounds(*gui, "price");
+    const math::Rect2D price = getBounds(*gui, "price");
     const float knob = getMetric(Theme::Metric::SliderKnobSize);
     const auto at = [&](float amount) { return math::Vec2{price.x + knob * 0.5F + (price.width - knob) * amount, price.getCenter().y}; };
     drag(at(0.8F), at(0.5F));
@@ -191,7 +191,7 @@ TEST_F(GameComponentTest, LinesUpTheTrackOfARangeWithTheTrackOfASlider) {
     // clang-format on
     frames(2);
     const math::Color groove = getUi().getTheme().getColor(Theme::Color::BorderStrong);
-    std::vector<math::Rect> tracks;
+    std::vector<math::Rect2D> tracks;
     const DrawListPlayer::Drawn painted = inspect(getUi());
     for (const graphics2d::Shape& shape : painted.shapes) {
         if (shape.color == groove && shape.bounds.height == getMetric(Theme::Metric::SliderTrackHeight)) {
@@ -214,7 +214,7 @@ TEST_F(GameComponentTest, MovesClosesAndCancelsWindows) {
     // clang-format on
     frames(2);
     EXPECT_EQ(getBounds(*gui, "title").getMin(), math::Vec2(0.0F, 0.0F));
-    const math::Rect use = getBounds(*gui, "use");
+    const math::Rect2D use = getBounds(*gui, "use");
     EXPECT_GE(use.x, 200.0F);
     EXPECT_GE(use.y, 100.0F + getMetric(Theme::Metric::WindowTitleHeight));
     click(use.getCenter());
@@ -245,7 +245,7 @@ TEST_F(GameComponentTest, MovesClosesAndCancelsWindows) {
 TEST_F(GameComponentTest, MovesAWindowAlongOneAxis) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "window", "id": "map", "title": "Map", "width": 400, "height": 300}]})");
     frames();
-    const math::Rect centered = getBounds(*gui, "map");
+    const math::Rect2D centered = getBounds(*gui, "map");
     gui->set("map", {{"x", 40}});
     frames();
     EXPECT_EQ(getBounds(*gui, "map").getMin(), math::Vec2(40.0F, centered.y));
@@ -318,12 +318,12 @@ TEST_F(GameComponentTest, TapsTheRowsOfAMenuThatHangPastItsScrollArea) {
 TEST_F(GameComponentTest, OpensAccordionSections) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "accordion", "id": "faq", "width": 600, "items": [{"id": "a", "text": "First"}, {"id": "b", "text": "Second"}], "children": [{"kind": "label", "id": "one", "text": "Answer one"}, {"kind": "label", "id": "two", "text": "Answer two"}]}]})");
     const float header = getMetric(Theme::Metric::ControlHeight);
-    const math::Rect faq = getBounds(*gui, "faq");
+    const math::Rect2D faq = getBounds(*gui, "faq");
     EXPECT_EQ(faq.height, header * 2.0F);
     click({faq.x + 100.0F, faq.y + header * 0.5F});
     EXPECT_EQ(findLastEvent("toggle").value, (core::Json{{"item", "a"}, {"expanded", true}}));
     frames();
-    const math::Rect one = getBounds(*gui, "one");
+    const math::Rect2D one = getBounds(*gui, "one");
     EXPECT_GT(one.y, faq.y + header);
 
     click({faq.x + 100.0F, one.getBottom() + getMetric(Theme::Metric::ItemSpacing) + header * 0.5F});
@@ -351,7 +351,7 @@ TEST_F(GameComponentTest, FocusesTheFirstAccordionItemThatCanOpen) {
 
 TEST_F(GameComponentTest, TurnsCarouselPages) {
     auto gui = mount(R"({"kind": "carousel", "id": "pages", "width": 800, "height": 400, "children": [{"kind": "label", "id": "p1", "text": "One"}, {"kind": "label", "id": "p2", "text": "Two"}, {"kind": "label", "id": "p3", "text": "Three"}]})");
-    const math::Rect pages = getBounds(*gui, "pages");
+    const math::Rect2D pages = getBounds(*gui, "pages");
     const float indicators = getMetric(Theme::Metric::PageIndicatorSize) * 3.0F;
     const float radius = getMetric(Theme::Metric::ControlHeight) * 0.4F;
     const float middle = pages.y + (pages.height - indicators) * 0.5F;
@@ -413,7 +413,7 @@ TEST_F(GameComponentTest, DragsAndCarriesItemsBetweenSlotsAndLists) {
     // clang-format on
     const float size = getMetric(Theme::Metric::SlotSize);
     const float gap = getMetric(Theme::Metric::ItemSpacing) * 0.5F;
-    const math::Rect bag = getBounds(*gui, "bag");
+    const math::Rect2D bag = getBounds(*gui, "bag");
     const math::Vec2 first{bag.x + size * 0.5F, bag.y + size * 0.5F};
     const math::Vec2 second = first + math::Vec2{size + gap, 0.0F};
     EXPECT_EQ(bag.getSize(), math::Vec2(size * 3.0F + gap * 2.0F, size));
@@ -508,7 +508,7 @@ TEST_F(GameComponentTest, HoldsADragWithoutAllocating) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "slotGrid", "id": "bag-of-the-player-with-a-long-name", "align": "start", "columns": 3, "slots": [{"id": "slot-with-a-long-name", "count": 3}, {"id": "s2"}]}]})");
     const std::size_t idle = measure();
     const float size = getMetric(Theme::Metric::SlotSize);
-    const math::Rect bag = getBounds(*gui, "bag-of-the-player-with-a-long-name");
+    const math::Rect2D bag = getBounds(*gui, "bag-of-the-player-with-a-long-name");
     const math::Vec2 first{bag.x + size * 0.5F, bag.y + size * 0.5F};
     pointer(platform::Event::Type::MouseMove, first);
     frames();
@@ -637,7 +637,7 @@ TEST_F(GameComponentTest, SnapsScrolledItemsIntoPlace) {
     }
 
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "shelf", "axis": "horizontal", "snap": true, "width": 400, "height": 120, "align": "start", "children": [{"kind": "row", "gap": 10, "children": [)" + buttons + R"(]}]}]})");
-    const math::Rect shelf = getBounds(*gui, "shelf");
+    const math::Rect2D shelf = getBounds(*gui, "shelf");
     touch(platform::Event::Type::TouchBegan, 1, {shelf.x + 350.0F, shelf.y + 60.0F});
     frames();
 
@@ -773,10 +773,10 @@ TEST_F(GameComponentTest, FitsTheLabelOfATouchButtonInsideItsRing) {
     const float spacing = getUi().getTheme().getMetric(Theme::Metric::ContentSpacing);
     for (const DrawListPlayer::DrawnText& text : painted.texts) {
         const std::string_view content = text.content;
-        const math::Rect button = getBounds(*gui, content == "Go" ? "go" : "attack");
+        const math::Rect2D button = getBounds(*gui, content == "Go" ? "go" : "attack");
         const std::shared_ptr<const text::Layout> laid = text.family->layout(content, text.style);
         ASSERT_EQ(laid->lines.size(), 1U) << content;
-        const math::Rect box = laid->lines.front().box.translated(text.origin);
+        const math::Rect2D box = laid->lines.front().box.translated(text.origin);
         EXPECT_GE(box.x, button.x + spacing - 1.0F) << content;
         EXPECT_LE(box.getRight(), button.getRight() - spacing + 1.0F) << content;
     }
@@ -788,8 +788,8 @@ TEST_F(GameComponentTest, KeepsAPaddingAroundTheLabelsOfSegments) {
     frames(2);
     const DrawListPlayer::Drawn painted = inspect(getUi());
     const float spacing = getUi().getTheme().getMetric(Theme::Metric::ContentSpacing);
-    const math::Rect control = getBounds(*gui, "mode");
-    std::vector<math::Rect> boxes;
+    const math::Rect2D control = getBounds(*gui, "mode");
+    std::vector<math::Rect2D> boxes;
     for (const DrawListPlayer::DrawnText& text : painted.texts) {
         const std::shared_ptr<const text::Layout> laid = text.family->layout(text.content, text.style);
         ASSERT_FALSE(laid->lines.empty()) << text.content;
@@ -823,7 +823,7 @@ TEST_F(GameComponentTest, ShrinksTheLabelsOfACrampedSegmentedControl) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "segmentedControl", "id": "tint", "width": 300, "selected": "gold", "items": [{"id": "off", "text": "Off"}, {"id": "red", "text": "Red"}, {"id": "gold", "text": "Gold"}, {"id": "ghost", "text": "Ghost"}, {"id": "blue", "text": "Blue"}]}]})");
     frames(2);
     const DrawListPlayer::Drawn painted = inspect(getUi());
-    const math::Rect control = getBounds(*gui, "tint");
+    const math::Rect2D control = getBounds(*gui, "tint");
     EXPECT_EQ(control.height, getMetric(Theme::Metric::ControlHeight));
     ASSERT_EQ(painted.texts.size(), 5U);
     float right = control.x;
@@ -832,7 +832,7 @@ TEST_F(GameComponentTest, ShrinksTheLabelsOfACrampedSegmentedControl) {
         EXPECT_EQ(content.find("\xE2\x80\xA6"), std::string_view::npos) << content;
         const std::shared_ptr<const text::Layout> laid = text.family->layout(content, text.style);
         ASSERT_EQ(laid->lines.size(), 1U) << content;
-        const math::Rect box = laid->lines.front().box.translated(text.origin);
+        const math::Rect2D box = laid->lines.front().box.translated(text.origin);
         EXPECT_GE(box.x, right) << content;
         EXPECT_LE(box.getRight(), control.getRight()) << content;
         EXPECT_LT(text.style.size, getUi().getContext().getFontSize(Theme::Font::Button)) << content;
@@ -845,7 +845,7 @@ TEST_F(GameComponentTest, WrapsTheLabelsOfAVeryNarrowSegmentedControl) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "segmentedControl", "id": "light", "width": 260, "items": [{"id": "dawn", "text": "Early dawn"}, {"id": "noon", "text": "High noon"}, {"id": "dusk", "text": "Late dusk"}]}]})");
     frames(2);
     const DrawListPlayer::Drawn painted = inspect(getUi());
-    const math::Rect control = getBounds(*gui, "light");
+    const math::Rect2D control = getBounds(*gui, "light");
     EXPECT_GT(control.height, getMetric(Theme::Metric::ControlHeight));
     ASSERT_EQ(painted.texts.size(), 3U);
 
@@ -883,8 +883,8 @@ TEST_F(GameComponentTest, RoundsChipsWithTheChipRadius) {
     ]})");
     // clang-format on
     frames(2);
-    const math::Rect pill = getBounds(*gui, "pill");
-    const math::Rect tag = getBounds(*gui, "tag");
+    const math::Rect2D pill = getBounds(*gui, "pill");
+    const math::Rect2D tag = getBounds(*gui, "tag");
     std::vector<float> radii;
     const DrawListPlayer::Drawn painted = inspect(getUi());
     for (const graphics2d::Shape& shape : painted.shapes) {
@@ -902,7 +902,7 @@ TEST_F(GameComponentTest, RoundsChipsWithTheChipRadius) {
 TEST_F(GameComponentTest, ShowsTheHoverOfAChip) {
     auto gui = mount(R"({"kind": "row", "children": [{"kind": "chip", "id": "pill", "text": "Wood"}]})");
     frames(2);
-    const math::Rect pill = getBounds(*gui, "pill");
+    const math::Rect2D pill = getBounds(*gui, "pill");
     // clang-format off
     const auto fillOf = [this, pill] {
         const DrawListPlayer::Drawn painted = inspect(getUi());
@@ -950,7 +950,7 @@ TEST_F(GameComponentTest, DrawsTheArrowsOfACarouselAsButtonsOfTheTheme) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "carousel", "id": "pages", "width": 800, "loop": true, "children": [{"kind": "spacer", "height": 300}, {"kind": "spacer", "height": 300}]}]})");
     frames(2);
     const Theme& theme = getUi().getTheme();
-    const math::Rect pages = getBounds(*gui, "pages");
+    const math::Rect2D pages = getBounds(*gui, "pages");
     const float side = theme.getMetric(Theme::Metric::ControlHeight) * 0.8F;
     std::size_t arrows = 0;
     const DrawListPlayer::Drawn painted = inspect(getUi());
@@ -968,7 +968,7 @@ TEST_F(GameComponentTest, DrawsTheArrowsOfACarouselAsButtonsOfTheTheme) {
 TEST_F(GameComponentTest, CentersTheValueOfANumberField) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "numberField", "id": "count", "width": 600, "value": 42}]})");
     frames(2);
-    const math::Rect field = getBounds(*gui, "count");
+    const math::Rect2D field = getBounds(*gui, "count");
     const DrawListPlayer::Drawn painted = inspect(getUi());
     const std::vector<DrawListPlayer::DrawnText>& texts = painted.texts;
     const auto value = std::ranges::find_if(texts, [](const DrawListPlayer::DrawnText& text) { return text.content == "42"; });
@@ -985,7 +985,7 @@ TEST_F(GameComponentTest, KeepsTheHeightOfAButtonWhoseLabelFitsInsideTheContentS
     const float label = Typography::measure(getUi().getContext(), Theme::Font::Button, "Remove 1,000").x;
     auto gui = mount(std::format(R"({{"kind": "column", "children": [{{"kind": "button", "id": "remove", "text": "Remove 1,000", "width": {}}}]}})", std::ceil(label + spacing * 2.0F) + 2.0F));
     frames(2);
-    const math::Rect button = getBounds(*gui, "remove");
+    const math::Rect2D button = getBounds(*gui, "remove");
     EXPECT_EQ(button.height, theme.getMetric(Theme::Metric::ControlHeight));
     const DrawListPlayer::Drawn painted = inspect(getUi());
     const std::vector<DrawListPlayer::DrawnText>& texts = painted.texts;
@@ -1035,7 +1035,7 @@ TEST_F(GameComponentTest, PicksAColorWithThePointerThatHoldsTheSquareOfThePicker
 TEST_F(GameComponentTest, MovesTheFocusIntoThePickerThatTheKeyboardOpens) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "colorField", "id": "tint", "value": "#FFFF0000"}]})");
     frames(2);
-    const math::Rect field = getBounds(*gui, "tint");
+    const math::Rect2D field = getBounds(*gui, "tint");
     focus(*gui, "tint");
     key(input::Key::Enter);
     frames(2);

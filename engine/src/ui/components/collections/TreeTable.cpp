@@ -172,7 +172,7 @@ void TreeTable::prepare(Context& context) {
 }
 
 // Right opens and left closes the focused row, from the side the UI starts, and a press on an arrow opens or closes its row once the rows drew, so the rows change only between frames.
-void TreeTable::render(Context& context, const math::Rect& bounds) {
+void TreeTable::render(Context& context, const math::Rect2D& bounds) {
     const std::optional<FocusDirection> direction = takeFocusDirection(context);
     const float level = context.getMetric(Theme::Metric::IconSize);
     if (level != indent) {
@@ -236,7 +236,7 @@ bool TreeTable::refreshRows() {
 }
 
 // The arrow of a row lies in the last level of the room before its first column.
-math::Rect TreeTable::getArrow(Context& context, const math::Rect& rect, std::uint16_t depth) const {
+math::Rect2D TreeTable::getArrow(Context& context, const math::Rect2D& rect, std::uint16_t depth) const {
     return context.mirror({rect.x + indent * static_cast<float>(depth), rect.y, indent, rect.height}, rect);
 }
 
@@ -249,7 +249,7 @@ std::uint8_t TreeTable::describeCellAccessibility(const CollectionCell& cell) co
 }
 
 // A row that loads takes every press, so it never selects, and a press on the arrow of a parent row opens or closes it.
-bool TreeTable::takePress(Context& context, std::size_t index, const math::Rect& rect, std::optional<math::Vec2> point) {
+bool TreeTable::takePress(Context& context, std::size_t index, const math::Rect2D& rect, std::optional<math::Vec2> point) {
     const std::vector<CollectionTree::Row>& rows = tree.getRows();
     if (index < rows.size() && rows[index].loading) {
         return true;
@@ -264,11 +264,11 @@ bool TreeTable::takePress(Context& context, std::size_t index, const math::Rect&
 }
 
 // A parent row shows the arrow of its state, and a row that loads a spinner where the arrow of its depth would be.
-void TreeTable::paintCell(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect& rect) {
+void TreeTable::paintCell(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect) {
     const std::vector<CollectionTree::Row>& rows = tree.getRows();
     const std::size_t index = cell.getIndex();
     if (index < rows.size() && rows[index].loading) {
-        const math::Rect spinner = getArrow(context, rect, rows[index].depth);
+        const math::Rect2D spinner = getArrow(context, rect, rows[index].depth);
         Widgets::paintSpinner(painter, context, spinner.getCenter(), indent * 0.3F, context.getColor(Theme::Color::TextMuted));
         return;
     }
@@ -278,7 +278,7 @@ void TreeTable::paintCell(Painter& painter, Context& context, const CollectionCe
     }
 
     const CollectionTree::Row& row = rows[index];
-    const math::Rect arrow = getArrow(context, rect, row.depth);
+    const math::Rect2D arrow = getArrow(context, rect, row.depth);
     Widgets::arrow(painter, context, arrow.getCenter(), indent * 0.4F, Widgets::mirror(context, row.open ? ImGuiDir_Down : ImGuiDir_Right), context.getColor(Theme::Color::TextMuted));
 }
 

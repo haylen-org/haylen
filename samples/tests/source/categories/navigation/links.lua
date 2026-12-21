@@ -35,7 +35,7 @@ function Links:enter()
     self.ids = {}
     self.last = 'No walker took a link yet'
     self:showLevel()
-    self:look({bounds = m.box({-10, 0, -6}, {8, 3.2, 6})})
+    self:look({bounds = m.box3d({-10, 0, -6}, {8, 3.2, 6})})
     self:ground({size = m.vec2(18, 12), center = m.vec2(-1, 0)})
     self:label({text = 'Ladder', at = m.vec3(-0.12, 3.1, Links.links[1].from.z), size = 0.5})
     self:label({text = 'Jump down', at = m.vec3(-0.6, 1.8, 2.5), size = 0.5})
@@ -43,7 +43,7 @@ function Links:enter()
     self:label({text = 'Teleport', at = Links.links[3].to, size = 0.6})
     self:legend({{'accent', 'Gold walker'}, {'body', 'Blue walker'}})
 
-    self:addHandle({id = 'goal', text = 'Goal', color = Test.red, box = m.box({-10, 0, -6}, {8, 3, 6}), get = function() return self.goal end, set = function(point) self:moveGoal(point) end})
+    self:addHandle({id = 'goal', text = 'Goal', color = Test.red, box = m.box3d({-10, 0, -6}, {8, 3, 6}), get = function() return self.goal end, set = function(point) self:moveGoal(point) end})
     local toggles = {}
     for _, link in ipairs(Links.links) do
         toggles[#toggles + 1] = ui.toggle{id = link.key, text = link.text, checked = true, onChange = function(event) self:setLink(link, event.checked) end}
@@ -62,7 +62,7 @@ function Links:showLevel()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
     self.box = box
-    geometry:addBox(m.obb(Links.floor.center, nil, Links.floor.half))
+    geometry:addBox(m.obb3d(Links.floor.center, nil, Links.floor.half))
     NavDrawing.block(world, box, self:material('stone'), Links.cliff.center, Links.cliff.half, geometry)
     local ladder = Links.links[1]
     geometry:addLink(ladder.from, ladder.to, ladder.options)

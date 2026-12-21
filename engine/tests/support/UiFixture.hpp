@@ -10,7 +10,7 @@
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/input/MouseButton.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -78,14 +78,14 @@ class UiFixture {
     [[nodiscard]] static ui::DrawListPlayer::Drawn inspect(ui::UiPlugin& ui);
 
     // Whether a draw list of the last frame replayed inside a clip cut to the area, within a distance, in UI coordinates.
-    [[nodiscard]] static bool hasClip(ui::UiPlugin& ui, const math::Rect& area, float tolerance = 0.0F);
+    [[nodiscard]] static bool hasClip(ui::UiPlugin& ui, const math::Rect2D& area, float tolerance = 0.0F);
 
     // The first text of the last frame whose characters are the content, which throws when none drew, so a test never reads a text that is missing.
     [[nodiscard]] static ui::DrawListPlayer::DrawnText findDrawnText(ui::UiPlugin& ui, std::string_view content);
 
     // The component of a GUI with an id, which throws when the GUI holds none, so a test never reads a component that is missing.
     [[nodiscard]] static ui::Component& getComponent(const ui::Gui& gui, std::string_view id);
-    [[nodiscard]] const math::Rect& getBounds(const ui::Gui& gui, std::string_view id) const;
+    [[nodiscard]] const math::Rect2D& getBounds(const ui::Gui& gui, std::string_view id) const;
 
     // What the UI drew in its last frame, which throws before the UI drew, so a test never reads a frame that is missing.
     [[nodiscard]] static const ImDrawData& getDrawData(ui::UiPlugin& ui);

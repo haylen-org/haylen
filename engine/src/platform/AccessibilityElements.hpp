@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "haylen/core/EnumNames.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -48,10 +48,10 @@ class AccessibilityElements final {
     [[nodiscard]] std::optional<Entry> find(std::uint64_t id) const;
 
     // The part of the element that its ancestors show on the screen, or nothing for an element that the tree lacks.
-    [[nodiscard]] std::optional<math::Rect> getScreenBounds(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Rect2D> getScreenBounds(std::uint64_t id) const;
 
     // The whole box of the element on the screen before its ancestors cut it, or nothing for an element that the tree lacks.
-    [[nodiscard]] std::optional<math::Rect> getScreenBox(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Rect2D> getScreenBox(std::uint64_t id) const;
 
     // The children of an element, or of the root for 0, in the order that a reader moves through them.
     [[nodiscard]] std::vector<std::uint64_t> getChildren(std::uint64_t parent) const;
@@ -76,10 +76,10 @@ class AccessibilityElements final {
 
     // Where an element lies on the screen, where its content starts and what its ancestors let its children show.
     struct Placement {
-        math::Rect placed;
-        math::Rect shown;
+        math::Rect2D placed;
+        math::Rect2D shown;
         math::Vec2 content{};
-        std::optional<math::Rect> clip;
+        std::optional<math::Rect2D> clip;
     };
 
     static constexpr std::uint32_t kStates = AccessibilityElement::Disabled | AccessibilityElement::Checked | AccessibilityElement::Selected | AccessibilityElement::Focused | AccessibilityElement::Expanded | AccessibilityElement::Busy;

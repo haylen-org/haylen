@@ -4,8 +4,8 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "haylen/math/Raycast.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Raycast2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::spatial2d {
 
@@ -33,9 +33,9 @@ void GridRay::requireCastable(const math::Ray2D& ray, math::Vec2 cellSize) {
 
 std::optional<GridRay::Hit> GridRay::cast(const math::Ray2D& ray, math::Vec2 cellSize, const CellGrid& grid) {
     requireCellSize(cellSize);
-    const math::Rect area{0.0F, 0.0F, static_cast<float>(grid.getWidth()) * cellSize.x, static_cast<float>(grid.getHeight()) * cellSize.y};
-    const std::optional<math::RayHit2D> entry = math::Raycast::rect(ray, area);
-    const std::optional<std::array<float, 2>> travel = math::Raycast::clip(ray, area);
+    const math::Rect2D area{0.0F, 0.0F, static_cast<float>(grid.getWidth()) * cellSize.x, static_cast<float>(grid.getHeight()) * cellSize.y};
+    const std::optional<math::RayHit2D> entry = math::Raycast2D::rect(ray, area);
+    const std::optional<std::array<float, 2>> travel = math::Raycast2D::clip(ray, area);
     if (!entry || !travel) {
         return std::nullopt;
     }

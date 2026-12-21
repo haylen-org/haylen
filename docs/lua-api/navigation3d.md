@@ -46,7 +46,7 @@ The table of [`navigation3d.build`](#navigation3dbuildgeometry-settings) and [`n
 | `filterLowCeilings` | `true` | Removes the ground under ceilings lower than the agent. |
 | `obstacles` | `false` | Keeps the tiles as layers, so [obstacles](../3d/navigation.md#obstacles) carve the mesh while the app runs. |
 | `maxObstacles` | `256` | How many obstacles the mesh holds at once, from 1 to 65536. |
-| `bounds` | the geometry | A `Box` of [`haylen.math`](math.md#box), the part of the world to bake. |
+| `bounds` | the geometry | A `Box3D` of [`haylen.math`](math.md#box3d), the part of the world to bake. |
 
 ## SourceGeometry
 
@@ -62,7 +62,7 @@ local navigation3d = require('haylen.navigation3d')
 
 local level = navigation3d.newGeometry()
 level:addMesh({m.vec3(-20, 0, -20), m.vec3(-20, 0, 20), m.vec3(20, 0, 20), m.vec3(20, 0, -20)}, {1, 2, 3, 1, 3, 4})
-level:addBox(m.obb(m.vec3(0, 1, 0), nil, m.vec3(2, 1, 2)))
+level:addBox(m.obb3d(m.vec3(0, 1, 0), nil, m.vec3(2, 1, 2)))
 print(level.triangleCount) -- 14
 ```
 
@@ -82,16 +82,16 @@ print(level.areas[2]) -- ramp
 
 ### geometry:addBox(box, options), geometry:addSphere(sphere, options) and geometry:addCapsule(capsule, options)
 
-Add the surface of an `Obb`, a `Sphere` or a `Capsule` of [`haylen.math`](math.md), the shapes that bodies of physics use, cut into triangles. The option is `area`.
+Add the surface of an `Obb3D`, a `Sphere3D` or a `Capsule3D` of [`haylen.math`](math.md), the shapes that bodies of physics use, cut into triangles. The option is `area`.
 
 ```lua
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
 local level = navigation3d.newGeometry()
-level:addBox(m.obb(m.vec3(0, 0.5, 0), m.fromAxisAngle(m.up(), 0.3), m.vec3(1, 0.5, 2)))
-level:addSphere(m.sphere(m.vec3(5, 1, 0), 1))
-level:addCapsule(m.capsule(m.vec3(-5, 0.5, 0), m.vec3(-5, 2, 0), 0.5))
+level:addBox(m.obb3d(m.vec3(0, 0.5, 0), m.fromAxisAngle(m.up(), 0.3), m.vec3(1, 0.5, 2)))
+level:addSphere(m.sphere3d(m.vec3(5, 1, 0), 1))
+level:addCapsule(m.capsule3d(m.vec3(-5, 0.5, 0), m.vec3(-5, 2, 0), 0.5))
 ```
 
 ### geometry:addCylinder(start, end, radius, options)
@@ -146,7 +146,7 @@ level:addLink({4, 3, 0}, {6, 0, 0}, {kind = 'jump', bidirectional = false})
 
 ### geometry.areas, geometry.bounds, geometry.triangleCount and geometry.vertexCount
 
-The names of the areas from area 1 on, where `'ground'` comes first, the `Box` around every triangle, or `nil` without triangles, the count of triangles and the count of vertices.
+The names of the areas from area 1 on, where `'ground'` comes first, the `Box3D` around every triangle, or `nil` without triangles, the count of triangles and the count of vertices.
 
 ### Reading the geometry
 
@@ -166,7 +166,7 @@ local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
 local level = navigation3d.newGeometry()
-level:addBox(m.obb({0, 0, 0}, nil, {5, 0.5, 5}))
+level:addBox(m.obb3d({0, 0, 0}, nil, {5, 0.5, 5}))
 local positions = collections.newFloatBuffer(level.vertexCount * 3)
 level:readVertices(positions)
 print(#level:triangles() / 3, level:triangleAreas()[1])
@@ -378,7 +378,7 @@ print(mesh:link(ladder).kind) -- ladder
 
 ### mesh:rebuildAsync(geometry, box, options)
 
-Bakes the tiles that touch the `Box` again from a copy of the geometry, such as after a wall fell, and returns a promise that resolves with `true` once every tile is in place. The links of the geometry stay out, since links belong to the mesh. A box outside the bounds the mesh was baked for raises `The area of a rebuild must touch the bounds that the navigation mesh was baked for.`.
+Bakes the tiles that touch the `Box3D` again from a copy of the geometry, such as after a wall fell, and returns a promise that resolves with `true` once every tile is in place. The links of the geometry stay out, since links belong to the mesh. A box outside the bounds the mesh was baked for raises `The area of a rebuild must touch the bounds that the navigation mesh was baked for.`.
 
 The optional table `options` takes:
 
@@ -403,7 +403,7 @@ end
 
 function level:wallFell()
     scene.spawn(self, function()
-        self.mesh:rebuildAsync(self.geometry, m.box({-2, -1, -10}, {2, 4, 10})):await()
+        self.mesh:rebuildAsync(self.geometry, m.box3d({-2, -1, -10}, {2, 4, 10})):await()
     end)
 end
 
@@ -435,7 +435,7 @@ The counts of the tiles in place, of the polygons of the ground, of the obstacle
 
 ### mesh.areas, mesh.bounds and mesh.settings
 
-The names of the areas from area 1 on, the `Box` the mesh was baked over, and the table of its [settings](#settings).
+The names of the areas from area 1 on, the `Box3D` the mesh was baked over, and the table of its [settings](#settings).
 
 ### mesh.upToDate and mesh.pendingTiles
 
@@ -610,7 +610,7 @@ The table `settings` of [`navigation3d.buildVolume`](#navigation3dbuildvolumegeo
 | --- | --- | --- |
 | `cellSize` | `0.5` | The side of the smallest voxel, from 0.01 to 100. Smaller voxels follow the geometry closer and bake slower. |
 | `agentRadius` | `0.5` | The radius of the agent. Every open cell keeps at least that far from the geometry, and at most one voxel farther. |
-| `bounds` | the geometry | A `Box` of [`haylen.math`](math.md#box), the space the volume fills, which holds at most 16384 voxels on a side. Open sky holds no triangles, so a volume of flying agents names it. |
+| `bounds` | the geometry | A `Box3D` of [`haylen.math`](math.md#box3d), the space the volume fills, which holds at most 16384 voxels on a side. Open sky holds no triangles, so a volume of flying agents names it. |
 
 Every query takes an optional table of these options, whose unknown keys raise `Unknown option "<key>".`:
 
@@ -630,9 +630,9 @@ local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
 local hangar = navigation3d.newGeometry()
-hangar:addBox(m.obb({0, -0.5, 0}, nil, {30, 0.5, 30}))
-hangar:addBox(m.obb({0, 4, 0}, nil, {6, 4, 6}))
-local volume = navigation3d.buildVolume(hangar, {cellSize = 0.5, agentRadius = 0.6, bounds = m.box({-30, 0, -30}, {30, 15, 30})})
+hangar:addBox(m.obb3d({0, -0.5, 0}, nil, {30, 0.5, 30}))
+hangar:addBox(m.obb3d({0, 4, 0}, nil, {6, 4, 6}))
+local volume = navigation3d.buildVolume(hangar, {cellSize = 0.5, agentRadius = 0.6, bounds = m.box3d({-30, 0, -30}, {30, 15, 30})})
 print(volume.cellCount > 0) -- true
 ```
 
@@ -656,10 +656,10 @@ local reef = {}
 
 function reef:enter()
     local geometry = navigation3d.newGeometry()
-    geometry:addBox(m.obb({0, -0.5, 0}, nil, {80, 0.5, 80}))
+    geometry:addBox(m.obb3d({0, -0.5, 0}, nil, {80, 0.5, 80}))
     geometry:addVolume({m.vec3(-80, 0, -80), m.vec3(-80, 0, 80), m.vec3(80, 0, 80), m.vec3(80, 0, -80)}, 0, 20, {area = 'water'})
     scene.spawn(self, function()
-        self.water = navigation3d.buildVolumeAsync(geometry, {bounds = m.box({-80, 0, -80}, {80, 20, 80})}):await()
+        self.water = navigation3d.buildVolumeAsync(geometry, {bounds = m.box3d({-80, 0, -80}, {80, 20, 80})}):await()
         print(self.water.cellCount)
     end)
 end
@@ -676,9 +676,9 @@ local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
 local ridge = navigation3d.newGeometry()
-ridge:addBox(m.obb({0, -0.5, 0}, nil, {50, 0.5, 50}))
-ridge:addBox(m.obb({0, 10, 0}, nil, {1, 10, 50}))
-local sky = navigation3d.buildVolume(ridge, {cellSize = 1, agentRadius = 1, bounds = m.box({-50, 0, -50}, {50, 40, 50})})
+ridge:addBox(m.obb3d({0, -0.5, 0}, nil, {50, 0.5, 50}))
+ridge:addBox(m.obb3d({0, 10, 0}, nil, {1, 10, 50}))
+local sky = navigation3d.buildVolume(ridge, {cellSize = 1, agentRadius = 1, bounds = m.box3d({-50, 0, -50}, {50, 40, 50})})
 local path = sky:findPath({-30, 5, 0}, {30, 5, 0})
 print(path.partial, #path.points) -- false, with corners over the ridge
 ```
@@ -700,8 +700,8 @@ local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
 
 local hills = navigation3d.newGeometry()
-hills:addBox(m.obb({0, -0.5, 0}, nil, {200, 0.5, 200}))
-local sky = navigation3d.buildVolume(hills, {cellSize = 1, bounds = m.box({-200, 0, -200}, {200, 60, 200})})
+hills:addBox(m.obb3d({0, -0.5, 0}, nil, {200, 0.5, 200}))
+local sky = navigation3d.buildVolume(hills, {cellSize = 1, bounds = m.box3d({-200, 0, -200}, {200, 60, 200})})
 
 local flight = {}
 
@@ -724,8 +724,8 @@ local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
 local room = navigation3d.newGeometry()
-room:addBox(m.obb({0, -0.5, 0}, nil, {10, 0.5, 10}))
-local volume = navigation3d.buildVolume(room, {bounds = m.box({-10, 0, -10}, {10, 6, 10})})
+room:addBox(m.obb3d({0, -0.5, 0}, nil, {10, 0.5, 10}))
+local volume = navigation3d.buildVolume(room, {bounds = m.box3d({-10, 0, -10}, {10, 6, 10})})
 local spot = volume:findNearest({0, 0.2, 0})
 print(spot.area, spot.position.y >= 1) -- open true
 ```
@@ -739,9 +739,9 @@ local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
 local yard = navigation3d.newGeometry()
-yard:addBox(m.obb({0, -0.5, 0}, nil, {20, 0.5, 20}))
-yard:addBox(m.obb({0, 3, 0}, nil, {1, 3, 20}))
-local volume = navigation3d.buildVolume(yard, {bounds = m.box({-20, 0, -20}, {20, 12, 20})})
+yard:addBox(m.obb3d({0, -0.5, 0}, nil, {20, 0.5, 20}))
+yard:addBox(m.obb3d({0, 3, 0}, nil, {1, 3, 20}))
+local volume = navigation3d.buildVolume(yard, {bounds = m.box3d({-20, 0, -20}, {20, 12, 20})})
 print(volume:raycast({-10, 2, 0}, {10, 2, 0}).hit, volume:raycast({-10, 9, 0}, {10, 9, 0}).hit) -- true false
 ```
 
@@ -754,9 +754,9 @@ local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
 local pond = navigation3d.newGeometry()
-pond:addBox(m.obb({0, -0.5, 0}, nil, {20, 0.5, 20}))
+pond:addBox(m.obb3d({0, -0.5, 0}, nil, {20, 0.5, 20}))
 pond:addVolume({m.vec3(-20, 0, -20), m.vec3(-20, 0, 20), m.vec3(20, 0, 20), m.vec3(20, 0, -20)}, 0, 3, {area = 'water'})
-local volume = navigation3d.buildVolume(pond, {bounds = m.box({-20, 0, -20}, {20, 10, 20})})
+local volume = navigation3d.buildVolume(pond, {bounds = m.box3d({-20, 0, -20}, {20, 10, 20})})
 local fish = volume:newFilter({excluded = {'open'}})
 local duck = volume:newFilter({costs = {water = 3}})
 print(volume:findPath({-10, 1.5, 0}, {10, 1.5, 0}, {filter = fish}).length, duck:cost('water'))
@@ -772,7 +772,7 @@ Returns a float buffer with seven numbers for each open cell: its smallest corne
 
 ### volume.cellCount, volume.areas, volume.bounds and volume.settings
 
-The count of the open cells, the names of the areas from area 1 on, where `'open'` comes first, the `Box` the voxels fill, which holds the bounds of the settings, and the table of its settings.
+The count of the open cells, the names of the areas from area 1 on, where `'open'` comes first, the `Box3D` the voxels fill, which holds the bounds of the settings, and the table of its settings.
 
 ## Errors
 

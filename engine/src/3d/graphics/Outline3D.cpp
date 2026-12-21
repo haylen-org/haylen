@@ -40,7 +40,7 @@ float Outline3D::addStyle(const RenderWorld3D::Outline& outline) {
     return static_cast<float>(count - 1) / static_cast<float>(kMaxStyles - 1);
 }
 
-void Outline3D::addBounds(const math::Rect& pixels) noexcept {
+void Outline3D::addBounds(const math::Rect2D& pixels) noexcept {
     bounds = bounded ? bounds.merged(pixels) : pixels;
     bounded = true;
 }
@@ -80,7 +80,7 @@ void Outline3D::search(graphics::Device& device, graphics::FrameComposer& compos
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-outline3d-search"});
 
     const int radius = getRadius(pixelsPerPoint);
-    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(bounds.expanded(static_cast<float>(radius)).intersection(pixels));
     gpu.applyPipeline(pipeline);
@@ -102,9 +102,9 @@ void Outline3D::search(graphics::Device& device, graphics::FrameComposer& compos
 bool Outline3D::drawEdge(graphics::Device& device, graphics::Shader& shader, const Edge& edge) const {
     const int radius = getRadius(edge.pixelsPerPoint);
     const math::Vec2 scale{edge.area.width / static_cast<float>(width), edge.area.height / static_cast<float>(height)};
-    const math::Rect reach = bounds.expanded(static_cast<float>(radius));
-    const math::Rect placed{edge.area.x + reach.x * scale.x, edge.area.y + reach.y * scale.y, reach.width * scale.x, reach.height * scale.y};
-    const math::Rect scissor = placed.intersection(edge.clip);
+    const math::Rect2D reach = bounds.expanded(static_cast<float>(radius));
+    const math::Rect2D placed{edge.area.x + reach.x * scale.x, edge.area.y + reach.y * scale.y, reach.width * scale.x, reach.height * scale.y};
+    const math::Rect2D scissor = placed.intersection(edge.clip);
     if (scissor.isEmpty()) {
         return false;
     }

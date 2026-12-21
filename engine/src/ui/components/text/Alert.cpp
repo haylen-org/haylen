@@ -47,23 +47,23 @@ math::Vec2 Alert::measureContent(LayoutContext& layout, const Constraints& const
     return {size.x + padding * 2.0F + context.getMetric(Theme::Metric::ToneBarWidth), size.y + top * 2.0F};
 }
 
-void Alert::render(Context&, const math::Rect&) {}
+void Alert::render(Context&, const math::Rect2D&) {}
 
 void Alert::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const Widgets::ToneColors colors = Widgets::getToneColors(tone);
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
     Surfaces::fill(painter, bounds, context.getColor(colors.background), radius);
     // The bar of the tone marks the side the UI starts, clipped from the whole shape so it follows its rounded corners.
     const float barWidth = context.getMetric(Theme::Metric::ToneBarWidth);
-    const math::Rect bar = context.mirror({bounds.x, bounds.y, barWidth, bounds.height}, bounds);
+    const math::Rect2D bar = context.mirror({bounds.x, bounds.y, barWidth, bounds.height}, bounds);
     painter.pushClip(bar);
     Surfaces::fill(painter, bounds, context.getColor(colors.fill), radius);
     painter.popClip();
 
     const float padding = context.getMetric(Theme::Metric::ControlPaddingX);
-    const math::Rect inner = context.mirror(math::Rect::fromMinMax({bounds.x + barWidth + padding, bounds.y + context.getMetric(Theme::Metric::ControlPaddingY)}, {bounds.getRight() - padding, bounds.getBottom()}), bounds);
+    const math::Rect2D inner = context.mirror(math::Rect2D::fromMinMax({bounds.x + barWidth + padding, bounds.y + context.getMetric(Theme::Metric::ControlPaddingY)}, {bounds.getRight() - padding, bounds.getBottom()}), bounds);
     float y = inner.y;
     if (const std::string_view titleText = context.getText(title); !titleText.empty()) {
         const float height = Typography::measureParagraph(context, Theme::Font::Button, titleText, inner.width).y;

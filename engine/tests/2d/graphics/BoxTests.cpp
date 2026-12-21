@@ -27,7 +27,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -87,7 +87,7 @@ class BoxTest : public ::testing::Test {
     }
 
     // Records the box alone and returns the draw it made.
-    [[nodiscard]] const DrawItem& drawAlone(const math::Rect& rect, const Box2D& box) {
+    [[nodiscard]] const DrawItem& drawAlone(const math::Rect2D& rect, const Box2D& box) {
         state.items.clear();
         state.instances.clear();
         state.addBox(rect, box, {});
@@ -221,7 +221,7 @@ TEST_F(BoxTest, LaysTheBorderOutByItsAlignment) {
     Box2D box;
     box.setBorder(4.0F, math::Color::white());
     box.setRadius(10.0F);
-    const math::Rect rect{10.0F, 10.0F, 100.0F, 50.0F};
+    const math::Rect2D rect{10.0F, 10.0F, 100.0F, 50.0F};
 
     const BoxInstance::Part inside = BoxInstance::layOut(rect, box);
     EXPECT_EQ(inside.frame, rect);
@@ -229,12 +229,12 @@ TEST_F(BoxTest, LaysTheBorderOutByItsAlignment) {
 
     box.border.align = Box2D::BorderAlign::Center;
     const BoxInstance::Part center = BoxInstance::layOut(rect, box);
-    EXPECT_EQ(center.frame, (math::Rect{8.0F, 8.0F, 104.0F, 54.0F}));
+    EXPECT_EQ(center.frame, (math::Rect2D{8.0F, 8.0F, 104.0F, 54.0F}));
     EXPECT_FLOAT_EQ(center.radii[2].y, 12.0F);
 
     box.border.align = Box2D::BorderAlign::Outside;
     const BoxInstance::Part outside = BoxInstance::layOut(rect, box);
-    EXPECT_EQ(outside.frame, (math::Rect{6.0F, 6.0F, 108.0F, 58.0F}));
+    EXPECT_EQ(outside.frame, (math::Rect2D{6.0F, 6.0F, 108.0F, 58.0F}));
     EXPECT_FLOAT_EQ(outside.radii[1].x, 14.0F);
     EXPECT_EQ(outside.area, rect);
 
@@ -271,13 +271,13 @@ TEST_F(BoxTest, LaysTheOutlineAndThePaddingAroundTheBody) {
     EXPECT_FALSE(BoxInstance::layOutOutline(body, {}).has_value());
     const std::optional<BoxInstance::Part> outline = BoxInstance::layOutOutline(body, {.width = 2.0F, .offset = 3.0F});
     ASSERT_TRUE(outline.has_value());
-    EXPECT_EQ(outline->frame, (math::Rect{-5.0F, -5.0F, 110.0F, 70.0F}));
+    EXPECT_EQ(outline->frame, (math::Rect2D{-5.0F, -5.0F, 110.0F, 70.0F}));
     EXPECT_FLOAT_EQ(outline->radii[0].x, 13.0F);
     EXPECT_FLOAT_EQ(outline->widths[3], 2.0F);
     EXPECT_FALSE(BoxInstance::layOutOutline(body, {.width = 2.0F, .offset = -40.0F}).has_value());
 
     const BoxInstance::Part padding = BoxInstance::getPadding(body);
-    EXPECT_EQ(padding.frame, (math::Rect{8.0F, 2.0F, 88.0F, 52.0F}));
+    EXPECT_EQ(padding.frame, (math::Rect2D{8.0F, 2.0F, 88.0F, 52.0F}));
     EXPECT_EQ(padding.radii[0], (math::Vec2{}));
     EXPECT_EQ(padding.radii[1], (math::Vec2{4.0F, 6.0F}));
     EXPECT_EQ(padding.radii[2], (math::Vec2{4.0F, 2.0F}));
@@ -327,7 +327,7 @@ TEST_F(BoxTest, PacksTheRecordsTheBoxProgramReads) {
     EXPECT_FLOAT_EQ(at<float>(records[1], 32), 12.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 36), 4.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 40), 1.0F);
-    EXPECT_EQ(BoxInstance::getBounds(records, false), (math::Rect{8.5F, 18.5F, 83.0F, 43.0F}));
+    EXPECT_EQ(BoxInstance::getBounds(records, false), (math::Rect2D{8.5F, 18.5F, 83.0F, 43.0F}));
 }
 
 // A gradient lies over the rectangle of the box and reads the row of its ramp, and a box of the same gradient in the next frame reads the same row.
@@ -371,14 +371,14 @@ TEST_F(BoxTest, BoundsTheQuadOfEveryShadow) {
     EXPECT_FLOAT_EQ(at<float>(records[1], 20), 6.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 24), 4.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 28), 2.0F);
-    EXPECT_EQ(BoxInstance::getBounds(records, true), (math::Rect{-2.0F - 13.0F + 4.0F, -2.0F - 13.0F + 6.0F, 44.0F + 26.0F, 24.0F + 26.0F}));
+    EXPECT_EQ(BoxInstance::getBounds(records, true), (math::Rect2D{-2.0F - 13.0F + 4.0F, -2.0F - 13.0F + 6.0F, 44.0F + 26.0F, 24.0F + 26.0F}));
 
     // A sharp shadow still fades over one pixel, and an inner shadow takes its spread inward.
     BoxInstance::packShadow(records, body, {.spread = 3.0F, .inset = true}, 2.0F);
     EXPECT_FLOAT_EQ(at<float>(records[0], 20), 1.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 24), 1.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 28), -3.0F);
-    EXPECT_EQ(BoxInstance::getBounds(records, true), (math::Rect{-2.0F, -2.0F, 44.0F, 24.0F}));
+    EXPECT_EQ(BoxInstance::getBounds(records, true), (math::Rect2D{-2.0F, -2.0F, 44.0F, 24.0F}));
 }
 
 TEST_F(BoxTest, RejectsWhatABoxCannotDraw) {

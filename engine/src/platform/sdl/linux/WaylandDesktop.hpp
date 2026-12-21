@@ -6,8 +6,8 @@
 #include <SDL3/SDL_video.h>
 #include <vector>
 
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 
@@ -26,13 +26,13 @@ class WaylandDesktop final {
     static void checkStyle(const WindowStyle& value);
     static void applyStyle(SDL_Window* window, const WindowStyle& value);
 
-    [[nodiscard]] static math::Rect getFrame();
+    [[nodiscard]] static math::Rect2D getFrame();
 
     // Sizes a window that keeps its place. Throws `core::ContractError` with `unsupported` for another place.
-    static void setFrame(SDL_Window* window, const math::Rect& value);
+    static void setFrame(SDL_Window* window, const math::Rect2D& value);
 
     // Lets clicks through the window outside the regions in framebuffer pixels, which the scale turns into the points of its surface.
-    void setPassthrough(SDL_Window* window, float scale, platform::Window::Passthrough mode, std::span<const math::Polygon::Outline> regions);
+    void setPassthrough(SDL_Window* window, float scale, platform::Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions);
 
     // Moves the window with the press of the left button while it stays down, and does nothing once it is up.
     void startDrag(SDL_Window* window);
@@ -65,7 +65,7 @@ class WaylandDesktop final {
     wl_event_queue* queue = nullptr;
     wl_proxy* compositor = nullptr;
     platform::Window::Passthrough passthrough = platform::Window::Passthrough::Off;
-    std::vector<math::Polygon::Outline> regions;
+    std::vector<math::Polygon2D::Outline> regions;
 
     [[nodiscard]] wl_proxy* getSurface(SDL_Window* window);
     [[nodiscard]] wl_proxy* findCompositor(SDL_Window* window);

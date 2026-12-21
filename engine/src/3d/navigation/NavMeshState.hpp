@@ -114,10 +114,10 @@ struct NavMesh::State : std::enable_shared_from_this<NavMesh::State> {
     void place(std::size_t column, Built built);
     [[nodiscard]] Work prepare(std::size_t column);
     void finish(std::size_t column, core::JobSystem::Result<Built> result);
-    void markColumns(const math::Box& area, const std::shared_ptr<const SourceGeometry>& source = {});
+    void markColumns(const math::Box3D& area, const std::shared_ptr<const SourceGeometry>& source = {});
     void markColumn(std::size_t index);
     void markLinkColumn(const Link& link);
-    [[nodiscard]] math::Box getObstacleBounds(const Obstacle& obstacle) const noexcept;
+    [[nodiscard]] math::Box3D getObstacleBounds(const Obstacle& obstacle) const noexcept;
     [[nodiscard]] dtNavMeshQuery& getQuery(std::size_t maxNodes);
 
     // The location of a point on a polygon, with the area of the polygon.

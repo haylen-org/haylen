@@ -10,7 +10,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Effect.hpp"
 
@@ -22,7 +22,7 @@ class RichTextRegistry final {
     // An image region shown inline by `[icon=name]`. An icon without a size is as tall as the text and keeps the shape of its region.
     struct Icon {
         graphics::Texture texture;
-        math::Rect source{};
+        math::Rect2D source{};
         math::Vec2 size{};
     };
 

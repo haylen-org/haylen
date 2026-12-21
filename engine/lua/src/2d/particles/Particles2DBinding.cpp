@@ -174,7 +174,7 @@ void Particles2DBinding::readSimulation(lua_State* L, std::string_view key, hayl
         if (lua_isboolean(L, -1) && lua_toboolean(L, -1) == 0) {
             config.bounds.reset();
         } else {
-            config.bounds = lua::Stack::read<haylen::math::Rect>(L, -1);
+            config.bounds = lua::Stack::read<haylen::math::Rect2D>(L, -1);
         }
     } else if (key == "boundsMode") {
         lua::Table::readValue(L, key, config.boundsMode);

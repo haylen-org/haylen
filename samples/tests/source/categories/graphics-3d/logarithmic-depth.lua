@@ -29,7 +29,7 @@ camera.logarithmicDepth = true
 band.transform = m.compose(direction * (distance - 0.50), turn, size)]]
 
 function LogarithmicDepth:enter()
-    self:look({bounds = m.box({-1.5, 0, -1.5}, {1.5, 2, 1.5}), yaw = LogarithmicDepth.yaw, pitch = LogarithmicDepth.pitch})
+    self:look({bounds = m.box3d({-1.5, 0, -1.5}, {1.5, 2, 1.5}), yaw = LogarithmicDepth.yaw, pitch = LogarithmicDepth.pitch})
     local world = self:renderWorld()
     self.gap = 0.5
     local red = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 0.85, g = 0.22, b = 0.2, a = 1}})

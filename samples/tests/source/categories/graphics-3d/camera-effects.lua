@@ -30,7 +30,7 @@ CameraEffects.glow = 25
 CameraEffects.sunIntensity = 1.6
 CameraEffects.skyIntensity = 0.6
 
-CameraEffects.bounds = m.box({-1.9, 0, -2.2}, {1.9, 2.9, 2.2})
+CameraEffects.bounds = m.box3d({-1.9, 0, -2.2}, {1.9, 2.9, 2.2})
 CameraEffects.yaw = math.rad(-14)
 CameraEffects.pitch = math.rad(16)
 

@@ -226,7 +226,7 @@ int Curve3DBinding::splineSampleByDistance(lua_State* L) {
 
 int Curve3DBinding::splineFrames(lua_State* L) {
     const haylen::math::Spline3D& spline = lua::Userdata::check<haylen::math::Spline3D>(L, 1);
-    const std::vector<haylen::math::CurveFrame> frames = spline.getFrames(lua::Stack::read<std::size_t>(L, 2), readUp(L, 3));
+    const std::vector<haylen::math::CurveFrame3D> frames = spline.getFrames(lua::Stack::read<std::size_t>(L, 2), readUp(L, 3));
     pushFrames(L, frames);
     return 1;
 }
@@ -308,7 +308,7 @@ int Curve3DBinding::pathSampleByDistance(lua_State* L) {
 
 int Curve3DBinding::pathFrames(lua_State* L) {
     const haylen::math::CurvePath3D& path = lua::Userdata::check<haylen::math::CurvePath3D>(L, 1);
-    const std::vector<haylen::math::CurveFrame> frames = path.getFrames(lua::Stack::read<std::size_t>(L, 2), readUp(L, 3));
+    const std::vector<haylen::math::CurveFrame3D> frames = path.getFrames(lua::Stack::read<std::size_t>(L, 2), readUp(L, 3));
     pushFrames(L, frames);
     return 1;
 }
@@ -392,7 +392,7 @@ int Curve3DBinding::curveSampleByDistance(lua_State* L) {
 
 int Curve3DBinding::curveFrames(lua_State* L) {
     const haylen::math::ParametricCurve3D& curve = lua::Userdata::check<haylen::math::ParametricCurve3D>(L, 1);
-    const std::vector<haylen::math::CurveFrame> frames = curve.getFrames(lua::Stack::read<std::size_t>(L, 2), readUp(L, 3));
+    const std::vector<haylen::math::CurveFrame3D> frames = curve.getFrames(lua::Stack::read<std::size_t>(L, 2), readUp(L, 3));
     pushFrames(L, frames);
     return 1;
 }
@@ -481,10 +481,10 @@ void Curve3DBinding::pushClosest(lua_State* L, const haylen::math::Spline3D::Clo
 }
 
 // Pushes the frames as a list of tables with `position`, `tangent`, `normal` and `binormal`.
-void Curve3DBinding::pushFrames(lua_State* L, std::span<const haylen::math::CurveFrame> frames) {
+void Curve3DBinding::pushFrames(lua_State* L, std::span<const haylen::math::CurveFrame3D> frames) {
     lua_createtable(L, static_cast<int>(frames.size()), 0);
     for (std::size_t index = 0; index < frames.size(); ++index) {
-        const haylen::math::CurveFrame& frame = frames[index];
+        const haylen::math::CurveFrame3D& frame = frames[index];
         lua_createtable(L, 0, 4);
         lua::Stack::push(L, frame.position);
         lua_setfield(L, -2, "position");

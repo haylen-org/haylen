@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Message.hpp"
 
 namespace haylen::ui {
@@ -75,8 +75,8 @@ class MessageStack final {
     [[nodiscard]] bool isHeld(Position position) const noexcept;
 
     // Adds the frame a message drew to the area of the stack of its position in this frame.
-    void cover(Position position, const math::Rect& frame) noexcept;
-    [[nodiscard]] const math::Rect& getArea(Position position) const noexcept;
+    void cover(Position position, const math::Rect2D& frame) noexcept;
+    [[nodiscard]] const math::Rect2D& getArea(Position position) const noexcept;
 
   private:
     struct Entry {
@@ -102,8 +102,8 @@ class MessageStack final {
     std::vector<Entry> current;
     std::array<bool, kPositionCount> held{};
     std::array<bool, kPositionCount> holding{};
-    std::array<math::Rect, kPositionCount> areas{};
-    std::array<math::Rect, kPositionCount> covering{};
+    std::array<math::Rect2D, kPositionCount> areas{};
+    std::array<math::Rect2D, kPositionCount> covering{};
     std::uint64_t lastKey = 0;
 };
 

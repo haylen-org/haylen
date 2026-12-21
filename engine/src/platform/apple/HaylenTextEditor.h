@@ -21,7 +21,7 @@
 + (BOOL)configure:(UIView<UITextInput>*)view options:(const haylen::platform::TextInput::Options&)options;
 #if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
 // Shows the edit menu with the commands over the target, in framebuffer pixels, and returns `NO` while the field does not edit, since the menu takes its commands from the view that edits.
-- (BOOL)showMenu:(std::uint64_t)menuField target:(const haylen::math::Rect&)target commands:(std::span<const haylen::platform::TextInput::EditCommand>)commands;
+- (BOOL)showMenu:(std::uint64_t)menuField target:(const haylen::math::Rect2D&)target commands:(std::span<const haylen::platform::TextInput::EditCommand>)commands;
 - (void)hideMenu;
 
 // Whether the edit menu shows, and whether it offers the action, which the views that edit answer UIKit with while it shows, so the menu holds the commands of the field alone.

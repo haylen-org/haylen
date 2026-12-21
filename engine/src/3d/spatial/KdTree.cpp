@@ -21,9 +21,9 @@ void KdTree::set(std::uint64_t id, math::Vec3 point, float radius) {
     built = false;
 }
 
-void KdTree::setAll(std::span<const std::uint64_t> ids, std::span<const math::Sphere> spheres) {
+void KdTree::setAll(std::span<const std::uint64_t> ids, std::span<const math::Sphere3D> spheres) {
     EntryBounds::requireBatch(ids.size(), spheres.size());
-    for (const math::Sphere& sphere : spheres) {
+    for (const math::Sphere3D& sphere : spheres) {
         requireEntry(sphere.center, sphere.radius);
     }
 
@@ -97,7 +97,7 @@ bool KdTree::contains(std::uint64_t id) const {
     return entries.contains(id);
 }
 
-std::optional<math::Sphere> KdTree::getSphere(std::uint64_t id) const {
+std::optional<math::Sphere3D> KdTree::getSphere(std::uint64_t id) const {
     const auto entry = entries.find(id);
     if (entry == entries.end()) {
         return std::nullopt;
@@ -125,7 +125,7 @@ template <typename Visit> void KdTree::visitBox(Range range, math::Vec3 low, mat
     }
 }
 
-void KdTree::query(const math::Box& area, std::vector<std::uint64_t>& ids) const {
+void KdTree::query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const {
     requireBuilt();
     EntryBounds::requireValid(area);
     ids.clear();
@@ -140,7 +140,7 @@ void KdTree::query(const math::Box& area, std::vector<std::uint64_t>& ids) const
     std::ranges::sort(ids);
 }
 
-void KdTree::querySphere(const math::Sphere& sphere, std::vector<std::uint64_t>& ids) const {
+void KdTree::querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const {
     requireBuilt();
     EntryBounds::requireSphere(sphere);
     ids.clear();
@@ -151,7 +151,7 @@ void KdTree::querySphere(const math::Sphere& sphere, std::vector<std::uint64_t>&
         }
     };
     // clang-format on
-    const math::Box box = sphere.getBounds();
+    const math::Box3D box = sphere.getBounds();
     visitBox({.begin = 0, .end = tree.size()}, box.min, box.max, visit);
     std::ranges::sort(ids);
 }
@@ -161,18 +161,18 @@ void KdTree::queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const
     querySphere({point, 0.0F}, ids);
 }
 
-void KdTree::collectVisible(Range range, const math::Box& region, const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const {
+void KdTree::collectVisible(Range range, const math::Box3D& region, const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const {
     if (range.begin >= range.end) {
         return;
     }
 
     // A region wholly inside the frustum holds only spheres inside it, which lie next to each other in the array, so they join without a test.
-    const math::Frustum::Containment containment = frustum.classify(region);
-    if (containment == math::Frustum::Containment::Outside) {
+    const math::Frustum3D::Containment containment = frustum.classify(region);
+    if (containment == math::Frustum3D::Containment::Outside) {
         return;
     }
 
-    if (containment == math::Frustum::Containment::Inside) {
+    if (containment == math::Frustum3D::Containment::Inside) {
         for (std::size_t index = range.begin; index < range.end; ++index) {
             ids.push_back(tree[index].id);
         }
@@ -181,7 +181,7 @@ void KdTree::collectVisible(Range range, const math::Box& region, const math::Fr
     }
 
     const Entry& entry = tree[range.getMiddle()];
-    if (frustum.classify(entry.sphere) != math::Frustum::Containment::Outside) {
+    if (frustum.classify(entry.sphere) != math::Frustum3D::Containment::Outside) {
         ids.push_back(entry.id);
     }
 
@@ -191,23 +191,23 @@ void KdTree::collectVisible(Range range, const math::Box& region, const math::Fr
 }
 
 // The spheres of the lower half reach at most `maxRadius` past the plane of the node, and those of the upper half at most `maxRadius` before it.
-std::pair<math::Box, math::Box> KdTree::splitRegion(Range range, const math::Box& region) const noexcept {
+std::pair<math::Box3D, math::Box3D> KdTree::splitRegion(Range range, const math::Box3D& region) const noexcept {
     const float plane = along(tree[range.getMiddle()].sphere.center, range.depth);
-    math::Box lower = region;
+    math::Box3D lower = region;
     setAlong(lower.max, range.depth, std::min(along(region.max, range.depth), plane + maxRadius));
-    math::Box upper = region;
+    math::Box3D upper = region;
     setAlong(upper.min, range.depth, std::max(along(region.min, range.depth), plane - maxRadius));
     return {lower, upper};
 }
 
-void KdTree::queryFrustum(const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const {
+void KdTree::queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const {
     requireBuilt();
     ids.clear();
     collectVisible({.begin = 0, .end = tree.size()}, extent, frustum, ids);
     std::ranges::sort(ids);
 }
 
-void KdTree::collectCrossed(Range range, const math::Box& region, float entry, const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const {
+void KdTree::collectCrossed(Range range, const math::Box3D& region, float entry, const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const {
     if (range.begin >= range.end || EntryBounds::isSettled(hits, limit, entry)) {
         return;
     }

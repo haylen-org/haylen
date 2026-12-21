@@ -40,7 +40,7 @@ function FastRotation:enter()
         self.halves[index] = {world = world, rotor = rotor, hinge = hinge}
     end
     -- The view frames the circle that each blade sweeps around its hinge and the tower under it.
-    self:look({pitch = math.rad(12), bounds = m.box({-1.5, 0, -0.3}, {1.5, 4.5, 0.15})})
+    self:look({pitch = math.rad(12), bounds = m.box3d({-1.5, 0, -0.3}, {1.5, 4.5, 0.15})})
     self:ground()
     self:frame{
         code = self:source(),

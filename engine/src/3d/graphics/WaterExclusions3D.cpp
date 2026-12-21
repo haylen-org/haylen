@@ -10,7 +10,7 @@
 namespace haylen::graphics3d {
 
 // Each box takes three rows that turn a point of the world into the box, along its axes and divided by its half extents, so the box spans -1 to 1 on each axis.
-void WaterExclusions3D::write(Material3D& material, std::span<const math::Obb> boxes) {
+void WaterExclusions3D::write(Material3D& material, std::span<const math::Obb3D> boxes) {
     if (boxes.size() > kMaxBoxes) {
         throw std::invalid_argument(std::format("The water surface cuts away at most {} boxes, while the list holds {}.", kMaxBoxes, boxes.size()));
     }
@@ -22,7 +22,7 @@ void WaterExclusions3D::write(Material3D& material, std::span<const math::Obb> b
 
     std::array<float, kMaxBoxes * kRowsPerBox * 4> rows{};
     for (std::size_t index = 0; index < boxes.size(); ++index) {
-        const math::Obb& box = boxes[index];
+        const math::Obb3D& box = boxes[index];
         const math::Vec3 half = box.halfExtents;
         const float turn = box.rotation.getLength();
         const bool finite = box.center.isFinite() && half.isFinite() && std::isfinite(turn);

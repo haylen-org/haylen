@@ -261,7 +261,7 @@ std::pair<haylen::math::Mat4::DepthRange, bool> MatrixBinding::readDepthOptions(
 // Takes the plane in the space of the camera and the options of `readDepthOptions`.
 int MatrixBinding::mat4ObliqueNearPlane(lua_State* L) {
     const haylen::math::Mat4& self = lua::Userdata::check<haylen::math::Mat4>(L, 1);
-    const haylen::math::Plane plane = lua::Stack::read<haylen::math::Plane>(L, 2);
+    const haylen::math::Plane3D plane = lua::Stack::read<haylen::math::Plane3D>(L, 2);
     const auto [depthRange, reversedDepth] = readDepthOptions(L, 3);
     lua::Stack::push(L, self.getObliqueNearPlane(plane, depthRange, reversedDepth));
     return 1;

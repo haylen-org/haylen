@@ -37,7 +37,7 @@ void PixelCanvas::begin(Renderer2D& renderer, const Camera& camera, const Render
     renderer.beginTarget(target, snapped, canvasOptions);
 }
 
-void PixelCanvas::draw(Renderer2D& renderer, const math::Rect& area, const DrawOrder& order) const {
+void PixelCanvas::draw(Renderer2D& renderer, const math::Rect2D& area, const DrawOrder& order) const {
     renderer.draw({.texture = target.getTexture(), .source = {1.0F + fraction.x, 1.0F + fraction.y, size.x, size.y}, .position = area.getMin(), .size = area.getSize(), .pivot = {0.0F, 0.0F}, .order = order});
 }
 

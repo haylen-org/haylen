@@ -242,35 +242,35 @@ float Timeline::getRowHeight(Context& context) const {
     return context.getMetric(Theme::Metric::ListRowHeight);
 }
 
-math::Rect Timeline::getRuler(Context& context, const math::Rect& bounds) const {
-    const math::Rect lanes = getLanes(context, bounds);
+math::Rect2D Timeline::getRuler(Context& context, const math::Rect2D& bounds) const {
+    const math::Rect2D lanes = getLanes(context, bounds);
     return {lanes.x, bounds.y, lanes.width, getRowHeight(context) * 0.75F};
 }
 
 // The labels of the tracks take the side the UI starts on, and the lanes the rest below the ruler.
-math::Rect Timeline::getLanes(Context& context, const math::Rect& bounds) const {
+math::Rect2D Timeline::getLanes(Context& context, const math::Rect2D& bounds) const {
     const float labels = std::min(labelWidth, bounds.width);
     const float top = getRowHeight(context) * 0.75F;
-    const math::Rect lanes{bounds.x + labels, bounds.y + top, bounds.width - labels, std::max(0.0F, bounds.height - top)};
+    const math::Rect2D lanes{bounds.x + labels, bounds.y + top, bounds.width - labels, std::max(0.0F, bounds.height - top)};
     return context.mirror(lanes, bounds);
 }
 
-math::Rect Timeline::getRow(Context& context, const math::Rect& lanes, std::size_t track) const {
+math::Rect2D Timeline::getRow(Context& context, const math::Rect2D& lanes, std::size_t track) const {
     const float row = getRowHeight(context);
     return {lanes.x, lanes.y + row * static_cast<float>(track), lanes.width, row};
 }
 
-float Timeline::getContentWidth(const math::Rect& lanes) const noexcept {
+float Timeline::getContentWidth(const math::Rect2D& lanes) const noexcept {
     return lanes.width * static_cast<float>(zoom);
 }
 
 // Time runs from the side the UI starts on, and the lanes move back by the offset of the pan.
-float Timeline::toX(Context& context, const math::Rect& lanes, double at) const {
+float Timeline::toX(Context& context, const math::Rect2D& lanes, double at) const {
     const double along = at / duration * static_cast<double>(getContentWidth(lanes)) - pan.getOffset();
     return context.isRightToLeft() ? lanes.getRight() - static_cast<float>(along) : lanes.x + static_cast<float>(along);
 }
 
-double Timeline::toTime(Context& context, const math::Rect& lanes, float x) const {
+double Timeline::toTime(Context& context, const math::Rect2D& lanes, float x) const {
     const float along = context.isRightToLeft() ? lanes.getRight() - x : x - lanes.x;
     const double content = std::max(1.0, static_cast<double>(getContentWidth(lanes)));
     return (static_cast<double>(along) + pan.getOffset()) / content * duration;
@@ -322,8 +322,8 @@ double Timeline::getShownLength(const Target& target) const noexcept {
 }
 
 // A clip fills the height of its row less a small gap above and below, so the clips of neighbor tracks never touch.
-math::Rect Timeline::getClipRect(Context& context, const math::Rect& lanes, const Target& target) const {
-    const math::Rect row = getRow(context, lanes, getShownTrack(target));
+math::Rect2D Timeline::getClipRect(Context& context, const math::Rect2D& lanes, const Target& target) const {
+    const math::Rect2D row = getRow(context, lanes, getShownTrack(target));
     const double start = getShownStart(target);
     const float from = toX(context, lanes, start);
     const float to = toX(context, lanes, start + getShownLength(target));
@@ -331,14 +331,14 @@ math::Rect Timeline::getClipRect(Context& context, const math::Rect& lanes, cons
     return {std::min(from, to), row.y + gap, std::fabs(to - from), row.height - gap * 2.0F};
 }
 
-math::Rect Timeline::getKeyRect(Context& context, const math::Rect& lanes, const Target& target) const {
-    const math::Rect row = getRow(context, lanes, target.track);
+math::Rect2D Timeline::getKeyRect(Context& context, const math::Rect2D& lanes, const Target& target) const {
+    const math::Rect2D row = getRow(context, lanes, target.track);
     const float size = context.getMetric(Theme::Metric::IconSize) * 0.6F;
-    return math::Rect::fromCenter({toX(context, lanes, getShownStart(target)), row.getCenter().y}, {size, size});
+    return math::Rect2D::fromCenter({toX(context, lanes, getShownStart(target)), row.getCenter().y}, {size, size});
 }
 
 // Keys lie over the clips, so they take a press first, and the ends of a clip take the presses near them, inside the clip as long as it is wide enough to keep a body between them.
-std::optional<Timeline::Target> Timeline::findTarget(Context& context, const math::Rect& lanes, math::Vec2 point) const {
+std::optional<Timeline::Target> Timeline::findTarget(Context& context, const math::Rect2D& lanes, math::Vec2 point) const {
     if (!lanes.contains(point)) {
         return std::nullopt;
     }
@@ -355,7 +355,7 @@ std::optional<Timeline::Target> Timeline::findTarget(Context& context, const mat
     for (std::size_t track = 0; track < tracks.size(); ++track) {
         for (std::size_t index = 0; index < tracks[track].clips.size(); ++index) {
             const Target clip{.grip = Grip::Clip, .track = track, .index = index};
-            const math::Rect area = getClipRect(context, lanes, clip);
+            const math::Rect2D area = getClipRect(context, lanes, clip);
             if (!area.contains(point)) {
                 continue;
             }
@@ -411,9 +411,9 @@ GestureInterest Timeline::getGestureInterest(const PointerEvent& down) const {
     return {.tap = true, .dragSource = true, .scrollsHorizontally = pan.getMaximum() > 0.0, .gliding = pan.isGliding()};
 }
 
-void Timeline::render(Context& context, const math::Rect& bounds) {
-    const math::Rect ruler = getRuler(context, bounds);
-    const math::Rect lanes = getLanes(context, bounds);
+void Timeline::render(Context& context, const math::Rect2D& bounds) {
+    const math::Rect2D ruler = getRuler(context, bounds);
+    const math::Rect2D lanes = getLanes(context, bounds);
     drawnRuler = ruler;
     drawnLanes = lanes;
     const double shownTime = time;
@@ -447,7 +447,7 @@ void Timeline::render(Context& context, const math::Rect& bounds) {
 }
 
 // The lanes move on the pixels of a trackpad and the lines of a wheel along their length, and follow a finger past the slop, with the physics of the theme. The lanes paint as one picture that cannot stretch, so they stop at their ends where the physics stretches.
-void Timeline::followPan(Context& context, const math::Rect& lanes, const math::Rect& area) {
+void Timeline::followPan(Context& context, const math::Rect2D& lanes, const math::Rect2D& area) {
     const ScrollPhysics finger = context.getScrollPhysics(std::nullopt, true);
     pan.setPhysics(finger, context.getScrollPhysics(std::nullopt, false), false, finger != ScrollPhysics::Stretch);
 
@@ -475,7 +475,7 @@ void Timeline::followPan(Context& context, const math::Rect& lanes, const math::
 }
 
 // The ruler scrubs while it is held, a clip or a key that the drag of the press won follows the pointer, and a tap picks what it lands on or moves the playhead to an empty place of the lanes.
-void Timeline::followPress(Context& context, const math::Rect& ruler, const math::Rect& lanes) {
+void Timeline::followPress(Context& context, const math::Rect2D& ruler, const math::Rect2D& lanes) {
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
     if (press && press->began) {
         scrubbing = ruler.contains(press->start);
@@ -517,7 +517,7 @@ void Timeline::followPress(Context& context, const math::Rect& ruler, const math
 }
 
 // A clip moves along its track and onto the track under the pointer, an end of a clip moves that end only, and a key moves along its track, each by the time the pointer travelled since the press, snapped and kept within the duration.
-void Timeline::followDrag(Context& context, const math::Rect& lanes, math::Vec2 grabbed, math::Vec2 position) {
+void Timeline::followDrag(Context& context, const math::Rect2D& lanes, math::Vec2 grabbed, math::Vec2 position) {
     const Target& target = *pressed;
     const double at = toTime(context, lanes, position.x);
     if (!drag) {
@@ -640,7 +640,7 @@ void Timeline::seek(Context& context, double value) {
 }
 
 // The lanes scroll the least that shows the span from `start` to `end`.
-void Timeline::reveal(Context& context, const math::Rect& lanes, double start, double end) {
+void Timeline::reveal(Context& context, const math::Rect2D& lanes, double start, double end) {
     const double content = getContentWidth(lanes);
     const double from = start / duration * content;
     const double length = (end - start) / duration * content;
@@ -652,18 +652,18 @@ void Timeline::reveal(Context& context, const math::Rect& lanes, double start, d
 }
 
 // Screen readers read the timeline as a slider of the playhead, with the text of each clip and key that shows in the lanes.
-void Timeline::describeParts(Context& context, const math::Rect& lanes) {
+void Timeline::describeParts(Context& context, const math::Rect2D& lanes) {
     AccessibilityTree& accessibility = context.getAccessibility();
     for (std::size_t track = 0; track < tracks.size(); ++track) {
         for (std::size_t index = 0; index < tracks[track].clips.size(); ++index) {
             const Clip& clip = tracks[track].clips[index];
-            const math::Rect area = getClipRect(context, lanes, {.grip = Grip::Clip, .track = track, .index = index}).intersection(lanes);
+            const math::Rect2D area = getClipRect(context, lanes, {.grip = Grip::Clip, .track = track, .index = index}).intersection(lanes);
             accessibility.addElement(context, ImGui::GetID(clip.id.data(), clip.id.data() + clip.id.size()), area, platform::AccessibilityElement::Role::Text, context.getText(clip.text));
         }
 
         for (std::size_t index = 0; index < tracks[track].keys.size(); ++index) {
             const Key& key = tracks[track].keys[index];
-            const math::Rect area = getKeyRect(context, lanes, {.grip = Grip::Key, .track = track, .index = index}).intersection(lanes);
+            const math::Rect2D area = getKeyRect(context, lanes, {.grip = Grip::Key, .track = track, .index = index}).intersection(lanes);
             accessibility.addElement(context, ImGui::GetID(key.id.data(), key.id.data() + key.id.size()), area, platform::AccessibilityElement::Role::Text, context.getText(key.text));
         }
     }
@@ -680,12 +680,12 @@ bool Timeline::describeAccessibility(Context& context, platform::AccessibilityEl
 // The ruler and the lanes clip what moves with the pan, and fade along the edges past which the lanes continue.
 void Timeline::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
-    const math::Rect ruler = getRuler(context, bounds);
-    const math::Rect lanes = getLanes(context, bounds);
+    const math::Rect2D& bounds = paintContext.getContent();
+    const math::Rect2D ruler = getRuler(context, bounds);
+    const math::Rect2D lanes = getLanes(context, bounds);
     Surfaces::drawBox(painter, context, ruler, getPartStyle("ruler"));
 
-    const math::Rect moving{lanes.x, ruler.y, lanes.width, lanes.getBottom() - ruler.y};
+    const math::Rect2D moving{lanes.x, ruler.y, lanes.width, lanes.getBottom() - ruler.y};
     const double offset = pan.getOffset();
     const std::optional<graphics2d::Renderer2D::Fade> fade = ScrollFade::getEdges(context, moving, true, context.isRightToLeft() ? pan.getMaximum() - offset : offset, context.isRightToLeft() ? offset : pan.getMaximum() - offset);
     paintTracks(painter, context, bounds, lanes);
@@ -717,7 +717,7 @@ void Timeline::paint(PaintContext& paintContext, Painter& painter) {
 }
 
 // The marks of the ruler fall on whole steps of time, as far apart as their labels need, and each one names its time in seconds.
-void Timeline::paintRuler(Painter& painter, Context& context, const math::Rect& ruler, const math::Rect& lanes) {
+void Timeline::paintRuler(Painter& painter, Context& context, const math::Rect2D& ruler, const math::Rect2D& lanes) {
     const double perSecond = static_cast<double>(getContentWidth(lanes)) / duration;
     const auto found = std::ranges::find_if(kTickSteps, [perSecond](double step) { return step * perSecond >= kTickSpacing; });
     const double step = found != kTickSteps.end() ? *found : kTickSteps.back();
@@ -734,21 +734,21 @@ void Timeline::paintRuler(Painter& painter, Context& context, const math::Rect& 
         Widgets::line(painter, {x, ruler.getBottom() - ruler.height * 0.35F}, {x, ruler.getBottom()}, border, mark);
         std::string& shown = context.getFrameText();
         Typography::appendNumber(shown, at, decimals);
-        const math::Rect room{x + padding, ruler.y, static_cast<float>(step * perSecond) - padding * 2.0F, ruler.height * 0.65F};
+        const math::Rect2D room{x + padding, ruler.y, static_cast<float>(step * perSecond) - padding * 2.0F, ruler.height * 0.65F};
         Typography::drawAligned(painter, context, Theme::Font::Caption, context.mirror(room, {x, ruler.y, 0.0F, ruler.height}), label, shown, Alignment::Start);
     }
 }
 
 // Each track shows its label beside its lane, and a line under each lane parts it from the next.
-void Timeline::paintTracks(Painter& painter, Context& context, const math::Rect& bounds, const math::Rect& lanes) {
+void Timeline::paintTracks(Painter& painter, Context& context, const math::Rect2D& bounds, const math::Rect2D& lanes) {
     const float border = context.getMetric(Theme::Metric::BorderWidth);
     const float padding = context.getLength(Theme::Length::SpaceMedium);
     const math::Color line = context.getColor(Theme::Color::Border);
     const float labels = bounds.width - lanes.width;
     for (std::size_t track = 0; track < tracks.size(); ++track) {
-        const math::Rect row = getRow(context, lanes, track);
+        const math::Rect2D row = getRow(context, lanes, track);
         if (labels > padding * 2.0F) {
-            const math::Rect label = context.mirror({bounds.x + padding, row.y, labels - padding * 2.0F, row.height}, bounds);
+            const math::Rect2D label = context.mirror({bounds.x + padding, row.y, labels - padding * 2.0F, row.height}, bounds);
             Typography::drawAligned(painter, context, Theme::Font::Body, label, context.getColor(Theme::Color::Text), context.getText(tracks[track].text), Alignment::Start);
         }
 
@@ -757,9 +757,9 @@ void Timeline::paintTracks(Painter& painter, Context& context, const math::Rect&
 }
 
 // A clip is a rounded bar in its color with its text inside, and the clip that is picked carries an outline.
-void Timeline::paintClip(Painter& painter, Context& context, const math::Rect& lanes, const Target& target) {
+void Timeline::paintClip(Painter& painter, Context& context, const math::Rect2D& lanes, const Target& target) {
     const Clip& clip = tracks[target.track].clips[target.index];
-    const math::Rect area = getClipRect(context, lanes, target);
+    const math::Rect2D area = getClipRect(context, lanes, target);
     if (area.getRight() < lanes.x || area.x > lanes.getRight()) {
         return;
     }
@@ -772,7 +772,7 @@ void Timeline::paintClip(Painter& painter, Context& context, const math::Rect& l
     }
 
     const float padding = context.getLength(Theme::Length::SpaceSmall);
-    const math::Rect inside = area.inset(math::Insets::uniform(padding));
+    const math::Rect2D inside = area.inset(math::Insets::uniform(padding));
     if (inside.width > 0.0F) {
         painter.pushClip(inside);
         Typography::drawAligned(painter, context, Theme::Font::Caption, inside, context.getColor(Theme::Color::OnAccent), context.getText(clip.text), Alignment::Start);
@@ -781,8 +781,8 @@ void Timeline::paintClip(Painter& painter, Context& context, const math::Rect& l
 }
 
 // A key is a diamond in the middle of its row, outlined while it is picked.
-void Timeline::paintKey(Painter& painter, Context& context, const math::Rect& lanes, const Target& target) {
-    const math::Rect area = getKeyRect(context, lanes, target);
+void Timeline::paintKey(Painter& painter, Context& context, const math::Rect2D& lanes, const Target& target) {
+    const math::Rect2D area = getKeyRect(context, lanes, target);
     const math::Vec2 center = area.getCenter();
     const float half = area.width * 0.5F;
     points.assign({{center.x, center.y - half}, {center.x + half, center.y}, {center.x, center.y + half}, {center.x - half, center.y}});
@@ -790,7 +790,7 @@ void Timeline::paintKey(Painter& painter, Context& context, const math::Rect& la
 }
 
 // The playhead is a line across the ruler and the lanes with a handle on the ruler.
-void Timeline::paintPlayhead(Painter& painter, Context& context, const math::Rect& ruler, const math::Rect& lanes) {
+void Timeline::paintPlayhead(Painter& painter, Context& context, const math::Rect2D& ruler, const math::Rect2D& lanes) {
     const float x = toX(context, lanes, time);
     const math::Color color = context.getColor(Theme::Color::Danger);
     Widgets::line(painter, {x, ruler.y}, {x, lanes.getBottom()}, context.getMetric(Theme::Metric::FocusWidth), color);

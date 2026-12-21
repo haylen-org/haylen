@@ -33,13 +33,13 @@ math::Vec2 StatusIndicator::measureContent(LayoutContext& layout, const Constrai
     return {dot + (textSize.x > 0.0F ? dot + textSize.x : 0.0F), height};
 }
 
-void StatusIndicator::render(Context&, const math::Rect&) {}
+void StatusIndicator::render(Context&, const math::Rect2D&) {}
 
 void StatusIndicator::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float dot = getDotSize(context);
-    const math::Rect marker = context.mirror({bounds.x, bounds.getCenter().y - dot * 0.5F, dot, dot}, bounds);
+    const math::Rect2D marker = context.mirror({bounds.x, bounds.getCenter().y - dot * 0.5F, dot, dot}, bounds);
     Surfaces::fill(painter, marker, context.getColor(Widgets::getToneColors(tone).fill), dot * 0.5F);
     Typography::drawAligned(painter, context, Theme::Font::Caption, context.mirror({bounds.x + dot * 2.0F, bounds.y, bounds.width - dot * 2.0F, bounds.height}, bounds), context.getColor(Theme::Color::TextMuted), context.getText(text), Alignment::Start);
 }

@@ -12,7 +12,7 @@ NavDrawing.lift = 0.04
 -- Adds a block of the half extents around the center to the render world with the box mesh and the material, and to the geometry of a navigation mesh when one is given, with the options of the geometry, such as its area.
 function NavDrawing.block(world, box, material, center, half, geometry, options)
     if geometry then
-        geometry:addBox(m.obb(center, nil, half), options)
+        geometry:addBox(m.obb3d(center, nil, half), options)
     end
     return world:add({mesh = box, materials = {material}, transform = m.compose(center, nil, {half[1] * 2, half[2] * 2, half[3] * 2})})
 end

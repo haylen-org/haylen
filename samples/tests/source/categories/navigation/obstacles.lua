@@ -40,13 +40,13 @@ function Obstacles:enter()
     self.barrel = {position = m.vec3(3, 0, -2.5)}
     self.dropped = {}
     self:showLevel()
-    self:look({bounds = m.box({-10, 0, -7}, {10, 2.2, 7})})
+    self:look({bounds = m.box3d({-10, 0, -7}, {10, 2.2, 7})})
     self:ground({size = m.vec2(20, 14)})
     self:label({text = 'Post', at = Obstacles.posts[1] + m.vec3(0, 2.2, 0), size = 0.4})
     self:label({text = 'Post', at = Obstacles.posts[2] + m.vec3(0, 2.2, 0), size = 0.4})
     self:legend({{'water', 'Walkable mesh'}, {'accent', 'Path'}, {'soft', 'Walkers'}})
 
-    local reach = m.box({-9.5, 0, -6.5}, {9.5, 0, 6.5})
+    local reach = m.box3d({-9.5, 0, -6.5}, {9.5, 0, 6.5})
     self:addHandle({id = 'crate', text = 'Crate', color = Test.warm, box = reach, get = function() return self.crate.position end, set = function(point) self:moveCrate(point) end})
     self:addHandle({id = 'barrel', text = 'Barrel', color = Test.accent, box = reach, get = function() return self.barrel.position end, set = function(point) self:moveBarrel(point) end})
     self:frame({
@@ -66,7 +66,7 @@ function Obstacles:showLevel()
     local geometry = navigation3d.newGeometry()
     self.box = shapes.box(1)
     local stone = self:material('stone')
-    geometry:addBox(m.obb(Obstacles.floor.center, nil, Obstacles.floor.half))
+    geometry:addBox(m.obb3d(Obstacles.floor.center, nil, Obstacles.floor.half))
     for _, wall in ipairs(Obstacles.walls) do
         NavDrawing.block(world, self.box, stone, wall.center, wall.half, geometry)
     end
@@ -139,7 +139,7 @@ end
 
 -- A tap or the action button drops a barrel where the ray meets the ground, up to the most that the yard keeps.
 function Obstacles:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.up(), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.up(), m.vec3(0, 0, 0)))
     if not hit or #self.dropped >= Obstacles.maxDropped then
         return
     end

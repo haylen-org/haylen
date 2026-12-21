@@ -90,7 +90,7 @@ local terrain3d = require('haylen.terrain3d')
 local meadow = terrain3d.newTerrain({resolution = 129, size = 128, chunkCells = 16, layers = 2, densityMaps = 1})
 meadow:applyBrush({kind = 'paint', center = {40, 0, 40}, radius = 20, strength = 0.8, layer = 2})
 meadow:applyBrush({kind = 'density', center = {40, 0, 40}, radius = 20, strength = 1, layer = 1})
-local tufts = meadow:scatter({map = 1, spacing = 0.75, region = require('haylen.math').box({20, -10, 20}, {60, 10, 60}), maxSlope = 0.6})
+local tufts = meadow:scatter({map = 1, spacing = 0.75, region = require('haylen.math').box3d({20, -10, 20}, {60, 10, 60}), maxSlope = 0.6})
 print(#tufts / 8)
 ```
 

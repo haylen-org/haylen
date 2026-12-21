@@ -251,7 +251,7 @@ std::size_t SpriteBatchBinding::staticSize(const haylen::graphics2d::StaticSprit
     return batch.size();
 }
 
-haylen::math::Rect SpriteBatchBinding::staticBounds(const haylen::graphics2d::StaticSpriteBatch& batch) {
+haylen::math::Rect2D SpriteBatchBinding::staticBounds(const haylen::graphics2d::StaticSpriteBatch& batch) {
     return batch.getBounds();
 }
 

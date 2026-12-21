@@ -7,7 +7,7 @@
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/2d/graphics/SpriteFlip.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -24,7 +24,7 @@ class AtlasRegion2D final {
     [[nodiscard]] math::Vec2 getPivot(math::Vec2 pivot, SpriteFlip flip) const noexcept;
 
     // Returns the box of the frame with the name in the world, around a sprite placed, sized, scaled, turned and flipped as the sprite is, or nothing when the frame has no such box. A turned box returns the rectangle around its corners.
-    [[nodiscard]] std::optional<math::Rect> getBox(std::string_view name, const Sprite& sprite) const;
+    [[nodiscard]] std::optional<math::Rect2D> getBox(std::string_view name, const Sprite& sprite) const;
     [[nodiscard]] std::optional<math::Vec2> getPoint(std::string_view name, const Sprite& sprite) const;
 
   private:

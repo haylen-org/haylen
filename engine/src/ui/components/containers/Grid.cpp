@@ -76,9 +76,9 @@ math::Vec2 Grid::measureContent(LayoutContext& layout, const Constraints& constr
 }
 
 // Cells fill every row from its start, the right in a right-to-left UI, and every child sits in its cell by its alignment in both directions. Cells share no line, so the alignment by baseline places a child at the start of its cell.
-void Grid::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void Grid::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
-    const math::Rect inner = bounds.inset(padding.resolve(context.isRightToLeft()));
+    const math::Rect2D inner = bounds.inset(padding.resolve(context.isRightToLeft()));
     const std::size_t count = countColumns(context, inner.width);
     const float cell = measureRows(layout, inner.width);
     float y = inner.y;
@@ -93,7 +93,7 @@ void Grid::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
         ++index;
 
         const float height = rows[row];
-        const math::Rect area = context.mirror({inner.x + (cell + getGap(context)) * static_cast<float>(column), y, cell, height}, inner);
+        const math::Rect2D area = context.mirror({inner.x + (cell + getGap(context)) * static_cast<float>(column), y, cell, height}, inner);
         const Alignment alignment = getChildAlignment(*child);
         if (alignment == Alignment::Stretch) {
             child->arrange(layout, {std::floor(area.x), std::floor(area.y), std::min(child->clampWidth(cell), cell), std::min(child->clampHeight(height), height)});
@@ -105,7 +105,7 @@ void Grid::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
     }
 }
 
-void Grid::render(Context& context, const math::Rect&) {
+void Grid::render(Context& context, const math::Rect2D&) {
     drawChildren(context);
 }
 

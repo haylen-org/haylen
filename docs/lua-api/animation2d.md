@@ -255,7 +255,7 @@ print(run.duration, run.cycleDuration, run.countsTicks, run.frameCount, run.text
 
 ### anim:frame(index)
 
-Returns the source `Rect` of the frame `index`, counted from 1. An index outside the animation raises an argument error that says `frame index out of range`.
+Returns the source `Rect2D` of the frame `index`, counted from 1. An index outside the animation raises an argument error that says `frame index out of range`.
 
 ### anim:frameAt(time)
 
@@ -500,7 +500,7 @@ scene.push({
 
 ### animator:box(name, sprite)
 
-Returns the box `name` of the current frame as a `Rect` in the coordinates of the sprite, a `Sprite` or a `sprite2d` component of a node. The box is placed, sized, scaled, turned and flipped as the sprite draws. A turned box returns the rectangle around its corners. A frame without such a box returns `nil`.
+Returns the box `name` of the current frame as a `Rect2D` in the coordinates of the sprite, a `Sprite` or a `sprite2d` component of a node. The box is placed, sized, scaled, turned and flipped as the sprite draws. A turned box returns the rectangle around its corners. A frame without such a box returns `nil`.
 
 ### animator:point(name, sprite)
 
@@ -1036,7 +1036,7 @@ Returns the `x` and `y` in the world of the point attachment that a slot shows, 
 
 ### skeleton:bounds()
 
-Returns the `Rect` around every region and mesh of the last pose, which culls skeletons outside the view.
+Returns the `Rect2D` around every region and mesh of the last pose, which culls skeletons outside the view.
 
 ### skeleton:draw(order)
 
@@ -1270,7 +1270,7 @@ scene.push({
 
 ### atlas:source(name)
 
-Returns the source `Rect` of the frame `name` in the atlas image. An unknown name raises `The frame "<name>" does not exist in this atlas.`
+Returns the source `Rect2D` of the frame `name` in the atlas image. An unknown name raises `The frame "<name>" does not exist in this atlas.`
 
 ```lua
 local assets = require('haylen.assets')

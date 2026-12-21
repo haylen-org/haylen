@@ -10,7 +10,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -25,7 +25,7 @@ struct Shape {
     Kind kind = Kind::Rectangle;
 
     // The area of the shape before it turns.
-    math::Rect bounds{};
+    math::Rect2D bounds{};
 
     // The radius of the top-left, top-right, bottom-right and bottom-left corners, each at most half the shorter side.
     std::array<float, 4> radii{};

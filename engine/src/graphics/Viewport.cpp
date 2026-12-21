@@ -5,7 +5,7 @@
 
 namespace haylen::graphics {
 
-math::Rect Viewport::centered(math::Vec2 container, math::Vec2 size) noexcept {
+math::Rect2D Viewport::centered(math::Vec2 container, math::Vec2 size) noexcept {
     return {(container.x - size.x) * 0.5F, (container.y - size.y) * 0.5F, size.x, size.y};
 }
 
@@ -21,8 +21,8 @@ void Viewport::update(math::Vec2 framebuffer, math::Vec2 design, viewport::Scali
     policy = scaling;
 
     const math::Vec2 ratio = framebufferSize / designSize;
-    const math::Rect designRect{0.0F, 0.0F, designSize.x, designSize.y};
-    const math::Rect fullFramebuffer{0.0F, 0.0F, framebufferSize.x, framebufferSize.y};
+    const math::Rect2D designRect{0.0F, 0.0F, designSize.x, designSize.y};
+    const math::Rect2D fullFramebuffer{0.0F, 0.0F, framebufferSize.x, framebufferSize.y};
 
     switch (policy) {
     case viewport::ScalingPolicy::Fit: {
@@ -67,10 +67,10 @@ void Viewport::update(math::Vec2 framebuffer, math::Vec2 design, viewport::Scali
 
     // The edges land on whole pixels, as the GPU places the viewport, so a centered area never starts half a pixel in and input maps to what the screen shows. The area keeps at least one pixel, so a design far longer than the framebuffer still maps to it.
     const math::Vec2 low = math::Vec2::min(math::Vec2::round(pixelRect.getMin()), framebufferSize - math::Vec2{1.0F, 1.0F});
-    pixelRect = math::Rect::fromMinMax(low, math::Vec2::max(math::Vec2::round(pixelRect.getMax()), low + math::Vec2{1.0F, 1.0F}));
+    pixelRect = math::Rect2D::fromMinMax(low, math::Vec2::max(math::Vec2::round(pixelRect.getMax()), low + math::Vec2{1.0F, 1.0F}));
 
-    const math::Rect safePixels = fullFramebuffer.inset(safeInsetsPixels).intersection(pixelRect);
-    safeRect = math::Rect::fromMinMax(toDesign(safePixels.getMin()), toDesign(safePixels.getMax()));
+    const math::Rect2D safePixels = fullFramebuffer.inset(safeInsetsPixels).intersection(pixelRect);
+    safeRect = math::Rect2D::fromMinMax(toDesign(safePixels.getMin()), toDesign(safePixels.getMax()));
 }
 
 math::Vec2 Viewport::getPixelsPerUnit() const noexcept {

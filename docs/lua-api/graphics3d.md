@@ -94,9 +94,9 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `exposure` | number | `1` | The factor that light takes on its way to the screen without a physical camera, above 0. |
 | `autoExposure` | table or `nil` | `nil` | The automatic exposure of the view, with `minStops`, `-4`, and `maxStops`, `4`, the range around `exposure` that it stays in, `compensation`, `0`, the stops it adds to middle gray, and `speedUp`, `3`, and `speedDown`, `1`, the stops each second it moves toward a brighter and a darker image, as [automatic exposure](../3d/rendering.md#automatic-exposure) describes. A table takes the defaults for what it leaves out, and `nil` turns it off. |
 | `post` | table | no effects of the lens, `'agx'` and no grading | The post chain of the view, from its light to the colors it writes: the effects of the lens that it runs, its tone mapping and the grading of its colors, as [the post chain](#the-post-chain) lists. It reads and writes as one table, so a change of one key writes the whole table back, and a table takes the defaults for what it leaves out, while `nil` takes them all back. |
-| `obliquePlane` | `Plane` or `nil` | `nil` | A plane of the world that replaces the near plane, which faces away from the camera. |
-| `viewport` | `Rect` | `{x = 0, y = 0, width = 1, height = 1}` | The part of the destination the view covers, from 0 to 1 on each axis. It may reach past the edges, and the view then draws only the part inside the destination. |
-| `scissor` | `Rect` or `nil` | `nil` | The part of the destination outside which the view draws nothing, the viewport when `nil`. It may reach past the edges too. |
+| `obliquePlane` | `Plane3D` or `nil` | `nil` | A plane of the world that replaces the near plane, which faces away from the camera. |
+| `viewport` | `Rect2D` | `{x = 0, y = 0, width = 1, height = 1}` | The part of the destination the view covers, from 0 to 1 on each axis. It may reach past the edges, and the view then draws only the part inside the destination. |
+| `scissor` | `Rect2D` or `nil` | `nil` | The part of the destination outside which the view draws nothing, the viewport when `nil`. It may reach past the edges too. |
 | `layers` | integer | `0xFFFFFFFF` | The layers the camera sees, as bits. |
 | `clear` | string | `'color'` | `'color'`, `'image'`, `'depth'` or `'none'`, what the view holds before it draws, as the [guide](../3d/cameras.md#what-a-view-clears) explains. A camera that clears to `'image'` without a background image raises `A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.` when it draws. |
 | `clearColor` | `Color` | black | The color that `'color'` and `'image'` clear to. |
@@ -148,7 +148,7 @@ local left = graphics3d.newCamera({viewport = {x = 0, y = 0, width = 0.5, height
 local right = graphics3d.newCamera({viewport = {x = 0.5, y = 0, width = 0.5, height = 1}, clearColor = m.color(0.1, 0.1, 0.2)})
 ```
 
-The methods that take a point of the screen work in a destination, which is the visible design area of the screen unless the call names a `Rect` as its last argument, such as `{x = 0, y = 0, width = 512, height = 512}` for the pixels of a render target.
+The methods that take a point of the screen work in a destination, which is the visible design area of the screen unless the call names a `Rect2D` as its last argument, such as `{x = 0, y = 0, width = 512, height = 512}` for the pixels of a render target.
 
 ### The post chain
 
@@ -271,7 +271,7 @@ local ray = camera:ray(input.mousePosition())
 
 ### camera:viewArea(destination)
 
-Returns the `Rect` of the destination that the viewport of the camera covers, in the units of the destination.
+Returns the `Rect2D` of the destination that the viewport of the camera covers, in the units of the destination.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -460,7 +460,7 @@ scene.push({
 
 ### graphics3d.framing(camera, box, aspect, options)
 
-Returns where the `camera` stands to frame the `Box` in a part of a view of the `aspect`, the width over the height, with the turn of the camera and its field of view, from `fieldOfView` and `fovAxis` or its physical camera, whatever its projection, so a camera that took the edges of an earlier framing frames again. Every corner of the box lies inside the area with its padding, and the box touches the area along the axis that limits it and stays in its middle along the other.
+Returns where the `camera` stands to frame the `Box3D` in a part of a view of the `aspect`, the width over the height, with the turn of the camera and its field of view, from `fieldOfView` and `fovAxis` or its physical camera, whatever its projection, so a camera that took the edges of an earlier framing frames again. Every corner of the box lies inside the area with its padding, and the box touches the area along the axis that limits it and stays in its middle along the other.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -470,7 +470,7 @@ Returns where the `camera` stands to frame the `Box` in a part of a view of the 
 The table it returns holds `position`, the place of the camera, `target`, the point on the direction the camera looks along at the depth of the middle of the box, `distance`, the meters from the target to the position, and `edges`, the angles `left`, `right`, `bottom` and `top` of a frustum projection whose middle is the middle of the area. An unknown option raises `Unknown option "<key>".`, a box without a size raises `Framing needs a box with a size, whose corners are finite numbers.`, an area outside the view raises `The area of framing must lie inside the view, from 0 to 1 along each axis, with a width and a height above 0.`, and a padding outside its range raises `The padding of framing must be a number from 0 up to below 0.5, the share of the area kept clear on each side.`
 
 ```lua
-local framed = graphics3d.framing(camera, m.box({-1, 0, -1}, {1, 1.2, 1}), 16 / 9, {area = {x = 0.3, y = 0, width = 0.7, height = 1}})
+local framed = graphics3d.framing(camera, m.box3d({-1, 0, -1}, {1, 1.2, 1}), 16 / 9, {area = {x = 0.3, y = 0, width = 0.7, height = 1}})
 camera.projection = 'frustum'
 camera.edges = framed.edges
 orbit.target = framed.target
@@ -479,7 +479,7 @@ orbit.distance = framed.distance
 
 ### graphics3d.framingDistance(camera, sphere, aspect, padding)
 
-Returns the distance in meters from the center of the `Sphere` at which the perspective `camera` sees all of the sphere in a view of the `aspect`, the width over the height, with `padding` around it as a share of the radius, `0.1` by default, such as the distance of an orbit control that frames what a person picked. An aspect or a radius that is not above 0 raises `Framing needs an aspect and a radius that are finite numbers above 0.`, and a padding below 0 raises `The padding of framing must be a finite number of 0 or more.`
+Returns the distance in meters from the center of the `Sphere3D` at which the perspective `camera` sees all of the sphere in a view of the `aspect`, the width over the height, with `padding` around it as a share of the radius, `0.1` by default, such as the distance of an orbit control that frames what a person picked. An aspect or a radius that is not above 0 raises `Framing needs an aspect and a radius that are finite numbers above 0.`, and a padding below 0 raises `The padding of framing must be a finite number of 0 or more.`
 
 ```lua
 local hit = world:raycast(camera:ray(x, y))
@@ -498,7 +498,7 @@ A control that moves its camera at each [`control:update`](#controlupdatedt-inpu
 | `camera` | `Camera3D` | The camera it moves, which it keeps alive. |
 | `target` | `Vec3` or `nil` | The point that an orbit control turns around, that a follow control follows and that a rail control follows and looks at, or `nil` for a rail control without one. An orbit control eases toward a new target. A fly control raises `A fly control has no "target". Use an orbit, follow or rail control to look at a point.` |
 | `follow` | table, userdata or `nil` | An object with a `worldPosition`, such as a [node](nodes3d.md), whose position becomes the target at each update, or `nil` to follow nothing. Setting it on a fly control raises `A fly control follows nothing. Use an orbit, follow or rail control to follow an object.` |
-| `targetBounds` | `Box` or `nil` | The box that the target of an orbit control never leaves, or `nil` for a target that goes anywhere. New bounds take the target inside at once. Another control raises `Only orbit controls have "targetBounds".` |
+| `targetBounds` | `Box3D` or `nil` | The box that the target of an orbit control never leaves, or `nil` for a target that goes anywhere. New bounds take the target inside at once. Another control raises `Only orbit controls have "targetBounds".` |
 | `distance` | number | The meters from the target of an orbit control, which it eases toward within its limits, or the meters along the rail of a rail control, which a closed rail wraps and an open rail keeps within its ends. Another control raises `Only orbit and rail controls have a "distance". A follow control has "armLength".` |
 | `armLength` | number | The length that the arm of a follow control reached in the last update, shorter than its distance while its probe hits something. Another control raises `Only follow controls have an "armLength".` |
 | `speed` | number | The meters per second of a fly control, which the zoom raises and lowers. Another control raises `Only fly controls have a "speed".` |
@@ -562,7 +562,7 @@ Returns a [`CameraControl3D`](#cameracontrol3d) that turns the `Camera3D` around
 | --- | --- | --- | --- |
 | `mode` | string | `'orbit'` | `'orbit'` keeps the camera upright between its pitch limits, `'arcball'` turns it freely around the target, `'trackball'` turns it freely and keeps turning after a flick until its inertia runs out, and `'map'` drags the target over the ground with a drag and turns with the pan. |
 | `target` | `Vec3` | `(0, 0, 0)` | The point the camera turns around, in meters. |
-| `targetBounds` | `Box` or `nil` | `nil` | The box that the target never leaves, such as the stage of a scene that a pan must not lose. A target set, panned, moved or followed outside it stays at its nearest point inside. |
+| `targetBounds` | `Box3D` or `nil` | `nil` | The box that the target never leaves, such as the stage of a scene that a pan must not lose. A target set, panned, moved or followed outside it stays at its nearest point inside. |
 | `follow` | table, userdata or `nil` | `nil` | An object with a `worldPosition` whose position becomes the target at each update. |
 | `distance` | number | the distance of the camera | The meters from the target that the control eases the camera to. Without it, the control keeps the distance of the camera from the target. |
 | `minDistance` | number | `0.1` | The least distance in meters. |
@@ -768,8 +768,8 @@ A mesh on the GPU. Its properties read, and `drawRange` also writes:
 | `attributes` | list of strings | The attributes it has on the GPU, such as `{'position', 'normal', 'uv0'}`. |
 | `submeshes` | list of tables | Its submeshes, with `firstIndex`, `indexCount` and `material`. |
 | `lods` | list of tables | Its levels of detail after the first, with `screenSize` and `submeshes`. |
-| `box` | `Box` | The box around its vertices. |
-| `sphere` | `Sphere` | The sphere around its vertices. |
+| `box` | `Box3D` | The box around its vertices. |
+| `sphere` | `Sphere3D` | The sphere around its vertices. |
 | `jointCount` | integer | The joints of its skin, one more than the last joint that a vertex names, or `0` without a skin. |
 | `influenceCount` | integer | The joints that bend each vertex, `4` or `8`, or `0` without a skin. |
 | `morphTargetCount` | integer | The count of its morph targets. |
@@ -887,14 +887,14 @@ mesh:updateIndices({1, 3, 2})
 
 ### mesh:setBounds(box)
 
-Gives the mesh the `Box` around its vertices, and the sphere around that box, such as after an update moved its vertices out of the bounds it had. A box that is not finite or whose largest corner lies below its smallest corner raises `The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.`
+Gives the mesh the `Box3D` around its vertices, and the sphere around that box, such as after an update moved its vertices out of the bounds it had. A box that is not finite or whose largest corner lies below its smallest corner raises `The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.`
 
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
 
 local mesh = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true})
-mesh:setBounds(m.box({-1, -1, -1}, {2, 2, 1}))
+mesh:setBounds(m.box3d({-1, -1, -1}, {2, 2, 1}))
 ```
 
 ### mesh:raycast(ray)
@@ -932,8 +932,8 @@ A mesh on the CPU: the vertices and triangles of a mesh in meters, which code re
 | `morphTargetCount` | integer | The count of its morph targets. |
 | `submeshes` | list of tables | Its submeshes, with `firstIndex`, counted from 1, `indexCount` and `material`, one over every index when it names none. |
 | `lods` | list of tables | Its levels of detail after the first, with `screenSize` and `submeshes`. |
-| `box` | `Box` | The box around its positions. |
-| `sphere` | `Sphere` | The sphere around its positions. |
+| `box` | `Box3D` | The box around its positions. |
+| `sphere` | `Sphere3D` | The sphere around its positions. |
 
 ### graphics3d.newMeshData(options)
 
@@ -1232,7 +1232,7 @@ Splits the triangles of the [`MeshData3D`](#meshdata3d) into meshlets, small clu
 | `maxTriangles` | integer | `124` | The most triangles of a meshlet, from 1 to 512. |
 | `coneWeight` | number | `0.25` | How much the split favors meshlets whose triangles face one way, which culls them better, from 0 to 1. |
 
-The list `meshlets` holds a table for each meshlet with `vertexOffset` and `vertexCount`, its range of `vertices`, `triangleOffset` and `triangleCount`, its range of `triangles`, `bounds`, the `Sphere` around it, `coneAxis`, the `Vec3` that its triangles face around, and `coneCutoff`, the cosine of the angle past which a view along the axis sees none of them. The string `vertices` holds the vertices of the mesh that each meshlet names, as integers of 32 bits, and the string `triangles` holds three bytes for each triangle, each the place of a corner among the vertices of its meshlet. Counts out of range raise `A meshlet takes 4 to 256 vertices and 1 to 512 triangles, but <count> vertices and <count> triangles were asked for.`, and a cone weight out of range raises `The cone weight of meshlets must be from 0 to 1.`
+The list `meshlets` holds a table for each meshlet with `vertexOffset` and `vertexCount`, its range of `vertices`, `triangleOffset` and `triangleCount`, its range of `triangles`, `bounds`, the `Sphere3D` around it, `coneAxis`, the `Vec3` that its triangles face around, and `coneCutoff`, the cosine of the angle past which a view along the axis sees none of them. The string `vertices` holds the vertices of the mesh that each meshlet names, as integers of 32 bits, and the string `triangles` holds three bytes for each triangle, each the place of a corner among the vertices of its meshlet. Counts out of range raise `A meshlet takes 4 to 256 vertices and 1 to 512 triangles, but <count> vertices and <count> triangles were asked for.`, and a cone weight out of range raises `The cone weight of meshlets must be from 0 to 1.`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -1685,7 +1685,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `lodBias` | number | `1` | The factor of the share of the view that it covers when the renderer picks its level of detail, above 0, so a bias above 1 keeps the finer levels longer, as [levels of detail](../3d/render-worlds.md#draw-distances-and-levels-of-detail) explains. |
 | `outline` | table or `nil` | `nil` | The [outline](../3d/rendering.md#outlines) around its silhouette in every view that sees it: `true` for the defaults, or a table of `color`, white by default, `width` in points of the screen, `2` by default, above 0 and at most 32, and `hiddenOpacity`, the share of its alpha where the instance lies behind other surfaces, `0.35` by default. It reads as that table or `nil`, and `false` or `nil` removes it. |
 | `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. |
-| `bounds` | `Sphere` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
+| `bounds` | `Sphere3D` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
 | `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-tints). |
 | `batchSize` | integer | | The copies of its batch. |
 | `morphWeights` | list of numbers | every weight `0` | The weight of each morph target of its mesh, which may lie below 0 or above 1, as [`instance:setMorphWeights`](#instancesetmorphweightsbuffer-first) takes them from a buffer. |
@@ -1815,7 +1815,7 @@ sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
 
 ### graphics3d.setWaterExclusions(material, boxes)
 
-Writes up to 8 boxes, a list of [`Obb`](math.md#obb), into a material of the water surface, and the water never shows inside them in any pass, such as the dry hold of a boat whose floor lies under the water line. An empty list shows the water everywhere again. The function `field:exclusionBoxes()` of the water of [`haylen.physics3d`](physics3d.md#forcefield3d) gives the boxes of its exclusions where they lie now, so the water that shows is the water that floats. A material of another shader raises `Only a material with the water surface shader of "graphics3d.getShader" takes boxes that keep the water out.`, more boxes raise `The water surface cuts away at most 8 boxes, while the list holds <count>.`, and a box with a center or a rotation that is not finite or a half extent of 0 raises `A box that keeps the water out needs a finite center and rotation and half extents above zero.`
+Writes up to 8 boxes, a list of [`Obb3D`](math.md#obb3d), into a material of the water surface, and the water never shows inside them in any pass, such as the dry hold of a boat whose floor lies under the water line. An empty list shows the water everywhere again. The function `field:exclusionBoxes()` of the water of [`haylen.physics3d`](physics3d.md#forcefield3d) gives the boxes of its exclusions where they lie now, so the water that shows is the water that floats. A material of another shader raises `Only a material with the water surface shader of "graphics3d.getShader" takes boxes that keep the water out.`, more boxes raise `The water surface cuts away at most 8 boxes, while the list holds <count>.`, and a box with a center or a rotation that is not finite or a half extent of 0 raises `A box that keeps the water out needs a finite center and rotation and half extents above zero.`
 
 ```lua
 local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', softDistance = 1.5})
@@ -2146,7 +2146,7 @@ A transform gizmo that moves, rotates and scales a target with handles around it
 | `hovered` | string or `nil` | `nil` | The name of the handle under the pointer. |
 | `focus` | string or `nil` | `nil` | The name of the handle that the keys and sticks picked, while it shows. |
 
-The handles of the gizmo are named `moveX`, `moveY`, `moveZ`, `moveYZ`, `moveZX`, `moveXY`, `moveView`, `rotateX`, `rotateY`, `rotateZ`, `rotateView`, `scaleX`, `scaleY`, `scaleZ` and `scaleUniform`. Every function that takes a pointer takes either the two numbers `x` and `y` of a point of the destination or a `Ray3D` of the world, such as the ray of a controller, followed by an optional table with `touch`, whether it is a finger, which reaches farther, and `destination`, the `Rect` that the camera draws over, the visible area of the screen by default. An unknown option raises `Unknown option "<key>".`. Two handles of one gizmo are `==`.
+The handles of the gizmo are named `moveX`, `moveY`, `moveZ`, `moveYZ`, `moveZX`, `moveXY`, `moveView`, `rotateX`, `rotateY`, `rotateZ`, `rotateView`, `scaleX`, `scaleY`, `scaleZ` and `scaleUniform`. Every function that takes a pointer takes either the two numbers `x` and `y` of a point of the destination or a `Ray3D` of the world, such as the ray of a controller, followed by an optional table with `touch`, whether it is a finger, which reaches farther, and `destination`, the `Rect2D` that the camera draws over, the visible area of the screen by default. An unknown option raises `Unknown option "<key>".`. Two handles of one gizmo are `==`.
 
 ### graphics3d.newGizmo(options)
 
@@ -2162,7 +2162,7 @@ local gizmo = graphics3d.newGizmo({world = world, modes = {'move', 'rotate'}, sp
 
 ### gizmo:update(camera, dt, input, destination)
 
-Follows the input of a frame of `dt` seconds through the `Camera3D` over the `Rect` `destination`, the visible area of the screen by default, places the meshes of the gizmo in its world and returns whether a handle changed the target. Without `input`, it reads the devices: the mouse or the first finger while the UI does not hold the pointer, W, E and R for the modes, T for the other space, Q for the next handle, either Control to snap the other way and the arrows to steer, and on the first gamepad the left stick and the pad to steer, the north button for the next mode and the west button for the next handle. The table `input` replaces the devices:
+Follows the input of a frame of `dt` seconds through the `Camera3D` over the `Rect2D` `destination`, the visible area of the screen by default, places the meshes of the gizmo in its world and returns whether a handle changed the target. Without `input`, it reads the devices: the mouse or the first finger while the UI does not hold the pointer, W, E and R for the modes, T for the other space, Q for the next handle, either Control to snap the other way and the arrows to steer, and on the first gamepad the left stick and the pad to steer, the north button for the next mode and the west button for the next handle. The table `input` replaces the devices:
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2195,7 +2195,7 @@ gizmo:update(camera, dt, frame)
 
 ### gizmo:draw(camera, destination)
 
-Lays the gizmo out through the `Camera3D` over the `Rect` `destination` and places its meshes, without input, such as after the app moved the target or the camera.
+Lays the gizmo out through the `Camera3D` over the `Rect2D` `destination` and places its meshes, without input, such as after the app moved the target or the camera.
 
 ```lua
 gizmo.position = crate.position
@@ -2393,7 +2393,7 @@ local axes = graphics3d.newViewGizmo({corner = 'bottomLeft', size = 120})
 
 ### axes:render(camera, destination)
 
-Draws the gizmo over the corner of the view of the `Camera3D` over the `Rect` `destination`, the visible area of the screen by default, after the app rendered the view of the camera.
+Draws the gizmo over the corner of the view of the `Camera3D` over the `Rect2D` `destination`, the visible area of the screen by default, after the app rendered the view of the camera.
 
 ```lua
 graphics3d.render(world, camera)

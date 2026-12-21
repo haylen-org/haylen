@@ -2187,7 +2187,7 @@ The function [`ui.placePopup`](#uiplacepopupanchor-size-area-options) runs the s
 
 ### ui.placePopup(anchor, size, area, options)
 
-Places a popup of a size next to an anchor inside an area, and returns a table with the `frame` of the popup as a `Rect`, the `side` it took and the `arrow`, the distance along that side from the start of the frame to the middle of the anchor. The anchor and the area are rectangles and the size is a vector, in any units, as long as they are the same. The popup keeps its `side` when the content fits there, takes the opposite side when the content fits there, and otherwise takes the side with more room. It then moves along that side to stay inside the area and shrinks to it.
+Places a popup of a size next to an anchor inside an area, and returns a table with the `frame` of the popup as a `Rect2D`, the `side` it took and the `arrow`, the distance along that side from the start of the frame to the middle of the anchor. The anchor and the area are rectangles and the size is a vector, in any units, as long as they are the same. The popup keeps its `side` when the content fits there, takes the opposite side when the content fits there, and otherwise takes the side with more room. It then moves along that side to stay inside the area and shrinks to it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2205,7 +2205,7 @@ print(placed.side, placed.frame.x, placed.frame.y, placed.arrow)
 
 ### ui.popupArea()
 
-Returns the popup area as a `Rect` in design units: the safe area above the on-screen keyboard, inside the margin that popups keep from its edges.
+Returns the popup area as a `Rect2D` in design units: the safe area above the on-screen keyboard, inside the margin that popups keep from its edges.
 
 ```lua
 local ui = require('haylen.ui')
@@ -5676,7 +5676,7 @@ end
 
 ### gui:bounds(id)
 
-Returns the rectangle where the node was last drawn, as a `haylen.Rect` with `x`, `y`, `width` and `height`, in the design coordinates of screen canvases. A `window` or `dialog` reports the frame it drew, which follows a window that the player drags. It returns `nil` for an unknown id, and for a node that has not drawn yet. That is the case until the GUI has drawn once, and for a window or dialog that is closed.
+Returns the rectangle where the node was last drawn, as a `haylen.Rect2D` with `x`, `y`, `width` and `height`, in the design coordinates of screen canvases. A `window` or `dialog` reports the frame it drew, which follows a window that the player drags. It returns `nil` for an unknown id, and for a node that has not drawn yet. That is the case until the GUI has drawn once, and for a window or dialog that is closed.
 
 ```lua
 local scene = require('haylen.scene')
@@ -5746,8 +5746,8 @@ Returns the nodes of the GUI in the order of its tree, each a table with these f
 | --- | --- |
 | `depth` | How deep the node lies, `0` for the root. |
 | `kind` and `id` | The kind and the id of the node, `nil` for a node without an id. |
-| `bounds` | Where the node last drew, as a `haylen.Rect`. |
-| `clip` | The part of the screen where the node showed, as a `haylen.Rect`, only for a frame drawn while [the inspector](#uisetinspectinginspecting) was on. |
+| `bounds` | Where the node last drew, as a `haylen.Rect2D`. |
+| `clip` | The part of the screen where the node showed, as a `haylen.Rect2D`, only for a frame drawn while [the inspector](#uisetinspectinginspecting) was on. |
 | `constraints` | The room of the last measure that the node worked out, with `width` and `height`, each with its `mode`, `exactly`, `atMost` or `unbounded`, its `min` and its `max`, which an `unbounded` axis leaves out. |
 | `measured` | The size of that measure, with its `width` and `height`. |
 | `margin` and `padding` | The sides of the margin and of the padding, with `left`, `top`, `right` and `bottom`, which follow the direction of the UI. |

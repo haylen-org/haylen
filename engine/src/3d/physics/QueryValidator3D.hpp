@@ -4,9 +4,9 @@
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -20,8 +20,8 @@ class QueryValidator3D final {
 
     static void checkRay(const math::Ray3D& ray);
     static void checkPoint(std::string_view what, math::Vec3 point);
-    static void checkSphere(const math::Sphere& sphere);
-    static void checkBox(const math::Box& box);
+    static void checkSphere(const math::Sphere3D& sphere);
+    static void checkBox(const math::Box3D& box);
     static void checkShape(const CollisionShape3D& shape, std::string_view backend);
     static void checkTransform(const Body::Transform& transform);
     static void checkMotion(math::Vec3 motion);

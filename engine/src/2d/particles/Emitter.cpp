@@ -730,7 +730,7 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
             }
         } else if (collision.type == EmitterConfig::Collision::Type::Bounds) {
             const float reach = getContactRadius(index, life);
-            const math::Rect area{center.x + collision.area.x * scale + reach, center.y + collision.area.y * scale + reach, collision.area.width * scale - reach * 2.0F, collision.area.height * scale - reach * 2.0F};
+            const math::Rect2D area{center.x + collision.area.x * scale + reach, center.y + collision.area.y * scale + reach, collision.area.width * scale - reach * 2.0F, collision.area.height * scale - reach * 2.0F};
             if (point.x < area.getLeft()) {
                 collide(index, {area.getLeft(), point.y}, {1.0F, 0.0F});
             } else if (point.x > area.getRight()) {
@@ -745,7 +745,7 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
         }
 
         if (config.bounds) {
-            const math::Rect area{center.x + config.bounds->x * scale, center.y + config.bounds->y * scale, config.bounds->width * scale, config.bounds->height * scale};
+            const math::Rect2D area{center.x + config.bounds->x * scale, center.y + config.bounds->y * scale, config.bounds->width * scale, config.bounds->height * scale};
             if (!area.contains(point)) {
                 if (config.boundsMode == EmitterConfig::BoundsMode::Kill) {
                     particles.ages[index] = particles.lifetimes[index];
@@ -1028,7 +1028,7 @@ math::Color Emitter::particleColor(std::size_t index) const noexcept {
     return particles.tints.empty() ? color : color * particles.tints[index];
 }
 
-math::Rect Emitter::frameAt(std::size_t index, float life) const noexcept {
+math::Rect2D Emitter::frameAt(std::size_t index, float life) const noexcept {
     using Mode = EmitterConfig::FrameMode;
 
     if (frames.empty()) {

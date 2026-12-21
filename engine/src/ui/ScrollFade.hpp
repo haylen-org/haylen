@@ -3,7 +3,7 @@
 #include <optional>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::ui {
 
@@ -13,11 +13,11 @@ class Context;
 class ScrollFade final {
   public:
     // Fades what the window being built draws until `end` over the box of the content, where `before` is how far the content continues past its top or left edge and `after` past its bottom or right edge. Returns whether it faded anything, which only then needs `end`, so content that rests at both ends costs nothing.
-    [[nodiscard]] static bool begin(Context& context, const math::Rect& box, bool horizontal, double before, double after);
+    [[nodiscard]] static bool begin(Context& context, const math::Rect2D& box, bool horizontal, double before, double after);
     static void end(Context& context);
 
     // Returns the fade of the edges of the box in its own units for content that continues `before` its top or left edge and `after` its bottom or right edge, or nothing while the content rests at both ends, for a fade that a painter records.
-    [[nodiscard]] static std::optional<graphics2d::Renderer2D::Fade> getEdges(Context& context, const math::Rect& box, bool horizontal, double before, double after);
+    [[nodiscard]] static std::optional<graphics2d::Renderer2D::Fade> getEdges(Context& context, const math::Rect2D& box, bool horizontal, double before, double after);
 };
 
 } // namespace haylen::ui

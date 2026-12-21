@@ -1,7 +1,7 @@
 #pragma once
 
 #include "2d/graphics/LightDraw.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -18,7 +18,7 @@ struct LightInstance {
     float shadowAxis[4];
 
     // Packs a light of a canvas whose world bounds a directional light covers.
-    [[nodiscard]] static LightInstance make(const LightDraw& draw, const math::Rect& bounds) noexcept;
+    [[nodiscard]] static LightInstance make(const LightDraw& draw, const math::Rect2D& bounds) noexcept;
 
   private:
     // Returns how many taps of the shadow map a filter takes.

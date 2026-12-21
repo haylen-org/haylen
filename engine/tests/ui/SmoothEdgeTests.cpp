@@ -52,7 +52,7 @@ TEST_F(SmoothEdgeTest, ClipsTheFocusRingOfAScaledControlAroundItsShape) {
     const std::optional<graphics2d::Shape> ring = findShape([&focus](const graphics2d::Shape& shape) { return shape.borderColor == focus; });
     ASSERT_TRUE(ring.has_value());
     const DrawListPlayer::Drawn drawn = inspect(getUi());
-    const bool clippedAround = std::ranges::any_of(drawn.clips, [&ring](const math::Rect& clip) { return clip.contains(ring->bounds); });
+    const bool clippedAround = std::ranges::any_of(drawn.clips, [&ring](const math::Rect2D& clip) { return clip.contains(ring->bounds); });
     EXPECT_TRUE(clippedAround);
 }
 
@@ -63,7 +63,7 @@ TEST_F(SmoothEdgeTest, DrawsDividersInsideTheirBounds) {
     const math::Color border = getColor(Theme::Color::Border);
     const std::optional<graphics2d::Shape> line = findShape([&border](const graphics2d::Shape& shape) { return shape.color == border; });
     ASSERT_TRUE(line.has_value());
-    const math::Rect bounds = getBounds(*gui, "rule");
+    const math::Rect2D bounds = getBounds(*gui, "rule");
     EXPECT_TRUE(bounds.contains(line->bounds)) << line->bounds.x << " " << line->bounds.y << " " << line->bounds.width << " " << line->bounds.height;
     EXPECT_EQ(line->bounds.height, getMetric(Theme::Metric::BorderWidth));
 }
@@ -75,7 +75,7 @@ TEST_F(SmoothEdgeTest, CentersTheLineOfASplitterBetweenItsPanes) {
     const math::Color strong = getColor(Theme::Color::BorderStrong);
     const std::optional<graphics2d::Shape> line = findShape([&strong](const graphics2d::Shape& shape) { return shape.color == strong; });
     ASSERT_TRUE(line.has_value());
-    const math::Rect left = getBounds(*gui, "left");
+    const math::Rect2D left = getBounds(*gui, "left");
     EXPECT_FLOAT_EQ(line->bounds.getCenter().x, (left.getRight() + getBounds(*gui, "right").x) * 0.5F);
 }
 
@@ -98,7 +98,7 @@ TEST_F(SmoothEdgeTest, InsetsThePickedSegmentAsAPillConcentricWithTheTrack) {
     const math::Color accent = getColor(Theme::Color::Accent);
     const std::optional<graphics2d::Shape> chosen = findShape([&accent](const graphics2d::Shape& shape) { return shape.color == accent; });
     ASSERT_TRUE(chosen.has_value());
-    const math::Rect track = getBounds(*gui, "view");
+    const math::Rect2D track = getBounds(*gui, "view");
     const float inset = getMetric(Theme::Metric::BorderWidth) + getMetric(Theme::Metric::ToggleKnobInset);
     EXPECT_FLOAT_EQ(chosen->bounds.y, track.y + inset);
     EXPECT_FLOAT_EQ(chosen->bounds.getBottom(), track.getBottom() - inset);
@@ -169,7 +169,7 @@ TEST_F(SmoothEdgeTest, DrawsTheCurvesOfControlsAsShapes) {
 TEST_F(SmoothEdgeTest, PaintsTheFillAndTheBorderOfASurfaceInOneShape) {
     const std::shared_ptr<Gui> gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "button", "id": "play", "text": "Play"}]})");
     frames(2);
-    const math::Rect bounds = getBounds(*gui, "play");
+    const math::Rect2D bounds = getBounds(*gui, "play");
     const std::optional<graphics2d::Shape> surface = findShape([&bounds](const graphics2d::Shape& shape) { return shape.bounds == bounds; });
     ASSERT_TRUE(surface.has_value());
     EXPECT_EQ(surface->radii, round(std::min(getMetric(Theme::Metric::ControlRadius), bounds.height * 0.5F)));

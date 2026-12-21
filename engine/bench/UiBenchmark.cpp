@@ -110,7 +110,7 @@ class UiBenchmark final {
             engine.frame(kFrameSeconds);
         }
 
-        const math::Rect area = collection.getBounds();
+        const math::Rect2D area = collection.getBounds();
         // clang-format off
         report(engine, gpu, name, "fling", kFlingFrames, *source, binderCalls, [&engine, &area](int frame) {
             fling(engine, area, frame % kFlingEvery);
@@ -148,7 +148,7 @@ class UiBenchmark final {
     }
 
     // A finger drags the content up across most of the view in the first frames of every fling and lets go, which flings it.
-    static void fling(core::Engine& engine, const math::Rect& area, int step) {
+    static void fling(core::Engine& engine, const math::Rect2D& area, int step) {
         const math::Vec2 start{area.getCenter().x, area.getBottom() - 60.0F};
         const math::Vec2 moved = start - math::Vec2{0.0F, 180.0F * static_cast<float>(step)};
         if (step == 0) {

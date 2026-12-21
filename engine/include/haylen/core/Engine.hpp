@@ -24,7 +24,7 @@
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/AppPlugin.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
@@ -298,7 +298,7 @@ class Engine final {
 
     // The cutouts of the screen in pixels, which scripts read in design units. The list is valid while the event is delivered.
     struct WindowCutoutsChanged {
-        std::span<const math::Rect> cutouts;
+        std::span<const math::Rect2D> cutouts;
 
         static void describe(TypeBuilder<WindowCutoutsChanged>& type) {
             type.name("WindowCutoutsChanged").category(TypeDescriptor::Category::Event);
@@ -610,7 +610,7 @@ class Engine final {
     [[nodiscard]] const std::optional<platform::FoldSimulation>& getFoldSimulation() const noexcept;
 
     // The cutouts of the screen over the window in framebuffer pixels, those of the simulated device while a safe area simulation names one, which the windowCutoutsChanged event announces as they change.
-    [[nodiscard]] std::span<const math::Rect> getCutouts() const noexcept;
+    [[nodiscard]] std::span<const math::Rect2D> getCutouts() const noexcept;
 
     // The screen edges that native views of plugins reserve, such as a banner ad, as the largest reservation on each edge in framebuffer pixels. The safe area of the viewport grows on each edge to cover them, so UI anchored to the safe area moves out of their way. The engine takes them at the start of every frame.
     [[nodiscard]] const math::Insets& getReservedInsets() const noexcept;

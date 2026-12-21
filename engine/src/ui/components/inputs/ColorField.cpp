@@ -43,8 +43,8 @@ math::Vec2 ColorField::measureContent(LayoutContext& layout, const Constraints& 
     return {std::min(constraints.getAvailableWidth(), 280.0F), height};
 }
 
-void ColorField::render(Context& context, const math::Rect&) {
-    const math::Rect& field = getBounds();
+void ColorField::render(Context& context, const math::Rect2D&) {
+    const math::Rect2D& field = getBounds();
     const Widgets::Interaction state = Widgets::interact(context, field, context.getMetric(Theme::Metric::ControlRadius), "##color");
 
     if (takeFocusRequest()) {
@@ -63,7 +63,7 @@ void ColorField::render(Context& context, const math::Rect&) {
 
     const float padding = context.getMetric(Theme::Metric::PanelPadding);
     const float height = measureSquare(context) + context.getMetric(Theme::Metric::ItemSpacing) + context.getMetric(Theme::Metric::ControlHeight);
-    const std::optional<math::Rect> box = popup.begin(context, padding, {kPickerWidth, height}, field, kPickerWidth);
+    const std::optional<math::Rect2D> box = popup.begin(context, padding, {kPickerWidth, height}, field, kPickerWidth);
     if (!box) {
         channelItems.fill(0);
         return;
@@ -93,13 +93,13 @@ void ColorField::render(Context& context, const math::Rect&) {
 }
 
 // The square is as tall as it is wide, beside the bars, which are as wide as the knob of a slider, in the order of reading, and the field of the text spans the picker under them.
-ColorField::Parts ColorField::place(Context& context, const math::Rect& box) const {
+ColorField::Parts ColorField::place(Context& context, const math::Rect2D& box) const {
     const float bar = context.getMetric(Theme::Metric::SliderKnobSize);
     const float gap = context.getMetric(Theme::Metric::ItemSpacing);
     const float side = measureSquare(context);
-    const math::Rect square{box.x, box.y, side, side};
-    const math::Rect hue{square.getRight() + gap, box.y, bar, side};
-    const math::Rect field{box.x, square.getBottom() + gap, box.width, context.getMetric(Theme::Metric::ControlHeight)};
+    const math::Rect2D square{box.x, box.y, side, side};
+    const math::Rect2D hue{square.getRight() + gap, box.y, bar, side};
+    const math::Rect2D field{box.x, square.getBottom() + gap, box.width, context.getMetric(Theme::Metric::ControlHeight)};
     Parts parts{.square = context.mirror(square, box), .hue = context.mirror(hue, box), .opacity = std::nullopt, .text = context.mirror(field, box)};
     if (alpha) {
         parts.opacity = context.mirror({hue.getRight() + gap, box.y, bar, side}, box);
@@ -134,7 +134,7 @@ void ColorField::followValue() {
 }
 
 // The text follows the color while the person does not edit it. A text that reads as a color changes the color as the person types, and one that does not keeps the color and shows as invalid until the editing ends.
-bool ColorField::type(Context& context, const math::Rect& field) {
+bool ColorField::type(Context& context, const math::Rect2D& field) {
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Text, .returnKey = platform::TextInput::ReturnKey::Done, .capitalization = platform::TextInput::Capitalization::None};
     const EditableText::Result typed = entryField.update(context, field, {}, entry, {.input = input, .invalid = entryInvalid});
     entryItem = typed.item;
@@ -192,7 +192,7 @@ bool ColorField::pick(const Parts& parts) {
 
 // The value of each channel reads as people see it, the hue in degrees around the wheel and the others as a percent.
 bool ColorField::describeChannels(Context& context, const Parts& parts) {
-    const std::array<std::optional<math::Rect>, kChannelCount> areas{parts.square, parts.square, parts.hue, parts.opacity};
+    const std::array<std::optional<math::Rect2D>, kChannelCount> areas{parts.square, parts.square, parts.hue, parts.opacity};
     for (std::size_t index = 0; index < kChannelCount; ++index) {
         channelItems[index] = 0;
         if (!areas[index]) {
@@ -322,7 +322,7 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
     painter.drawBox(parts.hue, hues);
 
     if (parts.opacity) {
-        const math::Rect& bar = *parts.opacity;
+        const math::Rect2D& bar = *parts.opacity;
         const float cell = bar.width * kCheckerShare;
         painter.pushClip(bar);
         painter.drawShape({.bounds = bar, .color = math::Color::white()});
@@ -342,8 +342,8 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
 
     const float ring = context.getMetric(Theme::Metric::SliderKnobSize) * 0.5F;
     const math::Vec2 spot{parts.square.x + picked.saturation * parts.square.width, parts.square.y + (1.0F - picked.value) * parts.square.height};
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect::fromCenter(spot, {ring * 2.0F, ring * 2.0F}), .color = opaque, .borderWidth = 2.0F, .borderColor = math::Color::white()});
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect::fromCenter(spot, {ring * 2.0F + 2.0F, ring * 2.0F + 2.0F}), .color = math::Color::transparent(), .borderWidth = 1.0F, .borderColor = math::Color::black().withAlpha(0.5F)});
+    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(spot, {ring * 2.0F, ring * 2.0F}), .color = opaque, .borderWidth = 2.0F, .borderColor = math::Color::white()});
+    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(spot, {ring * 2.0F + 2.0F, ring * 2.0F + 2.0F}), .color = math::Color::transparent(), .borderWidth = 1.0F, .borderColor = math::Color::black().withAlpha(0.5F)});
     paintMarker(painter, parts.hue, picked.hue);
     if (parts.opacity) {
         paintMarker(painter, *parts.opacity, 1.0F - picked.alpha);
@@ -352,7 +352,7 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
     entryField.paintAlone(painter, context);
 
     // The rings of the channel and of the text that hold the focus paint over the picker, since the layers of the field lie under its popup.
-    const std::array<std::optional<math::Rect>, kChannelCount> areas{parts.square, parts.square, parts.hue, parts.opacity};
+    const std::array<std::optional<math::Rect2D>, kChannelCount> areas{parts.square, parts.square, parts.hue, parts.opacity};
     for (std::size_t index = 0; index < kChannelCount; ++index) {
         if (areas[index]) {
             paintFocusRing(painter, context, *areas[index], channelItems[index], 0.0F);
@@ -363,7 +363,7 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
     context.play(list);
 }
 
-void ColorField::paintFocusRing(Painter& painter, Context& context, const math::Rect& area, ImGuiID item, float radius) const {
+void ColorField::paintFocusRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item, float radius) const {
     if (item == 0 || !context.getFocus().isRingShown(item)) {
         return;
     }
@@ -373,7 +373,7 @@ void ColorField::paintFocusRing(Painter& painter, Context& context, const math::
 }
 
 // A marker is a white line across the bar at a share of its height, edged in dark so it shows on every color.
-void ColorField::paintMarker(Painter& painter, const math::Rect& bar, float share) {
+void ColorField::paintMarker(Painter& painter, const math::Rect2D& bar, float share) {
     const float y = bar.y + share * bar.height;
     painter.drawShape({.bounds = {bar.x - 2.0F, y - 2.0F, bar.width + 4.0F, 4.0F}, .radii = {2.0F, 2.0F, 2.0F, 2.0F}, .color = math::Color::white(), .borderWidth = 1.0F, .borderColor = math::Color::black().withAlpha(0.5F)});
 }
@@ -381,16 +381,16 @@ void ColorField::paintMarker(Painter& painter, const math::Rect& bar, float shar
 // The swatch and the color in text paint over the field, whose fill follows the pointer and paints as the highlight.
 void ColorField::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& content = paintContext.getContent();
+    const math::Rect2D& content = paintContext.getContent();
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
-    const math::Rect swatch = context.mirror({content.x + padding, content.y + padding, content.height - padding * 2.0F, content.height - padding * 2.0F}, content);
+    const math::Rect2D swatch = context.mirror({content.x + padding, content.y + padding, content.height - padding * 2.0F, content.height - padding * 2.0F}, content);
     const float radius = context.getMetric(Theme::Metric::ControlRadius) * 0.5F;
     painter.drawShape({.bounds = swatch, .radii = {radius, radius, radius, radius}, .color = value, .borderWidth = 1.0F, .borderColor = context.getColor(Theme::Color::BorderStrong)});
 
     std::string& text = context.getFrameText();
     writeColor(text, value, alpha);
 
-    const math::Rect textBounds = context.mirror(math::Rect::fromMinMax({content.x + content.height, content.y}, {content.getRight() - padding, content.getBottom()}), content);
+    const math::Rect2D textBounds = context.mirror(math::Rect2D::fromMinMax({content.x + content.height, content.y}, {content.getRight() - padding, content.getBottom()}), content);
     Typography::drawAligned(painter, context, Theme::Font::Monospace, textBounds, context.getColor(Theme::Color::Text), text, Alignment::Start);
 }
 

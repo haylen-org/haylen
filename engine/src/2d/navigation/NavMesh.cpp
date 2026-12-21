@@ -9,7 +9,7 @@
 
 #include "2d/navigation/ConstrainedTriangulation.hpp"
 #include "haylen/math/Geometry2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::navigation2d {
 

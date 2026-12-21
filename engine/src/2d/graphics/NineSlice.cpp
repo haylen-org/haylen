@@ -9,7 +9,7 @@
 
 namespace haylen::graphics2d {
 
-NineSlice NineSlice::fromBorders(graphics::Texture image, math::Rect source, math::Insets borders) {
+NineSlice NineSlice::fromBorders(graphics::Texture image, math::Rect2D source, math::Insets borders) {
     if (source.isEmpty()) {
         source = {0.0F, 0.0F, image.getSize().x, image.getSize().y};
     }
@@ -29,14 +29,14 @@ NineSlice NineSlice::fromBorders(graphics::Texture image, math::Rect source, mat
     slice.texture = std::move(image);
     for (std::size_t row = 0; row < 3; ++row) {
         for (std::size_t column = 0; column < 3; ++column) {
-            slice.pieces[row * 3 + column] = math::Rect::fromMinMax(math::Vec2{columns[column], rows[row]}, math::Vec2{columns[column + 1], rows[row + 1]});
+            slice.pieces[row * 3 + column] = math::Rect2D::fromMinMax(math::Vec2{columns[column], rows[row]}, math::Vec2{columns[column + 1], rows[row + 1]});
         }
     }
 
     return slice;
 }
 
-NineSlice NineSlice::fromPieces(graphics::Texture image, const std::array<math::Rect, 9>& regions) {
+NineSlice NineSlice::fromPieces(graphics::Texture image, const std::array<math::Rect2D, 9>& regions) {
     NineSlice slice;
     slice.texture = std::move(image);
     slice.pieces = regions;
@@ -52,7 +52,7 @@ math::Insets NineSlice::getBorders() const noexcept {
     };
 }
 
-void NineSlice::layout(const math::Rect& area, float borderScale, std::vector<Patch>& patches) const {
+void NineSlice::layout(const math::Rect2D& area, float borderScale, std::vector<Patch>& patches) const {
     if (!(borderScale > 0.0F && std::isfinite(borderScale))) {
         throw std::invalid_argument("A nine-slice border scale must be positive.");
     }
@@ -77,8 +77,8 @@ void NineSlice::layout(const math::Rect& area, float borderScale, std::vector<Pa
 
     for (std::size_t row = 0; row < 3; ++row) {
         for (std::size_t column = 0; column < 3; ++column) {
-            const math::Rect& source = pieces[row * 3 + column];
-            const math::Rect part = math::Rect::fromMinMax(math::Vec2{columns[column], rows[row]}, math::Vec2{columns[column + 1], rows[row + 1]});
+            const math::Rect2D& source = pieces[row * 3 + column];
+            const math::Rect2D part = math::Rect2D::fromMinMax(math::Vec2{columns[column], rows[row]}, math::Vec2{columns[column + 1], rows[row + 1]});
             if (source.isEmpty() || part.isEmpty()) {
                 continue;
             }
@@ -97,7 +97,7 @@ void NineSlice::layout(const math::Rect& area, float borderScale, std::vector<Pa
 }
 
 // Copies are placed by their index rather than by adding up their sizes, so the error of every addition never piles up into a gap or a sliver.
-void NineSlice::tile(const math::Rect& area, const math::Rect& source, math::Vec2 tileSize, std::vector<Patch>& patches) {
+void NineSlice::tile(const math::Rect2D& area, const math::Rect2D& source, math::Vec2 tileSize, std::vector<Patch>& patches) {
     const math::Vec2 size{std::max(tileSize.x, area.width / static_cast<float>(kMaxCopies)), std::max(tileSize.y, area.height / static_cast<float>(kMaxCopies))};
     const int columns = countCopies(area.width, size.x);
     const int rows = countCopies(area.height, size.y);

@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/math/CurveFrame.hpp"
+#include "haylen/math/CurveFrame3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/ParametricCurve3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -72,10 +72,10 @@ TEST_F(ParametricCurve3DTest, TiesTorusKnotsThatClose) {
     expectNear(trefoil.getPointAtDistance(trefoil.getLength() + 0.3F), trefoil.getPointAtDistance(0.3F), 1e-4F);
     expectDerivativesMatchTheChange(trefoil, 2e-3F);
 
-    const std::vector<CurveFrame> frames = trefoil.getFrames(32);
+    const std::vector<CurveFrame3D> frames = trefoil.getFrames(32);
     expectNear(frames.back().position, frames.front().position, 1e-4F);
     expectNear(frames.back().normal, frames.front().normal, 1e-3F);
-    for (const CurveFrame& frame : frames) {
+    for (const CurveFrame3D& frame : frames) {
         EXPECT_NEAR(Vec3::dot(frame.tangent, frame.normal), 0.0F, 1e-4F);
     }
 }

@@ -13,7 +13,7 @@
 #include "haylen/math/Photometry.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -25,7 +25,7 @@ class Camera3DTest : public ::testing::Test {
   protected:
     static constexpr float kTolerance = 1e-3F;
 
-    static constexpr math::Rect kSquare{0.0F, 0.0F, 100.0F, 100.0F};
+    static constexpr math::Rect2D kSquare{0.0F, 0.0F, 100.0F, 100.0F};
 
     // A camera five meters in front of the origin that looks at it.
     [[nodiscard]] static Camera3D facingOrigin() {
@@ -97,8 +97,8 @@ TEST_F(Camera3DTest, PlacesTheCornersOfACubeOfOneMeterInAnOrthographicView) {
 TEST_F(Camera3DTest, KeepsTheViewWhenTheScreenTurnsAndChangesDensity) {
     Camera3D camera = facingOrigin();
     const float tangent = std::tan(math::Math::kPi / 6.0F);
-    const math::Rect landscape{0.0F, 0.0F, 1920.0F, 1080.0F};
-    const math::Rect portrait{0.0F, 0.0F, 1080.0F, 1920.0F};
+    const math::Rect2D landscape{0.0F, 0.0F, 1920.0F, 1080.0F};
+    const math::Rect2D portrait{0.0F, 0.0F, 1080.0F, 1920.0F};
 
     EXPECT_NEAR(camera.unproject({960.0F, 0.0F}, 10.0F, landscape).y, 10.0F * tangent, kTolerance);
     EXPECT_NEAR(camera.unproject({540.0F, 0.0F}, 10.0F, portrait).y, 10.0F * tangent, kTolerance);
@@ -118,7 +118,7 @@ TEST_F(Camera3DTest, CastsRaysAndUnprojectsWhatItProjects) {
     Camera3D camera;
     camera.position = {3.0F, 2.0F, 6.0F};
     camera.lookAt({0.0F, 0.0F, 0.0F});
-    const math::Rect wide{10.0F, 20.0F, 160.0F, 90.0F};
+    const math::Rect2D wide{10.0F, 20.0F, 160.0F, 90.0F};
 
     const math::Ray3D center = camera.getRay({90.0F, 65.0F}, wide);
     EXPECT_NEAR(math::Vec3::dot(center.direction, camera.getForward()), 1.0F, kTolerance);
@@ -183,7 +183,7 @@ TEST_F(Camera3DTest, CutsTheViewAtTheObliquePlane) {
     Camera3D camera;
     camera.position = {0.0F, 2.0F, 5.0F};
     camera.lookAt({0.0F, 0.0F, 0.0F});
-    camera.obliquePlane = math::Plane{{0.0F, -1.0F, 0.0F}, 0.0F};
+    camera.obliquePlane = math::Plane3D{{0.0F, -1.0F, 0.0F}, 0.0F};
 
     const float under = depthOf(camera, {0.0F, -0.5F, 0.0F}, math::Mat4::DepthRange::ZeroToOne, true);
     const float above = depthOf(camera, {0.0F, 0.5F, 0.0F}, math::Mat4::DepthRange::ZeroToOne, true);
@@ -198,7 +198,7 @@ TEST_F(Camera3DTest, CutsTheViewOfAScreenAtTheObliquePlane) {
     camera.projection = Camera3D::Projection::Screen;
     camera.screen = {.lowerLeft = {0.0F, -1.0F, 1.0F}, .lowerRight = {0.0F, -1.0F, -1.0F}, .upperLeft = {0.0F, 1.0F, 1.0F}};
     camera.position = {5.0F, 0.0F, 0.0F};
-    camera.obliquePlane = math::Plane{{-1.0F, 0.0F, 0.0F}, -2.0F};
+    camera.obliquePlane = math::Plane3D{{-1.0F, 0.0F, 0.0F}, -2.0F};
 
     const float kept = depthOf(camera, {1.0F, 0.0F, 0.0F}, math::Mat4::DepthRange::ZeroToOne, true);
     const float cut = depthOf(camera, {3.0F, 0.0F, 0.0F}, math::Mat4::DepthRange::ZeroToOne, true);
@@ -226,9 +226,9 @@ TEST_F(Camera3DTest, MovesTheViewByTheJitterInPixels) {
 TEST_F(Camera3DTest, CoversItsViewportOfTheDestination) {
     Camera3D camera = facingOrigin();
     camera.viewport = {0.5F, 0.0F, 0.5F, 1.0F};
-    const math::Rect destination{0.0F, 0.0F, 200.0F, 100.0F};
+    const math::Rect2D destination{0.0F, 0.0F, 200.0F, 100.0F};
 
-    const math::Rect area = camera.getViewArea(destination);
+    const math::Rect2D area = camera.getViewArea(destination);
     EXPECT_EQ(area.x, 100.0F);
     EXPECT_EQ(area.width, 100.0F);
     EXPECT_EQ(area.height, 100.0F);
@@ -244,8 +244,8 @@ TEST_F(Camera3DTest, KeepsTheViewOfAViewportThatReachesPastTheDestination) {
     Camera3D camera = facingOrigin();
     camera.viewport = {-0.5F, 0.0F, 1.0F, 1.0F};
 
-    const math::Rect area = camera.getViewArea(kSquare);
-    EXPECT_EQ(area, (math::Rect{-50.0F, 0.0F, 100.0F, 100.0F}));
+    const math::Rect2D area = camera.getViewArea(kSquare);
+    EXPECT_EQ(area, (math::Rect2D{-50.0F, 0.0F, 100.0F, 100.0F}));
     EXPECT_NEAR(camera.project({0.0F, 0.0F, 0.0F}, kSquare).x, 0.0F, kTolerance);
     EXPECT_NEAR(camera.getRay({0.0F, 50.0F}, kSquare).direction.x, 0.0F, kTolerance);
 }
@@ -281,7 +281,7 @@ TEST_F(Camera3DTest, RefusesLogarithmicDepthWithoutAFarPlanePastTheNearOneOrWith
     camera.farPlane = 1000.0F;
     EXPECT_NO_THROW(camera.checkLogarithmicDepth());
 
-    camera.obliquePlane = math::Plane{{0.0F, 0.0F, -1.0F}, 2.0F};
+    camera.obliquePlane = math::Plane3D{{0.0F, 0.0F, -1.0F}, 2.0F};
     EXPECT_EQ(refusal([&] { camera.checkLogarithmicDepth(); }), "A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.");
 
     camera.projection = Camera3D::Projection::Orthographic;
@@ -295,7 +295,7 @@ TEST_F(Camera3DTest, RefusesEffectsWithAnObliquePlane) {
     camera.effects = {"ambientOcclusion"};
     EXPECT_NO_THROW(camera.checkEffects());
 
-    camera.obliquePlane = math::Plane{{0.0F, 0.0F, -1.0F}, 2.0F};
+    camera.obliquePlane = math::Plane3D{{0.0F, 0.0F, -1.0F}, 2.0F};
     EXPECT_EQ(refusal([&] { camera.checkEffects(); }), "A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.");
 
     camera.effects.clear();

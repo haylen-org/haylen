@@ -11,7 +11,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "math/Panorama3D.hpp"
 
 namespace haylen::graphics3d {
@@ -121,7 +121,7 @@ Camera3D PanoramaCapture3D::makeCamera(const Camera3D& camera, const Part& part)
     view.rotation = orientation * part.rotation;
     view.stereo.reset();
     view.autoExposure.reset();
-    view.viewport = math::Rect{0.0F, 0.0F, 1.0F, 1.0F};
+    view.viewport = math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F};
     view.scissor.reset();
     return view;
 }
@@ -131,7 +131,7 @@ void PanoramaCapture3D::describe(Job& job, const Camera3D& camera) {
         job.changes.emplace_back("The panorama keeps the exposure of the camera without its automatic exposure, so every direction shows the same light.");
     }
 
-    if (camera.viewport != math::Rect{0.0F, 0.0F, 1.0F, 1.0F} || camera.scissor) {
+    if (camera.viewport != math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F} || camera.scissor) {
         job.changes.emplace_back("The panorama draws every direction around the camera, without its viewport and its scissor.");
     }
 

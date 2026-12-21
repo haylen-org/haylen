@@ -14,14 +14,14 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics {
 
 // Drags the handles of a gizmo at the origin through views of a camera in perspective over an area of 800 by 600 units, with points of the area as the mouse and a finger give them and with rays of the world as a controller gives them.
 class GizmoTest : public ::testing::Test {
   protected:
-    static constexpr math::Rect kArea{0.0F, 0.0F, 800.0F, 600.0F};
+    static constexpr math::Rect2D kArea{0.0F, 0.0F, 800.0F, 600.0F};
     static constexpr math::Vec3 kX{1.0F, 0.0F, 0.0F};
     static constexpr math::Vec3 kY{0.0F, 1.0F, 0.0F};
     static constexpr math::Vec3 kZ{0.0F, 0.0F, 1.0F};

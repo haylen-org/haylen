@@ -135,7 +135,7 @@ function FieldOfView:update(dt)
     else
         local x, y = self:aim(-200, -60)
         self.eye = {x, y}
-        local bounds = m.rect(kBounds)
+        local bounds = m.rect2d(kBounds)
         if bounds:contains({x, y}) then
             profiler.beginScope('visibilityPolygon')
             self.polygon = spatial2d.visibilityPolygon({x, y}, self.segments, kBounds)

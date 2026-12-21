@@ -33,7 +33,7 @@ class PlanarCamera3D final {
 
     [[nodiscard]] static Frame getFrame(const Camera3D::Screen& surface);
     static void checkCamera(const Camera3D& camera);
-    [[nodiscard]] static Camera3D makeCamera(const Camera3D& camera, math::Vec3 eye, const Camera3D::Screen& screen, const math::Plane& obliquePlane);
+    [[nodiscard]] static Camera3D makeCamera(const Camera3D& camera, math::Vec3 eye, const Camera3D::Screen& screen, const math::Plane3D& obliquePlane);
 };
 
 } // namespace haylen::graphics3d

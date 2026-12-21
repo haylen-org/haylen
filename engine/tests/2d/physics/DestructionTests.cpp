@@ -11,7 +11,7 @@
 #include "haylen/2d/physics/Terrain2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -80,7 +80,7 @@ TEST_F(DestructionTest, CarvingRebuildsOnlyTheChunksItTouches) {
     const Body2D untouched = terrain.getBodies().back();
 
     // A crater inside the first chunk column.
-    terrain.carve(math::Circle{{40.0F, 80.0F}, 20.0F});
+    terrain.carve(math::Circle2D{{40.0F, 80.0F}, 20.0F});
     EXPECT_EQ(terrain.getDirtyChunkCount(), 1U);
     EXPECT_EQ(terrain.update(), 1U);
     EXPECT_FALSE(terrain.isSolid({40.0F, 90.0F}));
@@ -88,7 +88,7 @@ TEST_F(DestructionTest, CarvingRebuildsOnlyTheChunksItTouches) {
     EXPECT_TRUE(untouched.isValid());
 
     // A crater across a chunk edge changes both chunks, and their outlines still meet at the edge. The surface lies halfway between rows 19 and 20, at y = 78, so each crater also cuts a band 2 units deep above its center.
-    terrain.carve(math::Circle{{128.0F, 80.0F}, 24.0F});
+    terrain.carve(math::Circle2D{{128.0F, 80.0F}, 24.0F});
     EXPECT_EQ(terrain.update(), 2U);
     float area = 0.0F;
     for (const std::vector<math::Vec2>& outline : terrain.getOutlines()) {
@@ -105,7 +105,7 @@ TEST_F(DestructionTest, CarvingRebuildsOnlyTheChunksItTouches) {
     EXPECT_GT(ball.getPosition().y, 85.0F);
 
     // Filling the crater back closes it.
-    terrain.fill(math::Circle{{128.0F, 80.0F}, 30.0F});
+    terrain.fill(math::Circle2D{{128.0F, 80.0F}, 30.0F});
     EXPECT_EQ(terrain.update(), 2U);
     EXPECT_TRUE(terrain.isSolid({128.0F, 90.0F}));
     EXPECT_THROW(terrain.setSamples(std::vector<std::uint8_t>(3)), std::invalid_argument);
@@ -215,7 +215,7 @@ TEST_F(DestructionTest, FracturesSplitShapesIntoCoveringPieces) {
     ASSERT_GE(pieces.size(), 10U);
     float area = 0.0F;
     for (const auto& piece : pieces) {
-        area += math::Polygon::getArea(piece);
+        area += math::Polygon2D::getArea(piece);
     }
 
     EXPECT_NEAR(area, 10000.0F, 1.0F);

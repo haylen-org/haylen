@@ -34,7 +34,7 @@ function Village:init(options)
         if building.turns % 2 ~= 0 then
             half = m.vec3(half.z, half.y, half.x)
         end
-        local box = m.box(building.position - m.vec3(half.x, 0, half.z), building.position + m.vec3(half.x, half.y, half.z))
+        local box = m.box3d(building.position - m.vec3(half.x, 0, half.z), building.position + m.vec3(half.x, half.y, half.z))
         self.buildings[#self.buildings + 1] = {name = building.name, model = model, box = box, position = building.position, top = building.position + m.vec3(0, half.y + 0.35, 0)}
         self:animate(model, document)
     end
@@ -78,7 +78,7 @@ end
 
 -- The box of the buildings of the village.
 function Village.bounds()
-    return m.box({-3.9, 0, -5.5}, {3.9, 3.4, 3.6})
+    return m.box3d({-3.9, 0, -5.5}, {3.9, 3.4, 3.6})
 end
 
 -- The options of the plinth of the stage under the square of the village, which the map of the village spans.

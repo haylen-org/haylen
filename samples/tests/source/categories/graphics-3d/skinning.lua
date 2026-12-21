@@ -142,7 +142,7 @@ function Skinning:boundsOf(count)
     local side, spacing = Skinning.layout(count)
     local half = (side - 1) / 2 * spacing + Skinning.reach
     local height = Skinning.bones * Skinning.boneLength + 0.1
-    return m.box({-half, 0, -half}, {half, height, half})
+    return m.box3d({-half, 0, -half}, {half, height, half})
 end
 
 -- Lays the tentacles out in a square grid around the middle of a plinth of their size, and frames them again.

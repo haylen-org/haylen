@@ -173,12 +173,12 @@ Touch* Input::findActiveTouch(std::uint64_t id) noexcept {
     return nullptr;
 }
 
-void Input::setControlAreas(std::span<const math::Rect> areas) {
+void Input::setControlAreas(std::span<const math::Rect2D> areas) {
     controlAreas.assign(areas.begin(), areas.end());
 }
 
 bool Input::isOnControl(math::Vec2 position) const noexcept {
-    return std::ranges::any_of(controlAreas, [position](const math::Rect& area) { return area.contains(position); });
+    return std::ranges::any_of(controlAreas, [position](const math::Rect2D& area) { return area.contains(position); });
 }
 
 void Input::updateGamepads(std::span<const GamepadState> states) {

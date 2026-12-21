@@ -118,12 +118,12 @@ TEST_F(ComponentTest, ReportsButtonsAndChoices) {
     click(*gui, "sound");
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"checked", false}}));
 
-    const haylen::math::Rect level = getBounds(*gui, "level");
+    const haylen::math::Rect2D level = getBounds(*gui, "level");
     click({level.x + 20.0F, level.y + level.height * 0.75F});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"value", "hard"}}));
     click({level.x + 20.0F, level.y + level.height * 0.75F});
 
-    const haylen::math::Rect tag = getBounds(*gui, "tag");
+    const haylen::math::Rect2D tag = getBounds(*gui, "tag");
     click({tag.x + 10.0F, tag.getCenter().y});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"selected", true}}));
     click({tag.getRight() - 6.0F, tag.getCenter().y});
@@ -141,7 +141,7 @@ TEST_F(ComponentTest, DragsSlidersAndTypesText) {
     ]})");
     // clang-format on
 
-    const haylen::math::Rect volume = getBounds(*gui, "volume");
+    const haylen::math::Rect2D volume = getBounds(*gui, "volume");
     pointer(haylen::platform::Event::Type::MouseMove, {volume.x + 20.0F, volume.getCenter().y});
     frames();
     pointer(haylen::platform::Event::Type::MouseDown, {volume.x + 20.0F, volume.getCenter().y});
@@ -155,7 +155,7 @@ TEST_F(ComponentTest, DragsSlidersAndTypesText) {
     EXPECT_GT(dragged, 0.6);
     EXPECT_LT(dragged, 0.9);
 
-    const haylen::math::Rect stepped = getBounds(*gui, "stepped");
+    const haylen::math::Rect2D stepped = getBounds(*gui, "stepped");
     click({stepped.x + stepped.width * 0.6F, stepped.getCenter().y});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"value", 5.0}}));
 
@@ -167,7 +167,7 @@ TEST_F(ComponentTest, DragsSlidersAndTypesText) {
     EXPECT_EQ(getLastEvent().name, "submit");
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"value", "abcd"}}));
 
-    const haylen::math::Rect count = getBounds(*gui, "count");
+    const haylen::math::Rect2D count = getBounds(*gui, "count");
     click({count.getRight() - count.height * 0.5F, count.getCenter().y});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"value", 3.0}}));
     click({count.x + count.height * 0.5F, count.getCenter().y});
@@ -176,7 +176,7 @@ TEST_F(ComponentTest, DragsSlidersAndTypesText) {
     gui->command(getUi().getContext(), "search", "focus", haylen::core::Json::object());
     frames(2);
     type(U"oak");
-    const haylen::math::Rect search = getBounds(*gui, "search");
+    const haylen::math::Rect2D search = getBounds(*gui, "search");
     click({search.getRight() - search.height * 0.3F, search.getCenter().y});
     EXPECT_EQ(getLastEvent().id, "search");
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"value", ""}}));
@@ -195,28 +195,28 @@ TEST_F(ComponentTest, SelectsInContainersAndCollections) {
     // clang-format on
     const float row = getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ListRowHeight);
 
-    const haylen::math::Rect tabs = getBounds(*gui, "tabs");
+    const haylen::math::Rect2D tabs = getBounds(*gui, "tabs");
     getUi().getBackend().makeCurrent();
     const float tab = haylen::ui::Typography::measure(getUi().getContext(), haylen::ui::Theme::Font::Button, "Same").x + getUi().getTheme().getMetric(haylen::ui::Theme::Metric::TabPaddingX) * 2.0F;
     click({tabs.x + tab * 1.5F, tabs.y + 10.0F});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"item", "two"}}));
 
-    const haylen::math::Rect list = getBounds(*gui, "list");
+    const haylen::math::Rect2D list = getBounds(*gui, "list");
     click({list.getCenter().x, list.y + row * 1.5F});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"item", "b"}}));
 
-    haylen::math::Rect tree = getBounds(*gui, "tree");
+    haylen::math::Rect2D tree = getBounds(*gui, "tree");
     click({tree.x + getUi().getTheme().getMetric(haylen::ui::Theme::Metric::IconSize) * 0.5F, tree.y + row * 0.5F});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"item", "root"}, {"expanded", true}}));
     tree = getBounds(*gui, "tree");
     click({tree.getCenter().x, tree.y + row * 1.5F});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"item", "leaf"}}));
 
-    const haylen::math::Rect table = getBounds(*gui, "table");
+    const haylen::math::Rect2D table = getBounds(*gui, "table");
     click({table.getCenter().x, table.y + row * 0.75F + row * 1.5F});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"item", "r2"}}));
 
-    const haylen::math::Rect split = getBounds(*gui, "split");
+    const haylen::math::Rect2D split = getBounds(*gui, "split");
     pointer(haylen::platform::Event::Type::MouseMove, split.getCenter());
     frames();
     pointer(haylen::platform::Event::Type::MouseDown, split.getCenter());
@@ -254,12 +254,12 @@ TEST_F(ComponentTest, RunsDialogsAndPopups) {
     const float padding = getUi().getTheme().getMetric(haylen::ui::Theme::Metric::MenuPadding);
     const haylen::ui::Theme& theme = getUi().getTheme();
     const float item = std::max(theme.getMetric(haylen::ui::Theme::Metric::ListRowHeight) * 0.75F, theme.getMetric(haylen::ui::Theme::Metric::ControlHeight));
-    const haylen::math::Rect size = getBounds(*gui, "size");
+    const haylen::math::Rect2D size = getBounds(*gui, "size");
     click(size.getCenter());
     click({size.x + padding + 20.0F, size.getBottom() + 4.0F + padding + item * 0.5F});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"value", "small"}}));
 
-    const haylen::math::Rect menu = getBounds(*gui, "menu");
+    const haylen::math::Rect2D menu = getBounds(*gui, "menu");
     click(menu.getCenter());
     click({menu.x + padding + 20.0F, menu.getBottom() + 4.0F + padding + item * 0.5F});
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"item", "save"}}));
@@ -307,7 +307,7 @@ TEST_F(ComponentTest, ScrollsTheContentOfDialogsTallerThanTheScreen) {
 
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "dialog", "id": "rules", "title": "Rules", "buttons": [{"id": "ok", "text": "OK"}], "children": [)" + buttons + "]}]}");
     frames(2);
-    const haylen::math::Rect dialog = getBounds(*gui, "rules");
+    const haylen::math::Rect2D dialog = getBounds(*gui, "rules");
     EXPECT_LE(dialog.getBottom(), 1080.0F);
     EXPECT_GT(getBounds(*gui, "b29").getBottom(), dialog.getBottom());
 
@@ -571,7 +571,7 @@ TEST_F(ComponentTest, ShowsEveryDigitOfAHugeNumber) {
 TEST_F(ComponentTest, WrapsTheLinesOfATextArea) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textArea", "id": "notes", "width": 400, "rows": 4, "value": "The tide rose over the harbor wall and the boats drifted toward the lighthouse at dusk."}]})");
     frames();
-    const haylen::math::Rect field = getBounds(*gui, "notes");
+    const haylen::math::Rect2D field = getBounds(*gui, "notes");
     const haylen::ui::DrawListPlayer::Drawn painted = test::UiFixture::inspect(getUi());
     bool drawn = false;
     for (const haylen::ui::DrawListPlayer::DrawnText& text : painted.texts) {
@@ -585,7 +585,7 @@ TEST_F(ComponentTest, WrapsTheLinesOfATextArea) {
         EXPECT_GT(laid->lines.size(), 2U);
 
         for (const haylen::text::Layout::Line& line : laid->lines) {
-            const haylen::math::Rect box = line.box.translated(text.origin);
+            const haylen::math::Rect2D box = line.box.translated(text.origin);
             EXPECT_GE(box.x, field.x);
             EXPECT_LE(box.getRight(), field.getRight());
         }
@@ -617,14 +617,14 @@ TEST_F(ComponentTest, StacksTheActionsOfANarrowSettingsForm) {
     ]}]})");
     // clang-format on
     frames();
-    const haylen::math::Rect form = getBounds(*gui, "form");
-    const haylen::math::Rect save = getBounds(*gui, "save");
-    const haylen::math::Rect cancel = getBounds(*gui, "cancel");
-    const haylen::math::Rect defaults = getBounds(*gui, "defaults");
+    const haylen::math::Rect2D form = getBounds(*gui, "form");
+    const haylen::math::Rect2D save = getBounds(*gui, "save");
+    const haylen::math::Rect2D cancel = getBounds(*gui, "cancel");
+    const haylen::math::Rect2D defaults = getBounds(*gui, "defaults");
     EXPECT_LT(save.getBottom(), cancel.y);
     EXPECT_LT(cancel.getBottom(), defaults.y);
 
-    for (const haylen::math::Rect& action : {save, cancel, defaults}) {
+    for (const haylen::math::Rect2D& action : {save, cancel, defaults}) {
         EXPECT_EQ(action.x, save.x);
         EXPECT_EQ(action.width, save.width);
         EXPECT_GE(action.x, form.x);
@@ -674,8 +674,8 @@ TEST_F(ComponentTest, TouchControlsIgnoreFingersWhileDisabled) {
         {"kind": "touchButton", "id": "attack", "action": "attack", "size": 120}
     ]})");
     // clang-format on
-    const haylen::math::Rect stick = getBounds(*gui, "stick");
-    const haylen::math::Rect attack = getBounds(*gui, "attack");
+    const haylen::math::Rect2D stick = getBounds(*gui, "stick");
+    const haylen::math::Rect2D attack = getBounds(*gui, "attack");
     haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
     touch(haylen::platform::Event::Type::TouchBegan, 1, stick.getCenter() + haylen::math::Vec2{50.0F, 0.0F});
     touch(haylen::platform::Event::Type::TouchBegan, 2, attack.getCenter());
@@ -715,8 +715,8 @@ TEST_F(ComponentTest, HoldsTouchControlsWithoutAllocating) {
         {"kind": "touchButton", "id": "attack", "action": "attackTheNearestEnemy", "size": 120}
     ]})");
     // clang-format on
-    const haylen::math::Rect stick = getBounds(*gui, "stick");
-    const haylen::math::Rect attack = getBounds(*gui, "attack");
+    const haylen::math::Rect2D stick = getBounds(*gui, "stick");
+    const haylen::math::Rect2D attack = getBounds(*gui, "attack");
     touch(haylen::platform::Event::Type::TouchBegan, 1, stick.getCenter() + haylen::math::Vec2{50.0F, 0.0F});
     touch(haylen::platform::Event::Type::TouchBegan, 2, attack.getCenter());
     EXPECT_EQ(measure(), empty);
@@ -739,9 +739,9 @@ TEST_F(ComponentTest, SlideInButtonsTakeAFingerThatMovesOntoThem) {
         {"kind": "touchButton", "id": "defend", "action": "defend", "size": 120}
     ]})");
     // clang-format on
-    const haylen::math::Rect jump = getBounds(*gui, "jump");
-    const haylen::math::Rect attack = getBounds(*gui, "attack");
-    const haylen::math::Rect defend = getBounds(*gui, "defend");
+    const haylen::math::Rect2D jump = getBounds(*gui, "jump");
+    const haylen::math::Rect2D attack = getBounds(*gui, "attack");
+    const haylen::math::Rect2D defend = getBounds(*gui, "defend");
     haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
 
     // A thumb that lands on one button and slides onto the next presses the second and lets go of the first.
@@ -792,8 +792,8 @@ TEST_F(ComponentTest, DrivesVirtualControlsWithSeveralFingers) {
         {"kind": "touchButton", "id": "attack", "action": "attack", "size": 120}
     ]})");
     // clang-format on
-    const haylen::math::Rect stick = getBounds(*gui, "stick");
-    const haylen::math::Rect attack = getBounds(*gui, "attack");
+    const haylen::math::Rect2D stick = getBounds(*gui, "stick");
+    const haylen::math::Rect2D attack = getBounds(*gui, "attack");
     haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
 
     touch(haylen::platform::Event::Type::TouchBegan, 1, stick.getCenter() + haylen::math::Vec2{50.0F, 0.0F});
@@ -880,8 +880,8 @@ TEST_F(ComponentTest, TouchControlsLetGoWhenTheyStopDrawing) {
         {"kind": "touchButton", "id": "attack", "action": "attack", "size": 120}
     ]})");
     // clang-format on
-    const haylen::math::Rect stick = getBounds(*gui, "stick");
-    const haylen::math::Rect attack = getBounds(*gui, "attack");
+    const haylen::math::Rect2D stick = getBounds(*gui, "stick");
+    const haylen::math::Rect2D attack = getBounds(*gui, "attack");
     haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
 
     touch(haylen::platform::Event::Type::TouchBegan, 1, stick.getCenter() + haylen::math::Vec2{50.0F, 0.0F});
@@ -996,7 +996,7 @@ TEST_F(ComponentTest, KeepsAMousePressWithTheSideThatTookItUntilItIsReleased) {
 // The list of a combo opens on the side of its anchor with room above the on-screen keyboard, so none of its items lies under the keyboard.
 TEST_F(ComponentTest, OpensTheListOfAComboAboveTheKeyboard) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 400}, {"kind": "combo", "id": "size", "width": 300, "items": [{"id": "small", "text": "Small"}, {"id": "medium", "text": "Medium"}, {"id": "large", "text": "Large"}]}]})");
-    const haylen::math::Rect anchor = getBounds(*gui, "size");
+    const haylen::math::Rect2D anchor = getBounds(*gui, "size");
     const float top = anchor.getBottom() + 40.0F;
     getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, top, 1920.0F, 1080.0F - top}});
     frames(2);
@@ -1163,7 +1163,7 @@ TEST_F(ComponentTest, ActivatesAScriptedFocusWithTheFirstPress) {
 
 TEST_F(ComponentTest, ShowsTheFocusRingOfAScriptedFocusOnlyForGamepadPlayers) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "button", "id": "play", "text": "Play"}]})");
-    const haylen::math::Rect play = getBounds(*gui, "play");
+    const haylen::math::Rect2D play = getBounds(*gui, "play");
 
     // A mouse player gets the focus without the ring, which would otherwise frame the button on start.
     pointer(haylen::platform::Event::Type::MouseMove, play.getCenter());
@@ -1234,7 +1234,7 @@ TEST_F(ComponentTest, KeepsASliderValueOffItsStepUntilThePlayerMovesIt) {
     EXPECT_TRUE(events.empty());
 
     // A value the player moves lands on the step.
-    const haylen::math::Rect volume = getBounds(*gui, "volume");
+    const haylen::math::Rect2D volume = getBounds(*gui, "volume");
     click({volume.x + volume.width * 0.8F, volume.getCenter().y});
     ASSERT_EQ(getEventNames(), (std::vector<std::string>{"volume:change"}));
     const double value = getLastEvent().value.at("value").get<double>();
@@ -1244,7 +1244,7 @@ TEST_F(ComponentTest, KeepsASliderValueOffItsStepUntilThePlayerMovesIt) {
 // A slider without a step keeps the digits that its decimals show, however small its range.
 TEST_F(ComponentTest, DragsASliderOverASmallRangeToEveryDigit) {
     auto gui = mount(R"({"kind": "slider", "id": "volume", "width": 400, "min": 0, "max": 0.001, "decimals": 6})");
-    const haylen::math::Rect volume = getBounds(*gui, "volume");
+    const haylen::math::Rect2D volume = getBounds(*gui, "volume");
     click({volume.x + volume.width * 0.37F, volume.getCenter().y});
     ASSERT_EQ(getEventNames(), (std::vector<std::string>{"volume:change"}));
     const double value = getLastEvent().value.at("value").get<double>();
@@ -1272,7 +1272,7 @@ TEST_F(ComponentTest, StepsSlidersWithTheKeyboardAndBoundsTheirEnds) {
     events.clear();
     getUi().getBackend().makeCurrent();
     const float label = haylen::ui::Typography::measure(getUi().getContext(), haylen::ui::Theme::Font::Body, "-1000").x + getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ItemSpacing);
-    const haylen::math::Rect depth = getBounds(*gui, "depth");
+    const haylen::math::Rect2D depth = getBounds(*gui, "depth");
     click({depth.getRight() - label * 0.5F, depth.getCenter().y});
     EXPECT_TRUE(events.empty());
 

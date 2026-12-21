@@ -52,7 +52,7 @@ TileLayer::Place TileLayer::locate(int column, int row) const noexcept {
     return {.chunk = keyOf(static_cast<int>(chunkColumn), static_cast<int>(chunkRow)), .cell = static_cast<std::size_t>(cell)};
 }
 
-math::Rect TileLayer::boundsOf(std::uint64_t key) const noexcept {
+math::Rect2D TileLayer::boundsOf(std::uint64_t key) const noexcept {
     const math::Vec2 size = options.cellSize * static_cast<float>(options.chunkSize);
     return {static_cast<float>(columnOf(key)) * size.x, static_cast<float>(rowOf(key)) * size.y, size.x, size.y};
 }
@@ -208,7 +208,7 @@ void TileLayer::draw(Renderer2D& renderer, const DrawOrder& order, math::Vec2 of
         orderChanged = false;
     }
 
-    const math::Rect view = renderer.getCanvasBounds().translated(-offset);
+    const math::Rect2D view = renderer.getCanvasBounds().translated(-offset);
     for (const std::uint64_t key : drawOrder) {
         if (!boundsOf(key).intersects(view)) {
             continue;

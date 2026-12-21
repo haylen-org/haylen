@@ -18,7 +18,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/TextureResource.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -160,7 +160,7 @@ void AnchorProbes3D::measure(const Measure& request) {
     for (std::size_t index = 0; index < slot.order.size(); ++index) {
         const std::shared_ptr<Anchor3D> anchor = slot.order[index].lock();
         const math::Vec3 local = request.viewMatrix.apply(*anchor->getWorldPoint());
-        const math::Rect texel{static_cast<float>(index), 0.0F, 1.0F, 1.0F};
+        const math::Rect2D texel{static_cast<float>(index), 0.0F, 1.0F, 1.0F};
         gpu.applyViewport(texel);
         gpu.applyScissor(texel);
         const VisibilityBlock block{

@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Font.hpp"
 
@@ -21,7 +21,7 @@ class BitmapFont final : public Font {
     // One character of the font: its region in a page, where that region goes from the pen on the baseline, and how far the pen moves after it.
     struct Character {
         char32_t codePoint = 0;
-        math::Rect source{};
+        math::Rect2D source{};
         math::Vec2 offset{};
         float advance = 0.0F;
         std::uint16_t page = 0;

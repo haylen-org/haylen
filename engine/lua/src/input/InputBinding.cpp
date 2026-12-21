@@ -547,13 +547,13 @@ int InputBinding::editText(lua_State* L) {
         return luaL_error(L, "The selection of a text field must run from 0 to the length of its text, with \"selectionStart\" not past \"selectionEnd\".");
     }
 
-    haylen::math::Rect place;
+    haylen::math::Rect2D place;
     lua::Table::readField(L, 1, "x", place.x);
     lua::Table::readField(L, 1, "y", place.y);
     lua::Table::readField(L, 1, "width", place.width);
     lua::Table::readField(L, 1, "height", place.height);
     const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>();
-    state.bounds = haylen::math::Rect::fromMinMax(viewport.toFramebuffer(place.getMin()), viewport.toFramebuffer(place.getMax()));
+    state.bounds = haylen::math::Rect2D::fromMinMax(viewport.toFramebuffer(place.getMin()), viewport.toFramebuffer(place.getMax()));
 
     readChoice(L, "keyboard", state.options.keyboard);
     readChoice(L, "returnKey", state.options.returnKey);

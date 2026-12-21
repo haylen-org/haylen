@@ -261,10 +261,10 @@ class EmbeddingApp final : public haylen::core::Application {
 
         void ui(haylen::core::Engine& engine) override {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
-            const haylen::math::Rect safe = engine.getService<haylen::graphics::Viewport>().getSafeRect();
+            const haylen::math::Rect2D safe = engine.getService<haylen::graphics::Viewport>().getSafeRect();
             const haylen::math::Vec2 center = safe.getCenter() + haylen::math::Vec2{std::cos(angle), std::sin(angle)} * 200.0F;
             renderer.beginScreen();
-            renderer.drawRect(haylen::math::Rect::fromCenter(center, {96.0F, 96.0F}), haylen::math::Color::fromHex(0xF2B84BFFU));
+            renderer.drawRect(haylen::math::Rect2D::fromCenter(center, {96.0F, 96.0F}), haylen::math::Color::fromHex(0xF2B84BFFU));
             renderer.drawText(*engine.getService<haylen::text::FontLibrary>().getDefaultFont(), "Haylen from a C++ project", safe.getMin() + haylen::math::Vec2{48.0F, 48.0F}, {.size = 48.0F});
         }
 

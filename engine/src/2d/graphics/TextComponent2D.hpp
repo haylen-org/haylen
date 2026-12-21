@@ -13,7 +13,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -64,7 +64,7 @@ class TextComponent2D final : public nodes::ComponentType {
         std::shared_ptr<text::Font> font{};
         std::string fontPath{};
         text::Style style{};
-        math::Rect bounds{};
+        math::Rect2D bounds{};
     };
 
     class Pool final : public DrawablePool2D {
@@ -87,7 +87,7 @@ class TextComponent2D final : public nodes::ComponentType {
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
         void run(Phase phase, const Batch& batch) override;
-        [[nodiscard]] std::optional<math::Rect> getBounds(std::size_t index) const override;
+        [[nodiscard]] std::optional<math::Rect2D> getBounds(std::size_t index) const override;
         void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
 
         // Draws the text in a font made in code, which saving leaves out.

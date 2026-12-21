@@ -21,7 +21,7 @@ class TextInputService final : public TextInputProvider {
     void finish() noexcept override;
     void setVisibleFields(std::span<const HaylenPlatformTextInputField> fields, float tapSlop) override;
     void submitForm(std::uint64_t form) noexcept override;
-    void showEditMenu(std::uint64_t field, math::Rect target, std::span<const std::uint32_t> commands) override;
+    void showEditMenu(std::uint64_t field, math::Rect2D target, std::span<const std::uint32_t> commands) override;
     void hideEditMenu() noexcept override;
 
   private:

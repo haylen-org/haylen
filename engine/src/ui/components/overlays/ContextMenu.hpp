@@ -8,7 +8,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -45,14 +45,14 @@ class ContextMenu final : public Component {
 
   protected:
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void drawingStopped(Context&) override;
 
   private:
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
-    [[nodiscard]] std::optional<math::Vec2> findOpening(Context& context, const math::Rect& bounds);
+    [[nodiscard]] std::optional<math::Vec2> findOpening(Context& context, const math::Rect2D& bounds);
 
     std::vector<ChoiceItem> items;
     bool openRequested = false;

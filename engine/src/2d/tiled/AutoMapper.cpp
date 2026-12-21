@@ -518,8 +518,8 @@ AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
         rule.options = defaults;
         if (options != nullptr) {
             for (const Object& object : options->objects) {
-                const math::Rect area{object.position.x / map.tileSize.x, object.position.y / map.tileSize.y, object.size.x / map.tileSize.x, object.size.y / map.tileSize.y};
-                const bool holds = std::ranges::all_of(rule.region, [&area](Cell cell) { return area.contains(math::Rect{static_cast<float>(cell.x), static_cast<float>(cell.y), 1.0F, 1.0F}); });
+                const math::Rect2D area{object.position.x / map.tileSize.x, object.position.y / map.tileSize.y, object.size.x / map.tileSize.x, object.size.y / map.tileSize.y};
+                const bool holds = std::ranges::all_of(rule.region, [&area](Cell cell) { return area.contains(math::Rect2D{static_cast<float>(cell.x), static_cast<float>(cell.y), 1.0F, 1.0F}); });
                 if (holds) {
                     rule.options = readOptions(object.properties, rule.options);
                 }

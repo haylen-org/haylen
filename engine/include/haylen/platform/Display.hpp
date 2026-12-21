@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Theme.hpp"
 
 namespace haylen::platform {
@@ -34,8 +34,8 @@ struct Display {
 
     std::string id;
     std::string name{};
-    math::Rect bounds;
-    math::Rect workArea;
+    math::Rect2D bounds;
+    math::Rect2D workArea;
     float scale = 1.0F;
     float refreshRate = 0.0F;
     bool primary = false;
@@ -50,7 +50,7 @@ struct Display {
     [[nodiscard]] const Mode* findMode(int width, int height, float rate) const noexcept;
 
     // Returns the display of a list of at least one that holds most of a frame in desktop points, or the primary display while the frame is off every display.
-    [[nodiscard]] static const Display& findHolding(std::span<const Display> displays, const math::Rect& frame);
+    [[nodiscard]] static const Display& findHolding(std::span<const Display> displays, const math::Rect2D& frame);
 
     [[nodiscard]] bool operator==(const Display&) const = default;
 };

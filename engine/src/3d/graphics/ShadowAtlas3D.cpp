@@ -16,7 +16,7 @@ int ShadowAtlas3D::getLevel(int size) const noexcept {
     return std::countr_zero(static_cast<unsigned>(side / size));
 }
 
-std::optional<math::Rect> ShadowAtlas3D::allocate(int size) {
+std::optional<math::Rect2D> ShadowAtlas3D::allocate(int size) {
     const int target = getLevel(size);
     if (size > side || size < minSize || target >= levels) {
         return std::nullopt;
@@ -62,7 +62,7 @@ std::optional<std::size_t> ShadowAtlas3D::find(int level, int column, int row, i
 }
 
 // The tile turns free, and each square whose four quarters are all free turns free as a whole.
-void ShadowAtlas3D::release(const math::Rect& pixels) {
+void ShadowAtlas3D::release(const math::Rect2D& pixels) {
     const int size = static_cast<int>(pixels.width);
     int level = getLevel(size);
     int column = (static_cast<int>(pixels.x) - originX) / size;
@@ -94,7 +94,7 @@ void ShadowAtlas3D::clear() noexcept {
     std::ranges::fill(nodes, Node::Free);
 }
 
-math::Rect ShadowAtlas3D::getPixels(int level, int column, int row) const noexcept {
+math::Rect2D ShadowAtlas3D::getPixels(int level, int column, int row) const noexcept {
     const int size = side >> level;
     return {static_cast<float>(originX + column * size), static_cast<float>(originY + row * size), static_cast<float>(size), static_cast<float>(size)};
 }

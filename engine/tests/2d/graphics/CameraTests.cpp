@@ -22,7 +22,7 @@ namespace haylen::graphics2d {
 
 class CameraTest : public ::testing::Test {
   protected:
-    static constexpr math::Rect kScreen{0.0F, 0.0F, 200.0F, 100.0F};
+    static constexpr math::Rect2D kScreen{0.0F, 0.0F, 200.0F, 100.0F};
 };
 
 // A camera hears from the place its view shows, its position plus its offset in the plane of the world, without its shake, with the right of the listener along `+x`.
@@ -42,12 +42,12 @@ TEST_F(CameraTest, GivesTheListenerOfWhatItsViewShows) {
 // The limits keep the view inside them, and a limit smaller than the view centers the view on it.
 TEST_F(CameraTest, SnapsInsideItsLimits) {
     Camera camera;
-    camera.limits = math::Rect{0.0F, 0.0F, 1000.0F, 1000.0F};
+    camera.limits = math::Rect2D{0.0F, 0.0F, 1000.0F, 1000.0F};
     camera.snapTo({5.0F, 5.0F}, kScreen);
     EXPECT_EQ(camera.position, math::Vec2(100.0F, 50.0F));
     EXPECT_EQ(camera.limitPosition({500.0F, 990.0F}, kScreen), math::Vec2(500.0F, 950.0F));
 
-    camera.limits = math::Rect{0.0F, 0.0F, 100.0F, 50.0F};
+    camera.limits = math::Rect2D{0.0F, 0.0F, 100.0F, 50.0F};
     camera.clampToLimits(kScreen);
     EXPECT_EQ(camera.position, math::Vec2(50.0F, 25.0F));
     camera.limits.reset();
@@ -58,9 +58,9 @@ TEST_F(CameraTest, SnapsInsideItsLimits) {
 TEST_F(CameraTest, GivesTheRayFromTheMiddleOfTheViewToAScreenPoint) {
     Camera camera;
     camera.position = {1000.0F, 500.0F};
-    camera.viewport = math::Rect{400.0F, 0.0F, 400.0F, 600.0F};
+    camera.viewport = math::Rect2D{400.0F, 0.0F, 400.0F, 600.0F};
     camera.setZoom({2.0F, 2.0F});
-    const math::Rect screen{0.0F, 0.0F, 800.0F, 600.0F};
+    const math::Rect2D screen{0.0F, 0.0F, 800.0F, 600.0F};
 
     const math::Ray2D aim = camera.screenRay({700.0F, 300.0F}, screen);
     EXPECT_NEAR(aim.origin.x, 1000.0F, 1e-3F);
@@ -114,12 +114,12 @@ TEST_F(CameraTest, AnchorsRotatesAndConvertsThroughViewports) {
     EXPECT_EQ(camera.worldToScreen({10.0F, 0.0F}, kScreen), math::Vec2(120.0F, 50.0F));
     EXPECT_EQ(camera.viewTransform(kScreen.getSize()).apply({10.0F, 0.0F}), math::Vec2(120.0F, 50.0F));
     EXPECT_NEAR(camera.screenToWorld({120.0F, 50.0F}, kScreen).x, 10.0F, 1e-4F);
-    EXPECT_EQ(camera.visibleBounds(kScreen), (math::Rect{-50.0F, -25.0F, 100.0F, 50.0F}));
+    EXPECT_EQ(camera.visibleBounds(kScreen), (math::Rect2D{-50.0F, -25.0F, 100.0F, 50.0F}));
 
-    camera.viewport = math::Rect{100.0F, 0.0F, 100.0F, 100.0F};
+    camera.viewport = math::Rect2D{100.0F, 0.0F, 100.0F, 100.0F};
     EXPECT_EQ(camera.worldToScreen({}, kScreen), math::Vec2(150.0F, 50.0F));
-    EXPECT_EQ(camera.visibleBounds(kScreen), (math::Rect{-25.0F, -25.0F, 50.0F, 50.0F}));
-    EXPECT_EQ(camera.getViewRect(kScreen), (math::Rect{100.0F, 0.0F, 100.0F, 100.0F}));
+    EXPECT_EQ(camera.visibleBounds(kScreen), (math::Rect2D{-25.0F, -25.0F, 50.0F, 50.0F}));
+    EXPECT_EQ(camera.getViewRect(kScreen), (math::Rect2D{100.0F, 0.0F, 100.0F, 100.0F}));
 
     camera.viewport.reset();
     camera.anchor = Camera::Anchor::TopLeft;
@@ -188,7 +188,7 @@ TEST_F(CameraTest, ShakesWithTraumaFrequencyAndDirection) {
 TEST_F(CameraTest, SnapsTheCenterOfAViewOfAnOddSize) {
     Camera camera;
     camera.position = {10.0F, 20.0F};
-    const math::Rect odd{0.0F, 0.0F, 321.0F, 181.0F};
+    const math::Rect2D odd{0.0F, 0.0F, 321.0F, 181.0F};
     EXPECT_EQ(camera.worldToScreen({10.0F, 20.0F}, odd), math::Vec2(160.5F, 90.5F));
 
     camera.pixelSnap = true;
@@ -199,27 +199,27 @@ TEST_F(CameraTest, SnapsTheCenterOfAViewOfAnOddSize) {
 
 TEST_F(CameraTest, BlendsBetweenTwoViews) {
     Camera from;
-    from.viewport = math::Rect{100.0F, 100.0F, 300.0F, 300.0F};
+    from.viewport = math::Rect2D{100.0F, 100.0F, 300.0F, 300.0F};
     Camera to;
     to.position = {100.0F, 50.0F};
     to.setZoom({4.0F, 4.0F});
     to.rotation = 1.0F;
-    to.viewport = math::Rect{0.0F, 0.0F, 100.0F, 100.0F};
+    to.viewport = math::Rect2D{0.0F, 0.0F, 100.0F, 100.0F};
 
     const Camera half = Camera::blend(from, to, 0.5F);
     EXPECT_EQ(half.position, math::Vec2(50.0F, 25.0F));
     EXPECT_NEAR(half.getZoom().x, 2.0F, 1e-4F);
     EXPECT_FLOAT_EQ(half.getRenderRotation(), 0.5F);
-    EXPECT_EQ(half.viewport, (math::Rect{50.0F, 50.0F, 200.0F, 200.0F}));
+    EXPECT_EQ(half.viewport, (math::Rect2D{50.0F, 50.0F, 200.0F, 200.0F}));
     from.viewport.reset();
     EXPECT_EQ(Camera::blend(from, to, 0.25F).viewport, to.viewport);
 }
 
 TEST_F(CameraTest, DrawsItsDebugShapes) {
     test::EngineFixture fixture;
-    const math::Rect screen = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
+    const math::Rect2D screen = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
     Camera camera;
-    camera.limits = math::Rect{-2000.0F, -2000.0F, 4000.0F, 4000.0F};
+    camera.limits = math::Rect2D{-2000.0F, -2000.0F, 4000.0F, 4000.0F};
 
     // clang-format off
     const auto vertices = [&] {
@@ -249,7 +249,7 @@ TEST(ParallaxTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
     layer.update(2.0F);
     EXPECT_EQ(layer.getScrolled(), math::Vec2(20.0F, 0.0F));
     EXPECT_EQ(layer.getOffset(camera), math::Vec2(120.0F, 0.0F));
-    layer.limits = math::Rect{0.0F, 0.0F, 100.0F, 100.0F};
+    layer.limits = math::Rect2D{0.0F, 0.0F, 100.0F, 100.0F};
     EXPECT_EQ(layer.getOffset(camera), math::Vec2(70.0F, 0.0F));
 
     // clang-format off
@@ -269,7 +269,7 @@ TEST(ParallaxTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
     EXPECT_EQ(sprites(), 440U);
     layer.repeatSize = {200.0F, 100.0F};
     layer.size = {150.0F, 90.0F};
-    layer.source = math::Rect{0.0F, 0.0F, 50.0F, 50.0F};
+    layer.source = math::Rect2D{0.0F, 0.0F, 50.0F, 50.0F};
     EXPECT_EQ(sprites(), 132U);
 
     Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();

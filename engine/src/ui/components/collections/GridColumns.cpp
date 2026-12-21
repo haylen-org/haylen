@@ -350,7 +350,7 @@ float GridColumns::getWidth(const Column& column, float share) const noexcept {
     return std::max(column.minWidth, share);
 }
 
-math::Rect GridColumns::getColumn(Context& context, std::size_t column, const math::Rect& area, float scroll) const {
+math::Rect2D GridColumns::getColumn(Context& context, std::size_t column, const math::Rect2D& area, float scroll) const {
     const float share = getSharedExtra(area.width);
     float x = area.x;
     for (const std::size_t before : order) {
@@ -368,15 +368,15 @@ math::Rect GridColumns::getColumn(Context& context, std::size_t column, const ma
     return context.mirror({x, area.y, getWidth(columns[column], share), area.height}, area);
 }
 
-math::Rect GridColumns::getBody(Context& context, const math::Rect& area) const {
+math::Rect2D GridColumns::getBody(Context& context, const math::Rect2D& area) const {
     const float pinned = std::min(pinnedWidth, area.width);
     return context.mirror({area.x + pinned, area.y, area.width - pinned, area.height}, area);
 }
 
-std::optional<std::size_t> GridColumns::findAt(Context& context, const math::Rect& area, float scroll, math::Vec2 point) const {
-    const math::Rect body = getBody(context, area);
+std::optional<std::size_t> GridColumns::findAt(Context& context, const math::Rect2D& area, float scroll, math::Vec2 point) const {
+    const math::Rect2D body = getBody(context, area);
     for (const std::size_t column : order) {
-        const math::Rect placed = getColumn(context, column, area, scroll);
+        const math::Rect2D placed = getColumn(context, column, area, scroll);
         const bool shown = columns[column].pinned || (point.x >= body.x && point.x < body.getRight());
         if (shown && point.x >= placed.x && point.x < placed.getRight()) {
             return column;
@@ -387,22 +387,22 @@ std::optional<std::size_t> GridColumns::findAt(Context& context, const math::Rec
 }
 
 // The title leaves the room of the arrow at the end of its column, so a title and its arrow never cover each other. The titles of the body fade at the edges of the body that they continue past, and at its start only where no pinned column covers what scrolls under it, as the rows do.
-void GridColumns::paintTitles(Painter& painter, Context& context, const math::Rect& titles, float scroll, std::optional<std::size_t> sorted, bool descending) const {
+void GridColumns::paintTitles(Painter& painter, Context& context, const math::Rect2D& titles, float scroll, std::optional<std::size_t> sorted, bool descending) const {
     const float padding = context.getLength(Theme::Length::SpaceMedium);
     const float arrowSize = context.getMetric(Theme::Metric::IconSize);
     const math::Color muted = context.getColor(Theme::Color::TextMuted);
-    const math::Rect body = getBody(context, titles);
+    const math::Rect2D body = getBody(context, titles);
     const float range = getScrollRange(titles.width);
     const std::optional<graphics2d::Renderer2D::Fade> fade = ScrollFade::getEdges(context, body, true, pinnedWidth > 0.0F ? 0.0 : scroll, range - scroll);
     // clang-format off
     const auto paintTitle = [&](std::size_t column) {
-        const math::Rect cell = getColumn(context, column, titles, scroll);
+        const math::Rect2D cell = getColumn(context, column, titles, scroll);
         const float arrowRoom = columns[column].sortable ? arrowSize : 0.0F;
-        const math::Rect text = context.mirror({cell.x + padding, cell.y, std::max(0.0F, cell.width - padding * 2.0F - arrowRoom), cell.height}, cell);
+        const math::Rect2D text = context.mirror({cell.x + padding, cell.y, std::max(0.0F, cell.width - padding * 2.0F - arrowRoom), cell.height}, cell);
         Typography::drawAligned(painter, context, Theme::Font::Caption, text, muted, context.getText(columns[column].text), columns[column].align);
 
         if (sorted == column) {
-            const math::Rect arrow = context.mirror({cell.getRight() - padding - arrowSize, cell.y, arrowSize, cell.height}, cell);
+            const math::Rect2D arrow = context.mirror({cell.getRight() - padding - arrowSize, cell.y, arrowSize, cell.height}, cell);
             Widgets::arrow(painter, context, arrow.getCenter(), arrowSize * 0.3F, descending ? ImGuiDir_Down : ImGuiDir_Up, context.getColor(Theme::Color::Text));
         }
     };
@@ -439,11 +439,11 @@ void GridColumns::paintTitles(Painter& painter, Context& context, const math::Re
     }
 }
 
-void GridColumns::paintTitleHighlight(Painter& painter, Context& context, const math::Rect& titles, float scroll, const std::vector<InteractionState>& states) const {
-    const math::Rect body = getBody(context, titles);
+void GridColumns::paintTitleHighlight(Painter& painter, Context& context, const math::Rect2D& titles, float scroll, const std::vector<InteractionState>& states) const {
+    const math::Rect2D body = getBody(context, titles);
     for (std::size_t column = 0; column < columns.size() && column < states.size(); ++column) {
-        const math::Rect cell = getColumn(context, column, titles, scroll);
-        const math::Rect shown = columns[column].pinned ? cell : cell.intersection(body);
+        const math::Rect2D cell = getColumn(context, column, titles, scroll);
+        const math::Rect2D shown = columns[column].pinned ? cell : cell.intersection(body);
         if (!shown.isEmpty()) {
             ListRow::paintHighlight(painter, context, shown, states[column], false, ListRow::getRadii(context, shown));
         }

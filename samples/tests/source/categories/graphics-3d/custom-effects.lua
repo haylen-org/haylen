@@ -11,7 +11,7 @@ local WipeStage = require('categories.graphics-3d.wipe-stage')
 
 local CustomEffects = haylen.class('CustomEffects', WipeStage)
 
-CustomEffects.bounds = m.box({-1.3, 0, -1.7}, {1.3, 1.2, 0.7})
+CustomEffects.bounds = m.box3d({-1.3, 0, -1.7}, {1.3, 1.2, 0.7})
 CustomEffects.yaw = math.rad(-24)
 CustomEffects.pitch = math.rad(22)
 

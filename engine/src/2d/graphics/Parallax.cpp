@@ -28,7 +28,7 @@ void Parallax::draw(Renderer2D& renderer, const Camera& camera, const DrawOrder&
         throw std::logic_error("A parallax layer needs a texture to draw.");
     }
 
-    const math::Rect part = source.isEmpty() ? math::Rect{0.0F, 0.0F, texture.getSize().x, texture.getSize().y} : source;
+    const math::Rect2D part = source.isEmpty() ? math::Rect2D{0.0F, 0.0F, texture.getSize().x, texture.getSize().y} : source;
     const math::Vec2 drawn = size.isZero() ? part.getSize() : size;
     const math::Vec2 step{repeatSize.x > 0.0F ? repeatSize.x : drawn.x, repeatSize.y > 0.0F ? repeatSize.y : drawn.y};
     if (step.x <= 0.0F || step.y <= 0.0F) {
@@ -41,7 +41,7 @@ void Parallax::draw(Renderer2D& renderer, const Camera& camera, const DrawOrder&
         throw std::invalid_argument("A parallax layer needs a finite position and scroll.");
     }
 
-    const math::Rect visible = renderer.getCanvasBounds();
+    const math::Rect2D visible = renderer.getCanvasBounds();
     const float left = repeatX ? firstCopy(visible.getLeft(), origin.x, step.x) : origin.x;
     const float top = repeatY ? firstCopy(visible.getTop(), origin.y, step.y) : origin.y;
     const double columns = repeatX ? std::ceil(static_cast<double>(visible.getRight() - left) / step.x) : 1.0;

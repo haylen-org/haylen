@@ -162,7 +162,7 @@ TEST_F(TextPainterTest, ScalesAndTintsRichTextFromItsCorner) {
     painter.paintRichText(boxed.getLayout(), {10.0F, 20.0F}, {}, {2.0F, 3.0F}, math::Color{1.0F, 1.0F, 1.0F, 0.5F});
     ASSERT_EQ(painter.getBatches().size(), 2U);
     const GpuInstance& background = painter.getBatches()[0].instances[0];
-    const math::Rect& box = boxed.getLayout().boxes[0].rect;
+    const math::Rect2D& box = boxed.getLayout().boxes[0].rect;
     EXPECT_FLOAT_EQ(background.position[0], 10.0F + box.x * 2.0F);
     EXPECT_FLOAT_EQ(background.size[1], box.height * 3.0F);
     EXPECT_NEAR(static_cast<double>(background.color >> 24U), 127.5, 1.0);
@@ -396,7 +396,7 @@ TEST_F(TextPainterTest, TurnsAndStretchesTheGradientWithTheText) {
         return math::Vec2{300.0F + scaled.x * std::cos(0.7F) - scaled.y * std::sin(0.7F), 200.0F + scaled.x * std::sin(0.7F) + scaled.y * std::cos(0.7F)};
     };
     // clang-format on
-    const math::Rect& box = layout->lines[0].box;
+    const math::Rect2D& box = layout->lines[0].box;
     EXPECT_NEAR(positionAlong(record, place({box.x, box.y})), 0.0F, 0.0001F);
     EXPECT_NEAR(positionAlong(record, place({box.x, box.getBottom()})), 0.0F, 0.0001F);
     EXPECT_NEAR(positionAlong(record, place(box.getCenter())), 0.5F, 0.0001F);

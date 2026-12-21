@@ -7,7 +7,7 @@
 
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::lighting2d {
@@ -44,7 +44,7 @@ class ShadowMap final {
     static void appendSegments(const Occluder& occluder, std::vector<Segment>& segments);
 
     // Fills a row of `kRowTexels` texels for the light from the segments that cast its shadows, the map and its smaller copies, and returns the axis of directional maps, which cover the bounds.
-    static Axis cast(const Light& light, std::span<const Segment> segments, const math::Rect& bounds, std::span<float> row);
+    static Axis cast(const Light& light, std::span<const Segment> segments, const math::Rect2D& bounds, std::span<float> row);
 
     // Returns how far a point may lie behind the nearest occluder depth and still count as lit, as a fraction of the range, which keeps occluder edges from shadowing themselves.
     [[nodiscard]] static float getBias(const Light& light, const Axis& axis) noexcept;
@@ -66,7 +66,7 @@ class ShadowMap final {
     [[nodiscard]] static bool isEdgeOn(math::Vec2 from, math::Vec2 to) noexcept;
     static void castRadial(const Light& light, std::span<const Segment> segments, std::span<float> row);
     static void reduce(std::span<float> row) noexcept;
-    static Axis castParallel(const Light& light, std::span<const Segment> segments, const math::Rect& bounds, std::span<float> row);
+    static Axis castParallel(const Light& light, std::span<const Segment> segments, const math::Rect2D& bounds, std::span<float> row);
 };
 
 } // namespace haylen::lighting2d

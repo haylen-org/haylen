@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e6fd91d6951d16454753052490dfcdc74c75c32d92ccc0c9b7530477da02f311`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4f6c506081fe86dfe1309870b5c53b39b2fe1d9e27017f92cde8be0f6052b8d6`.
 #pragma once
 
 #include <array>
@@ -14,7 +14,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::platform {
@@ -161,7 +161,7 @@ class DesktopClient final {
         table->setWindowBackground(self, core::ContractValues::toC(color));
     }
 
-    void setWindowFrame(math::Rect frame) const {
+    void setWindowFrame(math::Rect2D frame) const {
         if (table == nullptr) {
             throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }

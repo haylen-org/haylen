@@ -24,7 +24,7 @@ TEST(WindowConfigTest, ReadsTheDesktopOptionsOfHaylenJson) {
     EXPECT_TRUE(config.window.mousePassthrough);
     EXPECT_TRUE(config.window.keepScreenOn);
     ASSERT_TRUE(config.window.position.has_value());
-    EXPECT_EQ(config.window.position->resolve(test::DisplayLayout::twoDisplays(), {400.0F, 100.0F}), (math::Rect{0.0F, 932.0F, 1920.0F, 100.0F}));
+    EXPECT_EQ(config.window.position->resolve(test::DisplayLayout::twoDisplays(), {400.0F, 100.0F}), (math::Rect2D{0.0F, 932.0F, 1920.0F, 100.0F}));
     EXPECT_EQ(core::AppConfig::fromJson(config.toJson()).toJson(), config.toJson());
 
     // A transparent window clears to transparent unless `clearColor` says otherwise, and so does its splash screen.

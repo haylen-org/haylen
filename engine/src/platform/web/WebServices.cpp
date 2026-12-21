@@ -265,7 +265,7 @@ std::string WebServices::getUserDataRefusal() {
 }
 
 // The canvas is the window, and the page gives it no desktop.
-math::Rect WebServices::getWindowFrame() {
+math::Rect2D WebServices::getWindowFrame() {
     return {0.0F, 0.0F, NativeWindow::getFramebufferSize().x / NativeWindow::getScale(), NativeWindow::getFramebufferSize().y / NativeWindow::getScale()};
 }
 
@@ -301,11 +301,11 @@ std::optional<Fold> WebServices::getFold() {
         return std::nullopt;
     }
 
-    return Fold{.bounds = math::Rect::fromMinMax({values[0], values[1]}, {values[2], values[3]}), .axis = values[4] != 0.0F ? Fold::Axis::Vertical : Fold::Axis::Horizontal, .state = values[5] != 0.0F ? Fold::State::HalfOpened : Fold::State::Flat, .separating = values[6] != 0.0F, .occluding = values[7] != 0.0F};
+    return Fold{.bounds = math::Rect2D::fromMinMax({values[0], values[1]}, {values[2], values[3]}), .axis = values[4] != 0.0F ? Fold::Axis::Vertical : Fold::Axis::Horizontal, .state = values[5] != 0.0F ? Fold::State::HalfOpened : Fold::State::Flat, .separating = values[6] != 0.0F, .occluding = values[7] != 0.0F};
 }
 
 // Browsers tell the insets that cutouts take through `env(safe-area-inset-*)`, never the shapes of the cutouts.
-void WebServices::getCutouts(std::vector<math::Rect>& cutouts) {
+void WebServices::getCutouts(std::vector<math::Rect2D>& cutouts) {
     cutouts.clear();
 }
 

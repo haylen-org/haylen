@@ -636,7 +636,7 @@ Returns the fold across the window as a table, or `nil` when no fold crosses it.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `bounds` | `Rect` | The area of the fold in design units. It has no width or no height for a seamless fold, and it covers the hinge of a dual-screen device. |
+| `bounds` | `Rect2D` | The area of the fold in design units. It has no width or no height for a seamless fold, and it covers the hinge of a dual-screen device. |
 | `axis` | string | `'vertical'` for a fold from the top to the bottom of the window, and `'horizontal'` for one from side to side. |
 | `state` | string | `'flat'` or `'halfOpened'`. |
 | `separating` | boolean | Whether the fold splits the window into two segments that content should not cross. A half opened fold and a hinge do. |
@@ -665,7 +665,7 @@ end
 
 ### window.segments()
 
-Returns the areas of the window on each side of a separating fold, as a list of two `Rect` values in design units. The left or top area comes first, and neither holds the bounds of the fold. When the fold does not separate the window, or there is no fold, the list holds the whole window.
+Returns the areas of the window on each side of a separating fold, as a list of two `Rect2D` values in design units. The left or top area comes first, and neither holds the bounds of the fold. When the fold does not separate the window, or there is no fold, the list holds the whole window.
 
 ```lua
 local events = require('haylen.events')
@@ -860,7 +860,7 @@ window.setFocusable(false)
 
 ### window.frame()
 
-Returns the content area of the window, without its title bar and border, as a `Rect` in desktop points.
+Returns the content area of the window, without its title bar and border, as a `Rect2D` in desktop points.
 
 ```lua
 local window = require('haylen.window')
@@ -944,7 +944,7 @@ Lets clicks pass through the window to the desktop and the windows behind it. Th
 
 - `false` gives the whole window the mouse again.
 - `true` lets every click through.
-- A list of regions lets clicks through everywhere except the regions, which keep the mouse for the app. A region is a `Rect`, a table `{x, y, width, height}` or `{x = 0, y = 0, width = 10, height = 10}`, or a polygon as a list of at least three points.
+- A list of regions lets clicks through everywhere except the regions, which keep the mouse for the app. A region is a `Rect2D`, a table `{x, y, width, height}` or `{x = 0, y = 0, width = 10, height = 10}`, or a polygon as a list of at least three points.
 
 Regions are in design units by default, converted with the viewport of the moment. So an app whose layout changes, or whose window resizes, gives them again. The argument `units` set to `'pixels'` takes framebuffer pixels instead. The key `window.mousePassthrough` of `haylen.json` starts the app with `true`.
 

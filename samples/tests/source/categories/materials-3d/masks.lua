@@ -11,7 +11,7 @@ local Masks = haylen.class('Masks', Stage3D)
 
 Masks.yaw = math.rad(-15)
 Masks.pitch = math.rad(18)
-Masks.bounds = m.box({-1.9, 0, -0.4}, {1.9, 1.5, 0.4})
+Masks.bounds = m.box3d({-1.9, 0, -0.4}, {1.9, 1.5, 0.4})
 
 -- The texels of the side of the texture of the screens and of each of its cells, which hold one hole each.
 Masks.texels = 128

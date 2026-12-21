@@ -1232,7 +1232,7 @@ MeshData3D MeshTools3D::bend(const MeshData3D& mesh, const math::Spline3D& curve
 
     const float length = curve.getLength();
     const std::size_t frameCount = std::clamp<std::size_t>(static_cast<std::size_t>(length * 32.0F), 64, 4096);
-    const std::vector<math::CurveFrame> frames = curve.getFrames(frameCount);
+    const std::vector<math::CurveFrame3D> frames = curve.getFrames(frameCount);
     const float step = length / static_cast<float>(frameCount - 1);
     const float front = mesh.box.max.z;
     const float depth = std::max(mesh.box.max.z - mesh.box.min.z, std::numeric_limits<float>::min());
@@ -1251,8 +1251,8 @@ MeshData3D MeshTools3D::bend(const MeshData3D& mesh, const math::Spline3D& curve
         const float place = clamped / step;
         const auto index = std::min(static_cast<std::size_t>(place), frameCount - 2);
         const float blend = place - static_cast<float>(index);
-        const math::CurveFrame& first = frames[index];
-        const math::CurveFrame& second = frames[index + 1];
+        const math::CurveFrame3D& first = frames[index];
+        const math::CurveFrame3D& second = frames[index + 1];
         const math::Vec3 tangent = math::Vec3::lerp(first.tangent, second.tangent, blend).getNormalized();
         const math::Vec3 normal = math::Vec3::lerp(first.normal, second.normal, blend).getNormalized();
         const math::Vec3 binormal = math::Vec3::lerp(first.binormal, second.binormal, blend).getNormalized();

@@ -7,11 +7,11 @@ namespace haylen::ui {
 PopupPlacement::Placement PopupPlacement::place(const Request& request) noexcept {
     const Side side = chooseSide(request);
     const float room = std::max(0.0F, getRoom(request, side));
-    const math::Rect& anchor = request.anchor;
-    const math::Rect& area = request.area;
+    const math::Rect2D& anchor = request.anchor;
+    const math::Rect2D& area = request.area;
 
     // The popup shrinks to the room on its side across the anchor and to the area along it, so its content scrolls when it is larger.
-    math::Rect frame;
+    math::Rect2D frame;
     if (isVertical(side)) {
         frame.width = std::min(request.size.x, area.width);
         frame.height = std::min(request.size.y, room);
@@ -49,8 +49,8 @@ bool PopupPlacement::isVertical(Side side) noexcept {
 }
 
 float PopupPlacement::getRoom(const Request& request, Side side) noexcept {
-    const math::Rect& anchor = request.anchor;
-    const math::Rect& area = request.area;
+    const math::Rect2D& anchor = request.anchor;
+    const math::Rect2D& area = request.area;
     switch (side) {
     case Side::Bottom:
         return area.getBottom() - anchor.getBottom() - request.gap;

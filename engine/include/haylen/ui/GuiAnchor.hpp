@@ -4,7 +4,7 @@
 #include <optional>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::ui {
@@ -14,8 +14,8 @@ class GuiAnchor {
   public:
     // What the UI knows of the frame: the whole visible screen and the safe area in UI units, without the lift of the on-screen keyboard, the number of the frame, which grows by one each frame the UI draws, and its seconds of real time.
     struct Frame {
-        math::Rect display{};
-        math::Rect safe{};
+        math::Rect2D display{};
+        math::Rect2D safe{};
         std::uint64_t number = 0;
         float seconds = 0.0F;
     };
@@ -36,7 +36,7 @@ class GuiAnchor {
         float opacity = 1.0F;
         float distance = 0.0F;
         bool clampToScreen = false;
-        math::Rect area{};
+        math::Rect2D area{};
         bool arrow = false;
         bool moving = false;
         std::optional<Leader> leader{};

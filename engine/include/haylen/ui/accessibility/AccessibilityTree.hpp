@@ -12,7 +12,7 @@
 
 #include <imgui.h>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 
@@ -37,7 +37,7 @@ class AccessibilityTree final {
     void beginFrame() noexcept;
 
     // Wrap the drawing of a component, whose bounds are in UI coordinates.
-    void enter(Context& context, const Component& component, ImGuiID node, const math::Rect& bounds);
+    void enter(Context& context, const Component& component, ImGuiID node, const math::Rect2D& bounds);
     void leave(const FocusNavigator& focus);
 
     // Names the first element that describes itself from here on with the label of a field around it, such as the control inside a form field, until `endFieldLabel` brings back the label that named elements before. Returns that label.
@@ -47,13 +47,13 @@ class AccessibilityTree final {
     }
 
     // Adds an element that no focus target answers, such as a message that the navigation draws over every GUI, while the tree is enabled.
-    void addElement(const Context& context, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label);
+    void addElement(const Context& context, std::uint64_t id, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label);
 
     // Marks the element of the component being drawn as one that clips its children to its bounds, with how far its content scrolled in UI units, once the component pushed the clip of its content, while the tree is enabled. The children that draw inside that clip keep their whole boxes, which the screen reader cuts to the element.
     void clipChildren(const Context& context, math::Vec2 offset);
 
     // Adds the elements of a provider under an element of their own, the graft point, such as the elements of a layer that draws without nodes, while the tree is enabled. The actions of screen readers on those elements reach the provider through `perform` while it lives.
-    void graft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label);
+    void graft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, std::uint64_t id, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label);
 
     // Adds an element that the provider being grafted describes, by the id it gives the element and the id of its parent, where 0 is the graft point, with its bounds in UI units. Only a provider calls it, from its `describe`.
     void addProvided(const Context& context, const platform::AccessibilityElement& element);
@@ -62,21 +62,21 @@ class AccessibilityTree final {
     bool performProvided(std::uint64_t element, platform::AccessibilityElement::Action action);
 
     // Wrap the parts of the component being drawn that an element of their own holds, such as the menu around its items, while the tree is enabled.
-    void beginGroup(const Context& context, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label);
+    void beginGroup(const Context& context, std::uint64_t id, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label);
     void endGroup();
 
     // Wrap a part of the component being drawn that is one element whose descendants' labels merge into its own, such as a row of a collection, which a screen reader reads and activates whole through the focus target of the part, while the tree is enabled. The texts drawn inside it make no elements of their own, and the other elements inside it are its children.
-    void beginMerged(const Context& context, ImGuiID target, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::uint8_t states);
+    void beginMerged(const Context& context, ImGuiID target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::uint8_t states);
     void endMerged();
 
     // Adds a part of the component being drawn as an element of its own, with the focus target that its actions reach, while the tree is enabled.
-    void addPart(const Context& context, ImGuiID target, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
+    void addPart(const Context& context, ImGuiID target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
 
     // Adds a part of the component being drawn that holds a value, such as a bar or the field of a picker, with the value as people read it and the actions that its focus target takes besides the focus, while the tree is enabled.
-    void addValuePart(const Context& context, ImGuiID target, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value, std::uint8_t actions);
+    void addValuePart(const Context& context, ImGuiID target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value, std::uint8_t actions);
 
     // Adds a button of the component being drawn that takes no focus, such as the grabber of a sheet or the action of a message, while the tree is enabled. A screen reader presses it through `press`, and the code that draws it hears the press from `takePress` in the next frame.
-    void addButton(const Context& context, ImGuiID item, const math::Rect& bounds, std::string_view label);
+    void addButton(const Context& context, ImGuiID item, const math::Rect2D& bounds, std::string_view label);
 
     // Presses the button of `addButton` that an element of the last frame is, and returns whether the element is one.
     bool press(std::uint64_t element) noexcept;
@@ -112,7 +112,7 @@ class AccessibilityTree final {
         std::optional<std::size_t> element{};
         std::size_t firstTarget = 0;
         bool hidden = false;
-        std::optional<math::Rect> contentClip{};
+        std::optional<math::Rect2D> contentClip{};
     };
 
     // A provider whose elements the frame grafted, and the id that its elements start from.
@@ -128,7 +128,7 @@ class AccessibilityTree final {
     };
 
     // Takes the next element of the frame with its final id, reusing the one an earlier frame kept in that place.
-    platform::AccessibilityElement& add(const Context& context, std::uint64_t id, const math::Rect& bounds);
+    platform::AccessibilityElement& add(const Context& context, std::uint64_t id, const math::Rect2D& bounds);
     [[nodiscard]] std::uint64_t getParent() const noexcept;
     [[nodiscard]] std::uint64_t getNode() const noexcept;
     [[nodiscard]] std::uint64_t getNodeId(const Context& context, const Component& component, ImGuiID drawId) const noexcept;
@@ -136,7 +136,7 @@ class AccessibilityTree final {
 
     // Joins the id of a node and the id of one of its parts into an id that no other pair is likely to give and that is never 0.
     [[nodiscard]] static std::uint64_t combine(std::uint64_t node, std::uint64_t part) noexcept;
-    [[nodiscard]] static bool isSameClip(const math::Rect& first, const math::Rect& second) noexcept;
+    [[nodiscard]] static bool isSameClip(const math::Rect2D& first, const math::Rect2D& second) noexcept;
 
     static constexpr float kClipTolerance = 0.5F;
 

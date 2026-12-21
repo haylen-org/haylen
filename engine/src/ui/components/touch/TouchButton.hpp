@@ -4,7 +4,7 @@
 #include <string_view>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
@@ -54,7 +54,7 @@ class TouchButton final : public Component {
 
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context& context) override;
     [[nodiscard]] bool reportsPresses() const noexcept override {
@@ -64,7 +64,7 @@ class TouchButton final : public Component {
   private:
     static constexpr float kMinLabelScale = 0.5F;
 
-    void paintLabel(Painter& painter, Context& context, const math::Rect& circle, std::string_view shown);
+    void paintLabel(Painter& painter, Context& context, const math::Rect2D& circle, std::string_view shown);
 
     std::string action;
     TextValue text;

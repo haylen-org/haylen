@@ -57,7 +57,7 @@ ManyLights.actions = {
 
 function ManyLights:enter()
     local world = self:renderWorld()
-    self:look({bounds = m.box({-ManyLights.extent, 0, -ManyLights.extent}, {ManyLights.extent, 4, ManyLights.extent})})
+    self:look({bounds = m.box3d({-ManyLights.extent, 0, -ManyLights.extent}, {ManyLights.extent, 4, ManyLights.extent})})
     self:ground()
 
     -- The town lies at night, so the sun and the sky of the stage only hint at its shapes and the lanterns light it.
@@ -255,7 +255,7 @@ end
 
 -- A tap or the action button calls the lanterns to the point of the ground under it.
 function ManyLights:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         self:call(hit.point)
     end

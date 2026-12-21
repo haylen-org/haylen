@@ -158,7 +158,7 @@ function PhysicsView3D:carry(ray, pane, phase)
         if not reach.hand:grab(scaled) then
             return false
         end
-        reach.plane = m.planeFromPoint(-self:eye(pane).forward, reach.hand.handle)
+        reach.plane = m.plane3dFromPoint(-self:eye(pane).forward, reach.hand.handle)
         self.touched = true
     elseif phase == 'moved' and reach.hand.holding then
         local hit = scaled:cast(reach.plane)
@@ -375,7 +375,7 @@ function PhysicsView3D:syncWater(entry)
     graphics3d.setWaves(entry.material, field.waves, field.time)
     graphics3d.setWaterExclusions(entry.material, field:exclusionBoxes())
     local height = field.waves.maxHeight
-    entry.mesh:setBounds(m.box({entry.x - height, -field.size.y, entry.z - height}, {entry.x + entry.width + height, height, entry.z + entry.depth + height}))
+    entry.mesh:setBounds(m.box3d({entry.x - height, -field.size.y, entry.z - height}, {entry.x + entry.width + height, height, entry.z + entry.depth + height}))
     entry.instance.transform = m.compose({field.position.x, field.position.y + field.size.y * 0.5, field.position.z})
 end
 
@@ -410,7 +410,7 @@ function PhysicsView3D:extent()
         PhysicsView3D.grow(extent, box.min)
         PhysicsView3D.grow(extent, box.max)
     end
-    return m.box(extent.low, extent.high)
+    return m.box3d(extent.low, extent.high)
 end
 
 -- Takes out the mesh of every shown thing that its world destroyed, such as the pieces of a fracture that lived their time, so the view keeps only what still lives.

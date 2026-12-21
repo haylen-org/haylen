@@ -12,7 +12,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Transform.hpp"
@@ -50,7 +50,7 @@ class CollectionCell final : public std::enable_shared_from_this<CollectionCell>
     void command(Context& context, std::string_view part, std::string_view name, const core::Json& arguments);
 
     // Returns where the cell, or a part of it when one is named, drew in the last frame of the UI, in UI coordinates, or nothing when it did not draw then, such as a cell bound ahead of the view. Throws for an unknown part.
-    [[nodiscard]] std::optional<math::Rect> getBounds(const Context& context, std::optional<std::string_view> part = std::nullopt) const;
+    [[nodiscard]] std::optional<math::Rect2D> getBounds(const Context& context, std::optional<std::string_view> part = std::nullopt) const;
 
     // The id of the item the cell shows, empty for an item that did not load yet.
     [[nodiscard]] const std::string& getItem() const noexcept {
@@ -96,7 +96,7 @@ class CollectionCell final : public std::enable_shared_from_this<CollectionCell>
     bool stale = false;
 
     // Where the cell drew last, where it drew before a change of the items, how far it still lies from its place while it slides there, and how much it shows while it fades in or out.
-    math::Rect placed;
+    math::Rect2D placed;
     std::optional<math::Vec2> origin;
     math::Vec2 slide;
     float opacity = 1.0F;

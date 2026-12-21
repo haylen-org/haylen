@@ -231,7 +231,7 @@ IFACEMETHODIMP WindowsAccessibilityElement::get_BoundingRectangle(UiaRect* recta
         return kElementNotAvailable;
     }
 
-    const math::Rect screen = owner->toScreen(element->bounds);
+    const math::Rect2D screen = owner->toScreen(element->bounds);
     *rectangle = {.left = screen.x, .top = screen.y, .width = screen.width, .height = screen.height};
     return S_OK;
 }

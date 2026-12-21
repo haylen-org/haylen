@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/TextInput.hpp"
 
 namespace haylen::input {
@@ -22,7 +22,7 @@ class AppTextField final {
         std::string text;
         int selectionStart = 0;
         int selectionEnd = 0;
-        math::Rect bounds{};
+        math::Rect2D bounds{};
         platform::TextInput::Options options{};
     };
 

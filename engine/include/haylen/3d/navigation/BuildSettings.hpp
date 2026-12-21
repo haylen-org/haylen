@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 
 namespace haylen::navigation3d {
 
@@ -60,7 +60,7 @@ struct BuildSettings {
     std::size_t maxObstacles = 256;
 
     // The part of the world to bake, all the geometry by default.
-    std::optional<math::Box> bounds{};
+    std::optional<math::Box3D> bounds{};
 
     static constexpr std::size_t kMinPolygonVertices = 3;
     static constexpr std::size_t kMaxPolygonVertices = 6;

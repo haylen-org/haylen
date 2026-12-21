@@ -150,7 +150,7 @@ function OrbitView:moveSubject(middle)
         return
     end
     local half = (self.bounds.max - self.bounds.min) * 0.5
-    self.bounds = m.box(middle - half, middle + half)
+    self.bounds = m.box3d(middle - half, middle + half)
     if self.control then
         local target = middle + self.targetOffset
         self.control.targetBounds = OrbitView.targetBounds(self.bounds, target)
@@ -161,7 +161,7 @@ end
 -- The box that the target of the orbit stays in: the subject with half its size of room on each side, and the target that the framing found, which lies on the axis of the view at the depth of the middle of the subject and so may lie outside that room, below a wide and flat subject seen from low.
 function OrbitView.targetBounds(bounds, target)
     local half = (bounds.max - bounds.min) * 0.5
-    return m.box(bounds.min - half, bounds.max + half):merged(target)
+    return m.box3d(bounds.min - half, bounds.max + half):merged(target)
 end
 
 -- The turn of the camera around the vertical as the camera stands now, in radians, which grows as the camera circles to its right.
@@ -178,7 +178,7 @@ end
 
 -- The part of the rectangle of a pane under its caption, which the camera of the pane draws into.
 function OrbitView:viewOf(rect)
-    return m.rect(rect.x, rect.y + self.caption, rect.width, rect.height - self.caption)
+    return m.rect2d(rect.x, rect.y + self.caption, rect.width, rect.height - self.caption)
 end
 
 -- The largest part of the view that no cover reaches: each cover that lies over the view keeps the side of the view beside it with the most room.
@@ -189,10 +189,10 @@ function OrbitView:freeOf(view)
         local right, bottom = math.min(free.x + free.width, cover.x + cover.width), math.min(free.y + free.height, cover.y + cover.height)
         if right > left and bottom > top then
             local sides = {
-                m.rect(free.x, free.y, left - free.x, free.height),
-                m.rect(right, free.y, free.x + free.width - right, free.height),
-                m.rect(free.x, free.y, free.width, top - free.y),
-                m.rect(free.x, bottom, free.width, free.y + free.height - bottom),
+                m.rect2d(free.x, free.y, left - free.x, free.height),
+                m.rect2d(right, free.y, free.x + free.width - right, free.height),
+                m.rect2d(free.x, free.y, free.width, top - free.y),
+                m.rect2d(free.x, bottom, free.width, free.y + free.height - bottom),
             }
             local best = sides[1]
             for _, side in ipairs(sides) do
@@ -223,20 +223,20 @@ function OrbitView:split(stage, layout)
         local height = (stage.height - OrbitView.gap) / 2
         for index = 1, count do
             local column, row = (index - 1) % 2, (index - 1) // 2
-            rects[index] = m.rect(stage.x + column * (width + OrbitView.gap), stage.y + row * (height + OrbitView.gap), width, height)
+            rects[index] = m.rect2d(stage.x + column * (width + OrbitView.gap), stage.y + row * (height + OrbitView.gap), width, height)
         end
         return rects
     end
     if layout == 'columns' then
         local width = (stage.width - OrbitView.gap * (count - 1)) / count
         for index = 1, count do
-            rects[index] = m.rect(stage.x + (index - 1) * (width + OrbitView.gap), stage.y, width, stage.height)
+            rects[index] = m.rect2d(stage.x + (index - 1) * (width + OrbitView.gap), stage.y, width, stage.height)
         end
         return rects
     end
     local height = (stage.height - OrbitView.gap * (count - 1)) / count
     for index = 1, count do
-        rects[index] = m.rect(stage.x, stage.y + (index - 1) * (height + OrbitView.gap), stage.width, height)
+        rects[index] = m.rect2d(stage.x, stage.y + (index - 1) * (height + OrbitView.gap), stage.width, height)
     end
     return rects
 end
@@ -493,7 +493,7 @@ function OrbitView:drawBackdrop(stage)
     end
     for _, pane in ipairs(self.panes) do
         local rect = pane.rect or stage
-        graphics2d.drawRect(m.rect(rect.x, rect.y, rect.width, self.caption), OrbitView.backdropStops[1][2])
+        graphics2d.drawRect(m.rect2d(rect.x, rect.y, rect.width, self.caption), OrbitView.backdropStops[1][2])
     end
 end
 

@@ -25,7 +25,7 @@ class AndroidTextInput final : public TextInput {
     void finish() override;
     void setVisibleFields(std::span<const Field> fields, float tapSlop) override;
     void submitForm(std::uint64_t form) override;
-    void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) override;
+    void showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands) override;
     void hideEditMenu() override;
 
     // Whether the hidden field edits a text field of the UI, which then takes the keys of hardware keyboards itself.

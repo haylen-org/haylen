@@ -11,7 +11,7 @@
 
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/input/Controls.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NavigationInput.hpp"
@@ -62,8 +62,8 @@ class GuiLayer final : public Layer {
 
     // The UI lists what it draws in a frame between these calls, from the bottom: each GUI with the clip it drew in and whether it took no input, and each region with its area and the pane it drew in. The layer hit tests them until the next frame. The end lets go of the pointers, keys and actions whose nodes stopped drawing in the frame.
     void beginShowing() noexcept;
-    void show(const std::shared_ptr<Gui>& gui, const std::optional<math::Rect>& clip, bool inert);
-    void showRegion(const std::shared_ptr<PointerRegion>& region, const math::Rect& area, std::optional<Panes::Id> pane);
+    void show(const std::shared_ptr<Gui>& gui, const std::optional<math::Rect2D>& clip, bool inert);
+    void showRegion(const std::shared_ptr<PointerRegion>& region, const math::Rect2D& area, std::optional<Panes::Id> pane);
     void endShowing(std::uint64_t frame);
 
     // Gives the pointers held still long enough to their long presses, at the real time of the UI in seconds.
@@ -146,8 +146,8 @@ class GuiLayer final : public Layer {
     struct Shown {
         std::weak_ptr<Gui> gui{};
         std::weak_ptr<PointerRegion> region{};
-        std::optional<math::Rect> clip{};
-        math::Rect area{};
+        std::optional<math::Rect2D> clip{};
+        math::Rect2D area{};
         std::optional<Panes::Id> pane;
         bool inert = false;
     };

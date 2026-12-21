@@ -21,7 +21,7 @@ Shadows.spotHeight = 3
 Shadows.lampHeight = 0.9
 Shadows.crateSize = 0.6
 Shadows.crateCount = 6
-Shadows.bounds = m.box({-2.7, 0, -1.4}, {2.7, 3, 2.5})
+Shadows.bounds = m.box3d({-2.7, 0, -1.4}, {2.7, 3, 2.5})
 
 Shadows.code = [[
 sun.shadowCascades = 4
@@ -44,7 +44,7 @@ function Shadows:enter()
         world:add({mesh = self.boxMesh, materials = {self:material('scenery')}, transform = m.compose({x, height / 2, -0.9}, nil, {0.8, height, 0.8})})
     end
     -- A glass box casts no shadow, as a window lets the light through.
-    local glassBox = m.box({-0.4, 0, 1.6}, {0.4, 0.8, 2.4})
+    local glassBox = m.box3d({-0.4, 0, 1.6}, {0.4, 0.8, 2.4})
     world:add({mesh = self.boxMesh, materials = {self:material('glass')}, transform = m.compose({0, 0.4, 2}, nil, {0.8, 0.8, 0.8}), castsShadows = false})
     self:label({text = 'Glass casts no shadow', at = m.vec3(0, 0.8, 2), around = glassBox})
 
@@ -60,7 +60,7 @@ function Shadows:enter()
     self:aimSpot()
     self.crates = {}
 
-    local box = m.box({-5, 0, -5}, {5, 6, 5})
+    local box = m.box3d({-5, 0, -5}, {5, 6, 5})
     self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = Shadows.center, color = Test.warm, get = function() return self.sunPoint end, set = function(point) self:moveSun(point) end})
     self:addHandle({id = 'spot', text = 'Spot', box = box, color = Test.accent, get = function() return self.lights.spot.position end, set = function(point)
         self.lights.spot.position = point
@@ -96,7 +96,7 @@ end
 
 -- A tap or the action button puts a crate where it meets the top of the plinth, and once the plinth holds every crate, the oldest one moves there instead.
 function Shadows:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     local reach = Stage3D.plinthRoom + Shadows.crateSize / 2
     local box = Shadows.bounds
     if not hit or hit.point.x < box.min.x - reach or hit.point.x > box.max.x + reach or hit.point.z < box.min.z - reach or hit.point.z > box.max.z + reach then

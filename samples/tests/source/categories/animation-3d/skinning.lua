@@ -57,12 +57,12 @@ function Skinning:enter()
         end
         self.views[pane] = view
     end
-    self:look({bounds = m.box({-1, 0, -0.6}, {1, 2, 0.6})})
+    self:look({bounds = m.box3d({-1, 0, -0.6}, {1, 2, 0.6})})
     self:ground()
     self:title(1, 'Blended matrices')
     self:title(2, 'Dual quaternions')
 
-    self:addHandle({id = 'ball', text = 'Ball', color = Test.warm, box = m.box({-2.5, 0.3, -2.5}, {2.5, 2.5, 2.5}), get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
+    self:addHandle({id = 'ball', text = 'Ball', color = Test.warm, box = m.box3d({-2.5, 0.3, -2.5}, {2.5, 2.5, 2.5}), get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
     self:frame({
         hint = 'One pose bends the character twice: blended matrices on the left and dual quaternions on the right. Twist the left hand and see the forearm pinch thin on the left and keep its volume on the right. The head turns to the ball on top of the clip.',
         act = 'Put the ball there',
@@ -119,7 +119,7 @@ function Skinning:pickClip(name)
 end
 
 function Skinning:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), self.ballPoint))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), self.ballPoint))
     if hit then
         self.ballPoint = m.vec3(m.clamp(hit.point.x, -2.5, 2.5), self.ballPoint.y, m.clamp(hit.point.z, -2.5, 2.5))
     end

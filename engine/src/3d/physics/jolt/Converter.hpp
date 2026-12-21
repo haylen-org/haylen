@@ -4,7 +4,7 @@
 
 #include <Jolt/Geometry/AABox.h>
 
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -33,7 +33,7 @@ class Converter final {
     [[nodiscard]] static math::Quat fromJolt(JPH::QuatArg value) noexcept {
         return {value.GetX(), value.GetY(), value.GetZ(), value.GetW()};
     }
-    [[nodiscard]] static math::Box fromJolt(const JPH::AABox& value) noexcept {
+    [[nodiscard]] static math::Box3D fromJolt(const JPH::AABox& value) noexcept {
         return {fromJolt(value.mMin), fromJolt(value.mMax)};
     }
 };

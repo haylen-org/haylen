@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/3d/terrain/Terrain3D.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -21,7 +21,7 @@ class TerrainScatter3D final {
         int map = 0;
         float spacing = 1.0F;
         std::uint64_t seed = 1;
-        std::optional<math::Box> region{};
+        std::optional<math::Box3D> region{};
         float minScale = 1.0F;
         float maxScale = 1.0F;
         float maxSlope = math::Math::kHalfPi;

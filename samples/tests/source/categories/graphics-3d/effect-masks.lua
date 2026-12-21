@@ -9,7 +9,7 @@ local Stage3D = require('harness.stage3d')
 
 local EffectMasks = haylen.class('EffectMasks', Stage3D)
 
-EffectMasks.bounds = m.box({-1.3, 0, -0.6}, {1.3, 1.0, 0.6})
+EffectMasks.bounds = m.box3d({-1.3, 0, -0.6}, {1.3, 1.0, 0.6})
 EffectMasks.yaw = math.rad(-18)
 EffectMasks.pitch = math.rad(20)
 

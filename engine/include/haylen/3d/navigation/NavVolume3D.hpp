@@ -12,7 +12,7 @@
 #include "haylen/3d/navigation/QueryFilter.hpp"
 #include "haylen/3d/navigation/SourceGeometry.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::navigation3d {
@@ -27,7 +27,7 @@ class NavVolume3D final {
     struct Settings {
         float cellSize = 0.5F;
         float agentRadius = 0.5F;
-        std::optional<math::Box> bounds{};
+        std::optional<math::Box3D> bounds{};
 
         // The most voxels a volume holds on its longest side.
         static constexpr std::size_t kMaxSideCells = std::size_t{1} << 14U;
@@ -72,7 +72,7 @@ class NavVolume3D final {
 
     // An open cell, such as to draw the volume.
     struct Cell {
-        math::Box box;
+        math::Box3D box;
         std::uint8_t area = 0;
     };
 
@@ -91,7 +91,7 @@ class NavVolume3D final {
     [[nodiscard]] const Settings& getSettings() const noexcept;
 
     // The box the voxels fill, which holds the bounds of the settings.
-    [[nodiscard]] const math::Box& getBounds() const noexcept;
+    [[nodiscard]] const math::Box3D& getBounds() const noexcept;
     [[nodiscard]] std::size_t getCellCount() const noexcept;
 
     // The names of the areas from area 1 on, where `open` comes first, and the area of a name. Throws `std::invalid_argument` for a name that the volume does not hold.

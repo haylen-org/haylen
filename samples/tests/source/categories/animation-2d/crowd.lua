@@ -95,7 +95,7 @@ function Crowd:build()
     end, {owner = self})
 
     local margin = math.max(dx, dy) * 3
-    self.meadow = Meadow(m.rect(-margin, -margin, self.size[1] + margin * 2, self.size[2] + margin * 2), math.max(dx, dy) * 1.6, m.rect(-dx, -dy, self.size[1] + dx * 2, self.size[2] + dy * 2))
+    self.meadow = Meadow(m.rect2d(-margin, -margin, self.size[1] + margin * 2, self.size[2] + margin * 2), math.max(dx, dy) * 1.6, m.rect2d(-dx, -dy, self.size[1] + dx * 2, self.size[2] + dy * 2))
     self.wavePosition = nil
 end
 

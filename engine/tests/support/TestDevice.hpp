@@ -91,7 +91,7 @@ class TestDevice final : public platform::HeadlessDevice {
     [[nodiscard]] platform::Window::Passthrough getMousePassthrough() const noexcept {
         return passthrough;
     }
-    [[nodiscard]] const std::vector<math::Polygon::Outline>& getPassthroughRegions() const noexcept {
+    [[nodiscard]] const std::vector<math::Polygon2D::Outline>& getPassthroughRegions() const noexcept {
         return passthroughRegions;
     }
     [[nodiscard]] int getDragCount() const noexcept {
@@ -104,7 +104,7 @@ class TestDevice final : public platform::HeadlessDevice {
     }
 
     // Moves the window on the desktop, as the person does.
-    void setFrame(const math::Rect& value) noexcept {
+    void setFrame(const math::Rect2D& value) noexcept {
         frame = value;
     }
 
@@ -135,7 +135,7 @@ class TestDevice final : public platform::HeadlessDevice {
     void answerHeldMouseMode(platform::SystemAnswer value);
 
     // The screen around the app: its cutouts in framebuffer pixels, its fold, its safe area and the height of its status bar, which covers the top of the screen while it shows, like the status bar of a phone.
-    void setCutouts(std::vector<math::Rect> value) {
+    void setCutouts(std::vector<math::Rect2D> value) {
         screenCutouts = std::move(value);
     }
     void setFold(std::optional<platform::Fold> value) noexcept {

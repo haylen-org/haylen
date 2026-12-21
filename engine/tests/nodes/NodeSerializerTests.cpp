@@ -74,7 +74,7 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtreesWithTheirComponent
     const Component sprite = tank.findComponent(getNodes().getComponentTypes().find("sprite2d"));
     const graphics2d::Graphics2DPlugin& graphics = fixture.engine().getService<graphics2d::Graphics2DPlugin>();
     EXPECT_EQ(graphics.getSprite(sprite).texture.getOptions().filter, graphics::Texture::Filter::Linear);
-    EXPECT_EQ(graphics.getSprite(sprite).source, (math::Rect{0.0F, 0.0F, 16.0F, 16.0F}));
+    EXPECT_EQ(graphics.getSprite(sprite).source, (math::Rect2D{0.0F, 0.0F, 16.0F, 16.0F}));
     EXPECT_FLOAT_EQ(nodes2d::Node2D::from(tree->find("first/turret")).getRotation(), 0.5F);
     EXPECT_TRUE(tree->find("first/turret").hasTag("weapon"));
 

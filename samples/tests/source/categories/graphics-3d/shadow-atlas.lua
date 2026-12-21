@@ -25,7 +25,7 @@ ShadowAtlas.colors = {{r = 1, g = 0.78, b = 0.55, a = 1}, {r = 1, g = 0.97, b = 
 -- The faint sky of the night, which leaves the light of the spots to show their shadows.
 ShadowAtlas.skyIntensity = 0.12
 
-ShadowAtlas.bounds = m.box({-7.6, 0, -7.6}, {7.6, 2.9, 7.6})
+ShadowAtlas.bounds = m.box3d({-7.6, 0, -7.6}, {7.6, 2.9, 7.6})
 ShadowAtlas.yaw = math.rad(-20)
 ShadowAtlas.pitch = math.rad(30)
 

@@ -9,7 +9,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -20,7 +20,7 @@ struct StaticBatchResource {
     graphics::GpuObject<gpu::Device::Buffer> buffer;
     std::size_t count = 0;
     graphics::Texture texture;
-    math::Rect bounds{};
+    math::Rect2D bounds{};
 
     // The submission of the renderer that last kept the batch alive until it ends.
     std::uint64_t retainEpoch = 0;

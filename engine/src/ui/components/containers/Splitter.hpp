@@ -11,7 +11,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -66,8 +66,8 @@ class Splitter final : public Component {
 
   protected:
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
 
@@ -105,17 +105,17 @@ class Splitter final : public Component {
     void shareRoom(Context& context, float span);
 
     // The rectangle along the gutter of a handle, of the thickness across the axis, centered on the gutter.
-    [[nodiscard]] math::Rect getHandleRect(Context& context, const math::Rect& bounds, std::size_t index, float thickness) const;
+    [[nodiscard]] math::Rect2D getHandleRect(Context& context, const math::Rect2D& bounds, std::size_t index, float thickness) const;
 
     // The distance of a point from the start of the splitter along its axis, which a right to left UI counts from the right.
-    [[nodiscard]] float getAlong(Context& context, const math::Rect& bounds, math::Vec2 point) const;
+    [[nodiscard]] float getAlong(Context& context, const math::Rect2D& bounds, math::Vec2 point) const;
 
     // Gives the pane before a handle a length within the minimum sizes of the two panes it splits, out of the length of both, keeps the shares of the other panes and returns whether the handle moved.
     bool moveHandle(std::size_t index, float before, float pair);
     void storeShares();
 
     static void drawPane(Context& context, Component& pane);
-    void followHandles(Context& context, const math::Rect& bounds);
+    void followHandles(Context& context, const math::Rect2D& bounds);
     void followFocus(Context& context);
 
     // Announces the collapse or the expansion that the width of the last layout asks for, and applies it in the next frame.

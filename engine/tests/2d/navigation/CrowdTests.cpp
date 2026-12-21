@@ -173,15 +173,15 @@ TEST(SteeringTest, AlignsCoheresAndAvoidsObstacles) {
     EXPECT_EQ(agent.cohesion({}), math::Vec2());
 
     // A rock slightly left of the path pushes the agent to the other side, harder when it is closer.
-    const std::vector<math::Circle> rocks{{{50.0F, -5.0F}, 10.0F}, {{200.0F, 0.0F}, 10.0F}};
+    const std::vector<math::Circle2D> rocks{{{50.0F, -5.0F}, 10.0F}, {{200.0F, 0.0F}, 10.0F}};
     const math::Vec2 swerve = agent.avoid(rocks, 100.0F);
     EXPECT_EQ(swerve.x, 0.0F);
     EXPECT_GT(swerve.y, 0.0F);
-    EXPECT_GT(swerve.y, agent.avoid(std::vector<math::Circle>{{{80.0F, -5.0F}, 10.0F}}, 100.0F).y);
+    EXPECT_GT(swerve.y, agent.avoid(std::vector<math::Circle2D>{{{80.0F, -5.0F}, 10.0F}}, 100.0F).y);
     EXPECT_EQ(agent.avoid(rocks, 20.0F), math::Vec2());
     const navigation2d::SteeringAgent resting{.position = {}, .velocity = {}, .maxSpeed = 100.0F, .maxForce = 50.0F};
     EXPECT_EQ(resting.avoid(rocks, 100.0F), math::Vec2());
-    EXPECT_NE(agent.avoid(std::vector<math::Circle>{{{50.0F, 0.0F}, 10.0F}}, 100.0F), math::Vec2());
+    EXPECT_NE(agent.avoid(std::vector<math::Circle2D>{{{50.0F, 0.0F}, 10.0F}}, 100.0F), math::Vec2());
 }
 
 // An agent on its target or on its threat has no direction to steer along, so it wants to stop, while a position that is not a number raises the error of the vector.

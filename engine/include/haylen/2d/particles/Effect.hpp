@@ -17,7 +17,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/FloatRange.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::particles2d {
@@ -96,7 +96,7 @@ struct Effect {
     static Part readPart(const core::JsonReader& entry, std::string_view path, Context& context);
 
     [[nodiscard]] static math::FloatRange readRange(const core::JsonReader& value);
-    [[nodiscard]] static math::Rect readRect(const core::JsonReader& value);
+    [[nodiscard]] static math::Rect2D readRect(const core::JsonReader& value);
     [[nodiscard]] static std::size_t readCount(const core::JsonReader& value);
     [[nodiscard]] static int readInt(const core::JsonReader& value);
     [[nodiscard]] static EmitterConfig::CountRange readCountRange(const core::JsonReader& value);

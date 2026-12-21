@@ -16,7 +16,7 @@
 #include "haylen/3d/navigation/QueryFilter.hpp"
 #include "haylen/3d/navigation/SourceGeometry.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -94,7 +94,7 @@ class NavMesh final {
     [[nodiscard]] static NavMesh decode(std::span<const std::uint8_t> bytes, std::string_view file);
 
     [[nodiscard]] const BuildSettings& getSettings() const noexcept;
-    [[nodiscard]] const math::Box& getBounds() const noexcept;
+    [[nodiscard]] const math::Box3D& getBounds() const noexcept;
     [[nodiscard]] std::size_t getTileCount() const noexcept;
     [[nodiscard]] std::size_t getPolygonCount() const noexcept;
 
@@ -133,7 +133,7 @@ class NavMesh final {
     [[nodiscard]] std::size_t getLinkCount() const noexcept;
 
     // Bakes the tiles that touch the bounds again from the geometry in the next `update`, such as after a wall fell. The links of the geometry stay out, since links belong to the mesh. Throws `std::invalid_argument` for bounds outside the bounds the mesh was baked for.
-    void rebuild(std::shared_ptr<const SourceGeometry> source, const math::Box& area);
+    void rebuild(std::shared_ptr<const SourceGeometry> source, const math::Box3D& area);
 
     // Starts the rebuild of every tile that changed, each in a job of its own on the task pool, or on the calling thread without jobs, and puts the tiles that finished in place, which ends the polygon references of the tiles they replace.
     void update(core::JobSystem* jobs);

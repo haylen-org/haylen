@@ -9,7 +9,7 @@ void SecretField::describe(KindBuilder<SecretField>& builder) {
     describeTextEntry(builder);
 }
 
-void SecretField::render(Context& context, const math::Rect&) {
+void SecretField::render(Context& context, const math::Rect2D&) {
     drawEntry(context);
 }
 

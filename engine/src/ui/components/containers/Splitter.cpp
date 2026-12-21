@@ -218,7 +218,7 @@ math::Vec2 Splitter::measureContent(LayoutContext& layout, const Constraints& co
 }
 
 // The panes follow each other from the start of the splitter, each with a gutter for its handle after it, and a collapsed splitter gives its first pane the whole of its bounds.
-void Splitter::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void Splitter::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     settleCollapse(context);
     compact = collapse.has_value() && bounds.width < *collapse;
@@ -236,14 +236,14 @@ void Splitter::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
     std::size_t index = 0;
     for (Component* pane : getLayoutChildren()) {
         const float length = lengths[index];
-        const math::Rect area = isVertical() ? math::Rect{bounds.x, bounds.y + offset, bounds.width, length} : context.mirror({bounds.x + offset, bounds.y, length, bounds.height}, bounds);
+        const math::Rect2D area = isVertical() ? math::Rect2D{bounds.x, bounds.y + offset, bounds.width, length} : context.mirror({bounds.x + offset, bounds.y, length, bounds.height}, bounds);
         pane->arrange(layout, area);
         offset += length + gutter;
         ++index;
     }
 }
 
-math::Rect Splitter::getHandleRect(Context& context, const math::Rect& bounds, std::size_t index, float thickness) const {
+math::Rect2D Splitter::getHandleRect(Context& context, const math::Rect2D& bounds, std::size_t index, float thickness) const {
     const float gutter = context.getMetric(Theme::Metric::SplitterSize);
     float start = gutter * static_cast<float>(index);
     for (std::size_t pane = 0; pane <= index && pane < lengths.size(); ++pane) {
@@ -251,10 +251,10 @@ math::Rect Splitter::getHandleRect(Context& context, const math::Rect& bounds, s
     }
 
     const float across = start + (gutter - thickness) * 0.5F;
-    return isVertical() ? math::Rect{bounds.x, bounds.y + across, bounds.width, thickness} : context.mirror({bounds.x + across, bounds.y, thickness, bounds.height}, bounds);
+    return isVertical() ? math::Rect2D{bounds.x, bounds.y + across, bounds.width, thickness} : context.mirror({bounds.x + across, bounds.y, thickness, bounds.height}, bounds);
 }
 
-float Splitter::getAlong(Context& context, const math::Rect& bounds, math::Vec2 point) const {
+float Splitter::getAlong(Context& context, const math::Rect2D& bounds, math::Vec2 point) const {
     if (isVertical()) {
         return point.y - bounds.y;
     }
@@ -291,7 +291,7 @@ void Splitter::storeShares() {
 }
 
 // The handles draw over the panes where the layout placed them, and a move of a handle places the panes again in the next frame. On a phone or a tablet the area that takes the pointer of a handle spans at least a touch target, and elsewhere it is the gutter between the panes.
-void Splitter::render(Context& context, const math::Rect& bounds) {
+void Splitter::render(Context& context, const math::Rect2D& bounds) {
     rightToLeft = context.isRightToLeft();
     announceCollapse(context);
     if (collapsed) {
@@ -318,7 +318,7 @@ void Splitter::drawPane(Context& context, Component& pane) {
     context.popClip();
 }
 
-void Splitter::followHandles(Context& context, const math::Rect& bounds) {
+void Splitter::followHandles(Context& context, const math::Rect2D& bounds) {
     const float gutter = context.getMetric(Theme::Metric::SplitterSize);
     const bool coarse = context.getConditions().has(StyleKey::Condition::CoarsePointer);
     const float reach = coarse ? std::max(gutter, context.getMetric(Theme::Metric::ControlHeight)) : gutter;
@@ -425,23 +425,23 @@ void Splitter::paintHighlight(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const ResolvedStyle::Part& part = getPartStyle("handle");
     const float thickness = context.getMetric(Theme::Metric::BorderWidth);
     const float gripThickness = context.getMetric(Theme::Metric::SplitterSize) * 0.5F;
     const float gripLength = context.getMetric(Theme::Metric::ControlHeight);
     for (std::size_t index = 0; index < handleCount; ++index) {
-        const math::Rect line = getHandleRect(context, bounds, index, thickness);
+        const math::Rect2D line = getHandleRect(context, bounds, index, thickness);
         const math::Vec2 end = isVertical() ? math::Vec2{line.getRight(), line.y} : math::Vec2{line.x, line.getBottom()};
         Widgets::line(painter, line.getPosition(), end, thickness, part.box.background.color);
         if (handle != Handle::Grip) {
             continue;
         }
 
-        const math::Rect gutter = getHandleRect(context, bounds, index, gripThickness);
+        const math::Rect2D gutter = getHandleRect(context, bounds, index, gripThickness);
         const math::Vec2 center = gutter.getCenter();
         const float length = std::min(gripLength, isVertical() ? gutter.width : gutter.height);
-        const math::Rect grip = isVertical() ? math::Rect{center.x - length * 0.5F, gutter.y, length, gutter.height} : math::Rect{gutter.x, center.y - length * 0.5F, gutter.width, length};
+        const math::Rect2D grip = isVertical() ? math::Rect2D{center.x - length * 0.5F, gutter.y, length, gutter.height} : math::Rect2D{gutter.x, center.y - length * 0.5F, gutter.width, length};
         Surfaces::drawBox(painter, context, grip, part);
     }
 }

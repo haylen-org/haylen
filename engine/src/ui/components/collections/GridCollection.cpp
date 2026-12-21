@@ -137,16 +137,16 @@ math::Vec2 GridCollection::measureContent(LayoutContext& layoutPass, const Const
     return {shown.x, shown.y + columns.getHeaderHeight(layoutPass.getContext())};
 }
 
-void GridCollection::arrangeContent(LayoutContext& layoutPass, const math::Rect& bounds) {
+void GridCollection::arrangeContent(LayoutContext& layoutPass, const math::Rect2D& bounds) {
     const float header = std::min(bounds.height, columns.getHeaderHeight(layoutPass.getContext()));
     Collection::arrangeContent(layoutPass, {bounds.x, bounds.y + header, bounds.width, bounds.height - header});
 }
 
 // The header draws before the rows, so its titles and filters come first in the order of the focus, and the rows take the rest of the grid. A scroll bar that comes or goes as the rows draw and a scroll sideways move the titles from the next frame, as they move the cells.
-void GridCollection::render(Context& context, const math::Rect& bounds) {
-    const math::Rect header = getHeader(context, bounds);
-    const math::Rect titles = getTitles(context, header);
-    const math::Rect rows{bounds.x, header.getBottom(), bounds.width, bounds.getBottom() - header.getBottom()};
+void GridCollection::render(Context& context, const math::Rect2D& bounds) {
+    const math::Rect2D header = getHeader(context, bounds);
+    const math::Rect2D titles = getTitles(context, header);
+    const math::Rect2D rows{bounds.x, header.getBottom(), bounds.width, bounds.getBottom() - header.getBottom()};
     rowSpan = getCellSpan(context, rows);
     drawnTitles = titles;
     followSideways(context, rows);
@@ -162,24 +162,24 @@ void GridCollection::render(Context& context, const math::Rect& bounds) {
         paintTitleDrag(context, {titles.x, titles.y, titles.width, rows.getBottom() - titles.y});
     }
 
-    const math::Rect next = getHeader(context, bounds).translated(-bounds.getMin());
+    const math::Rect2D next = getHeader(context, bounds).translated(-bounds.getMin());
     const float offset = getSidewaysOffset();
     if (next != paintedHeader || offset != paintedOffset) {
         invalidatePaint();
     }
 }
 
-math::Rect GridCollection::getHeader(Context& context, const math::Rect& content) const {
-    const math::Rect span = getCellSpan(context, content);
+math::Rect2D GridCollection::getHeader(Context& context, const math::Rect2D& content) const {
+    const math::Rect2D span = getCellSpan(context, content);
     return {span.x, content.y, span.width, std::min(content.height, columns.getHeaderHeight(context))};
 }
 
-math::Rect GridCollection::getTitles(Context& context, const math::Rect& header) {
+math::Rect2D GridCollection::getTitles(Context& context, const math::Rect2D& header) {
     return {header.x, header.y, header.width, std::min(header.height, GridColumns::getTitleHeight(context))};
 }
 
 // The columns that are not pinned move on the pixels of the screen with the physics of the collection, and the rows fade along the edges past which they continue, the start only where no pinned column covers what scrolls under it. The rows paint as pictures that cannot stretch sideways, so they stop at their ends where the physics stretches. A mirrored grid starts at its right end, so its offset counts from there while the wheel counts from the left.
-void GridCollection::followSideways(Context& context, const math::Rect& rows) {
+void GridCollection::followSideways(Context& context, const math::Rect2D& rows) {
     const ScrollPhysics finger = context.getScrollPhysics(getScrollPhysics(), true);
     sideways.setPhysics(finger, context.getScrollPhysics(getScrollPhysics(), false), false, finger != ScrollPhysics::Stretch);
     const float body = std::max(0.0F, rowSpan.width - columns.getPinnedWidth());
@@ -219,8 +219,8 @@ void GridCollection::revealColumn(Context& context, std::size_t column) {
         return;
     }
 
-    const math::Rect shown = columns.getColumn(context, column, rowSpan, getSidewaysOffset());
-    const math::Rect body = columns.getBody(context, rowSpan);
+    const math::Rect2D shown = columns.getColumn(context, column, rowSpan, getSidewaysOffset());
+    const math::Rect2D body = columns.getBody(context, rowSpan);
     const float before = context.isRightToLeft() ? shown.getRight() - body.getRight() : body.x - shown.x;
     const float after = context.isRightToLeft() ? body.x - shown.x : shown.getRight() - body.getRight();
     double target = sideways.getOffset();
@@ -241,17 +241,17 @@ void GridCollection::scrollSideways(Context& context, int step) {
 }
 
 // The handles at the ends of the resizable titles come after the titles, so they lie over them and a press on the edge between two columns resizes. A sortable title is a button, which screen readers read as selected while the rows are sorted by its column, and any other title reads as a heading.
-void GridCollection::drawTitles(Context& context, const math::Rect& titles) {
+void GridCollection::drawTitles(Context& context, const math::Rect2D& titles) {
     AccessibilityTree& accessibility = context.getAccessibility();
     const std::optional<Sort> sort = getSort();
     const float offset = getSidewaysOffset();
-    const math::Rect body = columns.getBody(context, titles);
+    const math::Rect2D body = columns.getBody(context, titles);
     pendingStates.assign(columns.size(), InteractionState{});
 
     for (const std::size_t column : columns.getOrder()) {
         const GridColumns::Column& entry = columns.get(column);
-        const math::Rect placed = columns.getColumn(context, column, titles, offset);
-        const math::Rect area = entry.pinned ? placed : placed.intersection(body);
+        const math::Rect2D placed = columns.getColumn(context, column, titles, offset);
+        const math::Rect2D area = entry.pinned ? placed : placed.intersection(body);
         ImGui::PushID(entry.key.data(), entry.key.data() + entry.key.size());
         if (!entry.sortable && !entry.movable) {
             if (accessibility.isEnabled()) {
@@ -288,9 +288,9 @@ void GridCollection::drawTitles(Context& context, const math::Rect& titles) {
 
     for (const std::size_t column : columns.getOrder()) {
         const GridColumns::Column& entry = columns.get(column);
-        const math::Rect area = columns.getColumn(context, column, titles, offset);
+        const math::Rect2D area = columns.getColumn(context, column, titles, offset);
         const float edge = context.isRightToLeft() ? area.x : area.getRight();
-        const math::Rect handle{edge - kHandleWidth * 0.5F, titles.y, kHandleWidth, titles.height};
+        const math::Rect2D handle{edge - kHandleWidth * 0.5F, titles.y, kHandleWidth, titles.height};
         if (!entry.resizable || (!entry.pinned && (edge < body.x || edge > body.getRight()))) {
             continue;
         }
@@ -312,7 +312,7 @@ void GridCollection::drawTitles(Context& context, const math::Rect& titles) {
 }
 
 // A title that the press holds follows the pointer, and moves its column once the drag of the press won, while the handle at its end resizes the column. The change lands as the press ends, and the result tells whether the press dragged, so it sorts nothing.
-bool GridCollection::followTitle(Context& context, const math::Rect& titles, std::size_t column, bool resizing, const Widgets::Interaction& state) {
+bool GridCollection::followTitle(Context& context, const math::Rect2D& titles, std::size_t column, bool resizing, const Widgets::Interaction& state) {
     const bool mine = titleDrag && titleDrag->column == column && titleDrag->resizing == resizing;
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
     if (state.isPressed() && press) {
@@ -343,7 +343,7 @@ bool GridCollection::followTitle(Context& context, const math::Rect& titles, std
 }
 
 // A resized column takes the width that the pointer reached, and a moved column the place among the columns of its group where the pointer left it. Both give the rows new types, which the collection builds from the next frame.
-void GridCollection::dropTitle(Context& context, const math::Rect& titles) {
+void GridCollection::dropTitle(Context& context, const math::Rect2D& titles) {
     const TitleDrag drag = *titleDrag;
     const std::string key = columns.get(drag.column).key;
     if (drag.resizing) {
@@ -368,7 +368,7 @@ void GridCollection::dropTitle(Context& context, const math::Rect& titles) {
 }
 
 // The place of a moved column is the count of the other columns of its group whose middle lies before the pointer, from the side the UI starts.
-std::size_t GridCollection::findDropPlace(Context& context, const math::Rect& titles, float pointer) const {
+std::size_t GridCollection::findDropPlace(Context& context, const math::Rect2D& titles, float pointer) const {
     const bool pinned = columns.get(titleDrag->column).pinned;
     std::size_t place = pinned ? 0 : columns.getPinnedCount();
     for (const std::size_t column : columns.getOrder()) {
@@ -386,7 +386,7 @@ std::size_t GridCollection::findDropPlace(Context& context, const math::Rect& ti
 }
 
 // The edge where a moved column would land is the start of the column of its group that would follow it, or the end of the last one.
-float GridCollection::findDropEdge(Context& context, const math::Rect& titles, std::size_t place) const {
+float GridCollection::findDropEdge(Context& context, const math::Rect2D& titles, std::size_t place) const {
     const bool pinned = columns.get(titleDrag->column).pinned;
     const std::size_t first = pinned ? 0 : columns.getPinnedCount();
     std::size_t counted = first;
@@ -396,7 +396,7 @@ float GridCollection::findDropEdge(Context& context, const math::Rect& titles, s
             continue;
         }
 
-        const math::Rect placed = columns.getColumn(context, column, titles, getSidewaysOffset());
+        const math::Rect2D placed = columns.getColumn(context, column, titles, getSidewaysOffset());
         if (counted == place) {
             return context.isRightToLeft() ? placed.getRight() : placed.x;
         }
@@ -409,7 +409,7 @@ float GridCollection::findDropEdge(Context& context, const math::Rect& titles, s
 }
 
 // A column being resized shows the line its end follows, and a title being moved the edge it would land at, across the header and the rows.
-void GridCollection::paintTitleDrag(Context& context, const math::Rect& area) {
+void GridCollection::paintTitleDrag(Context& context, const math::Rect2D& area) {
     if (!titleDrag->resizing && !titleDrag->moving) {
         return;
     }
@@ -422,9 +422,9 @@ void GridCollection::paintTitleDrag(Context& context, const math::Rect& area) {
 }
 
 // Each filter is a field over its column under the title, and the filters of the body are clipped to it and fade where they continue past it, as the titles do. A field takes the title of its column as its placeholder and its label for screen readers.
-void GridCollection::drawFilters(Context& context, const math::Rect& band) {
+void GridCollection::drawFilters(Context& context, const math::Rect2D& band) {
     const float offset = getSidewaysOffset();
-    const math::Rect body = columns.getBody(context, band);
+    const math::Rect2D body = columns.getBody(context, band);
     const math::Insets inset = math::Insets::uniform(context.getLength(Theme::Length::SpaceSmall) * 0.5F);
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Search, .returnKey = platform::TextInput::ReturnKey::Search, .capitalization = platform::TextInput::Capitalization::None};
     for (const bool pinned : {true, false}) {
@@ -445,7 +445,7 @@ void GridCollection::drawFilters(Context& context, const math::Rect& band) {
             }
 
             Filter& filter = filters[column];
-            const math::Rect field = columns.getColumn(context, column, band, offset).inset(inset);
+            const math::Rect2D field = columns.getColumn(context, column, band, offset).inset(inset);
             const std::string_view title = context.getText(entry.text);
             ImGui::PushID(entry.key.data(), entry.key.data() + entry.key.size());
             const EditableText::Result typed = filter.field.update(context, field, {}, filter.text, {.placeholder = title, .input = input});
@@ -470,8 +470,8 @@ void GridCollection::drawFilters(Context& context, const math::Rect& band) {
 // The band of the header lies behind the titles and the filters, and the edge of the pinned columns runs down the rows over their cells.
 void GridCollection::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& content = paintContext.getContent();
-    const math::Rect header = getHeader(context, content);
+    const math::Rect2D& content = paintContext.getContent();
+    const math::Rect2D header = getHeader(context, content);
     const float offset = getSidewaysOffset();
     paintedHeader = header.translated(-content.getMin());
     paintedOffset = offset;
@@ -484,7 +484,7 @@ void GridCollection::paint(PaintContext& paintContext, Painter& painter) {
     const float pinned = columns.getPinnedWidth();
     if (pinned > 0.0F && pinned < header.width) {
         const float border = context.getMetric(Theme::Metric::BorderWidth);
-        const math::Rect body = columns.getBody(context, header);
+        const math::Rect2D body = columns.getBody(context, header);
         const float edge = context.isRightToLeft() ? body.getRight() : body.x;
         Widgets::line(painter, {edge, header.getBottom()}, {edge, content.getBottom()}, border, context.getColor(Theme::Color::Border));
     }

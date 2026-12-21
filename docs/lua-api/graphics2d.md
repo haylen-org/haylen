@@ -14,7 +14,7 @@ Functions accept these forms wherever the reference names the type:
 | --- | --- |
 | Color | A `Color` from [`haylen.math`](math.md), a `'#RRGGBB'` or `'#AARRGGBB'` string, or a table `{r, g, b, a}` or `{r = 1, g = 1, b = 1, a = 1}` with components from 0 to 1, where `a` is 1 by default. |
 | Vec2 | A `Vec2` from [`haylen.math`](math.md), or a table `{x, y}` or `{x = 0, y = 0}`. |
-| Rect | A `Rect` from [`haylen.math`](math.md), or a table `{x, y, width, height}` or `{x = 0, y = 0, width = 0, height = 0}`. |
+| Rect | A `Rect2D` from [`haylen.math`](math.md), or a table `{x, y, width, height}` or `{x = 0, y = 0, width = 0, height = 0}`. |
 
 The y axis points down. Angles are in radians, and a positive rotation turns clockwise on the screen. Pivots are shares of a size, so `pivotX = 0.5, pivotY = 0.5` is the center and `0, 0` is the top-left corner.
 
@@ -29,7 +29,7 @@ scene.push({
     ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawRect({40, 40, 200, 100}, '#FF2050A0')
-        graphics2d.drawRect(m.rect(260, 40, 200, 100), {r = 1, g = 0.5, b = 0})
+        graphics2d.drawRect(m.rect2d(260, 40, 200, 100), {r = 1, g = 0.5, b = 0})
         graphics2d.drawCircle(600, 90, 50, m.color(0.2, 0.8, 0.4, 1))
     end,
 })
@@ -323,7 +323,7 @@ scene.push({
 
 ### graphics2d.canvasBounds()
 
-Returns a `Rect` with the area that the open canvas shows, in its own coordinates. For a world canvas this is the part of the world the camera sees. Without an open canvas it returns an empty rectangle at 0, 0.
+Returns a `Rect2D` with the area that the open canvas shows, in its own coordinates. For a world canvas this is the part of the world the camera sees. Without an open canvas it returns an empty rectangle at 0, 0.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -975,7 +975,7 @@ print(view.x, view.y, world.x, world.y)
 
 ### camera:visibleBounds()
 
-Returns a `Rect` with the world area that the view covers, with the zoom, rotation, offset and shake.
+Returns a `Rect2D` with the world area that the view covers, with the zoom, rotation, offset and shake.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2353,7 +2353,7 @@ print(batch:bake():size())
 
 ### staticBatch:bounds()
 
-Returns a `Rect` that covers every sprite before rotation.
+Returns a `Rect2D` that covers every sprite before rotation.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -2447,7 +2447,7 @@ Defines or redefines the frame `id`, from 1 to 1048576, with a table of these ke
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `texture` | `1` | The position of a texture in the list of the layer. |
-| `source` | required | The `Rect` of the frame in that texture. |
+| `source` | required | The `Rect2D` of the frame in that texture. |
 | `width`, `height` | the size of `source` | The size it draws at. |
 | `offsetX`, `offsetY` | `0` | Move the frame from the top-left corner of its cell, so a tall tree stands on its cell. |
 
@@ -3180,7 +3180,7 @@ Returns a new `Mesh` of `columns` by `rows` cells, the start of a free-form defo
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `x`, `y`, `width`, `height` | the size of the texture at the origin | The area the grid covers. |
-| `source` | the whole texture | The `Rect` of the texture that the grid shows. |
+| `source` | the whole texture | The `Rect2D` of the texture that the grid shows. |
 
 Vertices count row by row from the top left, `columns + 1` to a row. Fewer than one column or row, or more than 1048576 cells, raise `A grid mesh needs at least one column and one row and at most 1048576 cells.`.
 
@@ -3770,7 +3770,7 @@ local title = graphics2d.newRichText('[bounce height=12]Jump![/bounce] [rise]Lev
 
 ### graphics2d.registerTextIcon(name, texture, options)
 
-Registers an image that `[icon=name]` shows inline, such as an input prompt. The table `options` takes `source`, a `Rect` of the texture that is the whole texture by default, and `width` and `height`. An icon without a size is as tall as its text and keeps the shape of its region, and the tag may set its own `width`, `height`, `color` and `valign`. An empty name raises `A text icon needs a name.`, and a texture that is not valid raises `The text icon "<name>" needs a texture.`.
+Registers an image that `[icon=name]` shows inline, such as an input prompt. The table `options` takes `source`, a `Rect2D` of the texture that is the whole texture by default, and `width` and `height`. An icon without a size is as tall as its text and keeps the shape of its region, and the tag may set its own `width`, `height`, `color` and `valign`. An empty name raises `A text icon needs a name.`, and a texture that is not valid raises `The text icon "<name>" needs a texture.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -3992,7 +3992,7 @@ Returns a new `NineSlice` of `texture`. The table `options` is required. Give ei
 | --- | --- | --- | --- |
 | `source` | Rect | the whole texture | The region of the texture that holds the frame, used with `borders`. |
 | `borders` | table | required without `pieces` | The border sizes in pixels, as `{left, top, right, bottom}`. |
-| `pieces` | table | none | Nine `Rect` values, row by row from the top-left corner to the bottom-right corner. |
+| `pieces` | table | none | Nine `Rect2D` values, row by row from the top-left corner to the bottom-right corner. |
 | `fill` | string | `'stretch'` | The value `'stretch'` stretches the edges and the center. The value `'tile'` repeats them at their pixel size times the `borderScale` of the draw, at most 4096 times along a row or a column, so a frame squeezed far below its borders stretches its copies instead. |
 
 These errors come from a wrong nine-slice:
@@ -4047,7 +4047,7 @@ scene.push({
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `texture` | Texture | read and write | The texture the regions come from. |
-| `pieces` | table | read and write | The nine source `Rect` values, row by row from the top-left corner. Writing needs exactly nine, or it raises a `bad argument` error that ends with `a nine-slice needs exactly nine pieces`. |
+| `pieces` | table | read and write | The nine source `Rect2D` values, row by row from the top-left corner. Writing needs exactly nine, or it raises a `bad argument` error that ends with `a nine-slice needs exactly nine pieces`. |
 | `fill` | string | read and write | `'stretch'` or `'tile'`. |
 | `borders` | table | read | The border sizes as `{left, top, right, bottom}`, in the form `graphics2d.newNineSlice` takes: the width of the widest piece of each side column and the height of the tallest piece of each side row. |
 | `valid` | boolean | read | The value is `true` when the nine-slice has a texture. |

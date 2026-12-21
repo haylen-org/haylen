@@ -78,7 +78,7 @@ class Simulation final : public physics3d::Simulation {
     [[nodiscard]] math::Vec3 getVelocityAt(BodyId id, math::Vec3 point) const override;
     [[nodiscard]] math::Mat3 getBodyInverseInertia(BodyId id) const override;
     void pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) override;
-    [[nodiscard]] math::Box getBodyBounds(BodyId id) const override;
+    [[nodiscard]] math::Box3D getBodyBounds(BodyId id) const override;
     bool applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 gravity, float deltaSeconds, bool wake) override;
     [[nodiscard]] std::shared_ptr<const physics3d::CollisionShape3D> getBodyShape(BodyId id) const override;
     void setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
@@ -94,7 +94,7 @@ class Simulation final : public physics3d::Simulation {
     void destroySoftBody(SoftBodyId id) override;
     [[nodiscard]] bool isSoftBodyValid(SoftBodyId id) const noexcept override;
     [[nodiscard]] std::shared_ptr<const physics3d::SoftBodyShape3D> getSoftBodyShape(SoftBodyId id) const override;
-    [[nodiscard]] math::Box getSoftBodyBounds(SoftBodyId id) const override;
+    [[nodiscard]] math::Box3D getSoftBodyBounds(SoftBodyId id) const override;
     [[nodiscard]] bool isSoftBodyAwake(SoftBodyId id) const override;
     void setSoftBodyAwake(SoftBodyId id, bool value) override;
     [[nodiscard]] int getSoftBodyIterations(SoftBodyId id) const override;
@@ -110,7 +110,7 @@ class Simulation final : public physics3d::Simulation {
     void moveSoftBodyVertex(SoftBodyId id, std::uint32_t vertex, math::Vec3 target, float seconds) override;
     void blowSoftBody(SoftBodyId id, math::Vec3 air, float drag, bool acceleration, float deltaSeconds) override;
     void skinSoftBody(SoftBodyId id, std::span<const math::Mat4> matrices, bool hard) override;
-    void collectSoftBodies(const math::Box& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const override;
+    void collectSoftBodies(const math::Box3D& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const override;
 
     void collectActiveBodies(std::vector<BodyId>& ids) const override;
     void collectBodies(std::vector<BodyId>& ids) const override;
@@ -120,15 +120,15 @@ class Simulation final : public physics3d::Simulation {
     [[nodiscard]] std::unique_ptr<WheeledVehicleMotion3D> createWheeledVehicle(BodyId chassis, const WheeledVehicle3D::Options& options) override;
     [[nodiscard]] std::unique_ptr<TrackedVehicleMotion3D> createTrackedVehicle(BodyId chassis, const TrackedVehicle3D::Options& options) override;
 
-    [[nodiscard]] math::Box getBounds() const override;
+    [[nodiscard]] math::Box3D getBounds() const override;
     [[nodiscard]] std::optional<Hit> castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const override;
     void castRayAll(const math::Ray3D& ray, const QueryFilter& filter, std::vector<Hit>& hits) const override;
     [[nodiscard]] std::optional<Hit> castShape(const physics3d::CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, Collect collect, const QueryFilter& filter) const override;
     void castShapeAll(const physics3d::CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, const QueryFilter& filter, std::vector<Hit>& hits) const override;
     void collideShape(const physics3d::CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const override;
     void collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
-    void collideSphere(const math::Sphere& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
-    void overlapBounds(const math::Box& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
+    void collideSphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
+    void overlapBounds(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
 
     [[nodiscard]] JointId addJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) override;
     void destroyJoint(JointId id) override;

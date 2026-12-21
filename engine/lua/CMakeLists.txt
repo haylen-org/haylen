@@ -225,9 +225,9 @@ set(HAYLEN_LUA_SOURCES
   src/math/MatrixBatchBinding.cpp
   src/math/MatrixBinding.cpp
   src/math/Noise3DBinding.cpp
-  src/math/PolygonBinding.cpp
+  src/math/Polygon2DBinding.cpp
   src/math/QuatBinding.cpp
-  src/math/RaycastBinding.cpp
+  src/math/Raycast2DBinding.cpp
   src/math/SignalFilterBinding.cpp
   src/math/SphericalBinding.cpp
   src/math/Spline2DBinding.cpp

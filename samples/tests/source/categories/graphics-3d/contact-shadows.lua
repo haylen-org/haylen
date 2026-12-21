@@ -17,8 +17,8 @@ ContactShadows.pitch = math.rad(30)
 ContactShadows.center = m.vec3(0, 0.3, 0.2)
 ContactShadows.sunReach = 2.4
 ContactShadows.ballRadius = 0.3
-ContactShadows.floor = m.box({-2.5, 0, -2}, {2.5, 0, 2.5})
-ContactShadows.bounds = m.box({-1.8, 0, -1}, {2.2, 1.2, 1.5})
+ContactShadows.floor = m.box3d({-2.5, 0, -2}, {2.5, 0, 2.5})
+ContactShadows.bounds = m.box3d({-1.8, 0, -1}, {2.2, 1.2, 1.5})
 
 ContactShadows.code = [[
 sun.contactShadows = true
@@ -83,7 +83,7 @@ end
 
 -- A tap or the action button rolls the ball to the point of the floor that it meets.
 function ContactShadows:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         self:moveBall(hit.point)
     end

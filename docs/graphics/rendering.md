@@ -39,7 +39,7 @@ class Banner final : public haylen::core::Plugin {
     void drawOverlay(haylen::core::Engine& engine, const StageContext&) {
         haylen::graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
         canvas.begin({.order = 100});
-        const haylen::math::Rect bounds = canvas.getBounds();
+        const haylen::math::Rect2D bounds = canvas.getBounds();
         canvas.drawPanel({.bounds = {bounds.x + 16.0F, bounds.y + 16.0F, 240.0F, 48.0F}, .radius = 12.0F, .color = haylen::math::Color::fromHex(0x161925E6U)});
     }
 };

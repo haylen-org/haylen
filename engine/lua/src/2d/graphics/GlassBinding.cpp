@@ -19,7 +19,7 @@
 namespace haylen::lua::graphics2d {
 
 int GlassBinding::drawGlass(lua_State* L) {
-    haylen::graphics2d::Shape shape{.bounds = lua::Stack::read<haylen::math::Rect>(L, 1)};
+    haylen::graphics2d::Shape shape{.bounds = lua::Stack::read<haylen::math::Rect2D>(L, 1)};
     haylen::graphics2d::Glass glass;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);

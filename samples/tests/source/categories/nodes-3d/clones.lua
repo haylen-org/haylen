@@ -21,7 +21,7 @@ Clones.yaw = math.rad(-22)
 Clones.pitch = math.rad(26)
 
 -- The box of the pedestal, the street and the copies around it, which the camera frames whole.
-Clones.bounds = m.box({-4.3, 0, -2.0}, {3.6, 3.0, 2.1})
+Clones.bounds = m.box3d({-4.3, 0, -2.0}, {3.6, 3.0, 2.1})
 
 Clones.sourceItems = {{id = 'prefab', text = 'The prefab'}, {id = 'last', text = 'The last copy'}}
 Clones.parents = {{id = 'street', text = 'Under the street'}, {id = 'root', text = 'At the root'}}
@@ -33,8 +33,8 @@ Clones.pedestal = m.vec3(-3.7, 0, -1.4)
 Clones.streetHome = m.vec3(0.4, 0, -0.2)
 
 -- The boxes around the middle of the street and around the foot of a lantern post with its arm, which their labels stay off.
-Clones.streetBox = m.box({-2.7, 0, -0.65}, {2.7, 0.1, 0.65})
-Clones.postBox = m.box({-0.5, 0, -0.5}, {0.5, 1.9, 0.5})
+Clones.streetBox = m.box3d({-2.7, 0, -0.65}, {2.7, 0.1, 0.65})
+Clones.postBox = m.box3d({-0.5, 0, -0.5}, {0.5, 1.9, 0.5})
 
 -- How far and how fast the street slides by itself until the person drags it or takes a control.
 Clones.slideReach = 0.8
@@ -85,7 +85,7 @@ function Clones:enter()
     self:cloneAt(m.vec3(1.4, 0, 1.6))
     self.from, self.parent = 'prefab', 'street'
 
-    self:addHandle({id = 'street', text = 'Street', color = Test.green, box = m.box({-1.5, 0, -1.6}, {1.5, 0, 1.0}), get = function() return self.street.position end, set = function(point) self:moveStreet(point) end})
+    self:addHandle({id = 'street', text = 'Street', color = Test.green, box = m.box3d({-1.5, 0, -1.6}, {1.5, 0, 1.0}), get = function() return self.street.position end, set = function(point) self:moveStreet(point) end})
 
     self:frame({
         hint = 'The prefab is a lantern made once and kept off, so it neither shows nor swings, and every lantern on the street is a clone of it. Tap the ground to clone it there, clone the last copy to see its swing go on from its time, and drag the street: the copies under it ride along, and the copies at the root stay.',
@@ -204,7 +204,7 @@ function Clones:clear()
 end
 
 function Clones:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         self:cloneAt(m.vec3(m.clamp(hit.point.x, -Clones.floorHalf, Clones.floorHalf), 0, m.clamp(hit.point.z, -Clones.floorHalf, Clones.floorHalf)))
     end

@@ -9,7 +9,7 @@
 
 #include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -20,7 +20,7 @@ class Mesh final {
     Mesh(graphics::Texture image, std::vector<MeshVertex> points, std::vector<std::uint32_t> triangles);
 
     // A grid of cells over the area, whose texture coordinates cover the source region of the texture or the whole texture, the start of a free-form deformation. Throws `std::invalid_argument` for fewer than one column or row or more than `kMaxGridCells` cells.
-    [[nodiscard]] static Mesh grid(graphics::Texture image, int columns, int rows, const math::Rect& area, std::optional<math::Rect> source = std::nullopt);
+    [[nodiscard]] static Mesh grid(graphics::Texture image, int columns, int rows, const math::Rect2D& area, std::optional<math::Rect2D> source = std::nullopt);
 
     static constexpr int kMaxGridCells = 1 << 20;
 
@@ -46,7 +46,7 @@ class Mesh final {
     void readPositions(std::span<float> values, std::size_t first = 0) const;
 
     // Returns the rectangle around every vertex.
-    [[nodiscard]] math::Rect getBounds() const noexcept;
+    [[nodiscard]] math::Rect2D getBounds() const noexcept;
 
     // Throws `std::invalid_argument` for a count of indices that is not a multiple of three or an index past the last of the vertices.
     static void checkIndices(std::size_t vertexCount, std::span<const std::uint32_t> triangles);

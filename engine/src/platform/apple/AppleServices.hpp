@@ -17,7 +17,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
@@ -47,7 +47,7 @@ class AppleServices final {
     [[nodiscard]] static DeviceScreenService::Functions describeScreen(RuntimePlugin& runtime);
     [[nodiscard]] static math::Insets getSafeAreaInsets();
 #if TARGET_OS_OSX
-    static void getCutouts(std::vector<math::Rect>& cutouts);
+    static void getCutouts(std::vector<math::Rect2D>& cutouts);
 #endif
 #if !TARGET_OS_OSX
     [[nodiscard]] static std::optional<std::string> refuseMouseMode(Window::MouseMode value);
@@ -62,7 +62,7 @@ class AppleServices final {
 
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
 #if !TARGET_OS_OSX
-    [[nodiscard]] static math::Rect getWindowFrame();
+    [[nodiscard]] static math::Rect2D getWindowFrame();
 #endif
     static void dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
     [[nodiscard]] static bool isTreeWanted() noexcept;

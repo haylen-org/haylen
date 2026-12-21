@@ -7,8 +7,8 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/MatrixBatch.hpp"
 #include "haylen/math/Quat.hpp"
@@ -20,7 +20,7 @@
 
 namespace haylen::math {
 
-// The batches run on the vector instructions of the build and on one lane at a time, and both match the scalar math of `Mat4` and `Frustum` within the tolerance of rounding.
+// The batches run on the vector instructions of the build and on one lane at a time, and both match the scalar math of `Mat4` and `Frustum3D` within the tolerance of rounding.
 class BatchMathTest : public ::testing::Test {
   protected:
     static constexpr float kTolerance = 1e-5F;
@@ -53,12 +53,12 @@ class BatchMathTest : public ::testing::Test {
     }
 
     // Whether rounding may decide the side of a box, because it lies within a hair of where it leaves the frustum.
-    static bool isOnTheEdge(const Frustum& frustum, const Box& box) {
-        return (frustum.classify(box, Frustum::kTolerance - 1e-3F) == Frustum::Containment::Outside) != (frustum.classify(box, Frustum::kTolerance + 1e-3F) == Frustum::Containment::Outside);
+    static bool isOnTheEdge(const Frustum3D& frustum, const Box3D& box) {
+        return (frustum.classify(box, Frustum3D::kTolerance - 1e-3F) == Frustum3D::Containment::Outside) != (frustum.classify(box, Frustum3D::kTolerance + 1e-3F) == Frustum3D::Containment::Outside);
     }
 
     // Checks the indices that a cull wrote against the classification of each box, apart from the boxes on the edge.
-    static void expectCullMatchesClassify(const Frustum& frustum, const std::vector<Box>& boxes, const std::vector<std::uint32_t>& visible, std::size_t count) {
+    static void expectCullMatchesClassify(const Frustum3D& frustum, const std::vector<Box3D>& boxes, const std::vector<std::uint32_t>& visible, std::size_t count) {
         std::vector<bool> kept(boxes.size(), false);
         for (std::size_t index = 0; index < count; ++index) {
             kept[visible[index]] = true;
@@ -67,7 +67,7 @@ class BatchMathTest : public ::testing::Test {
 
         for (std::size_t index = 0; index < boxes.size(); ++index) {
             if (!isOnTheEdge(frustum, boxes[index])) {
-                EXPECT_EQ(kept[index], frustum.classify(boxes[index]) != Frustum::Containment::Outside) << index;
+                EXPECT_EQ(kept[index], frustum.classify(boxes[index]) != Frustum3D::Containment::Outside) << index;
             }
         }
     }
@@ -136,20 +136,20 @@ TEST_F(BatchMathTest, TransformsPointsAsTheScalarMathDoes) {
 // The cull keeps exactly the boxes that the classification of each box does not call outside, on the vector instructions and one lane at a time, for frustums with a far plane and without one.
 TEST_F(BatchMathTest, CullsBoxesAsTheClassificationDoes) {
     const Mat4 view = Mat4::lookAt({3.0F, 2.0F, 10.0F}, {0.0F, 0.0F, -20.0F});
-    const Frustum bounded = Frustum::fromMatrix(Mat4::perspective({.aspect = 16.0F / 9.0F, .farPlane = 60.0F}) * view, Mat4::DepthRange::ZeroToOne);
-    const Frustum endless = Frustum::fromMatrix(Mat4::perspective({.aspect = 16.0F / 9.0F}) * view, Mat4::DepthRange::ZeroToOne);
+    const Frustum3D bounded = Frustum3D::fromMatrix(Mat4::perspective({.aspect = 16.0F / 9.0F, .farPlane = 60.0F}) * view, Mat4::DepthRange::ZeroToOne);
+    const Frustum3D endless = Frustum3D::fromMatrix(Mat4::perspective({.aspect = 16.0F / 9.0F}) * view, Mat4::DepthRange::ZeroToOne);
     ASSERT_EQ(bounded.getPlanes().size(), 6U);
     ASSERT_EQ(endless.getPlanes().size(), 5U);
 
     Random random(29);
-    std::vector<Box> boxes;
+    std::vector<Box3D> boxes;
     for (int index = 0; index < 999; ++index) {
         const Vec3 center{random.range(-80.0F, 80.0F), random.range(-40.0F, 40.0F), random.range(-120.0F, 30.0F)};
         const Vec3 size{random.range(0.0F, 6.0F), random.range(0.0F, 6.0F), random.range(0.0F, 6.0F)};
-        boxes.push_back(Box::fromCenter(center, size));
+        boxes.push_back(Box3D::fromCenter(center, size));
     }
 
-    for (const Frustum* frustum : {&bounded, &endless}) {
+    for (const Frustum3D* frustum : {&bounded, &endless}) {
         std::vector<std::uint32_t> visible(boxes.size());
         const std::size_t count = frustum->cull(boxes, visible);
         EXPECT_GT(count, 0U);
@@ -157,16 +157,16 @@ TEST_F(BatchMathTest, CullsBoxesAsTheClassificationDoes) {
         expectCullMatchesClassify(*frustum, boxes, visible, count);
 
         std::vector<std::uint32_t> scalar(boxes.size());
-        const std::size_t scalarCount = BatchKernels::cull<ScalarFloat4>(frustum->getPlanes(), boxes, scalar, Frustum::kTolerance);
+        const std::size_t scalarCount = BatchKernels::cull<ScalarFloat4>(frustum->getPlanes(), boxes, scalar, Frustum3D::kTolerance);
         expectCullMatchesClassify(*frustum, boxes, scalar, scalarCount);
     }
 
     // A box that rests on the near plane from outside still counts, since the tolerance never cuts what touches a plane.
-    const Plane near = bounded.getPlanes()[4];
+    const Plane3D near = bounded.getPlanes()[4];
     const Vec3 touching = near.getClosestPoint({0.0F, 0.0F, 0.0F}) - near.normal * 0.5F;
-    const std::vector<Box> resting{Box::fromCenter(touching, {1.0F, 1.0F, 1.0F})};
+    const std::vector<Box3D> resting{Box3D::fromCenter(touching, {1.0F, 1.0F, 1.0F})};
     std::vector<std::uint32_t> kept(1);
-    EXPECT_EQ(bounded.cull(resting, kept), bounded.classify(resting.front()) != Frustum::Containment::Outside ? 1U : 0U);
+    EXPECT_EQ(bounded.cull(resting, kept), bounded.classify(resting.front()) != Frustum3D::Containment::Outside ? 1U : 0U);
 
     std::vector<std::uint32_t> tooFew(3);
     EXPECT_THROW(static_cast<void>(bounded.cull(boxes, tooFew)), std::invalid_argument);

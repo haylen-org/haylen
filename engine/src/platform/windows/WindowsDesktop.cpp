@@ -78,7 +78,7 @@ void WindowsDesktop::setStyle(const WindowStyle& value) {
     }
 }
 
-math::Rect WindowsDesktop::getFrame() {
+math::Rect2D WindowsDesktop::getFrame() {
     const HWND window = getWindow();
     RECT content{};
     GetClientRect(window, &content);
@@ -87,7 +87,7 @@ math::Rect WindowsDesktop::getFrame() {
     return {static_cast<float>(content.left) / scale, static_cast<float>(content.top) / scale, static_cast<float>(content.right - content.left) / scale, static_cast<float>(content.bottom - content.top) / scale};
 }
 
-void WindowsDesktop::setFrame(const math::Rect& value) {
+void WindowsDesktop::setFrame(const math::Rect2D& value) {
     const HWND window = getWindow();
     const float scale = getDesktopScale();
     const RECT content{.left = std::lround(value.x * scale), .top = std::lround(value.y * scale), .right = std::lround(value.getRight() * scale), .bottom = std::lround(value.getBottom() * scale)};
@@ -165,7 +165,7 @@ BOOL CALLBACK WindowsDesktop::addDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM l
         current.dmSize = sizeof(current);
         const float rate = EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &current) != FALSE && current.dmDisplayFrequency > 1 ? static_cast<float>(current.dmDisplayFrequency) : 0.0F;
         const float scale = found.desktopScale;
-        const auto toPoints = [scale](const RECT& area) { return math::Rect{static_cast<float>(area.left) / scale, static_cast<float>(area.top) / scale, static_cast<float>(area.right - area.left) / scale, static_cast<float>(area.bottom - area.top) / scale}; };
+        const auto toPoints = [scale](const RECT& area) { return math::Rect2D{static_cast<float>(area.left) / scale, static_cast<float>(area.top) / scale, static_cast<float>(area.right - area.left) / scale, static_cast<float>(area.bottom - area.top) / scale}; };
         Identity identity = identify(info.szDevice);
         const float monitorScale = getScale(monitor);
         found.displays.push_back({.id = std::move(identity.id), .name = std::move(identity.name), .bounds = toPoints(info.rcMonitor), .workArea = toPoints(info.rcWork), .scale = monitorScale, .refreshRate = rate, .primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0, .modes = getModes(info.szDevice, monitorScale)});
@@ -189,7 +189,7 @@ std::string WindowsDesktop::getWindowDisplayId() {
 }
 
 // Only a layered window lets clicks through, and a layered window shows nothing until it has an opacity.
-void WindowsDesktop::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value) {
+void WindowsDesktop::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value) {
     passthrough = mode;
     regions.assign(value.begin(), value.end());
     const HWND window = getWindow();
@@ -257,7 +257,7 @@ void WindowsDesktop::update() {
 }
 
 bool WindowsDesktop::isOverRegion(math::Vec2 pixel) const {
-    return std::ranges::any_of(regions, [pixel](const math::Polygon::Outline& region) { return math::Geometry2D::contains(region, pixel); });
+    return std::ranges::any_of(regions, [pixel](const math::Polygon2D::Outline& region) { return math::Geometry2D::contains(region, pixel); });
 }
 
 void WindowsDesktop::followPointer(math::Vec2 pixel, bool inside) {

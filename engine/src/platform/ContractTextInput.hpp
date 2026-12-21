@@ -20,7 +20,7 @@ class ContractTextInput final : public TextInput {
     void finish() override;
     void setVisibleFields(std::span<const Field> fields, float tapSlop) override;
     void submitForm(std::uint64_t form) override;
-    void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) override;
+    void showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands) override;
     void hideEditMenu() override;
 
     // The field in the form of the contract borrows the text of the field of the engine.

@@ -32,7 +32,7 @@ class CollisionShape3D final : public physics3d::CollisionShape3D {
     [[nodiscard]] std::string_view getBackendName() const noexcept override {
         return Backend::kName;
     }
-    [[nodiscard]] math::Box getBounds() const override;
+    [[nodiscard]] math::Box3D getBounds() const override;
     [[nodiscard]] math::Vec3 getCenterOfMass() const override;
     [[nodiscard]] float getVolume() const override;
     [[nodiscard]] float getMass() const override;

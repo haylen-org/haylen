@@ -23,9 +23,9 @@ SpriteFlip TileMapRenderer2D::flipsOf(std::uint32_t gid, bool diagonal) noexcept
     return {.horizontal = (gid & tiled::Map2D::kFlipHorizontal) != 0, .vertical = (gid & tiled::Map2D::kFlipVertical) != 0, .diagonal = diagonal && (gid & tiled::Map2D::kFlipDiagonal) != 0};
 }
 
-math::Rect TileMapRenderer2D::instanceBounds(const SpriteInstance& instance) noexcept {
+math::Rect2D TileMapRenderer2D::instanceBounds(const SpriteInstance& instance) noexcept {
     const float reach = std::max(instance.size.x, instance.size.y);
-    return math::Rect::fromCenter(instance.position, {reach, reach});
+    return math::Rect2D::fromCenter(instance.position, {reach, reach});
 }
 
 math::Color TileMapRenderer2D::fade(math::Color color, float opacity) noexcept {
@@ -314,7 +314,7 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer& la
             localId = animatedTileId(*tile);
         }
 
-        const math::Rect source = tileset.getSource(localId);
+        const math::Rect2D source = tileset.getSource(localId);
         const SpriteInstance instance{
             .position = position,
             .size = object->size.isZero() ? source.getSize() : object->size,

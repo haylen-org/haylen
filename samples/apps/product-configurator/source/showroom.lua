@@ -11,8 +11,8 @@ local Product = require('product')
 local Showroom = haylen.class('Showroom')
 
 -- The box around the chair in meters, which the camera frames, and the box that a pan keeps the point the camera turns around in.
-Showroom.bounds = m.box({-0.45, 0, -0.48}, {0.45, 0.84, 0.42})
-Showroom.reach = m.box({-0.7, 0, -0.7}, {0.7, 0.9, 0.7})
+Showroom.bounds = m.box3d({-0.45, 0, -0.48}, {0.45, 0.84, 0.42})
+Showroom.reach = m.box3d({-0.7, 0, -0.7}, {0.7, 0.9, 0.7})
 Showroom.center = m.vec3(0, 0.4, 0)
 Showroom.start = m.vec3(0.55, 0.45, 1)
 

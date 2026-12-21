@@ -94,7 +94,7 @@ haylen::animation2d::SpriteFrame Animation2DBinding::readFrame(lua_State* L, int
             lua_pop(L, 1);
         }
 
-        const haylen::math::Rect source = lua::Stack::read<haylen::math::Rect>(L, table);
+        const haylen::math::Rect2D source = lua::Stack::read<haylen::math::Rect2D>(L, table);
         return {.source = source, .originalSize = source.getSize(), .duration = duration};
     }
 
@@ -378,7 +378,7 @@ int Animation2DBinding::animatorStep(lua_State* L) {
 
 int Animation2DBinding::animatorBox(lua_State* L) {
     const haylen::animation2d::SpriteFrame* shown = lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getShownFrame();
-    const std::optional<haylen::math::Rect> box = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getBox(lua::Stack::read<std::string_view>(L, 2), readSprite(L, 3)) : std::nullopt;
+    const std::optional<haylen::math::Rect2D> box = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getBox(lua::Stack::read<std::string_view>(L, 2), readSprite(L, 3)) : std::nullopt;
     if (!box) {
         lua_pushnil(L);
         return 1;

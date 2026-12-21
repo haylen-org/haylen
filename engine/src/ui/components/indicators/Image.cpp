@@ -24,11 +24,11 @@ math::Vec2 Image::measureContent(LayoutContext& layout, const Constraints&) {
     return context.getImageSize(image) * scale;
 }
 
-void Image::render(Context&, const math::Rect&) {}
+void Image::render(Context&, const math::Rect2D&) {}
 
 void Image::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const math::Vec2 natural = context.getImageSize(image);
     if (natural.x <= 0.0F || natural.y <= 0.0F || bounds.width <= 0.0F || bounds.height <= 0.0F) {
         return;

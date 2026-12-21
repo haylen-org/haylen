@@ -68,7 +68,7 @@ A region is an area to place things in. Every function that takes a region accep
 
 | Description | Area |
 | --- | --- |
-| A `Rect`, `{x, y, width, height}` or `{x = 0, y = 0, width = 10, height = 10}` | A rectangle. |
+| A `Rect2D`, `{x, y, width, height}` or `{x = 0, y = 0, width = 10, height = 10}` | A rectangle. |
 | `{center = {x, y}, radius = r}` | A circle. |
 | `{center = {x, y}, radius = r, innerRadius = r2}` | A ring between the two radii. |
 | `{polygon = shape}` | A polygon, given like the shapes of [`m.polygon`](math.md#polygon-operations). Its outlines are united first, and holes stay holes. |

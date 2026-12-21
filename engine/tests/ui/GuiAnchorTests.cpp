@@ -12,7 +12,7 @@
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Json.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
@@ -90,7 +90,7 @@ class GuiAnchorTest : public ::testing::Test, public test::UiFixture {
 TEST_F(GuiAnchorTest, PlacesAGuiWhereItsAnchorPutsIt) {
     const std::shared_ptr<FixedAnchor> anchor = at({400.0F, 300.0F});
     const std::shared_ptr<Gui> gui = mountAnchored("tag", anchor);
-    EXPECT_EQ(getBounds(*gui, "tag"), (math::Rect{350.0F, 260.0F, 100.0F, 40.0F}));
+    EXPECT_EQ(getBounds(*gui, "tag"), (math::Rect2D{350.0F, 260.0F, 100.0F, 40.0F}));
     EXPECT_GT(anchor->asks, 0);
     EXPECT_EQ(anchor->last.display, getUi().getBackend().getDisplayRect());
     EXPECT_EQ(anchor->last.safe, getUi().getBackend().getSafeRect());
@@ -98,7 +98,7 @@ TEST_F(GuiAnchorTest, PlacesAGuiWhereItsAnchorPutsIt) {
     // The GUI follows its anchor in every frame, and lays out in its placement again once it lets the anchor go.
     anchor->spot.point = {600.0F, 500.0F};
     frames();
-    EXPECT_EQ(getBounds(*gui, "tag"), (math::Rect{550.0F, 460.0F, 100.0F, 40.0F}));
+    EXPECT_EQ(getBounds(*gui, "tag"), (math::Rect2D{550.0F, 460.0F, 100.0F, 40.0F}));
     gui->setAnchor(nullptr);
     frames();
     EXPECT_NE(getBounds(*gui, "tag").getMin(), math::Vec2(550.0F, 460.0F));
@@ -107,7 +107,7 @@ TEST_F(GuiAnchorTest, PlacesAGuiWhereItsAnchorPutsIt) {
 // A GUI that keeps to the screen stays inside the safe area while its point lies past its edge, with the room of the arrow.
 TEST_F(GuiAnchorTest, KeepsAGuiOnTheEdgeOfTheSafeArea) {
     frames();
-    const math::Rect safe = getUi().getBackend().getSafeRect();
+    const math::Rect2D safe = getUi().getBackend().getSafeRect();
     const std::shared_ptr<FixedAnchor> anchor = at({safe.getRight() + 5000.0F, safe.getCenter().y});
     anchor->spot.clampToScreen = true;
     anchor->spot.arrow = true;
@@ -205,7 +205,7 @@ TEST_F(GuiAnchorTest, GivesTheLabelOfAPlateThePixelsItMeasuredAtEveryScale) {
                 const std::string where = "The text \"" + std::string(text) + "\" at the scale " + std::to_string(scale) + " and the shift " + std::to_string(shift) + ".";
                 LayoutContext layout(getUi().getContext());
                 const math::Vec2 measured = getComponent(*gui, "plate").measure(layout, Constraints::forWidth(offeredWidth));
-                const math::Rect label = getBounds(*gui, "plate");
+                const math::Rect2D label = getBounds(*gui, "plate");
                 EXPECT_GE(std::round(label.width * density), std::round(measured.x * density)) << where;
                 EXPECT_GE(std::round(label.height * density), std::round(measured.y * density)) << where;
 
@@ -252,7 +252,7 @@ TEST_F(GuiAnchorTest, DrawsTheLeaderOfTheSpotWhileTheGuiStaysByItsPoint) {
     anchor->spot.leader = GuiAnchor::Leader{.point = {420.0F, 420.0F}};
     EXPECT_EQ(countInstances(), bare + 2);
 
-    const math::Rect safe = getUi().getBackend().getSafeRect();
+    const math::Rect2D safe = getUi().getBackend().getSafeRect();
     anchor->spot.point = {safe.getRight() + 5000.0F, safe.getCenter().y};
     anchor->spot.clampToScreen = true;
     anchor->spot.arrow = false;

@@ -21,7 +21,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::spatial2d {
@@ -87,7 +87,7 @@ class Map2D final {
 
     // Where the tile of a cell draws: the part of its tileset image, the center and size of the area it covers once flipped, the size its image draws at, the scale from the pixels of the image to that size, which Tiled applies to tile offsets and collision shapes as well, and the turn of hexagonal tiles.
     struct PlacedTile {
-        math::Rect source{};
+        math::Rect2D source{};
         math::Vec2 center{};
         math::Vec2 size{};
         math::Vec2 imageSize{};
@@ -185,7 +185,7 @@ class Map2D final {
     [[nodiscard]] math::Vec2 objectToWorld(math::Vec2 position) const noexcept;
 
     // Returns the area the map grid covers in world coordinates, which starts left of or above the origin on oblique maps with a negative skew.
-    [[nodiscard]] math::Rect getPixelBounds() const noexcept;
+    [[nodiscard]] math::Rect2D getPixelBounds() const noexcept;
 
     std::string path;
     std::string type;
@@ -209,7 +209,7 @@ class Map2D final {
     [[nodiscard]] static int positiveModulo(int value, int divisor) noexcept;
 
     // Size a tile covers when drawn, which is its image size or the map grid when the tileset asks for grid sized tiles.
-    [[nodiscard]] static math::Vec2 drawSize(const Tileset& tileset, math::Rect source, math::Vec2 grid) noexcept;
+    [[nodiscard]] static math::Vec2 drawSize(const Tileset& tileset, math::Rect2D source, math::Vec2 grid) noexcept;
     [[nodiscard]] static const Layer* findLayerIn(const std::vector<Layer>& layers, std::uint32_t id) noexcept;
 
     [[nodiscard]] Layer& requireTileLayer(std::string_view name);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7799fe3818b329a5d4d21e8d3a8ba1281082329319f68595fb589fbfa5d9c8ba`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `78b41cb6d881147c603fef3f55572771b7d8131671d724be34e5a166a54153bc`.
 #pragma once
 
 #include <array>
@@ -13,7 +13,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::platform {
 
@@ -88,8 +88,8 @@ class TextInputClient final {
         std::string_view text{};
         std::int32_t selectionStart{};
         std::int32_t selectionEnd{};
-        math::Rect bounds{};
-        math::Rect caret{};
+        math::Rect2D bounds{};
+        math::Rect2D caret{};
         TextInputClient::Keyboard keyboard{};
         TextInputClient::ReturnKey returnKey{};
         TextInputClient::Capitalization capitalization{};
@@ -196,7 +196,7 @@ class TextInputClient final {
         table->submitForm(self, form);
     }
 
-    void showEditMenu(std::uint64_t field, math::Rect target, std::span<const uint32_t> commands) const {
+    void showEditMenu(std::uint64_t field, math::Rect2D target, std::span<const uint32_t> commands) const {
         if (table == nullptr) {
             throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }

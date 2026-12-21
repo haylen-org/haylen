@@ -15,13 +15,13 @@ namespace haylen::lua::graphics2d {
 
 int NineSliceBinding::getPieces(lua_State* L) {
     const haylen::graphics2d::NineSlice& slice = lua::Userdata::check<haylen::graphics2d::NineSlice>(L, 1);
-    lua::Stack::push(L, std::vector<haylen::math::Rect>(slice.pieces.begin(), slice.pieces.end()));
+    lua::Stack::push(L, std::vector<haylen::math::Rect2D>(slice.pieces.begin(), slice.pieces.end()));
     return 1;
 }
 
 int NineSliceBinding::setPieces(lua_State* L) {
     haylen::graphics2d::NineSlice& slice = lua::Userdata::check<haylen::graphics2d::NineSlice>(L, 1);
-    const std::vector<haylen::math::Rect> pieces = lua::Stack::read<std::vector<haylen::math::Rect>>(L, 3);
+    const std::vector<haylen::math::Rect2D> pieces = lua::Stack::read<std::vector<haylen::math::Rect2D>>(L, 3);
     luaL_argcheck(L, pieces.size() == 9, 3, "a nine-slice needs exactly nine pieces");
     std::copy(pieces.begin(), pieces.end(), slice.pieces.begin());
     return 0;
@@ -43,7 +43,7 @@ int NineSliceBinding::isValid(lua_State* L) {
 int NineSliceBinding::layout(lua_State* L) {
     const haylen::graphics2d::NineSlice& slice = lua::Userdata::check<haylen::graphics2d::NineSlice>(L, 1);
     std::vector<haylen::graphics2d::NineSlice::Patch> patches;
-    slice.layout(lua::Stack::read<haylen::math::Rect>(L, 2), lua::Converter<float>::readOr(L, 3, 1.0), patches);
+    slice.layout(lua::Stack::read<haylen::math::Rect2D>(L, 2), lua::Converter<float>::readOr(L, 3, 1.0), patches);
     lua_createtable(L, static_cast<int>(patches.size()), 0);
     for (std::size_t index = 0; index < patches.size(); ++index) {
         lua_createtable(L, 0, 2);

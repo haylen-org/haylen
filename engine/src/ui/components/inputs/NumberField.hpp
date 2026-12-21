@@ -4,7 +4,7 @@
 #include <string_view>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Component.hpp"
@@ -44,24 +44,24 @@ class NumberField final : public Component {
 
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     // The buttons at both ends of the field and the editor between them.
     struct Parts {
-        math::Rect minus;
-        math::Rect plus;
-        math::Rect middle;
+        math::Rect2D minus;
+        math::Rect2D plus;
+        math::Rect2D middle;
     };
 
     // The arm of a sign as a share of the height of its button, and its weight as a multiple of the stroke width of the theme.
     static constexpr float kSignArm = 0.16F;
     static constexpr float kSignWeight = 1.5F;
 
-    [[nodiscard]] static Parts getParts(const Context& context, const math::Rect& bounds);
-    static void paintSign(Painter& painter, Context& context, const math::Rect& button, bool plus);
+    [[nodiscard]] static Parts getParts(const Context& context, const math::Rect2D& bounds);
+    static void paintSign(Painter& painter, Context& context, const math::Rect2D& button, bool plus);
     void recordSelection(Context& context);
     void recordCaret(Context& context);
 

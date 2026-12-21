@@ -49,7 +49,7 @@ void TouchButton::handlePointer(InputContext&, const PointerEvent& event) {
     tracker.follow(event);
 }
 
-void TouchButton::render(Context& context, const math::Rect&) {
+void TouchButton::render(Context& context, const math::Rect2D&) {
     // A finger that lands on an enabled button belongs to the touch controls, also while the button hides for a mouse, since the finger shows it.
     if (getCommon().enabled) {
         context.addTouchControl(getBounds());
@@ -97,13 +97,13 @@ void TouchButton::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const bool pressed = down;
     const float radius = std::min(bounds.width, bounds.height) * 0.5F;
-    const math::Rect circle{bounds.getCenter().x - radius, bounds.getCenter().y - radius, radius * 2.0F, radius * 2.0F};
+    const math::Rect2D circle{bounds.getCenter().x - radius, bounds.getCenter().y - radius, radius * 2.0F, radius * 2.0F};
     const math::Color fill = context.getColor(pressed ? Theme::Color::Accent : Theme::Color::Overlay).withAlpha(pressed ? 0.8F : 0.45F);
     Surfaces::draw(painter, context, pressed ? Theme::Surface::TouchButtonPressed : Theme::Surface::TouchButton, circle, fill, context.getColor(Theme::Color::BorderStrong), radius);
-    const math::Rect content = circle.translated({0.0F, pressed ? 2.0F : 0.0F});
+    const math::Rect2D content = circle.translated({0.0F, pressed ? 2.0F : 0.0F});
     if (!image.empty()) {
         const float icon = radius;
         painter.drawImage(context.getImage(image, {icon, icon}), {content.getCenter().x - icon * 0.5F, content.getCenter().y - icon * 0.5F, icon, icon});
@@ -115,7 +115,7 @@ void TouchButton::paint(PaintContext& paintContext, Painter& painter) {
 }
 
 // The label keeps a margin inside the ring along the chord at the top and bottom of its line, and a label wider than that draws smaller, down to half its size, and ends with an ellipsis when it still does not fit.
-void TouchButton::paintLabel(Painter& painter, Context& context, const math::Rect& circle, std::string_view shown) {
+void TouchButton::paintLabel(Painter& painter, Context& context, const math::Rect2D& circle, std::string_view shown) {
     const float radius = circle.width * 0.5F;
     const float lineHeight = Typography::getLineHeight(context, Theme::Font::Button);
     const float half = std::min(lineHeight * 0.5F, radius);
@@ -124,7 +124,7 @@ void TouchButton::paintLabel(Painter& painter, Context& context, const math::Rec
     const float scale = natural > room ? std::max(kMinLabelScale, room / natural) : 1.0F;
     const std::string_view fitted = natural * scale > room ? Typography::elide(context, Theme::Font::Button, shown, room / scale) : shown;
     const float height = lineHeight * scale;
-    const math::Rect line{circle.x, std::floor(circle.getCenter().y - height * 0.5F), circle.width, height};
+    const math::Rect2D line{circle.x, std::floor(circle.getCenter().y - height * 0.5F), circle.width, height};
     Typography::drawParagraph(painter, context, Theme::Font::Button, line, context.getColor(Theme::Color::OnAccent), fitted, Alignment::Center, {}, scale);
 }
 

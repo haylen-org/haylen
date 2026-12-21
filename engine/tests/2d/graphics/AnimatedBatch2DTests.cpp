@@ -42,10 +42,10 @@ TEST_F(AnimatedBatch2DTest, ShowsTheFrameEverySpritePlaysScaledAndMirrored) {
     batch.setScale(fast, {2.0F, 3.0F});
     batch.getAnimator().update(0.11F);
     EXPECT_EQ(batch.get(slow).position, math::Vec2(10.0F, 20.0F));
-    EXPECT_EQ(batch.get(slow).source, (math::Rect{0.0F, 0.0F, 16.0F, 16.0F}));
+    EXPECT_EQ(batch.get(slow).source, (math::Rect2D{0.0F, 0.0F, 16.0F, 16.0F}));
 
     // The trimmed frame shows its own source, scaled, with its pivot mirrored by the flip.
-    EXPECT_EQ(batch.get(fast).source, (math::Rect{40.0F, 0.0F, 8.0F, 16.0F}));
+    EXPECT_EQ(batch.get(fast).source, (math::Rect2D{40.0F, 0.0F, 8.0F, 16.0F}));
     EXPECT_EQ(batch.get(fast).size, math::Vec2(16.0F, 48.0F));
     EXPECT_EQ(batch.get(fast).pivot, math::Vec2(1.0F, 1.0F));
 
@@ -54,7 +54,7 @@ TEST_F(AnimatedBatch2DTest, ShowsTheFrameEverySpritePlaysScaledAndMirrored) {
     shorter.frames.push_back({.source = {0.0F, 0.0F, 16.0F, 16.0F}, .originalSize = {16.0F, 16.0F}, .duration = 0.2F});
     shorter.frames.push_back({.source = {16.0F, 0.0F, 16.0F, 16.0F}, .originalSize = {16.0F, 16.0F}, .duration = 0.2F});
     batch.addAnimation("walk", shorter);
-    EXPECT_EQ(batch.get(fast).source, (math::Rect{16.0F, 0.0F, 16.0F, 16.0F}));
+    EXPECT_EQ(batch.get(fast).source, (math::Rect2D{16.0F, 0.0F, 16.0F, 16.0F}));
 
     batch.remove(slow);
     EXPECT_EQ(batch.size(), 1U);

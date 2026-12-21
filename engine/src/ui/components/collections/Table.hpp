@@ -9,7 +9,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
@@ -41,7 +41,7 @@ class Table final : public Component {
   protected:
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
@@ -64,7 +64,7 @@ class Table final : public Component {
     [[nodiscard]] float measureWidth(Context& context) const;
     // Returns the width each column without a width of its own gets, an even share of what the others leave.
     [[nodiscard]] float getFlexibleWidth(float total) const;
-    void addPart(Context& context, ImGuiID row, const Row& entry, const math::Rect& area) const;
+    void addPart(Context& context, ImGuiID row, const Row& entry, const math::Rect2D& area) const;
 
     std::vector<Column> columns;
     std::vector<Row> rows;

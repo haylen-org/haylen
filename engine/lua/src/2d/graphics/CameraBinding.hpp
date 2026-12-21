@@ -1,6 +1,6 @@
 #pragma once
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 struct lua_State;
@@ -12,7 +12,7 @@ class CameraBinding final {
   public:
     static void install(lua_State* L);
 
-    [[nodiscard]] static haylen::math::Rect getScreen(lua_State* L);
+    [[nodiscard]] static haylen::math::Rect2D getScreen(lua_State* L);
 
     // Reads the seconds a camera moves forward by, which are finite and not negative.
     [[nodiscard]] static float readSeconds(lua_State* L, int index);

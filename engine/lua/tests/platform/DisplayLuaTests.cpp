@@ -52,8 +52,8 @@ TEST_F(DisplayLuaTest, ListsTheDisplaysWithTheirModes) {
     fixture.device().setDisplays(twoDisplays());
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.runLua("display = require('haylen.display') window = require('haylen.window')");
-    EXPECT_EQ(fixture.lua("local all = display.list() return #all .. ' ' .. all[1].id .. ' ' .. all[1].name .. ' ' .. tostring(all[1].workArea) .. ' ' .. all[1].scale .. ' ' .. all[1].refreshRate .. ' ' .. tostring(all[1].primary)"), "2 main-id main Rect(0.0, 25.0, 1920.0, 1055.0) 2.0 120.0 true");
-    EXPECT_EQ(fixture.lua("local side = display.list()[2] return tostring(side.bounds) .. ' ' .. tostring(side.primary) .. ' ' .. #side.modes .. ' ' .. side.modes[2].width .. 'x' .. side.modes[2].height .. ' ' .. side.modes[2].refreshRate .. ' ' .. side.modes[2].scale"), "Rect(1920.0, 0.0, 1280.0, 1024.0) false 2 1024x768 75.0 1.0");
+    EXPECT_EQ(fixture.lua("local all = display.list() return #all .. ' ' .. all[1].id .. ' ' .. all[1].name .. ' ' .. tostring(all[1].workArea) .. ' ' .. all[1].scale .. ' ' .. all[1].refreshRate .. ' ' .. tostring(all[1].primary)"), "2 main-id main Rect2D(0.0, 25.0, 1920.0, 1055.0) 2.0 120.0 true");
+    EXPECT_EQ(fixture.lua("local side = display.list()[2] return tostring(side.bounds) .. ' ' .. tostring(side.primary) .. ' ' .. #side.modes .. ' ' .. side.modes[2].width .. 'x' .. side.modes[2].height .. ' ' .. side.modes[2].refreshRate .. ' ' .. side.modes[2].scale"), "Rect2D(1920.0, 0.0, 1280.0, 1024.0) false 2 1024x768 75.0 1.0");
 
     // The display of the window holds most of it, and a window placed by the id of a display lands there.
     EXPECT_EQ(fixture.lua("return display.current().id"), "main-id");
@@ -61,7 +61,7 @@ TEST_F(DisplayLuaTest, ListsTheDisplaysWithTheirModes) {
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
     EXPECT_EQ(fixture.lua("return display.current().name"), "side");
     fixture.runLua("window.place({anchor = 'topLeft', display = 'main-id'})");
-    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{0.0F, 25.0F, 640.0F, 480.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect2D{0.0F, 25.0F, 640.0F, 480.0F}));
 }
 
 // A browser lists only the screen of the page before the person lets it see every screen, while it tells that the device has more, and the list holds them all once the page sees them.
@@ -187,7 +187,7 @@ TEST_F(DisplayLuaTest, GoesFullscreenOnAChosenDisplayInAChosenMode) {
     // The window covers the display it goes fullscreen on, and a mode of the display makes the fullscreen exclusive, at the highest rate of its size when it names none.
     fixture.runLua("window.setFullscreenAsync(true, {display = 'side-id', mode = display.list()[2].modes[2]})");
     EXPECT_TRUE(fixture.device().isFullscreen());
-    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{1920.0F, 0.0F, 1280.0F, 1024.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect2D{1920.0F, 0.0F, 1280.0F, 1024.0F}));
     EXPECT_EQ(fixture.device().getFullscreenTarget().display, "side-id");
     ASSERT_TRUE(fixture.device().getFullscreenTarget().mode.has_value());
     EXPECT_EQ(fixture.device().getFullscreenTarget().mode->refreshRate, 75.0F);

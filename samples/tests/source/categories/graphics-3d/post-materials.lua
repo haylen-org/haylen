@@ -10,7 +10,7 @@ local WipeStage = require('categories.graphics-3d.wipe-stage')
 
 local PostMaterials = haylen.class('PostMaterials', WipeStage)
 
-PostMaterials.bounds = m.box({-1.3, 0, -0.6}, {1.3, 1.1, 0.6})
+PostMaterials.bounds = m.box3d({-1.3, 0, -0.6}, {1.3, 1.1, 0.6})
 PostMaterials.yaw = math.rad(-18)
 PostMaterials.pitch = math.rad(20)
 

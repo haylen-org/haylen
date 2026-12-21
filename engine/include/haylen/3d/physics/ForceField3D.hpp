@@ -10,9 +10,9 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
-#include "haylen/math/Obb.hpp"
+#include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -101,7 +101,7 @@ class ForceField3D final {
     void setOptions(const Options& value);
 
     // The box that holds the area of the field in the world.
-    [[nodiscard]] math::Box getBounds() const;
+    [[nodiscard]] math::Box3D getBounds() const;
 
     // Whether the point lies in the area of the field, which for water is under its surface.
     [[nodiscard]] bool contains(math::Vec3 point) const;
@@ -110,7 +110,7 @@ class ForceField3D final {
     [[nodiscard]] Surface getSurface(math::Vec3 point) const;
 
     // Writes the box of each exclusion where it lies now in the world into the list, which it clears first, such as for a water surface that keeps the water it draws out of a dry hold. A box of a body moves with that body, and an exclusion whose body was destroyed writes no box. Allocates only while the list grows.
-    void readExclusionBoxes(std::vector<math::Obb>& boxes) const;
+    void readExclusionBoxes(std::vector<math::Obb3D>& boxes) const;
 
     // The time of the waves in seconds, which every step of the world advances while the field is enabled, so a renderer that draws the same waves reads it. Throws `std::invalid_argument` for a time that is not finite.
     [[nodiscard]] float getTime() const noexcept {
@@ -130,7 +130,7 @@ class ForceField3D final {
   private:
     void check(const Options& value) const;
     [[nodiscard]] math::Vec3 sampleFlowMap(math::Vec3 local) const;
-    [[nodiscard]] static math::Obb placeExclusion(const Exclusion& exclusion);
+    [[nodiscard]] static math::Obb3D placeExclusion(const Exclusion& exclusion);
     [[nodiscard]] bool isExcluded(const Body& body, math::Vec3 center) const;
     [[nodiscard]] Surface getSurfaceUnder(const Body& body, math::Vec3 center) const;
     [[nodiscard]] float fade(float distance) const;

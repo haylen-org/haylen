@@ -46,7 +46,7 @@ math::Vec2 Tabs::measureContent(LayoutContext& layout, const Constraints& constr
 }
 
 // The child of the selected tab lies under the strip of tabs.
-void Tabs::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void Tabs::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Component* child = getSelectedChild();
     if (child == nullptr) {
         return;
@@ -58,7 +58,7 @@ void Tabs::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
 }
 
 // The child that the layout placed draws under the strip, and a tab that the person picks shows its child once the layout places it in the next frame.
-void Tabs::render(Context& context, const math::Rect& bounds) {
+void Tabs::render(Context& context, const math::Rect2D& bounds) {
     Component* placed = getSelectedChild();
     const float height = context.getMetric(Theme::Metric::ControlHeight);
     float x = bounds.x;
@@ -67,7 +67,7 @@ void Tabs::render(Context& context, const math::Rect& bounds) {
 
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
-        const math::Rect tab = context.mirror({x, bounds.y, getTabWidth(context, item), height}, bounds);
+        const math::Rect2D tab = context.mirror({x, bounds.y, getTabWidth(context, item), height}, bounds);
         x += tab.width;
         const bool current = static_cast<int>(index) == chosen;
         ImGui::PushID(static_cast<int>(index));
@@ -94,7 +94,7 @@ void Tabs::render(Context& context, const math::Rect& bounds) {
     }
 }
 
-math::Rect Tabs::getTab(Context& context, const math::Rect& bounds, std::size_t index) const {
+math::Rect2D Tabs::getTab(Context& context, const math::Rect2D& bounds, std::size_t index) const {
     float x = bounds.x;
     for (std::size_t before = 0; before < index; ++before) {
         x += getTabWidth(context, items[before]);
@@ -105,13 +105,13 @@ math::Rect Tabs::getTab(Context& context, const math::Rect& bounds, std::size_t 
 
 void Tabs::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ControlHeight);
     const int chosen = getSelectedIndex();
     Widgets::line(painter, {bounds.x, bounds.y + height}, {bounds.getRight(), bounds.y + height}, context.getMetric(Theme::Metric::BorderWidth), context.getColor(Theme::Color::Border));
 
     for (std::size_t index = 0; index < items.size(); ++index) {
-        const math::Rect tab = getTab(context, bounds, index);
+        const math::Rect2D tab = getTab(context, bounds, index);
         const bool current = static_cast<int>(index) == chosen;
         const Theme::Surface surface = current ? Theme::Surface::TabSelected : Theme::Surface::Tab;
         if (context.getSurface(surface) != nullptr) {

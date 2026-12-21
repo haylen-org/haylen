@@ -40,8 +40,8 @@ std::optional<OcclusionVolume3D> OcclusionVolume3D::fromOccluder(const RenderWor
     return volume;
 }
 
-bool OcclusionVolume3D::hides(const math::Sphere& sphere) const noexcept {
-    for (const math::Plane& plane : planes) {
+bool OcclusionVolume3D::hides(const math::Sphere3D& sphere) const noexcept {
+    for (const math::Plane3D& plane : planes) {
         if (plane.getSignedDistance(sphere.center) < sphere.radius) {
             return false;
         }

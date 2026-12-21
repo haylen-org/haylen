@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0d6e756e41408f586ec0d291f73aec2873af048ac8d3c0311c5201957b6fc0df`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b36af51c0e0cd6c052efb58e3113191eb9330fd70ce997cbefd9bca37a7d3ae4`.
 #pragma once
 
 #include <cstdint>
@@ -9,7 +9,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 
 namespace haylen::platform {
@@ -40,7 +40,7 @@ class SystemDisplaysProvider {
     [[nodiscard]] virtual std::string_view getWindowDisplayId() = 0;
     [[nodiscard]] virtual bool hasUnlistedDisplays() noexcept = 0;
     virtual void requestEveryScreen(HaylenCallback answer) = 0;
-    [[nodiscard]] virtual math::Rect getWindowFrame() = 0;
+    [[nodiscard]] virtual math::Rect2D getWindowFrame() = 0;
 
   protected:
     SystemDisplaysProvider() = default;

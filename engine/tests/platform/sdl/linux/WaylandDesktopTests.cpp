@@ -24,7 +24,7 @@
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -364,7 +364,7 @@ TEST_F(WaylandDesktopTest, LetsClicksThroughTheInputRegionOfTheSurface) {
     }
 
     ASSERT_NO_FATAL_FAILURE(openWindow(display));
-    const std::vector<math::Polygon::Outline> regions{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 50.0F}, {0.0F, 50.0F}}, {{150.0F, 60.0F}, {250.0F, 60.0F}, {200.0F, 140.0F}}};
+    const std::vector<math::Polygon2D::Outline> regions{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 50.0F}, {0.0F, 50.0F}}, {{150.0F, 60.0F}, {250.0F, 60.0F}, {200.0F, 140.0F}}};
 
     desktop.setPassthrough(window, 2.0F, platform::Window::Passthrough::Regions, regions);
     EXPECT_TRUE(isConnectionSound());

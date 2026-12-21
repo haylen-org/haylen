@@ -50,7 +50,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/ColorSpace.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -463,7 +463,7 @@ TEST_P(GpuRenderer2DTest, FadesDrawsTowardTheEdgesOfTheirFades) {
             renderer.drawRect({static_cast<float>(index) * 32.0F, 0.0F, 32.0F, static_cast<float>(kSize)}, math::Color::fromHex(stripes[index]));
         }
 
-        const math::Rect area{16.0F, 8.0F, 96.0F, 112.0F};
+        const math::Rect2D area{16.0F, 8.0F, 96.0F, 112.0F};
         renderer.pushClip(area);
         renderer.pushFade(area, {.length = 28.0F, .top = 1.0F, .bottom = 0.75F});
 
@@ -624,7 +624,7 @@ TEST_P(GpuRenderer2DTest, ReadsWhatEarlierCanvasesOfACaptureDrew) {
     std::optional<graphics::Image> image;
     // clang-format off
     readScene("glass over canvases", [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        const math::Rect visible = engine.getService<graphics::Viewport>().getVisibleRect();
+        const math::Rect2D visible = engine.getService<graphics::Viewport>().getVisibleRect();
         engine.getFrameComposer().beginCapture(into, math::Color::black());
         renderer.beginScreen();
         renderer.drawRect(visible, math::Color(1.0F, 0.0F, 0.0F, 1.0F));
@@ -648,8 +648,8 @@ TEST_P(GpuRenderer2DTest, MasksAndGroupsInAWorldCanvasWithAViewport) {
     std::optional<graphics::Image> image;
     // clang-format off
     readScene("world masks", [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        const math::Rect visible = engine.getService<graphics::Viewport>().getVisibleRect();
-        const math::Rect stage{visible.x + visible.width * 0.5F, visible.y, visible.width * 0.5F, visible.height};
+        const math::Rect2D visible = engine.getService<graphics::Viewport>().getVisibleRect();
+        const math::Rect2D stage{visible.x + visible.width * 0.5F, visible.y, visible.width * 0.5F, visible.height};
         engine.getFrameComposer().beginCapture(into, math::Color::black());
         renderer.beginScreen();
         renderer.drawRect(visible, math::Color(1.0F, 0.0F, 0.0F, 1.0F));
@@ -694,8 +694,8 @@ TEST_P(GpuRenderer2DTest, KeepsTheDrawsOfALitWorldCanvasInsideItsViewport) {
     std::optional<graphics::Image> image;
     // clang-format off
     readScene("lit viewport", [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        const math::Rect visible = engine.getService<graphics::Viewport>().getVisibleRect();
-        const math::Rect stage{visible.x, visible.y + visible.height * 0.5F, visible.width, visible.height * 0.5F};
+        const math::Rect2D visible = engine.getService<graphics::Viewport>().getVisibleRect();
+        const math::Rect2D stage{visible.x, visible.y + visible.height * 0.5F, visible.width, visible.height * 0.5F};
         engine.getFrameComposer().beginCapture(into, math::Color::black());
         renderer.beginScreen();
         renderer.drawRect(visible, math::Color(1.0F, 0.0F, 0.0F, 1.0F));

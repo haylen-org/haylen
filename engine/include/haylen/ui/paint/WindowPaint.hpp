@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::ui {
 
@@ -27,7 +27,7 @@ class WindowPaint final {
     struct Command {
         Kind kind = Kind::Segment;
         std::size_t index = 0;
-        math::Rect clip{};
+        math::Rect2D clip{};
         std::size_t meshEnd = 0;
     };
 

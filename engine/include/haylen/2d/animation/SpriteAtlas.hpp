@@ -11,7 +11,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::animation2d {
 
@@ -20,7 +20,7 @@ class SpriteAtlas final {
   public:
     // A slice that scales as a nine-slice: its rectangle in the texture and the borders that keep their size around its center.
     struct Slice {
-        math::Rect source{};
+        math::Rect2D source{};
         math::Insets borders{};
     };
 
@@ -60,10 +60,10 @@ class SpriteAtlas final {
   private:
     using Document = nlohmann::ordered_json;
 
-    [[nodiscard]] static math::Rect readRect(const Document& value);
+    [[nodiscard]] static math::Rect2D readRect(const Document& value);
     [[nodiscard]] static SpriteFrame readFrame(const Document& entry);
     // Throws for a frame that has no area or reaches past the image of the atlas, which would draw pixels the image does not hold.
-    static void checkFrame(const std::string& name, const math::Rect& source, const graphics::Texture& texture);
+    static void checkFrame(const std::string& name, const math::Rect2D& source, const graphics::Texture& texture);
     [[nodiscard]] static Animation::Loop readTagLoop(const Document& tag);
     void readFrameSlice(const Document& slice);
 

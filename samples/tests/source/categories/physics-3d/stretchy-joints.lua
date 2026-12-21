@@ -35,7 +35,7 @@ function StretchyJoints:enter()
     self.ballShape = physics3d.newSphere(StretchyJoints.radius)
     self:build()
     -- The view frames the gallows from the ground up, with room under the weights, which the heaviest weight of the slider stretches the chain alone into.
-    self:look({pitch = math.rad(12), bounds = m.box({StretchyJoints.postX - 0.1, 0, -0.3}, {0.6, StretchyJoints.top + 0.3, 0.3})})
+    self:look({pitch = math.rad(12), bounds = m.box3d({StretchyJoints.postX - 0.1, 0, -0.3}, {0.6, StretchyJoints.top + 0.3, 0.3})})
     self:ground()
     self:label({text = 'Length at rest', at = m.vec3(0.5, StretchyJoints.top - StretchyJoints.restLength() / 2, 0), size = 0.1})
     self:frame{

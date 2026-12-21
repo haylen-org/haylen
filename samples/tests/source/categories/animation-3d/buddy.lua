@@ -11,7 +11,7 @@ local Buddy = haylen.class('Buddy3D')
 Buddy.path = 'animation-3d/buddy.glb'
 
 -- A box that holds the character in every pose of its clips, which the bent meshes keep as their bounds, so culling never drops a raised arm.
-Buddy.bounds = m.box({-1.3, -0.1, -0.9}, {1.3, 2.2, 0.9})
+Buddy.bounds = m.box3d({-1.3, -0.1, -0.9}, {1.3, 2.2, 0.9})
 
 function Buddy:init()
     local document = gltf.read(Buddy.path)

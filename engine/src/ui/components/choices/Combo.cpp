@@ -45,8 +45,8 @@ math::Vec2 Combo::measureContent(LayoutContext& layout, const Constraints&) {
     return measured.size;
 }
 
-void Combo::render(Context& context, const math::Rect&) {
-    const math::Rect& box = getBounds();
+void Combo::render(Context& context, const math::Rect2D&) {
+    const math::Rect2D& box = getBounds();
     const Widgets::Interaction state = Widgets::interact(context, box, context.getMetric(Theme::Metric::ControlRadius), "##combo");
 
     if (takeFocusRequest()) {

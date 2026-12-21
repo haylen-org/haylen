@@ -184,7 +184,7 @@ function Animators:arrange()
         robot.root.position = m.vec3((index - (#self.robots + 1) / 2) * Animators.spacing, 0, 0)
     end
     local reach = #self.robots * Animators.spacing / 2
-    self:look({bounds = m.box({-reach, 0, -0.5}, {reach, 1.6, 0.5})})
+    self:look({bounds = m.box3d({-reach, 0, -0.5}, {reach, 1.6, 0.5})})
 end
 
 -- A clone copies the robot with its animator, which shares its clips, goes on from its time and keeps playing on its own.
@@ -220,7 +220,7 @@ end
 function Animators:act(ray)
     local nearest, best = nil, math.huge
     for _, robot in ipairs(self.robots) do
-        local hit = ray:cast(m.boxFromCenter(robot.root.worldPosition + m.vec3(0, 0.75, 0), m.vec3(0.9, 1.5, 0.9)))
+        local hit = ray:cast(m.box3dFromCenter(robot.root.worldPosition + m.vec3(0, 0.75, 0), m.vec3(0.9, 1.5, 0.9)))
         if hit and hit.distance < best then
             nearest, best = robot, hit.distance
         end

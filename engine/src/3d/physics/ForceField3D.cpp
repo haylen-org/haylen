@@ -119,7 +119,7 @@ ForceField3D::Surface ForceField3D::getSurface(math::Vec3 point) const {
     return {.point = options.position + options.rotation.rotate(surface), .normal = options.rotation.rotate(wave.normal), .velocity = options.flow + options.rotation.rotate(velocity)};
 }
 
-math::Obb ForceField3D::placeExclusion(const Exclusion& exclusion) {
+math::Obb3D ForceField3D::placeExclusion(const Exclusion& exclusion) {
     const math::Vec3 half = exclusion.size * 0.5F;
     if (!exclusion.body) {
         return {.center = exclusion.position, .rotation = exclusion.rotation, .halfExtents = half};
@@ -144,7 +144,7 @@ bool ForceField3D::isExcluded(const Body& body, math::Vec3 center) const {
     return false;
 }
 
-void ForceField3D::readExclusionBoxes(std::vector<math::Obb>& boxes) const {
+void ForceField3D::readExclusionBoxes(std::vector<math::Obb3D>& boxes) const {
     boxes.clear();
     for (const Exclusion& exclusion : options.exclusions) {
         if (!exclusion.body || exclusion.body->isValid()) {
@@ -155,7 +155,7 @@ void ForceField3D::readExclusionBoxes(std::vector<math::Obb>& boxes) const {
 
 // The surface at the center and at the four ends of the footprint of the body along the axes of the box gives the plane through the mean height, tilted by the slope from end to end, and the mean velocity of the water there.
 ForceField3D::Surface ForceField3D::getSurfaceUnder(const Body& body, math::Vec3 center) const {
-    const math::Box bounds = body.getBounds();
+    const math::Box3D bounds = body.getBounds();
     const math::Vec3 half = (bounds.max - bounds.min) * 0.5F;
     const math::Vec3 up = options.rotation.rotate({0.0F, 1.0F, 0.0F});
     const math::Vec3 across = options.rotation.rotate({1.0F, 0.0F, 0.0F});
@@ -190,7 +190,7 @@ void ForceField3D::setOptions(const Options& value) {
     wake();
 }
 
-math::Box ForceField3D::getBounds() const {
+math::Box3D ForceField3D::getBounds() const {
     if (options.radius > 0.0F) {
         const math::Vec3 reach{options.radius, options.radius, options.radius};
         return {options.position - reach, options.position + reach};

@@ -62,11 +62,11 @@ function Characters:enter()
         self:reach(world, {pane = index})
         self.halves[index] = half
     end
-    self:look({yaw = math.rad(-20), bounds = m.box({-8.1, 0, -3.1}, {8.1, 2.6, 3.1})})
-    self:label({text = 'Slope', at = m.vec3(-3, 0.6, 0), around = m.box({-4.4, 0, -2}, {-1.6, 1.2, 2})})
-    self:label({text = 'Stairs', at = m.vec3(1, 0.9, 0), around = m.box({0.25, 0, -2}, {1.75, 0.9, 2})})
-    self.liftLabel = self:label({text = 'Lift', at = self.halves[1].lift.position, box = m.box({-0.8, -0.1, -1}, {0.8, 0.1, 1})})
-    self:label({text = 'Crate', at = m.vec3(6, 0.8, 0), around = m.box({5.6, 0, -0.4}, {6.4, 0.8, 0.4})})
+    self:look({yaw = math.rad(-20), bounds = m.box3d({-8.1, 0, -3.1}, {8.1, 2.6, 3.1})})
+    self:label({text = 'Slope', at = m.vec3(-3, 0.6, 0), around = m.box3d({-4.4, 0, -2}, {-1.6, 1.2, 2})})
+    self:label({text = 'Stairs', at = m.vec3(1, 0.9, 0), around = m.box3d({0.25, 0, -2}, {1.75, 0.9, 2})})
+    self.liftLabel = self:label({text = 'Lift', at = self.halves[1].lift.position, box = m.box3d({-0.8, -0.1, -1}, {0.8, 0.1, 1})})
+    self:label({text = 'Crate', at = m.vec3(6, 0.8, 0), around = m.box3d({5.6, 0, -0.4}, {6.4, 0.8, 0.4})})
     self:title(1, 'Character3D, moved by its shape')
     self:title(2, 'RigidCharacter3D, moved by the solver')
 

@@ -1,7 +1,7 @@
 #import "platform/apple/AppleFold.hpp"
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 
@@ -36,7 +36,7 @@ void AppleFold::refresh(UIView* view) {
             }
 
             const CGRect frame = region.frame;
-            const math::Rect bounds{static_cast<float>(frame.origin.x), static_cast<float>(frame.origin.y), static_cast<float>(frame.size.width), static_cast<float>(frame.size.height)};
+            const math::Rect2D bounds{static_cast<float>(frame.origin.x), static_cast<float>(frame.origin.y), static_cast<float>(frame.size.width), static_cast<float>(frame.size.height)};
             const bool occluding = frame.size.width > 0.0 && frame.size.height > 0.0;
             fold = Fold{.bounds = bounds, .axis = frame.size.height >= frame.size.width ? Fold::Axis::Vertical : Fold::Axis::Horizontal, .state = halfOpened ? Fold::State::HalfOpened : Fold::State::Flat, .separating = halfOpened || occluding, .occluding = occluding};
             return;

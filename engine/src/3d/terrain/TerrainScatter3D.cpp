@@ -37,7 +37,7 @@ std::uint64_t TerrainScatter3D::getCellSeed(std::uint64_t seed, std::int64_t col
 
 void TerrainScatter3D::scatter(const Terrain3D& terrain, const Options& options, std::vector<Instance>& instances) {
     check(terrain, options);
-    const math::Box bounds = terrain.getBounds();
+    const math::Box3D bounds = terrain.getBounds();
     const float minX = options.region ? std::max(options.region->min.x, bounds.min.x) : bounds.min.x;
     const float maxX = options.region ? std::min(options.region->max.x, bounds.max.x) : bounds.max.x;
     const float minZ = options.region ? std::max(options.region->min.z, bounds.min.z) : bounds.min.z;

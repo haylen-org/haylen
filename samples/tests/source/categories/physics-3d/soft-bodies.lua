@@ -37,10 +37,10 @@ function SoftBodies:enter()
     self.pressure = SoftBodies.pressure
     self.swing = 0.8
     self:build()
-    self:look({pitch = math.rad(20), bounds = m.box({-4.4, 0, -1}, {5, 10.1, 1})})
-    self:label({text = 'Jelly box', at = m.vec3(0, 0.4, 0), around = m.box({-0.5, 0, -0.5}, {0.5, 0.9, 0.5})})
-    self:label({text = 'Balloon', at = m.vec3(2, 0.5, 0), around = m.box({1.4, 0, -0.6}, {2.6, 1.1, 0.6})})
-    self:addHandle({id = 'crane', text = 'Crane', pane = 2, box = m.box({-5, 6, -1.6}, {5.5, 6, 1.6}), get = function() return self.craneBase end, set = function(point) self.craneBase = point end})
+    self:look({pitch = math.rad(20), bounds = m.box3d({-4.4, 0, -1}, {5, 10.1, 1})})
+    self:label({text = 'Jelly box', at = m.vec3(0, 0.4, 0), around = m.box3d({-0.5, 0, -0.5}, {0.5, 0.9, 0.5})})
+    self:label({text = 'Balloon', at = m.vec3(2, 0.5, 0), around = m.box3d({1.4, 0, -0.6}, {2.6, 1.1, 0.6})})
+    self:addHandle({id = 'crane', text = 'Crane', pane = 2, box = m.box3d({-5, 6, -1.6}, {5.5, 6, 1.6}), get = function() return self.craneBase end, set = function(point) self.craneBase = point end})
     self:frame{
         code = self:source(),
         hint = 'The curtains face the camera, and the green line under each one marks its length at rest. Give the curtains more passes to see the one without tethers hold its length better, blow wind through them, let the air out of the balloon and swing the rope from the crane. Balls push every soft body they meet.',

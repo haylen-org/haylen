@@ -28,7 +28,7 @@ TEST_F(AnimationTest, CutsGridsAndPicksFramesOverTime) {
 
     const animation2d::Animation all = makeStrip(texture, animation2d::Animation::Loop::Loop);
     ASSERT_EQ(all.frames.size(), 8U);
-    EXPECT_EQ(all.frames[5].source, (math::Rect{16.0F, 16.0F, 16.0F, 16.0F}));
+    EXPECT_EQ(all.frames[5].source, (math::Rect2D{16.0F, 16.0F, 16.0F, 16.0F}));
     EXPECT_FLOAT_EQ(all.getDuration(), 0.8F);
     EXPECT_EQ(all.frameAt(0.0F), 0U);
     EXPECT_EQ(all.frameAt(0.25F), 2U);
@@ -37,8 +37,8 @@ TEST_F(AnimationTest, CutsGridsAndPicksFramesOverTime) {
 
     const animation2d::Animation spaced = animation2d::Animation::fromGrid(texture, {.frameSize = {14.0F, 14.0F}, .cells = {1, 3}, .framesPerSecond = 5.0F, .loop = animation2d::Animation::Loop::Once, .margin = {1.0F, 1.0F}, .spacing = {2.0F, 2.0F}});
     ASSERT_EQ(spaced.frames.size(), 2U);
-    EXPECT_EQ(spaced.frames[0].source, (math::Rect{17.0F, 1.0F, 14.0F, 14.0F}));
-    EXPECT_EQ(spaced.frames[1].source, (math::Rect{49.0F, 1.0F, 14.0F, 14.0F}));
+    EXPECT_EQ(spaced.frames[0].source, (math::Rect2D{17.0F, 1.0F, 14.0F, 14.0F}));
+    EXPECT_EQ(spaced.frames[1].source, (math::Rect2D{49.0F, 1.0F, 14.0F, 14.0F}));
     EXPECT_EQ(spaced.frameAt(10.0F), 1U);
 
     animation2d::Animation bounce = animation2d::Animation::fromGrid(texture, {.frameSize = {16.0F, 16.0F}, .cells = {0, 1, 2, 3}, .framesPerSecond = 10.0F, .loop = animation2d::Animation::Loop::PingPong});
@@ -105,13 +105,13 @@ TEST_F(AnimatorTest, PlaysAnimationsAndReportsProgress) {
     EXPECT_EQ(events, (std::vector<std::string>{"run:1", "attack:1", "attack:2", "attack:3", "attack:done"}));
 
     ASSERT_NE(animator.getShownFrame(), nullptr);
-    EXPECT_EQ(animator.getShownFrame()->source, (math::Rect{48.0F, 0.0F, 16.0F, 16.0F}));
+    EXPECT_EQ(animator.getShownFrame()->source, (math::Rect2D{48.0F, 0.0F, 16.0F, 16.0F}));
 
     // Replacing the animation that plays finds its frame again among the new frames.
     animator.add("attack", animation2d::Animation::fromGrid(texture, {.frameSize = {16.0F, 16.0F}, .cells = {2}, .framesPerSecond = 10.0F, .loop = animation2d::Animation::Loop::Once}));
     EXPECT_EQ(animator.getFrame(), 0U);
     ASSERT_NE(animator.getShownFrame(), nullptr);
-    EXPECT_EQ(animator.getShownFrame()->source, (math::Rect{32.0F, 0.0F, 16.0F, 16.0F}));
+    EXPECT_EQ(animator.getShownFrame()->source, (math::Rect2D{32.0F, 0.0F, 16.0F, 16.0F}));
 
     animator.play("run");
     animator.stop();

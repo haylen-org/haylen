@@ -7,7 +7,7 @@
 
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::platform {
 
@@ -15,10 +15,10 @@ namespace haylen::platform {
 class AppleCutouts final {
   public:
     void refresh(UIView* view);
-    void get(std::vector<math::Rect>& cutouts) const;
+    void get(std::vector<math::Rect2D>& cutouts) const;
 
   private:
-    std::vector<math::Rect> regions;
+    std::vector<math::Rect2D> regions;
 };
 
 } // namespace haylen::platform

@@ -15,7 +15,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray2D.hpp"
-#include "math/RaycastBinding.hpp"
+#include "math/Raycast2DBinding.hpp"
 
 namespace haylen::lua {
 
@@ -106,7 +106,7 @@ void SpatialIndexBinding::pushHits(lua_State* L, const std::vector<haylen::spati
     lua_createtable(L, static_cast<int>(hits.size()), 0);
     for (std::size_t index = 0; index < hits.size(); ++index) {
         const haylen::spatial2d::RayHit& hit = hits[index];
-        lua::math::RaycastBinding::pushHit(L, {.point = hit.point, .normal = hit.normal, .distance = hit.distance}, length);
+        lua::math::Raycast2DBinding::pushHit(L, {.point = hit.point, .normal = hit.normal, .distance = hit.distance}, length);
         lua_rawgeti(L, values, static_cast<lua_Integer>(hit.id));
         lua_setfield(L, -2, "value");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
@@ -132,7 +132,7 @@ int SpatialIndexBinding::newQuadTree(lua_State* L) {
         lua::Table::readField(L, 2, "maxDepth", settings.maxDepth);
     }
 
-    haylen::spatial2d::QuadTree tree(lua::Stack::read<haylen::math::Rect>(L, 1), settings);
+    haylen::spatial2d::QuadTree tree(lua::Stack::read<haylen::math::Rect2D>(L, 1), settings);
     lua::Userdata::emplace<ScriptedIndex2D<haylen::spatial2d::QuadTree>>(L, ScriptedIndex2D<haylen::spatial2d::QuadTree>{.index = std::move(tree)});
     resetTables(L, lua_gettop(L));
     return 1;
@@ -154,7 +154,7 @@ int SpatialIndexBinding::newKdTree(lua_State* L) {
 // Stores a value with `set(value, rect)`, or moves it when it is already stored.
 template <typename Structure> int SpatialIndexBinding::set(lua_State* L) {
     ScriptedIndex2D<Structure>& self = lua::Userdata::check<ScriptedIndex2D<Structure>>(L, 1);
-    const haylen::math::Rect rect = lua::Stack::read<haylen::math::Rect>(L, 3);
+    const haylen::math::Rect2D rect = lua::Stack::read<haylen::math::Rect2D>(L, 3);
     store(L, self, [&self, &rect](std::uint64_t id) { self.index.set(id, rect); });
     return 0;
 }
@@ -221,7 +221,7 @@ int SpatialIndexBinding::isBuilt(lua_State* L) {
 
 template <typename Structure> int SpatialIndexBinding::query(lua_State* L) {
     std::vector<std::uint64_t> ids;
-    lua::Userdata::check<ScriptedIndex2D<Structure>>(L, 1).index.query(lua::Stack::read<haylen::math::Rect>(L, 2), ids);
+    lua::Userdata::check<ScriptedIndex2D<Structure>>(L, 1).index.query(lua::Stack::read<haylen::math::Rect2D>(L, 2), ids);
     pushValues(L, ids);
     return 1;
 }

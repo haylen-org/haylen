@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/TargetId.hpp"
 #include "haylen/ui/paint/Panes.hpp"
@@ -19,7 +19,7 @@ class OverlayCollector final {
     struct Entry {
         TargetId key = 0;
         TargetId returnFocus = 0;
-        math::Rect frame;
+        math::Rect2D frame;
         std::optional<Panes::Id> pane;
         bool drawn = false;
     };
@@ -42,7 +42,7 @@ class OverlayCollector final {
     [[nodiscard]] std::optional<TargetId> getTop() const noexcept;
 
     // Records where an open overlay drew in this frame, which a press and the pointer find it by in the next one.
-    void cover(TargetId key, const math::Rect& frame, std::optional<Panes::Id> pane);
+    void cover(TargetId key, const math::Rect2D& frame, std::optional<Panes::Id> pane);
 
     // Closes the overlays that did not draw in the frame that ends, since their component hid or went away.
     void endFrame();

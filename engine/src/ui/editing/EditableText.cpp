@@ -138,7 +138,7 @@ TextEditing::Keys EditableText::getKeys(const Context& context) noexcept {
     return TextEditing::Keys::Standard;
 }
 
-math::Vec2 EditableText::getOrigin(math::Vec2 size, const math::Rect& area, math::Vec2 scroll, bool rightToLeft, bool multiline, bool centered) {
+math::Vec2 EditableText::getOrigin(math::Vec2 size, const math::Rect2D& area, math::Vec2 scroll, bool rightToLeft, bool multiline, bool centered) {
     float x = rightToLeft ? area.getRight() - size.x : area.x;
     if (isCentered(size, area, multiline, centered)) {
         x = area.x + (area.width - size.x) * 0.5F;
@@ -147,16 +147,16 @@ math::Vec2 EditableText::getOrigin(math::Vec2 size, const math::Rect& area, math
     return {x + scroll.x, getTop(size.y, area, multiline) - scroll.y};
 }
 
-float EditableText::getTop(float height, const math::Rect& area, bool multiline) noexcept {
+float EditableText::getTop(float height, const math::Rect2D& area, bool multiline) noexcept {
     return multiline ? area.y : area.y + (area.height - height) * 0.5F;
 }
 
-bool EditableText::isCentered(math::Vec2 size, const math::Rect& area, bool multiline, bool centered) noexcept {
+bool EditableText::isCentered(math::Vec2 size, const math::Rect2D& area, bool multiline, bool centered) noexcept {
     return centered && !multiline && size.x + kCaretMargin * 2.0F <= area.width;
 }
 
 // The lines of a field of many lines wrap at the width of its area, so its text only scrolls down and keeps the caret above the part `cover` of the area that the on-screen keyboard covers, while a field of one line scrolls to the left for left-to-right text and to the right for right-to-left text, and never further than its overflow.
-void EditableText::follow(math::Vec2& scroll, math::Vec2 size, const math::Rect& caret, const math::Rect& area, float cover, bool rightToLeft, bool multiline) {
+void EditableText::follow(math::Vec2& scroll, math::Vec2 size, const math::Rect2D& caret, const math::Rect2D& area, float cover, bool rightToLeft, bool multiline) {
     if (multiline) {
         const float shownBottom = area.getBottom() - cover;
         if (caret.y < area.y) {
@@ -200,20 +200,20 @@ std::optional<EditableText::EditingPress> EditableText::findEditingPress(const C
 }
 
 // The bar keeps inside the frame of the field, and the text leaves its lane. A field of many lines keeps the padding of a control above its first line, and a field of one line centers its line.
-EditableText::Geometry EditableText::place(Context& context, const math::Rect& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown) {
+EditableText::Geometry EditableText::place(Context& context, const math::Rect2D& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown) {
     Geometry geometry;
     geometry.frame = Surfaces::getFrame(context, surface);
     geometry.barArea = bounds.inset(geometry.frame);
 
-    const math::Rect padded = bounds.inset(options.padding).inset(Surfaces::getPadding(context, surface));
+    const math::Rect2D padded = bounds.inset(options.padding).inset(Surfaces::getPadding(context, surface));
     const float wholeStart = padded.x + options.reserveStart;
-    const math::Rect reserved = math::Rect::fromMinMax({wholeStart, padded.y}, {std::max(wholeStart, padded.getRight() - options.reserveEnd), padded.getBottom()});
-    const math::Rect whole = context.mirror(reserved, padded);
+    const math::Rect2D reserved = math::Rect2D::fromMinMax({wholeStart, padded.y}, {std::max(wholeStart, padded.getRight() - options.reserveEnd), padded.getBottom()});
+    const math::Rect2D whole = context.mirror(reserved, padded);
     geometry.inner = barShown ? Scrollbar::getContentBox(context, geometry.barArea, whole, false) : whole;
 
     const float paddingX = context.getMetric(Theme::Metric::ControlPaddingX) * 0.5F;
     const float paddingY = multiline ? context.getMetric(Theme::Metric::ControlPaddingY) : 0.0F;
-    const math::Rect spaced = whole.inset({paddingX, paddingY, paddingX, paddingY});
+    const math::Rect2D spaced = whole.inset({paddingX, paddingY, paddingX, paddingY});
     geometry.area = barShown ? Scrollbar::getContentBox(context, geometry.barArea, spaced, false) : spaced;
     return geometry;
 }
@@ -265,7 +265,7 @@ bool EditableText::replaceForReader(Context& context, std::string& value, std::p
     return changed;
 }
 
-void EditableText::selectForReader(Context& context, ImGuiID id, const math::Rect& bounds, std::string_view value, std::pair<std::uint32_t, std::uint32_t> characters) {
+void EditableText::selectForReader(Context& context, ImGuiID id, const math::Rect2D& bounds, std::string_view value, std::pair<std::uint32_t, std::uint32_t> characters) {
     if (!editingNow) {
         begin(context, id, bounds, value, false);
     }
@@ -277,7 +277,7 @@ void EditableText::selectForReader(Context& context, ImGuiID id, const math::Rec
 }
 
 // The field takes the focus the way a press focuses a control, or the way the navigation and the app focus one, which also brings it into view, and holds the active item of its window while it edits, so the focus never moves away under the keys that edit it.
-void EditableText::begin(Context& context, ImGuiID id, const math::Rect& bounds, std::string_view value, bool pressed) {
+void EditableText::begin(Context& context, ImGuiID id, const math::Rect2D& bounds, std::string_view value, bool pressed) {
     if (pressed) {
         context.getFocus().focusPressed(id, bounds);
     } else {
@@ -322,7 +322,7 @@ void EditableText::note(Context& context, const TextEditing::Result& result) {
 }
 
 // A right click opens the edit menu of the field, which keeps a selection it lands inside and places the caret elsewhere. A handle that a finger drags moves the end it holds, or the caret. A press puts the caret under the pointer, or extends the selection to it with shift, two clicks select the word there and three its line, a finger held still selects the word and opens the edit menu, and a drag of the mouse extends the selection by the unit of its press. A finger shows the handles of touch editing, and the mouse hides them.
-void EditableText::press(Context& context, const math::Rect& bounds, const std::optional<EditingPress>& pressed, std::optional<math::Vec2> menuPoint, bool menuStarts) {
+void EditableText::press(Context& context, const math::Rect2D& bounds, const std::optional<EditingPress>& pressed, std::optional<math::Vec2> menuPoint, bool menuStarts) {
     TextSession& session = context.getBackend().getTextSession();
     TextHandles& handles = session.getHandles();
     const PointerFrame& frame = context.getBackend().getPointer();
@@ -418,7 +418,7 @@ void EditableText::applySteps(Context& context, bool& submitted, bool& cancelled
 }
 
 // The wheel and a finger scroll the lines of a field of many lines, the scroll then keeps the caret of a field being edited in view, and the scroll bar moves the lines last. A field of one line that does not edit shows the start of its text.
-math::Vec2 EditableText::scrollText(Context& context, ImGuiID id, const math::Rect& bounds, const Options& options, const Geometry& geometry, float overflow, bool barShown) {
+math::Vec2 EditableText::scrollText(Context& context, ImGuiID id, const math::Rect2D& bounds, const Options& options, const Geometry& geometry, float overflow, bool barShown) {
     math::Vec2 next = scroll;
 
     // The lines that the on-screen keyboard covers scroll above it, as the content of every area that scrolls does.
@@ -432,7 +432,7 @@ math::Vec2 EditableText::scrollText(Context& context, ImGuiID id, const math::Re
     const float wheeled = next.y;
     if (editingNow) {
         const math::Vec2 shownOrigin = getOrigin(view.getSize(), geometry.area, next, rightToLeft, multiline, options.centered);
-        const math::Rect caret = view.getCaret(toView(editing.getSelection().getMain().head)).main.translated(shownOrigin);
+        const math::Rect2D caret = view.getCaret(toView(editing.getSelection().getMain().head)).main.translated(shownOrigin);
         follow(next, view.getSize(), caret, geometry.area, cover, rightToLeft, multiline);
     } else if (!multiline) {
         next = {};
@@ -489,12 +489,12 @@ bool EditableText::keepText(Context& context, std::string_view placeholder, bool
 }
 
 bool EditableText::keepSelection(Context& context, math::Vec2 offset) {
-    std::vector<math::Rect>& boxes = context.getSelectionBoxes();
+    std::vector<math::Rect2D>& boxes = context.getSelectionBoxes();
     boxes.clear();
     const text::Selection::Range& range = editing.getSelection().getMain();
     if (editingNow && !range.empty()) {
         view.getSelection(toView(range.getFrom()), toView(range.getTo()), boxes);
-        for (math::Rect& box : boxes) {
+        for (math::Rect2D& box : boxes) {
             box = box.translated(origin - offset);
         }
     }
@@ -509,10 +509,10 @@ bool EditableText::keepSelection(Context& context, math::Vec2 offset) {
 
 // The caret blinks with the time of the frames, which keep coming while it shows, and lights again at every change. The caret of an empty field stands before its placeholder with a caret width of room between them, so it never touches the first letter, and the platform shows its input method at it.
 bool EditableText::keepCaret(Context& context, TextSession& session, math::Vec2 offset) {
-    std::optional<math::Rect> shown;
+    std::optional<math::Rect2D> shown;
     if (editingNow) {
         const float width = context.getMetric(Theme::Metric::CaretWidth);
-        math::Rect caret = view.getCaret(toView(editing.getSelection().getMain().head)).main.translated(origin);
+        math::Rect2D caret = view.getCaret(toView(editing.getSelection().getMain().head)).main.translated(origin);
         if (placeholderEdge) {
             caret.x = *placeholderEdge + (rightToLeft ? width * 1.5F : -width * 1.5F);
         }
@@ -524,7 +524,7 @@ bool EditableText::keepCaret(Context& context, TextSession& session, math::Vec2 
 
         const double lit = now - blinkStart - kBlinkPause;
         if (!blinking || lit <= 0.0 || std::fmod(lit, kBlinkCycle) <= kBlinkShown) {
-            shown = math::Rect{caret.x - width * 0.5F, caret.y, width, caret.height}.translated(math::Vec2{} - offset);
+            shown = math::Rect2D{caret.x - width * 0.5F, caret.y, width, caret.height}.translated(math::Vec2{} - offset);
         }
 
         session.setCaret({caret.x, caret.y, 1.0F, caret.height});
@@ -539,12 +539,12 @@ bool EditableText::keepCaret(Context& context, TextSession& session, math::Vec2 
 }
 
 bool EditableText::keepComposition(Context& context, const TextSession& session, ImGuiID id, math::Vec2 offset) {
-    std::vector<math::Rect>& boxes = context.getSelectionBoxes();
+    std::vector<math::Rect2D>& boxes = context.getSelectionBoxes();
     boxes.clear();
     const std::optional<std::pair<int, int>> composition = editingNow && !editing.getOptions().secret ? session.getComposition(id) : std::nullopt;
     if (composition) {
         view.getSelection(static_cast<std::size_t>(composition->first), static_cast<std::size_t>(composition->second), boxes);
-        for (math::Rect& box : boxes) {
+        for (math::Rect2D& box : boxes) {
             box = box.translated(origin - offset);
         }
     }
@@ -566,15 +566,15 @@ void EditableText::placeHandles(TextSession& session, ImGuiID id, const Geometry
     }
 
     const text::Selection::Range& range = editing.getSelection().getMain();
-    const math::Rect caret = session.getCaretRect();
+    const math::Rect2D caret = session.getCaretRect();
     if (range.empty()) {
         session.placeHandles(id, {.start = caret, .end = caret, .moving = caret, .clip = geometry.inner}, look);
         return;
     }
 
-    const math::Rect start = view.getCaret(toView(range.getFrom())).main.translated(origin);
-    const math::Rect end = view.getCaret(toView(range.getTo())).main.translated(origin);
-    const math::Rect moving = view.getCaret(toView(range.head)).main.translated(origin);
+    const math::Rect2D start = view.getCaret(toView(range.getFrom())).main.translated(origin);
+    const math::Rect2D end = view.getCaret(toView(range.getTo())).main.translated(origin);
+    const math::Rect2D moving = view.getCaret(toView(range.head)).main.translated(origin);
     session.placeHandles(id, {.start = start, .end = end, .moving = moving, .clip = geometry.inner}, look);
 }
 
@@ -586,20 +586,20 @@ bool EditableText::isSameFade(const std::optional<graphics2d::Renderer2D::Fade>&
     return first->length == second->length && first->left == second->left && first->top == second->top && first->right == second->right && first->bottom == second->bottom;
 }
 
-math::Rect EditableText::getMenuTarget(const Look& shown, const math::Rect& caret) {
+math::Rect2D EditableText::getMenuTarget(const Look& shown, const math::Rect2D& caret) {
     if (shown.selection.empty()) {
         return caret;
     }
 
-    math::Rect target = shown.selection.front();
-    for (const math::Rect& box : shown.selection) {
+    math::Rect2D target = shown.selection.front();
+    for (const math::Rect2D& box : shown.selection) {
         target = target.merged(box);
     }
 
     return target.translated(shown.offset);
 }
 
-EditableText::Result EditableText::update(Context& context, const math::Rect& bounds, math::Vec2 offset, std::string& value, const Options& options) {
+EditableText::Result EditableText::update(Context& context, const math::Rect2D& bounds, math::Vec2 offset, std::string& value, const Options& options) {
     const ImGuiID id = ImGui::GetID("##field");
     const bool secret = options.input.keyboard == platform::TextInput::Keyboard::Password;
     item = id;
@@ -742,8 +742,8 @@ EditableText::Result EditableText::update(Context& context, const math::Rect& bo
     origin = getOrigin(view.getSize(), area, scroll, rightToLeft, multiline, options.centered);
     const math::Vec2 back = math::Vec2{} - offset;
     const std::optional<graphics2d::Renderer2D::Fade> fade = multiline ? ScrollFade::getEdges(context, geometry.inner, false, scroll.y, overflow - scroll.y) : std::nullopt;
-    const math::Rect painted = bounds.translated(back);
-    const math::Rect inner = geometry.inner.translated(back);
+    const math::Rect2D painted = bounds.translated(back);
+    const math::Rect2D inner = geometry.inner.translated(back);
     const Theme::Surface shownSurface = editingNow ? Theme::Surface::FieldFocused : Theme::Surface::Field;
 
     result.submitted = submitted;
@@ -837,7 +837,7 @@ void EditableText::paintField(Painter& painter, Context& context, const Look& sh
     }
 
     const math::Color underline = context.getColor(Theme::Color::Text);
-    for (const math::Rect& box : shown.composition) {
+    for (const math::Rect2D& box : shown.composition) {
         Widgets::line(painter, {box.x, box.getBottom() - 1.0F}, {box.getRight(), box.getBottom() - 1.0F}, shown.compositionWidth, underline);
     }
 
@@ -850,7 +850,7 @@ void EditableText::paintField(Painter& painter, Context& context, const Look& sh
 
 void EditableText::paintSelection(Painter& painter, Context& context, const Look& shown) {
     const math::Color color = context.getColor(Theme::Color::Selection);
-    for (const math::Rect& box : shown.selection) {
+    for (const math::Rect2D& box : shown.selection) {
         Surfaces::fill(painter, box, color, 0.0F);
     }
 }

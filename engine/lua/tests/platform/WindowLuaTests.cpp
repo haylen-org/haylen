@@ -9,7 +9,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Surface.hpp"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
@@ -297,22 +297,22 @@ TEST(WindowLuaTest, TurnsTransparencyOffAndOn) {
 TEST(WindowLuaTest, MovesAndPlacesTheWindow) {
     test::LuaFixture fixture;
     fixture.runLua("window = require('haylen.window')");
-    EXPECT_EQ(fixture.lua("return tostring(window.frame())"), "Rect(0.0, 0.0, 1920.0, 1080.0)");
+    EXPECT_EQ(fixture.lua("return tostring(window.frame())"), "Rect2D(0.0, 0.0, 1920.0, 1080.0)");
 
     fixture.runLua("window.setFrame(40, 60, 800, 200)");
-    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{40.0F, 60.0F, 800.0F, 200.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect2D{40.0F, 60.0F, 800.0F, 200.0F}));
     EXPECT_NE(fixture.lua("window.setFrame(0, 0, 0, 200)").find("positive width"), std::string::npos);
     EXPECT_NE(fixture.lua("window.setFrame(0, 0, 800, -1)").find("positive height"), std::string::npos);
 
     // The headless desktop leaves a taskbar of 40 points at the bottom of its display.
     fixture.runLua("window.place({anchor = 'bottom', offset = {0, -8}})");
-    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{560.0F, 832.0F, 800.0F, 200.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect2D{560.0F, 832.0F, 800.0F, 200.0F}));
     fixture.runLua("window.place({anchor = 'bottom', area = 'full', fill = 'width'})");
-    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{0.0F, 880.0F, 1920.0F, 200.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect2D{0.0F, 880.0F, 1920.0F, 200.0F}));
     fixture.runLua("window.place({x = 10, y = 20})");
-    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{10.0F, 20.0F, 1920.0F, 200.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect2D{10.0F, 20.0F, 1920.0F, 200.0F}));
     fixture.runLua("window.place('center')");
-    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{0.0F, 420.0F, 1920.0F, 200.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect2D{0.0F, 420.0F, 1920.0F, 200.0F}));
     EXPECT_NE(fixture.lua("window.place({anchor = 'middle'})").find("The key \"position.anchor\" of \"window.place\" needs \"center\", \"top\", \"bottom\", \"left\", \"right\", \"topLeft\", \"topRight\", \"bottomLeft\" or \"bottomRight\", not \"middle\"."), std::string::npos);
 }
 
@@ -328,10 +328,10 @@ TEST(WindowLuaTest, LetsClicksThroughOutsideTheRegions) {
     EXPECT_EQ(fixture.lua("return window.mousePassthrough()"), "whole");
 
     // Regions in design units follow the viewport, which shows the 1920 by 1080 design at half size here.
-    fixture.runLua("window.setMousePassthrough({{x = 100, y = 200, width = 300, height = 100}, {{0, 0}, {400, 0}, {0, 400}}, require('haylen.math').rect(1000, 0, 20, 40)})");
+    fixture.runLua("window.setMousePassthrough({{x = 100, y = 200, width = 300, height = 100}, {{0, 0}, {400, 0}, {0, 400}}, require('haylen.math').rect2d(1000, 0, 20, 40)})");
     EXPECT_EQ(fixture.device().getMousePassthrough(), haylen::platform::Window::Passthrough::Regions);
     EXPECT_EQ(fixture.lua("return window.mousePassthrough()"), "regions");
-    const std::vector<haylen::math::Polygon::Outline> expected{
+    const std::vector<haylen::math::Polygon2D::Outline> expected{
         {{50.0F, 100.0F}, {200.0F, 100.0F}, {200.0F, 150.0F}, {50.0F, 150.0F}},
         {{0.0F, 0.0F}, {200.0F, 0.0F}, {0.0F, 200.0F}},
         {{500.0F, 0.0F}, {510.0F, 0.0F}, {510.0F, 20.0F}, {500.0F, 20.0F}},
@@ -339,7 +339,7 @@ TEST(WindowLuaTest, LetsClicksThroughOutsideTheRegions) {
     EXPECT_EQ(fixture.device().getPassthroughRegions(), expected);
 
     fixture.runLua("window.setMousePassthrough({{8, 16, 32, 64}}, 'pixels')");
-    EXPECT_EQ(fixture.device().getPassthroughRegions(), (std::vector<haylen::math::Polygon::Outline>{{{8.0F, 16.0F}, {40.0F, 16.0F}, {40.0F, 80.0F}, {8.0F, 80.0F}}}));
+    EXPECT_EQ(fixture.device().getPassthroughRegions(), (std::vector<haylen::math::Polygon2D::Outline>{{{8.0F, 16.0F}, {40.0F, 16.0F}, {40.0F, 80.0F}, {8.0F, 80.0F}}}));
     fixture.runLua("window.setMousePassthrough({})");
     EXPECT_EQ(fixture.device().getMousePassthrough(), haylen::platform::Window::Passthrough::Regions);
     EXPECT_TRUE(fixture.device().getPassthroughRegions().empty());

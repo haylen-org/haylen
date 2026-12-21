@@ -12,11 +12,11 @@ local Cones = haylen.class('Cones', Stage3D)
 
 Cones.yaw = math.rad(-20)
 Cones.pitch = math.rad(34)
-Cones.bounds = m.box({-3, 0, -2.4}, {3, 2.8, 2.4})
+Cones.bounds = m.box3d({-3, 0, -2.4}, {3, 2.8, 2.4})
 
 -- The boxes that the spot and the lamp move in, and the smallest gap in radians between the inner and the outer angle of the cone.
-Cones.spotReach = m.box({-2.6, 1.2, -2}, {2.6, 2.8, 2})
-Cones.lampReach = m.box({-2.6, 0.4, -2}, {2.6, 2, 2})
+Cones.spotReach = m.box3d({-2.6, 1.2, -2}, {2.6, 2.8, 2})
+Cones.lampReach = m.box3d({-2.6, 0.4, -2}, {2.6, 2, 2})
 Cones.gap = math.rad(1)
 
 -- Angles of the sliders come back from degrees, so two angles closer than this many radians count as the same.

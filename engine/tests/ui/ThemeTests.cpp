@@ -101,8 +101,8 @@ TEST_F(ThemeTest, ReadsThemesOnTopOfABase) {
     ASSERT_NE(button, nullptr);
     ASSERT_NE(badge, nullptr);
     EXPECT_TRUE(fill->colorize);
-    EXPECT_EQ(button->slice.pieces[4], (math::Rect{6.0F, 6.0F, 20.0F, 20.0F}));
-    EXPECT_EQ(badge->slice.pieces[8], (math::Rect{8.0F, 8.0F, 4.0F, 4.0F}));
+    EXPECT_EQ(button->slice.pieces[4], (math::Rect2D{6.0F, 6.0F, 20.0F, 20.0F}));
+    EXPECT_EQ(badge->slice.pieces[8], (math::Rect2D{8.0F, 8.0F, 4.0F, 4.0F}));
     EXPECT_EQ(theme.getSurface(Theme::Surface::Card), nullptr);
     EXPECT_EQ(loader.paths, (std::vector<std::string>{"ui/badge.png", "ui/button.png", "ui/panel.png", "ui/fill.png"}));
     ASSERT_EQ(loader.options.size(), 4U);

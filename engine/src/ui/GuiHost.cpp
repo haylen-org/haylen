@@ -139,7 +139,7 @@ void GuiHost::collectGuis(core::Engine& engine, const core::SceneView& view, boo
 }
 
 // The area of a GUI of a region is where the node of its region drew in this frame or the last one, so it follows the GUI of its region in the frame that GUI changes, and it has none while that GUI is gone, hidden or no longer draws the node. Areas leave out the keyboard lift, which moves what the GUIs draw and never where they lay out.
-std::optional<math::Rect> GuiHost::findArea(const Mounted& entry) const {
+std::optional<math::Rect2D> GuiHost::findArea(const Mounted& entry) const {
     if (entry.gui->getPlacement() == Placement::Safe) {
         return backend.getSafeRect();
     }
@@ -219,12 +219,12 @@ void GuiHost::drawGui(const Mounted& entry, bool inert) {
         return;
     }
 
-    const std::optional<math::Rect> area = findArea(entry);
+    const std::optional<math::Rect2D> area = findArea(entry);
     if (!area) {
         return;
     }
 
-    const math::Rect display = backend.getDisplayRect();
+    const math::Rect2D display = backend.getDisplayRect();
     const math::Vec2 offset = getLookOffset(look, *area, display.getBottom() - area->y);
     drawScreenGui(entry, look, *area, offset, offset != math::Vec2{} ? std::optional(*area) : std::nullopt, backend.getKeyboardOffset(), inert, getLookOpacity(look));
 }
@@ -242,9 +242,9 @@ void GuiHost::drawAnchored(const Mounted& entry, bool inert) {
 
     const math::Vec2 size = entry.gui->measure(context, backend.getDisplayRect().width);
     const AnchoredLayout::Result placed = AnchoredLayout::place(spot, size, backend.getSafeRect());
-    const math::Rect area{placed.pivot.x - spot.pivot.x * size.x, placed.pivot.y - spot.pivot.y * size.y, size.x, size.y};
+    const math::Rect2D area{placed.pivot.x - spot.pivot.x * size.x, placed.pivot.y - spot.pivot.y * size.y, size.x, size.y};
     // The leader draws before the scale of the GUI, which shrinks the GUI around its pivot and would pull the end of the leader off the point it names.
-    const std::optional<math::Rect> clip = spot.area.isEmpty() ? std::nullopt : std::optional<math::Rect>{spot.area};
+    const std::optional<math::Rect2D> clip = spot.area.isEmpty() ? std::nullopt : std::optional<math::Rect2D>{spot.area};
     if (spot.leader && !placed.clamped) {
         drawLeader(*spot.leader, placed.pivot, clip, spot.opacity);
     }
@@ -270,14 +270,14 @@ void GuiHost::drawAnchored(const Mounted& entry, bool inert) {
 }
 
 // The leader runs under the GUI from its pivot to the point it names, which a dot marks, cut to the area of the viewer. Both draw as shapes, so their edges fade over one pixel at any angle.
-void GuiHost::drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect>& clip, float opacity) {
+void GuiHost::drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect2D>& clip, float opacity) {
     const math::Color tone = leader.color.value_or(context.getColor(Theme::Color::Text));
     const math::Color color = tone.withAlpha(tone.a * opacity);
     const math::Vec2 span = leader.point - pivot;
     const float half = leader.width * 0.5F;
     const float dot = leader.width * kLeaderDotScale;
     const graphics2d::Shape line{
-        .bounds = math::Rect::fromCenter((pivot + leader.point) * 0.5F, {span.getLength() + leader.width, leader.width}),
+        .bounds = math::Rect2D::fromCenter((pivot + leader.point) * 0.5F, {span.getLength() + leader.width, leader.width}),
         .radii = {half, half, half, half},
         .rotation = span.getAngle(),
         .color = color,
@@ -290,7 +290,7 @@ void GuiHost::drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, cons
     }
 
     painter.drawShape(line);
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect::fromCenter(leader.point, {dot * 2.0F, dot * 2.0F}), .color = color});
+    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(leader.point, {dot * 2.0F, dot * 2.0F}), .color = color});
     if (clip) {
         painter.popClip();
     }
@@ -322,12 +322,12 @@ void GuiHost::drawPresented(const Mounted& entry, Presentation& presentation, co
 }
 
 // A GUI that moves draws cut to its clip, its area for a screen of a stack and the display for a presentation, and the keyboard lift moves what it draws and its clip up by `lift`, while its layout stays where its area places it. A GUI appears in the frame it first draws in, and a hidden GUI draws nothing, so it appears only once it shows.
-void GuiHost::drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, float lift, bool inert, float opacity) {
+void GuiHost::drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect2D& area, math::Vec2 offset, const std::optional<math::Rect2D>& clip, float lift, bool inert, float opacity) {
     if (entry.gui->isVisible() && entry.gui->getRoot().getDrawnFrame() == 0) {
         appeared = true;
     }
 
-    const std::optional<math::Rect> liftedClip = clip ? std::optional(clip->translated({0.0F, -lift})) : std::nullopt;
+    const std::optional<math::Rect2D> liftedClip = clip ? std::optional(clip->translated({0.0F, -lift})) : std::nullopt;
     if (liftedClip) {
         ImGui::PushClipRect(ImGuiConverter::toImVec2(liftedClip->getMin()), ImGuiConverter::toImVec2(liftedClip->getMax()), true);
     }
@@ -366,7 +366,7 @@ bool GuiHost::isComplete(const Gui& gui) const {
 }
 
 // A slide moves the screen across the width of its area, mirrored in a right to left interface, and a rise moves it down by the room under the top of what rises.
-math::Vec2 GuiHost::getLookOffset(const Navigation::Look& look, const math::Rect& area, float riseRoom) const {
+math::Vec2 GuiHost::getLookOffset(const Navigation::Look& look, const math::Rect2D& area, float riseRoom) const {
     switch (look.effect) {
     case NavigationTransition::Effect::Slide: {
         const float mirror = context.isRightToLeft() ? -1.0F : 1.0F;
@@ -409,7 +409,7 @@ void GuiHost::drawDebugWindows() {
         return;
     }
 
-    const math::Rect safe = backend.getSafeRect();
+    const math::Rect2D safe = backend.getSafeRect();
     if (!debugLayer.getSurfaces().empty()) {
         context.beginPane({.id = DebugLayer::kSurfacesPane, .area = safe, .group = &debugLayer});
         drawDebugGuis(debugLayer.getSurfaces(), safe);
@@ -422,7 +422,7 @@ void GuiHost::drawDebugWindows() {
     debugLayer.endWindows();
 }
 
-void GuiHost::drawDebugGuis(const std::vector<std::shared_ptr<Gui>>& tools, const math::Rect& safe) {
+void GuiHost::drawDebugGuis(const std::vector<std::shared_ptr<Gui>>& tools, const math::Rect2D& safe) {
     for (const std::shared_ptr<Gui>& gui : tools) {
         gui->prepare(context);
         ImGui::PushID(gui.get());
@@ -433,8 +433,8 @@ void GuiHost::drawDebugGuis(const std::vector<std::shared_ptr<Gui>>& tools, cons
 }
 
 // The messages keep inside the area of the app while its node draws and no modal presentation covers it, and lie in the safe area otherwise.
-math::Rect GuiHost::getMessageArea() const {
-    const math::Rect safe = backend.getLiftedSafeRect();
+math::Rect2D GuiHost::getMessageArea() const {
+    const math::Rect2D safe = backend.getLiftedSafeRect();
     const std::optional<Region>& area = navigation.getMessageArea();
     if (!area || navigation.getTopModal() != nullptr) {
         return safe;
@@ -516,8 +516,8 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
 }
 
 void GuiHost::drawSafeArea() {
-    const math::Rect display = backend.getDisplayRect();
-    const math::Rect safe = backend.getSafeRect();
+    const math::Rect2D display = backend.getDisplayRect();
+    const math::Rect2D safe = backend.getSafeRect();
     const ImU32 shade = ImGuiConverter::toImU32(context.getColor(Theme::Color::Danger).withAlpha(0.28F));
     const ImU32 line = ImGuiConverter::toImU32(context.getColor(Theme::Color::Warning));
     ImDrawList& list = *ImGui::GetForegroundDrawList();
@@ -530,7 +530,7 @@ void GuiHost::drawSafeArea() {
 }
 
 // The insets read in the widest band outside the safe area that holds them, on one line in the top or bottom band or a line per edge in a side band, so the label never covers the interface. Without such a band they read on a dark pill at the bottom of the screen.
-void GuiHost::drawSafeAreaLabel(ImDrawList& list, const math::Rect& display, const math::Rect& safe, ImU32 color) {
+void GuiHost::drawSafeAreaLabel(ImDrawList& list, const math::Rect2D& display, const math::Rect2D& safe, ImU32 color) {
     const float top = safe.y - display.y;
     const float right = display.getRight() - safe.getRight();
     const float bottom = display.getBottom() - safe.getBottom();

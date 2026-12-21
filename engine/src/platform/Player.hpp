@@ -22,7 +22,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/gpu/Device.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -87,7 +87,7 @@ class Player final {
     [[nodiscard]] static const core::AppConfig& getOpeningConfig() noexcept;
 
     // Where the window opens on the desktop, in desktop points, when `haylen.json` places it, which the platform layer opens it at.
-    [[nodiscard]] static std::optional<math::Rect> getOpeningFrame();
+    [[nodiscard]] static std::optional<math::Rect2D> getOpeningFrame();
 
     // The size in points that `haylen.json` gives the window the process opened with.
     [[nodiscard]] static math::Vec2 getOpeningSize() noexcept;

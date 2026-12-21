@@ -167,17 +167,17 @@ math::Vec2 CommandPalette::measureContent(LayoutContext& layout, const Constrain
     return {availableWidth < Constraints::kUnbounded ? availableWidth : 480.0F, top + context.getMetric(Theme::Metric::ListRowHeight) * rows};
 }
 
-math::Rect CommandPalette::getField(Context& context, const math::Rect& bounds) {
+math::Rect2D CommandPalette::getField(Context& context, const math::Rect2D& bounds) {
     return {bounds.x, bounds.y, bounds.width, std::min(bounds.height, context.getMetric(Theme::Metric::ControlHeight))};
 }
 
-math::Rect CommandPalette::getList(Context& context, const math::Rect& bounds) {
+math::Rect2D CommandPalette::getList(Context& context, const math::Rect2D& bounds) {
     const float top = context.getMetric(Theme::Metric::ControlHeight) + context.getLength(Theme::Length::SpaceSmall);
     return {bounds.x, bounds.y + top, bounds.width, std::max(0.0F, bounds.height - top)};
 }
 
 // The rows move up by the offset of the scroll.
-math::Rect CommandPalette::getRow(Context& context, const math::Rect& list, std::size_t place) const {
+math::Rect2D CommandPalette::getRow(Context& context, const math::Rect2D& list, std::size_t place) const {
     const float row = context.getMetric(Theme::Metric::ListRowHeight);
     const float top = list.y + row * static_cast<float>(place) - static_cast<float>(scroll.getOffset());
     return {list.x, top, list.width, row};
@@ -189,8 +189,8 @@ GestureInterest CommandPalette::getGestureInterest(const PointerEvent& down) con
     return {.tap = true, .scrollsVertically = scrolls, .gliding = scroll.isGliding()};
 }
 
-void CommandPalette::render(Context& context, const math::Rect& bounds) {
-    const math::Rect list = getList(context, bounds);
+void CommandPalette::render(Context& context, const math::Rect2D& bounds) {
+    const math::Rect2D list = getList(context, bounds);
     drawnList = list;
 
     const EditableText::Result typed = drawField(context, getField(context, bounds));
@@ -231,7 +231,7 @@ void CommandPalette::render(Context& context, const math::Rect& bounds) {
 }
 
 // The field takes the keyboard when the palette takes the focus, and every character the person types ranks the list again.
-EditableText::Result CommandPalette::drawField(Context& context, const math::Rect& field) {
+EditableText::Result CommandPalette::drawField(Context& context, const math::Rect2D& field) {
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Search, .returnKey = platform::TextInput::ReturnKey::Go, .capitalization = platform::TextInput::Capitalization::None};
     const std::string_view hint = context.getText(placeholder);
     const EditableText::Options options{.placeholder = hint, .input = input, .focus = takeFocusRequest()};
@@ -336,7 +336,7 @@ void CommandPalette::move(Context& context, int by) {
 }
 
 // The rows scroll the least that shows the highlighted row whole.
-void CommandPalette::reveal(Context& context, const math::Rect& list) {
+void CommandPalette::reveal(Context& context, const math::Rect2D& list) {
     revealing = false;
     const auto row = static_cast<double>(context.getMetric(Theme::Metric::ListRowHeight));
     const double top = row * static_cast<double>(highlighted);
@@ -348,7 +348,7 @@ void CommandPalette::reveal(Context& context, const math::Rect& list) {
 }
 
 // The rows move on the pixels of a trackpad and the lines of a wheel, and follow a finger past the slop, with the physics of the platform or of the theme past their ends.
-void CommandPalette::followScroll(Context& context, const math::Rect& list) {
+void CommandPalette::followScroll(Context& context, const math::Rect2D& list) {
     scroll.setPhysics(context.getScrollPhysics(std::nullopt, true), context.getScrollPhysics(std::nullopt, false), false, true);
     const auto row = static_cast<double>(context.getMetric(Theme::Metric::ListRowHeight));
     const double content = row * static_cast<double>(shown.size());
@@ -366,7 +366,7 @@ void CommandPalette::followScroll(Context& context, const math::Rect& list) {
 }
 
 // Only the rows that show in the list draw, each an item that a press runs, which screen readers read as the buttons of a list.
-void CommandPalette::drawRows(Context& context, const math::Rect& list) {
+void CommandPalette::drawRows(Context& context, const math::Rect2D& list) {
     AccessibilityTree& accessibility = context.getAccessibility();
     const bool described = accessibility.isEnabled();
     if (described) {
@@ -378,7 +378,7 @@ void CommandPalette::drawRows(Context& context, const math::Rect& list) {
     InteractionState shownState;
     std::optional<std::size_t> pressed;
     for (std::size_t place = 0; place < shown.size(); ++place) {
-        const math::Rect row = getRow(context, list, place);
+        const math::Rect2D row = getRow(context, list, place);
         if (row.y >= list.getBottom()) {
             break;
         }
@@ -388,7 +388,7 @@ void CommandPalette::drawRows(Context& context, const math::Rect& list) {
         }
 
         const Command& command = commands[shown[place]];
-        const math::Rect area = row.intersection(list);
+        const math::Rect2D area = row.intersection(list);
         ImGui::PushID(command.id.data(), command.id.data() + command.id.size());
         const Widgets::Interaction state = Widgets::interact(context, area, radius, "##row", ImGuiButtonFlags_NoNavFocus);
         ImGui::PopID();
@@ -485,7 +485,7 @@ bool CommandPalette::describeAccessibility(Context& context, platform::Accessibi
 // The field paints with its text, the highlight of the rows paints under their text, and the rows clip to the list and fade along the edges past which it continues.
 void CommandPalette::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect list = getList(context, paintContext.getContent());
+    const math::Rect2D list = getList(context, paintContext.getContent());
     editor.paint(painter, context);
     recordSelection(context);
     recordCaret(context);
@@ -499,7 +499,7 @@ void CommandPalette::paint(PaintContext& paintContext, Painter& painter) {
 
     painter.drawLayer(PaintLayer::Highlight);
     for (std::size_t place = 0; place < shown.size(); ++place) {
-        const math::Rect row = getRow(context, list, place);
+        const math::Rect2D row = getRow(context, list, place);
         if (row.y >= list.getBottom()) {
             break;
         }
@@ -519,7 +519,7 @@ void CommandPalette::paint(PaintContext& paintContext, Painter& painter) {
 // The highlighted row takes the color of the selection, and the row under the pointer or held takes the color of its state.
 void CommandPalette::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect list = getList(context, paintContext.getContent());
+    const math::Rect2D list = getList(context, paintContext.getContent());
     const std::array<float, 4> radii = ListRow::getRadii(context, list, context.getMetric(Theme::Metric::ControlRadius) * 0.5F);
     painter.pushClip(list);
     if (litRow && *litRow < shown.size() && *litRow != highlighted) {
@@ -534,7 +534,7 @@ void CommandPalette::paintHighlight(PaintContext& paintContext, Painter& painter
 }
 
 // A row shows the text of its command on the side where the UI starts, dimmed while the command is disabled, and its group and its shortcut dimmed toward the end.
-void CommandPalette::paintRow(Painter& painter, Context& context, const math::Rect& row, const Command& command) {
+void CommandPalette::paintRow(Painter& painter, Context& context, const math::Rect2D& row, const Command& command) {
     const float padding = context.getMetric(Theme::Metric::RowPadding);
     const float gap = context.getLength(Theme::Length::SpaceMedium);
     const math::Color muted = context.getColor(Theme::Color::TextMuted);
@@ -545,18 +545,18 @@ void CommandPalette::paintRow(Painter& painter, Context& context, const math::Re
     const float end = row.getRight() - padding;
     const float groupEnd = shortcutWidth > 0.0F ? end - shortcutWidth - gap : end;
     const float textEnd = groupWidth > 0.0F ? groupEnd - groupWidth - gap : groupEnd;
-    const math::Rect text = context.mirror(math::Rect::fromMinMax({row.x + padding, row.y}, {std::max(row.x + padding, textEnd), row.getBottom()}), row);
+    const math::Rect2D text = context.mirror(math::Rect2D::fromMinMax({row.x + padding, row.y}, {std::max(row.x + padding, textEnd), row.getBottom()}), row);
     painter.pushClip(text);
     Typography::drawAligned(painter, context, Theme::Font::Body, text, context.getColor(command.enabled ? Theme::Color::Text : Theme::Color::TextDisabled), context.getText(command.text), Alignment::Start);
     painter.popClip();
 
     if (groupWidth > 0.0F) {
-        const math::Rect caption = context.mirror({groupEnd - groupWidth, row.y, groupWidth, row.height}, row);
+        const math::Rect2D caption = context.mirror({groupEnd - groupWidth, row.y, groupWidth, row.height}, row);
         Typography::drawAligned(painter, context, Theme::Font::Caption, caption, muted, group, Alignment::Start);
     }
 
     if (shortcutWidth > 0.0F) {
-        const math::Rect keys = context.mirror({end - shortcutWidth, row.y, shortcutWidth, row.height}, row);
+        const math::Rect2D keys = context.mirror({end - shortcutWidth, row.y, shortcutWidth, row.height}, row);
         Typography::drawAligned(painter, context, Theme::Font::Caption, keys, muted, command.shortcut, Alignment::Start);
     }
 }

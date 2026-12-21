@@ -8,8 +8,8 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Window.hpp"
@@ -25,13 +25,13 @@ class WindowsDesktop final {
     explicit WindowsDesktop(std::shared_ptr<WindowsAccessibility> value);
 
     static void setStyle(const WindowStyle& value);
-    [[nodiscard]] static math::Rect getFrame();
-    static void setFrame(const math::Rect& value);
+    [[nodiscard]] static math::Rect2D getFrame();
+    static void setFrame(const math::Rect2D& value);
     [[nodiscard]] static std::vector<Display> getDisplays();
     [[nodiscard]] static std::string getWindowDisplayId();
     static void startDrag();
 
-    void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value);
+    void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value);
     void watch();
     void update();
 
@@ -69,7 +69,7 @@ class WindowsDesktop final {
     std::shared_ptr<WindowsAccessibility> accessibility;
     WNDPROC sdlProcedure = nullptr;
     Window::Passthrough passthrough = Window::Passthrough::Off;
-    std::vector<math::Polygon::Outline> regions;
+    std::vector<math::Polygon2D::Outline> regions;
     math::Vec2 pointer{};
     bool pointerInside = false;
     bool clickThrough = false;

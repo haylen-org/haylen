@@ -53,7 +53,7 @@ Terrain3D::Terrain3D(const Options& value) : options(value) {
     changed(0, 0, cells, cells);
 }
 
-math::Box Terrain3D::getBounds() const noexcept {
+math::Box3D Terrain3D::getBounds() const noexcept {
     const Range& root = ranges.back().front();
     return {options.position + math::Vec3{0.0F, root.minimum, 0.0F}, options.position + math::Vec3{options.size, root.maximum, options.size}};
 }
@@ -256,7 +256,7 @@ std::optional<math::RayHit3D> Terrain3D::raycast(const math::Ray3D& ray) const n
         return std::nullopt;
     }
 
-    const math::Box box = getBounds();
+    const math::Box3D box = getBounds();
     float enter = 0.0F;
     float exit = ray.length;
     const float origins[3] = {ray.origin.x, ray.origin.y, ray.origin.z};

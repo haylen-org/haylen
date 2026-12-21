@@ -7,13 +7,13 @@
 #include <utility>
 
 #include "2d/spatial/EntryBounds.hpp"
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Raycast2D.hpp"
 
 namespace haylen::spatial2d {
 
 const QuadTree::Settings QuadTree::kDefaultSettings{};
 
-QuadTree::QuadTree(const math::Rect& area, const Settings& value) : settings(value) {
+QuadTree::QuadTree(const math::Rect2D& area, const Settings& value) : settings(value) {
     EntryBounds::requireValid(area);
 
     if (area.isEmpty() || value.maxEntries == 0 || value.maxDepth < 0 || value.maxDepth > kMaxDepth) {
@@ -27,7 +27,7 @@ std::size_t QuadTree::getNodeCount() const noexcept {
     return nodes.size() - freeBlocks.size() * 4;
 }
 
-std::int32_t QuadTree::childFor(std::int32_t node, const math::Rect& bounds) const noexcept {
+std::int32_t QuadTree::childFor(std::int32_t node, const math::Rect2D& bounds) const noexcept {
     const std::int32_t first = nodes[static_cast<std::size_t>(node)].firstChild;
     if (first < 0) {
         return -1;
@@ -42,7 +42,7 @@ std::int32_t QuadTree::childFor(std::int32_t node, const math::Rect& bounds) con
     return -1;
 }
 
-void QuadTree::insert(std::uint64_t id, const math::Rect& bounds) {
+void QuadTree::insert(std::uint64_t id, const math::Rect2D& bounds) {
     std::int32_t node = 0;
     for (std::int32_t child = childFor(node, bounds); child >= 0; child = childFor(node, bounds)) {
         node = child;
@@ -67,7 +67,7 @@ void QuadTree::split(std::int32_t node) {
         freeBlocks.pop_back();
     }
 
-    const math::Rect bounds = nodes[static_cast<std::size_t>(node)].bounds;
+    const math::Rect2D bounds = nodes[static_cast<std::size_t>(node)].bounds;
     const math::Vec2 half = bounds.getSize() * 0.5F;
     const int depth = nodes[static_cast<std::size_t>(node)].depth + 1;
     const std::array<math::Vec2, 4> corners{bounds.getMin(), math::Vec2{bounds.x + half.x, bounds.y}, math::Vec2{bounds.x, bounds.y + half.y}, bounds.getMin() + half};
@@ -167,7 +167,7 @@ void QuadTree::collapse(std::int32_t node) {
     }
 }
 
-void QuadTree::set(std::uint64_t id, const math::Rect& bounds) {
+void QuadTree::set(std::uint64_t id, const math::Rect2D& bounds) {
     EntryBounds::requireValid(bounds);
     const auto existing = entries.find(id);
     if (existing != entries.end()) {
@@ -212,7 +212,7 @@ bool QuadTree::contains(std::uint64_t id) const {
     return entries.contains(id);
 }
 
-std::optional<math::Rect> QuadTree::getBounds(std::uint64_t id) const {
+std::optional<math::Rect2D> QuadTree::getBounds(std::uint64_t id) const {
     const auto entry = entries.find(id);
     if (entry == entries.end()) {
         return std::nullopt;
@@ -221,7 +221,7 @@ std::optional<math::Rect> QuadTree::getBounds(std::uint64_t id) const {
     return entry->second.bounds;
 }
 
-void QuadTree::collectOverlapping(std::int32_t node, const math::Rect& area, std::vector<std::uint64_t>& ids) const {
+void QuadTree::collectOverlapping(std::int32_t node, const math::Rect2D& area, std::vector<std::uint64_t>& ids) const {
     const Node& current = nodes[static_cast<std::size_t>(node)];
     for (const std::uint64_t id : current.ids) {
         if (EntryBounds::overlaps(entries.at(id).bounds, area)) {
@@ -236,7 +236,7 @@ void QuadTree::collectOverlapping(std::int32_t node, const math::Rect& area, std
     }
 }
 
-void QuadTree::query(const math::Rect& area, std::vector<std::uint64_t>& ids) const {
+void QuadTree::query(const math::Rect2D& area, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireValid(area);
     ids.clear();
     collectOverlapping(0, area, ids);
@@ -245,7 +245,7 @@ void QuadTree::query(const math::Rect& area, std::vector<std::uint64_t>& ids) co
 
 void QuadTree::queryCircle(math::Vec2 center, float radius, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireRadius(radius);
-    query(math::Rect::fromCenter(center, {radius * 2.0F, radius * 2.0F}), ids);
+    query(math::Rect2D::fromCenter(center, {radius * 2.0F, radius * 2.0F}), ids);
     std::erase_if(ids, [&](std::uint64_t id) { return EntryBounds::distanceSquared(entries.at(id).bounds, center) > radius * radius; });
 }
 
@@ -256,13 +256,13 @@ void QuadTree::queryPoint(math::Vec2 point, std::vector<std::uint64_t>& ids) con
 void QuadTree::collectCrossed(std::int32_t node, const math::Ray2D& ray, std::size_t limit, std::vector<RayHit>& hits) const {
     const Node& current = nodes[static_cast<std::size_t>(node)];
     for (const std::uint64_t id : current.ids) {
-        if (const std::optional<math::RayHit2D> hit = math::Raycast::rect(ray, entries.at(id).bounds)) {
+        if (const std::optional<math::RayHit2D> hit = math::Raycast2D::rect(ray, entries.at(id).bounds)) {
             EntryBounds::insertHit(hits, {.id = id, .point = hit->point, .normal = hit->normal, .distance = hit->distance});
         }
     }
 
     for (std::int32_t child = current.firstChild; current.firstChild >= 0 && child < current.firstChild + 4; ++child) {
-        const std::optional<std::array<float, 2>> travel = math::Raycast::clip(ray, nodes[static_cast<std::size_t>(child)].bounds);
+        const std::optional<std::array<float, 2>> travel = math::Raycast2D::clip(ray, nodes[static_cast<std::size_t>(child)].bounds);
         if (travel && !EntryBounds::isSettled(hits, limit, (*travel)[0])) {
             collectCrossed(child, ray, limit, hits);
         }

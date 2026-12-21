@@ -22,7 +22,7 @@ Lights.center = m.vec3(0, 0.45, 0)
 Lights.sunReach = 2.6
 Lights.plastic = '#FFC23A2E'
 Lights.gold = '#FFFFC757'
-Lights.bounds = m.box({-2.9, 0, -1.3}, {2.9, 2.8, 1.6})
+Lights.bounds = m.box3d({-2.9, 0, -1.3}, {2.9, 2.8, 1.6})
 
 Lights.code = [[
 local lamp = world:addLight({type = 'point', intensity = 20, range = 6})
@@ -47,8 +47,8 @@ function Lights:enter()
         world:add({mesh = sphere, materials = {plastic}, transform = m.compose({x, 0.45, 0.7})})
         world:add({mesh = sphere, materials = {gold}, transform = m.compose({x, 0.45, -0.7})})
     end
-    self:label({text = 'Smooth', at = m.vec3(-2.2, 0.9, 0.7), around = m.box({-2.65, 0, 0.25}, {-1.75, 0.9, 1.15}), side = 'left'})
-    self:label({text = 'Rough', at = m.vec3(2.2, 0.9, 0.7), around = m.box({1.75, 0, 0.25}, {2.65, 0.9, 1.15}), side = 'right'})
+    self:label({text = 'Smooth', at = m.vec3(-2.2, 0.9, 0.7), around = m.box3d({-2.65, 0, 0.25}, {-1.75, 0.9, 1.15}), side = 'left'})
+    self:label({text = 'Rough', at = m.vec3(2.2, 0.9, 0.7), around = m.box3d({1.75, 0, 0.25}, {2.65, 0.9, 1.15}), side = 'right'})
     self:legend({{Lights.plastic, 'Plastic'}, {Lights.gold, 'Gold'}})
 
     self.lights = {
@@ -60,7 +60,7 @@ function Lights:enter()
     self:moveSun(Lights.center - m.vec3(-0.3, -0.89, -0.34):normalized() * Lights.sunReach)
     self:aimSpot()
 
-    local box = m.box({-5, 0, -5}, {5, 6, 5})
+    local box = m.box3d({-5, 0, -5}, {5, 6, 5})
     self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = Lights.center, color = Test.warm, get = function() return self.sunPoint end, set = function(point) self:moveSun(point) end})
     self:addHandle({id = 'lamp', text = 'Lamp', box = box, color = '#FFFF9E52', get = function() return self.lights.lamp.position end, set = function(point) self.lights.lamp.position = point end})
     self:addHandle({id = 'spot', text = 'Spot', box = box, color = Test.accent, get = function() return self.lights.spot.position end, set = function(point) self:moveSpot(point) end})
@@ -98,7 +98,7 @@ end
 
 -- A tap or the action button puts the lamp over the point of the floor that it meets.
 function Lights:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         self.lights.lamp.position = m.vec3(hit.point.x, Lights.lampHeight, hit.point.z)
     end

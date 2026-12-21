@@ -33,7 +33,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "text/FontBinding.hpp"
 #include "varn/dataview/DataViewModule.h"
 
@@ -390,7 +390,7 @@ int GraphicsBinding::updateTexture(lua_State* L) {
         return 0;
     }
 
-    haylen::math::Rect region;
+    haylen::math::Rect2D region;
     lua::Table::readField(L, 3, "region", region);
     const auto whole = [](float value) { return std::trunc(value) == value; };
     if (!whole(region.x) || !whole(region.y) || !whole(region.width) || !whole(region.height)) {

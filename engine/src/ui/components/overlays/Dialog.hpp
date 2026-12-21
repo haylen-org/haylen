@@ -8,7 +8,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/InteractionState.hpp"
@@ -52,8 +52,8 @@ class Dialog final : public Component {
         return Alignment::Center;
     }
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
@@ -63,7 +63,7 @@ class Dialog final : public Component {
         std::string id;
         TextValue text{};
         Widgets::ButtonVariant variant = Widgets::ButtonVariant::Default;
-        math::Rect place{};
+        math::Rect2D place{};
         InteractionState state{};
     };
 
@@ -79,8 +79,8 @@ class Dialog final : public Component {
     [[nodiscard]] std::size_t getFocusedButton() const;
     [[nodiscard]] static float getStackedButtonHeight(Context& context, const Answer& button, float width);
     [[nodiscard]] float getButtonsHeight(Context& context, float width) const;
-    void drawContent(Context& context, const math::Rect& frame, const math::Insets& padding);
-    void drawBody(Context& context, const math::Rect& body, const math::Rect& inner);
+    void drawContent(Context& context, const math::Rect2D& frame, const math::Insets& padding);
+    void drawBody(Context& context, const math::Rect2D& body, const math::Rect2D& inner);
 
     bool glass = false;
     bool focused = false;
@@ -89,7 +89,7 @@ class Dialog final : public Component {
     bool overflowing = false;
 
     // Where the body that scrolls lay when the card last drew.
-    math::Rect bodyArea{};
+    math::Rect2D bodyArea{};
     TextValue title;
     TextValue message;
     std::vector<Answer> buttons;

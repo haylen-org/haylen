@@ -49,7 +49,7 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Quat.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -430,15 +430,15 @@ TEST_F(Renderer3DTest, PlacesViewsThatShareAnEdgeOnWholePixels) {
     getGpu().setRecordingDraws(true);
     fixture.frames(1);
 
-    std::vector<math::Rect> scissors;
+    std::vector<math::Rect2D> scissors;
     for (const gpu::NullDevice::DrawRecord& record : getGpu().getLastDraws()) {
         EXPECT_EQ(record.scissor.x, std::round(record.scissor.x));
         EXPECT_EQ(record.scissor.getRight(), std::round(record.scissor.getRight()));
         scissors.push_back(record.scissor);
     }
 
-    EXPECT_NE(std::ranges::find(scissors, math::Rect{0.0F, 0.0F, 33.0F, 32.0F}), scissors.end());
-    EXPECT_NE(std::ranges::find(scissors, math::Rect{33.0F, 0.0F, 32.0F, 32.0F}), scissors.end());
+    EXPECT_NE(std::ranges::find(scissors, math::Rect2D{0.0F, 0.0F, 33.0F, 32.0F}), scissors.end());
+    EXPECT_NE(std::ranges::find(scissors, math::Rect2D{33.0F, 0.0F, 32.0F, 32.0F}), scissors.end());
 }
 
 // A thousand triangles of two materials added in shuffled order draw with one change of pipeline for each material, since opaque and masked surfaces sort by pipeline first, and the triangles of each material draw in one instanced draw.

@@ -140,11 +140,11 @@ int OffscreenSwapchain::getPassTurns() const noexcept {
     return device->getPassTurns();
 }
 
-void OffscreenSwapchain::applyViewport(const math::Rect& pixels) {
+void OffscreenSwapchain::applyViewport(const math::Rect2D& pixels) {
     device->applyViewport(pixels);
 }
 
-void OffscreenSwapchain::applyScissor(const math::Rect& pixels) {
+void OffscreenSwapchain::applyScissor(const math::Rect2D& pixels) {
     device->applyScissor(pixels);
 }
 

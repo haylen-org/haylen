@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "2d/spatial/EntryBounds.hpp"
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Raycast2D.hpp"
 
 namespace haylen::spatial2d {
 
@@ -52,7 +52,7 @@ void AabbTree::insertLeaf(std::int32_t leaf) {
     }
 
     // Finds the sibling that adds the least box perimeter to the tree. Pairing the leaf with a node costs the box of their new parent, and descending into a child costs what the child box grows plus what the node box grows on the way.
-    const math::Rect box = at(leaf).box;
+    const math::Rect2D box = at(leaf).box;
     std::int32_t sibling = root;
     while (!at(sibling).isLeaf()) {
         const Node& node = at(sibling);
@@ -188,7 +188,7 @@ std::int32_t AabbTree::balance(std::int32_t a) {
     return a;
 }
 
-void AabbTree::set(std::uint64_t id, const math::Rect& bounds) {
+void AabbTree::set(std::uint64_t id, const math::Rect2D& bounds) {
     EntryBounds::requireValid(bounds);
     const auto existing = leaves.find(id);
     if (existing != leaves.end()) {
@@ -236,7 +236,7 @@ bool AabbTree::contains(std::uint64_t id) const {
     return leaves.contains(id);
 }
 
-std::optional<math::Rect> AabbTree::getBounds(std::uint64_t id) const {
+std::optional<math::Rect2D> AabbTree::getBounds(std::uint64_t id) const {
     const auto leaf = leaves.find(id);
     if (leaf == leaves.end()) {
         return std::nullopt;
@@ -249,7 +249,7 @@ int AabbTree::getHeight() const noexcept {
     return root < 0 ? 0 : at(root).height;
 }
 
-void AabbTree::collectOverlapping(std::int32_t node, const math::Rect& area, std::vector<std::uint64_t>& ids) const {
+void AabbTree::collectOverlapping(std::int32_t node, const math::Rect2D& area, std::vector<std::uint64_t>& ids) const {
     const Node& current = at(node);
     if (!EntryBounds::overlaps(current.box, area)) {
         return;
@@ -267,7 +267,7 @@ void AabbTree::collectOverlapping(std::int32_t node, const math::Rect& area, std
     collectOverlapping(current.right, area, ids);
 }
 
-void AabbTree::query(const math::Rect& area, std::vector<std::uint64_t>& ids) const {
+void AabbTree::query(const math::Rect2D& area, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireValid(area);
     ids.clear();
     if (root >= 0) {
@@ -279,7 +279,7 @@ void AabbTree::query(const math::Rect& area, std::vector<std::uint64_t>& ids) co
 
 void AabbTree::queryCircle(math::Vec2 center, float radius, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireRadius(radius);
-    query(math::Rect::fromCenter(center, {radius * 2.0F, radius * 2.0F}), ids);
+    query(math::Rect2D::fromCenter(center, {radius * 2.0F, radius * 2.0F}), ids);
     std::erase_if(ids, [&](std::uint64_t id) { return EntryBounds::distanceSquared(at(leaves.at(id)).bounds, center) > radius * radius; });
 }
 
@@ -289,13 +289,13 @@ void AabbTree::queryPoint(math::Vec2 point, std::vector<std::uint64_t>& ids) con
 
 void AabbTree::collectCrossed(std::int32_t node, const math::Ray2D& ray, std::size_t limit, std::vector<RayHit>& hits) const {
     const Node& current = at(node);
-    const std::optional<std::array<float, 2>> travel = math::Raycast::clip(ray, current.box);
+    const std::optional<std::array<float, 2>> travel = math::Raycast2D::clip(ray, current.box);
     if (!travel || EntryBounds::isSettled(hits, limit, (*travel)[0])) {
         return;
     }
 
     if (current.isLeaf()) {
-        if (const std::optional<math::RayHit2D> hit = math::Raycast::rect(ray, current.bounds)) {
+        if (const std::optional<math::RayHit2D> hit = math::Raycast2D::rect(ray, current.bounds)) {
             EntryBounds::insertHit(hits, {.id = current.id, .point = hit->point, .normal = hit->normal, .distance = hit->distance});
         }
 

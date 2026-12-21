@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemDisplaysProvider.hpp"
@@ -18,7 +18,7 @@ class SystemDisplaysService final : public SystemDisplaysProvider {
     using WindowDisplay = std::function<std::string()>;
     using Unlisted = std::function<bool()>;
     using Request = std::function<void(std::function<void(SystemAnswer answer)> callback)>;
-    using WindowFrame = std::function<math::Rect()>;
+    using WindowFrame = std::function<math::Rect2D()>;
 
     // A platform that lists every display of the device, which has nothing to ask for when the app wants every screen.
     SystemDisplaysService(List list, WindowDisplay windowDisplay, WindowFrame windowFrame);
@@ -30,7 +30,7 @@ class SystemDisplaysService final : public SystemDisplaysProvider {
     [[nodiscard]] std::string_view getWindowDisplayId() override;
     [[nodiscard]] bool hasUnlistedDisplays() noexcept override;
     void requestEveryScreen(HaylenCallback answer) override;
-    [[nodiscard]] math::Rect getWindowFrame() override;
+    [[nodiscard]] math::Rect2D getWindowFrame() override;
 
   private:
     // A platform that lists every display leaves none out, and grants a request for every screen at once.

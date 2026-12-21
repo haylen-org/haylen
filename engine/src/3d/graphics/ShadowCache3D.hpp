@@ -9,7 +9,7 @@
 #include "3d/graphics/ShadowAtlas3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -33,7 +33,7 @@ class ShadowCache3D final {
         float texels = 0.0F;
         int size = 0;
         int nextSize = 0;
-        std::optional<math::Rect> pixels;
+        std::optional<math::Rect2D> pixels;
         bool requested = false;
         bool drawn = false;
         std::uint64_t digest = 0;

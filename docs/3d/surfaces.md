@@ -266,7 +266,7 @@ Water reads as water by its depth as much as by its waves. A water material with
 local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', softDistance = 1.5})
 ```
 
-The water never shows inside the boxes that keep it out, such as the dry hold of a boat whose floor lies under the water line. The function `graphics3d.setWaterExclusions(material, boxes)` writes up to 8 `Obb` boxes, and the shader cuts away every point of the water inside one of them in every pass, so the floor of the hold shows through the waves around it at any angle of the boat. The exclusions of the water of [3D physics](physics.md#gravity-water-and-wind) give these boxes where they lie now with `field:exclusionBoxes()`, so what the eye sees dry is what the physics keeps dry.
+The water never shows inside the boxes that keep it out, such as the dry hold of a boat whose floor lies under the water line. The function `graphics3d.setWaterExclusions(material, boxes)` writes up to 8 `Obb3D` boxes, and the shader cuts away every point of the water inside one of them in every pass, so the floor of the hold shows through the waves around it at any angle of the boat. The exclusions of the water of [3D physics](physics.md#gravity-water-and-wind) give these boxes where they lie now with `field:exclusionBoxes()`, so what the eye sees dry is what the physics keeps dry.
 
 ```lua
 function scene:update(dt)

@@ -12,7 +12,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Collection.hpp"
@@ -50,7 +50,7 @@ class DataGridTest : public ::testing::Test, public test::UiFixture {
 
     // The middle of the title of a column, whose band takes three quarters of a row.
     [[nodiscard]] math::Vec2 getTitle(const Gui& gui, float x) {
-        const math::Rect grid = getBounds(gui, "grid");
+        const math::Rect2D grid = getBounds(gui, "grid");
         return {grid.x + x, grid.y + getMetric(Theme::Metric::ListRowHeight) * 0.375F};
     }
 
@@ -252,7 +252,7 @@ TEST_F(DataGridTest, ReportsTheTextOfTheFilterOfAColumn) {
     show(grid, 20);
     const float titles = getMetric(Theme::Metric::ListRowHeight) * 0.75F;
     const float filters = getMetric(Theme::Metric::ControlHeight) + getUi().getTheme().getLength(Theme::Length::SpaceSmall);
-    const math::Rect area = getBounds(*gui, "grid");
+    const math::Rect2D area = getBounds(*gui, "grid");
 
     // The filters take a band under the titles, so the rows start under it.
     const CollectionCell* first = grid.findCell(0);

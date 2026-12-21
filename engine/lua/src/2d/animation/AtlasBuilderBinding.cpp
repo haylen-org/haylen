@@ -50,7 +50,7 @@ int AtlasBuilderBinding::add(lua_State* L) {
     const std::shared_ptr<haylen::graphics::Image> image = lua::Userdata::checkShared<haylen::graphics::Image>(L, 3);
     std::optional<haylen::graphics::Image::Area> area;
     if (!lua_isnoneornil(L, 4)) {
-        const auto rect = lua::Stack::read<haylen::math::Rect>(L, 4);
+        const auto rect = lua::Stack::read<haylen::math::Rect2D>(L, 4);
         area = haylen::graphics::Image::Area{static_cast<int>(std::lround(rect.x)), static_cast<int>(std::lround(rect.y)), static_cast<int>(std::lround(rect.width)), static_cast<int>(std::lround(rect.height))};
     }
 

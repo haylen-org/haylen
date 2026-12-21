@@ -10,7 +10,7 @@ local SharedMaterials = haylen.class('SharedMaterials', Stage3D)
 
 SharedMaterials.yaw = math.rad(-18)
 SharedMaterials.pitch = math.rad(24)
-SharedMaterials.bounds = m.box({-2.3, 0, -0.7}, {2.3, 1.2, 0.7})
+SharedMaterials.bounds = m.box3d({-2.3, 0, -0.7}, {2.3, 1.2, 0.7})
 
 -- The colors of the palette that the person picks between, and the models of light.
 SharedMaterials.colors = {{id = 'body', text = 'Blue'}, {id = 'accent', text = 'Yellow'}, {id = 'good', text = 'Green'}, {id = 'bad', text = 'Red'}, {id = 'soft', text = 'Violet'}, {id = 'wood', text = 'Wood'}}

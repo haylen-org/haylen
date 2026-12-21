@@ -15,9 +15,9 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 
 namespace haylen::animation3d {
 class MorphTargets3D;
@@ -93,7 +93,7 @@ class Mesh3D final {
     // A sphere around the vertices that a joint of the skin moves, in the space of the mesh before the skin bends it, which the bounds of a posed instance follow.
     struct JointBounds {
         std::uint32_t joint = 0;
-        math::Sphere sphere{};
+        math::Sphere3D sphere{};
     };
 
     // The texels in a row of a deformation image of 3D, each four floats, and the texels of the header of the deformation image of a mesh.
@@ -140,8 +140,8 @@ class Mesh3D final {
 
     // The submeshes of a level of detail, 0 for the first and the levels after it in the order of `getLods`, or the last level for a level past it.
     [[nodiscard]] std::span<const MeshData3D::Submesh> getSubmeshes(std::size_t level) const noexcept;
-    [[nodiscard]] const math::Box& getBox() const noexcept;
-    [[nodiscard]] const math::Sphere& getSphere() const noexcept;
+    [[nodiscard]] const math::Box3D& getBox() const noexcept;
+    [[nodiscard]] const math::Sphere3D& getSphere() const noexcept;
 
     [[nodiscard]] bool isSkinned() const noexcept;
     [[nodiscard]] bool hasMorphTargets() const noexcept;
@@ -155,7 +155,7 @@ class Mesh3D final {
     [[nodiscard]] gpu::Device::Image getDeformationImage() const noexcept;
 
     // Gives the bounds of the vertices, such as after an update moved them out of the bounds the mesh was made with.
-    void setBounds(const math::Box& box);
+    void setBounds(const math::Box3D& box);
 
     [[nodiscard]] const std::optional<DrawRange>& getDrawRange() const noexcept;
 

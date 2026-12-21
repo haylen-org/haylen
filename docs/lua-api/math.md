@@ -1,6 +1,6 @@
 # 📖 `haylen.math`
 
-The module `haylen.math` holds the math that games and apps need, and the value types that every other module passes around: `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane`, `Transform3D`, `DualQuat`, `Rect`, `Color` and `Transform2D`. It also has seeded random numbers, noise, the waves of the sea, easing curves and scalar helpers. For shapes, it tests circles and segments, casts rays, combines and splits polygons and traces outlines with marching squares. It ends with splines, springs, signal filters, shuffle bags, weighted choices and Poisson disk sampling. Use it for gameplay math, for procedural generation and for any position, area, color or transform that goes to another module. This page has no guide of its own, so it starts with a short tour of the value types. The standard `math` library of Lua stays available for everything else.
+The module `haylen.math` holds the math that games and apps need, and the value types that every other module passes around: `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane3D`, `Transform3D`, `DualQuat`, `Rect2D`, `Color` and `Transform2D`. It also has seeded random numbers, noise, the waves of the sea, easing curves and scalar helpers. For shapes, it tests circles and segments, casts rays, combines and splits polygons and traces outlines with marching squares. It ends with splines, springs, signal filters, shuffle bags, weighted choices and Poisson disk sampling. Use it for gameplay math, for procedural generation and for any position, area, color or transform that goes to another module. This page has no guide of its own, so it starts with a short tour of the value types. The standard `math` library of Lua stays available for everything else.
 
 ```lua
 local m = require('haylen.math')
@@ -14,8 +14,8 @@ These value types carry positions, areas, colors and transforms through the whol
 
 - A [`Vec2`](#vec2) is a 2D vector with `x` and `y`. It is a point, such as a position, or a direction with a length, such as a velocity.
 - A [`Vec3`](#vec3) is a 3D vector with `x`, `y` and `z`, and a [`Vec4`](#vec4) adds `w`. The [3D math guide](../core/math.md) explains how they carry points and directions.
-- A [`Mat3`](#mat3) or a [`Mat4`](#mat4) is a matrix that places, views or projects 3D space, a [`Quat`](#quat) is a 3D rotation and a [`Plane`](#plane) is an infinite flat surface. A [`Spherical`](#spherical) or a [`Cylindrical`](#cylindrical) holds a point by its angles around the up axis, and [`SphericalHarmonics`](#sphericalharmonics) hold the light that arrives from every direction. A [`Transform3D`](#transform3d) places an object in 3D, and a [`DualQuat`](#dualquat) blends the joints of a skinned mesh. The [3D shapes](#3d-shapes) are rays, segments, boxes, spheres, oriented boxes, capsules, triangles and frustums.
-- A [`Rect`](#rect) is a rectangle that is not rotated, with its top left corner at `x`, `y` and a `width` and `height`.
+- A [`Mat3`](#mat3) or a [`Mat4`](#mat4) is a matrix that places, views or projects 3D space, a [`Quat`](#quat) is a 3D rotation and a [`Plane3D`](#plane3d) is an infinite flat surface. A [`Spherical`](#spherical) or a [`Cylindrical`](#cylindrical) holds a point by its angles around the up axis, and [`SphericalHarmonics`](#sphericalharmonics) hold the light that arrives from every direction. A [`Transform3D`](#transform3d) places an object in 3D, and a [`DualQuat`](#dualquat) blends the joints of a skinned mesh. The [3D shapes](#3d-shapes) are rays, segments, boxes, spheres, oriented boxes, capsules, triangles and frustums.
+- A [`Rect2D`](#rect2d) is a rectangle that is not rotated, with its top left corner at `x`, `y` and a `width` and `height`.
 - A [`Color`](#color) has red, green, blue and alpha components from 0 to 1. Alpha is the opacity, 0 for invisible and 1 for solid.
 - A [`Transform2D`](#transform2d) moves, rotates, scales and skews points, such as the placement of a sprite or the chain from a child to its parent.
 
@@ -45,11 +45,11 @@ Every function of every engine module accepts plain tables wherever it expects o
 | `Vec4` | A `Vec4`, `{x = 1, y = 2, z = 3, w = 4}` or `{1, 2, 3, 4}`. |
 | `Mat3`, `Mat4` | A matrix of the type, or a table of its 9 or 16 numbers by columns. |
 | `Quat` | A `Quat`, `{x = 0, y = 0, z = 0, w = 1}` or `{0, 0, 0, 1}`. |
-| `Plane` | A `Plane`, `{normal = {0, 1, 0}, distance = 2}` or `{{0, 1, 0}, 2}`. |
-| `Rect` | A `Rect`, `{x = 0, y = 0, width = 100, height = 50}` or `{0, 0, 100, 50}`. |
+| `Plane3D` | A `Plane3D`, `{normal = {0, 1, 0}, distance = 2}` or `{{0, 1, 0}, 2}`. |
+| `Rect2D` | A `Rect2D`, `{x = 0, y = 0, width = 100, height = 50}` or `{0, 0, 100, 50}`. |
 | `Color` | A `Color`, `'#AARRGGBB'` or `'#RRGGBB'` text where the `#` is optional, `{r = 1, g = 0.5, b = 0, a = 1}` or `{1, 0.5, 0}`. Components go from `0` to `1`, and alpha is `1` when a table leaves it out. |
 
-The functions `m.vec2`, `m.vec3`, `m.vec4`, `m.mat3`, `m.mat4`, `m.quat`, `m.rect` and `m.color` take the same forms as a single argument, which also copies an existing value. These errors come from wrong values:
+The functions `m.vec2`, `m.vec3`, `m.vec4`, `m.mat3`, `m.mat4`, `m.quat`, `m.rect2d` and `m.color` take the same forms as a single argument, which also copies an existing value. These errors come from wrong values:
 
 - A table with a missing component or one that is not a number raises `Expected a number in field "y".`, with the name of the field.
 - A value of another type raises an error such as `bad argument #2 to 'drawRect' (Color, color text or table with r, g and b expected, got number)`.
@@ -68,7 +68,7 @@ print(red:lerp({0, 0, 1}, 0.5), red == m.color('FF0000')) -- #FF800080 true
 
 ### Shared values
 
-The values `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane`, `Spherical`, `Cylindrical`, `SphericalHarmonics`, `Transform3D`, `DualQuat`, `Rect`, `Color`, `Transform2D`, `Random` and `Noise2D` are userdata, objects that the engine owns. Assigning one to another variable shares the same object, so a change made through one variable shows through the other. Operators and methods always return new values, and engine functions copy the values they receive. Copy a value with its constructor, such as `m.vec2(other)`.
+The values `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane3D`, `Spherical`, `Cylindrical`, `SphericalHarmonics`, `Transform3D`, `DualQuat`, `Rect2D`, `Color`, `Transform2D`, `Random` and `Noise2D` are userdata, objects that the engine owns. Assigning one to another variable shares the same object, so a change made through one variable shows through the other. Operators and methods always return new values, and engine functions copy the values they receive. Copy a value with its constructor, such as `m.vec2(other)`.
 
 Reading a member that a value does not have raises `The type "haylen.Vec2" has no member "z".`, and assigning one raises `The type "haylen.Vec2" has no writable property "z".`, with the type name of the value.
 
@@ -1332,13 +1332,13 @@ print(parts.translation, parts.scale, parts.rotation:angle()) -- Vec3(4.0, 5.0, 
 
 ### mat4:obliqueNearPlane(plane, options)
 
-Returns the projection with its near plane replaced by the `Plane` `plane` of the space of the camera, so nothing between the camera and the plane draws, such as what stands behind a mirror or a portal. The plane must face away from the camera, with the camera behind it, and cross the view before its far end. The options `depthRange` and `reversedDepth` are those the projection was built with, `'zeroToOne'` and `true` by default. A plane that faces the camera raises `An oblique near plane must face away from the camera, so the camera must lie behind the plane.`, and one that misses the view raises `An oblique near plane must cross the view before its far end.`
+Returns the projection with its near plane replaced by the `Plane3D` `plane` of the space of the camera, so nothing between the camera and the plane draws, such as what stands behind a mirror or a portal. The plane must face away from the camera, with the camera behind it, and cross the view before its far end. The options `depthRange` and `reversedDepth` are those the projection was built with, `'zeroToOne'` and `true` by default. A plane that faces the camera raises `An oblique near plane must face away from the camera, so the camera must lie behind the plane.`, and one that misses the view raises `An oblique near plane must cross the view before its far end.`
 
 ```lua
 local m = require('haylen.math')
 
 local projection = m.perspective({nearPlane = 0.1, farPlane = 100})
-local mirror = m.planeFromPoint({0, 0, -1}, {0, 0, -5})
+local mirror = m.plane3dFromPoint({0, 0, -1}, {0, 0, -5})
 local clipped = projection:obliqueNearPlane(mirror)
 print(clipped:apply({0, 0, -5}).z) -- 1.0, the new near plane
 ```
@@ -1638,9 +1638,9 @@ local pitch = m.fromAxisAngle(m.right(), 0.3)
 print((yaw * pitch):rotate(m.forward())) -- pitched first, then turned
 ```
 
-## Plane
+## Plane3D
 
-A `Plane` is an infinite flat surface of the points `p` with `normal:dot(p) == distance`. Its `normal` has a length of `1` and points to its front side. Make one with `m.plane`, `m.planeFromPoint` or `m.planeFromPoints`. Functions that take a plane also accept `{normal = {0, 1, 0}, distance = 2}` or `{{0, 1, 0}, 2}`, whose normal they scale to a length of `1`.
+A `Plane3D` is an infinite flat surface of the points `p` with `normal:dot(p) == distance`. Its `normal` has a length of `1` and points to its front side. Make one with `m.plane3d`, `m.plane3dFromPoint` or `m.plane3dFromPoints`. Functions that take a plane also accept `{normal = {0, 1, 0}, distance = 2}` or `{{0, 1, 0}, 2}`, whose normal they scale to a length of `1`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -1650,39 +1650,39 @@ A `Plane` is an infinite flat surface of the points `p` with `normal:dot(p) == d
 ```lua
 local m = require('haylen.math')
 
-local water = m.plane(m.up(), 0.5)
+local water = m.plane3d(m.up(), 0.5)
 print(water:signedDistance({0, 2, 0})) -- 1.5
 ```
 
-### m.plane(normal, distance)
+### m.plane3d(normal, distance)
 
 Returns the plane of the points `p` with `normal:dot(p) == distance`, and scales both so the normal has a length of `1`. A normal without a direction raises the errors of [`vec3:normalized`](#vec3normalized).
 
 ```lua
 local m = require('haylen.math')
 
-print(m.plane({0, 2, 0}, 4)) -- Plane((0.0, 1.0, 0.0), 2.0)
+print(m.plane3d({0, 2, 0}, 4)) -- Plane((0.0, 1.0, 0.0), 2.0)
 ```
 
-### m.planeFromPoint(normal, point)
+### m.plane3dFromPoint(normal, point)
 
 Returns the plane through `point` whose front side faces along `normal`.
 
 ```lua
 local m = require('haylen.math')
 
-local wall = m.planeFromPoint({-1, 0, 0}, {10, 0, 0})
+local wall = m.plane3dFromPoint({-1, 0, 0}, {10, 0, 0})
 print(wall:signedDistance({0, 0, 0})) -- 10.0
 ```
 
-### m.planeFromPoints(a, b, c)
+### m.plane3dFromPoints(a, b, c)
 
 Returns the plane through three points, whose front side sees them run counter-clockwise. Points on one line raise `The three points lie on one line, so they span no plane.`
 
 ```lua
 local m = require('haylen.math')
 
-local ground = m.planeFromPoints({0, 1, 0}, {0, 1, 1}, {1, 1, 0})
+local ground = m.plane3dFromPoints({0, 1, 0}, {0, 1, 1}, {1, 1, 0})
 print(ground) -- Plane((0.0, 1.0, 0.0), 1.0)
 ```
 
@@ -1693,7 +1693,7 @@ Returns how far `point` lies in front of the plane, negative behind it.
 ```lua
 local m = require('haylen.math')
 
-print(m.plane(m.up(), 0):signedDistance({0, -3, 0})) -- -3.0
+print(m.plane3d(m.up(), 0):signedDistance({0, -3, 0})) -- -3.0
 ```
 
 ### plane:closestPoint(point)
@@ -1703,7 +1703,7 @@ Returns the point of the plane closest to `point`.
 ```lua
 local m = require('haylen.math')
 
-print(m.plane(m.up(), 2):closestPoint({1, 5, 1})) -- Vec3(1.0, 2.0, 1.0)
+print(m.plane3d(m.up(), 2):closestPoint({1, 5, 1})) -- Vec3(1.0, 2.0, 1.0)
 ```
 
 ### plane:coefficients()
@@ -1713,28 +1713,28 @@ Returns the four numbers `a`, `b`, `c` and `d` of the plane `a * x + b * y + c *
 ```lua
 local m = require('haylen.math')
 
-print(m.plane(m.up(), 2):coefficients()) -- Vec4(0.0, 1.0, 0.0, -2.0)
+print(m.plane3d(m.up(), 2):coefficients()) -- Vec4(0.0, 1.0, 0.0, -2.0)
 ```
 
-### Plane operators
+### Plane3D operators
 
 The operator `a == b` compares the normal and the distance, and `tostring(p)` gives `Plane((x, y, z), distance)`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.plane({0, 2, 0}, 4) == m.plane(m.up(), 2)) -- true
+print(m.plane3d({0, 2, 0}, 4) == m.plane3d(m.up(), 2)) -- true
 ```
 
 ## 3D shapes
 
-The 3D shapes are userdata of their own types: `Ray3D`, `Segment3D`, `Box`, `Sphere`, `Obb`, `Capsule`, `Triangle` and `Frustum`, next to [`Plane`](#plane). A ray casts against any of the solid shapes and returns a hit table with the `point` and the `normal` of the surface, which faces the ray, the `distance` from its origin and the `fraction`, which is that distance as a share of the length of the ray, from `0` at its origin to `1` at its end, and `0` for a ray without end, or `nil` when it misses. Boxes, oriented boxes, spheres and capsules are solid, so a ray that starts inside one hits it at distance `0` with a zero normal, and triangles and planes are hit from both sides. The [3D math guide](../core/math.md#shapes-and-ray-casts-in-3d) explains which shape suits which task.
+The 3D shapes are userdata of their own types: `Ray3D`, `Segment3D`, `Box3D`, `Sphere3D`, `Obb3D`, `Capsule3D`, `Triangle3D` and `Frustum3D`, next to [`Plane3D`](#plane3d). A ray casts against any of the solid shapes and returns a hit table with the `point` and the `normal` of the surface, which faces the ray, the `distance` from its origin and the `fraction`, which is that distance as a share of the length of the ray, from `0` at its origin to `1` at its end, and `0` for a ray without end, or `nil` when it misses. Boxes, oriented boxes, spheres and capsules are solid, so a ray that starts inside one hits it at distance `0` with a zero normal, and triangles and planes are hit from both sides. The [3D math guide](../core/math.md#shapes-and-ray-casts-in-3d) explains which shape suits which task.
 
 ```lua
 local m = require('haylen.math')
 
 local ray = m.ray3d({0, 1.7, 0}, m.forward())
-local hit = ray:cast(m.box({-1, 0, -6}, {1, 2, -4}))
+local hit = ray:cast(m.box3d({-1, 0, -6}, {1, 2, -4}))
 print(hit.distance, hit.normal) -- 4.0 Vec3(0.0, 0.0, 1.0)
 ```
 
@@ -1779,7 +1779,7 @@ local m = require('haylen.math')
 
 local camera = m.perspective({aspect = 16 / 9}) * m.lookAt({0, 5, 10}, {0, 0, 0})
 local ray = m.ray3dFromView(camera, {0, 0})
-local hit = ray:cast(m.plane(m.up(), 0))
+local hit = ray:cast(m.plane3d(m.up(), 0))
 print(hit.point) -- close to Vec3(0.0, 0.0, 0.0), the point that the center of the view looks at
 ```
 
@@ -1815,13 +1815,13 @@ print(m.ray3dBetween({0, 0, 0}, {4, 0, 0}):fractionAt(1)) -- 0.25
 
 ### ray:cast(shape)
 
-Returns the hit table of the ray on a `Triangle`, a `Box`, an `Obb`, a `Sphere`, a `Plane` or a `Capsule`, or `nil` when the ray misses it before it stops. A triangle never lets a ray slip through the edge it shares with the next triangle. Another value raises `A ray casts against a Triangle, a Box, an Obb, a Sphere, a Plane or a Capsule, not a <type>.`
+Returns the hit table of the ray on a `Triangle3D`, a `Box3D`, an `Obb3D`, a `Sphere3D`, a `Plane3D` or a `Capsule3D`, or `nil` when the ray misses it before it stops. A triangle never lets a ray slip through the edge it shares with the next triangle. Another value raises `A ray casts against a Triangle3D, a Box3D, an Obb3D, a Sphere3D, a Plane3D or a Capsule3D, not a <type>.`
 
 ```lua
 local m = require('haylen.math')
 
 local down = m.ray3d({2, 10, 3}, {0, -1, 0})
-local hit = down:cast(m.triangle({0, 0, 0}, {0, 0, 10}, {10, 0, 0}))
+local hit = down:cast(m.triangle3d({0, 0, 0}, {0, 0, 10}, {10, 0, 0}))
 print(hit.point, hit.normal) -- Vec3(2.0, 0.0, 3.0) Vec3(0.0, 1.0, 0.0)
 ```
 
@@ -1877,45 +1877,45 @@ local a, b = m.segment3d({0, 0, 0}, {10, 0, 0}):closestPoints(m.segment3d({5, 3,
 print(a, b) -- Vec3(5.0, 0.0, 0.0) Vec3(5.0, 3.0, 0.0)
 ```
 
-## Box
+## Box3D
 
-A `Box` is a box whose faces line up with the axes, from the corner `min` to the corner `max`.
+A `Box3D` is a box whose faces line up with the axes, from the corner `min` to the corner `max`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.box({0, 0, 0}, {1, 1, 1})) -- a Box
+print(m.box3d({0, 0, 0}, {1, 1, 1})) -- a Box
 ```
 
-### m.box(min, max)
+### m.box3d(min, max)
 
-Returns the `Box` with its faces along the axes from the corner `min` to the corner `max`, whose fields `min` and `max` read and write. Its faces count as part of it.
+Returns the `Box3D` with its faces along the axes from the corner `min` to the corner `max`, whose fields `min` and `max` read and write. Its faces count as part of it.
 
 ```lua
 local m = require('haylen.math')
 
-local room = m.box({0, 0, 0}, {5, 3, 4})
+local room = m.box3d({0, 0, 0}, {5, 3, 4})
 print(room:size()) -- Vec3(5.0, 3.0, 4.0)
 ```
 
-### m.boxFromCenter(center, size)
+### m.box3dFromCenter(center, size)
 
-Returns the `Box` of `size` around `center`.
+Returns the `Box3D` of `size` around `center`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.boxFromCenter({0, 1, 0}, {2, 2, 2}).min) -- Vec3(-1.0, 0.0, -1.0)
+print(m.box3dFromCenter({0, 1, 0}, {2, 2, 2}).min) -- Vec3(-1.0, 0.0, -1.0)
 ```
 
-### m.boxBounds(points)
+### m.box3dBounds(points)
 
-Returns the smallest `Box` that holds every point of the list. An empty list raises `The bounds of points need at least one point.`
+Returns the smallest `Box3D` that holds every point of the list. An empty list raises `The bounds of points need at least one point.`
 
 ```lua
 local m = require('haylen.math')
 
-print(m.boxBounds({{1, 2, 3}, {-1, 5, 0}}).max) -- Vec3(1.0, 5.0, 3.0)
+print(m.box3dBounds({{1, 2, 3}, {-1, 5, 0}}).max) -- Vec3(1.0, 5.0, 3.0)
 ```
 
 ### box:center()
@@ -1925,7 +1925,7 @@ Returns the point in the middle of the box.
 ```lua
 local m = require('haylen.math')
 
-print(m.box({0, 0, 0}, {2, 4, 6}):center()) -- Vec3(1.0, 2.0, 3.0)
+print(m.box3d({0, 0, 0}, {2, 4, 6}):center()) -- Vec3(1.0, 2.0, 3.0)
 ```
 
 ### box:size()
@@ -1935,7 +1935,7 @@ Returns the size of the box along each axis.
 ```lua
 local m = require('haylen.math')
 
-print(m.box({0, 0, 0}, {2, 4, 6}):size()) -- Vec3(2.0, 4.0, 6.0)
+print(m.box3d({0, 0, 0}, {2, 4, 6}):size()) -- Vec3(2.0, 4.0, 6.0)
 ```
 
 ### box:halfExtents()
@@ -1945,7 +1945,7 @@ Returns half the size of the box along each axis, the reach of its faces from it
 ```lua
 local m = require('haylen.math')
 
-print(m.box({0, 0, 0}, {2, 4, 6}):halfExtents()) -- Vec3(1.0, 2.0, 3.0)
+print(m.box3d({0, 0, 0}, {2, 4, 6}):halfExtents()) -- Vec3(1.0, 2.0, 3.0)
 ```
 
 ### box:isEmpty()
@@ -1955,40 +1955,40 @@ Returns `true` when `max` lies below `min` on an axis.
 ```lua
 local m = require('haylen.math')
 
-print(m.box({0, 0, 0}, {-1, 1, 1}):isEmpty()) -- true
+print(m.box3d({0, 0, 0}, {-1, 1, 1}):isEmpty()) -- true
 ```
 
 ### box:contains(value)
 
-Returns `true` when the box holds the point or the whole `Box` `value`.
+Returns `true` when the box holds the point or the whole `Box3D` `value`.
 
 ```lua
 local m = require('haylen.math')
 
-local room = m.box({0, 0, 0}, {5, 3, 4})
-print(room:contains({1, 1, 1}), room:contains(m.box({4, 0, 0}, {6, 1, 1}))) -- true false
+local room = m.box3d({0, 0, 0}, {5, 3, 4})
+print(room:contains({1, 1, 1}), room:contains(m.box3d({4, 0, 0}, {6, 1, 1}))) -- true false
 ```
 
 ### box:intersects(shape)
 
-Returns `true` when the box overlaps or touches the `Box`, `Sphere` or `Triangle` `shape`.
+Returns `true` when the box overlaps or touches the `Box3D`, `Sphere3D` or `Triangle3D` `shape`.
 
 ```lua
 local m = require('haylen.math')
 
-local crate = m.box({0, 0, 0}, {1, 1, 1})
-print(crate:intersects(m.box({1, 0, 0}, {2, 1, 1})), crate:intersects(m.sphere({3, 0, 0}, 1))) -- true false
-print(crate:intersects(m.triangle({-1, 0.5, -1}, {-1, 0.5, 2}, {2, 0.5, -1}))) -- true
+local crate = m.box3d({0, 0, 0}, {1, 1, 1})
+print(crate:intersects(m.box3d({1, 0, 0}, {2, 1, 1})), crate:intersects(m.sphere3d({3, 0, 0}, 1))) -- true false
+print(crate:intersects(m.triangle3d({-1, 0.5, -1}, {-1, 0.5, 2}, {2, 0.5, -1}))) -- true
 ```
 
 ### box:merged(value)
 
-Returns the smallest box that holds this box and the point or `Box` `value`.
+Returns the smallest box that holds this box and the point or `Box3D` `value`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.box({0, 0, 0}, {1, 1, 1}):merged({3, -1, 0}).min) -- Vec3(0.0, -1.0, 0.0)
+print(m.box3d({0, 0, 0}, {1, 1, 1}):merged({3, -1, 0}).min) -- Vec3(0.0, -1.0, 0.0)
 ```
 
 ### box:expanded(amount)
@@ -1998,7 +1998,7 @@ Returns the box grown by `amount` on every side, or shrunk by a negative amount.
 ```lua
 local m = require('haylen.math')
 
-print(m.box({0, 0, 0}, {1, 1, 1}):expanded(0.5):size()) -- Vec3(2.0, 2.0, 2.0)
+print(m.box3d({0, 0, 0}, {1, 1, 1}):expanded(0.5):size()) -- Vec3(2.0, 2.0, 2.0)
 ```
 
 ### box:clamp(point)
@@ -2008,7 +2008,7 @@ Returns the point of the box closest to `point`.
 ```lua
 local m = require('haylen.math')
 
-print(m.box({0, 0, 0}, {1, 1, 1}):clamp({5, 0.5, -2})) -- Vec3(1.0, 0.5, 0.0)
+print(m.box3d({0, 0, 0}, {1, 1, 1}):clamp({5, 0.5, -2})) -- Vec3(1.0, 0.5, 0.0)
 ```
 
 ### box:transformed(placement)
@@ -2018,38 +2018,38 @@ Returns the smallest box along the axes that holds this box after the affine `Ma
 ```lua
 local m = require('haylen.math')
 
-local model = m.box({-1, 0, -1}, {1, 2, 1})
+local model = m.box3d({-1, 0, -1}, {1, 2, 1})
 print(model:transformed(m.compose({10, 0, 0})).min) -- Vec3(9.0, 0.0, -1.0)
 ```
 
-### Box operators
+### Box3D operators
 
 The operator `a == b` compares both corners.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.boxFromCenter({0, 0, 0}, {2, 2, 2}) == m.box({-1, -1, -1}, {1, 1, 1})) -- true
+print(m.box3dFromCenter({0, 0, 0}, {2, 2, 2}) == m.box3d({-1, -1, -1}, {1, 1, 1})) -- true
 ```
 
-## Sphere
+## Sphere3D
 
-A `Sphere` is the ball of the points within `radius` of `center`.
+A `Sphere3D` is the ball of the points within `radius` of `center`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.sphere({0, 0, 0}, 1)) -- a Sphere
+print(m.sphere3d({0, 0, 0}, 1)) -- a Sphere
 ```
 
-### m.sphere(center, radius)
+### m.sphere3d(center, radius)
 
-Returns the `Sphere` of `radius` around `center`, whose fields `center` and `radius` read and write. A radius below `0` or not finite raises `A radius must be a finite number of 0 or more.`
+Returns the `Sphere3D` of `radius` around `center`, whose fields `center` and `radius` read and write. A radius below `0` or not finite raises `A radius must be a finite number of 0 or more.`
 
 ```lua
 local m = require('haylen.math')
 
-local blast = m.sphere({0, 0, -5}, 3)
+local blast = m.sphere3d({0, 0, -5}, 3)
 print(blast:contains({1, 0, -5})) -- true
 ```
 
@@ -2060,58 +2060,58 @@ Returns `true` when `point` lies in the sphere.
 ```lua
 local m = require('haylen.math')
 
-print(m.sphere({0, 0, 0}, 1):contains({0.5, 0.5, 0})) -- true
+print(m.sphere3d({0, 0, 0}, 1):contains({0.5, 0.5, 0})) -- true
 ```
 
 ### sphere:intersects(shape)
 
-Returns `true` when the sphere overlaps or touches the `Sphere` or `Box` `shape`.
+Returns `true` when the sphere overlaps or touches the `Sphere3D` or `Box3D` `shape`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.sphere({0, 0, 0}, 1):intersects(m.sphere({1.5, 0, 0}, 0.6))) -- true
+print(m.sphere3d({0, 0, 0}, 1):intersects(m.sphere3d({1.5, 0, 0}, 0.6))) -- true
 ```
 
 ### sphere:bounds()
 
-Returns the `Box` around the sphere.
+Returns the `Box3D` around the sphere.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.sphere({0, 0, 0}, 1):bounds().max) -- Vec3(1.0, 1.0, 1.0)
+print(m.sphere3d({0, 0, 0}, 1):bounds().max) -- Vec3(1.0, 1.0, 1.0)
 ```
 
-## Obb
+## Obb3D
 
-An `Obb` is an oriented box, a box that turns with its object.
+An `Obb3D` is an oriented box, a box that turns with its object.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.obb({0, 0, 0}, nil, {1, 1, 1})) -- a Obb
+print(m.obb3d({0, 0, 0}, nil, {1, 1, 1})) -- a Obb
 ```
 
-### m.obb(center, rotation, halfExtents)
+### m.obb3d(center, rotation, halfExtents)
 
-Returns the `Obb`, an oriented box of `halfExtents` around `center`, turned by the `Quat` `rotation`, none when `nil`. Its fields `center`, `rotation` and `halfExtents` read and write, and half extents below `0` or not finite raise `The half extents of an oriented box must be finite numbers of 0 or more.`
+Returns the `Obb3D`, an oriented box of `halfExtents` around `center`, turned by the `Quat` `rotation`, none when `nil`. Its fields `center`, `rotation` and `halfExtents` read and write, and half extents below `0` or not finite raise `The half extents of an oriented box must be finite numbers of 0 or more.`
 
 ```lua
 local m = require('haylen.math')
 
-local car = m.obb({0, 0.7, 0}, m.fromAxisAngle(m.up(), 0.4), {1, 0.7, 2.2})
+local car = m.obb3d({0, 0.7, 0}, m.fromAxisAngle(m.up(), 0.4), {1, 0.7, 2.2})
 print(car:contains({0, 0.7, 2})) -- true
 ```
 
-### m.obbFromTransform(box, transform)
+### m.obb3dFromTransform(box, transform)
 
-Returns the `Obb` that the `Transform3D` `transform` makes of the `Box` `box`, such as a box of a model placed in the world. A negative scale counts by its size.
+Returns the `Obb3D` that the `Transform3D` `transform` makes of the `Box3D` `box`, such as a box of a model placed in the world. A negative scale counts by its size.
 
 ```lua
 local m = require('haylen.math')
 
-local placed = m.obbFromTransform(m.box({-1, -1, -1}, {1, 1, 1}), m.transform3d({5, 0, 0}, nil, {2, 1, 1}))
+local placed = m.obb3dFromTransform(m.box3d({-1, -1, -1}, {1, 1, 1}), m.transform3d({5, 0, 0}, nil, {2, 1, 1}))
 print(placed.center, placed.halfExtents) -- Vec3(5.0, 0.0, 0.0) Vec3(2.0, 1.0, 1.0)
 ```
 
@@ -2122,7 +2122,7 @@ Returns the three axes of the box as the columns of a `Mat3`.
 ```lua
 local m = require('haylen.math')
 
-print(m.obb({0, 0, 0}, nil, {1, 1, 1}):axes():column(1)) -- Vec3(1.0, 0.0, 0.0)
+print(m.obb3d({0, 0, 0}, nil, {1, 1, 1}):axes():column(1)) -- Vec3(1.0, 0.0, 0.0)
 ```
 
 ### obb:contains(point)
@@ -2132,7 +2132,7 @@ Returns `true` when `point` lies in the box.
 ```lua
 local m = require('haylen.math')
 
-print(m.obb({0, 0, 0}, m.fromAxisAngle(m.up(), m.pi / 4), {1, 1, 1}):contains({1.3, 0, 0})) -- true
+print(m.obb3d({0, 0, 0}, m.fromAxisAngle(m.up(), m.pi / 4), {1, 1, 1}):contains({1.3, 0, 0})) -- true
 ```
 
 ### obb:closestPoint(point)
@@ -2142,49 +2142,49 @@ Returns the point of the box closest to `point`.
 ```lua
 local m = require('haylen.math')
 
-print(m.obb({0, 0, 0}, nil, {1, 1, 1}):closestPoint({5, 0.5, -7})) -- Vec3(1.0, 0.5, -1.0)
+print(m.obb3d({0, 0, 0}, nil, {1, 1, 1}):closestPoint({5, 0.5, -7})) -- Vec3(1.0, 0.5, -1.0)
 ```
 
 ### obb:bounds()
 
-Returns the smallest `Box` along the axes around the box.
+Returns the smallest `Box3D` along the axes around the box.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.obb({0, 0, 0}, m.fromAxisAngle(m.up(), m.pi / 4), {1, 1, 1}):bounds().max) -- close to Vec3(1.414, 1.0, 1.414)
+print(m.obb3d({0, 0, 0}, m.fromAxisAngle(m.up(), m.pi / 4), {1, 1, 1}):bounds().max) -- close to Vec3(1.414, 1.0, 1.414)
 ```
 
 ### obb:intersects(other)
 
-Returns `true` when the box overlaps the `Obb` `other`, by the test of the fifteen axes that can separate two boxes.
+Returns `true` when the box overlaps the `Obb3D` `other`, by the test of the fifteen axes that can separate two boxes.
 
 ```lua
 local m = require('haylen.math')
 
-local a = m.obb({0, 0, 0}, nil, {1, 1, 1})
-local b = m.obb({2.3, 0, 0}, m.fromAxisAngle(m.up(), m.pi / 4), {1, 1, 1})
+local a = m.obb3d({0, 0, 0}, nil, {1, 1, 1})
+local b = m.obb3d({2.3, 0, 0}, m.fromAxisAngle(m.up(), m.pi / 4), {1, 1, 1})
 print(a:intersects(b)) -- true
 ```
 
-## Capsule
+## Capsule3D
 
-A `Capsule` is the room within a radius of a segment.
+A `Capsule3D` is the room within a radius of a segment.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.capsule({0, 0, 0}, {0, 2, 0}, 0.5)) -- a Capsule
+print(m.capsule3d({0, 0, 0}, {0, 2, 0}, 0.5)) -- a Capsule
 ```
 
-### m.capsule(start, end, radius)
+### m.capsule3d(start, end, radius)
 
-Returns the `Capsule`, the points within `radius` of the segment from `start` to `end`, such as the body of a character. Its fields `start`, `end` and `radius` read and write, with the error of [`m.sphere`](#mspherecenter-radius) for a radius out of range.
+Returns the `Capsule3D`, the points within `radius` of the segment from `start` to `end`, such as the body of a character. Its fields `start`, `end` and `radius` read and write, with the error of [`m.sphere3d`](#msphere3dcenter-radius) for a radius out of range.
 
 ```lua
 local m = require('haylen.math')
 
-local body = m.capsule({0, 0.3, 0}, {0, 1.5, 0}, 0.3)
+local body = m.capsule3d({0, 0.3, 0}, {0, 1.5, 0}, 0.3)
 print(body:contains({0.2, 1, 0})) -- true
 ```
 
@@ -2195,7 +2195,7 @@ Returns the segment at the middle of the capsule as a `Segment3D`.
 ```lua
 local m = require('haylen.math')
 
-print(m.capsule({0, 0, 0}, {0, 2, 0}, 0.5):axis():length()) -- 2.0
+print(m.capsule3d({0, 0, 0}, {0, 2, 0}, 0.5):axis():length()) -- 2.0
 ```
 
 ### capsule:contains(point)
@@ -2205,37 +2205,37 @@ Returns `true` when `point` lies in the capsule.
 ```lua
 local m = require('haylen.math')
 
-print(m.capsule({0, 0, 0}, {0, 2, 0}, 0.5):contains({0, 2.4, 0})) -- true
+print(m.capsule3d({0, 0, 0}, {0, 2, 0}, 0.5):contains({0, 2.4, 0})) -- true
 ```
 
 ### capsule:bounds()
 
-Returns the `Box` around the capsule.
+Returns the `Box3D` around the capsule.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.capsule({0, 0, 0}, {0, 2, 0}, 0.5):bounds().max) -- Vec3(0.5, 2.5, 0.5)
+print(m.capsule3d({0, 0, 0}, {0, 2, 0}, 0.5):bounds().max) -- Vec3(0.5, 2.5, 0.5)
 ```
 
-## Triangle
+## Triangle3D
 
-A `Triangle` is a triangle of three corners, the piece that meshes are made of.
+A `Triangle3D` is a triangle of three corners, the piece that meshes are made of.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.triangle({0, 0, 0}, {1, 0, 0}, {0, 0, -1})) -- a Triangle
+print(m.triangle3d({0, 0, 0}, {1, 0, 0}, {0, 0, -1})) -- a Triangle
 ```
 
-### m.triangle(a, b, c)
+### m.triangle3d(a, b, c)
 
-Returns the `Triangle` with the corners `a`, `b` and `c`, whose front side sees them run counter-clockwise. Its fields `a`, `b` and `c` read and write.
+Returns the `Triangle3D` with the corners `a`, `b` and `c`, whose front side sees them run counter-clockwise. Its fields `a`, `b` and `c` read and write.
 
 ```lua
 local m = require('haylen.math')
 
-local floor = m.triangle({0, 0, 0}, {0, 0, 4}, {4, 0, 0})
+local floor = m.triangle3d({0, 0, 0}, {0, 0, 4}, {4, 0, 0})
 print(floor:normal()) -- Vec3(0.0, 1.0, 0.0)
 ```
 
@@ -2246,7 +2246,7 @@ Returns the area of the triangle.
 ```lua
 local m = require('haylen.math')
 
-print(m.triangle({0, 0, 0}, {4, 0, 0}, {0, 0, -4}):area()) -- 8.0
+print(m.triangle3d({0, 0, 0}, {4, 0, 0}, {0, 0, -4}):area()) -- 8.0
 ```
 
 ### triangle:normal()
@@ -2256,7 +2256,7 @@ Returns the unit normal of the front side. A triangle without area raises `The t
 ```lua
 local m = require('haylen.math')
 
-print(m.triangle({0, 0, 0}, {4, 0, 0}, {0, 0, -4}):normal()) -- Vec3(0.0, 1.0, 0.0)
+print(m.triangle3d({0, 0, 0}, {4, 0, 0}, {0, 0, -4}):normal()) -- Vec3(0.0, 1.0, 0.0)
 ```
 
 ### triangle:closestPoint(point)
@@ -2266,29 +2266,29 @@ Returns the point of the triangle closest to `point`, on its face, an edge or a 
 ```lua
 local m = require('haylen.math')
 
-print(m.triangle({0, 0, 0}, {4, 0, 0}, {0, 0, -4}):closestPoint({1, 5, -1})) -- Vec3(1.0, 0.0, -1.0)
+print(m.triangle3d({0, 0, 0}, {4, 0, 0}, {0, 0, -4}):closestPoint({1, 5, -1})) -- Vec3(1.0, 0.0, -1.0)
 ```
 
-## Frustum
+## Frustum3D
 
-A `Frustum` is the space that a camera sees, bounded by the planes of its view.
+A `Frustum3D` is the space that a camera sees, bounded by the planes of its view.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.frustum(m.perspective({farPlane = 100}))) -- a Frustum
+print(m.frustum3d(m.perspective({farPlane = 100}))) -- a Frustum
 ```
 
-### m.frustum(viewProjection, depthRange)
+### m.frustum3d(viewProjection, depthRange)
 
-Returns the `Frustum`, the space that a camera sees, from its `projection * view` matrix and the range of depth that the projection was built with, `'zeroToOne'` by default. A projection without a far end gives a frustum of five planes.
+Returns the `Frustum3D`, the space that a camera sees, from its `projection * view` matrix and the range of depth that the projection was built with, `'zeroToOne'` by default. A projection without a far end gives a frustum of five planes.
 
 ```lua
 local m = require('haylen.math')
 
 local camera = m.perspective({aspect = 16 / 9, nearPlane = 0.1, farPlane = 200}) * m.lookAt({0, 2, 10}, {0, 0, 0})
-local frustum = m.frustum(camera)
-print(frustum:classify(m.sphere({0, 0, 0}, 1))) -- inside
+local frustum = m.frustum3d(camera)
+print(frustum:classify(m.sphere3d({0, 0, 0}, 1))) -- inside
 ```
 
 ### frustum:planes()
@@ -2298,7 +2298,7 @@ Returns the list of the planes of the frustum, whose normals point inside: the l
 ```lua
 local m = require('haylen.math')
 
-print(#m.frustum(m.perspective({farPlane = 100})):planes()) -- 6
+print(#m.frustum3d(m.perspective({farPlane = 100})):planes()) -- 6
 ```
 
 ### frustum:contains(point, tolerance)
@@ -2308,18 +2308,18 @@ Returns `true` when `point` lies inside, or within `tolerance` of a plane outsid
 ```lua
 local m = require('haylen.math')
 
-print(m.frustum(m.perspective({farPlane = 100})):contains({0, 0, -10})) -- true
+print(m.frustum3d(m.perspective({farPlane = 100})):contains({0, 0, -10})) -- true
 ```
 
 ### frustum:classify(shape, tolerance)
 
-Returns `'inside'`, `'intersecting'` or `'outside'` for the `Sphere` or `Box` `shape`, with the `tolerance` of `frustum:contains`. It never calls a shape outside that reaches inside, so culling by it never hides what the camera sees, while a box near a corner may count as intersecting though it lies outside.
+Returns `'inside'`, `'intersecting'` or `'outside'` for the `Sphere3D` or `Box3D` `shape`, with the `tolerance` of `frustum:contains`. It never calls a shape outside that reaches inside, so culling by it never hides what the camera sees, while a box near a corner may count as intersecting though it lies outside.
 
 ```lua
 local m = require('haylen.math')
 
-local frustum = m.frustum(m.perspective({nearPlane = 0.5, farPlane = 100}) * m.lookAt({0, 0, 10}, {0, 0, 0}))
-for _, rock in ipairs({m.sphere({0, 0, 0}, 1), m.sphere({0, 0, 50}, 1)}) do
+local frustum = m.frustum3d(m.perspective({nearPlane = 0.5, farPlane = 100}) * m.lookAt({0, 0, 10}, {0, 0, 0}))
+for _, rock in ipairs({m.sphere3d({0, 0, 0}, 1), m.sphere3d({0, 0, 50}, 1)}) do
     if frustum:classify(rock) ~= 'outside' then
         print('Draw the rock at', rock.center)
     end
@@ -2333,8 +2333,8 @@ Returns the positions, from `1` and in order, of the boxes of the list `boxes` t
 ```lua
 local m = require('haylen.math')
 
-local frustum = m.frustum(m.perspective({nearPlane = 0.5, farPlane = 100}) * m.lookAt({0, 0, 10}, {0, 0, 0}))
-local crates = {m.boxFromCenter({0, 0, 0}, {1, 1, 1}), m.boxFromCenter({0, 0, -200}, {1, 1, 1})}
+local frustum = m.frustum3d(m.perspective({nearPlane = 0.5, farPlane = 100}) * m.lookAt({0, 0, 10}, {0, 0, 0}))
+local crates = {m.box3dFromCenter({0, 0, 0}, {1, 1, 1}), m.box3dFromCenter({0, 0, -200}, {1, 1, 1})}
 print(table.concat(frustum:cull(crates), ', ')) -- 1
 ```
 
@@ -2787,9 +2787,9 @@ local elbow = m.dualQuat(m.fromAxisAngle(m.right(), 0.6), {0, 0.3, 0})
 print((shoulder * elbow):apply({0, 0.25, 0})) -- the wrist in the space of the body
 ```
 
-## Rect
+## Rect2D
 
-A `Rect` is a rectangle that is not rotated, with its top left corner at `x`, `y`. Make one with `m.rect`, `m.fromMinMax`, `m.fromCenter` or [`m.bounds`](#mboundspoints).
+A `Rect2D` is a rectangle that is not rotated, with its top left corner at `x`, `y`. Make one with `m.rect2d`, `m.fromMinMax`, `m.fromCenter` or [`m.bounds`](#mboundspoints).
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -2799,57 +2799,57 @@ A `Rect` is a rectangle that is not rotated, with its top left corner at `x`, `y
 ```lua
 local m = require('haylen.math')
 
-local hitbox = m.rect(0, 0, 32, 48)
+local hitbox = m.rect2d(0, 0, 32, 48)
 hitbox.x, hitbox.y = 200, 150
 hitbox.width = hitbox.width * 2
-print(hitbox) -- Rect(200.0, 150.0, 64.0, 48.0)
+print(hitbox) -- Rect2D(200.0, 150.0, 64.0, 48.0)
 ```
 
-### m.rect(x, y, width, height)
+### m.rect2d(x, y, width, height)
 
-Returns a new `Rect`. Every argument is `0` when left out. The y axis points down, so the top edge is `y` and the bottom edge is `y + height`.
+Returns a new `Rect2D`. Every argument is `0` when left out. The y axis points down, so the top edge is `y` and the bottom edge is `y + height`.
 
 ```lua
 local m = require('haylen.math')
 
-local door = m.rect(400, 300, 64, 96)
+local door = m.rect2d(400, 300, 64, 96)
 print(door:bottom()) -- 396.0
 ```
 
-### m.rect(value)
+### m.rect2d(value)
 
-Returns a new `Rect` from any form that a `Rect` argument accepts: a `Rect`, `{x = 0, y = 0, width = 100, height = 50}` or `{0, 0, 100, 50}`. A `Rect` gives an independent copy.
+Returns a new `Rect2D` from any form that a `Rect2D` argument accepts: a `Rect2D`, `{x = 0, y = 0, width = 100, height = 50}` or `{0, 0, 100, 50}`. A `Rect2D` gives an independent copy.
 
 ```lua
 local m = require('haylen.math')
 
 local level = {bounds = {0, 0, 3200, 1800}}
-local camera = m.rect(level.bounds)
+local camera = m.rect2d(level.bounds)
 print(camera:right()) -- 3200.0
 ```
 
 ### m.fromMinMax(minimum, maximum)
 
-Returns a new `Rect` from its top left corner `minimum` to its bottom right corner `maximum`, both `Vec2`.
+Returns a new `Rect2D` from its top left corner `minimum` to its bottom right corner `maximum`, both `Vec2`.
 
 ```lua
 local m = require('haylen.math')
 
 local dragStart, dragEnd = m.vec2(360, 240), m.vec2(120, 80)
 local selection = m.fromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))
-print(selection) -- Rect(120.0, 80.0, 240.0, 160.0)
+print(selection) -- Rect2D(120.0, 80.0, 240.0, 160.0)
 ```
 
 ### m.fromCenter(center, size)
 
-Returns a new `Rect` of the given `size` around the point `center`, both `Vec2`.
+Returns a new `Rect2D` of the given `size` around the point `center`, both `Vec2`.
 
 ```lua
 local m = require('haylen.math')
 
 local player = {x = 500, y = 300}
 local hitbox = m.fromCenter(player, {32, 48})
-print(hitbox) -- Rect(484.0, 276.0, 32.0, 48.0)
+print(hitbox) -- Rect2D(484.0, 276.0, 32.0, 48.0)
 ```
 
 ### rect:left()
@@ -2859,7 +2859,7 @@ Returns the left edge, which is `x`.
 ```lua
 local m = require('haylen.math')
 
-local wall = m.rect(100, 0, 20, 600)
+local wall = m.rect2d(100, 0, 20, 600)
 local player = {x = 90}
 if player.x < wall:left() then
     print('Left of the wall.')
@@ -2873,7 +2873,7 @@ Returns the right edge, which is `x + width`.
 ```lua
 local m = require('haylen.math')
 
-print(m.rect(100, 400, 300, 20):right()) -- 400.0
+print(m.rect2d(100, 400, 300, 20):right()) -- 400.0
 ```
 
 ### rect:top()
@@ -2883,7 +2883,7 @@ Returns the top edge, which is `y`.
 ```lua
 local m = require('haylen.math')
 
-local platform = m.rect(100, 400, 300, 20)
+local platform = m.rect2d(100, 400, 300, 20)
 local feet = {x = 150, y = 400}
 print(feet.y == platform:top()) -- true
 ```
@@ -2895,7 +2895,7 @@ Returns the bottom edge, which is `y + height`, since the y axis points down.
 ```lua
 local m = require('haylen.math')
 
-print(m.rect(100, 400, 300, 20):bottom()) -- 420.0
+print(m.rect2d(100, 400, 300, 20):bottom()) -- 420.0
 ```
 
 ### rect:position()
@@ -2905,7 +2905,7 @@ Returns the top left corner as a `Vec2`.
 ```lua
 local m = require('haylen.math')
 
-print(m.rect(40, 60, 300, 200):position()) -- Vec2(40.0, 60.0)
+print(m.rect2d(40, 60, 300, 200):position()) -- Vec2(40.0, 60.0)
 ```
 
 ### rect:min()
@@ -2915,7 +2915,7 @@ Returns the top left corner, the one with the smallest coordinates, as a `Vec2`.
 ```lua
 local m = require('haylen.math')
 
-print(m.rect(10, 20, 30, 40):min()) -- Vec2(10.0, 20.0)
+print(m.rect2d(10, 20, 30, 40):min()) -- Vec2(10.0, 20.0)
 ```
 
 ### rect:max()
@@ -2925,7 +2925,7 @@ Returns the bottom right corner, the one with the largest coordinates, as a `Vec
 ```lua
 local m = require('haylen.math')
 
-print(m.rect(10, 20, 30, 40):max()) -- Vec2(40.0, 60.0)
+print(m.rect2d(10, 20, 30, 40):max()) -- Vec2(40.0, 60.0)
 ```
 
 ### rect:center()
@@ -2935,7 +2935,7 @@ Returns the center as a `Vec2`.
 ```lua
 local m = require('haylen.math')
 
-print(m.rect(0, 0, 200, 100):center()) -- Vec2(100.0, 50.0)
+print(m.rect2d(0, 0, 200, 100):center()) -- Vec2(100.0, 50.0)
 ```
 
 ### rect:size()
@@ -2945,7 +2945,7 @@ Returns the width and the height as a `Vec2`.
 ```lua
 local m = require('haylen.math')
 
-local size = m.rect(10, 10, 640, 360):size()
+local size = m.rect2d(10, 10, 640, 360):size()
 print(size.x / size.y)
 ```
 
@@ -2956,7 +2956,7 @@ Returns `width * height`.
 ```lua
 local m = require('haylen.math')
 
-print(m.rect(0, 0, 40, 25):area()) -- 1000.0
+print(m.rect2d(0, 0, 40, 25):area()) -- 1000.0
 ```
 
 ### rect:empty()
@@ -2966,20 +2966,20 @@ Returns `true` when the width or the height is zero or negative.
 ```lua
 local m = require('haylen.math')
 
-local overlap = m.rect(0, 0, 10, 10):intersection({20, 20, 5, 5})
+local overlap = m.rect2d(0, 0, 10, 10):intersection({20, 20, 5, 5})
 print(overlap:empty()) -- true
 ```
 
 ### rect:contains(value)
 
-Returns `true` when `value`, a point or a rectangle, lies inside. A point is inside when it lies on the left or top edge, or between the edges. A rectangle is inside when all of it lies within. A table counts as a rectangle when it has a `width` field, so pass a rectangle written as a list, such as `{0, 0, 10, 10}`, through `m.rect` first.
+Returns `true` when `value`, a point or a rectangle, lies inside. A point is inside when it lies on the left or top edge, or between the edges. A rectangle is inside when all of it lies within. A table counts as a rectangle when it has a `width` field, so pass a rectangle written as a list, such as `{0, 0, 10, 10}`, through `m.rect2d` first.
 
 ```lua
 local m = require('haylen.math')
 
-local room = m.rect(0, 0, 800, 600)
+local room = m.rect2d(0, 0, 800, 600)
 print(room:contains({400, 300})) -- true
-print(room:contains(m.rect(700, 500, 200, 200))) -- false
+print(room:contains(m.rect2d(700, 500, 200, 200))) -- false
 print(room:contains({x = 10, y = 10, width = 50, height = 50})) -- true
 ```
 
@@ -2990,8 +2990,8 @@ Returns `true` when the two rectangles overlap. Rectangles that only touch along
 ```lua
 local m = require('haylen.math')
 
-local player = m.rect(100, 100, 32, 32)
-local spikes = m.rect(120, 120, 64, 16)
+local player = m.rect2d(100, 100, 32, 32)
+local spikes = m.rect2d(120, 120, 64, 16)
 if player:intersects(spikes) then
     print('Ouch.')
 end
@@ -2999,14 +2999,14 @@ end
 
 ### rect:intersection(other)
 
-Returns the area where the two rectangles overlap as a `Rect`, or `Rect(0, 0, 0, 0)` when they do not overlap.
+Returns the area where the two rectangles overlap as a `Rect2D`, or `Rect2D(0, 0, 0, 0)` when they do not overlap.
 
 ```lua
 local m = require('haylen.math')
 
-local screen = m.rect(0, 0, 1920, 1080)
-local window = m.rect(1800, 1000, 400, 300)
-print(screen:intersection(window)) -- Rect(1800.0, 1000.0, 120.0, 80.0)
+local screen = m.rect2d(0, 0, 1920, 1080)
+local window = m.rect2d(1800, 1000, 400, 300)
+print(screen:intersection(window)) -- Rect2D(1800.0, 1000.0, 120.0, 80.0)
 ```
 
 ### rect:merged(other)
@@ -3016,11 +3016,11 @@ Returns the smallest rectangle that holds both rectangles.
 ```lua
 local m = require('haylen.math')
 
-local bounds = m.rect(0, 0, 10, 10)
-for _, box in ipairs({m.rect(50, 20, 10, 10), m.rect(-30, 5, 10, 10)}) do
+local bounds = m.rect2d(0, 0, 10, 10)
+for _, box in ipairs({m.rect2d(50, 20, 10, 10), m.rect2d(-30, 5, 10, 10)}) do
     bounds = bounds:merged(box)
 end
-print(bounds) -- Rect(-30.0, 0.0, 90.0, 30.0)
+print(bounds) -- Rect2D(-30.0, 0.0, 90.0, 30.0)
 ```
 
 ### rect:expanded(amount)
@@ -3030,8 +3030,8 @@ Returns the rectangle grown by `amount` on every side. A negative amount shrinks
 ```lua
 local m = require('haylen.math')
 
-local button = m.rect(100, 100, 200, 60)
-print(button:expanded(16)) -- Rect(84.0, 84.0, 232.0, 92.0)
+local button = m.rect2d(100, 100, 200, 60)
+print(button:expanded(16)) -- Rect2D(84.0, 84.0, 232.0, 92.0)
 ```
 
 ### rect:inset(insets)
@@ -3041,9 +3041,9 @@ Returns the rectangle shrunk by `insets` from its edges. The argument is one num
 ```lua
 local m = require('haylen.math')
 
-local dialog = m.rect(100, 100, 400, 300)
-print(dialog:inset(20)) -- Rect(120.0, 120.0, 360.0, 260.0)
-print(dialog:inset({left = 20, top = 60, right = 20, bottom = 20})) -- Rect(120.0, 160.0, 360.0, 220.0)
+local dialog = m.rect2d(100, 100, 400, 300)
+print(dialog:inset(20)) -- Rect2D(120.0, 120.0, 360.0, 260.0)
+print(dialog:inset({left = 20, top = 60, right = 20, bottom = 20})) -- Rect2D(120.0, 160.0, 360.0, 220.0)
 ```
 
 ### rect:translated(offset)
@@ -3053,7 +3053,7 @@ Returns the rectangle moved by the `Vec2` `offset`, with the same size.
 ```lua
 local m = require('haylen.math')
 
-print(m.rect(200, 400, 128, 16):translated({0, -50})) -- Rect(200.0, 350.0, 128.0, 16.0)
+print(m.rect2d(200, 400, 128, 16):translated({0, -50})) -- Rect2D(200.0, 350.0, 128.0, 16.0)
 ```
 
 ### rect:clamp(point)
@@ -3063,19 +3063,19 @@ Returns `point` moved to the nearest position inside the rectangle, edges includ
 ```lua
 local m = require('haylen.math')
 
-local arena = m.rect(0, 0, 1920, 1080)
+local arena = m.rect2d(0, 0, 1920, 1080)
 print(arena:clamp({2000, -40})) -- Vec2(1920.0, 0.0)
 ```
 
-### Rect operators
+### Rect2D operators
 
 The operator `a == b` compares all four fields, and `tostring(rect)` gives `Rect(x, y, width, height)`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.rect(1, 2, 3, 4) == m.rect(1, 2, 3, 4)) -- true
-print(tostring(m.rect(1, 2, 3, 4))) -- Rect(1.0, 2.0, 3.0, 4.0)
+print(m.rect2d(1, 2, 3, 4) == m.rect2d(1, 2, 3, 4)) -- true
+print(tostring(m.rect2d(1, 2, 3, 4))) -- Rect2D(1.0, 2.0, 3.0, 4.0)
 ```
 
 ## Color
@@ -4101,13 +4101,13 @@ print(spark:dot(m.up()) >= math.cos(m.radians(20))) -- true
 
 ### random:inBox(box)
 
-Returns a `Vec3` spread evenly through the `Box` `box`, such as a spawn point inside a room.
+Returns a `Vec3` spread evenly through the `Box3D` `box`, such as a spawn point inside a room.
 
 ```lua
 local m = require('haylen.math')
 
 local random = m.random(5)
-local spawn = random:inBox(m.box({-5, 0, -5}, {5, 3, 5}))
+local spawn = random:inBox(m.box3d({-5, 0, -5}, {5, 3, 5}))
 print(spawn.y >= 0 and spawn.y <= 3) -- true
 ```
 
@@ -4457,13 +4457,13 @@ A circle argument is a table with a `center` point and a `radius`, written `{cen
 
 ### m.intersects(circle, other)
 
-Returns `true` when `circle` overlaps `other`, another circle or a rectangle. Shapes that only touch count as overlapping. The argument `other` is a circle when it has a `radius` field or holds exactly two values in order, and a rectangle in any `Rect` form otherwise.
+Returns `true` when `circle` overlaps `other`, another circle or a rectangle. Shapes that only touch count as overlapping. The argument `other` is a circle when it has a `radius` field or holds exactly two values in order, and a rectangle in any `Rect2D` form otherwise.
 
 ```lua
 local m = require('haylen.math')
 
 local blast = {center = {400, 300}, radius = 120}
-local crate = m.rect(480, 280, 64, 64)
+local crate = m.rect2d(480, 280, 64, 64)
 local slime = {{560, 300}, 30}
 print(m.intersects(blast, crate), m.intersects(blast, slime)) -- true false
 ```
@@ -4597,12 +4597,12 @@ scene.push({
 
 ### m.bounds(points)
 
-Returns the smallest `Rect` that holds every point of the list `points`. An empty list returns `Rect(0, 0, 0, 0)`.
+Returns the smallest `Rect2D` that holds every point of the list `points`. An empty list returns `Rect2D(0, 0, 0, 0)`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.bounds({{120, 300}, {180, 260}, {90, 340}})) -- Rect(90.0, 260.0, 90.0, 80.0)
+print(m.bounds({{120, 300}, {180, 260}, {90, 340}})) -- Rect2D(90.0, 260.0, 90.0, 80.0)
 ```
 
 ### m.poissonDisk2d(options)
@@ -4634,7 +4634,7 @@ These errors come from wrong options:
 ```lua
 local m = require('haylen.math')
 
-local lake = m.rect(600, 400, 300, 200)
+local lake = m.rect2d(600, 400, 300, 200)
 local trees = m.poissonDisk2d({
     area = {0, 0, 1920, 1080},
     minimumDistance = 90,
@@ -4669,7 +4669,7 @@ Returns a list of `Vec3` points spread evenly through a box, no two closer than 
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `volume` | `Box` | the point at the origin | The box that the points fill. |
+| `volume` | `Box3D` | the point at the origin | The box that the points fill. |
 | `minimumDistance` | number | `1` | The smallest distance between two points. |
 | `attempts` | integer | `30` | How many places each point tries for a neighbor before it gives up. |
 | `random` | `Random` | none | The generator that draws the points, in place of `seed`. |
@@ -4679,7 +4679,7 @@ Returns a list of `Vec3` points spread evenly through a box, no two closer than 
 ```lua
 local m = require('haylen.math')
 
-local stars = m.poissonDisk3d({volume = m.box({-50, -50, -50}, {50, 50, 50}), minimumDistance = 8, seed = 3})
+local stars = m.poissonDisk3d({volume = m.box3d({-50, -50, -50}, {50, 50, 50}), minimumDistance = 8, seed = 3})
 print(#stars > 100) -- true
 ```
 
@@ -4715,7 +4715,7 @@ Casts a ray against a solid rectangle.
 ```lua
 local m = require('haylen.math')
 
-local door = m.rect(200, 100, 20, 80)
+local door = m.rect2d(200, 100, 20, 80)
 local hit = m.raycastRect({0, 140}, {400, 140}, door)
 if hit then
     print('The bolt stops at ' .. hit.x .. '.')
@@ -6168,7 +6168,7 @@ These messages come from the functions and methods of the module. Messages that 
 
 | Message | Cause |
 | --- | --- |
-| `Expected a number in field "<field>".` | A table given as a `Vec2`, a `Vec3`, a `Vec4`, a `Quat`, a `Plane`, a `Rect`, a `Color` or a circle misses a number. |
+| `Expected a number in field "<field>".` | A table given as a `Vec2`, a `Vec3`, a `Vec4`, a `Quat`, a `Plane3D`, a `Rect2D`, a `Color` or a circle misses a number. |
 | `bad argument #<n> to '<function>' (Vec3 or table with x, y and z expected, got <type>)` | A `Vec3` argument has another type. |
 | `The vector has no direction, because its length is zero.` | A zero vector was normalized. |
 | `The vector has no direction, because one of its components is not a finite number.` | A vector with an infinite component or one that is not a number was normalized. |
@@ -6194,14 +6194,14 @@ These messages come from the functions and methods of the module. Messages that 
 | `The rotation does not turn, so it has no axis.` | The rotation of `quat:axis` is the identity. |
 | `A rotation that looks along a direction needs a direction with a finite length above zero.` | The direction of `m.lookRotation` or `m.lookAt` has no length. |
 | `The up direction needs a finite length above zero and must not run along the direction to look along, or it cannot choose how the view turns around that direction.` | The `up` of `m.lookRotation` or `m.lookAt` is zero or runs along the view. |
-| `The three points lie on one line, so they span no plane.` | The points of `m.planeFromPoints` lie on one line. |
+| `The three points lie on one line, so they span no plane.` | The points of `m.plane3dFromPoints` lie on one line. |
 | `The normal of a plane must have a length of one. Make the plane with "plane" of "haylen.math", which scales its normal.` | The `normal` of a plane was set to a vector of another length. |
 | `The direction of a ray must have a length of one. Make the ray with "ray3d" of "haylen.math", which scales its direction.` | The `direction` of a ray was set to a vector of another length. |
-| `A ray casts against a Triangle, a Box, an Obb, a Sphere, a Plane or a Capsule, not a <type>.` | The shape of `ray:cast` has another type. |
-| `The bounds of points need at least one point.` | The list of `m.boxBounds` is empty. |
+| `A ray casts against a Triangle3D, a Box3D, an Obb3D, a Sphere3D, a Plane3D or a Capsule3D, not a <type>.` | The shape of `ray:cast` has another type. |
+| `The bounds of points need at least one point.` | The list of `m.box3dBounds` is empty. |
 | `A box is placed only by an affine matrix, whose last row is 0, 0, 0 and 1.` | The matrix of `box:transformed` is not affine. |
 | `A radius must be a finite number of 0 or more.` | The radius of a sphere or a capsule is negative or not finite. |
-| `The half extents of an oriented box must be finite numbers of 0 or more.` | The half extents of an `Obb` are negative or not finite. |
+| `The half extents of an oriented box must be finite numbers of 0 or more.` | The half extents of an `Obb3D` are negative or not finite. |
 | `The triangle has no area, so it has no normal.` | The triangle of `triangle:normal` has no area. |
 | `The transform scales an axis to zero or to infinity, so nothing undoes it.` | A transform with a scale of zero was undone or placed a normal. |
 | `A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.` | The transform of `transform:inverse` has a scale that differs between axes. |

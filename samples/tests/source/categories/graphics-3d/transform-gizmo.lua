@@ -13,7 +13,7 @@ local TransformGizmo = haylen.class('TransformGizmo', Stage3D)
 TransformGizmo.yaw = math.rad(-20)
 TransformGizmo.pitch = math.rad(24)
 
-TransformGizmo.bounds = m.box({-2.7, 0, -1.4}, {2.7, 1.7, 1.4})
+TransformGizmo.bounds = m.box3d({-2.7, 0, -1.4}, {2.7, 1.7, 1.4})
 
 TransformGizmo.objects = {{id = 'crate', text = 'Crate'}, {id = 'lamp', text = 'Lamp'}, {id = 'gate', text = 'Gate'}}
 TransformGizmo.modes = {{id = 'move', text = 'Move'}, {id = 'rotate', text = 'Rotate'}, {id = 'scale', text = 'Scale'}}

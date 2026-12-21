@@ -112,7 +112,7 @@ class Renderer2DPlacementTest : public ::testing::Test {
 
     // Returns where a screen canvas takes a point of design units, in the coordinates of the clip space of the GPU.
     [[nodiscard]] math::Vec2 projectScreen(math::Vec2 point) {
-        const math::Rect visible = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
+        const math::Rect2D visible = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
         return {(point.x - visible.x) * 2.0F / visible.width - 1.0F, 1.0F - (point.y - visible.y) * 2.0F / visible.height};
     }
 

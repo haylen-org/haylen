@@ -27,7 +27,7 @@ Antialiasing.sky = {r = 0.62, g = 0.76, b = 0.94, a = 1}
 
 -- The height the frame turns at, the part of the ground it stays over, and the radius of the ball.
 Antialiasing.frameHeight = 1.3
-Antialiasing.frameBox = m.box({-3, Antialiasing.frameHeight, -2}, {3, Antialiasing.frameHeight, 2})
+Antialiasing.frameBox = m.box3d({-3, Antialiasing.frameHeight, -2}, {3, Antialiasing.frameHeight, 2})
 Antialiasing.ballRadius = 0.35
 
 Antialiasing.code = [[
@@ -43,7 +43,7 @@ function Antialiasing:enter()
     self.method = 'temporal'
     self.framePoint = m.vec3(1.4, Antialiasing.frameHeight, -0.6)
     self.ballPoint = m.vec3(-1.5, Antialiasing.ballRadius, 0.6)
-    self:look({bounds = m.box({-3.5, 0, -4.5}, {3.5, 1.8, 1.2}), yaw = Antialiasing.yaw, pitch = Antialiasing.pitch})
+    self:look({bounds = m.box3d({-3.5, 0, -4.5}, {3.5, 1.8, 1.2}), yaw = Antialiasing.yaw, pitch = Antialiasing.pitch})
     self.scenes = {self:build(self:renderWorld(1)), self:build(self:renderWorld(2))}
     graphics3d.addAntialiasing('stairs', graphics3d.newSmaa({diagonalSteps = 0}), {owner = self})
     for index = 1, 2 do
@@ -109,7 +109,7 @@ end
 
 -- A tap or the action button sends the ball to the point of the ground that the ray meets, in both worlds, teleported or moved with motion.
 function Antialiasing:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if not hit then
         return
     end

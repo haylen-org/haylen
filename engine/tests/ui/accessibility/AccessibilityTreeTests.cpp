@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/core/LifetimeSource.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -115,7 +115,7 @@ TEST_F(AccessibilityTreeTest, ScrollsTheContentOfAnAreaByItsOffset) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "list", "height": 100, "accessibilityLabel": "List", "children": [{"kind": "column", "gap": 0, "children": [)" + rows + "]}]}]})");
     frames(2);
     const Element list = get("List");
-    const math::Rect third = get("Row 3").box;
+    const math::Rect2D third = get("Row 3").box;
     EXPECT_TRUE(list.has(Element::ClipsChildren));
     EXPECT_FLOAT_EQ(list.offset.y, 0.0F);
 

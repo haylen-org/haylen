@@ -117,7 +117,7 @@ void TextComponent2D::Pool::setFont(std::size_t index, std::shared_ptr<text::Fon
     measure(entry);
 }
 
-std::optional<math::Rect> TextComponent2D::Pool::getBounds(std::size_t index) const {
+std::optional<math::Rect2D> TextComponent2D::Pool::getBounds(std::size_t index) const {
     return entries[index].bounds;
 }
 

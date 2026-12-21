@@ -170,7 +170,7 @@ Mat4::Decomposition Mat4::decompose() const {
 }
 
 // The new near plane keeps the points in front of `plane`, and the far plane tilts so it still passes through the far corner of the view that the plane faces, which keeps as much of the range of depth as the plane allows.
-Mat4 Mat4::getObliqueNearPlane(const Plane& plane, DepthRange depthRange, bool reversedDepth) const {
+Mat4 Mat4::getObliqueNearPlane(const Plane3D& plane, DepthRange depthRange, bool reversedDepth) const {
     const Vec4 coefficients = plane.getCoefficients();
     if (!(coefficients.w < 0.0F)) {
         throw std::invalid_argument("An oblique near plane must face away from the camera, so the camera must lie behind the plane.");

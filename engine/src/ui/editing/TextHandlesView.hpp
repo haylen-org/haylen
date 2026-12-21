@@ -3,7 +3,7 @@
 #include <array>
 #include <memory>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "ui/editing/TextHandles.hpp"
 
@@ -22,7 +22,7 @@ class TextHandlesView final {
     TextHandlesView(Context& drawingContext, GuiLayer& pointerLayer, TextSession& textSession, platform::SystemInfo::Os system);
 
     // Draws the handles and the loupe, which keeps inside `screen`, in UI coordinates.
-    void draw(const math::Rect& screen);
+    void draw(const math::Rect2D& screen);
 
   private:
     [[nodiscard]] static TextHandles::Style findStyle(platform::SystemInfo::Os system) noexcept;

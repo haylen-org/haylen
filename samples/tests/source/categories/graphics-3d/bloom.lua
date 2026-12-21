@@ -17,10 +17,10 @@ Bloom.pitch = math.rad(18)
 -- How bright each panel glows, in times white, the height the orb floats at and the part of the floor it stays over.
 Bloom.strengths = {2, 6, 15, 40}
 Bloom.orbHeight = 0.5
-Bloom.orbBox = m.box({-3.5, Bloom.orbHeight, -1}, {3.5, Bloom.orbHeight, 2.5})
+Bloom.orbBox = m.box3d({-3.5, Bloom.orbHeight, -1}, {3.5, Bloom.orbHeight, 2.5})
 
 -- The box of a glowing panel around its middle, which its label stays off.
-Bloom.panelBox = m.box({-0.35, -0.35, -0.03}, {0.35, 0.35, 0.03})
+Bloom.panelBox = m.box3d({-0.35, -0.35, -0.03}, {0.35, 0.35, 0.03})
 
 -- The color of the orb, which its light shares.
 Bloom.orbColor = {r = 0.55, g = 1, b = 0.7, a = 1}
@@ -32,7 +32,7 @@ camera.post = {effects = {'glow'}, glow = {intensity = 0.04, threshold = 0.00, l
 orb.emissiveStrength = 20]]
 
 function Bloom:enter()
-    self:look({bounds = m.box({-2.6, 0, -1.4}, {2.6, 2.1, 1.8}), yaw = Bloom.yaw, pitch = Bloom.pitch})
+    self:look({bounds = m.box3d({-2.6, 0, -1.4}, {2.6, 2.1, 1.8}), yaw = Bloom.yaw, pitch = Bloom.pitch})
     self.time = 0
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
@@ -114,7 +114,7 @@ end
 
 -- A tap or the action button puts the orb over the point of the floor that the ray meets.
 function Bloom:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), self.orbPoint))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), self.orbPoint))
     if hit then
         local box = Bloom.orbBox
         self.orbPoint = m.vec3(m.clamp(hit.point.x, box.min.x, box.max.x), Bloom.orbHeight, m.clamp(hit.point.z, box.min.z, box.max.z))

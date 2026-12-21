@@ -29,9 +29,9 @@ PlanarViews.poolHalf = 1.6
 
 -- The box of each scene that the camera frames, and the turn the camera starts at in front of it.
 PlanarViews.scenes = {
-    mirror = {bounds = m.box({-2.4, 0, -3.3}, {2.4, 2.6, 1.2}), yaw = math.rad(-20), pitch = math.rad(14)},
-    water = {bounds = m.box({PlanarViews.poolAt - 2, -1.2, -2}, {PlanarViews.poolAt + 2, 0.3, 2}), yaw = math.rad(-25), pitch = math.rad(45)},
-    portal = {bounds = m.box({PlanarViews.doorAt - 1.6, 0, -3.6}, {PlanarViews.doorAt + 1.6, 2.9, 0.4}), yaw = math.rad(-22), pitch = math.rad(12)},
+    mirror = {bounds = m.box3d({-2.4, 0, -3.3}, {2.4, 2.6, 1.2}), yaw = math.rad(-20), pitch = math.rad(14)},
+    water = {bounds = m.box3d({PlanarViews.poolAt - 2, -1.2, -2}, {PlanarViews.poolAt + 2, 0.3, 2}), yaw = math.rad(-25), pitch = math.rad(45)},
+    portal = {bounds = m.box3d({PlanarViews.doorAt - 1.6, 0, -3.6}, {PlanarViews.doorAt + 1.6, 2.9, 0.4}), yaw = math.rad(-22), pitch = math.rad(12)},
 }
 
 PlanarViews.code = [[

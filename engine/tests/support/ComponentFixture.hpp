@@ -112,7 +112,7 @@ class ComponentFixture {
         click(getBounds(gui, id).getCenter());
     }
 
-    [[nodiscard]] const math::Rect& getBounds(const ui::Gui& gui, const std::string& id) const {
+    [[nodiscard]] const math::Rect2D& getBounds(const ui::Gui& gui, const std::string& id) const {
         return UiFixture::getComponent(gui, id).getBounds();
     }
 

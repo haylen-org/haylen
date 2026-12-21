@@ -47,14 +47,14 @@ math::Vec2 EmptyState::measureContent(LayoutContext& layout, const Constraints& 
     return size;
 }
 
-void EmptyState::render(Context&, const math::Rect&) {}
+void EmptyState::render(Context&, const math::Rect2D&) {}
 
 void EmptyState::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float width = std::min(bounds.width, context.getMetric(Theme::Metric::ReadingWidth));
-    const math::Rect column{std::floor(bounds.getCenter().x - width * 0.5F), bounds.y, width, bounds.height};
+    const math::Rect2D column{std::floor(bounds.getCenter().x - width * 0.5F), bounds.y, width, bounds.height};
     float y = bounds.y;
     float gap = 0.0F;
     if (!image.empty()) {

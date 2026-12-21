@@ -7,7 +7,7 @@
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/2d/tiled/Properties.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::tiled {
 
@@ -24,7 +24,7 @@ struct Tile {
     std::vector<AnimationFrame> animation{};
     std::vector<Object> collision{};
     std::string image{};
-    math::Rect source{};
+    math::Rect2D source{};
     float probability = 1.0F;
     graphics::Texture texture{};
 };

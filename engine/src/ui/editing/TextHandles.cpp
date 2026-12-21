@@ -30,7 +30,7 @@ void TextHandles::place(const Field& field) {
 }
 
 // An end outside the area that shows the text, such as one scrolled away, has no handle.
-void TextHandles::add(Handle handle, const math::Rect& caret) {
+void TextHandles::add(Handle handle, const math::Rect2D& caret) {
     if (placed.clip.intersects(caret.expanded(0.5F))) {
         shapes[count] = makeShape(handle, caret);
         ++count;
@@ -56,7 +56,7 @@ std::optional<TextHandles::Handle> TextHandles::hitTest(math::Vec2 point) const 
 }
 
 void TextHandles::press(Handle handle, math::Vec2 point) {
-    const math::Rect& caret = handle == Handle::End ? placed.end : placed.start;
+    const math::Rect2D& caret = handle == Handle::End ? placed.end : placed.start;
     dragged = handle;
     grab = caret.getCenter() - point;
     finger = point;
@@ -91,7 +91,7 @@ std::optional<TextHandles::Target> TextHandles::takeTarget() noexcept {
 }
 
 // The loupe shows the line of the end that moves, centered where the finger names along it within the text that shows, and slides along the edges of the screen instead of leaving it. A line too close to the top of the screen shows its loupe under its handles.
-std::optional<TextHandles::Loupe> TextHandles::getLoupe(const math::Rect& screen) const {
+std::optional<TextHandles::Loupe> TextHandles::getLoupe(const math::Rect2D& screen) const {
     if (!dragged) {
         return std::nullopt;
     }
@@ -109,7 +109,7 @@ std::optional<TextHandles::Loupe> TextHandles::getLoupe(const math::Rect& screen
 }
 
 // The knob of an Apple handle sits on the line of its end, above the start and below the end. A standard drop hangs under its end, beside it for an end of a selection and right under it for the caret, whose drop turns its point up.
-TextHandles::Shape TextHandles::makeShape(Handle handle, const math::Rect& caret) const {
+TextHandles::Shape TextHandles::makeShape(Handle handle, const math::Rect2D& caret) const {
     const float middle = caret.getCenter().x;
     Shape shape{.handle = handle};
     if (style == Style::Apple) {

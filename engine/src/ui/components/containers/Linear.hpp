@@ -11,7 +11,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
@@ -61,10 +61,10 @@ class Linear : public Component {
     }
     [[nodiscard]] float getGap(Context& context) const;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     // Draws the children inside the clip of the container, which a window that keeps its title bar apart gives as its body.
-    void drawClipped(Context& context, const math::Rect& clip);
+    void drawClipped(Context& context, const math::Rect2D& clip);
 
   private:
     static constexpr double kMaxGap = 10000.0;
@@ -94,9 +94,9 @@ class Linear : public Component {
     // The longest distance from the top of a child that aligns by its baseline to its baseline in a line, where a child without text counts its bottom as its baseline.
     [[nodiscard]] std::optional<float> measureAscent(LayoutContext& layout, std::size_t first, std::size_t last) const;
     [[nodiscard]] std::size_t getLineEnd(std::size_t line) const noexcept;
-    void arrangeLines(LayoutContext& layout, const math::Rect& inner);
+    void arrangeLines(LayoutContext& layout, const math::Rect2D& inner);
     void grow(std::size_t first, std::size_t last, float available, float gap);
-    void place(LayoutContext& layout, const math::Rect& line, std::size_t first, std::size_t last, float gap);
+    void place(LayoutContext& layout, const math::Rect2D& line, std::size_t first, std::size_t last, float gap);
 
     bool horizontal;
     bool wrap = false;

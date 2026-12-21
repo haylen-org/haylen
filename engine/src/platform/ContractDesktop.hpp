@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "haylen/contract/c/HaylenPlatform.h"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
@@ -18,7 +18,7 @@ class ContractDesktop final {
     // The regions of a passthrough in the form of the contract, which borrow the points that the holder keeps.
     class Regions final {
       public:
-        [[nodiscard]] std::span<const HaylenPlatformDesktopRegion> write(std::span<const math::Polygon::Outline> outlines);
+        [[nodiscard]] std::span<const HaylenPlatformDesktopRegion> write(std::span<const math::Polygon2D::Outline> outlines);
 
       private:
         std::vector<HaylenVec2> points;
@@ -31,7 +31,7 @@ class ContractDesktop final {
     [[nodiscard]] static DesktopClient::Passthrough write(Window::Passthrough value) noexcept;
     [[nodiscard]] static Window::Passthrough read(DesktopClient::Passthrough value) noexcept;
 
-    [[nodiscard]] static std::vector<math::Polygon::Outline> read(std::span<const HaylenPlatformDesktopRegion> regions);
+    [[nodiscard]] static std::vector<math::Polygon2D::Outline> read(std::span<const HaylenPlatformDesktopRegion> regions);
 
     [[nodiscard]] static DesktopClient::NativeWindow write(const HaylenNativeWindow& value) noexcept;
     [[nodiscard]] static HaylenNativeWindow read(const DesktopClient::NativeWindow& value) noexcept;

@@ -5,7 +5,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -101,9 +101,9 @@ TEST_F(RendererStateTest, BlendsTheStraightColorsOfDrawsInEveryModeButPremultipl
 
 // A canvas begun before the first frame, when the screen has no size yet, covers no pixels instead of a frame of NaN that would reach the viewport of its pass.
 TEST(CanvasTest, CoversNothingOfADestinationWithoutArea) {
-    EXPECT_EQ(Canvas::frameOf({10.0F, 20.0F, 30.0F, 40.0F}, {}), math::Rect{});
-    EXPECT_EQ(Canvas::frameOf({10.0F, 20.0F, 30.0F, 40.0F}, {0.0F, 0.0F, 100.0F, 0.0F}), math::Rect{});
-    EXPECT_EQ(Canvas::frameOf({10.0F, 20.0F, 30.0F, 40.0F}, {0.0F, 0.0F, 100.0F, 200.0F}), (math::Rect{0.1F, 0.1F, 0.3F, 0.2F}));
+    EXPECT_EQ(Canvas::frameOf({10.0F, 20.0F, 30.0F, 40.0F}, {}), math::Rect2D{});
+    EXPECT_EQ(Canvas::frameOf({10.0F, 20.0F, 30.0F, 40.0F}, {0.0F, 0.0F, 100.0F, 0.0F}), math::Rect2D{});
+    EXPECT_EQ(Canvas::frameOf({10.0F, 20.0F, 30.0F, 40.0F}, {0.0F, 0.0F, 100.0F, 200.0F}), (math::Rect2D{0.1F, 0.1F, 0.3F, 0.2F}));
 }
 
 } // namespace haylen::graphics2d

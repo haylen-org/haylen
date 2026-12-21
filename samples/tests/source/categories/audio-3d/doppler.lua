@@ -23,10 +23,10 @@ Doppler.roadEnd = 20
 Doppler.engineHeight = 0.6
 
 -- The box of the road and the roadside where the listener stands, which the camera frames and the plinth carries.
-Doppler.bounds = m.box({-Doppler.roadEnd, 0, Doppler.roadZ - 2.5}, {Doppler.roadEnd, 2, 3})
+Doppler.bounds = m.box3d({-Doppler.roadEnd, 0, Doppler.roadZ - 2.5}, {Doppler.roadEnd, 2, 3})
 
 -- The box of the car around its label, which the label stays off.
-Doppler.carBox = m.box({-1.1, -1.2, -0.55}, {1.1, 0.2, 0.55})
+Doppler.carBox = m.box3d({-1.1, -1.2, -0.55}, {1.1, 0.2, 0.55})
 
 -- The radius of the wheels and where they sit on the car, in meters.
 Doppler.wheelRadius = 0.3
@@ -70,7 +70,7 @@ function Doppler:enter()
     self:placeCar()
     self.carLabel = self:label({text = 'Car', at = self:carPosition() + m.vec3(0, 0.6, 0), box = Doppler.carBox, side = 'above'})
 
-    self:addHandle({id = 'listener', text = 'Listener', color = Test.warm, box = m.box({-Doppler.roadEnd, 0.05, Doppler.roadZ + 2.5}, {Doppler.roadEnd, 0.05, Doppler.bounds.max.z}), get = function() return self.listenerAt + m.vec3(0, 0.05, 0) end, set = function(point) self.listenerAt = m.vec3(point.x, 0, point.z) end})
+    self:addHandle({id = 'listener', text = 'Listener', color = Test.warm, box = m.box3d({-Doppler.roadEnd, 0.05, Doppler.roadZ + 2.5}, {Doppler.roadEnd, 0.05, Doppler.bounds.max.z}), get = function() return self.listenerAt + m.vec3(0, 0.05, 0) end, set = function(point) self.listenerAt = m.vec3(point.x, 0, point.z) end})
     self:frame({
         hint = 'The pitch of the car rises while it comes toward the listener and falls once it drives away, more for a faster car and less for a listener far from the road, as the chart shows. Hear from the camera to put the ears where the view is.',
         code = self:source(),

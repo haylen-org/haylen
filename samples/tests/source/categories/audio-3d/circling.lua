@@ -16,7 +16,7 @@ Circling.yaw = math.rad(-20)
 Circling.pitch = math.rad(30)
 
 -- The box of the figure of the listener, which its label stays off.
-Circling.figureBox = m.box({-0.25, 0, -0.25}, {0.25, 1.8, 0.25})
+Circling.figureBox = m.box3d({-0.25, 0, -0.25}, {0.25, 1.8, 0.25})
 
 -- How far in front of the listener the ring that turns the head lies, and the number of dots that mark the circle on the floor.
 Circling.facingReach = 1.5
@@ -53,7 +53,7 @@ function Circling:enter()
     self:label({text = 'Listener', at = self.listener.position + m.vec3(0, 0.2, 0), around = Circling.figureBox, side = 'left'})
     self.voiceLabel = self:label({text = 'Voice', at = self:voicePosition(), size = 0.3})
 
-    self:addHandle({id = 'facing', text = 'Facing', color = Test.warm, box = m.box({-Circling.facingReach, 0.05, -Circling.facingReach}, {Circling.facingReach, 0.05, Circling.facingReach}), get = function() return self.origin + self.facing * Circling.facingReach + m.vec3(0, 0.05, 0) end, set = function(point) self:turn(point) end})
+    self:addHandle({id = 'facing', text = 'Facing', color = Test.warm, box = m.box3d({-Circling.facingReach, 0.05, -Circling.facingReach}, {Circling.facingReach, 0.05, Circling.facingReach}), get = function() return self.origin + self.facing * Circling.facingReach + m.vec3(0, 0.05, 0) end, set = function(point) self:turn(point) end})
     self:frame({
         hint = 'The voice circles the head, and each ear hears it louder on its own side: the right ear while it passes on the right, the left ear on the left, both alike in front and behind. Drag the ring Facing to turn the head, and the swing turns with it. The distance stays the same, so the gain and the pitch hold.',
         code = self:source(),
@@ -67,7 +67,7 @@ end
 -- The circle of the voice with the listener in its middle, which the camera frames whole on a plinth with room around it, again whenever the radius changes.
 function Circling:frameCircle()
     local reach = self.radius + 0.3
-    self:look({bounds = m.box({-reach, 0, -reach}, {reach, AudioStage3D.earHeight + 0.3, reach})})
+    self:look({bounds = m.box3d({-reach, 0, -reach}, {reach, AudioStage3D.earHeight + 0.3, reach})})
     if self.plinth then
         self:renderWorld():remove(self.plinth)
     end

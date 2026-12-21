@@ -17,7 +17,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Message.hpp"
@@ -43,7 +43,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     // The frames of the messages that drew in the last frame, in the points that the pointer takes, the one that says the label or all of them.
-    [[nodiscard]] std::optional<haylen::math::Rect> findMessage(std::string_view label) {
+    [[nodiscard]] std::optional<haylen::math::Rect2D> findMessage(std::string_view label) {
         for (const haylen::platform::AccessibilityElement& element : getAlerts()) {
             if (element.label == label) {
                 return toPoints(element.bounds);
@@ -54,8 +54,8 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     // The frame of the message that says the label, which the test needs to have drawn in the last frame.
-    [[nodiscard]] haylen::math::Rect requireMessage(std::string_view label) {
-        const std::optional<haylen::math::Rect> found = findMessage(label);
+    [[nodiscard]] haylen::math::Rect2D requireMessage(std::string_view label) {
+        const std::optional<haylen::math::Rect2D> found = findMessage(label);
         if (!found) {
             throw std::runtime_error("The message \"" + std::string(label) + "\" did not draw in the last frame.");
         }
@@ -63,14 +63,14 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
         return *found;
     }
 
-    [[nodiscard]] std::vector<haylen::math::Rect> getMessageFrames() {
-        std::vector<haylen::math::Rect> found;
+    [[nodiscard]] std::vector<haylen::math::Rect2D> getMessageFrames() {
+        std::vector<haylen::math::Rect2D> found;
         for (const haylen::platform::AccessibilityElement& element : getAlerts()) {
             found.push_back(toPoints(element.bounds));
         }
 
         // clang-format off
-        std::ranges::sort(found, [](const haylen::math::Rect& first, const haylen::math::Rect& second) {
+        std::ranges::sort(found, [](const haylen::math::Rect2D& first, const haylen::math::Rect2D& second) {
             return first.y > second.y;
         });
         // clang-format on
@@ -78,8 +78,8 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     // Runs a frame and returns the blocks of text the renderer drew, the texts of the messages in these tests, from the bottom up.
-    [[nodiscard]] std::vector<haylen::math::Rect> drawTexts() {
-        std::vector<haylen::math::Rect> blocks;
+    [[nodiscard]] std::vector<haylen::math::Rect2D> drawTexts() {
+        std::vector<haylen::math::Rect2D> blocks;
         haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         // clang-format off
         const std::uint64_t overlay = renderer.addCanvasOverlay([&blocks](haylen::graphics2d::Renderer2D& drawing) {
@@ -92,7 +92,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
         // clang-format on
         frames();
         renderer.removeCanvasOverlay(overlay);
-        std::ranges::sort(blocks, [](const haylen::math::Rect& first, const haylen::math::Rect& second) { return first.y > second.y; });
+        std::ranges::sort(blocks, [](const haylen::math::Rect2D& first, const haylen::math::Rect2D& second) { return first.y > second.y; });
         return blocks;
     }
 
@@ -118,10 +118,10 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
         return alerts;
     }
 
-    [[nodiscard]] haylen::math::Rect toPoints(const haylen::math::Rect& framebuffer) {
+    [[nodiscard]] haylen::math::Rect2D toPoints(const haylen::math::Rect2D& framebuffer) {
         const haylen::graphics::Viewport& viewport = getEngine().getService<haylen::graphics::Viewport>();
         const haylen::math::Vec2 origin = viewport.getVisibleRect().getMin();
-        return haylen::math::Rect::fromMinMax(viewport.toDesign(framebuffer.getMin()) - origin, viewport.toDesign(framebuffer.getMax()) - origin);
+        return haylen::math::Rect2D::fromMinMax(viewport.toDesign(framebuffer.getMin()) - origin, viewport.toDesign(framebuffer.getMax()) - origin);
     }
 };
 
@@ -133,12 +133,12 @@ TEST_F(MessageTest, GivesEachStyleItsPlaceAndShape) {
     static_cast<void>(show(R"({"style": "banner", "title": "Ana", "text": "See you at six", "duration": 0})"));
     frames(getTransitionFrames() * 3);
 
-    const haylen::math::Rect safe = getUi().getBackend().getLiftedSafeRect();
+    const haylen::math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
     const float margin = getMetric(haylen::ui::Theme::Metric::PanelPadding);
     const float width = std::min(getMetric(haylen::ui::Theme::Metric::ToastWidth), safe.width - margin * 2.0F);
-    const std::optional<haylen::math::Rect> toast = findMessage("Saved");
-    const std::optional<haylen::math::Rect> snackbar = findMessage("Photo deleted. Undo");
-    const std::optional<haylen::math::Rect> banner = findMessage("Ana. See you at six");
+    const std::optional<haylen::math::Rect2D> toast = findMessage("Saved");
+    const std::optional<haylen::math::Rect2D> snackbar = findMessage("Photo deleted. Undo");
+    const std::optional<haylen::math::Rect2D> banner = findMessage("Ana. See you at six");
     ASSERT_TRUE(toast && snackbar && banner);
 
     EXPECT_NEAR(toast->getCenter().x, safe.getCenter().x, 1.0F);
@@ -189,9 +189,9 @@ TEST_F(MessageTest, StacksToastsThatShowTogetherWithoutCoveringThem) {
     static_cast<void>(show(R"({"text": "At the bottom", "position": "bottomEnd", "duration": 0})"));
     frames(getTransitionFrames() * 3);
 
-    const haylen::math::Rect top = requireMessage("The first message");
-    const haylen::math::Rect second = requireMessage("The second message");
-    const haylen::math::Rect bottom = requireMessage("At the bottom");
+    const haylen::math::Rect2D top = requireMessage("The first message");
+    const haylen::math::Rect2D second = requireMessage("The second message");
+    const haylen::math::Rect2D bottom = requireMessage("At the bottom");
     EXPECT_GE(second.y, top.getBottom());
     EXPECT_NEAR(second.getCenter().x, top.getCenter().x, 1.0F);
     EXPECT_GT(bottom.y, second.getBottom());
@@ -287,8 +287,8 @@ TEST_F(MessageTest, NestsTheIndicatorOfAToastInTheRoundEndOfItsPill) {
 
     // A neutral message fills its frame with the tooltip color and its indicator with the color of the text on it, and the frame is the largest shape of its color.
     const haylen::ui::Theme& theme = getUi().getTheme();
-    std::optional<haylen::math::Rect> frame;
-    std::optional<haylen::math::Rect> indicator;
+    std::optional<haylen::math::Rect2D> frame;
+    std::optional<haylen::math::Rect2D> indicator;
     const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
     for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
         const float area = shape.bounds.width * shape.bounds.height;
@@ -317,7 +317,7 @@ TEST_F(MessageTest, PutsTheNewestMessageOfADeckInFrontAndOpensTheDeckUnderThePoi
     frames(getTransitionFrames() * 3);
 
     // The newest message is in front at the edge, and the older ones peek out above it, a little smaller, which only their drawn text shows.
-    const std::vector<haylen::math::Rect> closed = drawTexts();
+    const std::vector<haylen::math::Rect2D> closed = drawTexts();
     ASSERT_EQ(closed.size(), 3U);
     const float peek = getMetric(haylen::ui::Theme::Metric::ToastPeek);
     EXPECT_LT(closed[0].y - closed[1].y, peek * 1.5F);
@@ -325,7 +325,7 @@ TEST_F(MessageTest, PutsTheNewestMessageOfADeckInFrontAndOpensTheDeckUnderThePoi
     // The pointer over the deck opens it into a list, and the time of its messages stops meanwhile.
     pointer(haylen::platform::Event::Type::MouseMove, requireMessage("Three").getCenter());
     frames(getTransitionFrames() * 3);
-    const std::vector<haylen::math::Rect> opened = drawTexts();
+    const std::vector<haylen::math::Rect2D> opened = drawTexts();
     ASSERT_EQ(opened.size(), 3U);
     EXPECT_GT(opened[0].y - opened[1].y, closed[0].height * 2.0F);
     EXPECT_FLOAT_EQ(opened[0].height, closed[0].height);
@@ -340,11 +340,11 @@ TEST_F(MessageTest, KeepsADeckOpenWhileThePointerStaysInIt) {
     }
 
     frames(getTransitionFrames() * 3);
-    const haylen::math::Rect front = requireMessage("Three");
+    const haylen::math::Rect2D front = requireMessage("Three");
     const float peek = getMetric(haylen::ui::Theme::Metric::ToastPeek);
     pointer(haylen::platform::Event::Type::MouseMove, {front.getCenter().x, front.y - peek * 0.5F});
     frames(getTransitionFrames() * 3);
-    const std::vector<haylen::math::Rect> opened = getMessageFrames();
+    const std::vector<haylen::math::Rect2D> opened = getMessageFrames();
     ASSERT_EQ(opened.size(), 3U);
 
     // The deck stays open in every frame with the pointer on the message behind, in the gaps between the messages and just past the front one.
@@ -354,7 +354,7 @@ TEST_F(MessageTest, KeepsADeckOpenWhileThePointerStaysInIt) {
 
         for (int frame = 0; frame < 20; ++frame) {
             frames();
-            const std::vector<haylen::math::Rect> shown = getMessageFrames();
+            const std::vector<haylen::math::Rect2D> shown = getMessageFrames();
             ASSERT_EQ(shown.size(), 3U);
             EXPECT_GT(shown[0].y - shown[2].y, front.height * 2.0F);
         }
@@ -369,18 +369,18 @@ TEST_F(MessageTest, TakesTheFrontMessageOfADeckThatNeverOpensAwayWithEachTap) {
     }
 
     frames(getTransitionFrames() * 3);
-    const haylen::math::Rect front = requireMessage("Three");
+    const haylen::math::Rect2D front = requireMessage("Three");
     const float peek = getMetric(haylen::ui::Theme::Metric::ToastPeek);
     pointer(haylen::platform::Event::Type::MouseMove, front.getCenter());
     frames(getTransitionFrames() * 3);
-    const std::vector<haylen::math::Rect> closed = getMessageFrames();
+    const std::vector<haylen::math::Rect2D> closed = getMessageFrames();
     ASSERT_EQ(closed.size(), 3U);
     EXPECT_LT(closed[0].y - closed[2].y, peek * 3.0F);
 
     for (std::size_t left = 2; left > 0; --left) {
         click(front.getCenter());
         frames(getTransitionFrames() * 3);
-        const std::vector<haylen::math::Rect> shown = getMessageFrames();
+        const std::vector<haylen::math::Rect2D> shown = getMessageFrames();
         ASSERT_EQ(shown.size(), left);
         EXPECT_NEAR(shown[0].getBottom(), closed[0].getBottom(), 1.0F);
     }
@@ -456,7 +456,7 @@ TEST_F(MessageTest, ClosesMessagesWithTheirButtonsAndSwipesThemAway) {
     // The close button sits at the end of the message.
     const std::shared_ptr<haylen::ui::Message> closed = show(R"({"text": "The file was deleted", "closable": true, "duration": 0})");
     frames(getTransitionFrames() * 2);
-    haylen::math::Rect frame = requireMessage("The file was deleted");
+    haylen::math::Rect2D frame = requireMessage("The file was deleted");
     click({frame.getRight() - padding - 6.0F, frame.getCenter().y});
     frames(getTransitionFrames() * 2);
     EXPECT_EQ(closed->getReason(), haylen::ui::Message::Reason::Closed);
@@ -506,10 +506,10 @@ TEST_F(MessageTest, FollowsTheDirectionAndReducedMotion) {
     frames(2);
     static_cast<void>(show(R"({"text": "Saved", "position": "topStart", "duration": 0})"));
     frames(2);
-    const haylen::math::Rect arriving = requireMessage("Saved");
+    const haylen::math::Rect2D arriving = requireMessage("Saved");
     frames(getTransitionFrames());
-    const haylen::math::Rect rested = requireMessage("Saved");
-    const haylen::math::Rect safe = getUi().getBackend().getLiftedSafeRect();
+    const haylen::math::Rect2D rested = requireMessage("Saved");
+    const haylen::math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
     EXPECT_NEAR(rested.getRight(), safe.getRight() - getMetric(haylen::ui::Theme::Metric::PanelPadding), 1.0F);
     EXPECT_EQ(arriving, rested);
 }
@@ -552,7 +552,7 @@ TEST_F(MessageTest, ShowsMessagesFromLua) {
     EXPECT_EQ(getFixture().lua("local shown = ui.messages() return #shown .. ' ' .. tostring(shown[1] == undo) .. ' ' .. tostring(shown[2] == upload)"), "2 true true");
 
     const float padding = getMetric(haylen::ui::Theme::Metric::ControlPaddingX);
-    const haylen::math::Rect frame = requireMessage("Photo deleted. Undo");
+    const haylen::math::Rect2D frame = requireMessage("Photo deleted. Undo");
     click({frame.getRight() - padding - 6.0F, frame.getCenter().y});
     frames(getTransitionFrames());
     EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ') .. ' ' .. tostring(reason)"), "show:true action dismiss:action action");
@@ -600,7 +600,7 @@ TEST_F(MessageTest, KeepsTheMessagesInsideTheAreaOfTheApp) {
     )");
     // clang-format on
     frames(getTransitionFrames() * 3);
-    const haylen::math::Rect safe = getUi().getBackend().getLiftedSafeRect();
+    const haylen::math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
     const float margin = getMetric(haylen::ui::Theme::Metric::PanelPadding);
     ASSERT_TRUE(findMessage("Photo deleted"));
     EXPECT_NEAR(requireMessage("Photo deleted").getBottom(), safe.getBottom() - 160.0F - margin, 1.0F);

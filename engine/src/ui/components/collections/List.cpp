@@ -62,7 +62,7 @@ GestureInterest List::getGestureInterest(const PointerEvent&) const {
     return {.tap = true, .dragSource = getCommon().draggable};
 }
 
-void List::render(Context& context, const math::Rect& bounds) {
+void List::render(Context& context, const math::Rect2D& bounds) {
     if (!context.getDrag().isDragged()) {
         dragging.clear();
     }
@@ -97,7 +97,7 @@ void List::render(Context& context, const math::Rect& bounds) {
 // The paint holds the rows the list shows, and a disabled row fades as the items of a disabled node do.
 void List::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     for (const std::size_t index : shown.getRows()) {
         const ChoiceItem& item = items[index];
@@ -115,18 +115,18 @@ void List::paint(PaintContext& paintContext, Painter& painter) {
 
 void List::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     for (const std::size_t index : shown.getRows()) {
-        const math::Rect area{bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height};
+        const math::Rect2D area{bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height};
         const std::array<float, 4> radii = ListRow::getRadii(context, area.translated(paintContext.getOffset()));
         ListRow::paintHighlight(painter, context, area, shown.getState(index), items[index].id == selected, radii);
     }
 }
 
 // The rows of the visible part of the clip of the window, in the units of the list, which the transforms drawn in the window may scale.
-std::pair<std::size_t, std::size_t> List::findRowRange(const Context& context, const math::Rect& bounds, float height) const {
-    const std::optional<math::Rect> clip = context.getClip();
+std::pair<std::size_t, std::size_t> List::findRowRange(const Context& context, const math::Rect2D& bounds, float height) const {
+    const std::optional<math::Rect2D> clip = context.getClip();
     if (height <= 0.0F || !clip) {
         return {0, 0};
     }
@@ -138,9 +138,9 @@ std::pair<std::size_t, std::size_t> List::findRowRange(const Context& context, c
 }
 
 // Accept on a row of a draggable list chooses it first, and accept on the chosen row picks it up, so the keyboard, gamepads and remotes both choose rows and carry them.
-void List::drawRow(Context& context, const math::Rect& bounds, float height, std::size_t index, std::string_view focused) {
+void List::drawRow(Context& context, const math::Rect2D& bounds, float height, std::size_t index, std::string_view focused) {
     const ChoiceItem& item = items[index];
-    const math::Rect area{bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height};
+    const math::Rect2D area{bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height};
     ImGui::PushID(item.id.c_str());
     ImGui::BeginDisabled(!item.enabled);
     const Widgets::Interaction state = ListRow::interact(context, area);

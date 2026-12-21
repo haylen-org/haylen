@@ -1136,7 +1136,7 @@ bool SceneManager::isShowingBothScenes() const noexcept {
 
 // Both images have the pixel size of the viewport, so a captured frame looks the same as the screen would, and keep the depth that the effect reads in a texture.
 void SceneManager::prepareImages(const TransitionEffect& effect) {
-    const math::Rect& pixels = engine->getService<graphics::Viewport>().getPixelRect();
+    const math::Rect2D& pixels = engine->getService<graphics::Viewport>().getPixelRect();
     const int width = std::max(1, static_cast<int>(std::lround(pixels.width)));
     const int height = std::max(1, static_cast<int>(std::lround(pixels.height)));
     const std::optional<gpu::Device::PixelFormat> depthFormat = effect.getDepthFormat();

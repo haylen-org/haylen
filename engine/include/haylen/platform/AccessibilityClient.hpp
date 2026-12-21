@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `15ac6bac64e5af9fb30f0e15f6dc49bfa78ad7a4b92b3f552c80b3d0132081ff`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `902cb4d543be585c2f84d308d619588fc8586c17edbd0bf60696c6f047f78c9c`.
 #pragma once
 
 #include <array>
@@ -13,7 +13,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::platform {
@@ -86,7 +86,7 @@ class AccessibilityClient final {
         std::uint64_t id{};
         std::uint64_t parent{};
         std::uint32_t order{};
-        math::Rect bounds{};
+        math::Rect2D bounds{};
         math::Vec2 offset{};
         AccessibilityClient::Role role{};
         std::string_view label{};

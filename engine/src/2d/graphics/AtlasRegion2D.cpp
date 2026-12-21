@@ -38,13 +38,13 @@ math::Vec2 AtlasRegion2D::place(math::Vec2 point, const Sprite& sprite) const {
     return sprite.position + ((share - sprite.pivot) * size).rotated(sprite.rotation);
 }
 
-std::optional<math::Rect> AtlasRegion2D::getBox(std::string_view name, const Sprite& sprite) const {
+std::optional<math::Rect2D> AtlasRegion2D::getBox(std::string_view name, const Sprite& sprite) const {
     const animation2d::SpriteFrame::Box* box = frame->findBox(name);
     if (box == nullptr) {
         return std::nullopt;
     }
 
-    const math::Rect& area = box->area;
+    const math::Rect2D& area = box->area;
     const std::array<math::Vec2, 4> corners{place(area.getMin(), sprite), place({area.getRight(), area.y}, sprite), place(area.getMax(), sprite), place({area.x, area.getBottom()}, sprite)};
     return math::Geometry2D::bounds(corners);
 }

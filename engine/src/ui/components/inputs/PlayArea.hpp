@@ -3,7 +3,7 @@
 #include <optional>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -26,7 +26,7 @@ class PlayArea final : public Component {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext&, const Constraints&) override {
         return {};
     }
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:

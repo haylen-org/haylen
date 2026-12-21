@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
@@ -284,12 +284,12 @@ TEST_F(AccessibilityTreeTest, CoversOnlyWhatTheScrollAreaShows) {
     fixture.frames(3);
 
     // The area shows the bottom half of the second row, the third and fourth rows whole, and nothing of the first and the last rows, which lie on its edges.
-    const haylen::math::Rect search = get("Search").bounds;
-    const haylen::math::Rect first = get("Row 1").bounds;
-    const haylen::math::Rect second = get("Row 2").bounds;
-    const haylen::math::Rect third = get("Row 3").bounds;
-    const haylen::math::Rect fourth = get("Row 4").bounds;
-    const haylen::math::Rect last = get("Row 10").bounds;
+    const haylen::math::Rect2D search = get("Search").bounds;
+    const haylen::math::Rect2D first = get("Row 1").bounds;
+    const haylen::math::Rect2D second = get("Row 2").bounds;
+    const haylen::math::Rect2D third = get("Row 3").bounds;
+    const haylen::math::Rect2D fourth = get("Row 4").bounds;
+    const haylen::math::Rect2D last = get("Row 10").bounds;
     EXPECT_FLOAT_EQ(first.height, 0.0F);
     EXPECT_FLOAT_EQ(first.y, second.y);
     EXPECT_GE(first.y, search.getBottom());

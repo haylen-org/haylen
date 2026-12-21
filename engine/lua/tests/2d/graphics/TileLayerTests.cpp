@@ -104,7 +104,7 @@ TEST_F(TileLayerTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
     // clang-format off
     fixture.engine().getService<haylen::core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
         engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-        const haylen::math::Rect view = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getCanvasBounds();
+        const haylen::math::Rect2D view = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getCanvasBounds();
         inside = 0;
         for (int row = 0; row < 16; ++row) {
             for (int column = 0; column < 16; ++column) {

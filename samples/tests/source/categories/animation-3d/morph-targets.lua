@@ -49,7 +49,7 @@ function MorphTargets:enter()
     local world = self:renderWorld()
     world:add({mesh = shapes.floor(6), materials = {parts.material('grass')}})
     self.mesh = graphics3d.newMesh({positions = self.positions, normals = self.normals, colors = self.colors, indices = self.indices, dynamic = true, label = 'blob'})
-    self.mesh:setBounds(m.box({-1.2, -0.1, -1.2}, {1.2, 2.2, 1.2}))
+    self.mesh:setBounds(m.box3d({-1.2, -0.1, -1.2}, {1.2, 2.2, 1.2}))
     world:add({mesh = self.mesh, materials = {graphics3d.newMaterial({roughness = 0.4})}})
     local eye, ink, sphere = parts.material('cream', {roughness = 0.2}), parts.material('ink', {roughness = 0.2}), shapes.sphere(1)
     self.eyes = {}
@@ -59,7 +59,7 @@ function MorphTargets:enter()
 
     self.talk = animation3d.clipFromMorphSequence('Blob', self.targets.targetCount, {name = 'talk', framesPerSecond = MorphTargets.talkRate})
     self.player = animation3d.newClipPlayer(self.talk)
-    self.orbit:frame(m.box({-0.9, 0, -0.7}, {0.9, 1.4, 0.7}))
+    self.orbit:frame(m.box3d({-0.9, 0, -0.7}, {0.9, 1.4, 0.7}))
 
     local controls = {ui.toggle{id = 'talk', text = 'Talk through every target in turn', checked = false, onChange = function(event) self.talking = event.checked end}}
     for _, target in ipairs(MorphTargets.sliders) do
@@ -192,7 +192,7 @@ end
 
 -- A poke kicks the squash of the blob, a spring that wobbles below and past zero until it rests.
 function MorphTargets:act(ray)
-    local hit = ray:cast(m.sphere(m.vec3(0, MorphTargets.radius, 0), MorphTargets.radius * 1.2))
+    local hit = ray:cast(m.sphere3d(m.vec3(0, MorphTargets.radius, 0), MorphTargets.radius * 1.2))
     if hit then
         self.wobbleSpeed = self.wobbleSpeed + 9
     end

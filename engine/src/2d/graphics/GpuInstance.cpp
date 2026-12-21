@@ -41,7 +41,7 @@ std::uint8_t GpuInstance::signedByte(float value, float scale) noexcept {
 GpuInstance GpuInstance::make(const graphics::TextureResource& texture, const SpriteInstance& sprite) noexcept {
     const auto width = static_cast<float>(texture.getWidth());
     const auto height = static_cast<float>(texture.getHeight());
-    const math::Rect source = sprite.source.isEmpty() ? math::Rect{0.0F, 0.0F, width, height} : sprite.source;
+    const math::Rect2D source = sprite.source.isEmpty() ? math::Rect2D{0.0F, 0.0F, width, height} : sprite.source;
 
     const float top = source.getTop() / height;
     const float bottom = source.getBottom() / height;
@@ -181,7 +181,7 @@ std::array<math::Vec2, 4> GpuInstance::getCorners() const noexcept {
     return corners;
 }
 
-math::Rect GpuInstance::getBounds() const noexcept {
+math::Rect2D GpuInstance::getBounds() const noexcept {
     const float skew = static_cast<float>(static_cast<std::int8_t>(parameters[2])) / kSkewScale;
     const float cosine = std::cos(rotation);
     const float sine = std::sin(rotation);
@@ -196,14 +196,14 @@ math::Rect GpuInstance::getBounds() const noexcept {
     return math::Geometry2D::bounds(points);
 }
 
-math::Rect GpuInstance::getShapeBounds() const noexcept {
+math::Rect2D GpuInstance::getShapeBounds() const noexcept {
     const ShapeRecord record = std::bit_cast<ShapeRecord>(*this);
     const float margin = math::HalfFloat::toFloat(record.reach[1]);
     const math::Vec2 half{record.halfSize[0] + margin, record.halfSize[1] + margin};
     const float cosine = std::abs(std::cos(record.rotation));
     const float sine = std::abs(std::sin(record.rotation));
     const math::Vec2 extent{half.x * cosine + half.y * sine, half.x * sine + half.y * cosine};
-    return math::Rect::fromCenter(math::Vec2{record.center[0], record.center[1]}, extent * 2.0F);
+    return math::Rect2D::fromCenter(math::Vec2{record.center[0], record.center[1]}, extent * 2.0F);
 }
 
 } // namespace haylen::graphics2d

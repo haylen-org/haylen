@@ -8,7 +8,7 @@
 #include <utility>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::platform {
 
@@ -99,8 +99,8 @@ class TextInput {
         std::string text{};
         int selectionStart = 0;
         int selectionEnd = 0;
-        math::Rect bounds{};
-        math::Rect caret{};
+        math::Rect2D bounds{};
+        math::Rect2D caret{};
         Options options{};
         std::uint64_t form = 0;
         int windowStart = 0;
@@ -128,7 +128,7 @@ class TextInput {
 
     // The plain keyboard as a field: empty, without capitalization and in the corner of the screen, so no browser scrolls the page to show it.
     [[nodiscard]] static Field getKeyboardField() {
-        const math::Rect corner{0.0F, 0.0F, 1.0F, 1.0F};
+        const math::Rect2D corner{0.0F, 0.0F, 1.0F, 1.0F};
         return {.id = kKeyboardField, .bounds = corner, .caret = corner, .options = {.capitalization = Capitalization::None}};
     }
 
@@ -152,7 +152,7 @@ class TextInput {
     virtual void submitForm(std::uint64_t) {}
 
     // Shows the edit menu of the system over the target with the commands that the field offers, and the command that the person picks comes back as a `TextCommand` event. Throws `core::ContractError` with `unsupported` where the system has no such menu, so the UI shows its own.
-    virtual void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands);
+    virtual void showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands);
 
     // Hides the edit menu of the system.
     virtual void hideEditMenu() {}

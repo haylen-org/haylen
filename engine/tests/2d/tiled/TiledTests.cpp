@@ -29,7 +29,7 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     EXPECT_EQ(map.path, "maps/island.tmj");
     EXPECT_EQ(map.type, "level");
     EXPECT_EQ(map.orientation, Map2D::Orientation::Orthogonal);
-    EXPECT_EQ(map.getPixelBounds(), (haylen::math::Rect{0.0F, 0.0F, 64.0F, 48.0F}));
+    EXPECT_EQ(map.getPixelBounds(), (haylen::math::Rect2D{0.0F, 0.0F, 64.0F, 48.0F}));
     EXPECT_EQ(map.backgroundColor, haylen::math::Color::parse("#FF102030"));
     EXPECT_EQ(map.properties.getString("title", ""), "Island");
     EXPECT_EQ(map.properties.getNumber("level", 0.0), 3.0);
@@ -49,7 +49,7 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     const Tileset& terrain = *map.tilesets[0].tileset;
     EXPECT_EQ(terrain.path, "maps/tiles/terrain.tsj");
     EXPECT_EQ(terrain.image, "maps/images/terrain.png");
-    EXPECT_EQ(terrain.getSource(5), (haylen::math::Rect{16.0F, 16.0F, 16.0F, 16.0F}));
+    EXPECT_EQ(terrain.getSource(5), (haylen::math::Rect2D{16.0F, 16.0F, 16.0F, 16.0F}));
     EXPECT_EQ(test::TiledHelper::tile(terrain, 1).type, "water");
     EXPECT_TRUE(test::TiledHelper::tile(terrain, 1).properties.getBool("deep", false));
     EXPECT_EQ(test::TiledHelper::tile(terrain, 2).animation.size(), 2U);
@@ -63,7 +63,7 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
 
     const Tileset& props = *map.tilesets[1].tileset;
     EXPECT_EQ(test::TiledHelper::tile(props, 0).image, "maps/props/tree.png");
-    EXPECT_EQ(props.getSource(0), (haylen::math::Rect{0.0F, 0.0F, 16.0F, 32.0F}));
+    EXPECT_EQ(props.getSource(0), (haylen::math::Rect2D{0.0F, 0.0F, 16.0F, 32.0F}));
     EXPECT_EQ(test::TiledHelper::tileset(map, 101).firstGid, 100U);
     EXPECT_EQ(test::TiledHelper::tileset(map, 8).firstGid, 1U);
     EXPECT_EQ(map.findTileset(99), nullptr);
@@ -306,7 +306,7 @@ TEST(MapTest, ConvertsCellsForEveryOrientation) {
     EXPECT_EQ(map.cellToWorld(1, 0), haylen::math::Vec2(352.0F, 16.0F));
     EXPECT_EQ(map.worldToCell(map.cellToWorld(3, 4) + haylen::math::Vec2{0.0F, 16.0F}), (std::array<int, 2>{3, 4}));
     EXPECT_EQ(map.objectToWorld({32.0F, 0.0F}), haylen::math::Vec2(352.0F, 16.0F));
-    EXPECT_EQ(map.getPixelBounds(), (haylen::math::Rect{0.0F, 0.0F, 640.0F, 320.0F}));
+    EXPECT_EQ(map.getPixelBounds(), (haylen::math::Rect2D{0.0F, 0.0F, 640.0F, 320.0F}));
 
     for (const bool staggerX : {false, true}) {
         for (const bool even : {false, true}) {
@@ -355,9 +355,9 @@ TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
     EXPECT_EQ(map.objectToWorld({16.0F, 32.0F}), haylen::math::Vec2(32.0F, 36.0F));
     EXPECT_EQ(map.worldToCell(map.objectToWorld({40.0F, 56.0F})), (std::array<int, 2>{2, 3}));
     EXPECT_EQ(map.worldToCell(map.objectToWorld({-4.0F, 2.0F})), (std::array<int, 2>{-1, 0}));
-    EXPECT_EQ(map.getPixelBounds(), (haylen::math::Rect{0.0F, 0.0F, 88.0F, 64.0F}));
+    EXPECT_EQ(map.getPixelBounds(), (haylen::math::Rect2D{0.0F, 0.0F, 88.0F, 64.0F}));
     map.skew = {-8.0F, 4.0F};
-    EXPECT_EQ(map.getPixelBounds(), (haylen::math::Rect{-24.0F, 0.0F, 88.0F, 64.0F}));
+    EXPECT_EQ(map.getPixelBounds(), (haylen::math::Rect2D{-24.0F, 0.0F, 88.0F, 64.0F}));
     EXPECT_EQ(map.worldToCell(map.cellToWorld(3, 1) + haylen::math::Vec2{1.0F, 1.0F}), (std::array<int, 2>{3, 1}));
 
     haylen::core::Json folded = test::TiledMaps::obliqueMap();
@@ -407,9 +407,9 @@ TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
     const World world = World::parse(haylen::core::Json::parse(test::TiledMaps::packageFiles().at("content/maps/world/level.world")), "maps/world/level.world", files);
     ASSERT_EQ(world.maps.size(), 3U);
     EXPECT_EQ(world.maps[0].path, "maps/island.tmj");
-    EXPECT_EQ(world.maps[0].bounds, (haylen::math::Rect{-64.0F, 0.0F, 64.0F, 48.0F}));
+    EXPECT_EQ(world.maps[0].bounds, (haylen::math::Rect2D{-64.0F, 0.0F, 64.0F, 48.0F}));
     EXPECT_EQ(world.maps[2].path, "maps/world/level_1_0.tmj");
-    EXPECT_EQ(world.maps[2].bounds, (haylen::math::Rect{64.0F, 0.0F, 64.0F, 48.0F}));
+    EXPECT_EQ(world.maps[2].bounds, (haylen::math::Rect2D{64.0F, 0.0F, 64.0F, 48.0F}));
 
     const haylen::core::Json named = haylen::core::Json::parse(R"({"patterns": [{"regexp": "level_(\\w+)_(\\d+)\\.tmj"}]})");
     try {

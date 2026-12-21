@@ -32,11 +32,11 @@ float HashGrid::cellOf(float value) const noexcept {
     return std::floor(value / cellSize);
 }
 
-std::array<float, 6> HashGrid::getCellLimits(const math::Box& bounds) const noexcept {
+std::array<float, 6> HashGrid::getCellLimits(const math::Box3D& bounds) const noexcept {
     return {cellOf(bounds.min.x), cellOf(bounds.min.y), cellOf(bounds.min.z), cellOf(bounds.max.x), cellOf(bounds.max.y), cellOf(bounds.max.z)};
 }
 
-void HashGrid::requireCells(const math::Box& bounds) const {
+void HashGrid::requireCells(const math::Box3D& bounds) const {
     EntryBounds::requireValid(bounds);
     const std::array<float, 6> cells = getCellLimits(bounds);
     if (!std::ranges::all_of(cells, [](float cell) { return std::fabs(cell) <= kMaxCell; })) {
@@ -49,13 +49,13 @@ void HashGrid::requireCells(const math::Box& bounds) const {
     }
 }
 
-HashGrid::CellRange HashGrid::entryCellsOf(const math::Box& bounds) const {
+HashGrid::CellRange HashGrid::entryCellsOf(const math::Box3D& bounds) const {
     requireCells(bounds);
     const std::array<float, 6> cells = getCellLimits(bounds);
     return {.low = {static_cast<int>(cells[0]), static_cast<int>(cells[1]), static_cast<int>(cells[2])}, .high = {static_cast<int>(cells[3]), static_cast<int>(cells[4]), static_cast<int>(cells[5])}};
 }
 
-HashGrid::CellRange HashGrid::occupiedCellsOf(const math::Box& area) const noexcept {
+HashGrid::CellRange HashGrid::occupiedCellsOf(const math::Box3D& area) const noexcept {
     if (occupied.isEmpty()) {
         return {};
     }
@@ -74,7 +74,7 @@ HashGrid::CellRange HashGrid::occupiedCellsOf(const math::Box& area) const noexc
     return {.low = {static_cast<int>(lowX), static_cast<int>(lowY), static_cast<int>(lowZ)}, .high = {static_cast<int>(highX), static_cast<int>(highY), static_cast<int>(highZ)}};
 }
 
-math::Box HashGrid::getOccupiedBox() const noexcept {
+math::Box3D HashGrid::getOccupiedBox() const noexcept {
     const math::Vec3 low{static_cast<float>(occupied.low.x), static_cast<float>(occupied.low.y), static_cast<float>(occupied.low.z)};
     const math::Vec3 high{static_cast<float>(occupied.high.x + 1), static_cast<float>(occupied.high.y + 1), static_cast<float>(occupied.high.z + 1)};
     return {low * cellSize, high * cellSize};
@@ -114,7 +114,7 @@ void HashGrid::unlink(std::uint64_t id, const CellRange& cells) {
     }
 }
 
-void HashGrid::set(std::uint64_t id, const math::Box& bounds) {
+void HashGrid::set(std::uint64_t id, const math::Box3D& bounds) {
     const CellRange cells = entryCellsOf(bounds);
 
     const auto existing = entries.find(id);
@@ -135,9 +135,9 @@ void HashGrid::set(std::uint64_t id, const math::Box& bounds) {
     entry.bounds = bounds;
 }
 
-void HashGrid::setAll(std::span<const std::uint64_t> ids, std::span<const math::Box> bounds) {
+void HashGrid::setAll(std::span<const std::uint64_t> ids, std::span<const math::Box3D> bounds) {
     EntryBounds::requireBatch(ids.size(), bounds.size());
-    for (const math::Box& box : bounds) {
+    for (const math::Box3D& box : bounds) {
         requireCells(box);
     }
 
@@ -167,7 +167,7 @@ bool HashGrid::contains(std::uint64_t id) const {
     return entries.contains(id);
 }
 
-std::optional<math::Box> HashGrid::getBounds(std::uint64_t id) const {
+std::optional<math::Box3D> HashGrid::getBounds(std::uint64_t id) const {
     const auto entry = entries.find(id);
     if (entry == entries.end()) {
         return std::nullopt;
@@ -206,13 +206,13 @@ void HashGrid::collect(const CellRange& cells, std::vector<std::uint64_t>& ids) 
     ids.erase(std::ranges::unique(ids).begin(), ids.end());
 }
 
-void HashGrid::query(const math::Box& area, std::vector<std::uint64_t>& ids) const {
+void HashGrid::query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireValid(area);
     collect(occupiedCellsOf(area), ids);
     std::erase_if(ids, [&](std::uint64_t id) { return !entries.at(id).bounds.intersects(area); });
 }
 
-void HashGrid::querySphere(const math::Sphere& sphere, std::vector<std::uint64_t>& ids) const {
+void HashGrid::querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireSphere(sphere);
     collect(occupiedCellsOf(sphere.getBounds()), ids);
     std::erase_if(ids, [&](std::uint64_t id) { return !EntryBounds::touches(entries.at(id).bounds, sphere); });
@@ -224,10 +224,10 @@ void HashGrid::queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) con
 }
 
 // A frustum reaches across far more cells than a box query, so the grid tests each entry once instead of walking cells.
-void HashGrid::queryFrustum(const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const {
+void HashGrid::queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const {
     ids.clear();
     for (const auto& [id, entry] : entries) {
-        if (frustum.classify(entry.bounds) != math::Frustum::Containment::Outside) {
+        if (frustum.classify(entry.bounds) != math::Frustum3D::Containment::Outside) {
             ids.push_back(id);
         }
     }

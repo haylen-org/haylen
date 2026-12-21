@@ -37,7 +37,7 @@ int PixelCanvasBinding::begin(lua_State* L) {
 // Draws with `draw(x, y, width, height, order)` into the open canvas.
 int PixelCanvasBinding::draw(lua_State* L) {
     const haylen::graphics2d::PixelCanvas& canvas = lua::Userdata::check<haylen::graphics2d::PixelCanvas>(L, 1);
-    const haylen::math::Rect area{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)};
+    const haylen::math::Rect2D area{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)};
     canvas.draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), area, lua::TypeConverter2D::readDrawOrder(L, 6));
     return 0;
 }

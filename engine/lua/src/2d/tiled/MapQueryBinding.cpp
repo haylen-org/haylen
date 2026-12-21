@@ -12,7 +12,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray2D.hpp"
-#include "math/RaycastBinding.hpp"
+#include "math/Raycast2DBinding.hpp"
 
 namespace haylen::lua::tiled {
 
@@ -46,7 +46,7 @@ int MapQueryBinding::raycastTiles(lua_State* L) {
         return 1;
     }
 
-    lua::math::RaycastBinding::pushHit(L, {.point = hit->point, .normal = hit->normal, .distance = hit->distance}, ray.length);
+    lua::math::Raycast2DBinding::pushHit(L, {.point = hit->point, .normal = hit->normal, .distance = hit->distance}, ray.length);
     lua_pushinteger(L, hit->column);
     lua_setfield(L, -2, "column");
     lua_pushinteger(L, hit->row);
@@ -67,7 +67,7 @@ int MapQueryBinding::raycastObjects(lua_State* L) {
         return 1;
     }
 
-    lua::math::RaycastBinding::pushHit(L, {.point = hit->point, .normal = hit->normal, .distance = hit->distance}, ray.length);
+    lua::math::Raycast2DBinding::pushHit(L, {.point = hit->point, .normal = hit->normal, .distance = hit->distance}, ray.length);
     lua_pushinteger(L, static_cast<lua_Integer>(hit->object->id));
     lua_setfield(L, -2, "id");
     lua::Stack::push(L, hit->object->name);

@@ -117,7 +117,7 @@ void Senses3D::look() {
             Sight3D& sight = *looking[index];
             const std::uint32_t self = sight.options.body.getId();
             const float reach = sight.getReach();
-            const math::Box area{sight.eyePoint - math::Vec3{reach, reach, reach}, sight.eyePoint + math::Vec3{reach, reach, reach}};
+            const math::Box3D area{sight.eyePoint - math::Vec3{reach, reach, reach}, sight.eyePoint + math::Vec3{reach, reach, reach}};
             simulation.overlapBounds(area, {.mask = sight.options.mask, .sensors = false, .ignored = std::span(&self, 1)}, sight.nearby);
         }
     };

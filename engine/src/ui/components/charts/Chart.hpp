@@ -13,7 +13,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -68,7 +68,7 @@ class Chart final : public Component {
   protected:
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
 
@@ -92,11 +92,11 @@ class Chart final : public Component {
 
     // Where the parts of the chart lie: the legend along the top, the labels of the values on the side the UI starts, the labels of the slots along the bottom, the frame of the part `plot` and the plot inside its padding.
     struct Areas {
-        math::Rect legend;
-        math::Rect values;
-        math::Rect labels;
-        math::Rect frame;
-        math::Rect plot;
+        math::Rect2D legend;
+        math::Rect2D values;
+        math::Rect2D labels;
+        math::Rect2D frame;
+        math::Rect2D plot;
     };
 
     // The marks of an axis: the value of the first one, the step between them and the decimals of their labels.
@@ -145,25 +145,25 @@ class Chart final : public Component {
     [[nodiscard]] math::Color getColor(Context& context, std::size_t index) const;
     [[nodiscard]] static std::string_view getName(Context& context, const Series& entry);
 
-    [[nodiscard]] Areas getAreas(Context& context, const math::Rect& bounds);
+    [[nodiscard]] Areas getAreas(Context& context, const math::Rect2D& bounds);
     [[nodiscard]] float getValueLabelWidth(Context& context, float height);
     [[nodiscard]] static Ticks getTicks(const Range& shown, float length, float spacing) noexcept;
     [[nodiscard]] static int getTickCount(const Ticks& ticks, const Range& shown) noexcept;
-    [[nodiscard]] double getContentWidth(const math::Rect& plot) const noexcept;
-    [[nodiscard]] float toX(Context& context, const math::Rect& plot, double value) const;
-    [[nodiscard]] double toValue(Context& context, const math::Rect& plot, float x) const;
-    [[nodiscard]] float toY(const math::Rect& plot, double value) const noexcept;
-    [[nodiscard]] static float toAlong(Context& context, const math::Rect& plot, float x);
-    [[nodiscard]] Range getShownDomain(Context& context, const math::Rect& plot) const;
-    [[nodiscard]] std::pair<std::size_t, std::size_t> getShownSlots(Context& context, const math::Rect& plot) const;
-    [[nodiscard]] std::optional<std::size_t> findInspected(Context& context, const math::Rect& plot, math::Vec2 point) const;
+    [[nodiscard]] double getContentWidth(const math::Rect2D& plot) const noexcept;
+    [[nodiscard]] float toX(Context& context, const math::Rect2D& plot, double value) const;
+    [[nodiscard]] double toValue(Context& context, const math::Rect2D& plot, float x) const;
+    [[nodiscard]] float toY(const math::Rect2D& plot, double value) const noexcept;
+    [[nodiscard]] static float toAlong(Context& context, const math::Rect2D& plot, float x);
+    [[nodiscard]] Range getShownDomain(Context& context, const math::Rect2D& plot) const;
+    [[nodiscard]] std::pair<std::size_t, std::size_t> getShownSlots(Context& context, const math::Rect2D& plot) const;
+    [[nodiscard]] std::optional<std::size_t> findInspected(Context& context, const math::Rect2D& plot, math::Vec2 point) const;
 
-    void followZoom(Context& context, const math::Rect& plot);
-    void followPan(Context& context, const math::Rect& plot);
-    void followPointer(Context& context, const math::Rect& plot);
-    void followKeys(Context& context, const math::Rect& plot, FocusDirection direction);
+    void followZoom(Context& context, const math::Rect2D& plot);
+    void followPan(Context& context, const math::Rect2D& plot);
+    void followPointer(Context& context, const math::Rect2D& plot);
+    void followKeys(Context& context, const math::Rect2D& plot, FocusDirection direction);
     void inspect(std::optional<std::size_t> value);
-    void reveal(Context& context, const math::Rect& plot, double value);
+    void reveal(Context& context, const math::Rect2D& plot, double value);
 
     void appendValue(std::string& out, double value) const;
     static void appendTick(std::string& out, double value, int places);
@@ -172,16 +172,16 @@ class Chart final : public Component {
     [[nodiscard]] std::size_t getTipLineCount() const noexcept;
     [[nodiscard]] std::optional<std::size_t> getTipSeries(std::size_t line) const noexcept;
 
-    void paintLegend(Painter& painter, Context& context, const math::Rect& area);
+    void paintLegend(Painter& painter, Context& context, const math::Rect2D& area);
     void paintValueAxis(Painter& painter, Context& context, const Areas& areas);
     void paintSlotAxis(Painter& painter, Context& context, const Areas& areas);
-    void paintAreas(Painter& painter, Context& context, const math::Rect& plot);
-    void paintBars(Painter& painter, Context& context, const math::Rect& plot);
-    void paintLines(Painter& painter, Context& context, const math::Rect& plot);
-    void paintPoints(Painter& painter, Context& context, const math::Rect& plot);
-    void collectLine(Context& context, const math::Rect& plot, const Series& entry);
-    void paintGuide(Painter& painter, Context& context, const math::Rect& plot);
-    void paintTip(Painter& painter, Context& context, const math::Rect& bounds, const math::Rect& plot);
+    void paintAreas(Painter& painter, Context& context, const math::Rect2D& plot);
+    void paintBars(Painter& painter, Context& context, const math::Rect2D& plot);
+    void paintLines(Painter& painter, Context& context, const math::Rect2D& plot);
+    void paintPoints(Painter& painter, Context& context, const math::Rect2D& plot);
+    void collectLine(Context& context, const math::Rect2D& plot, const Series& entry);
+    void paintGuide(Painter& painter, Context& context, const math::Rect2D& plot);
+    void paintTip(Painter& painter, Context& context, const math::Rect2D& bounds, const math::Rect2D& plot);
 
     std::vector<Series> series;
     std::vector<TextValue> labels;
@@ -215,7 +215,7 @@ class Chart final : public Component {
     double paintedZoom = 1.0;
 
     // Where the plot drew last, which tells the gestures of a press before the frame draws.
-    math::Rect drawnPlot;
+    math::Rect2D drawnPlot;
 
     // The width of the labels of the values, and the height of the plot, the ends of the range and the line of the captions that it was measured for.
     float valueLabelWidth = 0.0F;

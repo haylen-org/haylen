@@ -17,7 +17,7 @@
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/text/Direction.hpp"
@@ -66,7 +66,7 @@ class CollectionTest : public ::testing::Test, public test::UiFixture {
         std::size_t painted = 0;
 
       protected:
-        [[nodiscard]] bool takePress(Context&, std::size_t index, const math::Rect&, std::optional<math::Vec2>) override {
+        [[nodiscard]] bool takePress(Context&, std::size_t index, const math::Rect2D&, std::optional<math::Vec2>) override {
             if (getSource()->getId(index) != "i2") {
                 return false;
             }
@@ -75,7 +75,7 @@ class CollectionTest : public ::testing::Test, public test::UiFixture {
             return true;
         }
 
-        void paintCell(Painter& painter, Context&, const CollectionCell&, const math::Rect& rect) override {
+        void paintCell(Painter& painter, Context&, const CollectionCell&, const math::Rect2D& rect) override {
             ++painted;
             painter.drawShape({.bounds = {rect.x, rect.y, 4.0F, rect.height}, .color = math::Color::white()});
         }
@@ -116,7 +116,7 @@ class CollectionTest : public ::testing::Test, public test::UiFixture {
         return *cells;
     }
 
-    [[nodiscard]] static const math::Rect& getItemBounds(const Collection& collection, std::size_t index) {
+    [[nodiscard]] static const math::Rect2D& getItemBounds(const Collection& collection, std::size_t index) {
         const CollectionCell* cell = collection.findCell(index);
         if (cell == nullptr) {
             throw std::logic_error("The item " + std::to_string(index) + " has no cell.");
@@ -154,7 +154,7 @@ TEST_F(CollectionTest, KeepsTheCellsBoundedWhileScrollingOneHundredThousandItems
     Collection& list = gui->getCollection("list");
     const debug::ObjectCounter::Snapshot before = getCells();
     show(list, makeItems(100000));
-    const math::Rect area = list.getBounds();
+    const math::Rect2D area = list.getBounds();
     ASSERT_FLOAT_EQ(area.height, 600.0F);
 
     // Ten rows show, one more line binds on each side, a line beyond them stays bound and the pool keeps four cells.
@@ -173,7 +173,7 @@ TEST_F(CollectionTest, KeepsTheCellsBoundedWhileScrollingOneHundredThousandItems
 
     list.setScrollOffset(1.0e12);
     frames(3);
-    const math::Rect last = getItemBounds(list, 99999);
+    const math::Rect2D last = getItemBounds(list, 99999);
     EXPECT_NEAR(last.getBottom(), area.getBottom(), 0.5F);
 }
 
@@ -391,7 +391,7 @@ TEST_F(CollectionTest, ScrollsToItemsWithTheRequestedAlignment) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 40}}})");
     Collection& list = gui->getCollection("list");
     show(list, makeItems(10000));
-    const math::Rect area = list.getBounds();
+    const math::Rect2D area = list.getBounds();
     // clang-format off
     const auto scrollTo = [&](std::size_t index, Collection::ScrollAlign align) {
         list.scrollTo(index, {.align = align, .offset = 0.0F, .animated = false});
@@ -445,7 +445,7 @@ TEST_F(CollectionTest, PlacesGridSpansAndFullWidthHeaders) {
     }
 
     show(list, items);
-    const math::Rect area = list.getBounds();
+    const math::Rect2D area = list.getBounds();
     const float width = area.width;
     const float lane = (width - 20.0F) / 3.0F;
 
@@ -477,7 +477,7 @@ TEST_F(CollectionTest, PinsTheCurrentSectionHeader) {
     }
 
     show(list, items);
-    const math::Rect area = list.getBounds();
+    const math::Rect2D area = list.getBounds();
     const double section = 40.0 + 19.0 * 60.0;
 
     list.setScrollOffset(section + 300.0);
@@ -687,8 +687,8 @@ TEST_F(CollectionTest, MovesANewItemInWithTheItemBeforeIt) {
 
     for (int frame = 0; frame < 30; ++frame) {
         frames();
-        const math::Rect before = getItemBounds(list, 18);
-        const math::Rect added = getItemBounds(list, 19);
+        const math::Rect2D before = getItemBounds(list, 18);
+        const math::Rect2D added = getItemBounds(list, 19);
         EXPECT_FLOAT_EQ(added.y, before.getBottom()) << frame;
     }
 
@@ -965,7 +965,7 @@ TEST_F(CollectionTest, MirrorsHorizontalCollectionsInRightToLeftLayouts) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "axis": "horizontal", "width": 1000, "height": 100, "gap": 0, "types": {"tile": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "width": 100}}}})");
     Collection& list = gui->getCollection("list");
     show(list, makeItems(100));
-    const math::Rect area = list.getBounds();
+    const math::Rect2D area = list.getBounds();
     EXPECT_NEAR(getItemBounds(list, 0).getRight(), area.getRight(), 0.5F);
     EXPECT_NEAR(getItemBounds(list, 1).getRight(), getItemBounds(list, 0).x, 0.5F);
 
@@ -1073,7 +1073,7 @@ TEST_F(CollectionTest, ScrollsWithTheThumbAndTheTrackOfItsScrollbar) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "scrollbar": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}})");
     Collection& list = gui->getCollection("list");
     show(list, makeItems(1000));
-    const math::Rect area = list.getBounds();
+    const math::Rect2D area = list.getBounds();
     const double maximum = 1000.0 * 60.0 - 600.0;
 
     // The thumb starts at the top of the bar on the end edge, and dragging it to the middle shows the middle of the content.
@@ -1156,7 +1156,7 @@ TEST_F(CollectionTest, FitsGridLanesToTheMinimumCellSizeAndCellsToTheAspect) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 900, "layout": "grid", "minCellSize": 300, "cellAspect": 1.5, "gap": 20, "types": {"tile": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}}}}})");
     Collection& list = gui->getCollection("list");
     show(list, makeItems(40));
-    const math::Rect area = list.getBounds();
+    const math::Rect2D area = list.getBounds();
     const float width = area.width;
     const auto lanes = static_cast<float>(static_cast<int>((width + 20.0F) / 320.0F));
     const float lane = (width - 20.0F * (lanes - 1.0F)) / lanes;
@@ -1169,7 +1169,7 @@ TEST_F(CollectionTest, SticksToTheEndAsItemsArrive) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "stickToEnd": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
     Collection& list = gui->getCollection("list");
     const std::shared_ptr<CountingSource> source = show(list, makeItems(3));
-    const math::Rect area = list.getBounds();
+    const math::Rect2D area = list.getBounds();
     EXPECT_NEAR(getItemBounds(list, 2).getBottom(), area.getBottom(), 0.5F);
 
     source->insert(3, makeItems(30, 100));
@@ -1189,7 +1189,7 @@ TEST_F(CollectionTest, ShowsItsChildWhileItHasNoItems) {
     EXPECT_FALSE(getBounds(*gui, "empty").isEmpty());
     Collection& list = gui->getCollection("list");
     show(list, makeItems(3));
-    const math::Rect drawn = getBounds(*gui, "empty");
+    const math::Rect2D drawn = getBounds(*gui, "empty");
     frames(2);
     EXPECT_EQ(getBounds(*gui, "empty"), drawn);
     EXPECT_NE(list.findCell(0), nullptr);

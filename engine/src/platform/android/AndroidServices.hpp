@@ -14,7 +14,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
@@ -39,9 +39,9 @@ class AndroidServices final {
     [[nodiscard]] static DeviceScreenService::Functions describeScreen(const std::shared_ptr<AndroidActivity>& activity);
     static void lockOrientation(AndroidActivity& activity, Orientation value, const std::function<void(SystemAnswer answer)>& callback);
     [[nodiscard]] static std::optional<Fold> getFold(AndroidActivity& activity);
-    static void getCutouts(AndroidActivity& activity, std::vector<math::Rect>& cutouts);
+    static void getCutouts(AndroidActivity& activity, std::vector<math::Rect2D>& cutouts);
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
-    [[nodiscard]] static math::Rect getWindowFrame();
+    [[nodiscard]] static math::Rect2D getWindowFrame();
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
     static void setGamepadMotion(input::GamepadMotion::Sensors sensors);
 };

@@ -88,7 +88,7 @@ void UpdateScreen::render() {
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
     const float unit = getUnit();
-    const math::Rect safe = engine.getService<graphics::Viewport>().getSafeRect();
+    const math::Rect2D safe = engine.getService<graphics::Viewport>().getSafeRect();
     const math::Color textColor = getTextColor();
     const math::Vec2 center = safe.getCenter();
 
@@ -101,7 +101,7 @@ void UpdateScreen::render() {
     y += font.getLineHeight(title.size) + kGap * unit;
 
     const float barWidth = std::min(kBarWidth * unit, safe.width - kMargin * 2.0F * unit);
-    const math::Rect bar{center.x - barWidth * 0.5F, y, barWidth, kBarHeight * unit};
+    const math::Rect2D bar{center.x - barWidth * 0.5F, y, barWidth, kBarHeight * unit};
     const ContentManager::Progress& progress = content.getProgress();
     const float fraction = progress.totalBytes == 0 ? 0.0F : static_cast<float>(progress.receivedBytes) / static_cast<float>(progress.totalBytes);
     if (!hasFailed()) {
@@ -130,11 +130,11 @@ void UpdateScreen::render() {
     }
 }
 
-math::Rect UpdateScreen::drawButton(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const {
+math::Rect2D UpdateScreen::drawButton(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const {
     const text::Style style{.size = kBodySize * unit, .color = math::Color::fromHex(0xF2F4F8FFU)};
     const math::Vec2 size = font.measure(label, style);
     const float width = std::max(size.x + kGap * 2.0F * unit, 140.0F * unit);
-    const math::Rect button{center.x - width * 0.5F, center.y, width, kButtonHeight * unit};
+    const math::Rect2D button{center.x - width * 0.5F, center.y, width, kButtonHeight * unit};
     const float radius = kButtonRadius * unit;
     canvas.drawPanel({.bounds = button, .radius = radius, .color = kButtonColor, .borderWidth = action == focused ? std::max(2.0F, 2.0F * unit) : 0.0F, .borderColor = kBarColor});
     canvas.drawText(font, label, {button.x + (width - size.x) * 0.5F, button.y + (button.height - size.y) * 0.5F}, style);

@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Message.hpp"
 
@@ -30,18 +30,18 @@ class MessageView final {
     MessageView(Context& drawingContext, GuiLayer& pointerLayer, platform::Accessibility& screenReaders);
 
     // Draws the messages in the stacks of the edges of an area in UI coordinates, the safe area or the area of the app that keeps clear of its bars.
-    void draw(const std::vector<std::shared_ptr<Message>>& messages, const math::Rect& area);
+    void draw(const std::vector<std::shared_ptr<Message>>& messages, const math::Rect2D& area);
 
   private:
     // The places of the parts of a message inside its frame.
     struct Layout {
         math::Vec2 size;
         float radius = 0.0F;
-        math::Rect lead;
-        math::Rect title;
-        math::Rect text;
-        math::Rect action;
-        math::Rect close;
+        math::Rect2D lead;
+        math::Rect2D title;
+        math::Rect2D text;
+        math::Rect2D action;
+        math::Rect2D close;
     };
 
     // The colors of a message for its variant and tone.
@@ -73,14 +73,14 @@ class MessageView final {
     // The rank of the pane of the front message of a stack among the overlays, which the messages behind it take less of by their depth, so a message behind never covers the one in front and every message lies over the popups of the GUIs.
     static constexpr std::uint64_t kMessageRank = std::numeric_limits<std::uint32_t>::max();
 
-    void drawMessage(Message& message, const math::Rect& area);
+    void drawMessage(Message& message, const math::Rect2D& area);
 
     // Lays out the parts of a message no wider than `width`, or exactly as wide when it fills the width, as a snackbar, a banner and the messages of a deck do.
     [[nodiscard]] Layout layOut(const Message& message, float width, bool fill);
     [[nodiscard]] Colors getColors(const Message::Content& content) const;
     void drawParts(Painter& painter, Message& message, const Layout& layout, math::Vec2 origin);
-    void paintLead(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect& area);
-    void paintIndicator(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect& area);
+    void paintLead(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect2D& area);
+    void paintIndicator(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect2D& area);
     void followSwipe(Message& message, float width);
 
     // Whether a press holds the body, the action or the close button of a message, or the pointer lies over one of them, which holds its stack.

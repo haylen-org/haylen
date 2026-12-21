@@ -19,7 +19,7 @@ TiledCaptures.tileSizes = {{id = '0', text = 'Tiles of the device'}, {id = '512'
 -- The most pixels on a side of a capture, the height of the lone lantern and the part of the garden it stays in.
 TiledCaptures.largest = 16384
 TiledCaptures.lanternHeight = 1.3
-TiledCaptures.lanternBox = m.box({-3.5, TiledCaptures.lanternHeight, -2.5}, {3.5, TiledCaptures.lanternHeight, 2.5})
+TiledCaptures.lanternBox = m.box3d({-3.5, TiledCaptures.lanternHeight, -2.5}, {3.5, TiledCaptures.lanternHeight, 2.5})
 
 TiledCaptures.code = [[
 local shot = graphics3d.captureAsync(world, camera, {width = 3840, height = 2160, tileSize = 0}):await()
@@ -28,7 +28,7 @@ for _, change in ipairs(shot.changes) do print(change) end
 local loupe = graphics.newTexture(shot.image:crop({x, y, width, height}))]]
 
 function TiledCaptures:enter()
-    self:look({bounds = m.box({-3.5, 0, -2}, {3.5, 1.5, 1.8})})
+    self:look({bounds = m.box3d({-3.5, 0, -2}, {3.5, 1.5, 1.8})})
     self.scale = 2
     self.tileSize = 0
     self.loupe = {x = 0.5, y = 0.5}
@@ -218,10 +218,10 @@ function TiledCaptures:draw(area)
     local shown = self.loupeArea
     local left, top = self:toScreen(shown.x, shown.y)
     local right, bottom = self:toScreen(shown.x + shown.width, shown.y + shown.height)
-    local frame = m.rect(left, top, right - left, bottom - top)
+    local frame = m.rect2d(left, top, right - left, bottom - top)
     local loupeX = frame.x + frame.width / 2 > stage.x + stage.width / 2 and stage.x or stage.x + stage.width / 2
     local loupeY = frame.y + frame.height / 2 > stage.y + stage.height / 2 and stage.y or stage.y + stage.height / 2
-    local loupe = m.rect(loupeX, loupeY, stage.width / 2, stage.height / 2)
+    local loupe = m.rect2d(loupeX, loupeY, stage.width / 2, stage.height / 2)
     graphics2d.draw(self.loupeTexture, loupe.x, loupe.y, {width = loupe.width, height = loupe.height, pivotX = 0, pivotY = 0, layer = 30})
     graphics2d.drawShape({loupe.x, loupe.y, loupe.width, loupe.height}, {kind = 'rectangle', color = '#00000000', borderColor = Test.warm, borderWidth = 3, layer = 31})
     graphics2d.drawShape({frame.x, frame.y, frame.width, frame.height}, {kind = 'rectangle', color = '#00000000', borderColor = Test.warm, borderWidth = 3, layer = 31})

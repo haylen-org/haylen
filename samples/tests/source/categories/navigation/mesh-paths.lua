@@ -41,13 +41,13 @@ function MeshPaths:enter()
     self:showLevel()
     self:bake()
     local floor = MeshPaths.floor
-    self:look({bounds = m.box({floor[1], 0, floor[2]}, {floor[3], 2.2, floor[4]})})
+    self:look({bounds = m.box3d({floor[1], 0, floor[2]}, {floor[3], 2.2, floor[4]})})
     self:ground({size = m.vec2(floor[3] - floor[1], floor[4] - floor[2])})
     self:labelLevel()
     self:legend({{'water', 'Walkable mesh'}, {'accent', 'Path'}})
 
-    self:addHandle({id = 'start', text = 'Start', color = Test.green, box = m.box({-12, 0, -8}, {12, 3, 8}), get = function() return self.start end, set = function(point) self:moveEnd('start', point) end})
-    self:addHandle({id = 'goal', text = 'Goal', color = Test.red, box = m.box({-12, 0, -8}, {12, 3, 8}), get = function() return self.goal end, set = function(point) self:moveEnd('goal', point) end})
+    self:addHandle({id = 'start', text = 'Start', color = Test.green, box = m.box3d({-12, 0, -8}, {12, 3, 8}), get = function() return self.start end, set = function(point) self:moveEnd('start', point) end})
+    self:addHandle({id = 'goal', text = 'Goal', color = Test.red, box = m.box3d({-12, 0, -8}, {12, 3, 8}), get = function() return self.goal end, set = function(point) self:moveEnd('goal', point) end})
     self:frame({
         hint = 'The blue surface is the ground that an agent of the radius walks: it keeps the radius away from the walls, the pillar and the edge of the platform, and climbs the ramp. The yellow line is the path, pulled tight so it turns only at corners.',
         act = 'Put the goal where the view meets the mesh',
@@ -131,11 +131,11 @@ function MeshPaths:labelLevel()
     local platform = MeshPaths.platform
     local center = m.vec3(platform.center[1], platform.center[2], platform.center[3])
     local half = m.vec3(platform.half[1], platform.half[2], platform.half[3])
-    self:label({text = 'Platform', at = center + m.vec3(0, half.y, 0), around = m.box(center - half, center + half)})
+    self:label({text = 'Platform', at = center + m.vec3(0, half.y, 0), around = m.box3d(center - half, center + half)})
     self:label({text = 'Ramp', at = m.vec3(7.5, 0.75, 0.5), size = 1})
     local pillar = MeshPaths.pillar
     local base = m.vec3(pillar.position[1], pillar.position[2], pillar.position[3])
-    self:label({text = 'Pillar', at = base + m.vec3(0, pillar.height, 0), around = m.box(base - m.vec3(pillar.radius, 0, pillar.radius), base + m.vec3(pillar.radius, pillar.height, pillar.radius))})
+    self:label({text = 'Pillar', at = base + m.vec3(0, pillar.height, 0), around = m.box3d(base - m.vec3(pillar.radius, 0, pillar.radius), base + m.vec3(pillar.radius, pillar.height, pillar.radius))})
 end
 
 function MeshPaths:setRadius(value)
@@ -167,7 +167,7 @@ end
 function MeshPaths:source()
     local lines = {
         'local level = navigation3d.newGeometry()',
-        'level:addBox(m.obb({-5, 1, -2.5}, nil, {0.3, 1, 5.5}))',
+        'level:addBox(m.obb3d({-5, 1, -2.5}, nil, {0.3, 1, 5.5}))',
         'level:addMesh(ramp, {1, 2, 3, 1, 3, 4})',
         string.format("local mesh = navigation3d.build(level, {agentRadius = %.1f, partition = '%s'})", self.radius, self.partition),
         string.format('local path = mesh:findPath(m.vec3(%.1f, %.1f, %.1f), m.vec3(%.1f, %.1f, %.1f))', self.start.x, self.start.y, self.start.z, self.goal.x, self.goal.y, self.goal.z),

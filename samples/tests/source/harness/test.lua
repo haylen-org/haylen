@@ -237,7 +237,7 @@ function Test:update(dt)
         self.camera.zoom = {zoom, zoom}
     end
     if not self.area or self.area.width ~= stage.width or self.area.height ~= stage.height then
-        self.area = m.rect(0, 0, stage.width, stage.height)
+        self.area = m.rect2d(0, 0, stage.width, stage.height)
         self:resize(self.area)
     end
 end

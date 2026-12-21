@@ -18,7 +18,7 @@
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::core {
 class SerialQueue;
@@ -872,8 +872,8 @@ class Device {
 
     // The quarter turns of the images of the pass that is open, as `SurfaceTurn` describes, by which its draws turn the positions they write in clip space, while the device turns their viewports and scissors itself. Only a swapchain pass whose window system turns the images back as it shows them, such as a phone of Android held across its panel, has turns.
     [[nodiscard]] virtual int getPassTurns() const noexcept = 0;
-    virtual void applyViewport(const math::Rect& pixels) = 0;
-    virtual void applyScissor(const math::Rect& pixels) = 0;
+    virtual void applyViewport(const math::Rect2D& pixels) = 0;
+    virtual void applyScissor(const math::Rect2D& pixels) = 0;
     virtual void applyPipeline(Pipeline pipeline) = 0;
     virtual void applyBindings(const Bindings& bindings) = 0;
     virtual void applyUniforms(int slot, std::span<const std::byte> data) = 0;

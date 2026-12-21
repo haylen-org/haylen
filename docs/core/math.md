@@ -38,15 +38,15 @@ The method `transform:apply(point)` places a point, while `transform:applyVector
 
 ## Rectangles and circles
 
-A [`Rect`](../lua-api/math.md#rect) is a box that is not rotated, with its top left corner at `x`, `y`. It is the shape of hitboxes, of the visible area of a camera and of the bounds of a node. Its methods test points and other rectangles, and they grow, shrink and merge boxes. A circle is a plain table with a `center` and a `radius`, which [`m.intersects`](../lua-api/math.md#mintersectscircle-other) tests against another circle or a rectangle.
+A [`Rect2D`](../lua-api/math.md#rect2d) is a box that is not rotated, with its top left corner at `x`, `y`. It is the shape of hitboxes, of the visible area of a camera and of the bounds of a node. Its methods test points and other rectangles, and they grow, shrink and merge boxes. A circle is a plain table with a `center` and a `radius`, which [`m.intersects`](../lua-api/math.md#mintersectscircle-other) tests against another circle or a rectangle.
 
 ```lua
 local m = require('haylen.math')
 
-local room = m.rect(0, 0, 800, 600)
-local crate = m.rect(480, 280, 64, 64)
+local room = m.rect2d(0, 0, 800, 600)
+local crate = m.rect2d(480, 280, 64, 64)
 local blast = {center = {400, 300}, radius = 120}
-print(room:contains(crate), crate:intersects(m.rect(500, 300, 10, 10)), m.intersects(blast, crate)) -- true true true
+print(room:contains(crate), crate:intersects(m.rect2d(500, 300, 10, 10)), m.intersects(blast, crate)) -- true true true
 ```
 
 ## Ray casts in 2D
@@ -56,7 +56,7 @@ A [ray cast](../lua-api/math.md#ray-casts) traces a straight line from one point
 ```lua
 local m = require('haylen.math')
 
-local door = m.rect(200, 100, 20, 80)
+local door = m.rect2d(200, 100, 20, 80)
 local hit = m.raycastRect({0, 140}, {400, 140}, door)
 if hit then
     print('The bolt stops at ' .. hit.x .. ', ' .. hit.y .. '.')
@@ -237,11 +237,11 @@ A skinned mesh, whose vertices follow the joints of a skeleton, blends the place
 
 The shapes of 3D stand for the room that things take, and each suits its own task:
 
-- A `Box` lines up with the axes. It is the cheapest shape to test, so it bounds models, levels and anything that culling and spatial searches sort.
-- An `Obb` is a box that turns with its object, such as a car or a crate, and fits it more tightly than a box along the axes.
-- A `Sphere` has no direction at all, so it suits blasts, ranges and objects that roll.
-- A `Capsule` is a segment with a radius, the usual body of a character, since it slides along walls and steps over edges.
-- A `Triangle` is a piece of a mesh, and a `Plane` is the ground or a wall without an end.
+- A `Box3D` lines up with the axes. It is the cheapest shape to test, so it bounds models, levels and anything that culling and spatial searches sort.
+- An `Obb3D` is a box that turns with its object, such as a car or a crate, and fits it more tightly than a box along the axes.
+- A `Sphere3D` has no direction at all, so it suits blasts, ranges and objects that roll.
+- A `Capsule3D` is a segment with a radius, the usual body of a character, since it slides along walls and steps over edges.
+- A `Triangle3D` is a piece of a mesh, and a `Plane3D` is the ground or a wall without an end.
 
 A `Ray3D` asks what lies along a line, such as what the player aims at or how far the ground is below a foot. Its cast returns the nearest hit with its point, normal, distance and the fraction of the ray that the distance covers. A ray never slips between two triangles that share an edge, so a ray cast against a mesh finds the surface even through the seams of its triangles. The overlap tests answer whether two shapes touch, and the closest points tell where they come nearest.
 
@@ -249,7 +249,7 @@ A `Ray3D` asks what lies along a line, such as what the player aims at or how fa
 local m = require('haylen.math')
 
 local foot = m.ray3d({3, 1, -2}, -m.up(), 2)
-local ground = m.triangle({0, 0, 0}, {0, 0, -10}, {10, 0, 0})
+local ground = m.triangle3d({0, 0, 0}, {0, 0, -10}, {10, 0, 0})
 local hit = foot:cast(ground)
 print(hit and hit.distance) -- 1.0, so the foot stands one meter above the ground
 ```
@@ -260,12 +260,12 @@ Picking finds what the person points at. The function `m.ray3dFromView` turns a 
 local m = require('haylen.math')
 
 local camera = m.perspective({aspect = 16 / 9}) * m.lookAt({0, 6, 12}, {0, 0, 0})
-local crate = m.box({-1, 0, -1}, {1, 2, 1})
+local crate = m.box3d({-1, 0, -1}, {1, 2, 1})
 local underPointer = m.ray3dFromView(camera, {0.05, -0.1})
 print(underPointer:cast(crate) ~= nil) -- true when the pointer is over the crate
 ```
 
-A `Frustum` is the space that a camera sees, which `m.frustum` builds from the view and the projection of the camera. Culling skips the objects whose bounds lie outside it, which saves the work of drawing them. The test is conservative: it never calls a shape outside that reaches inside, so nothing that the camera sees disappears, and it allows a little room past each plane so a shape that rests on one is never cut by rounding.
+A `Frustum3D` is the space that a camera sees, which `m.frustum3d` builds from the view and the projection of the camera. Culling skips the objects whose bounds lie outside it, which saves the work of drawing them. The test is conservative: it never calls a shape outside that reaches inside, so nothing that the camera sees disappears, and it allows a little room past each plane so a shape that rests on one is never cut by rounding.
 
 ## Curves in 3D
 
@@ -324,10 +324,10 @@ A batch adds and multiplies in the same order as the math of one value, so its r
 ```lua
 local m = require('haylen.math')
 
-local camera = m.frustum(m.perspective({farPlane = 300}) * m.lookAt({0, 20, 40}, {0, 0, 0}))
+local camera = m.frustum3d(m.perspective({farPlane = 300}) * m.lookAt({0, 20, 40}, {0, 0, 0}))
 local trees = {}
 for index = 1, 500 do
-    trees[index] = m.boxFromCenter({(index % 25) * 8 - 100, 3, -(index // 25) * 8}, {2, 6, 2})
+    trees[index] = m.box3dFromCenter({(index % 25) * 8 - 100, 3, -(index // 25) * 8}, {2, 6, 2})
 end
 
 print(#camera:cull(trees), 'trees to draw on', m.matrixBatch.instructions)
@@ -389,18 +389,18 @@ for index = 1, 20 do
     sparks[index] = random:inCone(m.up(), m.radians(25)) * random:range(4, 8)
 end
 
-local rocks = m.poissonDisk3d({volume = m.box({0, 0, 0}, {40, 2, 40}), minimumDistance = 5, random = random})
+local rocks = m.poissonDisk3d({volume = m.box3d({0, 0, 0}, {40, 2, 40}), minimumDistance = 5, random = random})
 print(#sparks, #rocks > 0)
 ```
 
 ## Planes
 
-A `Plane` splits space into a front side and a back side, such as the ground, a wall or the surface of water. Its signed distance tells on which side a point lies and how far, and its closest point drops a point onto it. A plane in the space of a camera also clips a projection with `obliqueNearPlane`, which draws only what lies behind a mirror or a portal.
+A `Plane3D` splits space into a front side and a back side, such as the ground, a wall or the surface of water. Its signed distance tells on which side a point lies and how far, and its closest point drops a point onto it. A plane in the space of a camera also clips a projection with `obliqueNearPlane`, which draws only what lies behind a mirror or a portal.
 
 ```lua
 local m = require('haylen.math')
 
-local water = m.plane(m.up(), 0.5)
+local water = m.plane3d(m.up(), 0.5)
 local swimmer = m.vec3(3, 0.2, -1)
 print(water:signedDistance(swimmer) < 0, water:closestPoint(swimmer)) -- true Vec3(3.0, 0.5, -1.0)
 ```

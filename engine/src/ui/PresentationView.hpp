@@ -3,7 +3,7 @@
 #include <memory>
 #include <optional>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Presentation.hpp"
@@ -37,7 +37,7 @@ class PresentationView final {
 
     // Draws the backdrop, the surface, the arrow and the grabber before the screen draws over them, and follows the drags and taps of the topmost presentation, or of a presentation that is not modal.
     void drawChrome(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, bool interactive);
-    void followRegions(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect& surface, std::optional<Panes::Id> pane);
+    void followRegions(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect2D& surface, std::optional<Panes::Id> pane);
 
     // Returns how much the GUIs behind the presentation shrink, from the layout it last drew with and how far it arrived.
     [[nodiscard]] float getBehindScale(const Presentation& presentation, const Navigation::Look& look) const;
@@ -57,7 +57,7 @@ class PresentationView final {
     void paintSurface(Painter& painter, const Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset);
     static void paintArrow(Painter& painter, const Presentation::Layout& layout, math::Color color);
     void followDrag(Presentation& presentation);
-    void followBackdrop(Presentation& presentation, const math::Rect& surface, const Navigation::Look& look);
+    void followBackdrop(Presentation& presentation, const math::Rect2D& surface, const Navigation::Look& look);
 
     // The distance a drag moves the surface toward where it closes, from the motion of the pointer since the press.
     [[nodiscard]] float getDragDistance(const Presentation& presentation, math::Vec2 dragged) const;

@@ -88,7 +88,7 @@ ui.mount(ui.segmentedControl{
 
 ### viewport.visibleRect()
 
-Returns the region of design space that the screen shows, as a `Rect` from `haylen.math`. With `expand` it grows past the design area on screens of another shape, and with `fill` it is the cropped part of the design area. On a screen of the shape of the design area, every policy shows exactly the design area, from 0, 0. Screen canvases draw in this space.
+Returns the region of design space that the screen shows, as a `Rect2D` from `haylen.math`. With `expand` it grows past the design area on screens of another shape, and with `fill` it is the cropped part of the design area. On a screen of the shape of the design area, every policy shows exactly the design area, from 0, 0. Screen canvases draw in this space.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -106,7 +106,7 @@ scene.push({
 
 ### viewport.safeRect()
 
-Returns, as a `Rect`, the visible design region that no notch, rounded corner, system bar or native view of a plugin covers, such as a banner ad. Each edge of the safe area of the device grows to the largest reservation on it, which [`viewport.reservedInsets`](#viewportreservedinsets) reports. Place buttons and important HUD text inside it, and UI anchored to the safe area follows it on its own. The event `windowSafeAreaChanged` of [`haylen.events`](events.md#engine-events) announces every change with the new rectangle.
+Returns, as a `Rect2D`, the visible design region that no notch, rounded corner, system bar or native view of a plugin covers, such as a banner ad. Each edge of the safe area of the device grows to the largest reservation on it, which [`viewport.reservedInsets`](#viewportreservedinsets) reports. Place buttons and important HUD text inside it, and UI anchored to the safe area follows it on its own. The event `windowSafeAreaChanged` of [`haylen.events`](events.md#engine-events) announces every change with the new rectangle.
 
 Where nothing covers the window, the safe area is the whole visible region. Each platform reports only what lies over the app:
 
@@ -151,7 +151,7 @@ end)
 
 ### viewport.cutouts()
 
-Returns the cutouts of the screen over the window, as a list of `Rect` in design units. A cutout is a part of the screen that shows no pixels of the app, such as the notch or the dynamic island of an iPhone, the hole of a camera on Android or the housing of the camera of a notched Mac. The safe area already leaves the edge of each cutout out, so the cutouts serve an app that draws around them, such as a HUD that fills the room on both sides of a dynamic island. The list is empty where nothing cuts into the window. The event `windowCutoutsChanged` of [`haylen.events`](events.md#engine-events) announces every change, such as after a rotation.
+Returns the cutouts of the screen over the window, as a list of `Rect2D` in design units. A cutout is a part of the screen that shows no pixels of the app, such as the notch or the dynamic island of an iPhone, the hole of a camera on Android or the housing of the camera of a notched Mac. The safe area already leaves the edge of each cutout out, so the cutouts serve an app that draws around them, such as a HUD that fills the room on both sides of a dynamic island. The list is empty where nothing cuts into the window. The event `windowCutoutsChanged` of [`haylen.events`](events.md#engine-events) announces every change, such as after a rotation.
 
 | Platform | Cutouts |
 | --- | --- |
@@ -186,7 +186,7 @@ scene.push({
 
 ### viewport.pixelRect()
 
-Returns the framebuffer region, in pixels, that shows the visible design rectangle, as a `Rect`. It covers the whole framebuffer for `fill`, `stretch`, `expand`, `fitWidth` and `none`, and it leaves the letterbox bars outside for `fit` and `pixelPerfect`. Its edges lie on whole pixels, where the GPU places the viewport. So a centered area never starts half a pixel in, and `viewport.toDesign` maps every point to what the screen shows there.
+Returns the framebuffer region, in pixels, that shows the visible design rectangle, as a `Rect2D`. It covers the whole framebuffer for `fill`, `stretch`, `expand`, `fitWidth` and `none`, and it leaves the letterbox bars outside for `fit` and `pixelPerfect`. Its edges lie on whole pixels, where the GPU places the viewport. So a centered area never starts half a pixel in, and `viewport.toDesign` maps every point to what the screen shows there.
 
 ```lua
 local viewport = require('haylen.viewport')

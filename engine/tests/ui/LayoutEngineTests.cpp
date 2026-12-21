@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
@@ -111,11 +111,11 @@ TEST_F(LayoutEngineTest, AnswersARepeatedMeasureFromTheCacheOfTheNode) {
 TEST_F(LayoutEngineTest, LaysOutOnlyTheRowWhoseLabelChanged) {
     auto gui = mount(R"({"kind": "column", "gap": 0, "children": [)" + rows(50) + "]}");
     frames(5);
-    const math::Rect first = getBounds(*gui, "row0");
-    const math::Rect before = getBounds(*gui, "row24");
-    const math::Rect row = getBounds(*gui, "row25");
-    const math::Rect after = getBounds(*gui, "row26");
-    const math::Rect last = getBounds(*gui, "row49");
+    const math::Rect2D first = getBounds(*gui, "row0");
+    const math::Rect2D before = getBounds(*gui, "row24");
+    const math::Rect2D row = getBounds(*gui, "row25");
+    const math::Rect2D after = getBounds(*gui, "row26");
+    const math::Rect2D last = getBounds(*gui, "row49");
     const float width = getBounds(*gui, "label25").width;
 
     gui->set("label25", {{"text", "Row 25 with a longer text"}});
@@ -149,10 +149,10 @@ TEST_F(LayoutEngineTest, PlacesTheLogicalSidesByTheDirection) {
         ]})");
         // clang-format on
         frames(2);
-        const math::Rect page = getBounds(*gui, "page");
-        const math::Rect box = getBounds(*gui, "box");
-        const math::Rect inner = getBounds(*gui, "inner");
-        const math::Rect badge = getBounds(*gui, "badge");
+        const math::Rect2D page = getBounds(*gui, "page");
+        const math::Rect2D box = getBounds(*gui, "box");
+        const math::Rect2D inner = getBounds(*gui, "inner");
+        const math::Rect2D badge = getBounds(*gui, "badge");
         if (rightToLeft) {
             EXPECT_EQ(inner.x, box.x + 10.0F) << direction;
             EXPECT_EQ(inner.getRight(), box.getRight() - 40.0F) << direction;
@@ -201,9 +201,9 @@ TEST_F(LayoutEngineTest, PlacesAnAbsoluteChildAtItsInset) {
         ]}]})");
         // clang-format on
         frames(2);
-        const math::Rect card = getBounds(*gui, "card");
+        const math::Rect2D card = getBounds(*gui, "card");
         const float x = rightToLeft ? card.x + 20.0F : card.getRight() - 70.0F;
-        EXPECT_EQ(getBounds(*gui, "badge"), (math::Rect{x, card.y + 10.0F, 50.0F, 40.0F})) << direction;
+        EXPECT_EQ(getBounds(*gui, "badge"), (math::Rect2D{x, card.y + 10.0F, 50.0F, 40.0F})) << direction;
         EXPECT_EQ(getBounds(*gui, "flow").y, card.y + 30.0F) << direction;
         ASSERT_TRUE(getUi().unmount(*gui));
     }
@@ -269,7 +269,7 @@ TEST_F(LayoutEngineTest, KeepsNeighborsTogetherAtAFractionalScale) {
 
     const std::array<std::string_view, 5> ids{"a", "b", "c", "d", "e"};
     for (std::size_t index = 0; index < ids.size(); ++index) {
-        const math::Rect bounds = getBounds(*gui, ids[index]);
+        const math::Rect2D bounds = getBounds(*gui, ids[index]);
         const float left = bounds.x * density.x;
         const float right = bounds.getRight() * density.x;
         EXPECT_NEAR(left, std::round(left), 1e-3F) << ids[index];

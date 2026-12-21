@@ -93,15 +93,15 @@ Widgets::ToneColors Widgets::getToneColors(Tone tone) noexcept {
     return {Theme::Color::BorderStrong, Theme::Color::Text, Theme::Color::Hover, Theme::Color::TextMuted};
 }
 
-Widgets::Interaction Widgets::interact(Context& context, const math::Rect& bounds, float radius, std::string_view label, ImGuiButtonFlags flags) {
+Widgets::Interaction Widgets::interact(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, ImGuiButtonFlags flags) {
     return interactPart(context, bounds, radius, label, flags, false);
 }
 
-Widgets::Interaction Widgets::drag(Context& context, const math::Rect& bounds, float radius, std::string_view label, ImGuiButtonFlags flags) {
+Widgets::Interaction Widgets::drag(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, ImGuiButtonFlags flags) {
     return interactPart(context, bounds, radius, label, flags, true);
 }
 
-Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect& bounds, float radius, std::string_view label, ImGuiButtonFlags flags, bool claims) {
+Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, ImGuiButtonFlags flags, bool claims) {
     const ImGuiID id = ImGui::GetID(label.data(), label.data() + label.size());
 
     // Parts scrolled out of view still register, so navigation can reach them and scroll them in. Parts that never take the focus, such as the arrows of a stepper, stay out of navigation.
@@ -154,7 +154,7 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect& b
     return interaction;
 }
 
-Widgets::Interaction Widgets::interactRegion(Context& context, GuiLayer& layer, const std::shared_ptr<PointerRegion>& region, const math::Rect& area, ImGuiID id) {
+Widgets::Interaction Widgets::interactRegion(Context& context, GuiLayer& layer, const std::shared_ptr<PointerRegion>& region, const math::Rect2D& area, ImGuiID id) {
     layer.showRegion(region, area, context.getPointerPane());
     PointerState& pointer = region->getState();
     const std::optional<PointerState::Press>& press = pointer.getPress();
@@ -167,31 +167,31 @@ Widgets::Interaction Widgets::interactRegion(Context& context, GuiLayer& layer, 
     return interaction;
 }
 
-bool Widgets::isVisible(const Context& context, const math::Rect& bounds) {
-    const math::Rect shown = context.getPaneReshape().apply(bounds);
+bool Widgets::isVisible(const Context& context, const math::Rect2D& bounds) {
+    const math::Rect2D shown = context.getPaneReshape().apply(bounds);
     return ImGui::IsRectVisible(ImGuiConverter::toImVec2(shown.getMin()), ImGuiConverter::toImVec2(shown.getMax()));
 }
 
 // The line runs a gap away from the edge of the control, and it may reach past the clip of a scrolled area so an item at the edge still shows it whole. The layers of a node lie under the overlays it opens, so an overlay shows the focus of its controls itself.
-void Widgets::showFocusRing(Context& context, const math::Rect& bounds, ImGuiID id, float radius) {
+void Widgets::showFocusRing(Context& context, const math::Rect2D& bounds, ImGuiID id, float radius) {
     Component* node = context.getDrawingNode();
     if (node == nullptr || context.getFocus().isDrawingOverlay() || !context.getFocus().isRingShown(id)) {
         return;
     }
 
-    const std::optional<math::Rect> clip = context.getClip();
+    const std::optional<math::Rect2D> clip = context.getClip();
     if (!clip) {
         return;
     }
 
     const graphics2d::Box2D::Outline& outline = node->getPartStyle("focusRing").box.outline;
     const float distance = outline.offset + outline.width;
-    const math::Rect ring = bounds.intersection(*clip).expanded(distance);
+    const math::Rect2D ring = bounds.intersection(*clip).expanded(distance);
     node->setFocusRing(ring, radius, !clip->contains(ring));
 }
 
 // A theme with a focus ring surface frames the control with its image instead of the line.
-void Widgets::paintFocusRing(Painter& painter, Context& context, const math::Rect& ring, float radius, bool clipped, const graphics2d::Box2D::Outline& outline) {
+void Widgets::paintFocusRing(Painter& painter, Context& context, const math::Rect2D& ring, float radius, bool clipped, const graphics2d::Box2D::Outline& outline) {
     if (clipped) {
         painter.pushClip(ring, 0.0F, Painter::ClipMode::Replace);
     }
@@ -208,7 +208,7 @@ void Widgets::paintFocusRing(Painter& painter, Context& context, const math::Rec
     }
 }
 
-void Widgets::focusItem(Context& context, ImGuiID part, const math::Rect& bounds) {
+void Widgets::focusItem(Context& context, ImGuiID part, const math::Rect2D& bounds) {
     context.getFocus().focus(part, bounds);
 }
 
@@ -253,7 +253,7 @@ float Widgets::getContentEdge(Context& context, float innerWidth, float contentW
     return std::min(edge, innerWidth * 0.5F);
 }
 
-void Widgets::paintButtonSurface(Painter& painter, Context& context, const math::Rect& bounds, ButtonVariant variant, bool checked, const InteractionState& state) {
+void Widgets::paintButtonSurface(Painter& painter, Context& context, const math::Rect2D& bounds, ButtonVariant variant, bool checked, const InteractionState& state) {
     if (variant == ButtonVariant::Link) {
         return;
     }
@@ -296,14 +296,14 @@ void Widgets::paintButtonSurface(Painter& painter, Context& context, const math:
     }
 }
 
-void Widgets::paintButtonLabel(Painter& painter, Context& context, const math::Rect& bounds, std::string_view label, const graphics::Texture* icon, ButtonVariant variant, const IconColor& iconColor, const ButtonContent& content, const InteractionState& state, math::Color textColor) {
+void Widgets::paintButtonLabel(Painter& painter, Context& context, const math::Rect2D& bounds, std::string_view label, const graphics::Texture* icon, ButtonVariant variant, const IconColor& iconColor, const ButtonContent& content, const InteractionState& state, math::Color textColor) {
     if (variant == ButtonVariant::Link) {
         Typography::drawAligned(painter, context, Theme::Font::Button, bounds, textColor, label, Alignment::Start);
 
         if (state.has(InteractionState::State::Hovered)) {
             const float y = std::floor(bounds.y + (bounds.height + Typography::getLineHeight(context, Theme::Font::Button)) * 0.5F);
             const float lineWidth = std::min(Typography::measure(context, Theme::Font::Button, label).x, bounds.width);
-            const math::Rect underline = context.mirror({bounds.x, y, lineWidth, 0.0F}, bounds);
+            const math::Rect2D underline = context.mirror({bounds.x, y, lineWidth, 0.0F}, bounds);
             line(painter, {underline.x, y}, {underline.getRight(), y}, 1.0F, textColor);
         }
 
@@ -329,7 +329,7 @@ math::Color Widgets::getButtonTextColor(Context& context, ButtonVariant variant,
     }
 }
 
-Widgets::ButtonParts Widgets::placeButtonContent(Context& context, const math::Rect& inner, std::string_view label, float iconSize, const ButtonContent& content) {
+Widgets::ButtonParts Widgets::placeButtonContent(Context& context, const math::Rect2D& inner, std::string_view label, float iconSize, const ButtonContent& content) {
     const float spacing = context.getMetric(Theme::Metric::ContentSpacing);
     const float measured = label.empty() ? 0.0F : Typography::measure(context, Theme::Font::Button, label).x;
     const bool stacked = content.iconPlacement == IconPlacement::Top && iconSize > 0.0F;
@@ -368,12 +368,12 @@ Widgets::ButtonParts Widgets::placeButtonContent(Context& context, const math::R
         x += iconSize + spacing;
     }
 
-    parts.label = parts.wrapped ? math::Rect{x, std::floor(inner.getCenter().y - text.y * 0.5F), text.x, text.y} : math::Rect{x, inner.y, text.x, inner.height};
+    parts.label = parts.wrapped ? math::Rect2D{x, std::floor(inner.getCenter().y - text.y * 0.5F), text.x, text.y} : math::Rect2D{x, inner.y, text.x, inner.height};
     parts.labelShown = parts.wrapped || text.x > 0.0F;
     return parts;
 }
 
-void Widgets::paintButtonContent(Painter& painter, Context& context, const math::Rect& inner, std::string_view label, const graphics::Texture* icon, math::Color textColor, math::Color iconColor, const ButtonContent& content) {
+void Widgets::paintButtonContent(Painter& painter, Context& context, const math::Rect2D& inner, std::string_view label, const graphics::Texture* icon, math::Color textColor, math::Color iconColor, const ButtonContent& content) {
     const float iconSize = icon != nullptr ? context.getMetric(Theme::Metric::IconSize) : 0.0F;
     const ButtonParts parts = placeButtonContent(context, inner, label, iconSize, content);
     if (iconSize > 0.0F) {
@@ -384,7 +384,7 @@ void Widgets::paintButtonContent(Painter& painter, Context& context, const math:
         return;
     }
 
-    const math::Rect labelBounds = context.mirror(parts.label, inner);
+    const math::Rect2D labelBounds = context.mirror(parts.label, inner);
     if (parts.wrapped) {
         Typography::drawParagraph(painter, context, Theme::Font::Button, labelBounds, textColor, label, content.justify == Alignment::Center ? Alignment::Center : Alignment::Start);
     } else {
@@ -402,8 +402,8 @@ std::optional<float> Widgets::getButtonBaseline(Context& context, math::Vec2 siz
         return getAlignedBaseline(context, Theme::Font::Button, size.y);
     }
 
-    const math::Rect bounds{0.0F, 0.0F, size.x, size.y};
-    const math::Rect inner = bounds.inset(Surfaces::getPadding(context, getSurfaces(variant).normal));
+    const math::Rect2D bounds{0.0F, 0.0F, size.x, size.y};
+    const math::Rect2D inner = bounds.inset(Surfaces::getPadding(context, getSurfaces(variant).normal));
     const float iconSize = hasIcon ? context.getMetric(Theme::Metric::IconSize) : 0.0F;
     const ButtonParts parts = placeButtonContent(context, inner, label, iconSize, content);
     if (!parts.labelShown) {
@@ -431,19 +431,19 @@ math::Vec2 Widgets::measureChoiceRow(Context& context, std::string_view label, f
     return {width, std::max(height, context.getMetric(Theme::Metric::ControlHeight))};
 }
 
-math::Rect Widgets::placeChoiceLabel(Context& context, const math::Rect& bounds, float mark, std::string_view label) {
+math::Rect2D Widgets::placeChoiceLabel(Context& context, const math::Rect2D& bounds, float mark, std::string_view label) {
     const float spacing = context.getMetric(Theme::Metric::ContentSpacing);
     const float width = std::max(0.0F, bounds.width - mark - spacing);
     const float height = Typography::measure(context, Theme::Font::Body, label, width).y;
     return {bounds.x + mark + spacing, std::floor(bounds.getCenter().y - height * 0.5F), width, height};
 }
 
-void Widgets::paintChoiceLabel(Painter& painter, Context& context, const math::Rect& bounds, float mark, std::string_view label) {
+void Widgets::paintChoiceLabel(Painter& painter, Context& context, const math::Rect2D& bounds, float mark, std::string_view label) {
     if (label.empty()) {
         return;
     }
 
-    const math::Rect area = placeChoiceLabel(context, bounds, mark, label);
+    const math::Rect2D area = placeChoiceLabel(context, bounds, mark, label);
     Typography::drawParagraph(painter, context, Theme::Font::Body, context.mirror(area, bounds), context.getColor(Theme::Color::Text), label, Alignment::Start);
 }
 
@@ -460,13 +460,13 @@ std::optional<float> Widgets::getChoiceRowBaseline(Context& context, math::Vec2 
         return std::nullopt;
     }
 
-    const math::Rect area = placeChoiceLabel(context, {0.0F, 0.0F, size.x, size.y}, mark, label);
+    const math::Rect2D area = placeChoiceLabel(context, {0.0F, 0.0F, size.x, size.y}, mark, label);
     return area.y + getParagraphBaseline(context, Theme::Font::Body, label, area.width);
 }
 
-void Widgets::paintCheckMark(Painter& painter, Context& context, const math::Rect& bounds, bool value, const ResolvedStyle::Part& box, const ResolvedStyle::Part& mark) {
+void Widgets::paintCheckMark(Painter& painter, Context& context, const math::Rect2D& bounds, bool value, const ResolvedStyle::Part& box, const ResolvedStyle::Part& mark) {
     const float size = context.getMetric(Theme::Metric::ChoiceSize);
-    const math::Rect area = context.mirror({bounds.x, std::floor(bounds.getCenter().y - size * 0.5F), size, size}, bounds);
+    const math::Rect2D area = context.mirror({bounds.x, std::floor(bounds.getCenter().y - size * 0.5F), size, size}, bounds);
     Surfaces::drawBox(painter, context, area, box);
 
     if (value && box.image == nullptr) {
@@ -475,9 +475,9 @@ void Widgets::paintCheckMark(Painter& painter, Context& context, const math::Rec
     }
 }
 
-void Widgets::paintRadioMark(Painter& painter, Context& context, const math::Rect& bounds, bool selected, const InteractionState& state) {
+void Widgets::paintRadioMark(Painter& painter, Context& context, const math::Rect2D& bounds, bool selected, const InteractionState& state) {
     const float size = context.getMetric(Theme::Metric::ChoiceSize);
-    const math::Rect circle = context.mirror({bounds.x, bounds.getCenter().y - size * 0.5F, size, size}, bounds);
+    const math::Rect2D circle = context.mirror({bounds.x, bounds.getCenter().y - size * 0.5F, size, size}, bounds);
     math::Color fill = context.getColor(Theme::Color::Raised);
     if (state.has(InteractionState::State::Hovered)) {
         fill = mix(fill, context.getColor(Theme::Color::Hover));
@@ -495,7 +495,7 @@ void Widgets::paintRadioMark(Painter& painter, Context& context, const math::Rec
 
     if (selected && image == nullptr) {
         const float dot = size * 0.25F;
-        painter.drawShape({.bounds = math::Rect::fromCenter(circle.getCenter(), {dot * 2.0F, dot * 2.0F}), .radii = {dot, dot, dot, dot}, .color = context.getColor(Theme::Color::Accent)});
+        painter.drawShape({.bounds = math::Rect2D::fromCenter(circle.getCenter(), {dot * 2.0F, dot * 2.0F}), .radii = {dot, dot, dot, dot}, .color = context.getColor(Theme::Color::Accent)});
     }
 }
 
@@ -518,10 +518,10 @@ float Widgets::slideToggle(Context& context, ImGuiID item, bool value) {
 }
 
 // The track never moves or changes its shape: the on color fades in over the whole groove while the knob slides, and a right-to-left UI mirrors the switch, which then turns on toward the left.
-void Widgets::paintToggleMark(Painter& painter, Context& context, const math::Rect& bounds, float eased, const InteractionState& state, const ResolvedStyle::Part& track, const ResolvedStyle::Part& knob) {
+void Widgets::paintToggleMark(Painter& painter, Context& context, const math::Rect2D& bounds, float eased, const InteractionState& state, const ResolvedStyle::Part& track, const ResolvedStyle::Part& knob) {
     const float width = context.getMetric(Theme::Metric::ToggleWidth);
     const float height = context.getMetric(Theme::Metric::ToggleHeight);
-    const math::Rect trackRect = context.mirror({bounds.x, std::floor(bounds.getCenter().y - height * 0.5F), width, height}, bounds);
+    const math::Rect2D trackRect = context.mirror({bounds.x, std::floor(bounds.getCenter().y - height * 0.5F), width, height}, bounds);
     std::optional<math::Color> layer;
     if (state.has(InteractionState::State::Pressed)) {
         layer = context.getColor(Theme::Color::Pressed);
@@ -539,7 +539,7 @@ void Widgets::paintToggleMark(Painter& painter, Context& context, const math::Re
         Surfaces::drawBox(painter, context, trackRect, track);
 
         if (eased > 0.0F) {
-            const math::Rect groove = trackRect.inset(Surfaces::getPadding(context, Theme::Surface::Track));
+            const math::Rect2D groove = trackRect.inset(Surfaces::getPadding(context, Theme::Surface::Track));
             painter.pushOpacity(eased);
             Surfaces::draw(painter, context, Theme::Surface::TrackFill, groove, on, std::nullopt, groove.height * 0.5F);
             painter.popOpacity();
@@ -548,11 +548,11 @@ void Widgets::paintToggleMark(Painter& painter, Context& context, const math::Re
 
     const float inset = std::min(context.getMetric(Theme::Metric::ToggleKnobInset), height * 0.5F);
     const float side = height - inset * 2.0F;
-    const math::Rect knobRect = context.mirror({trackRect.x + inset + (width - side - inset * 2.0F) * eased, trackRect.y + inset, side, side}, trackRect);
+    const math::Rect2D knobRect = context.mirror({trackRect.x + inset + (width - side - inset * 2.0F) * eased, trackRect.y + inset, side, side}, trackRect);
     Surfaces::drawBox(painter, context, knobRect, knob);
 }
 
-Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect& bounds, double& value, double minimum, double maximum, double step) {
+Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect2D& bounds, double& value, double minimum, double maximum, double step) {
     const ImGuiID id = ImGui::GetID("##slider");
     context.getFocus().addTarget(id, bounds);
 
@@ -617,17 +617,17 @@ Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect& b
     return result;
 }
 
-void Widgets::paintSlider(Painter& painter, Context& context, const math::Rect& bounds, double value, double minimum, double maximum, const ResolvedStyle::Part& track, const ResolvedStyle::Part& fill, const ResolvedStyle::Part& knob) {
+void Widgets::paintSlider(Painter& painter, Context& context, const math::Rect2D& bounds, double value, double minimum, double maximum, const ResolvedStyle::Part& track, const ResolvedStyle::Part& fill, const ResolvedStyle::Part& knob) {
     const float knobSize = context.getMetric(Theme::Metric::SliderKnobSize);
     const float trackHeight = context.getMetric(Theme::Metric::SliderTrackHeight);
     const float span = maximum > minimum ? static_cast<float>((value - minimum) / (maximum - minimum)) : 0.0F;
-    const math::Rect trackRect{bounds.x + knobSize * 0.5F, std::floor(bounds.getCenter().y - trackHeight * 0.5F), bounds.width - knobSize, trackHeight};
-    const math::Rect groove = trackRect.inset(Surfaces::getPadding(context, Theme::Surface::Track));
-    const math::Rect filled = context.mirror({groove.x, groove.y, groove.width * span, groove.height}, groove);
+    const math::Rect2D trackRect{bounds.x + knobSize * 0.5F, std::floor(bounds.getCenter().y - trackHeight * 0.5F), bounds.width - knobSize, trackHeight};
+    const math::Rect2D groove = trackRect.inset(Surfaces::getPadding(context, Theme::Surface::Track));
+    const math::Rect2D filled = context.mirror({groove.x, groove.y, groove.width * span, groove.height}, groove);
     Surfaces::drawBox(painter, context, trackRect, track);
     Surfaces::drawBox(painter, context, filled, fill);
 
-    const math::Rect knobRect = context.mirror({trackRect.x + trackRect.width * span - knobSize * 0.5F, std::floor(bounds.getCenter().y - knobSize * 0.5F), knobSize, knobSize}, trackRect);
+    const math::Rect2D knobRect = context.mirror({trackRect.x + trackRect.width * span - knobSize * 0.5F, std::floor(bounds.getCenter().y - knobSize * 0.5F), knobSize, knobSize}, trackRect);
     Surfaces::drawBox(painter, context, knobRect, knob);
 }
 
@@ -639,7 +639,7 @@ double Widgets::snap(double value, double minimum, double maximum, double step) 
     return std::clamp(minimum + std::round((value - minimum) / step) * step, minimum, maximum);
 }
 
-math::Rect Widgets::paintProgress(Painter& painter, Context& context, const math::Rect& bounds, float value, const ResolvedStyle::Part& track, const ResolvedStyle::Part& fill) {
+math::Rect2D Widgets::paintProgress(Painter& painter, Context& context, const math::Rect2D& bounds, float value, const ResolvedStyle::Part& track, const ResolvedStyle::Part& fill) {
     const float amount = std::clamp(value, 0.0F, 1.0F);
     Surfaces::drawBox(painter, context, bounds, track);
 
@@ -648,9 +648,9 @@ math::Rect Widgets::paintProgress(Painter& painter, Context& context, const math
     }
 
     // The fill stays inside the padding of the track surface, so a framed bar image keeps its frame visible, and a flat fill never gets shorter than its rounded ends.
-    const math::Rect groove = bounds.inset(Surfaces::getPadding(context, Theme::Surface::Track));
+    const math::Rect2D groove = bounds.inset(Surfaces::getPadding(context, Theme::Surface::Track));
     const float shortest = fill.image != nullptr ? 0.0F : groove.height;
-    const math::Rect filled = context.mirror({groove.x, groove.y, std::max(groove.width * amount, shortest), groove.height}, groove);
+    const math::Rect2D filled = context.mirror({groove.x, groove.y, std::max(groove.width * amount, shortest), groove.height}, groove);
     Surfaces::drawBox(painter, context, filled, fill);
     return filled;
 }
@@ -661,7 +661,7 @@ void Widgets::paintSpinner(Painter& painter, Context& context, math::Vec2 center
     const auto start = static_cast<float>(std::fmod(context.getTime() * 6.0, 2.0 * std::numbers::pi));
     const float stroke = std::max(2.0F, radius * 0.2F);
     const float outer = radius + stroke * 0.5F;
-    painter.drawShape({.bounds = math::Rect::fromCenter(center, {outer * 2.0F, outer * 2.0F}), .radii = {outer, outer, outer, outer}, .startAngle = start, .sweep = kArc, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = color});
+    painter.drawShape({.bounds = math::Rect2D::fromCenter(center, {outer * 2.0F, outer * 2.0F}), .radii = {outer, outer, outer, outer}, .startAngle = start, .sweep = kArc, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = color});
 }
 
 // The mark is the corner of a rectangle turned by an eighth of a turn, whose border along two sides forms the two strokes, with the quarter of the rectangle around that corner kept. The short stroke runs a third of the size up and to the left of the corner and the long one twice as far up and to the right, the way ImGui draws its check mark.
@@ -675,7 +675,7 @@ void Widgets::checkMark(Painter& painter, math::Vec2 origin, float size, math::C
     const float longArm = shortArm * 2.0F;
     const math::Vec2 reach{(shortArm - longArm) * std::cos(kTurn), (shortArm + longArm) * std::sin(kTurn)};
     const math::Vec2 extent{(shortArm + stroke * 0.5F) * 2.0F, (longArm + stroke * 0.5F) * 2.0F};
-    painter.drawShape({.bounds = math::Rect::fromCenter(corner - reach, extent), .rotation = kTurn, .sweep = std::numbers::pi_v<float> * 0.5F, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = color});
+    painter.drawShape({.bounds = math::Rect2D::fromCenter(corner - reach, extent), .rotation = kTurn, .sweep = std::numbers::pi_v<float> * 0.5F, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = color});
 }
 
 // A line covers its width to the right of and below its points, from one point to the other, so a horizontal or vertical line on whole units covers whole units and a line along the top or left edge of an area stays inside it.
@@ -688,7 +688,7 @@ void Widgets::line(Painter& painter, math::Vec2 from, math::Vec2 to, float width
 
     const math::Vec2 side = math::Vec2{std::fabs(delta.y), std::fabs(delta.x)} * (width * 0.5F / length);
     const math::Vec2 middle = (from + to) * 0.5F + side;
-    painter.drawShape({.bounds = math::Rect::fromCenter(middle, {length, width}), .rotation = delta.getAngle(), .color = color});
+    painter.drawShape({.bounds = math::Rect2D::fromCenter(middle, {length, width}), .rotation = delta.getAngle(), .color = color});
 }
 
 void Widgets::cross(Painter& painter, math::Vec2 center, float arm, float width, math::Color color) {
@@ -696,7 +696,7 @@ void Widgets::cross(Painter& painter, math::Vec2 center, float arm, float width,
     line(painter, {center.x - arm, center.y + arm}, {center.x + arm, center.y - arm}, width, color);
 }
 
-bool Widgets::closeImage(Painter& painter, Context& context, const math::Rect& area, const InteractionState& state) {
+bool Widgets::closeImage(Painter& painter, Context& context, const math::Rect2D& area, const InteractionState& state) {
     const Theme::Image* image = getStateImage(context, {Theme::Surface::Close, Theme::Surface::CloseHover, Theme::Surface::ClosePressed}, state);
     if (image == nullptr) {
         return false;
@@ -737,7 +737,7 @@ void Widgets::arrow(Painter& painter, Context& context, math::Vec2 center, float
     for (const math::Vec2 end : {center - ahead + across, center - ahead - across}) {
         const math::Vec2 arm = tip - end;
         const float half = thickness * 0.5F;
-        painter.drawShape({.bounds = math::Rect::fromCenter((tip + end) * 0.5F, {arm.getLength() + thickness, thickness}), .radii = {half, half, half, half}, .rotation = arm.getAngle(), .color = color});
+        painter.drawShape({.bounds = math::Rect2D::fromCenter((tip + end) * 0.5F, {arm.getLength() + thickness, thickness}), .radii = {half, half, half, half}, .rotation = arm.getAngle(), .color = color});
     }
 }
 

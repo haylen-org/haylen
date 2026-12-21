@@ -5,14 +5,14 @@
 #include <cstdint>
 #include <span>
 
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat4.hpp"
-#include "haylen/math/Plane.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::math {
 
-// The loops of the batch math over four lanes of floats, `Float4` for the vector instructions of the build or `ScalarFloat4` for one lane at a time. They add and multiply in the order of the math of `Mat4` and `Frustum`, so each lane gives what the scalar math gives within rounding.
+// The loops of the batch math over four lanes of floats, `Float4` for the vector instructions of the build or `ScalarFloat4` for one lane at a time. They add and multiply in the order of the math of `Mat4` and `Frustum3D`, so each lane gives what the scalar math gives within rounding.
 class BatchKernels final {
   public:
     template <class Lanes> static void multiply(const Mat4& parent, std::span<const Mat4> matrices, std::span<Mat4> results) noexcept {
@@ -44,10 +44,10 @@ class BatchKernels final {
     }
 
     // Writes the indices of the boxes that are not wholly outside the planes into `visible` and returns their count. The planes go in two groups of four lanes, and lanes past the last plane repeat the first, which rejects nothing new.
-    template <class Lanes> static std::size_t cull(std::span<const Plane> planes, std::span<const Box> boxes, std::span<std::uint32_t> visible, float tolerance) noexcept {
+    template <class Lanes> static std::size_t cull(std::span<const Plane3D> planes, std::span<const Box3D> boxes, std::span<std::uint32_t> visible, float tolerance) noexcept {
         std::array<std::array<float, 8>, 4> rows{};
         for (std::size_t lane = 0; lane < 8; ++lane) {
-            const Plane& plane = planes[lane < planes.size() ? lane : 0];
+            const Plane3D& plane = planes[lane < planes.size() ? lane : 0];
             rows[0][lane] = plane.normal.x;
             rows[1][lane] = plane.normal.y;
             rows[2][lane] = plane.normal.z;

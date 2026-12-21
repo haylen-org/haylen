@@ -29,10 +29,10 @@ TEST_F(SkeletonRenderer2DTest, MeasuresTheRegionsAndDeformedMeshesOfThePose) {
     test::EngineFixture fixture;
     animation2d::Skeleton skeleton(makeData(fixture));
     SkeletonRenderer2D renderer;
-    const math::Rect before = renderer.getBounds(skeleton);
+    const math::Rect2D before = renderer.getBounds(skeleton);
     skeleton.play("flap", {.track = 0, .loop = false});
     skeleton.update(1.0F);
-    const math::Rect after = renderer.getBounds(skeleton);
+    const math::Rect2D after = renderer.getBounds(skeleton);
 
     // The cape grows to the right by its deform, and the fist went away at half time.
     EXPECT_GE(after.getRight(), before.getRight());

@@ -11,19 +11,19 @@
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/MarchingSquares.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Spline2D.hpp"
 
 namespace haylen::math {
 
-class PolygonTest : public ::testing::Test {
+class Polygon2DTest : public ::testing::Test {
   protected:
-    static Polygon::Outline square(float x, float y, float size) {
+    static Polygon2D::Outline square(float x, float y, float size) {
         return {{x, y}, {x + size, y}, {x + size, y + size}, {x, y + size}};
     }
 
-    static Polygon::Outline circle(Vec2 center, float radius, int segments) {
-        Polygon::Outline outline;
+    static Polygon2D::Outline circle(Vec2 center, float radius, int segments) {
+        Polygon2D::Outline outline;
         for (int index = 0; index < segments; ++index) {
             outline.push_back(center + Vec2::fromAngle(Math::kTau * static_cast<float>(index) / static_cast<float>(segments), radius));
         }
@@ -31,9 +31,9 @@ class PolygonTest : public ::testing::Test {
         return outline;
     }
 
-    static float area(const std::vector<Polygon::Outline>& shape) {
+    static float area(const std::vector<Polygon2D::Outline>& shape) {
         float total = 0.0F;
-        for (const Polygon::Outline& outline : shape) {
+        for (const Polygon2D::Outline& outline : shape) {
             total += Geometry2D::signedArea(outline);
         }
 
@@ -41,55 +41,55 @@ class PolygonTest : public ::testing::Test {
     }
 };
 
-TEST_F(PolygonTest, BooleanAreasFollowInclusionExclusion) {
-    const std::vector<Polygon::Outline> first{square(0.0F, 0.0F, 10.0F)};
-    const std::vector<Polygon::Outline> second{square(5.0F, 5.0F, 10.0F)};
+TEST_F(Polygon2DTest, BooleanAreasFollowInclusionExclusion) {
+    const std::vector<Polygon2D::Outline> first{square(0.0F, 0.0F, 10.0F)};
+    const std::vector<Polygon2D::Outline> second{square(5.0F, 5.0F, 10.0F)};
 
-    EXPECT_NEAR(area(Polygon::unite(first, second)), 175.0F, 1e-3F);
-    EXPECT_NEAR(area(Polygon::intersect(first, second)), 25.0F, 1e-3F);
-    EXPECT_NEAR(area(Polygon::subtract(first, second)), 75.0F, 1e-3F);
-    EXPECT_NEAR(area(Polygon::exclude(first, second)), 150.0F, 1e-3F);
-    EXPECT_NEAR(Polygon::getArea(first), 100.0F, 1e-3F);
+    EXPECT_NEAR(area(Polygon2D::unite(first, second)), 175.0F, 1e-3F);
+    EXPECT_NEAR(area(Polygon2D::intersect(first, second)), 25.0F, 1e-3F);
+    EXPECT_NEAR(area(Polygon2D::subtract(first, second)), 75.0F, 1e-3F);
+    EXPECT_NEAR(area(Polygon2D::exclude(first, second)), 150.0F, 1e-3F);
+    EXPECT_NEAR(Polygon2D::getArea(first), 100.0F, 1e-3F);
 }
 
-TEST_F(PolygonTest, ResultsWindOuterOutlinesPositiveAndHolesNegative) {
-    const std::vector<Polygon::Outline> outer{square(0.0F, 0.0F, 30.0F)};
-    const std::vector<Polygon::Outline> inner{square(10.0F, 10.0F, 10.0F)};
+TEST_F(Polygon2DTest, ResultsWindOuterOutlinesPositiveAndHolesNegative) {
+    const std::vector<Polygon2D::Outline> outer{square(0.0F, 0.0F, 30.0F)};
+    const std::vector<Polygon2D::Outline> inner{square(10.0F, 10.0F, 10.0F)};
 
-    const std::vector<Polygon::Outline> ring = Polygon::subtract(outer, inner);
+    const std::vector<Polygon2D::Outline> ring = Polygon2D::subtract(outer, inner);
     ASSERT_EQ(ring.size(), 2U);
-    EXPECT_EQ(std::count_if(ring.begin(), ring.end(), [](const Polygon::Outline& outline) { return Geometry2D::signedArea(outline) > 0.0F; }), 1);
+    EXPECT_EQ(std::count_if(ring.begin(), ring.end(), [](const Polygon2D::Outline& outline) { return Geometry2D::signedArea(outline) > 0.0F; }), 1);
     EXPECT_NEAR(area(ring), 800.0F, 1e-3F);
 
     // A clockwise input fills the same area as a counter-clockwise one.
-    Polygon::Outline reversed = square(0.0F, 0.0F, 10.0F);
+    Polygon2D::Outline reversed = square(0.0F, 0.0F, 10.0F);
     std::reverse(reversed.begin(), reversed.end());
-    EXPECT_NEAR(Polygon::getArea(std::vector<Polygon::Outline>{reversed}), 100.0F, 1e-3F);
+    EXPECT_NEAR(Polygon2D::getArea(std::vector<Polygon2D::Outline>{reversed}), 100.0F, 1e-3F);
 }
 
-TEST_F(PolygonTest, OffsetGrowsAndShrinks) {
-    const std::vector<Polygon::Outline> shape{square(0.0F, 0.0F, 10.0F)};
+TEST_F(Polygon2DTest, OffsetGrowsAndShrinks) {
+    const std::vector<Polygon2D::Outline> shape{square(0.0F, 0.0F, 10.0F)};
 
-    EXPECT_NEAR(area(Polygon::offset(shape, 1.0F, Polygon::Join::Miter)), 144.0F, 1e-2F);
-    EXPECT_NEAR(area(Polygon::offset(shape, -1.0F, Polygon::Join::Miter)), 64.0F, 1e-2F);
+    EXPECT_NEAR(area(Polygon2D::offset(shape, 1.0F, Polygon2D::Join::Miter)), 144.0F, 1e-2F);
+    EXPECT_NEAR(area(Polygon2D::offset(shape, -1.0F, Polygon2D::Join::Miter)), 64.0F, 1e-2F);
     // Round corners add a quarter circle at each corner instead of a square.
-    EXPECT_NEAR(area(Polygon::offset(shape, 1.0F)), 140.0F + Math::kPi, 0.05F);
-    EXPECT_TRUE(Polygon::offset(shape, -6.0F).empty());
+    EXPECT_NEAR(area(Polygon2D::offset(shape, 1.0F)), 140.0F + Math::kPi, 0.05F);
+    EXPECT_TRUE(Polygon2D::offset(shape, -6.0F).empty());
 
     // A bevel cuts each corner straight between the grown sides, and a square join cuts it at the offset distance from the corner.
-    EXPECT_NEAR(area(Polygon::offset(shape, 1.0F, Polygon::Join::Bevel)), 142.0F, 1e-2F);
-    EXPECT_NEAR(area(Polygon::offset(shape, 1.0F, Polygon::Join::Square)), 132.0F + 8.0F * std::numbers::sqrt2_v<float>, 0.05F);
-    EXPECT_EQ(core::EnumNames<Polygon::Join>::fromName("square"), Polygon::Join::Square);
-    EXPECT_EQ(core::EnumNames<Polygon::Join>::name(Polygon::Join::Bevel), "bevel");
+    EXPECT_NEAR(area(Polygon2D::offset(shape, 1.0F, Polygon2D::Join::Bevel)), 142.0F, 1e-2F);
+    EXPECT_NEAR(area(Polygon2D::offset(shape, 1.0F, Polygon2D::Join::Square)), 132.0F + 8.0F * std::numbers::sqrt2_v<float>, 0.05F);
+    EXPECT_EQ(core::EnumNames<Polygon2D::Join>::fromName("square"), Polygon2D::Join::Square);
+    EXPECT_EQ(core::EnumNames<Polygon2D::Join>::name(Polygon2D::Join::Bevel), "bevel");
 }
 
-TEST_F(PolygonTest, SimplifyDropsPointsWithinTheTolerance) {
+TEST_F(Polygon2DTest, SimplifyDropsPointsWithinTheTolerance) {
     const std::vector<Vec2> line{{0.0F, 0.0F}, {1.0F, 0.05F}, {2.0F, -0.05F}, {3.0F, 0.0F}, {3.0F, 3.0F}};
-    const Polygon::Outline simplified = Polygon::simplify(line, 0.1F, false);
-    EXPECT_EQ(simplified, (Polygon::Outline{{0.0F, 0.0F}, {3.0F, 0.0F}, {3.0F, 3.0F}}));
-    EXPECT_EQ(Polygon::simplify(line, 0.01F, false).size(), line.size());
+    const Polygon2D::Outline simplified = Polygon2D::simplify(line, 0.1F, false);
+    EXPECT_EQ(simplified, (Polygon2D::Outline{{0.0F, 0.0F}, {3.0F, 0.0F}, {3.0F, 3.0F}}));
+    EXPECT_EQ(Polygon2D::simplify(line, 0.01F, false).size(), line.size());
 
-    Polygon::Outline dense;
+    Polygon2D::Outline dense;
     for (int index = 0; index < 40; ++index) {
         dense.push_back({static_cast<float>(index), 0.0F});
     }
@@ -99,38 +99,38 @@ TEST_F(PolygonTest, SimplifyDropsPointsWithinTheTolerance) {
     }
 
     dense.push_back({0.0F, 40.0F});
-    const Polygon::Outline corners = Polygon::simplify(dense, 0.5F);
+    const Polygon2D::Outline corners = Polygon2D::simplify(dense, 0.5F);
     EXPECT_EQ(corners.size(), 4U);
     EXPECT_NEAR(std::fabs(Geometry2D::signedArea(corners)), 1580.0F, 1e-3F);
 
     // An outline thinner than the tolerance still keeps three points, even when all its points are the same.
-    EXPECT_EQ(Polygon::simplify(std::vector<Vec2>{{0.0F, 0.0F}, {10.0F, 0.1F}, {20.0F, 0.0F}, {10.0F, -0.1F}}, 1.0F).size(), 3U);
-    EXPECT_EQ(Polygon::simplify(std::vector<Vec2>{{5.0F, 5.0F}, {5.0F, 5.0F}, {5.0F, 5.0F}, {5.0F, 5.0F}}, 1.0F).size(), 3U);
+    EXPECT_EQ(Polygon2D::simplify(std::vector<Vec2>{{0.0F, 0.0F}, {10.0F, 0.1F}, {20.0F, 0.0F}, {10.0F, -0.1F}}, 1.0F).size(), 3U);
+    EXPECT_EQ(Polygon2D::simplify(std::vector<Vec2>{{5.0F, 5.0F}, {5.0F, 5.0F}, {5.0F, 5.0F}, {5.0F, 5.0F}}, 1.0F).size(), 3U);
 }
 
-TEST_F(PolygonTest, DecompositionCoversTheShapeWithConvexPieces) {
+TEST_F(Polygon2DTest, DecompositionCoversTheShapeWithConvexPieces) {
     // An L shape with a notch and a hole.
-    const Polygon::Outline outline{{0.0F, 0.0F}, {60.0F, 0.0F}, {60.0F, 20.0F}, {30.0F, 25.0F}, {20.0F, 60.0F}, {0.0F, 60.0F}};
-    Polygon::Outline hole = square(5.0F, 5.0F, 8.0F);
+    const Polygon2D::Outline outline{{0.0F, 0.0F}, {60.0F, 0.0F}, {60.0F, 20.0F}, {30.0F, 25.0F}, {20.0F, 60.0F}, {0.0F, 60.0F}};
+    Polygon2D::Outline hole = square(5.0F, 5.0F, 8.0F);
     std::reverse(hole.begin(), hole.end());
-    const std::vector<Polygon::Outline> shape{outline, hole};
+    const std::vector<Polygon2D::Outline> shape{outline, hole};
 
-    const std::vector<Polygon::Outline> pieces = Polygon::decompose(shape);
+    const std::vector<Polygon2D::Outline> pieces = Polygon2D::decompose(shape);
     ASSERT_FALSE(pieces.empty());
     float total = 0.0F;
-    for (const Polygon::Outline& piece : pieces) {
+    for (const Polygon2D::Outline& piece : pieces) {
         EXPECT_TRUE(Geometry2D::isConvex(piece));
         EXPECT_LE(piece.size(), 8U);
         EXPECT_GT(Geometry2D::signedArea(piece), 0.0F);
         total += Geometry2D::signedArea(piece);
     }
 
-    EXPECT_NEAR(total, Polygon::getArea(shape), 0.05F);
-    EXPECT_NEAR(area(Polygon::unite(pieces)), Polygon::getArea(shape), 0.05F);
-    EXPECT_LT(pieces.size(), Polygon::decompose(shape, 3).size());
+    EXPECT_NEAR(total, Polygon2D::getArea(shape), 0.05F);
+    EXPECT_NEAR(area(Polygon2D::unite(pieces)), Polygon2D::getArea(shape), 0.05F);
+    EXPECT_LT(pieces.size(), Polygon2D::decompose(shape, 3).size());
 
-    EXPECT_EQ(Polygon::decompose(std::vector<Polygon::Outline>{square(0.0F, 0.0F, 4.0F)}).size(), 1U);
-    EXPECT_THROW((void)Polygon::decompose(shape, 2), std::invalid_argument);
+    EXPECT_EQ(Polygon2D::decompose(std::vector<Polygon2D::Outline>{square(0.0F, 0.0F, 4.0F)}).size(), 1U);
+    EXPECT_THROW((void)Polygon2D::decompose(shape, 2), std::invalid_argument);
 }
 
 TEST(MarchingSquaresTest, TracesClosedOutlinesAroundAField) {
@@ -147,7 +147,7 @@ TEST(MarchingSquaresTest, TracesClosedOutlinesAroundAField) {
     EXPECT_GT(Geometry2D::signedArea(outlines[0]), 0.0F);
     // The outline runs halfway between inside and outside samples, cutting the corners diagonally.
     EXPECT_NEAR(Geometry2D::signedArea(outlines[0]), (9.0F - 0.5F) * 4.0F, 1e-3F);
-    const Rect bounds = Geometry2D::bounds(outlines[0]);
+    const Rect2D bounds = Geometry2D::bounds(outlines[0]);
     EXPECT_FLOAT_EQ(bounds.x, 13.0F);
     EXPECT_FLOAT_EQ(bounds.width, 6.0F);
 

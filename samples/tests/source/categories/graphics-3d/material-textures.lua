@@ -107,7 +107,7 @@ end
 
 function MaterialTextures:enter()
     local center = MaterialTextures.center
-    self:look({bounds = m.box({-1.8, 0, -0.2}, {1.8, center.y * 2, 0.6}), yaw = MaterialTextures.yaw, pitch = MaterialTextures.pitch})
+    self:look({bounds = m.box3d({-1.8, 0, -0.2}, {1.8, center.y * 2, 0.6}), yaw = MaterialTextures.yaw, pitch = MaterialTextures.pitch})
     self:ground({size = m.vec2(6, 4.5), center = m.vec2(0, 0.8)})
     local world = self:renderWorld()
     local rig = self:rig()
@@ -125,7 +125,7 @@ function MaterialTextures:enter()
     rig.sun.shadowCascades = 2
     rig.sun.shadowDistance = 12
     self.lamp = world:addLight({type = 'point', color = {r = 1, g = 0.85, b = 0.7, a = 1}, intensity = 10, range = 6, position = m.vec3(1, 2.3, 1.2)})
-    self:addHandle({id = 'lamp', text = 'Lamp', plane = 'wall', box = m.box({-2.5, 0.3, 0.4}, {2.5, 3.6, 2.5}), color = '#FFFF9E52', get = function() return self.lamp.position end, set = function(point) self.lamp.position = point end})
+    self:addHandle({id = 'lamp', text = 'Lamp', plane = 'wall', box = m.box3d({-2.5, 0.3, 0.4}, {2.5, 3.6, 2.5}), color = '#FFFF9E52', get = function() return self.lamp.position end, set = function(point) self.lamp.position = point end})
 
     local toggles = {}
     for _, slot in ipairs(MaterialTextures.slots) do
@@ -157,7 +157,7 @@ end
 -- A tap or the action button holds the lamp a little in front of the point of the panel that it meets.
 function MaterialTextures:act(ray)
     local center, half = MaterialTextures.center, MaterialTextures.side / 2
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 0, 1), center))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 0, 1), center))
     if hit and math.abs(hit.point.x - center.x) <= half and math.abs(hit.point.y - center.y) <= half then
         self.lamp.position = hit.point + m.vec3(0, 0, MaterialTextures.lampReach)
     end

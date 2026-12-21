@@ -16,7 +16,7 @@ The five structures are [`HashGrid3D`](#hashgrid3d), [`Octree`](#octree), [`Aabb
 - Boxes that touch count as overlapping, so a box of size zero works as a point.
 - A query takes an optional table `results` as its last argument, which it fills from position 1, clears after the last value and returns. A query that runs every frame with the same table allocates nothing.
 
-The structures `HashGrid3D`, `Octree`, `AabbTree3D` and `Bvh` store boxes, which are `Box` values of [`haylen.math`](math.md#box). A box that is not finite or whose largest corner lies below its smallest corner on an axis raises `Spatial bounds must be finite, and no coordinate of their largest corner may lie below the one of their smallest corner.` A `KdTree3D` stores points with an optional radius instead, and its queries treat each point as a sphere.
+The structures `HashGrid3D`, `Octree`, `AabbTree3D` and `Bvh` store boxes, which are `Box3D` values of [`haylen.math`](math.md#box3d). A box that is not finite or whose largest corner lies below its smallest corner on an axis raises `Spatial bounds must be finite, and no coordinate of their largest corner may lie below the one of their smallest corner.` A `KdTree3D` stores points with an optional radius instead, and its queries treat each point as a sphere.
 
 ## Functions
 
@@ -38,7 +38,7 @@ These methods work on every structure, except where a section says otherwise.
 
 ### structure:set(value, box)
 
-Stores `value` with the `Box` `box` in a `HashGrid3D`, an `Octree`, an `AabbTree3D` or a `Bvh`. When the value is already stored, it moves to the new box. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`, and a box that the structure refuses leaves the structure as it was. A `KdTree3D` takes a point instead, as [`kdTree:set`](#kdtreesetvalue-point-radius) describes.
+Stores `value` with the `Box3D` `box` in a `HashGrid3D`, an `Octree`, an `AabbTree3D` or a `Bvh`. When the value is already stored, it moves to the new box. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`, and a box that the structure refuses leaves the structure as it was. A `KdTree3D` takes a point instead, as [`kdTree:set`](#kdtreesetvalue-point-radius) describes.
 
 ```lua
 local m = require('haylen.math')
@@ -46,7 +46,7 @@ local spatial3d = require('haylen.spatial3d')
 
 local bodies = spatial3d.newAabbTree()
 local crate = {name = 'crate'}
-bodies:set(crate, m.boxFromCenter({0, 0.5, -4}, {1, 1, 1}))
+bodies:set(crate, m.box3dFromCenter({0, 0.5, -4}, {1, 1, 1}))
 print(bodies:has(crate)) -- true
 ```
 
@@ -80,7 +80,7 @@ local spatial3d = require('haylen.spatial3d')
 
 local bodies = spatial3d.newAabbTree()
 local crate = {}
-bodies:set(crate, m.box({0, 0, 0}, {1, 1, 1}))
+bodies:set(crate, m.box3d({0, 0, 0}, {1, 1, 1}))
 print(bodies:remove(crate), bodies:remove(crate)) -- true false
 ```
 
@@ -96,7 +96,7 @@ print(spatial3d.newHashGrid(1):has({})) -- false
 
 ### structure:bounds(value)
 
-Returns the `Box` stored for `value` in a `HashGrid3D`, an `Octree`, an `AabbTree3D` or a `Bvh`, or `nil` when the value is not stored. A `KdTree3D` has [`kdTree:sphere`](#kdtreespherevalue) instead.
+Returns the `Box3D` stored for `value` in a `HashGrid3D`, an `Octree`, an `AabbTree3D` or a `Bvh`, or `nil` when the value is not stored. A `KdTree3D` has [`kdTree:sphere`](#kdtreespherevalue) instead.
 
 ```lua
 local m = require('haylen.math')
@@ -104,34 +104,34 @@ local spatial3d = require('haylen.spatial3d')
 
 local bodies = spatial3d.newAabbTree()
 local crate = {}
-bodies:set(crate, m.box({0, 0, 0}, {1, 1, 1}))
+bodies:set(crate, m.box3d({0, 0, 0}, {1, 1, 1}))
 print(bodies:bounds(crate).max) -- Vec3(1.0, 1.0, 1.0)
 ```
 
 ### structure:query(box, results)
 
-Returns the list of values whose bounds touch the `Box` `box`.
+Returns the list of values whose bounds touch the `Box3D` `box`.
 
 ```lua
 local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local bodies = spatial3d.newAabbTree()
-bodies:set({name = 'crate'}, m.box({0, 0, 0}, {1, 1, 1}))
-print(#bodies:query(m.box({0.5, 0.5, 0.5}, {3, 3, 3}))) -- 1
+bodies:set({name = 'crate'}, m.box3d({0, 0, 0}, {1, 1, 1}))
+print(#bodies:query(m.box3d({0.5, 0.5, 0.5}, {3, 3, 3}))) -- 1
 ```
 
 ### structure:querySphere(sphere, results)
 
-Returns the list of values whose bounds the `Sphere` `sphere` touches, such as everything a blast reaches. A sphere whose radius is negative or not finite raises `A spatial sphere needs a finite radius of zero or more.`
+Returns the list of values whose bounds the `Sphere3D` `sphere` touches, such as everything a blast reaches. A sphere whose radius is negative or not finite raises `A spatial sphere needs a finite radius of zero or more.`
 
 ```lua
 local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local bodies = spatial3d.newAabbTree()
-bodies:set({name = 'barrel'}, m.boxFromCenter({3, 0.5, 0}, {1, 1, 1}))
-print(#bodies:querySphere(m.sphere({0, 0, 0}, 3))) -- 1
+bodies:set({name = 'barrel'}, m.box3dFromCenter({3, 0.5, 0}, {1, 1, 1}))
+print(#bodies:querySphere(m.sphere3d({0, 0, 0}, 3))) -- 1
 ```
 
 ### structure:queryPoint(point, results)
@@ -143,23 +143,23 @@ local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local rooms = spatial3d.newBvh()
-rooms:set({name = 'hall'}, m.box({0, 0, -10}, {10, 4, 0}))
+rooms:set({name = 'hall'}, m.box3d({0, 0, -10}, {10, 4, 0}))
 rooms:build()
 print(rooms:queryPoint({5, 1.7, -5})[1].name) -- hall
 ```
 
 ### structure:queryFrustum(frustum, results)
 
-Returns the list of values that the `Frustum` `frustum` of a camera may see, which skips what the camera cannot see before it draws. Every structure returns exactly the values whose bounds the frustum does not classify as outside with [`frustum:classify`](math.md#frustumclassifyshape-tolerance). The trees and the k-d tree take whole branches that lie inside the frustum without testing them, while a `HashGrid3D` tests each value once, since a frustum reaches across far more cells than its values fill.
+Returns the list of values that the `Frustum3D` `frustum` of a camera may see, which skips what the camera cannot see before it draws. Every structure returns exactly the values whose bounds the frustum does not classify as outside with [`frustum:classify`](math.md#frustumclassifyshape-tolerance). The trees and the k-d tree take whole branches that lie inside the frustum without testing them, while a `HashGrid3D` tests each value once, since a frustum reaches across far more cells than its values fill.
 
 ```lua
 local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
-local camera = m.frustum(m.perspective({farPlane = 200}) * m.lookAt({0, 2, 10}, {0, 2, 0}))
+local camera = m.frustum3d(m.perspective({farPlane = 200}) * m.lookAt({0, 2, 10}, {0, 2, 0}))
 local props = spatial3d.newAabbTree()
-props:set({name = 'ahead'}, m.boxFromCenter({0, 2, -5}, {1, 1, 1}))
-props:set({name = 'behind'}, m.boxFromCenter({0, 2, 30}, {1, 1, 1}))
+props:set({name = 'ahead'}, m.box3dFromCenter({0, 2, -5}, {1, 1, 1}))
+props:set({name = 'behind'}, m.box3dFromCenter({0, 2, 30}, {1, 1, 1}))
 local visible = {}
 props:queryFrustum(camera, visible)
 print(#visible, visible[1].name) -- 1 ahead
@@ -174,7 +174,7 @@ local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local bodies = spatial3d.newAabbTree()
-bodies:set({name = 'wall'}, m.box({-5, 0, -10}, {5, 3, -9}))
+bodies:set({name = 'wall'}, m.box3d({-5, 0, -10}, {5, 3, -9}))
 local hits = bodies:raycast(m.ray3d({0, 1.7, 0}, m.forward()), 1)
 print(hits[1].value.name, hits[1].distance) -- wall 9.0
 ```
@@ -188,8 +188,8 @@ local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local items = spatial3d.newHashGrid(4)
-items:set({name = 'coin'}, m.boxFromCenter({2, 0, 0}, {0.2, 0.2, 0.2}))
-items:set({name = 'key', heavy = true}, m.boxFromCenter({1, 0, 0}, {0.2, 0.2, 0.2}))
+items:set({name = 'coin'}, m.box3dFromCenter({2, 0, 0}, {0.2, 0.2, 0.2}))
+items:set({name = 'key', heavy = true}, m.box3dFromCenter({1, 0, 0}, {0.2, 0.2, 0.2}))
 local light = items:nearest({0, 0, 0}, 10, function(item) return not item.heavy end)
 print(light.name) -- coin
 ```
@@ -204,7 +204,7 @@ local spatial3d = require('haylen.spatial3d')
 
 local lights = spatial3d.newBvh()
 for index = 1, 10 do
-    lights:set({index = index}, m.boxFromCenter({index * 4, 3, 0}, {0.1, 0.1, 0.1}))
+    lights:set({index = index}, m.box3dFromCenter({index * 4, 3, 0}, {0.1, 0.1, 0.1}))
 end
 
 lights:build()
@@ -220,7 +220,7 @@ local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local bodies = spatial3d.newAabbTree()
-bodies:set({}, m.box({0, 0, 0}, {1, 1, 1}))
+bodies:set({}, m.box3d({0, 0, 0}, {1, 1, 1}))
 bodies:clear()
 print(bodies.size) -- 0
 ```
@@ -232,7 +232,7 @@ The number of stored values.
 ```lua
 local spatial3d = require('haylen.spatial3d')
 
-print(spatial3d.newOctree(require('haylen.math').box({0, 0, 0}, {10, 10, 10})).size) -- 0
+print(spatial3d.newOctree(require('haylen.math').box3d({0, 0, 0}, {10, 10, 10})).size) -- 0
 ```
 
 ## HashGrid3D
@@ -258,19 +258,19 @@ print(hash.cellSize) -- 2.0
 
 ## Octree
 
-An `Octree` is a loose octree over a region that [`spatial3d.newOctree`](#spatial3dnewoctreeregion-options) returns. It suits entries of varied sizes spread over a known region, such as the objects of a level. It has every [structure method](#structure-methods), the property `octree.region`, the `Box` it covers, and the property `octree.nodeCount`, the number of cells in use.
+An `Octree` is a loose octree over a region that [`spatial3d.newOctree`](#spatial3dnewoctreeregion-options) returns. It suits entries of varied sizes spread over a known region, such as the objects of a level. It has every [structure method](#structure-methods), the property `octree.region`, the `Box3D` it covers, and the property `octree.nodeCount`, the number of cells in use.
 
 ```lua
 local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
-local level = spatial3d.newOctree(m.box({0, 0, 0}, {100, 100, 100}))
+local level = spatial3d.newOctree(m.box3d({0, 0, 0}, {100, 100, 100}))
 print(level.nodeCount) -- 1
 ```
 
 ### spatial3d.newOctree(region, options)
 
-Returns an [`Octree`](#octree) over the `Box` `region`. An octree splits a crowded cell of its region into eight smaller cells, again and again. Each cell reaches past its own edges by `looseness` times half its size, so an entry goes down to the deepest cell that holds it whole and moves less often. Entries outside the region still work, and they stay in the root cell. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Returns an [`Octree`](#octree) over the `Box3D` `region`. An octree splits a crowded cell of its region into eight smaller cells, again and again. Each cell reaches past its own edges by `looseness` times half its size, so an entry goes down to the deepest cell that holds it whole and moves less often. Entries outside the region still work, and they stay in the root cell. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -284,7 +284,7 @@ A region without volume or a setting out of range raises `An octree needs a box 
 local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
-local level = spatial3d.newOctree(m.box({-200, -20, -200}, {200, 80, 200}), {maxEntries = 16})
+local level = spatial3d.newOctree(m.box3d({-200, -20, -200}, {200, 80, 200}), {maxEntries = 16})
 print(level.region.max) -- Vec3(200.0, 80.0, 200.0)
 ```
 
@@ -298,7 +298,7 @@ local spatial3d = require('haylen.spatial3d')
 
 local bodies = spatial3d.newAabbTree()
 for index = 1, 64 do
-    bodies:set({}, m.boxFromCenter({index, 0, 0}, {0.5, 0.5, 0.5}))
+    bodies:set({}, m.box3dFromCenter({index, 0, 0}, {0.5, 0.5, 0.5}))
 end
 
 print(bodies.height <= 12) -- true
@@ -339,7 +339,7 @@ local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local props = spatial3d.newBvh()
-props:set({}, m.box({0, 0, 0}, {1, 1, 1}))
+props:set({}, m.box3d({0, 0, 0}, {1, 1, 1}))
 props:build()
 print(props.built) -- true
 ```
@@ -354,9 +354,9 @@ local spatial3d = require('haylen.spatial3d')
 
 local props = spatial3d.newBvh()
 local door = {}
-props:set(door, m.box({0, 0, 0}, {1, 2, 0.1}))
+props:set(door, m.box3d({0, 0, 0}, {1, 2, 0.1}))
 props:build()
-props:set(door, m.box({0, 0, 1}, {1, 2, 1.1}))
+props:set(door, m.box3d({0, 0, 1}, {1, 2, 1.1}))
 props:refit()
 print(#props:queryPoint({0.5, 1, 1.05})) -- 1
 ```
@@ -370,7 +370,7 @@ local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local props = spatial3d.newBvh()
-props:set({}, m.box({0, 0, 0}, {1, 1, 1}))
+props:set({}, m.box3d({0, 0, 0}, {1, 1, 1}))
 print(props.built) -- false
 ```
 
@@ -384,7 +384,7 @@ local spatial3d = require('haylen.spatial3d')
 
 local props = spatial3d.newBvh()
 for index = 1, 100 do
-    props:set({}, m.boxFromCenter({index, 0, 0}, {0.5, 0.5, 0.5}))
+    props:set({}, m.box3dFromCenter({index, 0, 0}, {0.5, 0.5, 0.5}))
 end
 
 props:build()
@@ -421,7 +421,7 @@ print(probes:kNearest({1, 2, 0}, 1)[1].name) -- hall
 
 ### kdTree:sphere(value)
 
-Returns the `Sphere` stored for `value`, or `nil` when the value is not stored.
+Returns the `Sphere3D` stored for `value`, or `nil` when the value is not stored.
 
 ```lua
 local spatial3d = require('haylen.spatial3d')
@@ -511,31 +511,31 @@ print(closest.point, closest.distance) -- close to Vec3(3.0, 0.0, -1.0), and 4.0
 
 ### mesh:queryBox(box, results)
 
-Returns the list of the triangles that touch the `Box` `box`, in ascending order, by the separating axes of the triangle and the box. The table `results` is reused as in the [structure queries](#structures).
+Returns the list of the triangles that touch the `Box3D` `box`, in ascending order, by the separating axes of the triangle and the box. The table `results` is reused as in the [structure queries](#structures).
 
 ```lua
 local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local floor = spatial3d.newMeshBvh({{0, 0, 0}, {10, 0, 0}, {10, 0, -10}, {0, 0, -10}}, {1, 2, 3, 1, 3, 4})
-print(#floor:queryBox(m.box({8, -1, -1}, {9, 1, 0}))) -- 1
+print(#floor:queryBox(m.box3d({8, -1, -1}, {9, 1, 0}))) -- 1
 ```
 
 ### mesh:querySphere(sphere, results)
 
-Returns the list of the triangles that the `Sphere` `sphere` touches, in ascending order, such as the triangles under a character to slide along.
+Returns the list of the triangles that the `Sphere3D` `sphere` touches, in ascending order, such as the triangles under a character to slide along.
 
 ```lua
 local m = require('haylen.math')
 local spatial3d = require('haylen.spatial3d')
 
 local floor = spatial3d.newMeshBvh({{0, 0, 0}, {10, 0, 0}, {10, 0, -10}, {0, 0, -10}}, {1, 2, 3, 1, 3, 4})
-print(#floor:querySphere(m.sphere({5, 0, -5}, 0.1))) -- 2, the diagonal that both triangles share
+print(#floor:querySphere(m.sphere3d({5, 0, -5}, 0.1))) -- 2, the diagonal that both triangles share
 ```
 
 ### mesh:triangle(index)
 
-Returns the `Triangle` with its three corners. A triangle past the last one raises `The triangle count of the mesh is <count>, so it has no triangle <index>.`
+Returns the `Triangle3D` with its three corners. A triangle past the last one raises `The triangle count of the mesh is <count>, so it has no triangle <index>.`
 
 ```lua
 local spatial3d = require('haylen.spatial3d')
@@ -546,7 +546,7 @@ print(floor:triangle(2).c) -- Vec3(0.0, 0.0, -10.0)
 
 ### mesh.vertexCount, mesh.triangleCount and mesh.bounds
 
-The number of vertices and of triangles, and the `Box` that holds every triangle, or `nil` for a mesh without triangles. The properties `mesh.nodeCount` and `mesh.depth` tell the size and the depth of the hierarchy.
+The number of vertices and of triangles, and the `Box3D` that holds every triangle, or `nil` for a mesh without triangles. The properties `mesh.nodeCount` and `mesh.depth` tell the size and the depth of the hierarchy.
 
 ```lua
 local spatial3d = require('haylen.spatial3d')

@@ -4,7 +4,7 @@
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics {
@@ -28,7 +28,7 @@ class PixelCanvas final {
     void begin(Renderer2D& renderer, const Camera& camera, const Renderer2D::CanvasOptions& canvasOptions);
 
     // Draws the image over the area of the open canvas, such as the screen, without its border.
-    void draw(Renderer2D& renderer, const math::Rect& area, const DrawOrder& order = {}) const;
+    void draw(Renderer2D& renderer, const math::Rect2D& area, const DrawOrder& order = {}) const;
 
     [[nodiscard]] math::Vec2 getSize() const noexcept {
         return size;

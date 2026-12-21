@@ -13,7 +13,7 @@
 #include "3d/navigation/TileLayer.hpp"
 #include "3d/navigation/TileMesh.hpp"
 #include "haylen/3d/navigation/BuildSettings.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 
 namespace haylen::content {
 class BinaryReader;
@@ -27,7 +27,7 @@ class NavMeshFile final {
   public:
     struct Contents {
         BuildSettings settings;
-        math::Box bounds;
+        math::Box3D bounds;
         std::vector<std::string> areas;
         std::vector<MeshLink> links;
         std::vector<TileMesh> meshes;

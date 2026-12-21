@@ -174,7 +174,7 @@ class BackendRegistryTest : public ::testing::Test {
             void pushBody(BodyId, Body::Push, math::Vec3, std::optional<math::Vec3>, bool) override {
                 throw std::logic_error(kNoBodies);
             }
-            [[nodiscard]] math::Box getBodyBounds(BodyId) const override {
+            [[nodiscard]] math::Box3D getBodyBounds(BodyId) const override {
                 throw std::logic_error(kNoBodies);
             }
             [[nodiscard]] std::shared_ptr<const CollisionShape3D> getBodyShape(BodyId) const override {
@@ -207,7 +207,7 @@ class BackendRegistryTest : public ::testing::Test {
             [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> getSoftBodyShape(SoftBodyId) const override {
                 throw std::logic_error(kNoBodies);
             }
-            [[nodiscard]] math::Box getSoftBodyBounds(SoftBodyId) const override {
+            [[nodiscard]] math::Box3D getSoftBodyBounds(SoftBodyId) const override {
                 throw std::logic_error(kNoBodies);
             }
             [[nodiscard]] bool isSoftBodyAwake(SoftBodyId) const override {
@@ -255,7 +255,7 @@ class BackendRegistryTest : public ::testing::Test {
             void skinSoftBody(SoftBodyId, std::span<const math::Mat4>, bool) override {
                 throw std::logic_error(kNoBodies);
             }
-            void collectSoftBodies(const math::Box&, std::uint32_t, std::vector<SoftBodyId>& ids) const override {
+            void collectSoftBodies(const math::Box3D&, std::uint32_t, std::vector<SoftBodyId>& ids) const override {
                 ids.clear();
             }
             void collectActiveBodies(std::vector<BodyId>& ids) const override {
@@ -292,7 +292,7 @@ class BackendRegistryTest : public ::testing::Test {
             void setBodyEvents(BodyId, const Body::Events&) override {
                 throw std::logic_error(kNoBodies);
             }
-            [[nodiscard]] math::Box getBounds() const override {
+            [[nodiscard]] math::Box3D getBounds() const override {
                 return {.min = {1.0F, 1.0F, 1.0F}, .max = {}};
             }
             [[nodiscard]] std::optional<Hit> castRay(const math::Ray3D&, Collect, const QueryFilter&) const override {
@@ -313,10 +313,10 @@ class BackendRegistryTest : public ::testing::Test {
             void collidePoint(math::Vec3, const QueryFilter&, std::vector<BodyId>& bodies) const override {
                 bodies.clear();
             }
-            void collideSphere(const math::Sphere&, const QueryFilter&, std::vector<BodyId>& bodies) const override {
+            void collideSphere(const math::Sphere3D&, const QueryFilter&, std::vector<BodyId>& bodies) const override {
                 bodies.clear();
             }
-            void overlapBounds(const math::Box&, const QueryFilter&, std::vector<BodyId>& bodies) const override {
+            void overlapBounds(const math::Box3D&, const QueryFilter&, std::vector<BodyId>& bodies) const override {
                 bodies.clear();
             }
             [[nodiscard]] CollisionFilter getBodyFilter(BodyId) const override {

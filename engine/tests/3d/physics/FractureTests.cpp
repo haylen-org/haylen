@@ -62,7 +62,7 @@ TEST_F(PhysicsFracture3DTest, CutsABoxIntoPiecesThatFillItsVolume) {
     ASSERT_GE(pieces.size(), 2U);
     EXPECT_NEAR(volumeOf(pieces), 1.0F, 0.01F);
     for (const Fracture3D::Piece& piece : pieces) {
-        const math::Box bounds = piece.shape->getBounds();
+        const math::Box3D bounds = piece.shape->getBounds();
         EXPECT_GE(bounds.min.x + piece.position.x, -0.501F);
         EXPECT_LE(bounds.max.y + piece.position.y, 0.501F);
     }

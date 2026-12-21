@@ -12,8 +12,8 @@
 #include "haylen/3d/navigation/NavVolume3D.hpp"
 #include "haylen/3d/navigation/SourceGeometry.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Triangle.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Triangle3D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::navigation3d {
@@ -42,8 +42,8 @@ class VolumeBaker3D final {
         float cellSize = 0.0F;
         float radius = 0.0F;
         Voxel extent{};
-        std::vector<math::Triangle> triangles;
-        std::vector<math::Box> triangleBounds;
+        std::vector<math::Triangle3D> triangles;
+        std::vector<math::Box3D> triangleBounds;
         std::vector<Prism> prisms;
     };
 
@@ -64,7 +64,7 @@ class VolumeBaker3D final {
     static constexpr int kPartDepth = 2;
 
     [[nodiscard]] static Space makeSpace(const SourceGeometry& source, const NavVolume3D::Settings& settings, NavVolume3D::State& state);
-    [[nodiscard]] static math::Box getNodeBox(const Space& space, Voxel min, int level) noexcept;
+    [[nodiscard]] static math::Box3D getNodeBox(const Space& space, Voxel min, int level) noexcept;
 
     // Bakes the node of a part, with the triangles and volumes from the ranges of the stacks of the part that may reach it, and returns it, adding the nodes below it to the part.
     [[nodiscard]] static Node bakeNode(const Space& space, Part& part, Voxel min, int level, std::pair<std::size_t, std::size_t> triangles, std::pair<std::size_t, std::size_t> prisms);
@@ -79,7 +79,7 @@ class VolumeBaker3D final {
     [[nodiscard]] static std::uint8_t getVoxelArea(const Space& space, const Part& part, Voxel voxel, std::pair<std::size_t, std::size_t> prisms) noexcept;
 
     [[nodiscard]] static bool contains(const Prism& prism, math::Vec2 point) noexcept;
-    [[nodiscard]] static bool overlaps(const Prism& prism, const math::Box& box) noexcept;
+    [[nodiscard]] static bool overlaps(const Prism& prism, const math::Box3D& box) noexcept;
 
     static void collectCells(NavVolume3D::State& state, std::uint32_t index, Voxel min, int level);
     static void connectCells(NavVolume3D::State& state, core::JobSystem* jobs);

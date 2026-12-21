@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/core/Signal.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/Region.hpp"
@@ -89,8 +89,8 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
     struct SharedElement {
         NodeHandle outgoing;
         NodeHandle incoming;
-        math::Rect source;
-        math::Rect area;
+        math::Rect2D source;
+        math::Rect2D area;
     };
 
     struct Change {

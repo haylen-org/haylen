@@ -10,7 +10,7 @@
 namespace haylen::math {
 
 // Turns the ray into a space where it runs along z and tests on which side of each edge it passes, which gives two triangles that share an edge the same answer for a ray through that edge. Edge tests that land on exactly zero are redone in double precision, where rounding cannot flip their sign.
-std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Triangle& triangle) noexcept {
+std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Triangle3D& triangle) noexcept {
     const std::array<float, 3> direction{ray.direction.x, ray.direction.y, ray.direction.z};
     std::size_t kz = 0;
     for (std::size_t axis = 1; axis < 3; ++axis) {
@@ -71,7 +71,7 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Triangle& tr
 }
 
 // Cuts the ray by the pair of planes of each axis and keeps the part inside all three, whose start is the hit.
-std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Box& box) noexcept {
+std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Box3D& box) noexcept {
     if (box.contains(ray.origin)) {
         return makeHit(ray, 0.0F, {});
     }
@@ -115,10 +115,10 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Box& box) no
 }
 
 // Casts in the space of the box, where it is a box along the axes, and turns the hit back.
-std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Obb& box) noexcept {
+std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Obb3D& box) noexcept {
     const Quat back{-box.rotation.x, -box.rotation.y, -box.rotation.z, box.rotation.w};
     const Ray3D local{back.rotate(ray.origin - box.center), back.rotate(ray.direction), ray.length};
-    const std::optional<RayHit3D> hit = raycast(local, Box{-box.halfExtents, box.halfExtents});
+    const std::optional<RayHit3D> hit = raycast(local, Box3D{-box.halfExtents, box.halfExtents});
     if (!hit) {
         return std::nullopt;
     }
@@ -147,11 +147,11 @@ std::optional<RayHit3D> Geometry3D::raycastSphere(const Ray3D& ray, Vec3 center,
     return makeHit(ray, distance, (ray.at(distance) - center) / radius);
 }
 
-std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Sphere& sphere) noexcept {
+std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Sphere3D& sphere) noexcept {
     return raycastSphere(ray, sphere.center, sphere.radius);
 }
 
-std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Plane& plane) noexcept {
+std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Plane3D& plane) noexcept {
     const float facing = Vec3::dot(plane.normal, ray.direction);
     if (std::fabs(facing) < kParallel) {
         return std::nullopt;
@@ -166,7 +166,7 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Plane& plane
 }
 
 // Takes the nearest of the hits on the side of the capsule, a cylinder around its axis, and on the spheres at its ends.
-std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Capsule& capsule) noexcept {
+std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Capsule3D& capsule) noexcept {
     if (capsule.contains(ray.origin)) {
         return makeHit(ray, 0.0F, {});
     }
@@ -205,7 +205,7 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Capsule& cap
 }
 
 // The box and the triangle are apart when their shadows on one of thirteen axes do not meet: the three axes of the box, the normal of the triangle and the nine cross products of the axes of the box with the edges of the triangle.
-bool Geometry3D::intersects(const Triangle& triangle, const Box& box) noexcept {
+bool Geometry3D::intersects(const Triangle3D& triangle, const Box3D& box) noexcept {
     const Vec3 center = box.min * 0.5F + box.max * 0.5F;
     const Vec3 half = box.max * 0.5F - box.min * 0.5F;
     const std::array<Vec3, 3> corners{triangle.a - center, triangle.b - center, triangle.c - center};
@@ -238,7 +238,7 @@ bool Geometry3D::intersects(const Triangle& triangle, const Box& box) noexcept {
 }
 
 // Projects both boxes on the three axes of each box and the nine cross products of their axes. A tiny amount added to the products of parallel axes keeps their cross products, which are near zero, from separating boxes by rounding.
-bool Geometry3D::intersects(const Obb& lhs, const Obb& rhs) noexcept {
+bool Geometry3D::intersects(const Obb3D& lhs, const Obb3D& rhs) noexcept {
     const Mat3 lhsAxes = lhs.getAxes();
     const Mat3 rhsAxes = rhs.getAxes();
     const std::array<float, 3> lhsExtents{lhs.halfExtents.x, lhs.halfExtents.y, lhs.halfExtents.z};

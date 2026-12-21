@@ -26,8 +26,8 @@ function Worlds:enter()
     local area
     for _, entry in ipairs(assets.load('tiled/maps/world/overworld.world')) do
         local map = MapTest.loadMap(entry.path)
-        self.placed[#self.placed + 1] = {map = map, renderer = graphics2d.newTileMapRenderer(map), path = entry.path, bounds = m.rect(entry.x, entry.y, entry.width, entry.height), title = map.properties.title}
-        area = area and area:merged(self.placed[#self.placed].bounds) or m.rect(entry.x, entry.y, entry.width, entry.height)
+        self.placed[#self.placed + 1] = {map = map, renderer = graphics2d.newTileMapRenderer(map), path = entry.path, bounds = m.rect2d(entry.x, entry.y, entry.width, entry.height), title = map.properties.title}
+        area = area and area:merged(self.placed[#self.placed].bounds) or m.rect2d(entry.x, entry.y, entry.width, entry.height)
     end
     self.worldArea = area
     self.empty = self:gaps()
@@ -70,7 +70,7 @@ function Worlds:gaps()
                 covered = covered or placed.bounds:contains({x + 1, y + 1})
             end
             if not covered then
-                gaps[#gaps + 1] = m.rect(x, y, size.width, size.height)
+                gaps[#gaps + 1] = m.rect2d(x, y, size.width, size.height)
             end
         end
     end

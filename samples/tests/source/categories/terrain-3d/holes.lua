@@ -16,7 +16,7 @@ Holes.pitch = math.rad(34)
 
 -- The height that the drone flies at and the box that it moves in.
 Holes.droneHeight = 3
-Holes.reach = m.box({-5.5, 3, -5.5}, {5.5, 3, 5.5})
+Holes.reach = m.box3d({-5.5, 3, -5.5}, {5.5, 3, 5.5})
 
 -- The length of the cone that marks the ground under the drone, in meters.
 Holes.coneLength = 0.5
@@ -30,7 +30,7 @@ local normal = hills:normalAt(drone.x, drone.z)
 hills:applyBrush({kind = 'hole', center = point, radius = 0.8, strength = 1})]]
 
 function Holes:enter()
-    self:look({bounds = m.box({-6, 0, -6}, {6, Holes.droneHeight + 0.3, 6}), yaw = Holes.yaw, pitch = Holes.pitch})
+    self:look({bounds = m.box3d({-6, 0, -6}, {6, Holes.droneHeight + 0.3, 6}), yaw = Holes.yaw, pitch = Holes.pitch})
     self:ground()
     local world = self:renderWorld()
     local grass = diorama.material()

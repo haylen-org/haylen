@@ -13,7 +13,7 @@
 
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/BidiParagraph.hpp"
 #include "haylen/text/Font.hpp"
@@ -65,7 +65,7 @@ class LayoutBuilder final {
         bool space = false;
         Segmenter::Break breakBefore = Segmenter::Break::Never;
         graphics::Texture texture{};
-        math::Rect source{};
+        math::Rect2D source{};
         math::Vec2 extent{};
         math::Color tint = math::Color::white();
         RichTextDocument::VerticalAlign align = RichTextDocument::VerticalAlign::Center;
@@ -241,7 +241,7 @@ class LayoutBuilder final {
     void shape(const Source& source, const BidiParagraph& bidi, std::vector<Piece>& pieces, std::vector<PlacedGlyph>& glyphs);
     void shapeRun(const Source& source, std::size_t begin, std::size_t end, const FontFamily::Selection& face, std::uint8_t level, std::uint32_t script, std::vector<Piece>& pieces, std::vector<PlacedGlyph>& glyphs);
     [[nodiscard]] Piece measureImage(const RichTextDocument::Inline& item);
-    [[nodiscard]] Piece measureObject(std::size_t style, graphics::Texture texture, math::Rect source, math::Vec2 extent, math::Color tint, RichTextDocument::VerticalAlign align);
+    [[nodiscard]] Piece measureObject(std::size_t style, graphics::Texture texture, math::Rect2D source, math::Vec2 extent, math::Color tint, RichTextDocument::VerticalAlign align);
     void shapeAside(Flow& flow, std::u32string_view text, std::size_t style, std::vector<Piece>& pieces, std::vector<std::size_t>& order);
 
     void measureText(float width, Blocks& blocks);
@@ -265,7 +265,7 @@ class LayoutBuilder final {
     void emitTable(const Block& block, math::Vec2 origin, float width);
     void emitPiece(const Flow& flow, std::u32string_view text, const Piece& piece, math::Vec2 pen, float lineTop, float lineHeight, std::size_t character);
     void emitDecorations(const Flow& flow, const Line& line, const std::vector<Placed>& placed, float baseline);
-    void addBox(Layout::Box::Kind kind, const math::Rect& rect, math::Color color, std::size_t firstCharacter, std::size_t lastCharacter, bool rightToLeft = false);
+    void addBox(Layout::Box::Kind kind, const math::Rect2D& rect, math::Color color, std::size_t firstCharacter, std::size_t lastCharacter, bool rightToLeft = false);
     [[nodiscard]] std::size_t addCharacter(const Piece& piece, std::size_t offset, bool rightToLeft);
 
     const RichTextDocument& document;

@@ -23,7 +23,7 @@ class AtlasBuilderTest : public ::testing::Test {
         return image;
     }
 
-    [[nodiscard]] static bool overlaps(const math::Rect& lhs, const math::Rect& rhs) {
+    [[nodiscard]] static bool overlaps(const math::Rect2D& lhs, const math::Rect2D& rhs) {
         return lhs.x < rhs.getRight() && rhs.x < lhs.getRight() && lhs.y < rhs.getBottom() && rhs.y < lhs.getBottom();
     }
 

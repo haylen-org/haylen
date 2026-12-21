@@ -12,7 +12,7 @@
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -25,7 +25,7 @@ namespace haylen::ui {
 class LayoutTest : public ::testing::Test, public test::UiFixture {
   protected:
     // The fade that the last frame pushed over the area, or none.
-    [[nodiscard]] const Backend::Fade* findFade(const math::Rect& area) {
+    [[nodiscard]] const Backend::Fade* findFade(const math::Rect2D& area) {
         const std::span<const Backend::Fade> fades = getUi().getBackend().getFades();
         const auto found = std::ranges::find(fades, area, &Backend::Fade::area);
         return found != fades.end() ? &*found : nullptr;
@@ -68,7 +68,7 @@ TEST_F(LayoutTest, AlignsChildrenWithAlignItemsUnlessTheyAlignThemselves) {
     // clang-format on
     EXPECT_EQ(getBounds(*gui, "low").y, 200.0F);
     EXPECT_EQ(getBounds(*gui, "high").y, 0.0F);
-    EXPECT_EQ(getBounds(*gui, "tall"), (math::Rect{200.0F, 0.0F, 100.0F, 250.0F}));
+    EXPECT_EQ(getBounds(*gui, "tall"), (math::Rect2D{200.0F, 0.0F, 100.0F, 250.0F}));
 }
 
 TEST_F(LayoutTest, GrowsChildrenWithinTheirMinimumAndMaximumSizes) {
@@ -122,7 +122,7 @@ TEST_F(LayoutTest, BoundsAndAlignsTheChildOfAScroll) {
     ]})");
     // clang-format on
     frames(2);
-    EXPECT_EQ(getBounds(*gui, "form"), (math::Rect{getBounds(*gui, "page").x, getBounds(*gui, "page").y, 600.0F, 50.0F}));
+    EXPECT_EQ(getBounds(*gui, "form"), (math::Rect2D{getBounds(*gui, "page").x, getBounds(*gui, "page").y, 600.0F, 50.0F}));
     EXPECT_EQ(getBounds(*gui, "card").x, getBounds(*gui, "centered").x + 300.0F);
     EXPECT_EQ(getBounds(*gui, "card").width, 400.0F);
     EXPECT_EQ(getBounds(*gui, "covers").height, 120.0F);
@@ -157,7 +157,7 @@ TEST_F(LayoutTest, FillsTheAreaOfAScrollWithAShorterChild) {
 TEST_F(LayoutTest, FadesTheEdgesOfAScrollWhereTheContentContinues) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "area", "height": 300, "children": [{"kind": "column", "children": [{"kind": "spacer", "height": 900}]}]}]})");
     frames(2);
-    const math::Rect area = getBounds(*gui, "area");
+    const math::Rect2D area = getBounds(*gui, "area");
     const float length = getUi().getTheme().getMetric(Theme::Metric::ScrollFade);
     const Backend::Fade* fade = findFade(area);
     ASSERT_NE(fade, nullptr);
@@ -224,7 +224,7 @@ TEST_F(LayoutTest, KeepsMarginsAroundChildrenAndPaddingInsideContainers) {
         ]}
     ]})");
     // clang-format on
-    EXPECT_EQ(getBounds(*gui, "first"), (math::Rect{8.0F + 40.0F, 5.0F + 10.0F, 100.0F, 50.0F}));
+    EXPECT_EQ(getBounds(*gui, "first"), (math::Rect2D{8.0F + 40.0F, 5.0F + 10.0F, 100.0F, 50.0F}));
     EXPECT_EQ(getBounds(*gui, "second").y, 5.0F + 10.0F + 50.0F + 30.0F + 4.0F);
     EXPECT_EQ(getBounds(*gui, "left").x, 8.0F + 12.0F);
     EXPECT_EQ(getBounds(*gui, "right").x, 8.0F + 12.0F + 100.0F + 12.0F);
@@ -276,14 +276,14 @@ TEST_F(LayoutTest, WrapsAChildThatWouldSqueezeTheContentOfAGrowingChild) {
         {"kind": "column", "id": "c", "grow": 1, "children": [{"kind": "spacer", "width": 200, "height": 50}]}
     ]}]})");
     // clang-format on
-    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect{0.0F, 0.0F, 240.0F, 50.0F}));
-    EXPECT_EQ(getBounds(*gui, "b"), (math::Rect{260.0F, 0.0F, 240.0F, 50.0F}));
-    EXPECT_EQ(getBounds(*gui, "c"), (math::Rect{0.0F, 60.0F, 500.0F, 50.0F}));
+    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect2D{0.0F, 0.0F, 240.0F, 50.0F}));
+    EXPECT_EQ(getBounds(*gui, "b"), (math::Rect2D{260.0F, 0.0F, 240.0F, 50.0F}));
+    EXPECT_EQ(getBounds(*gui, "c"), (math::Rect2D{0.0F, 60.0F, 500.0F, 50.0F}));
     EXPECT_EQ(getBounds(*gui, "row").height, 110.0F);
 
     gui->set("content", {{"width", 260}});
     frames();
-    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect{0.0F, 0.0F, 500.0F, 50.0F}));
+    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect2D{0.0F, 0.0F, 500.0F, 50.0F}));
     EXPECT_EQ(getBounds(*gui, "b").getMin(), math::Vec2(0.0F, 60.0F));
     EXPECT_EQ(getBounds(*gui, "c").getMin(), math::Vec2(260.0F, 60.0F));
 }
@@ -321,7 +321,7 @@ TEST_F(LayoutTest, StretchesTheLinesOfAWrappedRowOverItsHeight) {
     ]}]})");
     // clang-format on
     const float extra = (400.0F - 40.0F - 60.0F - 20.0F - 20.0F * 2.0F) / 3.0F;
-    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect{0.0F, 0.0F, 300.0F, 40.0F}));
+    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect2D{0.0F, 0.0F, 300.0F, 40.0F}));
     EXPECT_EQ(getBounds(*gui, "b").height, 60.0F);
     EXPECT_EQ(getBounds(*gui, "c").y, std::floor(40.0F + extra + 20.0F + 60.0F + extra + 20.0F));
     EXPECT_NEAR(getBounds(*gui, "c").height, 20.0F + extra, 1.0F);
@@ -352,10 +352,10 @@ TEST_F(LayoutTest, PlacesGridCellsAndAlignsChildrenInBothDirections) {
         {"kind": "spacer", "id": "filled", "height": 80}
     ]}]})");
     // clang-format on
-    EXPECT_EQ(getBounds(*gui, "tall"), (math::Rect{0.0F, 0.0F, 200.0F, 100.0F}));
-    EXPECT_EQ(getBounds(*gui, "small"), (math::Rect{220.0F + 75.0F, 30.0F, 50.0F, 40.0F}));
-    EXPECT_EQ(getBounds(*gui, "corner"), (math::Rect{150.0F, 130.0F + 40.0F, 50.0F, 40.0F}));
-    EXPECT_EQ(getBounds(*gui, "filled"), (math::Rect{220.0F, 130.0F, 200.0F, 80.0F}));
+    EXPECT_EQ(getBounds(*gui, "tall"), (math::Rect2D{0.0F, 0.0F, 200.0F, 100.0F}));
+    EXPECT_EQ(getBounds(*gui, "small"), (math::Rect2D{220.0F + 75.0F, 30.0F, 50.0F, 40.0F}));
+    EXPECT_EQ(getBounds(*gui, "corner"), (math::Rect2D{150.0F, 130.0F + 40.0F, 50.0F, 40.0F}));
+    EXPECT_EQ(getBounds(*gui, "filled"), (math::Rect2D{220.0F, 130.0F, 200.0F, 80.0F}));
     EXPECT_EQ(getBounds(*gui, "grid").height, 100.0F + 30.0F + 80.0F);
 }
 
@@ -397,9 +397,9 @@ TEST_F(LayoutTest, StacksChildrenAndPlacesThemInBothDirections) {
         {"kind": "spacer", "id": "band", "align": "stretch", "maxWidth": 200, "minHeight": 400}
     ]}]})");
     // clang-format on
-    EXPECT_EQ(getBounds(*gui, "middle"), (math::Rect{150.0F, 100.0F, 100.0F, 100.0F}));
-    EXPECT_EQ(getBounds(*gui, "corner"), (math::Rect{300.0F, 200.0F, 100.0F, 100.0F}));
-    EXPECT_EQ(getBounds(*gui, "band"), (math::Rect{0.0F, 0.0F, 200.0F, 300.0F}));
+    EXPECT_EQ(getBounds(*gui, "middle"), (math::Rect2D{150.0F, 100.0F, 100.0F, 100.0F}));
+    EXPECT_EQ(getBounds(*gui, "corner"), (math::Rect2D{300.0F, 200.0F, 100.0F, 100.0F}));
+    EXPECT_EQ(getBounds(*gui, "band"), (math::Rect2D{0.0F, 0.0F, 200.0F, 300.0F}));
 }
 
 TEST_F(LayoutTest, KeepsTheAspectRatio) {
@@ -412,7 +412,7 @@ TEST_F(LayoutTest, KeepsTheAspectRatio) {
     // clang-format on
     EXPECT_EQ(getBounds(*gui, "wide").getSize(), math::Vec2(800.0F, 400.0F));
     EXPECT_EQ(getBounds(*gui, "high").getSize(), math::Vec2(50.0F, 100.0F));
-    const math::Rect stack = getBounds(*gui, "fitted");
+    const math::Rect2D stack = getBounds(*gui, "fitted");
     EXPECT_EQ(stack.getSize(), math::Vec2(400.0F, 200.0F));
     EXPECT_EQ(stack.y, getBounds(*gui, "high").getBottom() + 16.0F + 100.0F);
     EXPECT_THROW(gui->set("high", {{"aspectRatio", 0}}), std::invalid_argument);
@@ -551,7 +551,7 @@ TEST_F(LayoutTest, WrapsTheTextOfAnEmptyStateAtTheReadingWidth) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "emptyState", "id": "empty", "title": "Nothing yet", "message": ")" + message + R"("}]})");
     frames(2);
     const float reading = getUi().getTheme().getMetric(Theme::Metric::ReadingWidth);
-    const math::Rect bounds = getBounds(*gui, "empty");
+    const math::Rect2D bounds = getBounds(*gui, "empty");
     EXPECT_EQ(bounds.width, 1920.0F);
     const DrawListPlayer::Drawn drawn = inspect(getUi());
     bool found = false;
@@ -606,9 +606,9 @@ TEST_F(LayoutTest, DrawsTheLabelOfAProgressBarInTwoColorsAtTheEdgeOfItsFill) {
     ASSERT_EQ(colors.size(), 2U);
     EXPECT_EQ(colors[0], theme.getColor(Theme::Color::OnSuccess));
     EXPECT_EQ(colors[1], theme.getColor(Theme::Color::Text));
-    const math::Rect bar = getBounds(*gui, "bar");
-    EXPECT_TRUE(hasClip(getUi(), math::Rect::fromMinMax(bar.getMin(), {bar.getCenter().x, bar.getBottom()})));
-    EXPECT_TRUE(hasClip(getUi(), math::Rect::fromMinMax({bar.getCenter().x, bar.y}, bar.getMax())));
+    const math::Rect2D bar = getBounds(*gui, "bar");
+    EXPECT_TRUE(hasClip(getUi(), math::Rect2D::fromMinMax(bar.getMin(), {bar.getCenter().x, bar.getBottom()})));
+    EXPECT_TRUE(hasClip(getUi(), math::Rect2D::fromMinMax({bar.getCenter().x, bar.y}, bar.getMax())));
 }
 
 // A slider shows a value that rounds to zero without a sign, and a number field draws its minus and plus as strokes of one weight rather than the hyphen of a font.
@@ -631,7 +631,7 @@ TEST_F(LayoutTest, ShowsNumbersWithoutANegativeZeroAndDrawsTheSignsOfNumberField
     EXPECT_EQ(std::ranges::find(texts, "-"), texts.end());
     EXPECT_EQ(std::ranges::find(texts, "+"), texts.end());
 
-    const math::Rect field = getBounds(*gui, "count");
+    const math::Rect2D field = getBounds(*gui, "count");
     const math::Color ink = getUi().getTheme().getColor(Theme::Color::Text);
     int strokes = 0;
     for (const graphics2d::Shape& shape : drawn.shapes) {

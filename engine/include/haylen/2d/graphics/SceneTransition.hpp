@@ -14,7 +14,7 @@
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -101,10 +101,10 @@ class SceneTransition final : public core::TransitionEffect {
     [[nodiscard]] static bool isVertical(Direction direction) noexcept;
 
     // Returns the part of the area that a rectangle of the unit square covers.
-    [[nodiscard]] static math::Rect getPlace(const math::Rect& area, const math::Rect& part) noexcept;
+    [[nodiscard]] static math::Rect2D getPlace(const math::Rect2D& area, const math::Rect2D& part) noexcept;
 
     // Returns the part of the texture, in pixels, that a rectangle of the unit square covers.
-    [[nodiscard]] static math::Rect getSource(const graphics::Texture& texture, const math::Rect& part) noexcept;
+    [[nodiscard]] static math::Rect2D getSource(const graphics::Texture& texture, const math::Rect2D& part) noexcept;
 
     // Returns a random number from 0 to 1 that only depends on the index.
     [[nodiscard]] static float getHash(int index) noexcept;
@@ -113,20 +113,20 @@ class SceneTransition final : public core::TransitionEffect {
     [[nodiscard]] static std::vector<math::Vec2> clip(std::span<const math::Vec2> polygon, math::Vec2 normal, float limit);
 
     // Draws a part of the texture, a rectangle of the unit square, over the target rectangle.
-    static void drawImage(Renderer2D& renderer, const graphics::Texture& texture, const math::Rect& target, math::Color tint = math::Color::white(), const math::Rect& part = {0.0F, 0.0F, 1.0F, 1.0F});
+    static void drawImage(Renderer2D& renderer, const graphics::Texture& texture, const math::Rect2D& target, math::Color tint = math::Color::white(), const math::Rect2D& part = {0.0F, 0.0F, 1.0F, 1.0F});
 
     // Draws the whole texture over the area scaled and turned around the pivot, a point of the unit square.
-    static void drawTransformed(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, math::Vec2 pivot, float scale, float rotation);
-    static void drawTurn(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, float angle, bool vertical, float scale);
+    static void drawTransformed(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, math::Vec2 pivot, float scale, float rotation);
+    static void drawTurn(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, float angle, bool vertical, float scale);
 
     // Draws the part of the texture inside a convex polygon of the unit square.
-    static void drawRegion(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, std::span<const math::Vec2> polygon);
+    static void drawRegion(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, std::span<const math::Vec2> polygon);
 
-    void drawGrid(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, float progress, bool wave) const;
-    void drawSplit(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress, bool columns) const;
-    void drawJump(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress) const;
-    void drawMotion(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress) const;
-    void drawBlend(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress, ImageBlend::Pattern pattern) const;
+    void drawGrid(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, float progress, bool wave) const;
+    void drawSplit(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress, bool columns) const;
+    void drawJump(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress) const;
+    void drawMotion(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress) const;
+    void drawBlend(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress, ImageBlend::Pattern pattern) const;
 
     Kind kind;
     Options options;

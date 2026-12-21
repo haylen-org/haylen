@@ -11,7 +11,7 @@
 
 #include "haylen/core/AppError.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -81,20 +81,20 @@ class ErrorScreen final {
     [[nodiscard]] float getMaxScroll() const noexcept {
         return maxScroll;
     }
-    [[nodiscard]] const math::Rect& getCopyButton() const noexcept {
+    [[nodiscard]] const math::Rect2D& getCopyButton() const noexcept {
         return copyButton;
     }
-    [[nodiscard]] const math::Rect& getRestartButton() const noexcept {
+    [[nodiscard]] const math::Rect2D& getRestartButton() const noexcept {
         return restartButton;
     }
 
     // The button that goes back to a recoverable app, empty when the app cannot go back.
-    [[nodiscard]] const math::Rect& getBackButton() const noexcept {
+    [[nodiscard]] const math::Rect2D& getBackButton() const noexcept {
         return backButton;
     }
 
     // The button that closes an app that another app launched, which starts again, empty for every other app.
-    [[nodiscard]] const math::Rect& getCloseButton() const noexcept {
+    [[nodiscard]] const math::Rect2D& getCloseButton() const noexcept {
         return closeButton;
     }
 
@@ -187,16 +187,16 @@ class ErrorScreen final {
     void release(math::Vec2 point);
     void scrollBy(float amount);
     void performAccessibility();
-    void publishAccessibility(const math::Rect& content);
-    void describe(std::size_t index, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value);
-    [[nodiscard]] math::Rect toFramebuffer(const math::Rect& bounds) const;
+    void publishAccessibility(const math::Rect2D& content);
+    void describe(std::size_t index, std::uint64_t id, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value);
+    [[nodiscard]] math::Rect2D toFramebuffer(const math::Rect2D& bounds) const;
 
     float drawLine(graphics::ScreenCanvas& canvas, text::Font& font, std::string_view text, math::Vec2 position, const text::Style& style) const;
     [[nodiscard]] float drawContent(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float width, float unit);
     [[nodiscard]] float drawExcerpt(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float width, float unit) const;
     [[nodiscard]] float drawStack(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float unit) const;
-    [[nodiscard]] float drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect& area, float unit);
-    [[nodiscard]] math::Rect drawAction(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const;
+    [[nodiscard]] float drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& area, float unit);
+    [[nodiscard]] math::Rect2D drawAction(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const;
 
     Engine& engine;
     core::AppError error;
@@ -208,15 +208,15 @@ class ErrorScreen final {
     std::optional<Drag> dragging;
     std::optional<Action> pressed;
     std::optional<std::uint64_t> finger;
-    math::Rect copyButton{};
-    math::Rect restartButton{};
-    math::Rect backButton{};
-    math::Rect closeButton{};
+    math::Rect2D copyButton{};
+    math::Rect2D restartButton{};
+    math::Rect2D backButton{};
+    math::Rect2D closeButton{};
     Action focused;
     bool canResume = true;
 
     // Where each text of the content and each button showed in the last frame, in design units, empty for the ones it did not show.
-    std::array<math::Rect, kPartCount> partBounds{};
+    std::array<math::Rect2D, kPartCount> partBounds{};
     std::vector<platform::AccessibilityElement> elements;
     std::vector<platform::Accessibility::Request> requests;
 

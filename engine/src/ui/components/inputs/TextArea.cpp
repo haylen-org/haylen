@@ -26,7 +26,7 @@ math::Vec2 TextArea::measureContent(LayoutContext& layout, const Constraints& co
     return size;
 }
 
-void TextArea::render(Context& context, const math::Rect&) {
+void TextArea::render(Context& context, const math::Rect2D&) {
     drawEntry(context, 0.0F, 0.0F, &scrolling);
 }
 

@@ -35,13 +35,13 @@ TEST_F(TextFieldLayoutTest, FollowsTheHeightOfEachLine) {
         ASSERT_EQ(laid.lines.size(), 2U);
         EXPECT_EQ(laid.lines[0].box.height < laid.lines[1].box.height, lineHeight == text::LineHeight::Natural);
 
-        std::vector<math::Rect> boxes;
+        std::vector<math::Rect2D> boxes;
         field.getSelection(0, codePoints.size(), boxes);
         ASSERT_EQ(boxes.size(), 2U);
 
         for (std::size_t index = 0; index < laid.lines.size(); ++index) {
             const text::Layout::Line& line = laid.lines[index];
-            const math::Rect caret = field.getCaret(line.begin);
+            const math::Rect2D caret = field.getCaret(line.begin);
             EXPECT_FLOAT_EQ(caret.y, line.box.y);
             EXPECT_FLOAT_EQ(caret.height, line.box.height);
             EXPECT_FLOAT_EQ(boxes[index].y, line.box.y);
@@ -67,7 +67,7 @@ TEST_F(TextFieldLayoutTest, SplitsTheCaretWhereTheDirectionChanges) {
     const text::Layout& laid = field.getLayout();
     ASSERT_TRUE(laid.lines[0].rightToLeft);
 
-    const std::optional<math::Rect> split = field.getSplitCaret(5);
+    const std::optional<math::Rect2D> split = field.getSplitCaret(5);
     ASSERT_TRUE(split);
     const text::Layout::Character& lastLatin = *std::ranges::find(laid.characters, 8U, &text::Layout::Character::end);
     const text::Layout::Character& firstLatin = *std::ranges::find(laid.characters, 5U, &text::Layout::Character::begin);

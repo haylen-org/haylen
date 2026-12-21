@@ -27,7 +27,7 @@ Debug.image = '@overview'
 Debug.imageHeight = 236
 -- The colors `camera:drawDebug` and `rig:drawDebug` draw with, which the legend names.
 Debug.legend = {{'View', '#FFFFFFFF'}, {'Limits', '#FFFF5A4A'}, {'Free box', '#FFFFD84A'}, {'Target', '#FF4AD8FF'}}
-Debug.limits = m.rect(-1800, -1000, 3600, 2000)
+Debug.limits = m.rect2d(-1800, -1000, 3600, 2000)
 Debug.route = {{-400, 230, 0.6}, {800, 640}, {1500, 560, 0.6}, {800, 640}, {-1000, 60, 0.6}, {-1700, 330, 0.6}}
 
 function Debug:init(entry)

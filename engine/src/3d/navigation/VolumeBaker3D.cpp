@@ -40,7 +40,7 @@ std::shared_ptr<NavVolume3D::State> VolumeBaker3D::bake(const SourceGeometry& so
     const auto bakeParts = [&space, &parts](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
             Part& part = parts[index];
-            const math::Box grown = getNodeBox(space, part.min, part.level).expanded(space.radius);
+            const math::Box3D grown = getNodeBox(space, part.min, part.level).expanded(space.radius);
             for (std::size_t triangle = 0; triangle < space.triangles.size(); ++triangle) {
                 if (space.triangleBounds[triangle].intersects(grown)) {
                     part.triangles.push_back(static_cast<std::uint32_t>(triangle));
@@ -77,7 +77,7 @@ VolumeBaker3D::Space VolumeBaker3D::makeSpace(const SourceGeometry& source, cons
         throw std::invalid_argument("A navigation volume fills the bounds of its geometry, which holds no triangles, so give it the setting \"bounds\".");
     }
 
-    const math::Box bounds = settings.bounds.value_or(source.getBounds());
+    const math::Box3D bounds = settings.bounds.value_or(source.getBounds());
     const math::Vec3 size = bounds.getSize();
     std::uint32_t longest = 1;
     for (const float length : {size.x, size.y, size.z}) {
@@ -111,9 +111,9 @@ VolumeBaker3D::Space VolumeBaker3D::makeSpace(const SourceGeometry& source, cons
     space.triangles.reserve(source.getTriangleCount());
     space.triangleBounds.reserve(source.getTriangleCount());
     for (std::size_t triangle = 0; triangle < source.getTriangleCount(); ++triangle) {
-        const math::Triangle placed{vertexAt(corners[triangle * 3]), vertexAt(corners[triangle * 3 + 1]), vertexAt(corners[triangle * 3 + 2])};
+        const math::Triangle3D placed{vertexAt(corners[triangle * 3]), vertexAt(corners[triangle * 3 + 1]), vertexAt(corners[triangle * 3 + 2])};
         space.triangles.push_back(placed);
-        space.triangleBounds.push_back(math::Box{math::Vec3::min(placed.a, math::Vec3::min(placed.b, placed.c)), math::Vec3::max(placed.a, math::Vec3::max(placed.b, placed.c))});
+        space.triangleBounds.push_back(math::Box3D{math::Vec3::min(placed.a, math::Vec3::min(placed.b, placed.c)), math::Vec3::max(placed.a, math::Vec3::max(placed.b, placed.c))});
     }
 
     // The volumes of the geometry name their areas by the names of the geometry, which take the next free area of the volume as they first appear.
@@ -139,7 +139,7 @@ VolumeBaker3D::Space VolumeBaker3D::makeSpace(const SourceGeometry& source, cons
     return space;
 }
 
-math::Box VolumeBaker3D::getNodeBox(const Space& space, Voxel min, int level) noexcept {
+math::Box3D VolumeBaker3D::getNodeBox(const Space& space, Voxel min, int level) noexcept {
     const float size = static_cast<float>(std::uint32_t{1} << static_cast<std::uint32_t>(level)) * space.cellSize;
     const math::Vec3 low = space.origin + math::Vec3{static_cast<float>(min[0]), static_cast<float>(min[1]), static_cast<float>(min[2])} * space.cellSize;
     return {low, low + math::Vec3{size, size, size}};
@@ -156,8 +156,8 @@ VolumeBaker3D::Node VolumeBaker3D::bakeNode(const Space& space, Part& part, Voxe
     }
 
     // The triangles and volumes that reach this node, on top of the stacks of the part, which the children read and which go once the node is baked.
-    const math::Box box = getNodeBox(space, min, level);
-    const math::Box grown = box.expanded(space.radius);
+    const math::Box3D box = getNodeBox(space, min, level);
+    const math::Box3D grown = box.expanded(space.radius);
     const std::size_t triangleBegin = part.triangles.size();
     for (std::size_t entry = triangles.first; entry < triangles.second; ++entry) {
         const std::uint32_t triangle = part.triangles[entry];
@@ -286,7 +286,7 @@ bool VolumeBaker3D::contains(const Prism& prism, math::Vec2 point) noexcept {
 }
 
 // A convex outline and a box on the ground are apart when the axes of the box or the normal of an edge of the outline separate their shadows.
-bool VolumeBaker3D::overlaps(const Prism& prism, const math::Box& box) noexcept {
+bool VolumeBaker3D::overlaps(const Prism& prism, const math::Box3D& box) noexcept {
     if (prism.bottom > box.max.y || prism.top < box.min.y) {
         return false;
     }

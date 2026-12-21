@@ -375,7 +375,7 @@ void RichText::applyReveal(Layout& revealed, std::size_t visible) {
             continue;
         }
 
-        const math::Rect& last = revealed.characters[visible - 1].box;
+        const math::Rect2D& last = revealed.characters[visible - 1].box;
         if (box.rightToLeft) {
             const float right = box.rect.getRight();
             box.rect.x = std::min(last.x, right);

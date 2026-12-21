@@ -9,7 +9,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/input/MouseButton.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
@@ -92,7 +92,7 @@ TEST_F(EventQueueServiceTest, CarriesEveryFieldOfAnEventThroughTheContract) {
     const Event system = EventQueueService::fromContract({.type = EventQueueClient::Type::LowMemory, .textAction = EventQueueClient::TextAction::Dismissed, .keyboardFrame = {0.0F, 300.0F, 400.0F, 200.0F}, .online = true, .memoryLevel = SystemStateClient::MemoryLevel::Critical});
     EXPECT_EQ(system.memoryLevel, Event::MemoryLevel::Critical);
     EXPECT_EQ(system.textAction, TextInput::Action::Dismissed);
-    EXPECT_EQ(system.keyboardFrame, (math::Rect{0.0F, 300.0F, 400.0F, 200.0F}));
+    EXPECT_EQ(system.keyboardFrame, (math::Rect2D{0.0F, 300.0F, 400.0F, 200.0F}));
     EXPECT_TRUE(system.online);
 }
 

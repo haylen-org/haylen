@@ -31,7 +31,7 @@ bool TileLayerCollision2D::isFull(int column, int row) const noexcept {
     return found != cells.end() && found->second.cell.full;
 }
 
-math::Rect TileLayerCollision2D::cellBounds(int column, int row) const noexcept {
+math::Rect2D TileLayerCollision2D::cellBounds(int column, int row) const noexcept {
     return {origin.x + static_cast<float>(column) * cellSize.x, origin.y + static_cast<float>(row) * cellSize.y, cellSize.x, cellSize.y};
 }
 
@@ -56,16 +56,16 @@ void TileLayerCollision2D::setCell(int column, int row, Cell value) {
     }
 
     // Every outline winds the same way, so overlapping shapes add up instead of cutting holes into each other.
-    for (math::Polygon::Outline& outline : value.outlines) {
+    for (math::Polygon2D::Outline& outline : value.outlines) {
         if (math::Geometry2D::signedArea(outline) < 0.0F) {
             std::reverse(outline.begin(), outline.end());
         }
     }
 
     // Shapes that stand out of their cell widen the neighborhood where regions look for touching shapes.
-    const math::Rect own = cellBounds(column, row);
-    math::Rect bounds = value.full ? own : math::Geometry2D::bounds(value.outlines.empty() ? std::span<const math::Vec2>{} : value.outlines.front());
-    for (const math::Polygon::Outline& outline : value.outlines) {
+    const math::Rect2D own = cellBounds(column, row);
+    math::Rect2D bounds = value.full ? own : math::Geometry2D::bounds(value.outlines.empty() ? std::span<const math::Vec2>{} : value.outlines.front());
+    for (const math::Polygon2D::Outline& outline : value.outlines) {
         bounds = bounds.merged(math::Geometry2D::bounds(outline));
     }
 
@@ -144,7 +144,7 @@ void TileLayerCollision2D::gather(std::int64_t seed) {
     const int reach = getReach();
     for (std::size_t next = 0; next < region.cells.size(); ++next) {
         const std::int64_t cell = region.cells[next];
-        const math::Rect near = cells.at(cell).bounds.expanded(kTouch);
+        const math::Rect2D near = cells.at(cell).bounds.expanded(kTouch);
         for (int row = rowOf(cell) - reach; row <= rowOf(cell) + reach; ++row) {
             for (int column = columnOf(cell) - reach; column <= columnOf(cell) + reach; ++column) {
                 const std::int64_t neighbor = key(column, row);
@@ -162,7 +162,7 @@ void TileLayerCollision2D::gather(std::int64_t seed) {
     build(region);
 }
 
-std::vector<math::Polygon::Outline> TileLayerCollision2D::traceFullCells(std::span<const std::int64_t> full) const {
+std::vector<math::Polygon2D::Outline> TileLayerCollision2D::traceFullCells(std::span<const std::int64_t> full) const {
     std::vector<Edge> edges;
     std::unordered_map<std::int64_t, std::array<int, 2>> starts;
     for (const std::int64_t cell : full) {
@@ -183,13 +183,13 @@ std::vector<math::Polygon::Outline> TileLayerCollision2D::traceFullCells(std::sp
         }
     }
 
-    std::vector<math::Polygon::Outline> outlines;
+    std::vector<math::Polygon2D::Outline> outlines;
     for (std::size_t first = 0; first < edges.size(); ++first) {
         if (edges[first].traced) {
             continue;
         }
 
-        math::Polygon::Outline outline;
+        math::Polygon2D::Outline outline;
         int incoming = edges[first].direction;
         std::size_t current = first;
         do {
@@ -219,7 +219,7 @@ std::vector<math::Polygon::Outline> TileLayerCollision2D::traceFullCells(std::sp
 
 void TileLayerCollision2D::build(Region& region) {
     std::vector<std::int64_t> full;
-    std::vector<math::Polygon::Outline> partial;
+    std::vector<math::Polygon2D::Outline> partial;
     for (const std::int64_t cell : region.cells) {
         const Cell& stored = cells.at(cell).cell;
         if (stored.full) {
@@ -229,14 +229,14 @@ void TileLayerCollision2D::build(Region& region) {
         partial.insert(partial.end(), stored.outlines.begin(), stored.outlines.end());
     }
 
-    std::vector<math::Polygon::Outline> outlines = traceFullCells(full);
+    std::vector<math::Polygon2D::Outline> outlines = traceFullCells(full);
     if (!partial.empty()) {
-        outlines = math::Polygon::unite(outlines, partial);
+        outlines = math::Polygon2D::unite(outlines, partial);
     }
 
     // A chain loop needs four corners, so a lone triangle stays a polygon.
-    for (const math::Polygon::Outline& outline : outlines) {
-        const math::Polygon::Outline points = math::Polygon::simplify(outline, kStraightness);
+    for (const math::Polygon2D::Outline& outline : outlines) {
+        const math::Polygon2D::Outline points = math::Polygon2D::simplify(outline, kStraightness);
         if (points.size() < 3) {
             continue;
         }

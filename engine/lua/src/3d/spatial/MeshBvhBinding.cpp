@@ -164,14 +164,14 @@ int MeshBvhBinding::closestPoint(lua_State* L) {
 
 int MeshBvhBinding::queryBox(lua_State* L) {
     ScriptedMesh3D& self = lua::Userdata::check<ScriptedMesh3D>(L, 1);
-    self.mesh.queryBox(lua::Stack::read<haylen::math::Box>(L, 2), self.triangles);
+    self.mesh.queryBox(lua::Stack::read<haylen::math::Box3D>(L, 2), self.triangles);
     pushTriangles(L, self.triangles, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
 }
 
 int MeshBvhBinding::querySphere(lua_State* L) {
     ScriptedMesh3D& self = lua::Userdata::check<ScriptedMesh3D>(L, 1);
-    self.mesh.querySphere(lua::Stack::read<haylen::math::Sphere>(L, 2), self.triangles);
+    self.mesh.querySphere(lua::Stack::read<haylen::math::Sphere3D>(L, 2), self.triangles);
     pushTriangles(L, self.triangles, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
 }

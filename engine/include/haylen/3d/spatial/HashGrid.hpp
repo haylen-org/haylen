@@ -11,10 +11,10 @@
 #include "haylen/3d/spatial/Cell.hpp"
 #include "haylen/3d/spatial/Neighbor.hpp"
 #include "haylen/3d/spatial/RayHit.hpp"
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::spatial3d {
@@ -26,15 +26,15 @@ class HashGrid final {
     explicit HashGrid(float gridCellSize);
 
     // Adds an entry, or moves an existing one to new bounds.
-    void set(std::uint64_t id, const math::Box& bounds);
+    void set(std::uint64_t id, const math::Box3D& bounds);
 
     // Sets every entry of the batch in order, the same as calling `set` for each id with the bounds at the same position. It checks every entry before it sets any, so a batch with a wrong entry or counts that differ throws `std::invalid_argument` and changes nothing.
-    void setAll(std::span<const std::uint64_t> ids, std::span<const math::Box> bounds);
+    void setAll(std::span<const std::uint64_t> ids, std::span<const math::Box3D> bounds);
     bool remove(std::uint64_t id);
     void clear() noexcept;
 
     [[nodiscard]] bool contains(std::uint64_t id) const;
-    [[nodiscard]] std::optional<math::Box> getBounds(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Box3D> getBounds(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return entries.size();
     }
@@ -43,12 +43,12 @@ class HashGrid final {
     }
 
     // Queries fill `ids` with each matching id once, in ascending order, so results never depend on insertion history.
-    void query(const math::Box& area, std::vector<std::uint64_t>& ids) const;
-    void querySphere(const math::Sphere& sphere, std::vector<std::uint64_t>& ids) const;
+    void query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const;
+    void querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const;
 
     // Fills `ids` with the entries whose bounds the frustum does not classify as outside, testing each entry once, since a frustum reaches across far more cells than its entries fill.
-    void queryFrustum(const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const;
+    void queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const;
 
     // Fills `hits` with the entries the ray crosses, sorted by distance and then by id, keeping at most `limit` hits unless the limit is zero. The ray only travels across the cells that ever held entries, so its length may be infinite.
     void raycast(const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
@@ -75,7 +75,7 @@ class HashGrid final {
     };
 
     struct Entry {
-        math::Box bounds;
+        math::Box3D bounds;
         CellRange cells;
     };
 
@@ -88,15 +88,15 @@ class HashGrid final {
 
     // Returns the cell of a coordinate as a whole number, which is infinite when the coordinate lies too far for any cell.
     [[nodiscard]] float cellOf(float value) const noexcept;
-    [[nodiscard]] std::array<float, 6> getCellLimits(const math::Box& bounds) const noexcept;
+    [[nodiscard]] std::array<float, 6> getCellLimits(const math::Box3D& bounds) const noexcept;
 
     // Throws `std::invalid_argument` for bounds that are not valid or cover too many cells or cells too far away.
-    void requireCells(const math::Box& bounds) const;
-    [[nodiscard]] CellRange entryCellsOf(const math::Box& bounds) const;
+    void requireCells(const math::Box3D& bounds) const;
+    [[nodiscard]] CellRange entryCellsOf(const math::Box3D& bounds) const;
 
     // Returns the cells of an area that lie inside the occupied cells, which is empty when the area misses them.
-    [[nodiscard]] CellRange occupiedCellsOf(const math::Box& area) const noexcept;
-    [[nodiscard]] math::Box getOccupiedBox() const noexcept;
+    [[nodiscard]] CellRange occupiedCellsOf(const math::Box3D& area) const noexcept;
+    [[nodiscard]] math::Box3D getOccupiedBox() const noexcept;
 
     // Gathers the ids of the cells into `ids`, each once and in ascending order.
     void collect(const CellRange& cells, std::vector<std::uint64_t>& ids) const;

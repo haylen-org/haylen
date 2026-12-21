@@ -112,7 +112,7 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
     keyboardOffset = LayoutContext::roundTo(keyboardLift, frameViewport.getPixelsPerUnit().y * uiScale);
 }
 
-void TextSession::addField(ImGuiID id, const math::Rect& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions) {
+void TextSession::addField(ImGuiID id, const math::Rect2D& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions) {
     fields.push_back({.id = id, .bounds = fieldBounds, .lift = lift, .options = fieldOptions, .form = currentForm});
 
     // The texts outlive the frame in the place of their field, so a field whose text did not grow reuses the storage of the frames before.
@@ -299,9 +299,9 @@ bool TextSession::takeFocus(ImGuiID id) noexcept {
     return true;
 }
 
-void TextSession::placeEditMenu(const math::Rect& selection) noexcept {
+void TextSession::placeEditMenu(const math::Rect2D& selection) noexcept {
     if (menuRequest) {
-        menuRequest->target = menuRequest->point ? math::Rect{menuRequest->point->x, menuRequest->point->y, 0.0F, 0.0F} : selection;
+        menuRequest->target = menuRequest->point ? math::Rect2D{menuRequest->point->x, menuRequest->point->y, 0.0F, 0.0F} : selection;
     }
 }
 
@@ -387,8 +387,8 @@ void TextSession::publish(bool plainKeyboard) {
         }
     } else if (!composing && !isOpenedByAHeldPress()) {
         // The field compares with the one the platform has in place, so a field that did not change costs no copy of its text.
-        const math::Rect fieldBounds = toFramebuffer(bounds);
-        const math::Rect caret = toFramebuffer(caretRect);
+        const math::Rect2D fieldBounds = toFramebuffer(bounds);
+        const math::Rect2D caret = toFramebuffer(caretRect);
         const bool sameText = published && published->id == active && published->revision == revision && published->text == text && published->selectionStart == selectionStart && published->selectionEnd == selectionEnd;
         const bool same = sameText && published->bounds == fieldBounds && published->caret == caret && published->options == options && published->form == form;
         if (!same) {
@@ -423,8 +423,8 @@ bool TextSession::isOpenedByAHeldPress() const {
     return opening && std::ranges::any_of(kAcceptKeys, [](ImGuiKey key) { return ImGui::IsKeyDown(key); });
 }
 
-math::Rect TextSession::toFramebuffer(const math::Rect& rect) const noexcept {
-    return math::Rect::fromMinMax(viewport.toFramebuffer(rect.getMin() * scale + origin), viewport.toFramebuffer(rect.getMax() * scale + origin));
+math::Rect2D TextSession::toFramebuffer(const math::Rect2D& rect) const noexcept {
+    return math::Rect2D::fromMinMax(viewport.toFramebuffer(rect.getMin() * scale + origin), viewport.toFramebuffer(rect.getMax() * scale + origin));
 }
 
 // The list is rebuilt every frame in storage kept from the frames before, with the text that each field holds, and the platform hears it only when it or the slop of a tap changes. A press that travels the slop of a drag scrolls instead of tapping.

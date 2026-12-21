@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "platform/AccessibilityElements.hpp"
@@ -298,7 +298,7 @@ class LinuxAccessibility final {
 
     [[nodiscard]] Object findObject(const char* path) const;
     [[nodiscard]] std::optional<AccessibilityElement> findElement(std::uint64_t id) const;
-    [[nodiscard]] std::optional<math::Rect> getScreenBounds(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Rect2D> getScreenBounds(std::uint64_t id) const;
     [[nodiscard]] std::string getPath(const Object& object) const;
     [[nodiscard]] void* newReference(const Object& object) const;
     [[nodiscard]] Object getParent(const Object& object) const;
@@ -311,7 +311,7 @@ class LinuxAccessibility final {
     [[nodiscard]] std::string_view getRoleName(const Object& object) const;
     [[nodiscard]] std::array<std::uint32_t, 2> getStates(const Object& object) const;
     [[nodiscard]] static std::array<std::uint32_t, 2> getStates(const AccessibilityElement& element, bool focused);
-    [[nodiscard]] math::Rect getBounds(const Object& object, std::uint32_t coordinates) const;
+    [[nodiscard]] math::Rect2D getBounds(const Object& object, std::uint32_t coordinates) const;
     [[nodiscard]] Object findAt(const Object& object, math::Vec2 point) const;
     [[nodiscard]] static std::vector<AccessibilityElement::Action> getActions(const AccessibilityElement& element);
     [[nodiscard]] static bool hasValue(const AccessibilityElement& element) noexcept;
@@ -326,7 +326,7 @@ class LinuxAccessibility final {
     void answerEditableText(const Object& object, const char* method, void* parameters, void* invocation);
     void perform(const Object& object, AccessibilityElement::Action action);
     void performText(const Object& object, AccessibilityElement::Action action, std::uint32_t first, std::uint32_t last, std::string replacement);
-    [[nodiscard]] void* newRectangle(const math::Rect& area) const;
+    [[nodiscard]] void* newRectangle(const math::Rect2D& area) const;
     [[nodiscard]] void* newEmptyList(const char* type) const;
 
     void emit(const Object& object, const char* interface, const char* signal, const char* detail, int first, int second, void* data);

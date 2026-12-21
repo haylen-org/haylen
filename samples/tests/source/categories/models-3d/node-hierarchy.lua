@@ -40,11 +40,11 @@ function NodeHierarchy:enter()
     self.picked = 'Boom'
     self.hook = self.joints.Hook.node
     self.base = self.model.tree:find('model/Base')
-    self:look({bounds = m.box({-0.8, 0, -0.8}, {3, 2.2, 0.8})})
+    self:look({bounds = m.box3d({-0.8, 0, -0.8}, {3, 2.2, 0.8})})
     self:ground({size = m.vec2(9, 9), center = m.vec2(0, 0)})
     self:legend({{Test.warm, 'Turns with the picked part'}, {Test.accent, 'Stays still'}})
 
-    self:addHandle({id = 'crane', text = 'Crane', box = m.box({-1.5, 0, -1.5}, {1.5, 0, 1.5}), color = Test.warm, get = function() return self.base.position end, set = function(point) self.base.position = point end})
+    self:addHandle({id = 'crane', text = 'Crane', box = m.box3d({-1.5, 0, -1.5}, {1.5, 0, 1.5}), color = Test.warm, get = function() return self.base.position end, set = function(point) self.base.position = point end})
     self:frame({
         hint = 'Turning a part turns every part under it, since a node places its children in its own space. The base moves the whole crane. A hook that does not inherit the rotation of the arm stays upright and hangs straight down wherever the arm points.',
         controls = {

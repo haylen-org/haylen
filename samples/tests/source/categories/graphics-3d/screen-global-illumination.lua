@@ -24,8 +24,8 @@ ScreenGlobalIllumination.wallColors = {
 
 -- The height of the spot under the open top of the room, the part of the room that the spot and its patch stay in, the part of the floor that the box stays on, and the size of the box.
 ScreenGlobalIllumination.spotHeight = 3.6
-ScreenGlobalIllumination.inside = m.box({-1.7, 0, -1.7}, {1.7, 4, 1.9})
-ScreenGlobalIllumination.boxFloor = m.box({-1.4, 0, -1.4}, {1.4, 4, 1.9})
+ScreenGlobalIllumination.inside = m.box3d({-1.7, 0, -1.7}, {1.7, 4, 1.9})
+ScreenGlobalIllumination.boxFloor = m.box3d({-1.4, 0, -1.4}, {1.4, 4, 1.9})
 ScreenGlobalIllumination.boxSize = 0.8
 
 ScreenGlobalIllumination.code = [[
@@ -35,7 +35,7 @@ camera.effects = {'roomBounce'}
 print(bounce:support().state, graphics3d.tier())]]
 
 function ScreenGlobalIllumination:enter()
-    self:look({bounds = m.box({-2, 0, -2}, {2, 3.6, 2}), yaw = ScreenGlobalIllumination.yaw, pitch = ScreenGlobalIllumination.pitch})
+    self:look({bounds = m.box3d({-2, 0, -2}, {2, 3.6, 2}), yaw = ScreenGlobalIllumination.yaw, pitch = ScreenGlobalIllumination.pitch})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
     local white = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.85, b = 0.82, a = 1}, roughness = 0.9})
@@ -104,7 +104,7 @@ end
 
 -- A tap or the action button points the spot at the point of the floor that it meets.
 function ScreenGlobalIllumination:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         local inside = ScreenGlobalIllumination.inside
         self:pointAt(m.vec3(m.clamp(hit.point.x, inside.min.x, inside.max.x), 0, m.clamp(hit.point.z, inside.min.z, inside.max.z)))

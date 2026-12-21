@@ -35,7 +35,7 @@ Water.parts = {
 }
 
 -- The boats and the crates that float beside them, which the camera frames from above so the holds show, without the far sea around them.
-Water.subject = m.box({-3.4, -0.6, -1.2}, {2.4, 0.8, 1.2})
+Water.subject = m.box3d({-3.4, -0.6, -1.2}, {2.4, 0.8, 1.2})
 
 -- The hold between the tanks, from the floor up past the water line, which the exclusion of the second world keeps dry.
 Water.hold = {position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}

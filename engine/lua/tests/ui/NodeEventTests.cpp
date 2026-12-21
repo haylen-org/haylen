@@ -185,7 +185,7 @@ TEST_F(NodeEventTest, NeverClicksAButtonAFingerFlickedOrTheSystemCancelled) {
 
 TEST_F(NodeEventTest, KeepsTheFingerThatDragsASlider) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "slider", "id": "volume", "value": 0, "width": 600}]})");
-    const haylen::math::Rect track = getBounds(*gui, "volume");
+    const haylen::math::Rect2D track = getBounds(*gui, "volume");
     touch(haylen::platform::Event::Type::TouchBegan, 1, {track.x + 4.0F, track.getCenter().y});
     frames(2);
 
@@ -202,7 +202,7 @@ TEST_F(NodeEventTest, KeepsTheFingerThatDragsASlider) {
 TEST_F(NodeEventTest, ReportsThePointerOverANode) {
     const std::vector<Notice> pointing{Notice::Hover, Notice::Press, Notice::Drag, Notice::Release, Notice::Scroll};
     auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "card", "id": "card", "width": 300, "height": 200, "children": [{"kind": "button", "id": "inner", "text": "Inner"}]}, {"kind": "label", "id": "away", "text": "Away"}]})", {{"card", pointing}, {"inner", {Notice::Press}}});
-    const haylen::math::Rect card = getBounds(*gui, "card");
+    const haylen::math::Rect2D card = getBounds(*gui, "card");
     const haylen::math::Vec2 inside = getBounds(*gui, "inner").getCenter();
     const haylen::math::Vec2 outside = getBounds(*gui, "away").getCenter();
 

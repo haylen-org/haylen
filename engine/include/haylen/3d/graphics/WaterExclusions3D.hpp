@@ -4,7 +4,7 @@
 #include <span>
 
 #include "haylen/3d/graphics/Material3D.hpp"
-#include "haylen/math/Obb.hpp"
+#include "haylen/math/Obb3D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -15,7 +15,7 @@ class WaterExclusions3D final {
     static constexpr std::size_t kMaxBoxes = 8;
 
     // Writes the boxes in the world into the uniforms of the material, without allocating. Throws `std::invalid_argument` for a material whose shader has no exclusions of water, more than `kMaxBoxes` boxes or a box whose numbers are not finite or whose half extents are not above zero.
-    static void write(Material3D& material, std::span<const math::Obb> boxes);
+    static void write(Material3D& material, std::span<const math::Obb3D> boxes);
 
   private:
     static constexpr std::size_t kRowsPerBox = 3;

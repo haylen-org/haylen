@@ -6,7 +6,7 @@
 #include <string_view>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 
@@ -55,7 +55,7 @@ struct Anchor {
     [[nodiscard]] std::string_view getName() const noexcept;
 
     // Returns where a node of the measured size goes inside the area, taking the whole area along stretched axes.
-    [[nodiscard]] math::Rect place(math::Vec2 size, const math::Rect& area) const noexcept;
+    [[nodiscard]] math::Rect2D place(math::Vec2 size, const math::Rect2D& area) const noexcept;
 };
 
 } // namespace haylen::ui

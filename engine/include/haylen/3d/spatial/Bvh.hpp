@@ -10,10 +10,10 @@
 #include "haylen/3d/spatial/BvhNodes.hpp"
 #include "haylen/3d/spatial/Neighbor.hpp"
 #include "haylen/3d/spatial/RayHit.hpp"
-#include "haylen/math/Box.hpp"
-#include "haylen/math/Frustum.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::spatial3d {
@@ -21,10 +21,10 @@ namespace haylen::spatial3d {
 // A bounding volume hierarchy built once over boxes by the surface area heuristic, the fastest structure to query for content that rarely changes, such as the props of a level. Entries that only move keep the tree with `refit`, and entries that come or go need `build`. Querying a tree changed since its last build or refit throws `std::logic_error`. Queries follow the rules of `HashGrid`.
 class Bvh final {
   public:
-    void set(std::uint64_t id, const math::Box& bounds);
+    void set(std::uint64_t id, const math::Box3D& bounds);
 
     // Sets every entry of the batch in order, the same as calling `set` for each id with the bounds at the same position. It checks every entry before it sets any, so a batch with a wrong entry or counts that differ throws `std::invalid_argument` and changes nothing.
-    void setAll(std::span<const std::uint64_t> ids, std::span<const math::Box> bounds);
+    void setAll(std::span<const std::uint64_t> ids, std::span<const math::Box3D> bounds);
     bool remove(std::uint64_t id);
     void clear() noexcept;
 
@@ -39,7 +39,7 @@ class Bvh final {
     }
 
     [[nodiscard]] bool contains(std::uint64_t id) const;
-    [[nodiscard]] std::optional<math::Box> getBounds(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Box3D> getBounds(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return entries.size();
     }
@@ -52,10 +52,10 @@ class Bvh final {
         return tree.getDepth();
     }
 
-    void query(const math::Box& area, std::vector<std::uint64_t>& ids) const;
-    void querySphere(const math::Sphere& sphere, std::vector<std::uint64_t>& ids) const;
+    void query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const;
+    void querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const;
-    void queryFrustum(const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const;
+    void queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const;
     void raycast(const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
     void nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
 
@@ -68,7 +68,7 @@ class Bvh final {
 
     struct Entry {
         std::uint64_t id = 0;
-        math::Box bounds;
+        math::Box3D bounds;
     };
 
     void requireBuilt() const;

@@ -36,10 +36,10 @@ function Units:enter()
     self.height = 5
     self:build()
     -- The view frames the floor and the pole up to the highest drop of the slider.
-    self:look({pitch = math.rad(12), bounds = m.box({-4, 0, -2}, {4, Units.poleHeight + 0.5, 2})})
+    self:look({pitch = math.rad(12), bounds = m.box3d({-4, 0, -2}, {4, Units.poleHeight + 0.5, 2})})
     self.dropLabels = {}
     for pane = 1, Units.panes do
-        self.dropLabels[pane] = self:label({text = self:dropText(), at = self:dropPoint(), box = m.box({-0.5, -0.1, -0.15}, {0.5, 0.1, 0.15}), side = 'left', pane = pane})
+        self.dropLabels[pane] = self:label({text = self:dropText(), at = self:dropPoint(), box = m.box3d({-0.5, -0.1, -0.15}, {0.5, 0.1, 0.15}), side = 'left', pane = pane})
     end
     self:frame{
         code = self:source(),

@@ -11,7 +11,7 @@
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/math/Ray2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::tiled {
@@ -75,7 +75,7 @@ class MapQuery final {
     static constexpr int kCurveSegments = 16;
 
     // Returns the cells a tile layer holds as a rectangle in cell coordinates, which spans every chunk of an infinite map.
-    [[nodiscard]] static math::Rect getCellBounds(const Layer& layer) noexcept;
+    [[nodiscard]] static math::Rect2D getCellBounds(const Layer& layer) noexcept;
 
     // Finds a layer by name depth first, together with the sum of its own offset and those of its groups.
     [[nodiscard]] std::optional<std::pair<const Layer*, math::Vec2>> findLayer(std::string_view name) const;

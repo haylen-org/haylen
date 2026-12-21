@@ -77,7 +77,7 @@ void ViewportPlugin::remap() {
         engine->requestRedraw();
     }
 
-    const math::Rect safe = mapping.getSafeRect();
+    const math::Rect2D safe = mapping.getSafeRect();
     if (safe != previous.getSafeRect()) {
         engine->getEvents().emit(core::Engine::WindowSafeAreaChanged{.x = safe.x, .y = safe.y, .width = safe.width, .height = safe.height});
     }

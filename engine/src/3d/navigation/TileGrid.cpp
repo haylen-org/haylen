@@ -6,7 +6,7 @@
 
 namespace haylen::navigation3d {
 
-TileGrid TileGrid::make(const BuildSettings& settings, const math::Box& area) {
+TileGrid TileGrid::make(const BuildSettings& settings, const math::Box3D& area) {
     TileGrid grid;
     grid.bounds = area;
     grid.tileCells = settings.getTileCells();
@@ -25,14 +25,14 @@ TileGrid TileGrid::make(const BuildSettings& settings, const math::Box& area) {
     return grid;
 }
 
-math::Box TileGrid::getColumnBounds(int x, int z) const noexcept {
+math::Box3D TileGrid::getColumnBounds(int x, int z) const noexcept {
     const math::Vec3 min{bounds.min.x + static_cast<float>(x) * tileWorld, bounds.min.y, bounds.min.z + static_cast<float>(z) * tileWorld};
     return {min, math::Vec3{min.x + tileWorld, bounds.max.y, min.z + tileWorld}};
 }
 
-math::Box TileGrid::getBakeBounds(int x, int z, float cellSize) const noexcept {
+math::Box3D TileGrid::getBakeBounds(int x, int z, float cellSize) const noexcept {
     const float border = static_cast<float>(borderCells) * cellSize;
-    const math::Box column = getColumnBounds(x, z);
+    const math::Box3D column = getColumnBounds(x, z);
     return {column.min - math::Vec3{border, 0.0F, border}, column.max + math::Vec3{border, 0.0F, border}};
 }
 
@@ -41,7 +41,7 @@ int TileGrid::getCell(float value, float origin, int count) const noexcept {
     return static_cast<int>(std::clamp(cell, -1.0, static_cast<double>(count)));
 }
 
-TileGrid::Range TileGrid::getRange(const math::Box& area) const noexcept {
+TileGrid::Range TileGrid::getRange(const math::Box3D& area) const noexcept {
     Range range;
     range.minX = std::max(0, getCell(area.min.x, bounds.min.x, columns));
     range.minZ = std::max(0, getCell(area.min.z, bounds.min.z, rows));

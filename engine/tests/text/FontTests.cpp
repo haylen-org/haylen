@@ -20,7 +20,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureResource.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -267,7 +267,7 @@ TEST(FontTest, UploadsOnlyTheRegionOfTheGlyphsThatTheDrawsOfAFrameAdded) {
     const graphics::Texture page = font.getPage(0);
     const std::uint64_t image = page.getResource()->getImage().id;
 
-    std::optional<math::Rect> added;
+    std::optional<math::Rect2D> added;
     for (const char* line : {"Harbor", "Lighthouse", "Quay 42", "Market", "Pier & dock", "Zephyr"}) {
         const std::shared_ptr<const text::Layout> layout = font.layout(line, {.size = 24.0F});
         ASSERT_NE(layout, nullptr);

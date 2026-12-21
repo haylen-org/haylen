@@ -9,7 +9,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
@@ -44,7 +44,7 @@ class TouchStick final : public Component {
 
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context&) override;
 
@@ -61,7 +61,7 @@ class TouchStick final : public Component {
 
     static constexpr float kKnobScale = 0.45F;
 
-    [[nodiscard]] math::Vec2 placeCenter(const math::Rect& bounds, math::Vec2 pointer);
+    [[nodiscard]] math::Vec2 placeCenter(const math::Rect2D& bounds, math::Vec2 pointer);
     void show(const Pose& value);
     void paintBase(Painter& painter, Context& context, math::Vec2 center, bool pressed) const;
     void paintKnob(Painter& painter, Context& context, math::Vec2 center, float knob, bool pressed) const;

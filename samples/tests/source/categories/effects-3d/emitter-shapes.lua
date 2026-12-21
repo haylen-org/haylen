@@ -12,7 +12,7 @@ local EmitterShapes = haylen.class('EmitterShapes', Stage3D)
 
 EmitterShapes.yaw = math.rad(-20)
 EmitterShapes.pitch = math.rad(32)
-EmitterShapes.bounds = m.box({-2.4, 0, -2.4}, {2.4, 2.4, 2.4})
+EmitterShapes.bounds = m.box3d({-2.4, 0, -2.4}, {2.4, 2.4, 2.4})
 
 -- The height the orb circles at, the radius of its circle and how fast it goes around in radians per second.
 EmitterShapes.height = 1.3

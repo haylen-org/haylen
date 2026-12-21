@@ -2,7 +2,7 @@
 
 #include <array>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::gpu {
@@ -13,7 +13,7 @@ class SurfaceTurn final {
     using Matrix = std::array<float, 16>;
 
     // Turns a rectangle of pixels of the window, whose size is `window`, into the pixels of the images.
-    [[nodiscard]] static math::Rect turnPixels(const math::Rect& pixels, math::Vec2 window, int turns) noexcept;
+    [[nodiscard]] static math::Rect2D turnPixels(const math::Rect2D& pixels, math::Vec2 window, int turns) noexcept;
 
     // Turns a matrix whose columns follow one another into clip space, so the positions it writes land turned in the images.
     [[nodiscard]] static Matrix turnClip(const Matrix& matrix, int turns) noexcept;

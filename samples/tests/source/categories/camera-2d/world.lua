@@ -9,7 +9,7 @@ local Terrain = require('categories.sprites.terrain')
 
 local World = haylen.class('World')
 
-World.bounds = m.rect(-2400, -1400, 4800, 2800)
+World.bounds = m.rect2d(-2400, -1400, 4800, 2800)
 World.cell = 100
 -- The coast is a rounded rectangle this far inside the bounds, and the painted sea reaches this far past them.
 World.coast = {inset = 240, radius = 520, beach = 110}
@@ -199,7 +199,7 @@ end
 -- Plants the woods, thick along the edges and sparse inside, then scatters bushes and rocks and sets the props of the cottage, the shrine, the clearing and the road.
 function World:plant()
     local bounds = World.bounds
-    local inner = m.rect(bounds.x + 380, bounds.y + 320, bounds.width - 760, bounds.height - 640)
+    local inner = m.rect2d(bounds.x + 380, bounds.y + 320, bounds.width - 760, bounds.height - 640)
     local random = m.random(12)
     local trees = m.poissonDisk2d({area = bounds, minimumDistance = 120, maximumDistance = 520, seed = 3, distance = function(point)
         return inner:contains(point) and 520 or 120

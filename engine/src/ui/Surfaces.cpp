@@ -15,7 +15,7 @@
 namespace haylen::ui {
 
 // The frame draws through the 2D renderer like every other nine-slice, so its pieces lay out and sample the same way.
-void Surfaces::drawNineSlice(Painter& painter, Context& context, const Theme::Image& image, const math::Rect& bounds, math::Color fill) {
+void Surfaces::drawNineSlice(Painter& painter, Context& context, const Theme::Image& image, const math::Rect2D& bounds, math::Color fill) {
     if (bounds.isEmpty()) {
         return;
     }
@@ -47,7 +47,7 @@ Surfaces::Frame Surfaces::rasterSlice(Context& context, const Theme::Image& imag
 
     const math::Vec2 ratio = texture.getSize() / natural;
     graphics2d::NineSlice slice = image.whole ? graphics2d::NineSlice::fromBorders({}, {0.0F, 0.0F, natural.x, natural.y}, image.borders) : image.slice;
-    for (math::Rect& piece : slice.pieces) {
+    for (math::Rect2D& piece : slice.pieces) {
         piece = {piece.x * ratio.x, piece.y * ratio.y, piece.width * ratio.x, piece.height * ratio.y};
     }
 
@@ -57,7 +57,7 @@ Surfaces::Frame Surfaces::rasterSlice(Context& context, const Theme::Image& imag
 }
 
 // The border runs inside the edge of the surface, so it never reaches past its bounds and follows its corners exactly.
-void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect& bounds, math::Color fill, std::optional<math::Color> border, float radius, ImDrawFlags corners) {
+void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect2D& bounds, math::Color fill, std::optional<math::Color> border, float radius, ImDrawFlags corners) {
     if (const Theme::Image* image = context.getSurface(role)) {
         drawNineSlice(painter, context, *image, bounds, fill);
         return;
@@ -67,7 +67,7 @@ void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, con
     draw(painter, context, role, bounds, fill, border, getRadii(rounding, corners));
 }
 
-void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect& bounds, math::Color fill, std::optional<math::Color> border, const std::array<float, 4>& radii) {
+void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect2D& bounds, math::Color fill, std::optional<math::Color> border, const std::array<float, 4>& radii) {
     if (const Theme::Image* image = context.getSurface(role)) {
         drawNineSlice(painter, context, *image, bounds, fill);
         return;
@@ -83,7 +83,7 @@ void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, con
     painter.drawShape(shape);
 }
 
-void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect& bounds, const ResolvedStyle::Part& part) {
+void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part) {
     if (bounds.isEmpty() || !part.isPainted()) {
         return;
     }
@@ -136,25 +136,25 @@ bool Surfaces::isShape(const graphics2d::Box2D& box, const std::array<math::Vec2
     return plainBorder && !box.background.gradient && box.shadows.empty() && box.outline.width <= 0.0F;
 }
 
-std::array<float, 4> Surfaces::getShapeRadii(const math::Rect& bounds, const std::array<math::Vec2, 4>& radii) noexcept {
+std::array<float, 4> Surfaces::getShapeRadii(const math::Rect2D& bounds, const std::array<math::Vec2, 4>& radii) noexcept {
     const float half = std::min(bounds.width, bounds.height) * 0.5F;
     return {std::min(radii[0].x, half), std::min(radii[1].x, half), std::min(radii[2].x, half), std::min(radii[3].x, half)};
 }
 
 // A shape rounds each corner by at most half its shorter side, so the radius needs no limit here.
-void Surfaces::fill(Painter& painter, const math::Rect& bounds, math::Color color, float radius, ImDrawFlags corners) {
+void Surfaces::fill(Painter& painter, const math::Rect2D& bounds, math::Color color, float radius, ImDrawFlags corners) {
     if (color.a > 0.0F) {
         painter.drawShape({.bounds = bounds, .radii = getRadii(radius, corners), .color = color});
     }
 }
 
-void Surfaces::outline(Painter& painter, const math::Rect& bounds, math::Color color, float radius, float width) {
+void Surfaces::outline(Painter& painter, const math::Rect2D& bounds, math::Color color, float radius, float width) {
     if (color.a > 0.0F && width > 0.0F) {
         painter.drawShape({.bounds = bounds, .radii = getRadii(radius, ImDrawFlags_RoundAll), .color = math::Color::transparent(), .borderWidth = width, .borderColor = color});
     }
 }
 
-void Surfaces::drawGlass(Painter& painter, Context& context, const math::Rect& bounds, std::optional<math::Color> border, float radius) {
+void Surfaces::drawGlass(Painter& painter, Context& context, const math::Rect2D& bounds, std::optional<math::Color> border, float radius) {
     const math::Color tint = context.getColor(Theme::Color::Glass);
     const float width = context.getMetric(Theme::Metric::BorderWidth);
     const bool bordered = border && border->a > 0.0F && width > 0.0F;
@@ -188,7 +188,7 @@ float Surfaces::getInnerRadius(float radius, float inset) noexcept {
 }
 
 // The shadow is the surface moved down by the offset, with an edge that fades over twice the size of the shadow centered on the edge of the surface, as a blur does, so it starts at half its color along that edge and clears the size away from it.
-void Surfaces::drawShadow(Painter& painter, Context& context, const math::Rect& bounds, float radius, float lift) {
+void Surfaces::drawShadow(Painter& painter, Context& context, const math::Rect2D& bounds, float radius, float lift) {
     const float size = context.getMetric(Theme::Metric::ShadowSize) * lift;
     const math::Color shade = context.getColor(Theme::Color::Shadow);
     const math::Color color = shade.withAlpha(shade.a * lift);

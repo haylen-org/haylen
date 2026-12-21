@@ -51,7 +51,7 @@ function ManyBodies:enter()
     self.camera.anchor = 'center'
     self.camera.maxShakeOffset = 30
     local plank = ToyBin.plank
-    self.binBounds = m.rect(-ToyBin.width / 2 - plank - 60, -ToyBin.height - plank - ManyBodies.chuteSize[2] - 40, ToyBin.width + plank * 2 + 120, ToyBin.height + plank * 2 + ManyBodies.chuteSize[2] + 100)
+    self.binBounds = m.rect2d(-ToyBin.width / 2 - plank - 60, -ToyBin.height - plank - ManyBodies.chuteSize[2] - 40, ToyBin.width + plank * 2 + 120, ToyBin.height + plank * 2 + ManyBodies.chuteSize[2] + 100)
     self.camera.limits = self.binBounds
     self.zoomed = false
     self.pinchScale = 1

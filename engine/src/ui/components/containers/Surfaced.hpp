@@ -2,7 +2,7 @@
 
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
@@ -31,7 +31,7 @@ class Surfaced : public Linear {
         return true;
     }
     void paint(PaintContext& paintContext, Painter& painter) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
 
     // The box of the surface from its image or its fill, border and corners in the theme, which glass leaves to the glass it paints.
     void writeDefaultStyle(Context& context, ComponentStyle& style) const override;

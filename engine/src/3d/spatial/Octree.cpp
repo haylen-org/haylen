@@ -12,7 +12,7 @@ namespace haylen::spatial3d {
 
 const Octree::Settings Octree::kDefaultSettings{};
 
-Octree::Octree(const math::Box& region, const Settings& value) : settings(value) {
+Octree::Octree(const math::Box3D& region, const Settings& value) : settings(value) {
     EntryBounds::requireValid(region);
     const math::Vec3 size = region.getSize();
     const bool solid = size.x > 0.0F && size.y > 0.0F && size.z > 0.0F && size.isFinite();
@@ -28,7 +28,7 @@ std::size_t Octree::getNodeCount() const noexcept {
     return nodes.size() - freeBlocks.size() * kChildren;
 }
 
-std::int32_t Octree::childFor(std::int32_t node, const math::Box& bounds) const noexcept {
+std::int32_t Octree::childFor(std::int32_t node, const math::Box3D& bounds) const noexcept {
     const Node& current = at(node);
     if (current.firstChild < 0) {
         return -1;
@@ -41,7 +41,7 @@ std::int32_t Octree::childFor(std::int32_t node, const math::Box& bounds) const 
     return at(child).reach.contains(bounds) ? child : -1;
 }
 
-void Octree::insert(std::uint64_t id, const math::Box& bounds) {
+void Octree::insert(std::uint64_t id, const math::Box3D& bounds) {
     std::int32_t node = 0;
     for (std::int32_t child = childFor(node, bounds); child >= 0; child = childFor(node, bounds)) {
         node = child;
@@ -66,7 +66,7 @@ void Octree::split(std::int32_t node) {
         freeBlocks.pop_back();
     }
 
-    const math::Box cell = at(node).cell;
+    const math::Box3D cell = at(node).cell;
     const math::Vec3 half = cell.getSize() * 0.5F;
     const math::Vec3 grow = half * (0.5F * settings.looseness);
     const int depth = at(node).depth + 1;
@@ -168,7 +168,7 @@ void Octree::collapse(std::int32_t node) {
     }
 }
 
-void Octree::set(std::uint64_t id, const math::Box& bounds) {
+void Octree::set(std::uint64_t id, const math::Box3D& bounds) {
     EntryBounds::requireValid(bounds);
     const auto existing = entries.find(id);
     if (existing != entries.end()) {
@@ -186,9 +186,9 @@ void Octree::set(std::uint64_t id, const math::Box& bounds) {
     insert(id, bounds);
 }
 
-void Octree::setAll(std::span<const std::uint64_t> ids, std::span<const math::Box> bounds) {
+void Octree::setAll(std::span<const std::uint64_t> ids, std::span<const math::Box3D> bounds) {
     EntryBounds::requireBatch(ids.size(), bounds.size());
-    for (const math::Box& box : bounds) {
+    for (const math::Box3D& box : bounds) {
         EntryBounds::requireValid(box);
     }
 
@@ -224,7 +224,7 @@ bool Octree::contains(std::uint64_t id) const {
     return entries.contains(id);
 }
 
-std::optional<math::Box> Octree::getBounds(std::uint64_t id) const {
+std::optional<math::Box3D> Octree::getBounds(std::uint64_t id) const {
     const auto entry = entries.find(id);
     if (entry == entries.end()) {
         return std::nullopt;
@@ -249,18 +249,18 @@ template <typename Reaches, typename Accepts> void Octree::collect(std::int32_t 
     }
 }
 
-void Octree::query(const math::Box& area, std::vector<std::uint64_t>& ids) const {
+void Octree::query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireValid(area);
     ids.clear();
-    const auto overlaps = [&area](const math::Box& box) { return box.intersects(area); };
+    const auto overlaps = [&area](const math::Box3D& box) { return box.intersects(area); };
     collect(0, overlaps, overlaps, ids);
     std::ranges::sort(ids);
 }
 
-void Octree::querySphere(const math::Sphere& sphere, std::vector<std::uint64_t>& ids) const {
+void Octree::querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const {
     EntryBounds::requireSphere(sphere);
     ids.clear();
-    const auto touches = [&sphere](const math::Box& box) { return EntryBounds::touches(box, sphere); };
+    const auto touches = [&sphere](const math::Box3D& box) { return EntryBounds::touches(box, sphere); };
     collect(0, touches, touches, ids);
     std::ranges::sort(ids);
 }
@@ -279,25 +279,25 @@ void Octree::collectAll(std::int32_t node, std::vector<std::uint64_t>& ids) cons
 }
 
 // A child whose reach lies wholly inside the frustum holds only entries inside it, so they join without a test.
-void Octree::collectVisible(std::int32_t node, const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const {
+void Octree::collectVisible(std::int32_t node, const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const {
     const Node& current = at(node);
     for (const std::uint64_t id : current.ids) {
-        if (frustum.classify(entries.at(id).bounds) != math::Frustum::Containment::Outside) {
+        if (frustum.classify(entries.at(id).bounds) != math::Frustum3D::Containment::Outside) {
             ids.push_back(id);
         }
     }
 
     for (std::int32_t child = current.firstChild; current.firstChild >= 0 && child < current.firstChild + kChildren; ++child) {
-        const math::Frustum::Containment containment = frustum.classify(at(child).reach);
-        if (containment == math::Frustum::Containment::Inside) {
+        const math::Frustum3D::Containment containment = frustum.classify(at(child).reach);
+        if (containment == math::Frustum3D::Containment::Inside) {
             collectAll(child, ids);
-        } else if (containment == math::Frustum::Containment::Intersecting) {
+        } else if (containment == math::Frustum3D::Containment::Intersecting) {
             collectVisible(child, frustum, ids);
         }
     }
 }
 
-void Octree::queryFrustum(const math::Frustum& frustum, std::vector<std::uint64_t>& ids) const {
+void Octree::queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const {
     ids.clear();
     collectVisible(0, frustum, ids);
     std::ranges::sort(ids);

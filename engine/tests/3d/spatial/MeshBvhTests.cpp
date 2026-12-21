@@ -93,7 +93,7 @@ TEST_F(MeshBvhTest, CastsRaysAndFindsPointsLikeASearchThroughEveryTriangle) {
             EXPECT_EQ(hit->normal, expected->normal) << round;
 
             // The weights of the corners put the point back together.
-            const math::Triangle corners = mesh.getTriangle(hit->triangle);
+            const math::Triangle3D corners = mesh.getTriangle(hit->triangle);
             const math::Vec3 rebuilt = corners.a * hit->barycentric.x + corners.b * hit->barycentric.y + corners.c * hit->barycentric.z;
             EXPECT_LT(math::Vec3::distance(rebuilt, hit->point), 1e-3F) << round;
             EXPECT_NEAR(hit->barycentric.x + hit->barycentric.y + hit->barycentric.z, 1.0F, 1e-5F) << round;
@@ -110,7 +110,7 @@ TEST_F(MeshBvhTest, CastsRaysAndFindsPointsLikeASearchThroughEveryTriangle) {
         EXPECT_EQ(closest->distance, nearest) << round;
         EXPECT_FALSE(mesh.closestPoint(origin, nearest * 0.5F).has_value() && nearest > 0.0F) << round;
 
-        const math::Sphere sphere{target, random.range(0.0F, 6.0F)};
+        const math::Sphere3D sphere{target, random.range(0.0F, 6.0F)};
         std::vector<std::uint32_t> found;
         mesh.querySphere(sphere, found);
         std::vector<std::uint32_t> touching;
@@ -129,12 +129,12 @@ TEST_F(MeshBvhTest, FindsTheTrianglesInABoxBySeparatingAxes) {
     const MeshBvh mesh(randomSoup(random, 800));
     std::vector<std::uint32_t> found;
     for (int round = 0; round < 60; ++round) {
-        const math::Box area = math::Box::fromCenter({random.range(-30.0F, 30.0F), random.range(-30.0F, 30.0F), random.range(-30.0F, 30.0F)}, {random.range(0.0F, 12.0F), random.range(0.0F, 12.0F), random.range(0.0F, 12.0F)});
+        const math::Box3D area = math::Box3D::fromCenter({random.range(-30.0F, 30.0F), random.range(-30.0F, 30.0F), random.range(-30.0F, 30.0F)}, {random.range(0.0F, 12.0F), random.range(0.0F, 12.0F), random.range(0.0F, 12.0F)});
         mesh.queryBox(area, found);
         for (std::uint32_t triangle = 0; triangle < mesh.getTriangleCount(); ++triangle) {
-            const math::Triangle corners = mesh.getTriangle(triangle);
+            const math::Triangle3D corners = mesh.getTriangle(triangle);
             const bool listed = std::ranges::binary_search(found, triangle);
-            const math::Box bounds = math::Box{corners.a, corners.a}.merged(corners.b).merged(corners.c);
+            const math::Box3D bounds = math::Box3D{corners.a, corners.a}.merged(corners.b).merged(corners.c);
 
             // A corner inside the box makes the triangle touch it, and a triangle whose bounds miss the box cannot.
             if (area.contains(corners.a) || area.contains(corners.b) || area.contains(corners.c)) {
@@ -204,7 +204,7 @@ TEST_F(MeshBvhTest, CastsAndMeasuresWithoutAllocating) {
     }
 
     EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(mesh.getBounds(), (math::Box{{0.0F, 0.0F, -static_cast<float>(kGridSide)}, {static_cast<float>(kGridSide), 0.0F, 0.0F}}));
+    EXPECT_EQ(mesh.getBounds(), (math::Box3D{{0.0F, 0.0F, -static_cast<float>(kGridSide)}, {static_cast<float>(kGridSide), 0.0F, 0.0F}}));
 }
 
 } // namespace haylen::spatial3d

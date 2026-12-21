@@ -19,7 +19,7 @@ double ScrollStretch::getShownOffset(const Scroller& scroller) noexcept {
 }
 
 // Content pulled before its start stretches away from the edge where it starts, and content pulled past its end away from the other edge.
-bool ScrollStretch::begin(Context& context, const Scroller& scroller, const math::Rect& box, bool horizontal, bool mirrored) {
+bool ScrollStretch::begin(Context& context, const Scroller& scroller, const math::Rect2D& box, bool horizontal, bool mirrored) {
     const double overscroll = scroller.getOverscroll();
     const float view = horizontal ? box.width : box.height;
     if (scroller.getPhysics() != ScrollPhysics::Stretch || overscroll == 0.0 || view <= 0.0F) {

@@ -12,7 +12,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -42,14 +42,14 @@ class TimelineKindTest : public ::testing::Test, public test::UiFixture {
 
     // Where a time lies along the lanes and the middle of a track, or of the ruler for the track -1.
     [[nodiscard]] math::Vec2 at(const Gui& gui, double seconds, int track) {
-        const math::Rect area = getBounds(gui, "timeline");
+        const math::Rect2D area = getBounds(gui, "timeline");
         const float row = getMetric(Theme::Metric::ListRowHeight);
         const float ruler = row * 0.75F;
         const float y = track < 0 ? area.y + ruler * 0.5F : area.y + ruler + row * (static_cast<float>(track) + 0.5F);
         return {area.x + 120.0F + static_cast<float>(seconds) * 40.0F, y};
     }
 
-    [[nodiscard]] math::Rect getClip() {
+    [[nodiscard]] math::Rect2D getClip() {
         const std::optional<math::Color> color = math::Color::parse(kClipColor);
         if (!color) {
             throw std::logic_error("The color of the clip does not parse.");
@@ -88,7 +88,7 @@ class TimelineKindTest : public ::testing::Test, public test::UiFixture {
 
 TEST_F(TimelineKindTest, LaysTheClipsAlongTheLanesBesideTheLabelsOfTheTracks) {
     auto gui = mountTimeline();
-    const math::Rect clip = getClip();
+    const math::Rect2D clip = getClip();
     EXPECT_NEAR(clip.x, at(*gui, 2.0, 0).x, 0.5F);
     EXPECT_NEAR(clip.width, 120.0F, 0.5F);
     EXPECT_NEAR(clip.getCenter().y, at(*gui, 2.0, 0).y, 0.5F);

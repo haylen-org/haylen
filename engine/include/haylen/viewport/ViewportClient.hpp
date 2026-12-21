@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `ed8a9eebd32fb66e005651d6470f5da1d107e374fccebf57a3848007d0c34435`.
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `916dbf5d38948ace8cd5ef23769a24d0a21e6e57939d3c91621b5cd3d3a93a87`.
 #pragma once
 
 #include <cstdint>
@@ -8,7 +8,7 @@
 #include "haylen/contract/c/HaylenViewport.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/viewport/ScalingPolicy.hpp"
 
@@ -22,9 +22,9 @@ class ViewportClient final {
         math::Vec2 framebufferSize{};
         math::Vec2 designSize{};
         ScalingPolicy scaling{};
-        math::Rect pixelRect{};
-        math::Rect visibleRect{};
-        math::Rect safeRect{};
+        math::Rect2D pixelRect{};
+        math::Rect2D visibleRect{};
+        math::Rect2D safeRect{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenViewportViewportMapping toC(const Mapping& value) noexcept {

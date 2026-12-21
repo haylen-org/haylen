@@ -16,7 +16,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -83,13 +83,13 @@ class ViewGizmo3D final {
     void setOptions(const Options& value);
 
     // Turns the gizmo with the camera and draws it over the corner of its view in the destination.
-    void render(Renderer3D& renderer, const Camera3D& camera, const math::Rect& destination);
+    void render(Renderer3D& renderer, const Camera3D& camera, const math::Rect2D& destination);
 
     // The balls as the gizmo shows them over the view of the camera in the destination, from the farthest to the nearest.
-    [[nodiscard]] std::span<const Axis> getAxes(const Camera3D& camera, const math::Rect& destination);
+    [[nodiscard]] std::span<const Axis> getAxes(const Camera3D& camera, const math::Rect2D& destination);
 
     // The direction of the axis whose ball lies under a point of the destination, the nearest to the eye where balls overlap, with the wider reach of a finger for a touch, or nothing.
-    [[nodiscard]] std::optional<math::Vec3> pick(const Camera3D& camera, const math::Rect& destination, math::Vec2 point, bool touch);
+    [[nodiscard]] std::optional<math::Vec3> pick(const Camera3D& camera, const math::Rect2D& destination, math::Vec2 point, bool touch);
 
     // The camera that draws the gizmo, which follows the camera that `render` takes.
     [[nodiscard]] const Camera3D& getCamera() const noexcept {
@@ -98,7 +98,7 @@ class ViewGizmo3D final {
 
   private:
     // The camera of the gizmo over the corner of the view of a camera in the destination, looking at its center from 3 meters with the turn of that camera.
-    void follow(const Camera3D& followed, const math::Rect& destination);
+    void follow(const Camera3D& followed, const math::Rect2D& destination);
     void prepare();
 
     graphics::Device& device;

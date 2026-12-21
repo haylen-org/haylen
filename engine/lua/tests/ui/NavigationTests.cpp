@@ -114,8 +114,8 @@ TEST_F(NavigationTest, SlidesOnlyTheScreensOfTheStackWhileTheFrameStays) {
     const auto profile = make("profile");
     const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
     frames(2);
-    const haylen::math::Rect bar = getBounds(*frame, "home");
-    const haylen::math::Rect list = getBounds(*frame, "list");
+    const haylen::math::Rect2D bar = getBounds(*frame, "home");
+    const haylen::math::Rect2D list = getBounds(*frame, "list");
 
     stack->push(profile);
     frames(8);
@@ -194,7 +194,7 @@ TEST_F(NavigationTest, BuildsOnlyTheTopScreenOfADeepLink) {
 TEST_F(NavigationTest, HoldsATransitionUntilThePicturesOfTheScreenThatComesArrived) {
     const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation().createStack(getArea("list"), make("home"));
     frames(2);
-    const haylen::math::Rect list = getBounds(*frame, "list");
+    const haylen::math::Rect2D list = getBounds(*frame, "list");
     const auto gallery = makePicture("gallery");
     stack->push(gallery);
     frames(2);
@@ -535,8 +535,8 @@ TEST_F(NavigationTest, DragsASheetBetweenItsDetentsAndAwayBelowTheLowest) {
     const auto queue = make("queue");
     const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(queue, {.detents = {{.kind = haylen::ui::Presentation::Detent::Kind::Medium}, {.kind = haylen::ui::Presentation::Detent::Kind::Large}}});
     settle();
-    const haylen::math::Rect display = getUi().getBackend().getLiftedDisplayRect();
-    const haylen::math::Rect safe = getUi().getBackend().getLiftedSafeRect();
+    const haylen::math::Rect2D display = getUi().getBackend().getLiftedDisplayRect();
+    const haylen::math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
     const float medium = display.getBottom() - display.height * 0.5F;
     const float large = safe.y + haylen::ui::Presentation::kSheetTop;
     EXPECT_NEAR(getBounds(*queue->getGui(), "open").y, medium + haylen::ui::Presentation::kGrabberBand, 1.0F);
@@ -566,7 +566,7 @@ TEST_F(NavigationTest, SpringsBackASheetWhoseScreenKeepsItsPlace) {
     draft->keeping = true;
     const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(draft, {.grabber = true});
     settle();
-    const haylen::math::Rect display = getUi().getBackend().getLiftedDisplayRect();
+    const haylen::math::Rect2D display = getUi().getBackend().getLiftedDisplayRect();
     const float rest = getBounds(*draft->getGui(), "open").y;
     const haylen::math::Vec2 grabber{display.getCenter().x, rest - haylen::ui::Presentation::kGrabberBand * 0.5F};
 
@@ -640,8 +640,8 @@ TEST_F(NavigationTest, ShowsAnActionSheetNextToItsAnchorOrFromTheBottom) {
     const haylen::ui::Navigation::Alert sharing{.style = haylen::ui::Navigation::Alert::Style::ActionSheet, .title = "Share", .actions = {{.id = "copy", .text = "Copy link"}, {.id = "cancel", .text = "Cancel", .role = haylen::ui::Navigation::Alert::Role::Cancel}}, .anchor = getArea("home")};
     const std::shared_ptr<haylen::ui::Presentation> wide = getNavigation().presentAlert(sharing);
     settle();
-    const haylen::math::Rect anchor = getBounds(*frame, "home");
-    const haylen::math::Rect copy = getBounds(*wide->getScreen()->getGui(), "copy");
+    const haylen::math::Rect2D anchor = getBounds(*frame, "home");
+    const haylen::math::Rect2D copy = getBounds(*wide->getScreen()->getGui(), "copy");
     EXPECT_EQ(wide->getStyle(), haylen::ui::Presentation::Style::Popover);
     EXPECT_GT(copy.y, anchor.getBottom() + haylen::ui::Presentation::kArrowSize);
     EXPECT_LT(copy.y, anchor.getBottom() + 300.0F);
@@ -652,7 +652,7 @@ TEST_F(NavigationTest, ShowsAnActionSheetNextToItsAnchorOrFromTheBottom) {
     usePhone();
     const std::shared_ptr<haylen::ui::Presentation> compact = getNavigation().presentAlert(sharing);
     settle();
-    const haylen::math::Rect display = getUi().getBackend().getLiftedDisplayRect();
+    const haylen::math::Rect2D display = getUi().getBackend().getLiftedDisplayRect();
     EXPECT_GT(getBounds(*compact->getScreen()->getGui(), "copy").y, display.getCenter().y);
     clickUi({display.getCenter().x, display.y + 8.0F});
     settle();
@@ -664,8 +664,8 @@ TEST_F(NavigationTest, PointsAPopoverAtItsAnchorAndMakesItASheetOnACompactScreen
     const auto info = make("info");
     const std::shared_ptr<haylen::ui::Presentation> popover = getNavigation().present(info, {.style = haylen::ui::Presentation::Style::Popover, .width = 400.0F, .anchor = getArea("home")});
     settle();
-    const haylen::math::Rect anchor = getBounds(*frame, "home");
-    const haylen::math::Rect content = getBounds(*info->getGui(), "open");
+    const haylen::math::Rect2D anchor = getBounds(*frame, "home");
+    const haylen::math::Rect2D content = getBounds(*info->getGui(), "open");
     EXPECT_FLOAT_EQ(content.y, anchor.getBottom() + haylen::ui::Presentation::kArrowSize);
     EXPECT_FLOAT_EQ(content.width, 400.0F);
     EXPECT_LE(content.x, anchor.getCenter().x);
@@ -676,7 +676,7 @@ TEST_F(NavigationTest, PointsAPopoverAtItsAnchorAndMakesItASheetOnACompactScreen
     const auto adapted = make("adapted");
     static_cast<void>(getNavigation().present(adapted, {.style = haylen::ui::Presentation::Style::Popover, .anchor = getArea("home")}));
     settle();
-    const haylen::math::Rect safe = getUi().getBackend().getLiftedSafeRect();
+    const haylen::math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
     EXPECT_FLOAT_EQ(getBounds(*adapted->getGui(), "open").x, safe.x);
     EXPECT_FLOAT_EQ(getBounds(*adapted->getGui(), "open").width, safe.width);
     EXPECT_THROW(static_cast<void>(getNavigation().present(make("lost"), {.style = haylen::ui::Presentation::Style::Popover})), std::invalid_argument);
@@ -688,7 +688,7 @@ TEST_F(NavigationTest, SlidesADrawerFromTheStartEdgeAndOutByADrag) {
     const auto menu = std::make_shared<test::RecordingScreen>(getUi(), "menu", log, tree);
     const std::shared_ptr<haylen::ui::Presentation> drawer = getNavigation().present(menu, {.style = haylen::ui::Presentation::Style::Drawer, .width = 500.0F});
     frames(8);
-    const haylen::math::Rect safe = getUi().getBackend().getLiftedSafeRect();
+    const haylen::math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
     EXPECT_LT(getBounds(*menu->getGui(), "open").x, safe.x);
     settle();
     EXPECT_FLOAT_EQ(getBounds(*menu->getGui(), "open").x, safe.x);

@@ -34,7 +34,7 @@ class AppleTextInput final : public TextInput {
     void setVisibleFields(std::span<const Field> fields, float tapSlop) override;
     void submitForm(std::uint64_t form) override;
 #if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
-    void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) override;
+    void showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands) override;
     void hideEditMenu() override;
 #endif
 
@@ -52,8 +52,8 @@ class AppleTextInput final : public TextInput {
     [[nodiscard]] static SEL getSelector(EditCommand command) noexcept;
 
     // Converts a rectangle between the framebuffer pixels of the engine and the points of the view of the app.
-    [[nodiscard]] static CGRect toPoints(const math::Rect& rect) noexcept;
-    [[nodiscard]] static math::Rect toPixels(CGRect rect) noexcept;
+    [[nodiscard]] static CGRect toPoints(const math::Rect2D& rect) noexcept;
+    [[nodiscard]] static math::Rect2D toPixels(CGRect rect) noexcept;
 
   private:
 #if TARGET_OS_OSX

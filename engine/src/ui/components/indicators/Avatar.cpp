@@ -24,13 +24,13 @@ math::Vec2 Avatar::measureContent(LayoutContext&, const Constraints&) {
     return {size, size};
 }
 
-void Avatar::render(Context&, const math::Rect&) {}
+void Avatar::render(Context&, const math::Rect2D&) {}
 
 void Avatar::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float side = std::min(bounds.width, bounds.height);
-    const math::Rect circle{bounds.getCenter().x - side * 0.5F, bounds.getCenter().y - side * 0.5F, side, side};
+    const math::Rect2D circle{bounds.getCenter().x - side * 0.5F, bounds.getCenter().y - side * 0.5F, side, side};
     const graphics::Texture texture = image.empty() ? graphics::Texture{} : context.getImage(image, circle.getSize());
     if (texture.isValid()) {
         painter.drawImage(texture, circle, math::Color::white(), {}, side * 0.5F);

@@ -11,15 +11,15 @@ void ScreenCanvas2D::begin(const Options& options) {
     renderer.beginScreen({.order = options.order});
 }
 
-math::Rect ScreenCanvas2D::getBounds() const {
+math::Rect2D ScreenCanvas2D::getBounds() const {
     return renderer.getCanvasBounds();
 }
 
-void ScreenCanvas2D::drawRect(const math::Rect& rect, math::Color color) {
+void ScreenCanvas2D::drawRect(const math::Rect2D& rect, math::Color color) {
     renderer.drawRect(rect, color);
 }
 
-void ScreenCanvas2D::drawRectOutline(const math::Rect& rect, float thickness, math::Color color) {
+void ScreenCanvas2D::drawRectOutline(const math::Rect2D& rect, float thickness, math::Color color) {
     renderer.drawRectOutline(rect, thickness, color);
 }
 
@@ -35,11 +35,11 @@ void ScreenCanvas2D::drawText(text::Font& font, std::string_view content, math::
     renderer.drawText(font, content, position, style);
 }
 
-void ScreenCanvas2D::drawImage(const graphics::Texture& texture, const math::Rect& area, graphics::BlendMode::Type blend, math::Color color) {
+void ScreenCanvas2D::drawImage(const graphics::Texture& texture, const math::Rect2D& area, graphics::BlendMode::Type blend, math::Color color) {
     renderer.draw({.texture = texture, .position = area.getMin(), .size = area.getSize(), .pivot = {0.0F, 0.0F}, .color = color, .order = {.blend = blend}});
 }
 
-void ScreenCanvas2D::pushClip(const math::Rect& rect) {
+void ScreenCanvas2D::pushClip(const math::Rect2D& rect) {
     renderer.pushClip(rect);
 }
 

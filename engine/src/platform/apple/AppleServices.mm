@@ -143,7 +143,7 @@ void AppleServices::provide(RuntimePlugin& runtime) {
         .style = [window](const WindowStyle& value) { window->setStyle(value); },
         .background = &AppleDesktop::setBackground,
         .frame = &AppleDesktop::setFrame,
-        .passthrough = [appleDesktop](Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) { appleDesktop->setPassthrough(mode, regions); },
+        .passthrough = [appleDesktop](Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions) { appleDesktop->setPassthrough(mode, regions); },
         .drag = [appleDesktop] { appleDesktop->startDrag(); },
         .watch = [appleDesktop] { appleDesktop->watch(); },
         .update = [appleDesktop] { appleDesktop->update(); },
@@ -308,7 +308,7 @@ std::optional<std::string> AppleServices::refuseMouseMode(Window::MouseMode valu
 #endif
 
 #if !TARGET_OS_OSX
-math::Rect AppleServices::getWindowFrame() {
+math::Rect2D AppleServices::getWindowFrame() {
     return {0.0F, 0.0F, NativeWindow::getFramebufferSize().x / NativeWindow::getScale(), NativeWindow::getFramebufferSize().y / NativeWindow::getScale()};
 }
 #endif
@@ -335,7 +335,7 @@ DeviceScreenService::Functions AppleServices::describeScreen([[maybe_unused]] Ru
         .statusBarHeight = &AppleStatusBar::getHeight,
         .systemGestures = [gestures](Window::SystemGestures value) { gestures->set(value); },
         .fold = [fold] { return fold->get(); },
-        .cutouts = [cutouts](std::vector<math::Rect>& value) { cutouts->get(value); }};
+        .cutouts = [cutouts](std::vector<math::Rect2D>& value) { cutouts->get(value); }};
     // clang-format on
 #else
     // clang-format off
@@ -350,7 +350,7 @@ DeviceScreenService::Functions AppleServices::describeScreen([[maybe_unused]] Ru
 #if TARGET_OS_OSX
         .cutouts = &AppleServices::getCutouts};
 #else
-        .cutouts = [](std::vector<math::Rect>& value) { value.clear(); }};
+        .cutouts = [](std::vector<math::Rect2D>& value) { value.clear(); }};
 #endif
     // clang-format on
 #endif
@@ -387,7 +387,7 @@ math::Insets AppleServices::getSafeAreaInsets() {
 
 #if TARGET_OS_OSX
 // A notched Mac reports the areas beside the housing of its camera, which lies between them along the top of the screen, and a window that reaches the top of the screen has it over its content.
-void AppleServices::getCutouts(std::vector<math::Rect>& cutouts) {
+void AppleServices::getCutouts(std::vector<math::Rect2D>& cutouts) {
     cutouts.clear();
     NSWindow* window = (__bridge NSWindow*)NativeWindow::getHandle();
     NSScreen* screen = window.screen;

@@ -11,11 +11,11 @@
 
 namespace haylen::animation2d {
 
-math::Rect SpriteAtlas::readRect(const Document& value) {
+math::Rect2D SpriteAtlas::readRect(const Document& value) {
     return {core::JsonNumber::toFloat(value.at("x")), core::JsonNumber::toFloat(value.at("y")), core::JsonNumber::toFloat(value.at("w")), core::JsonNumber::toFloat(value.at("h"))};
 }
 
-void SpriteAtlas::checkFrame(const std::string& name, const math::Rect& source, const graphics::Texture& texture) {
+void SpriteAtlas::checkFrame(const std::string& name, const math::Rect2D& source, const graphics::Texture& texture) {
     const float width = static_cast<float>(texture.getWidth());
     const float height = static_cast<float>(texture.getHeight());
     if (source.width <= 0.0F || source.height <= 0.0F || source.x < 0.0F || source.y < 0.0F || source.getRight() > width || source.getBottom() > height) {
@@ -69,7 +69,7 @@ void SpriteAtlas::readFrameSlice(const Document& slice) {
             throw std::out_of_range("The slice \"" + name + "\" has a key for a frame that does not exist.");
         }
 
-        const math::Rect bounds = readRect(key.at("bounds"));
+        const math::Rect2D bounds = readRect(key.at("bounds"));
         if (bounds.width <= 0.0F || bounds.height <= 0.0F) {
             continue;
         }
@@ -201,18 +201,18 @@ SpriteAtlas SpriteAtlas::parse(const Document& document, graphics::Texture image
         // The bounds of a slice key are relative to the untrimmed canvas of the frame the key names, whose trimmed pixels sit somewhere in the packed texture.
         const std::string name = slice.at("name").get<std::string>();
         const SpriteFrame& frame = atlas.frames.at(atlas.frameOrder.at(key.value("frame", std::size_t{0})));
-        const math::Rect bounds = readRect(key.at("bounds"));
-        const math::Rect center = readRect(key.at("center"));
+        const math::Rect2D bounds = readRect(key.at("bounds"));
+        const math::Rect2D center = readRect(key.at("center"));
 
-        if (!math::Rect{frame.offset.x, frame.offset.y, frame.source.width, frame.source.height}.contains(bounds)) {
+        if (!math::Rect2D{frame.offset.x, frame.offset.y, frame.source.width, frame.source.height}.contains(bounds)) {
             throw std::invalid_argument("The slice \"" + name + "\" reaches past the pixels its frame keeps in the atlas. Keep the slice inside the opaque pixels of the frame or export the atlas without trimming.");
         }
 
-        if (center.width < 0.0F || center.height < 0.0F || !math::Rect{0.0F, 0.0F, bounds.width, bounds.height}.contains(center)) {
+        if (center.width < 0.0F || center.height < 0.0F || !math::Rect2D{0.0F, 0.0F, bounds.width, bounds.height}.contains(center)) {
             throw std::invalid_argument("The center of the slice \"" + name + "\" must lie inside its bounds.");
         }
 
-        const math::Rect source{frame.source.x - frame.offset.x + bounds.x, frame.source.y - frame.offset.y + bounds.y, bounds.width, bounds.height};
+        const math::Rect2D source{frame.source.x - frame.offset.x + bounds.x, frame.source.y - frame.offset.y + bounds.y, bounds.width, bounds.height};
         const math::Insets borders{.left = center.x, .top = center.y, .right = bounds.width - center.getRight(), .bottom = bounds.height - center.getBottom()};
         atlas.slices.insert_or_assign(name, Slice{.source = source, .borders = borders});
     }

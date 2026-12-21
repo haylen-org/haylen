@@ -90,7 +90,7 @@ std::size_t SoftBody3D::getVertexCount() const {
     return getShape()->getVertexCount();
 }
 
-math::Box SoftBody3D::getBounds() const {
+math::Box3D SoftBody3D::getBounds() const {
     return checkedWorld().getSimulation().getSoftBodyBounds(id);
 }
 

@@ -40,8 +40,8 @@ function stage:layout(area)
     local pixel = config.pixel
     self.visible = visible
     self.groundTop = visible:bottom() - config.groundHeight
-    self.band = m.rect(visible.x, self.groundTop + 2 * pixel, visible.width, config.groundHeight - 2 * pixel)
-    self.grip = m.rect(visible.x + 12, self.groundTop - 12 * pixel, 10 * pixel, 16 * pixel)
+    self.band = m.rect2d(visible.x, self.groundTop + 2 * pixel, visible.width, config.groundHeight - 2 * pixel)
+    self.grip = m.rect2d(visible.x + 12, self.groundTop - 12 * pixel, 10 * pixel, 16 * pixel)
     self.lane = {left = visible.x + config.hero.marginLeft, right = visible:right() - config.hero.marginRight, ground = self.groundTop + 3 * pixel}
 end
 

@@ -197,7 +197,7 @@ void Renderer2D::beginWorld(const Camera& camera, const CanvasOptions& options) 
     validatePostProcess(options);
     checkViewport(camera);
 
-    const math::Rect area = camera.getViewRect(state->visibleRect);
+    const math::Rect2D area = camera.getViewRect(state->visibleRect);
     finishCanvas();
     state->clearPlacement();
     state->openCanvas({.kind = Canvas::Kind::World, .options = options, .viewSize = area.getSize(), .view = camera.viewTransform(area.getSize()), .frame = Canvas::frameOf(area, state->visibleRect), .flash = camera.getFlash()});
@@ -226,8 +226,8 @@ void Renderer2D::beginTarget(const graphics::RenderTarget& target, const Camera&
     validatePostProcess(options);
     checkViewport(camera);
 
-    const math::Rect whole{0.0F, 0.0F, target.getSize().x, target.getSize().y};
-    const math::Rect area = camera.getViewRect(whole);
+    const math::Rect2D whole{0.0F, 0.0F, target.getSize().x, target.getSize().y};
+    const math::Rect2D area = camera.getViewRect(whole);
     finishCanvas();
     state->clearPlacement();
     state->openCanvas({.kind = Canvas::Kind::Target, .options = options, .target = target, .viewSize = area.getSize(), .view = camera.viewTransform(area.getSize()), .frame = Canvas::frameOf(area, whole)});
@@ -252,7 +252,7 @@ void Renderer2D::draw(const Sprite& sprite) {
         return;
     }
 
-    const math::Rect source = sprite.source.isEmpty() ? math::Rect{0.0F, 0.0F, sprite.texture.getSize().x, sprite.texture.getSize().y} : sprite.source;
+    const math::Rect2D source = sprite.source.isEmpty() ? math::Rect2D{0.0F, 0.0F, sprite.texture.getSize().x, sprite.texture.getSize().y} : sprite.source;
     const math::Vec2 size = (sprite.size.isZero() ? source.getSize() : sprite.size) * sprite.scale;
     const SpriteInstance instance{
         .position = sprite.position,
@@ -425,7 +425,7 @@ void Renderer2D::drawStatic(const StaticSpriteBatch& batch, const DrawOrder& ord
     state->stats.sprites += batch.size();
 }
 
-void Renderer2D::drawNineSlice(const NineSlice& slice, const math::Rect& area, math::Color color, const DrawOrder& order, float borderScale) {
+void Renderer2D::drawNineSlice(const NineSlice& slice, const math::Rect2D& area, math::Color color, const DrawOrder& order, float borderScale) {
     if (!slice.isValid()) {
         throw std::invalid_argument("Cannot draw a nine-slice without a texture.");
     }
@@ -667,9 +667,9 @@ void Renderer2D::drawMetaballs(std::span<const math::Vec2> points, float radius,
 
     // Every point splats one soft circle whose kernel reaches the threshold of 0.5 at the radius.
     const float reach = radius * kMetaballReach;
-    math::Rect area = math::Rect::fromCenter(points.front(), math::Vec2{});
+    math::Rect2D area = math::Rect2D::fromCenter(points.front(), math::Vec2{});
     for (const math::Vec2 point : points) {
-        area = area.merged(math::Rect::fromCenter(point, {reach * 2.0F, reach * 2.0F}));
+        area = area.merged(math::Rect2D::fromCenter(point, {reach * 2.0F, reach * 2.0F}));
     }
 
     // The item goes first, so a draw it rejects leaves no field behind.
@@ -689,7 +689,7 @@ void Renderer2D::drawMetaballs(std::span<const math::Vec2> points, float radius,
     FrameStorage::append(state->metaballs, {.first = first, .count = static_cast<std::uint32_t>(points.size()), .area = area, .transform = state->transform, .style = style});
 }
 
-void Renderer2D::drawRect(const math::Rect& rect, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawRect(const math::Rect2D& rect, math::Color color, const DrawOrder& order) {
     if (!state->accepts(order)) {
         return;
     }
@@ -699,7 +699,7 @@ void Renderer2D::drawRect(const math::Rect& rect, math::Color color, const DrawO
 }
 
 // The outline is one closed stroke along the middle of its band inside the rectangle, whose corners meet in miters, so a y-sorted canvas keeps it together. A band that fills the rectangle is one wide line along its longer side.
-void Renderer2D::drawRectOutline(const math::Rect& rect, float thickness, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawRectOutline(const math::Rect2D& rect, float thickness, math::Color color, const DrawOrder& order) {
     if (!(thickness > 0.0F && rect.width > 0.0F && rect.height > 0.0F)) {
         return;
     }
@@ -731,13 +731,13 @@ void Renderer2D::drawPolyline(std::span<const math::Vec2> points, float thicknes
 
 void Renderer2D::drawCircle(math::Vec2 center, float radius, math::Color color, const DrawOrder& order) {
     if (radius > 0.0F) {
-        drawShape({.bounds = math::Rect::fromCenter(center, {radius * 2.0F, radius * 2.0F}), .radii = {radius, radius, radius, radius}, .color = color}, order);
+        drawShape({.bounds = math::Rect2D::fromCenter(center, {radius * 2.0F, radius * 2.0F}), .radii = {radius, radius, radius, radius}, .color = color}, order);
     }
 }
 
 void Renderer2D::drawEllipse(math::Vec2 center, math::Vec2 radii, math::Color color, const DrawOrder& order) {
     if (radii.x > 0.0F && radii.y > 0.0F) {
-        drawShape({.kind = Shape::Kind::Ellipse, .bounds = math::Rect::fromCenter(center, radii * 2.0F), .color = color}, order);
+        drawShape({.kind = Shape::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(center, radii * 2.0F), .color = color}, order);
     }
 }
 
@@ -753,7 +753,7 @@ void Renderer2D::drawArc(math::Vec2 center, float radius, float thickness, float
     }
 
     const Shape band{
-        .bounds = math::Rect::fromCenter(center, {outer * 2.0F, outer * 2.0F}),
+        .bounds = math::Rect2D::fromCenter(center, {outer * 2.0F, outer * 2.0F}),
         .radii = {outer, outer, outer, outer},
         .startAngle = std::min(startAngle, endAngle),
         .sweep = std::fabs(endAngle - startAngle),
@@ -775,7 +775,7 @@ void Renderer2D::drawShape(const Shape& shape, const DrawOrder& order) {
     }
 }
 
-void Renderer2D::drawBox(const math::Rect& rect, const Box2D& box, const DrawOrder& order) {
+void Renderer2D::drawBox(const math::Rect2D& rect, const Box2D& box, const DrawOrder& order) {
     BoxInstance::check(box);
     if (order.material.isValid()) {
         throw std::invalid_argument("A box draws with the programs of the renderer and takes no material. Draw a shape with the material instead.");
@@ -827,7 +827,7 @@ void Renderer2D::drawPoints(std::span<const math::Vec2> points, float radius, st
     dots.clear();
     FrameStorage::reserveFor(dots, points.size());
     for (std::size_t index = 0; index < points.size(); ++index) {
-        const Shape dot{.bounds = math::Rect::fromCenter(points[index], {radius * 2.0F, radius * 2.0F}), .radii = {radius, radius, radius, radius}, .color = colors[colors.size() == 1 ? 0 : index]};
+        const Shape dot{.bounds = math::Rect2D::fromCenter(points[index], {radius * 2.0F, radius * 2.0F}), .radii = {radius, radius, radius, radius}, .color = colors[colors.size() == 1 ? 0 : index]};
         dots.push_back(GpuInstance::makeShape(dot, margin));
     }
 
@@ -1290,7 +1290,7 @@ void Renderer2D::visitDrawn(const DrawnVisitor& visitor) const {
 
         const math::Transform2D& placed = item.transform;
         if (item.batch != nullptr) {
-            const math::Rect& bounds = item.batch->bounds;
+            const math::Rect2D& bounds = item.batch->bounds;
             visitor({.corners = {placed.apply(bounds.getMin()), placed.apply({bounds.getRight(), bounds.y}), placed.apply(bounds.getMax()), placed.apply({bounds.x, bounds.getBottom()})}});
             continue;
         }
@@ -1299,7 +1299,7 @@ void Renderer2D::visitDrawn(const DrawnVisitor& visitor) const {
 
         if (text) {
             const std::size_t step = item.program == Program::GradientText ? 2 : 1;
-            math::Rect block = math::Rect::fromCenter(math::Vec2{state->instances[item.first].position[0], state->instances[item.first].position[1]}, {});
+            math::Rect2D block = math::Rect2D::fromCenter(math::Vec2{state->instances[item.first].position[0], state->instances[item.first].position[1]}, {});
             for (std::size_t quad = item.first; quad < item.first + item.count; quad += step) {
                 block = block.merged(math::Geometry2D::bounds(state->instances[quad].getCorners()));
             }
@@ -1339,7 +1339,7 @@ void Renderer2D::offerPick(const debug::Picking::Tag& tag, const debug::Picking:
         return;
     }
 
-    const math::Rect& visible = state->visibleRect;
+    const math::Rect2D& visible = state->visibleRect;
     const math::Vec2 origin{visible.x + canvas.frame.x * visible.width, visible.y + canvas.frame.y * visible.height};
     const math::Transform2D toScreen = math::Transform2D::translation(origin) * canvas.view * state->transform;
 
@@ -1353,7 +1353,7 @@ void Renderer2D::offerPick(const debug::Picking::Tag& tag, const debug::Picking:
 }
 
 // A clip through a mask also clips the image of the mask to the bounds of its shape, so the image covers only those pixels as it draws.
-void Renderer2D::pushClip(const math::Rect& rect, float radius) {
+void Renderer2D::pushClip(const math::Rect2D& rect, float radius) {
     (void)state->getCanvas();
     if (!(radius >= 0.0F)) {
         throw std::invalid_argument("A clip needs a corner radius of zero or more.");
@@ -1361,7 +1361,7 @@ void Renderer2D::pushClip(const math::Rect& rect, float radius) {
 
     const math::Transform2D& transform = state->transform;
     const std::array<math::Vec2, 4> corners{transform.apply(rect.getMin()), transform.apply({rect.getRight(), rect.y}), transform.apply(rect.getMax()), transform.apply({rect.x, rect.getBottom()})};
-    const math::Rect bounds = math::Geometry2D::bounds(corners);
+    const math::Rect2D bounds = math::Geometry2D::bounds(corners);
     const bool upright = transform.b == 0.0F && transform.c == 0.0F;
     if (upright && radius == 0.0F) {
         openScissor(bounds);
@@ -1381,8 +1381,8 @@ void Renderer2D::pushClip(const math::Rect& rect, float radius) {
     endMaskShape();
 }
 
-void Renderer2D::openScissor(const math::Rect& rect) {
-    math::Rect clip = rect;
+void Renderer2D::openScissor(const math::Rect2D& rect) {
+    math::Rect2D clip = rect;
     if (!state->clipStack.empty()) {
         clip = clip.intersection(state->clips[state->clipStack.back() - 1U]);
     }
@@ -1445,7 +1445,7 @@ void Renderer2D::popTint() {
     state->tints.pop_back();
 }
 
-void Renderer2D::pushFade(const math::Rect& rect, const Fade& fade) {
+void Renderer2D::pushFade(const math::Rect2D& rect, const Fade& fade) {
     (void)state->getCanvas();
     state->pushFade(rect, fade);
 }
@@ -1475,12 +1475,12 @@ StaticSpriteBatch Renderer2D::createStaticBatch(const graphics::Texture& texture
     }
 
     std::vector<GpuInstance> packed(sprites.size());
-    math::Rect bounds = math::Rect::fromCenter(sprites.front().position, math::Vec2{});
+    math::Rect2D bounds = math::Rect2D::fromCenter(sprites.front().position, math::Vec2{});
     for (std::size_t index = 0; index < sprites.size(); ++index) {
         const SpriteInstance& sprite = sprites[index];
         packed[index] = GpuInstance::make(*texture.getResource(), sprite);
         const math::Vec2 topLeft = sprite.position - sprite.size * sprite.pivot;
-        bounds = bounds.merged(math::Rect{topLeft.x, topLeft.y, sprite.size.x, sprite.size.y});
+        bounds = bounds.merged(math::Rect2D{topLeft.x, topLeft.y, sprite.size.x, sprite.size.y});
     }
 
     auto resource = std::make_shared<StaticBatchResource>();
@@ -1520,8 +1520,8 @@ void Renderer2D::reportStats(debug::Counters& counters) const {
     counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes);
 }
 
-math::Rect Renderer2D::getCanvasBounds() const noexcept {
-    return state->canvasOpen ? state->canvases.back().getWorldBounds() : math::Rect{};
+math::Rect2D Renderer2D::getCanvasBounds() const noexcept {
+    return state->canvasOpen ? state->canvases.back().getWorldBounds() : math::Rect2D{};
 }
 
 float Renderer2D::getCanvasUnitSize() const {

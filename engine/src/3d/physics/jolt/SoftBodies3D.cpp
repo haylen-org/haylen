@@ -105,7 +105,7 @@ std::shared_ptr<const physics3d::SoftBodyShape3D> SoftBodies3D::getShape(SoftBod
     return getRecord(id).shape;
 }
 
-math::Box SoftBodies3D::getBounds(SoftBodyId id) const {
+math::Box3D SoftBodies3D::getBounds(SoftBodyId id) const {
     return Converter::fromJolt(getBody(id).GetWorldSpaceBounds());
 }
 
@@ -338,7 +338,7 @@ void SoftBodies3D::skin(SoftBodyId id, std::span<const math::Mat4> joints, bool 
     wake(id);
 }
 
-void SoftBodies3D::collect(const math::Box& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const {
+void SoftBodies3D::collect(const math::Box3D& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const {
     ids.clear();
     const CollisionFilter query{.mask = mask};
     for (const Record& record : records) {

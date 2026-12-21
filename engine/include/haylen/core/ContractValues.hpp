@@ -15,7 +15,7 @@
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -103,10 +103,10 @@ class ContractValues final {
         return result;
     }
 
-    [[nodiscard]] static HaylenRect toC(math::Rect value) noexcept {
+    [[nodiscard]] static HaylenRect toC(math::Rect2D value) noexcept {
         return {value.x, value.y, value.width, value.height};
     }
-    [[nodiscard]] static math::Rect fromC(HaylenRect value) noexcept {
+    [[nodiscard]] static math::Rect2D fromC(HaylenRect value) noexcept {
         return {value.x, value.y, value.width, value.height};
     }
 

@@ -18,7 +18,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/AppTextField.hpp"
 #include "haylen/input/MouseButton.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
@@ -570,12 +570,12 @@ TEST_F(TextInputTest, TurnsActionsIntoSubmitNextCancelAndDismiss) {
 
 TEST_F(TextInputTest, LiftsTheFocusedFieldAboveTheKeyboard) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 900}, {"kind": "textField", "id": "name"}]})");
-    const haylen::math::Rect resting = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Rect2D resting = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     focus(*gui, "name");
 
     send({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, 540.0F, 1920.0F, 540.0F}});
     fixture.frames(60);
-    const haylen::math::Rect lifted = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Rect2D lifted = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     EXPECT_LE(lifted.getBottom(), 540.0F);
     EXPECT_GE(lifted.getBottom(), 500.0F);
     EXPECT_EQ(getPublished().bounds, lifted) << "The platform follows the field.";
@@ -592,7 +592,7 @@ TEST_F(TextInputTest, HoldsTheLiftedFieldStillOverAKeyboardBetweenTwoUnits) {
     send({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, 540.4F, 1920.0F, 539.6F}});
     fixture.frames(60);
 
-    const haylen::math::Rect lifted = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Rect2D lifted = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     EXPECT_LE(lifted.getBottom(), 540.4F);
 
     for (int frame = 0; frame < 30; ++frame) {
@@ -612,14 +612,14 @@ TEST_F(TextInputTest, HoldsTheLiftedFieldStillOnADenseScreen) {
         {"kind": "row", "gap": 16, "children": [{"kind": "formField", "label": "Island", "help": "Return key", "grow": 1, "children": [{"kind": "textField", "id": "name"}]}, {"kind": "formField", "label": "Crew", "grow": 1, "children": [{"kind": "textField", "id": "crew"}]}]}]})");
     // clang-format on
     focus(*gui, "name");
-    const haylen::math::Rect resting = getPublished().bounds;
+    const haylen::math::Rect2D resting = getPublished().bounds;
     const haylen::math::Vec2 screen = getEngine().getService<haylen::graphics::Viewport>().getFramebufferSize();
 
     for (int step = 0; step < 60; ++step) {
         const float top = resting.y + 1.7F * static_cast<float>(step);
         send({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, top, screen.x, screen.y - top}});
         fixture.frames(30, 1.0 / 30.0);
-        const haylen::math::Rect settled = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+        const haylen::math::Rect2D settled = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
         for (int frame = 0; frame < 10; ++frame) {
             fixture.frames(1, 1.0 / 30.0);
             ASSERT_EQ(test::LuaUiFixture::getComponent(*gui, "name").getBounds(), settled) << "The field moves in frame " << frame << " over a keyboard whose top lies at " << top << " pixels.";
@@ -648,7 +648,7 @@ TEST_F(TextInputTest, KeepsTheUiInPlaceUntilAPressThatHidesTheKeyboardLifts) {
 // The part of an area that the keyboard covers joins the end of its content while the keyboard shows, so a finger scrolls what lies under the keyboard above it, and the content goes back once the keyboard hides.
 TEST_F(TextInputTest, ScrollsWhatTheKeyboardCoversAboveIt) {
     auto gui = mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 1000, "children": [{"kind": "column", "children": [{"kind": "textField", "id": "name"}, {"kind": "spacer", "height": 700}, {"kind": "button", "id": "last", "text": "Last"}]}]})");
-    const haylen::math::Rect resting = test::LuaUiFixture::getComponent(*gui, "last").getBounds();
+    const haylen::math::Rect2D resting = test::LuaUiFixture::getComponent(*gui, "last").getBounds();
     ASSERT_GT(resting.getBottom(), 540.0F);
     focus(*gui, "name");
     send({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, 540.0F, 1920.0F, 540.0F}});
@@ -664,7 +664,7 @@ TEST_F(TextInputTest, ScrollsWhatTheKeyboardCoversAboveIt) {
 
     touch(haylen::platform::Event::Type::TouchEnded, start - haylen::math::Vec2{0.0F, 600.0F});
     fixture.frames(120);
-    const haylen::math::Rect scrolled = test::LuaUiFixture::getComponent(*gui, "last").getBounds();
+    const haylen::math::Rect2D scrolled = test::LuaUiFixture::getComponent(*gui, "last").getBounds();
     EXPECT_LE(scrolled.getBottom(), 540.5F) << "The last button stays under the keyboard.";
     EXPECT_GE(scrolled.getBottom(), 539.5F) << "The content scrolls past the room that the keyboard covers.";
     EXPECT_TRUE(getInput().isEditing());
@@ -677,7 +677,7 @@ TEST_F(TextInputTest, ScrollsWhatTheKeyboardCoversAboveIt) {
 // A finger edits a field once it taps it, with the caret where it lifted, and a finger that only presses the field edits nothing yet.
 TEST_F(TextInputTest, StartsEditingAFieldWhenAFingerTapsIt) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Ada Lovelace", "width": 900}]})");
-    const haylen::math::Rect field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Rect2D field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     const haylen::math::Vec2 start{field.x + 30.0F, field.getCenter().y};
     touch(haylen::platform::Event::Type::TouchBegan, start);
     fixture.frames(3);
@@ -712,7 +712,7 @@ TEST_F(TextInputTest, DrawsAFieldWithASelectionWithoutAllocating) {
 // A finger that swipes along a field that is not editing is no tap, so the field stays as it was.
 TEST_F(TextInputTest, EditsNothingWhenAFingerSwipesAcrossAField) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Ada Lovelace", "width": 900}]})");
-    const haylen::math::Rect field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Rect2D field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     const haylen::math::Vec2 start{field.x + 30.0F, field.getCenter().y};
     touch(haylen::platform::Event::Type::TouchBegan, start);
     fixture.frames(2);
@@ -884,7 +884,7 @@ TEST_F(TextInputTest, KeepsEditingWhenTheScreenTurns) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "label", "text": "Name"}, {"kind": "textField", "id": "name", "align": "stretch"}]})");
     focus(*gui, "name");
     edit("Ada", 3, 3);
-    const haylen::math::Rect wide = getPublished().bounds;
+    const haylen::math::Rect2D wide = getPublished().bounds;
 
     // The field edits in every frame of the turn, so the keyboard never closes.
     fixture.device().resize({1080.0F, 1920.0F});
@@ -945,7 +945,7 @@ TEST_F(TextInputTest, PublishesAPressOnTheFieldBeingEdited) {
     edit("abc", 3, 3);
     const std::uint64_t revision = getPublished().revision;
 
-    const haylen::math::Rect field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Rect2D field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     const haylen::math::Vec2 end{field.getRight() - 20.0F, field.getCenter().y};
     touch(haylen::platform::Event::Type::TouchBegan, end);
     fixture.frames(1);
@@ -960,7 +960,7 @@ TEST_F(TextInputTest, PublishesAPressOnTheFieldBeingEdited) {
 TEST_F(TextInputTest, PaintsTheCaretWithTheThemeColor) {
     auto gui = mount(R"({"kind": "column", "style": {"colors": {"caret": "#FFFF0000"}}, "children": [{"kind": "textField", "id": "name"}]})");
     focus(*gui, "name");
-    const haylen::math::Rect field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Rect2D field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
     const std::vector<haylen::graphics2d::Shape>& shapes = drawn.shapes;
     const auto caret = std::ranges::find_if(shapes, [&field](const haylen::graphics2d::Shape& shape) { return shape.color == haylen::math::Color::fromHex(0xFF0000FFU) && field.contains(shape.bounds.getCenter()); });
@@ -1034,12 +1034,12 @@ TEST_F(TextInputTest, ChangesTheSelectionWithoutRecordingTheText) {
 // An anchored bar moves up with every other GUI, so its field rises above the keyboard and the lift settles there instead of growing every frame.
 TEST_F(TextInputTest, LiftsAnchoredFieldsWithTheRestOfTheInterface) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "row", "anchor": "stretchBottom", "height": 80, "children": [{"kind": "textField", "id": "message", "grow": 1}]}]})");
-    const haylen::math::Rect resting = test::LuaUiFixture::getComponent(*gui, "message").getBounds();
+    const haylen::math::Rect2D resting = test::LuaUiFixture::getComponent(*gui, "message").getBounds();
     focus(*gui, "message");
 
     send({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, 540.0F, 1920.0F, 540.0F}});
     fixture.frames(60);
-    const haylen::math::Rect lifted = test::LuaUiFixture::getComponent(*gui, "message").getBounds();
+    const haylen::math::Rect2D lifted = test::LuaUiFixture::getComponent(*gui, "message").getBounds();
     const float offset = getUi().getBackend().getKeyboardOffset();
     EXPECT_LE(lifted.getBottom(), 540.0F);
     EXPECT_GE(lifted.getBottom(), 500.0F);
@@ -1057,7 +1057,7 @@ TEST_F(TextInputTest, SelectsTheTextThatAMouseDragsAcross) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "numberField", "id": "count", "value": 12345, "max": 100000, "width": 600}]})");
     const std::vector<TextInput::Field> fields = getInput().getVisibleFields();
     ASSERT_EQ(fields.size(), 1U);
-    const haylen::math::Rect field = fields[0].bounds;
+    const haylen::math::Rect2D field = fields[0].bounds;
     const haylen::math::Vec2 middle = field.getCenter();
     const haylen::math::Vec2 end{field.getRight() - 4.0F, middle.y};
     send({.type = haylen::platform::Event::Type::MouseMove, .position = middle});
@@ -1086,7 +1086,7 @@ TEST_F(TextInputTest, EndsEditingWhenTheMousePressesAnotherControl) {
     ASSERT_TRUE(getInput().isEditing());
 
     // The fields of the platform lie in the units of the window, so the button moves there by the place and the scale of the field.
-    const haylen::math::Rect name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Rect2D name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     const float scale = fields[0].bounds.width / name.width;
     const haylen::math::Vec2 save = test::LuaUiFixture::getComponent(*gui, "save").getBounds().getCenter();
     const haylen::math::Vec2 button = fields[0].bounds.getMin() + (save - name.getMin()) * scale;
@@ -1104,7 +1104,7 @@ TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiAtARightClickWhereTheSystemHasNone)
     fixture.device().setAccessibilityTreeWanted(true);
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Red fox", "width": 400}]})");
     const haylen::ui::TextSession& session = getUi().getBackend().getTextSession();
-    const haylen::math::Rect name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Rect2D name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     const haylen::math::Vec2 end = toFramebuffer({name.getRight() - 8.0F, name.getCenter().y});
 
     click(end, haylen::input::MouseButton::Right);
@@ -1143,7 +1143,7 @@ TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiOverTheWordAFingerHolds) {
     fixture.device().setAccessibilityTreeWanted(true);
     auto gui = mount(R"({"kind": "column", "padding": 200, "children": [{"kind": "textField", "id": "name", "value": "Red fox", "width": 400}]})");
     const haylen::ui::TextSession& session = getUi().getBackend().getTextSession();
-    const haylen::math::Rect name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Rect2D name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     const haylen::math::Vec2 word{name.x + 20.0F, name.getCenter().y};
     touch(haylen::platform::Event::Type::TouchBegan, word);
     fixture.frames(static_cast<int>(getUi().getContext().getMetric(haylen::ui::Theme::Metric::LongPressDuration) * 60.0F) + 4);

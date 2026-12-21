@@ -57,9 +57,9 @@ VolumeSearch3D::Open VolumeSearch3D::pop() {
 }
 
 math::Vec3 VolumeSearch3D::getEntry(const NavVolume3D::State& state, std::uint32_t from, std::uint32_t to, math::Vec3 point) noexcept {
-    const math::Box first = state.getCellBox(from);
-    const math::Box second = state.getCellBox(to);
-    const math::Box shared{math::Vec3::max(first.min, second.min), math::Vec3::min(first.max, second.max)};
+    const math::Box3D first = state.getCellBox(from);
+    const math::Box3D second = state.getCellBox(to);
+    const math::Box3D shared{math::Vec3::max(first.min, second.min), math::Vec3::min(first.max, second.max)};
     return shared.clamp(point);
 }
 

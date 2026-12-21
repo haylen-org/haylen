@@ -22,7 +22,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray2D.hpp"
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Raycast2D.hpp"
 
 namespace haylen::lua {
 
@@ -263,7 +263,7 @@ int WorldRaycastBinding::rayFan(lua_State* L) {
     // The fan hands each ray to the cast, which records it with its hit.
     std::vector<std::optional<haylen::physics2d::RaycastHit2D>> results;
     // clang-format off
-    haylen::math::Raycast::fan(origin, angle, spread, count, length, [&](const haylen::math::Ray2D& ray) {
+    haylen::math::Raycast2D::fan(origin, angle, spread, count, length, [&](const haylen::math::Ray2D& ray) {
         std::optional<haylen::physics2d::RaycastHit2D> hit = caster.castRay(ray.origin, ray.getEnd(), filter);
         record(L, ray.origin, ray.getEnd(), hit);
         return hit;

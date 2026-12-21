@@ -157,14 +157,14 @@ TEST(EasingTest, StepsOfAProgressThatIsNotANumberAreNotANumber) {
 }
 
 TEST(GeometryTest, CirclesAndSegments) {
-    const Circle circle{Vec2{}, 5.0F};
+    const Circle2D circle{Vec2{}, 5.0F};
     EXPECT_TRUE(circle.contains(Vec2(3.0F, 4.0F)));
     EXPECT_FALSE(circle.contains(Vec2(4.0F, 4.0F)));
-    EXPECT_EQ(circle.getBounds(), (Rect{-5.0F, -5.0F, 10.0F, 10.0F}));
-    EXPECT_TRUE(Geometry2D::intersects(circle, Circle{Vec2(9.0F, 0.0F), 4.0F}));
-    EXPECT_FALSE(Geometry2D::intersects(circle, Circle{Vec2(10.0F, 0.0F), 4.0F}));
-    EXPECT_TRUE(Geometry2D::intersects(circle, Rect{4.0F, -1.0F, 2.0F, 2.0F}));
-    EXPECT_FALSE(Geometry2D::intersects(circle, Rect{6.0F, 6.0F, 2.0F, 2.0F}));
+    EXPECT_EQ(circle.getBounds(), (Rect2D{-5.0F, -5.0F, 10.0F, 10.0F}));
+    EXPECT_TRUE(Geometry2D::intersects(circle, Circle2D{Vec2(9.0F, 0.0F), 4.0F}));
+    EXPECT_FALSE(Geometry2D::intersects(circle, Circle2D{Vec2(10.0F, 0.0F), 4.0F}));
+    EXPECT_TRUE(Geometry2D::intersects(circle, Rect2D{4.0F, -1.0F, 2.0F, 2.0F}));
+    EXPECT_FALSE(Geometry2D::intersects(circle, Rect2D{6.0F, 6.0F, 2.0F, 2.0F}));
 
     const Segment2D horizontal{Vec2(-1.0F, 0.0F), Vec2(1.0F, 0.0F)};
     const Segment2D vertical{Vec2(0.0F, -1.0F), Vec2(0.0F, 1.0F)};
@@ -183,8 +183,8 @@ TEST(GeometryTest, Polygons) {
     EXPECT_FLOAT_EQ(Geometry2D::signedArea(square), 100.0F);
     EXPECT_EQ(Geometry2D::centroid(square), Vec2(5.0F, 5.0F));
     EXPECT_TRUE(Geometry2D::isConvex(square));
-    EXPECT_EQ(Geometry2D::bounds(square), (Rect{0.0F, 0.0F, 10.0F, 10.0F}));
-    EXPECT_EQ(Geometry2D::bounds(std::span<const Vec2>{}), Rect{});
+    EXPECT_EQ(Geometry2D::bounds(square), (Rect2D{0.0F, 0.0F, 10.0F, 10.0F}));
+    EXPECT_EQ(Geometry2D::bounds(std::span<const Vec2>{}), Rect2D{});
 
     const std::array<Vec2, 5> arrow{Vec2(0.0F, 0.0F), Vec2(10.0F, 0.0F), Vec2(5.0F, 3.0F), Vec2(10.0F, 10.0F), Vec2(0.0F, 10.0F)};
     EXPECT_FALSE(Geometry2D::isConvex(arrow));
@@ -250,7 +250,7 @@ TEST(PoissonDiskTest, RefusesAnAreaWithEdgesThatAreNotFinite) {
     Random random(5);
     const float infinity = std::numeric_limits<float>::infinity();
 
-    for (const Rect area : {Rect{-infinity, 0.0F, 100.0F, 100.0F}, Rect{0.0F, 0.0F, 100.0F, std::numeric_limits<float>::quiet_NaN()}}) {
+    for (const Rect2D area : {Rect2D{-infinity, 0.0F, 100.0F, 100.0F}, Rect2D{0.0F, 0.0F, 100.0F, std::numeric_limits<float>::quiet_NaN()}}) {
         try {
             (void)PoissonDisk2D::sample({.area = area, .minimumDistance = 10.0F}, random);
             ADD_FAILURE() << "An area without finite edges must be refused.";
@@ -263,7 +263,7 @@ TEST(PoissonDiskTest, RefusesAnAreaWithEdgesThatAreNotFinite) {
 TEST(PoissonDiskTest, KeepsMinimumDistanceAndPredicate) {
     Random random(5);
     const PoissonDisk2D::Options options{
-        .area = Rect{0.0F, 0.0F, 500.0F, 300.0F},
+        .area = Rect2D{0.0F, 0.0F, 500.0F, 300.0F},
         .minimumDistance = 40.0F,
         .accept = [](Vec2 point) { return point.x < 400.0F; },
     };
@@ -283,17 +283,17 @@ TEST(PoissonDiskTest, KeepsMinimumDistanceAndPredicate) {
 
 TEST(PoissonDiskTest, RejectsDegenerateInput) {
     Random random(5);
-    EXPECT_TRUE(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect{}}, random).empty());
-    EXPECT_TRUE(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect{0.0F, 0.0F, 10.0F, 10.0F}, .minimumDistance = 0.0F}, random).empty());
+    EXPECT_TRUE(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{}}, random).empty());
+    EXPECT_TRUE(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{0.0F, 0.0F, 10.0F, 10.0F}, .minimumDistance = 0.0F}, random).empty());
 
-    const PoissonDisk2D::Options nothingAccepted{.area = Rect{0.0F, 0.0F, 10.0F, 10.0F}, .accept = [](Vec2) { return false; }};
+    const PoissonDisk2D::Options nothingAccepted{.area = Rect2D{0.0F, 0.0F, 10.0F, 10.0F}, .accept = [](Vec2) { return false; }};
     EXPECT_TRUE(PoissonDisk2D::sample(nothingAccepted, random).empty());
-    EXPECT_THROW((void)PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect{0.0F, 0.0F, 2000.0F, 2000.0F}, .minimumDistance = 0.01F}, random), std::invalid_argument);
+    EXPECT_THROW((void)PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{0.0F, 0.0F, 2000.0F, 2000.0F}, .minimumDistance = 0.01F}, random), std::invalid_argument);
 }
 
 TEST(PoissonDiskTest, BoundsHugeDistancesAndRejectsOnesThatAreNotFinite) {
     Random random(5);
-    const Rect area{0.0F, 0.0F, 100.0F, 100.0F};
+    const Rect2D area{0.0F, 0.0F, 100.0F, 100.0F};
 
     // The largest distances reach far beyond any `int` number of cells, and the search stays within the grid.
     for (const float maximum : {1e30F, std::numeric_limits<float>::max()}) {

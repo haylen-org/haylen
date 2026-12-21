@@ -161,7 +161,7 @@ end
 -- The box of the plaza out to the ring of the last of `count` characters, which the camera frames.
 function Crowds.plazaBounds(count)
     local reach = Crowds.placeOf(count) + Crowds.margin
-    return m.box({-reach, 0, -reach}, {reach, Crowds.height, reach})
+    return m.box3d({-reach, 0, -reach}, {reach, Crowds.height, reach})
 end
 
 function Crowds:setCount(count)

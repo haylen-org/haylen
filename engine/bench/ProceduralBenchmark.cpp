@@ -123,7 +123,7 @@ class ProceduralBenchmark final {
         math::Random random(7);
         // clang-format off
         measure("Terrain carve radius 24 and update", 200, [&terrain, &random] {
-            terrain.carve(math::Circle{{random.range(100.0F, 1948.0F), random.range(300.0F, 900.0F)}, 24.0F});
+            terrain.carve(math::Circle2D{{random.range(100.0F, 1948.0F), random.range(300.0F, 900.0F)}, 24.0F});
             (void)terrain.update();
         });
         // clang-format on

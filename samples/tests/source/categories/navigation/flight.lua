@@ -49,10 +49,10 @@ function Flight:enter()
     self:bake()
     self:showWorld()
     self:plan(Flight.firstGoal)
-    self:look({bounds = m.box(Flight.bounds[1], Flight.bounds[2])})
+    self:look({bounds = m.box3d(Flight.bounds[1], Flight.bounds[2])})
     self:ground({size = m.vec2(80, 8)})
     self:legend({{'accent', 'Bird'}, {'soft', 'Fish'}, {'water', 'Water'}})
-    self:addHandle({id = 'goal', text = 'Goal', color = Test.red, plane = 'wall', box = m.box(Flight.bounds[1], Flight.bounds[2]), get = function() return self.goal end, set = function(point) self:plan(m.vec3(point.x, point.y, 0)) end})
+    self:addHandle({id = 'goal', text = 'Goal', color = Test.red, plane = 'wall', box = m.box3d(Flight.bounds[1], Flight.bounds[2]), get = function() return self.goal end, set = function(point) self:plan(m.vec3(point.x, point.y, 0)) end})
     self:frame({
         hint = 'The bird keeps out of the pond and the fish keeps in it, so the fish swims only to goals in or near the water and the bird stops over the water when the goal lies in it.',
         act = 'Put the goal where the view meets the middle of the volume',
@@ -71,11 +71,11 @@ end
 function Flight:bake()
     local geometry = navigation3d.newGeometry()
     for _, box in ipairs(Flight.boxes) do
-        geometry:addBox(m.obb(box.center, nil, box.half))
+        geometry:addBox(m.obb3d(box.center, nil, box.half))
     end
     local pond = Flight.pond
     geometry:addVolume({m.vec3(pond[1], 0, -3), m.vec3(pond[1], 0, 3), m.vec3(pond[2], 0, 3), m.vec3(pond[2], 0, -3)}, 0, pond[3], {area = 'water'})
-    self.space = profiler.profile('bake', navigation3d.buildVolume, geometry, {cellSize = 0.5, agentRadius = 0.5, bounds = m.box(Flight.bounds[1], Flight.bounds[2])})
+    self.space = profiler.profile('bake', navigation3d.buildVolume, geometry, {cellSize = 0.5, agentRadius = 0.5, bounds = m.box3d(Flight.bounds[1], Flight.bounds[2])})
     self.bird.filter = self.space:newFilter({excluded = {'water'}})
     self.fish.filter = self.space:newFilter({excluded = {'open'}})
 end
@@ -213,7 +213,7 @@ function Flight:source()
     local goal = self.goal
     local lines = {
         'local world = navigation3d.newGeometry()',
-        'world:addBox(m.obb({6, 15, 0}, nil, {2, 15, 3}))',
+        'world:addBox(m.obb3d({6, 15, 0}, nil, {2, 15, 3}))',
         "world:addVolume(pond, 0, 10, {area = 'water'})",
         'local space = navigation3d.buildVolume(world, {cellSize = 0.5, agentRadius = 0.5, bounds = bounds})',
         "local bird = space:newFilter({excluded = {'water'}})",

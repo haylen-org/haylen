@@ -34,7 +34,7 @@ TextHandles::Style TextHandlesView::findStyle(platform::SystemInfo::Os system) n
 }
 
 // The handles draw over the GUIs in the window that the GUIs draw in, so a popup over the field covers them as it covers the field.
-void TextHandlesView::draw(const math::Rect& screen) {
+void TextHandlesView::draw(const math::Rect2D& screen) {
     TextHandles& handles = session.getHandles();
     const EditableText::Look* look = session.getHandleLook();
     if (look == nullptr || handles.getShapes().empty()) {
@@ -86,7 +86,7 @@ void TextHandlesView::paintHandle(Painter& painter, const TextHandles::Shape& sh
         return;
     }
 
-    const math::Rect square{shape.center.x - radius, shape.center.y - radius, radius * 2.0F, radius * 2.0F};
+    const math::Rect2D square{shape.center.x - radius, shape.center.y - radius, radius * 2.0F, radius * 2.0F};
     if (shape.handle == TextHandles::Handle::Caret) {
         painter.drawShape({.bounds = square, .radii = {0.0F, radius, radius, radius}, .rotation = std::numbers::pi_v<float> * 0.25F, .color = color});
         return;
@@ -100,7 +100,7 @@ void TextHandlesView::paintHandle(Painter& painter, const TextHandles::Shape& sh
 // The loupe shows the field as it draws, magnified around the point it names, clipped to its frame between its shadow and its border. The field draws in its own coordinates, which the loupe maps so the point lands in its middle.
 void TextHandlesView::drawLoupe(const TextHandles::Loupe& loupe) {
     const EditableText::Look& look = *session.getHandleLook();
-    const math::Rect& frame = loupe.frame;
+    const math::Rect2D& frame = loupe.frame;
 
     DrawList& under = context.getFrameDrawList();
     Painter back(under);
@@ -110,7 +110,7 @@ void TextHandlesView::drawLoupe(const TextHandles::Loupe& loupe) {
 
     const float zoom = loupe.zoom;
     const math::Vec2 shift = (look.offset - loupe.focus) * zoom + frame.getCenter();
-    const math::Rect clip = math::Rect::fromMinMax((frame.getMin() - shift) / zoom, (frame.getMax() - shift) / zoom);
+    const math::Rect2D clip = math::Rect2D::fromMinMax((frame.getMin() - shift) / zoom, (frame.getMax() - shift) / zoom);
     DrawList& magnified = context.getFrameDrawList();
     Painter field(magnified);
     field.pushClip(clip, loupe.radius / zoom);

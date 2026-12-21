@@ -68,7 +68,7 @@ TEST_F(RightToLeftTest, PlacesTheCaretOnTheRightClusterOfRightToLeftText) {
     EXPECT_EQ(field.hitTest({field.getCaret(2).x + 1.0F, 10.0F}), 2U);
 
     // A selection across the change of direction covers two runs apart on screen.
-    std::vector<math::Rect> boxes;
+    std::vector<math::Rect2D> boxes;
     field.getSelection(2, 7, boxes);
     EXPECT_EQ(boxes.size(), 2U);
     EXPECT_EQ(field.getWord(6), (std::pair<std::size_t, std::size_t>{5, 8}));
@@ -82,7 +82,7 @@ TEST_F(RightToLeftTest, PlacesTheCaretOnTheRightClusterOfRightToLeftText) {
 // A text field of a right-to-left node lines its text up on the right, a press left of the text puts the caret at its end, and the arrow keys move the caret on screen.
 TEST_F(RightToLeftTest, MovesTheCaretOfARightToLeftFieldOnScreen) {
     auto gui = ui.mount(R"({"kind": "column", "direction": "rightToLeft", "padding": 20, "children": [{"kind": "textField", "id": "name", "value": "שלום", "width": 400}]})");
-    const math::Rect bounds = ui.getBounds(*gui, "name");
+    const math::Rect2D bounds = ui.getBounds(*gui, "name");
     ui.click({bounds.x + 30.0F, bounds.getCenter().y});
     EXPECT_EQ(getCaret(), 4);
 
@@ -119,7 +119,7 @@ TEST_F(RightToLeftTest, MirrorsLayoutsInARightToLeftUi) {
     EXPECT_GT(ui.getBounds(*mirrored, "start").x, startX);
 
     // A press near the left end of a right-to-left slider picks a value near its maximum.
-    const math::Rect slider = ui.getBounds(*mirrored, "slider");
+    const math::Rect2D slider = ui.getBounds(*mirrored, "slider");
     ui.click({slider.x + 12.0F, slider.getCenter().y});
     EXPECT_GT(ui.findLastEvent("change").value.at("value").get<double>(), 0.8);
     ui.getUi().unmount(*mirrored);
@@ -147,7 +147,7 @@ TEST_F(RightToLeftTest, MirrorsLayoutsInARightToLeftUi) {
 TEST_F(RightToLeftTest, LinesUpSettingsActionsToTheLeftEdge) {
     auto gui = ui.mount(R"({"kind": "column", "direction": "rightToLeft", "padding": 20, "children": [{"kind": "settingsActions", "id": "actions", "children": [{"kind": "button", "id": "cancel", "text": "Cancel"}, {"kind": "button", "id": "save", "text": "Save"}]}]})");
     ui.frames(2);
-    const math::Rect actions = ui.getBounds(*gui, "actions");
+    const math::Rect2D actions = ui.getBounds(*gui, "actions");
     EXPECT_FLOAT_EQ(ui.getBounds(*gui, "save").x, actions.x);
     EXPECT_GT(ui.getBounds(*gui, "cancel").x, ui.getBounds(*gui, "save").getRight());
 }
@@ -156,7 +156,7 @@ TEST_F(RightToLeftTest, LinesUpSettingsActionsToTheLeftEdge) {
 TEST_F(RightToLeftTest, RunsHorizontalRadioOptionsFromTheRight) {
     auto gui = ui.mount(R"({"kind": "column", "direction": "rightToLeft", "padding": 20, "children": [{"kind": "radioGroup", "id": "speed", "horizontal": true, "align": "stretch", "items": [{"id": "slow", "text": "Slow"}, {"id": "fast", "text": "Fast"}], "selected": "fast"}]})");
     ui.frames(2);
-    const math::Rect group = ui.getBounds(*gui, "speed");
+    const math::Rect2D group = ui.getBounds(*gui, "speed");
     ui.click({group.getRight() - 10.0F, group.getCenter().y});
     EXPECT_EQ(ui.findLastEvent("change").value, (core::Json{{"value", "slow"}}));
 }
@@ -170,7 +170,7 @@ TEST_F(RightToLeftTest, PutsTheCountOfASlotInTheLeftCorner) {
     const std::vector<graphics2d::Shape>& shapes = drawn.shapes;
     const auto pill = std::ranges::find_if(shapes, [&theme](const graphics2d::Shape& shape) { return shape.color == theme.getColor(Theme::Color::Tooltip); });
     ASSERT_NE(pill, shapes.end());
-    const math::Rect bag = ui.getBounds(*gui, "bag");
+    const math::Rect2D bag = ui.getBounds(*gui, "bag");
     const float inset = theme.getMetric(Theme::Metric::BorderWidth) * 2.0F;
     EXPECT_FLOAT_EQ(pill->bounds.x, bag.x + inset);
     EXPECT_FLOAT_EQ(pill->bounds.getBottom(), bag.getBottom() - inset);

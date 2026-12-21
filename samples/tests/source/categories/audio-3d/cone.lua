@@ -34,7 +34,7 @@ Cone.zoneNames = {inside = 'inside the inner angle', between = 'between the angl
 Cone.gainTolerance = 0.001
 
 -- The box of the speaker on its stand, which its label stays off.
-Cone.speakerBox = m.box({-0.25, 0, -0.25}, {0.25, 1.9, 0.25})
+Cone.speakerBox = m.box3d({-0.25, 0, -0.25}, {0.25, 1.9, 0.25})
 
 function Cone:enter()
     self.inner = 60
@@ -48,7 +48,7 @@ function Cone:enter()
     self.results = Results(self.entry.code)
 
     local reach = Cone.walkRadius + 0.4
-    self:look({bounds = m.box({-reach, 0, -reach}, {reach, AudioStage3D.earHeight + 0.3, reach})})
+    self:look({bounds = m.box3d({-reach, 0, -reach}, {reach, AudioStage3D.earHeight + 0.3, reach})})
     self:ground()
     local world = self:renderWorld()
     world:add({mesh = parts.cylinder(), materials = {self:material('metal')}, transform = m.compose({0, 0.7, 0}, nil, {0.06, 1.4, 0.06})})
@@ -71,7 +71,7 @@ function Cone:enter()
     self:label({text = 'Speaker', at = Cone.speakerAt + m.vec3(0, 0.3, 0), around = Cone.speakerBox, side = 'left'})
     self:legend({{'good', 'Inner angle'}, {'accent', 'Between'}, {'bad', 'Outer angle'}})
 
-    self:addHandle({id = 'listener', text = 'Listener', color = Test.warm, box = m.box({-reach, 0.05, -reach}, {reach, 0.05, reach}), get = function() return self.listenerAt + m.vec3(0, 0.05, 0) end, set = function(point) self:moveListener(point) end})
+    self:addHandle({id = 'listener', text = 'Listener', color = Test.warm, box = m.box3d({-reach, 0.05, -reach}, {reach, 0.05, reach}), get = function() return self.listenerAt + m.vec3(0, 0.05, 0) end, set = function(point) self:moveListener(point) end})
     self:frame({
         hint = 'The speaker sounds at full gain in front, inside the inner angle drawn in green, at the outer gain behind, outside the outer angle drawn in red, and blends between them. The listener walks around it, and dragging the listener stops the walk.',
         code = self:source(),

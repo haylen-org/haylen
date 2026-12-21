@@ -20,7 +20,7 @@ math::Vec2 BusyIndicator::measureContent(LayoutContext&, const Constraints&) {
 }
 
 // The spinner turns with the time, so it paints as the highlight again every frame it shows and keeps the frames coming.
-void BusyIndicator::render(Context& context, const math::Rect&) {
+void BusyIndicator::render(Context& context, const math::Rect2D&) {
     addInteraction(InteractionState::State::Loading);
     invalidateHighlight();
     context.requestFrame();
@@ -28,7 +28,7 @@ void BusyIndicator::render(Context& context, const math::Rect&) {
 
 void BusyIndicator::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     Widgets::paintSpinner(painter, context, bounds.getCenter(), std::min(bounds.width, bounds.height) * 0.45F, context.getColor(color.value_or(Theme::Color::Accent)));
 }
 

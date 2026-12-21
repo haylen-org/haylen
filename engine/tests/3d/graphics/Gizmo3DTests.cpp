@@ -20,7 +20,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::graphics3d {
@@ -28,7 +28,7 @@ namespace haylen::graphics3d {
 // Draws a transform gizmo into a render world and the view gizmo over a corner, as a camera 5 meters along `z` sees them on a display of 800 by 600 units.
 class Gizmo3DTest : public ::testing::Test {
   protected:
-    static constexpr math::Rect kDisplay{0.0F, 0.0F, 800.0F, 600.0F};
+    static constexpr math::Rect2D kDisplay{0.0F, 0.0F, 800.0F, 600.0F};
 
     void SetUp() override {
         camera.position = {0.0F, 0.0F, 5.0F};

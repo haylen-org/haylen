@@ -83,13 +83,13 @@ const Display& WindowPlacement::findDisplay(std::span<const Display> displays) c
     return primary != displays.end() ? *primary : displays.front();
 }
 
-math::Rect WindowPlacement::resolve(std::span<const Display> displays, math::Vec2 size) const {
+math::Rect2D WindowPlacement::resolve(std::span<const Display> displays, math::Vec2 size) const {
     if (point) {
         return {point->x, point->y, size.x, size.y};
     }
 
     const Display& target = findDisplay(displays);
-    const math::Rect& region = area == Area::Work ? target.workArea : target.bounds;
+    const math::Rect2D& region = area == Area::Work ? target.workArea : target.bounds;
     const float width = fill == Fill::Width || fill == Fill::Both ? region.width : size.x;
     const float height = fill == Fill::Height || fill == Fill::Both ? region.height : size.y;
 

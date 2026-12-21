@@ -11,7 +11,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Component.hpp"
@@ -50,8 +50,8 @@ class Scroll final : public Component {
 
   protected:
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
 
     // The bar paints over the content as the highlight of the node, so a bar that moves with the content or lights under the pointer records nothing else.
     void paint(PaintContext& paintContext, Painter& painter) override;
@@ -77,7 +77,7 @@ class Scroll final : public Component {
 
     void readAxis(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeAxis(std::string_view name) const;
-    [[nodiscard]] math::Rect place(Context& context, Component& child, math::Vec2 size, const math::Rect& view) const;
+    [[nodiscard]] math::Rect2D place(Context& context, Component& child, math::Vec2 size, const math::Rect2D& view) const;
 
     void followReveal(const Context& context);
     void settle();
@@ -94,7 +94,7 @@ class Scroll final : public Component {
 
     // Whether the bar takes its lane, and the box the lane leaves for the content, in the coordinates of the layout, where the child lies at the start of its content.
     bool overflowing = false;
-    math::Rect contentBox;
+    math::Rect2D contentBox;
     bool snap = false;
     std::optional<ScrollPhysics> physics;
     bool fill = false;

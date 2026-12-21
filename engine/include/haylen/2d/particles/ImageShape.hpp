@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics {
@@ -18,7 +18,7 @@ class ImageShape final {
   public:
     struct Options {
         // The part of the image to read, the whole image when it is empty.
-        math::Rect source{};
+        math::Rect2D source{};
 
         // Pixels whose alpha reaches the threshold count as visible.
         float alphaThreshold = 0.5F;

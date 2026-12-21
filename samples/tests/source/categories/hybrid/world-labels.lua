@@ -50,7 +50,7 @@ function WorldLabels:enter()
     self:look({bounds = Village.bounds()})
     self:ground(Village.plinth())
 
-    self:addHandle({id = 'sign', text = 'Signpost', box = m.box({-6, 0, -6}, {6, 0, 6}), color = Test.warm, get = function() return self.sign.position end, set = function(point) self:place(point) end})
+    self:addHandle({id = 'sign', text = 'Signpost', box = m.box3d({-6, 0, -6}, {6, 0, 6}), color = Test.warm, get = function() return self.sign.position end, set = function(point) self:place(point) end})
     self:frame({
         hint = 'Each plate is drawn by the 2D renderer at the point of the screen where its point of the world lands, so it stays flat and sharp at any distance. A point behind the camera or past the edge of the view gets an arrow instead, and a building that stands in front of a point hides its plate.',
         controls = {

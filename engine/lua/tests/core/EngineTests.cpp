@@ -37,7 +37,7 @@
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/storage/UserStorage.hpp"
@@ -368,7 +368,7 @@ TEST_F(EngineTest, DrawsNothingWhileTheWindowHasNoArea) {
     const ImGuiContext& imgui = *engine.getService<haylen::ui::UiPlugin>().getBackend().getImGuiContext();
     fixture.frames(2);
     const int drawnFrames = imgui.FrameCount;
-    const haylen::math::Rect mapped = engine.getService<haylen::graphics::Viewport>().getPixelRect();
+    const haylen::math::Rect2D mapped = engine.getService<haylen::graphics::Viewport>().getPixelRect();
     const std::string before = fixture.lua("return count");
 
     fixture.device().resize({0.0F, 0.0F});
@@ -420,7 +420,7 @@ TEST_F(EngineTest, TurnsTheDesignOfAnAppOfAnyOrientationWithTheScreen) {
     fixture.frames(1);
     EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getDesignSize(), haylen::math::Vec2(956.0F, 440.0F));
     EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getPixelsPerUnit(), portrait);
-    EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getVisibleRect(), haylen::math::Rect(0.0F, 0.0F, 956.0F, 440.0F));
+    EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getVisibleRect(), haylen::math::Rect2D(0.0F, 0.0F, 956.0F, 440.0F));
     EXPECT_EQ(fixture.lua("local width, height = require('haylen.viewport').designSize() return width .. ' ' .. height"), "956.0 440.0");
 }
 

@@ -25,14 +25,14 @@ void QueryValidator3D::checkRay(const math::Ray3D& ray) {
     }
 }
 
-void QueryValidator3D::checkSphere(const math::Sphere& sphere) {
+void QueryValidator3D::checkSphere(const math::Sphere3D& sphere) {
     checkPoint("center", sphere.center);
     if (!std::isfinite(sphere.radius) || sphere.radius < 0.0F || sphere.radius > kMaxCoordinate) {
         throw std::invalid_argument("The radius of the sphere of a 3D physics query must be a number from 0 to a thousand kilometers.");
     }
 }
 
-void QueryValidator3D::checkBox(const math::Box& box) {
+void QueryValidator3D::checkBox(const math::Box3D& box) {
     checkPoint("smallest corner", box.min);
     checkPoint("largest corner", box.max);
     if (box.isEmpty()) {

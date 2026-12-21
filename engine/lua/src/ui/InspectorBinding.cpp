@@ -384,7 +384,7 @@ haylen::math::Insets InspectorBinding::toDesignInsets(const haylen::ui::Context&
 
 // Design units are UI units times one scale, the width of a unit of the UI in design units.
 float InspectorBinding::getDesignScale(const haylen::ui::Context& context) {
-    return context.toDesign(haylen::math::Rect{0.0F, 0.0F, 1.0F, 1.0F}).width;
+    return context.toDesign(haylen::math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F}).width;
 }
 
 } // namespace haylen::lua::ui

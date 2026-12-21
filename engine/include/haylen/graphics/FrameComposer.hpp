@@ -109,7 +109,7 @@ class FrameComposer final : public debug::StatsSource {
     void compositeEntries(std::size_t destination, const FramePass& pass);
     [[nodiscard]] FramePass makeImagePass(const RenderTarget& image, bool transparent) const;
     void beginImagePass(const RenderTarget& image, math::Color clear);
-    void copy(const RenderTarget& image, const math::Rect& area, const FramePass& pass, bool over, Texture::Filter filter);
+    void copy(const RenderTarget& image, const math::Rect2D& area, const FramePass& pass, bool over, Texture::Filter filter);
     [[nodiscard]] gpu::Device::Pipeline getCopyPipeline(const FramePass& pass, bool over);
     void finishFrame() noexcept;
 

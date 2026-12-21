@@ -65,7 +65,7 @@ TEST_F(FocusRingTest, LeavesTheRingOutOfNodesThatDrawTheirOwnFocus) {
 TEST_F(FocusRingTest, FramesTheFocusWithTheImageOfTheTheme) {
     const std::shared_ptr<Gui> gui = mount(R"({"kind": "column", "padding": 40, "style": {"surfaces": {"focusRing": {"image": "ui/frame.png", "slice": 4}}}, "children": [{"kind": "button", "id": "play", "text": "Play", "autofocus": true}]})");
     key(input::Key::Right);
-    std::vector<math::Rect> frame;
+    std::vector<math::Rect2D> frame;
     bool framing = false;
     graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     // clang-format off
@@ -87,13 +87,13 @@ TEST_F(FocusRingTest, FramesTheFocusWithTheImageOfTheTheme) {
     ASSERT_TRUE(getFixture().frameUntil([&] { return !frame.empty(); }));
     frames(1);
     renderer.removeCanvasOverlay(overlay);
-    math::Rect covered = frame.front();
-    for (const math::Rect& piece : frame) {
+    math::Rect2D covered = frame.front();
+    for (const math::Rect2D& piece : frame) {
         covered = covered.merged(piece);
     }
 
     const float reach = getMetric(Theme::Metric::FocusGap) + getMetric(Theme::Metric::FocusWidth);
-    const math::Rect expected = getBounds(*gui, "play").expanded(reach);
+    const math::Rect2D expected = getBounds(*gui, "play").expanded(reach);
     EXPECT_NEAR(covered.x, expected.x, 1.0F);
     EXPECT_NEAR(covered.getRight(), expected.getRight(), 1.0F);
     EXPECT_FALSE(drawsRing());

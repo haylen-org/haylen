@@ -5,8 +5,8 @@
 #include <vector>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
@@ -22,15 +22,15 @@ class X11Desktop final {
   public:
     void setStyle(const WindowStyle& value);
     static void setBackground(const math::Color& value);
-    [[nodiscard]] static math::Rect getFrame();
+    [[nodiscard]] static math::Rect2D getFrame();
 
     // The title of the window and its top left corner on the screen in pixels, which screen readers read.
     [[nodiscard]] static std::string getTitle();
     [[nodiscard]] static math::Vec2 getOrigin();
-    void setFrame(const math::Rect& value);
+    void setFrame(const math::Rect2D& value);
     [[nodiscard]] static std::vector<Display> getDisplays();
     [[nodiscard]] static std::string getWindowDisplayId();
-    void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value);
+    void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value);
     void startDrag();
     void watch();
     void update();
@@ -46,14 +46,14 @@ class X11Desktop final {
     int randrEvents = 0;
     WindowStyle style{};
     Window::Passthrough passthrough = Window::Passthrough::Off;
-    std::vector<math::Polygon::Outline> regions;
+    std::vector<math::Polygon2D::Outline> regions;
     bool dragging = false;
 
     [[nodiscard]] static _XDisplay* getDisplay();
     [[nodiscard]] static unsigned long getWindow();
     [[nodiscard]] static float getDesktopScale(_XDisplay* display);
     [[nodiscard]] static std::vector<long> readCardinals(_XDisplay* display, unsigned long window, const char* name);
-    [[nodiscard]] static math::Rect readWorkArea(_XDisplay* display, float scale);
+    [[nodiscard]] static math::Rect2D readWorkArea(_XDisplay* display, float scale);
     [[nodiscard]] static std::vector<Display> readDisplays(_XDisplay* display);
     [[nodiscard]] static float getRefreshRate(const _XRRModeInfo& mode);
     static void describeOutput(_XDisplay* display, _XRRScreenResources* resources, unsigned long output, Display& described);

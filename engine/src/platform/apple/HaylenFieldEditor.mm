@@ -146,7 +146,7 @@ using haylen::platform::TextInput;
 }
 
 // The items take the titles of the commands from the main menu of the app, and the menu opens once the frame that asked for it ended, since AppKit tracks a menu in a loop of its own, in which the app goes on playing its frames. Paste stays the action of AppKit on this view, which pastes into the field that edits, since AppKit reads the pasteboard without asking the person only for a paste that the person started, so the menu shows only for that field.
-- (BOOL)showMenu:(std::uint64_t)edited target:(const haylen::math::Rect&)target commands:(std::span<const TextInput::EditCommand>)commands {
+- (BOOL)showMenu:(std::uint64_t)edited target:(const haylen::math::Rect2D&)target commands:(std::span<const TextInput::EditCommand>)commands {
     NSWindow* window = (__bridge NSWindow*)haylen::platform::NativeWindow::getHandle();
     if (edited != field || window.firstResponder != self) {
         return NO;

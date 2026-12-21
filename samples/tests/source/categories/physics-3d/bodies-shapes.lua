@@ -68,12 +68,12 @@ function BodiesShapes:enter()
     self.bodies = {}
     self.next = 0
     self.clock = 0
-    self:look({yaw = math.rad(-30), pitch = math.rad(22), bounds = m.box({-6, 0, -3.5}, {6, 3.8, 3.5})})
+    self:look({yaw = math.rad(-30), pitch = math.rad(22), bounds = m.box3d({-6, 0, -3.5}, {6, 3.8, 3.5})})
     self:legend({{'body', 'Awake'}, {'resting', 'Asleep'}, {'accent', 'Kinematic'}})
-    self:label({text = 'Static ramp', at = m.vec3(-2.6, 1.42, 0), around = m.box({-4.3, 0.6, -1.5}, {-0.9, 2, 1.5})})
-    self:label({text = 'Kinematic paddle', at = m.vec3(2.8, 1.4, 0), around = m.box({1.6, 0.2, -0.4}, {4, 2.6, 0.4})})
+    self:label({text = 'Static ramp', at = m.vec3(-2.6, 1.42, 0), around = m.box3d({-4.3, 0.6, -1.5}, {-0.9, 2, 1.5})})
+    self:label({text = 'Kinematic paddle', at = m.vec3(2.8, 1.4, 0), around = m.box3d({1.6, 0.2, -0.4}, {4, 2.6, 0.4})})
 
-    self:addHandle({id = 'drop', text = 'Drop', color = Test.warm, box = m.box({-5.4, 0.5, -2.9}, {5.4, 5, 2.9}), get = function() return self.dropPoint end, set = function(point) self.dropPoint = point end})
+    self:addHandle({id = 'drop', text = 'Drop', color = Test.warm, box = m.box3d({-5.4, 0.5, -2.9}, {5.4, 5, 2.9}), get = function() return self.dropPoint end, set = function(point) self.dropPoint = point end})
     self:frame({
         code = self:codeText(),
         hint = 'Bodies that rest fall asleep and draw darker, and a ball or a body that lands on them wakes them. Press a body and drag it, or hold the action button with the cross on it, to grab and throw it.',

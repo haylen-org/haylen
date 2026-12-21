@@ -34,7 +34,7 @@ SeveralViews.mapPixels = 384
 SeveralViews.mapShare = 0.38
 SeveralViews.frameColor = '#FFF5EBD6'
 
-SeveralViews.bounds = m.box({-9.5, 0, -9.5}, {9.5, 2.4, 9.5})
+SeveralViews.bounds = m.box3d({-9.5, 0, -9.5}, {9.5, 2.4, 9.5})
 
 SeveralViews.code = [[
 first.viewport = {x = 0, y = 0, width = 0.5, height = 1}
@@ -173,8 +173,8 @@ function SeveralViews:drawViews()
 
     if self.mode == 'split' then
         local width = (view.width - OrbitView.gap) / 2
-        OrbitView.place(self.first, m.rect(view.x, view.y, width, view.height))
-        OrbitView.place(self.second, m.rect(view.x + width + OrbitView.gap, view.y, width, view.height))
+        OrbitView.place(self.first, m.rect2d(view.x, view.y, width, view.height))
+        OrbitView.place(self.second, m.rect2d(view.x + width + OrbitView.gap, view.y, width, view.height))
         graphics3d.render(world, self.first)
         graphics3d.render(world, self.second)
         return
@@ -184,7 +184,7 @@ function SeveralViews:drawViews()
     graphics3d.render(world, self.first)
     if self.mode == 'inset' then
         -- The view behind the red car shows at the top of the play area in a light frame, as a mirror of the car.
-        local inset = m.rect(view.x + view.width * 0.35, view.y + view.height * 0.04, view.width * 0.3, view.height * 0.22)
+        local inset = m.rect2d(view.x + view.width * 0.35, view.y + view.height * 0.04, view.width * 0.3, view.height * 0.22)
         graphics2d.beginScreen({order = 1})
         graphics2d.drawRect({x = inset.x - 3, y = inset.y - 3, width = inset.width + 6, height = inset.height + 6}, SeveralViews.frameColor)
         OrbitView.place(self.rear, inset)

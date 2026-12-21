@@ -335,7 +335,7 @@ using haylen::platform::TextInput;
 
 #if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
 // The menu lies on the view of the app, while UIKit gathers its commands from the view that edits, the first responder, which offers the commands of the field alone while the menu shows.
-- (BOOL)showMenu:(std::uint64_t)menuField target:(const haylen::math::Rect&)target commands:(std::span<const TextInput::EditCommand>)commands {
+- (BOOL)showMenu:(std::uint64_t)menuField target:(const haylen::math::Rect2D&)target commands:(std::span<const TextInput::EditCommand>)commands {
     if (!editing || menuField != field || !current.isFirstResponder) {
         return NO;
     }
@@ -534,7 +534,7 @@ using haylen::platform::TextInput;
 
 // The keyboard frame reaches the engine in framebuffer pixels of the view of the app, and a hidden keyboard covers nothing.
 - (void)postKeyboard:(CGRect)frame {
-    const haylen::math::Rect area = CGRectIsNull(frame) || CGRectIsEmpty(frame) ? haylen::math::Rect{} : AppleTextInput::toPixels(frame);
+    const haylen::math::Rect2D area = CGRectIsNull(frame) || CGRectIsEmpty(frame) ? haylen::math::Rect2D{} : AppleTextInput::toPixels(frame);
     BoundaryGuard::run(__func__, [&] { haylen::platform::Player::postEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = area}); });
 }
 

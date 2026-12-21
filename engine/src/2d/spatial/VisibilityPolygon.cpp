@@ -10,7 +10,7 @@
 
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/RayHit2D.hpp"
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Raycast2D.hpp"
 
 namespace haylen::spatial2d {
 
@@ -18,7 +18,7 @@ bool VisibilityPolygon::isFinite(math::Vec2 point) noexcept {
     return std::isfinite(point.x) && std::isfinite(point.y);
 }
 
-const std::vector<math::Vec2>& VisibilityPolygon::compute(math::Vec2 origin, std::span<const math::Segment2D> walls, const math::Rect& bounds) {
+const std::vector<math::Vec2>& VisibilityPolygon::compute(math::Vec2 origin, std::span<const math::Segment2D> walls, const math::Rect2D& bounds) {
     const bool finite = isFinite(bounds.getMin()) && isFinite(bounds.getMax()) && std::ranges::all_of(walls, [](const math::Segment2D& wall) { return isFinite(wall.start) && isFinite(wall.end); });
     if (!finite) {
         throw std::invalid_argument("A visibility polygon needs finite walls and bounds.");
@@ -52,7 +52,7 @@ const std::vector<math::Vec2>& VisibilityPolygon::compute(math::Vec2 origin, std
 
     points.clear();
     for (const float angle : angles) {
-        const std::optional<math::RayHit2D> hit = math::Raycast::segments(math::Ray2D::fromAngle(origin, angle, std::numeric_limits<float>::infinity()), segments);
+        const std::optional<math::RayHit2D> hit = math::Raycast2D::segments(math::Ray2D::fromAngle(origin, angle, std::numeric_limits<float>::infinity()), segments);
         if (hit && (points.empty() || math::Vec2::distanceSquared(points.back(), hit->point) > 1e-6F)) {
             points.push_back(hit->point);
         }

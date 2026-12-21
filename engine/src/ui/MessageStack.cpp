@@ -87,12 +87,12 @@ bool MessageStack::isHeld(Position position) const noexcept {
     return held[static_cast<std::size_t>(position)];
 }
 
-void MessageStack::cover(Position position, const math::Rect& frame) noexcept {
-    math::Rect& area = covering[static_cast<std::size_t>(position)];
-    area = area.isEmpty() ? frame : math::Rect::fromMinMax(math::Vec2::min(area.getMin(), frame.getMin()), math::Vec2::max(area.getMax(), frame.getMax()));
+void MessageStack::cover(Position position, const math::Rect2D& frame) noexcept {
+    math::Rect2D& area = covering[static_cast<std::size_t>(position)];
+    area = area.isEmpty() ? frame : math::Rect2D::fromMinMax(math::Vec2::min(area.getMin(), frame.getMin()), math::Vec2::max(area.getMax(), frame.getMax()));
 }
 
-const math::Rect& MessageStack::getArea(Position position) const noexcept {
+const math::Rect2D& MessageStack::getArea(Position position) const noexcept {
     return areas[static_cast<std::size_t>(position)];
 }
 

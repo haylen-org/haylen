@@ -151,7 +151,7 @@ math::Vec2 Player::getOpeningSize() noexcept {
     return getCurrent().openingSize;
 }
 
-std::optional<math::Rect> Player::getOpeningFrame() {
+std::optional<math::Rect2D> Player::getOpeningFrame() {
     const core::AppConfig::Window& window = getCurrent().pending.config.window;
     const DesktopClient& desktop = getCurrent().desktop;
     if (!window.position || !desktop.isPresent() || desktop.getWindowLimits().placesWindows) {

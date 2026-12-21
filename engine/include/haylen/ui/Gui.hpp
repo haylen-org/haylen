@@ -14,7 +14,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/DisplayList.hpp"
@@ -108,7 +108,7 @@ class Gui final {
     void checkNotPreparing() const;
 
     // Draws the GUI laid out in the area, faded to the opacity, as a screen that fades in or out.
-    void draw(Context& context, const math::Rect& area, float opacity = 1.0F);
+    void draw(Context& context, const math::Rect2D& area, float opacity = 1.0F);
 
     // Returns the size the root measures at a width, such as the height that a presented screen needs.
     [[nodiscard]] math::Vec2 measure(Context& context, float width);
@@ -144,7 +144,7 @@ class Gui final {
     void collectShared(std::vector<Component*>& found) const;
 
     // Draws a node between a rectangle on the screen and the place it takes once its GUI draws in the area at rest, at a share from 0 at the rectangle to 1 at that place, as a shared element that flies from the screen that leaves. The node flies above every GUI, cut to the area, whatever moves or fades its GUI meanwhile.
-    void shareFrom(Component& node, const math::Rect& source, const math::Rect& area, float share);
+    void shareFrom(Component& node, const math::Rect2D& source, const math::Rect2D& area, float share);
 
     // Hides a node, such as the shared element of the screen that leaves while its pair flies, or shows it again and ends its flight.
     void setSharedHidden(Component& node, bool hidden);
@@ -192,13 +192,13 @@ class Gui final {
     static void collectPreparations(Component& component, std::vector<Component*>& found);
     [[nodiscard]] static std::size_t countNodes(const Component& component);
     [[nodiscard]] static std::optional<std::size_t> findDepth(const Component& component, const Component& target, std::size_t depth);
-    [[nodiscard]] static math::Rect place(const Context& context, const Component& component, math::Vec2 size, const math::Rect& area);
+    [[nodiscard]] static math::Rect2D place(const Context& context, const Component& component, math::Vec2 size, const math::Rect2D& area);
 
     // What the whole layout of the GUI depends on besides its nodes, so a change of any of it lays the whole GUI out again.
     struct Surroundings {
-        math::Rect area;
-        math::Rect safe;
-        math::Rect display;
+        math::Rect2D area;
+        math::Rect2D safe;
+        math::Rect2D display;
         math::Vec2 density;
         std::uint64_t revision = 0;
 
@@ -213,8 +213,8 @@ class Gui final {
     };
 
     // Lays the GUI out in the area before it draws: the whole tree when the area, the screen or the layout environment changed, and otherwise only the subtrees of the relayout roots that its nodes listed as they changed.
-    void layout(Context& context, const math::Rect& area);
-    void placeRoot(LayoutContext& layout, const math::Rect& area);
+    void layout(Context& context, const math::Rect2D& area);
+    void placeRoot(LayoutContext& layout, const math::Rect2D& area);
     void relayout(LayoutContext& layout, Component& node);
     void forgetRelayoutRoots() noexcept;
 

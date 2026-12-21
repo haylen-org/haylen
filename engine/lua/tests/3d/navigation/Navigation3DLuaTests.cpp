@@ -22,7 +22,7 @@ class Navigation3DLuaTest : public ::testing::Test {
                 geometry:addMesh({m.vec3(-h, 0, -h), m.vec3(-h, 0, h), m.vec3(h, 0, h), m.vec3(h, 0, -h)}, {1, 2, 3, 1, 3, 4}, {area = area})
             end
             function wall(geometry, center, half)
-                geometry:addBox(m.obb(center, nil, half))
+                geometry:addBox(m.obb3d(center, nil, half))
             end
             room = navigation3d.newGeometry()
             floor(room, 30)
@@ -134,7 +134,7 @@ TEST_F(Navigation3DLuaTest, RebuildsTheTilesOfAChangedGeometryInTheBackground) {
     // clang-format on
     EXPECT_EQ(lua("return tostring(mesh:findPath({-10, 0, 8}, {10, 0, 8}).length > 20.5)"), "true");
 
-    await("mesh:rebuildAsync(open, m.box({-1, -1, -15}, {1, 3, 15}))");
+    await("mesh:rebuildAsync(open, m.box3d({-1, -1, -15}, {1, 3, 15}))");
     EXPECT_EQ(lua("return tostring(done[1]) .. ' ' .. string.format('%.1f', mesh:findPath({-10, 0, 8}, {10, 0, 8}).length)"), "true 20.0");
 }
 
@@ -183,7 +183,7 @@ TEST_F(Navigation3DLuaTest, FliesOverWallsAndSwimsInWaterThroughAVolume) {
         wall(tank, m.vec3(0, -0.5, 0), m.vec3(20, 0.5, 20))
         wall(tank, m.vec3(0, 6, 0), m.vec3(0.5, 6, 20))
         tank:addVolume({m.vec3(-20, 0, -20), m.vec3(-20, 0, 20), m.vec3(20, 0, 20), m.vec3(20, 0, -20)}, 0, 4, {area = 'water'})
-        volume = navigation3d.buildVolume(tank, {cellSize = 0.5, agentRadius = 0.5, bounds = m.box({-20, 0, -20}, {20, 16, 20})})
+        volume = navigation3d.buildVolume(tank, {cellSize = 0.5, agentRadius = 0.5, bounds = m.box3d({-20, 0, -20}, {20, 16, 20})})
         fish = volume:newFilter({excluded = {'open'}})
         bird = volume:newFilter({excluded = {'water'}})
     )");
@@ -200,12 +200,12 @@ TEST_F(Navigation3DLuaTest, FliesOverWallsAndSwimsInWaterThroughAVolume) {
 
     await("volume:findPathAsync({-10, 8, 0}, {10, 8, 0}, {filter = bird})");
     EXPECT_EQ(lua("return tostring(done[1].partial) .. ' ' .. tostring(#done[1].points == #volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird}).points)"), "false true");
-    await("navigation3d.buildVolumeAsync(tank, {cellSize = 0.5, bounds = m.box({-20, 0, -20}, {20, 16, 20})})");
+    await("navigation3d.buildVolumeAsync(tank, {cellSize = 0.5, bounds = m.box3d({-20, 0, -20}, {20, 16, 20})})");
     EXPECT_EQ(lua("return tostring(done[1].cellCount == volume.cellCount)"), "true");
 }
 
 TEST_F(Navigation3DLuaTest, AnswersWithClearSentencesForWrongVolumes) {
-    fixture.runLua("volume = navigation3d.buildVolume(room, {bounds = m.box({-15, 0, -15}, {15, 6, 15})})");
+    fixture.runLua("volume = navigation3d.buildVolume(room, {bounds = m.box3d({-15, 0, -15}, {15, 6, 15})})");
 
     EXPECT_NE(lua("navigation3d.buildVolume(room, {cellSize = 0.5, agentHeight = 2})").find("Unknown option \"agentHeight\"."), std::string::npos);
     EXPECT_NE(lua("navigation3d.buildVolume(room, {cellSize = 1000})").find("The setting \"cellSize\" of a navigation volume must be a number from 0.01 to 100 meters."), std::string::npos);
@@ -223,9 +223,9 @@ TEST_F(Navigation3DLuaTest, GivesUpBakesRebuildsAndSearchesWhenTheOwnerOrTheCanc
         mesh = navigation3d.build(room, settings)
         sky = navigation3d.newGeometry()
         wall(sky, m.vec3(0, -0.5, 0), m.vec3(5, 0.5, 5))
-        skySettings = {cellSize = 0.5, agentRadius = 0.5, bounds = m.box({-5, 0, -5}, {5, 4, 5})}
+        skySettings = {cellSize = 0.5, agentRadius = 0.5, bounds = m.box3d({-5, 0, -5}, {5, 4, 5})}
         volume = navigation3d.buildVolume(sky, skySettings)
-        door = m.box({-1, -1, -15}, {1, 3, 15})
+        door = m.box3d({-1, -1, -15}, {1, 3, 15})
     )");
     test::GiveUpCheck check(fixture);
     fixture.runLua(R"(

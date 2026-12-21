@@ -21,7 +21,7 @@
 #include "haylen/math/Delaunay2D.hpp"
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/Voronoi2D.hpp"
-#include "math/PolygonBinding.hpp"
+#include "math/Polygon2DBinding.hpp"
 
 namespace haylen::lua {
 
@@ -78,7 +78,7 @@ haylen::procedural2d::Region Procedural2DBinding::readRegion(lua_State* L, int i
         return *region;
     }
 
-    if (const haylen::math::Rect* rect = lua::Userdata::test<haylen::math::Rect>(L, table)) {
+    if (const haylen::math::Rect2D* rect = lua::Userdata::test<haylen::math::Rect2D>(L, table)) {
         return haylen::procedural2d::Region::rect(*rect);
     }
 
@@ -91,7 +91,7 @@ haylen::procedural2d::Region Procedural2DBinding::readRegion(lua_State* L, int i
 
     lua_pop(L, 1);
     if (lua_getfield(L, table, "polygon") != LUA_TNIL) {
-        haylen::procedural2d::Region region = haylen::procedural2d::Region::polygon(lua::math::PolygonBinding::readShape(L, -1));
+        haylen::procedural2d::Region region = haylen::procedural2d::Region::polygon(lua::math::Polygon2DBinding::readShape(L, -1));
         lua_pop(L, 1);
         return region;
     }
@@ -110,7 +110,7 @@ haylen::procedural2d::Region Procedural2DBinding::readRegion(lua_State* L, int i
     }
 
     lua_pop(L, 1);
-    return haylen::procedural2d::Region::rect(lua::Stack::read<haylen::math::Rect>(L, table));
+    return haylen::procedural2d::Region::rect(lua::Stack::read<haylen::math::Rect2D>(L, table));
 }
 
 std::function<float(haylen::math::Vec2)> Procedural2DBinding::readNoise(lua_State* L, int index, bool normalized) {
@@ -366,14 +366,14 @@ int Procedural2DBinding::delaunayFindNearest(lua_State* L) {
 }
 
 int Procedural2DBinding::voronoi(lua_State* L) {
-    const haylen::math::Voronoi2D diagram(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1), lua::Stack::read<haylen::math::Rect>(L, 2));
+    const haylen::math::Voronoi2D diagram(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1), lua::Stack::read<haylen::math::Rect2D>(L, 2));
     lua::Stack::push(L, diagram.getCells());
     return 1;
 }
 
 int Procedural2DBinding::voronoiAsync(lua_State* L) {
     auto points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1);
-    const auto bounds = lua::Stack::read<haylen::math::Rect>(L, 2);
+    const auto bounds = lua::Stack::read<haylen::math::Rect2D>(L, 2);
     lua::Promise::checkOptions(L, 3);
     // clang-format off
     return spawn(L, 3, "procedural2d.voronoiAsync", [points = std::move(points), bounds]() mutable {
@@ -389,13 +389,13 @@ int Procedural2DBinding::readIterations(lua_State* L, int index) {
 }
 
 int Procedural2DBinding::relax(lua_State* L) {
-    lua::Stack::push(L, haylen::math::Voronoi2D::relax(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1), lua::Stack::read<haylen::math::Rect>(L, 2), readIterations(L, 3)));
+    lua::Stack::push(L, haylen::math::Voronoi2D::relax(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1), lua::Stack::read<haylen::math::Rect2D>(L, 2), readIterations(L, 3)));
     return 1;
 }
 
 int Procedural2DBinding::relaxAsync(lua_State* L) {
     auto points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1);
-    const auto bounds = lua::Stack::read<haylen::math::Rect>(L, 2);
+    const auto bounds = lua::Stack::read<haylen::math::Rect2D>(L, 2);
     const int iterations = readIterations(L, 3);
     haylen::math::Voronoi2D::requireIterations(iterations);
     lua::Promise::checkOptions(L, 4);

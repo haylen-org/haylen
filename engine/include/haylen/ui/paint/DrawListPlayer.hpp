@@ -9,7 +9,7 @@
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Style.hpp"
@@ -43,7 +43,7 @@ class DrawListPlayer final {
         Part part = Part::Whole;
         math::Transform2D transform{};
         math::Color tint = math::Color::white();
-        math::Rect placeClip{};
+        math::Rect2D placeClip{};
         math::Transform2D clipMap{};
     };
 
@@ -60,7 +60,7 @@ class DrawListPlayer final {
 
     // A fade a list pushed, with its area in UI coordinates and its edges as they lie on the screen.
     struct DrawnFade {
-        math::Rect area;
+        math::Rect2D area;
         graphics2d::Renderer2D::Fade edges;
     };
 
@@ -73,7 +73,7 @@ class DrawListPlayer final {
         std::vector<DrawList::Polyline> polylines;
 
         // The clips of the places of the segments and the clips their lists push.
-        std::vector<math::Rect> clips;
+        std::vector<math::Rect2D> clips;
         std::vector<DrawnFade> fades;
     };
 
@@ -94,13 +94,13 @@ class DrawListPlayer final {
     }
 
     // Returns where a clip of the place of a segment lies in UI coordinates.
-    [[nodiscard]] static math::Rect mapClip(const Segment& segment, const math::Rect& clip) noexcept;
+    [[nodiscard]] static math::Rect2D mapClip(const Segment& segment, const math::Rect2D& clip) noexcept;
 
     // Notes that the renderer reached a segment at its place among the meshes, whether or not its clip shows any of it.
     void take(std::size_t index);
 
     // Replays a segment inside the clip of its place, in UI coordinates.
-    void play(graphics2d::Renderer2D& renderer, const Segment& segment, const math::Rect& clip) const;
+    void play(graphics2d::Renderer2D& renderer, const Segment& segment, const math::Rect2D& clip) const;
 
     // Collects what the segments of the frame draw.
     [[nodiscard]] Drawn inspect() const;
@@ -116,7 +116,7 @@ class DrawListPlayer final {
     struct Replay {
         graphics2d::Renderer2D& renderer;
         const Segment& segment;
-        math::Rect clip;
+        math::Rect2D clip;
         int clipDepth = 0;
         bool replaced = false;
     };
@@ -136,7 +136,7 @@ class DrawListPlayer final {
     static void collect(const Segment& segment, const DrawList& list, Drawn& drawn);
     static void collect(const Segment& segment, const DrawList& list, Range range, Drawn& drawn);
     [[nodiscard]] static graphics2d::Shape transformShape(const Segment& segment, const graphics2d::Shape& shape) noexcept;
-    [[nodiscard]] static math::Rect transformRect(const math::Transform2D& transform, const math::Rect& rect) noexcept;
+    [[nodiscard]] static math::Rect2D transformRect(const math::Transform2D& transform, const math::Rect2D& rect) noexcept;
     [[nodiscard]] static graphics2d::Renderer2D::Fade transformFade(const math::Transform2D& transform, const graphics2d::Renderer2D::Fade& fade) noexcept;
     [[nodiscard]] static float getMagnitude(const math::Transform2D& transform) noexcept;
 

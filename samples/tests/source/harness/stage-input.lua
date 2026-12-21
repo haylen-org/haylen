@@ -217,7 +217,7 @@ function StageInput.arrowsRect(middle, tips)
         left, top, right, bottom = math.min(left, tip.x), math.min(top, tip.y), math.max(right, tip.x), math.max(bottom, tip.y)
     end
     local room = StageInput.gizmoRoom
-    return m.rect(left - room, top - room, right - left + 2 * room, bottom - top + 2 * room)
+    return m.rect2d(left - room, top - room, right - left + 2 * room, bottom - top + 2 * room)
 end
 
 -- The gizmo of the selected handle while it shows, and the camera of its pane.
@@ -417,7 +417,7 @@ function StageInput:dragPoint(handle, ray)
     if handle.plane == 'sky' then
         local center = handle.center
         local radius = (at - center):length()
-        local hit = ray:cast(m.sphere(center, radius))
+        local hit = ray:cast(m.sphere3d(center, radius))
         if hit then
             return hit.point
         end
@@ -429,7 +429,7 @@ function StageInput:dragPoint(handle, ray)
         local forward = self.test:eye(handle.pane).forward
         normal = m.vec3(forward.x, 0, forward.z):normalized()
     end
-    local hit = ray:cast(m.planeFromPoint(normal, at))
+    local hit = ray:cast(m.plane3dFromPoint(normal, at))
     if hit and hit.distance < 1000 then
         return hit.point
     end
@@ -753,7 +753,7 @@ function StageInput:checkTourArrowBesideMarker(handle, arrow)
     -- The gizmo moves on the plane through the handle that faces the camera until its first grip lands on the marker.
     local x, y = self:project(other)
     local marker = m.vec2(x, y)
-    local facing = m.planeFromPoint(eye.forward, handle.get())
+    local facing = m.plane3dFromPoint(eye.forward, handle.get())
     local at = handle.get()
     for _ = 1, StageInput.overMarkerSteps do
         local offset = StageInput.arrowOffset(eye, at, arrow.axis)

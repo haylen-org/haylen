@@ -59,7 +59,7 @@ math::Vec2 RangeSlider::measureContent(LayoutContext& layout, const Constraints&
     return {std::min(constraints.getAvailableWidth(), 420.0F), context.getMetric(Theme::Metric::ControlHeight)};
 }
 
-void RangeSlider::render(Context& context, const math::Rect& bounds) {
+void RangeSlider::render(Context& context, const math::Rect2D& bounds) {
     const Parts parts = place(context, bounds);
     bool changed = follow(context, parts.area, parts.track);
 
@@ -105,7 +105,7 @@ void RangeSlider::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const Parts parts = place(context, bounds);
     std::string& range = context.getFrameText();
     Typography::appendNumber(range, low, decimals);
@@ -118,7 +118,7 @@ void RangeSlider::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const Parts parts = place(context, paintContext.getContent());
     const float trackHeight = parts.track.height;
-    const math::Rect groove = parts.track.inset(Surfaces::getPadding(context, Theme::Surface::Track));
+    const math::Rect2D groove = parts.track.inset(Surfaces::getPadding(context, Theme::Surface::Track));
     Surfaces::draw(painter, context, Theme::Surface::Track, parts.track, context.getColor(Theme::Color::BorderStrong), std::nullopt, trackHeight * 0.5F);
 
     const float from = toPosition(context, low, groove);
@@ -130,12 +130,12 @@ void RangeSlider::paintHighlight(PaintContext& paintContext, Painter& painter) {
 }
 
 // The track runs between the centers of the knobs at the ends, beside the room of the shown range.
-RangeSlider::Parts RangeSlider::place(Context& context, const math::Rect& bounds) const {
+RangeSlider::Parts RangeSlider::place(Context& context, const math::Rect2D& bounds) const {
     const float label = showValue ? measureLabel(context) : 0.0F;
-    const math::Rect area = context.mirror({bounds.x, bounds.y, std::max(0.0F, bounds.width - label), bounds.height}, bounds);
+    const math::Rect2D area = context.mirror({bounds.x, bounds.y, std::max(0.0F, bounds.width - label), bounds.height}, bounds);
     const float knob = context.getMetric(Theme::Metric::SliderKnobSize);
     const float trackHeight = context.getMetric(Theme::Metric::SliderTrackHeight);
-    const math::Rect track{area.x + knob * 0.5F, std::floor(area.getCenter().y - trackHeight * 0.5F), std::max(0.0F, area.width - knob), trackHeight};
+    const math::Rect2D track{area.x + knob * 0.5F, std::floor(area.getCenter().y - trackHeight * 0.5F), std::max(0.0F, area.width - knob), trackHeight};
     return {.area = area, .track = track, .label = label};
 }
 
@@ -154,13 +154,13 @@ float RangeSlider::measureLabel(Context& context) const {
 }
 
 // The range grows toward the end of the UI, the left of a right-to-left UI.
-float RangeSlider::toPosition(const Context& context, double amount, const math::Rect& track) const noexcept {
+float RangeSlider::toPosition(const Context& context, double amount, const math::Rect2D& track) const noexcept {
     const float along = track.width * static_cast<float>((amount - minimum) / (maximum - minimum));
     return context.isRightToLeft() ? track.getRight() - along : track.x + along;
 }
 
 // The pointer grabs the knob nearer to where it presses and drags it up to the other knob, claiming the pointer of its press, while accept switches the knob that the focus moves.
-bool RangeSlider::follow(Context& context, const math::Rect& bounds, const math::Rect& track) {
+bool RangeSlider::follow(Context& context, const math::Rect2D& bounds, const math::Rect2D& track) {
     const ImGuiID itemId = ImGui::GetID("##range");
     context.getFocus().addTarget(itemId, bounds);
     part = itemId;
@@ -206,16 +206,16 @@ bool RangeSlider::follow(Context& context, const math::Rect& bounds, const math:
     return changed;
 }
 
-void RangeSlider::paintKnob(Painter& painter, Context& context, const math::Rect& bounds, float x, bool active, bool pressed) {
+void RangeSlider::paintKnob(Painter& painter, Context& context, const math::Rect2D& bounds, float x, bool active, bool pressed) {
     const float knob = context.getMetric(Theme::Metric::SliderKnobSize);
-    const math::Rect area{x - knob * 0.5F, std::floor(bounds.getCenter().y - knob * 0.5F), knob, knob};
+    const math::Rect2D area{x - knob * 0.5F, std::floor(bounds.getCenter().y - knob * 0.5F), knob, knob};
     const math::Color fill = context.getColor(Theme::Color::OnAccent);
     Surfaces::draw(painter, context, Theme::Surface::Knob, area, pressed ? math::Color{fill.r * 0.85F, fill.g * 0.85F, fill.b * 0.85F, fill.a} : fill, context.getColor(Theme::Color::Accent), knob * 0.5F);
 
     if (active) {
         const float width = context.getMetric(Theme::Metric::FocusWidth);
         const float outer = knob * 0.5F + 4.0F + width * 0.5F;
-        Surfaces::outline(painter, math::Rect::fromCenter(area.getCenter(), {outer * 2.0F, outer * 2.0F}), context.getColor(Theme::Color::Focus), outer, width);
+        Surfaces::outline(painter, math::Rect2D::fromCenter(area.getCenter(), {outer * 2.0F, outer * 2.0F}), context.getColor(Theme::Color::Focus), outer, width);
     }
 }
 

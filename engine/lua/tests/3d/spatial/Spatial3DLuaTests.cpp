@@ -24,15 +24,15 @@ class Spatial3DLuaTest : public ::testing::Test {
                 goblin = {name = 'goblin'}
                 tree = {name = 'tree'}
                 rock = {name = 'rock'}
-                structure:set(goblin, m.box({0, 0, 0}, {1, 2, 1}))
-                structure:set(tree, m.box({4, 0, 0}, {5, 6, 1}))
-                structure:set(rock, m.box({40, 0, 40}, {41, 1, 41}))
+                structure:set(goblin, m.box3d({0, 0, 0}, {1, 2, 1}))
+                structure:set(tree, m.box3d({4, 0, 0}, {5, 6, 1}))
+                structure:set(rock, m.box3d({40, 0, 40}, {41, 1, 41}))
                 if builds then structure:build() end
                 return structure
             end
             structures = {
                 spatial3d.newHashGrid(2),
-                spatial3d.newOctree(m.box({-50, -50, -50}, {50, 50, 50}), {maxEntries = 1, maxDepth = 4, looseness = 1}),
+                spatial3d.newOctree(m.box3d({-50, -50, -50}, {50, 50, 50}), {maxEntries = 1, maxDepth = 4, looseness = 1}),
                 spatial3d.newAabbTree(0.25),
                 spatial3d.newBvh(),
             }
@@ -50,8 +50,8 @@ class Spatial3DLuaTest : public ::testing::Test {
 TEST_F(Spatial3DLuaTest, StoresLuaValuesInEveryStructure) {
     for (int structure = 1; structure <= 4; ++structure) {
         const std::string self = "fill(structures[" + std::to_string(structure) + "], " + (structure == 4 ? "true" : "false") + ")";
-        EXPECT_EQ(lua("return names(" + self + ":query(m.box({-1, -1, -1}, {4.5, 1, 1})))"), "goblin,tree") << structure;
-        EXPECT_EQ(lua("return names(structures[" + std::to_string(structure) + "]:querySphere(m.sphere({40.5, 0.5, 40.5}, 0.1)))"), "rock") << structure;
+        EXPECT_EQ(lua("return names(" + self + ":query(m.box3d({-1, -1, -1}, {4.5, 1, 1})))"), "goblin,tree") << structure;
+        EXPECT_EQ(lua("return names(structures[" + std::to_string(structure) + "]:querySphere(m.sphere3d({40.5, 0.5, 40.5}, 0.1)))"), "rock") << structure;
         EXPECT_EQ(lua("return names(structures[" + std::to_string(structure) + "]:queryPoint({4.5, 5, 0.5}))"), "tree") << structure;
         EXPECT_EQ(lua("return names(structures[" + std::to_string(structure) + "]:kNearest({3, 1, 0.5}, 2))"), "tree,goblin") << structure;
         EXPECT_EQ(lua("return structures[" + std::to_string(structure) + "]:nearest({3, 1, 0.5}, 100, function(value) return value ~= tree end).name"), "goblin") << structure;
@@ -65,12 +65,12 @@ TEST_F(Spatial3DLuaTest, StoresLuaValuesInEveryStructure) {
 TEST_F(Spatial3DLuaTest, CullsWithAFrustumIntoAListItReuses) {
     // clang-format off
     lua(R"(
-        camera = m.frustum(m.perspective({farPlane = 100}) * m.lookAt({0, 2, 20}, {0, 2, 0}))
+        camera = m.frustum3d(m.perspective({farPlane = 100}) * m.lookAt({0, 2, 20}, {0, 2, 0}))
         grid = spatial3d.newAabbTree()
         crates = {}
         for index = 1, 30 do
             crates[index] = {name = 'crate' .. index}
-            grid:set(crates[index], m.boxFromCenter({(index - 15) * 10, 2, 0}, {1, 1, 1}))
+            grid:set(crates[index], m.box3dFromCenter({(index - 15) * 10, 2, 0}, {1, 1, 1}))
         end
         visible = {}
         for index = 1, 50 do visible[index] = true end
@@ -78,7 +78,7 @@ TEST_F(Spatial3DLuaTest, CullsWithAFrustumIntoAListItReuses) {
     // clang-format on
     EXPECT_EQ(lua("local same = grid:queryFrustum(camera, visible) return tostring(same == visible) .. ' ' .. #visible .. ' ' .. tostring(visible[#visible + 1] == nil)"), "true 3 true");
     EXPECT_EQ(lua("grid:queryFrustum(camera, visible) return names(visible)"), "crate14,crate15,crate16");
-    EXPECT_EQ(lua("return #grid:query(m.box({-1000, -1, -1}, {1000, 5, 1}), visible) .. ' ' .. #grid:queryPoint({1000, 0, 0}, visible)"), "30 0");
+    EXPECT_EQ(lua("return #grid:query(m.box3d({-1000, -1, -1}, {1000, 5, 1}), visible) .. ' ' .. #grid:queryPoint({1000, 0, 0}, visible)"), "30 0");
 }
 
 TEST_F(Spatial3DLuaTest, SetsAndMovesManyValuesInOneCall) {
@@ -107,7 +107,7 @@ TEST_F(Spatial3DLuaTest, SetsAndMovesManyValuesInOneCall) {
     EXPECT_NE(lua("local extra = {name = 'extra'} local buffer = collections.newFloatBuffer(12) buffer:set(1, {0, 0, 0, 1, 1, 1, 5, 0, 0, 4, 1, 1}) tree:setAll({extra, {name = 'wrong'}}, buffer)").find("Spatial bounds must be finite"), std::string::npos);
     EXPECT_EQ(lua("return tree.size .. ' ' .. tostring(tree.built)"), "100 true");
     EXPECT_NE(lua("tree:setAll(values, collections.newFloatBuffer(6))").find("The buffer of a batch of 100 values needs 600 numbers, but it holds 6."), std::string::npos);
-    EXPECT_NE(lua("tree:refit() tree:set({}, m.box({0, 0, 0}, {1, 1, 1})) tree:refit()").find("Entries came or went since the last build of the BVH, so it needs \"build\" instead of \"refit\"."), std::string::npos);
+    EXPECT_NE(lua("tree:refit() tree:set({}, m.box3d({0, 0, 0}, {1, 1, 1})) tree:refit()").find("Entries came or went since the last build of the BVH, so it needs \"build\" instead of \"refit\"."), std::string::npos);
 }
 
 TEST_F(Spatial3DLuaTest, FindsPointsWithAKdTree) {
@@ -125,7 +125,7 @@ TEST_F(Spatial3DLuaTest, FindsPointsWithAKdTree) {
     // clang-format on
     EXPECT_NE(lua("stars:kNearest({0, 0, 0}, 1)").find("needs \"build\" before a query"), std::string::npos);
     EXPECT_EQ(lua("stars:build() return names(stars:kNearest({12, 0, 0}, 2)) .. ' ' .. tostring(stars.built) .. ' ' .. stars:sphere(sun).radius"), "sun,moon true 5.0");
-    EXPECT_EQ(lua("return names(stars:querySphere(m.sphere({0, 94, 0}, 4.5)))"), "high");
+    EXPECT_EQ(lua("return names(stars:querySphere(m.sphere3d({0, 94, 0}, 4.5)))"), "high");
 }
 
 TEST_F(Spatial3DLuaTest, CastsAgainstTheTrianglesOfAMesh) {
@@ -141,7 +141,7 @@ TEST_F(Spatial3DLuaTest, CastsAgainstTheTrianglesOfAMesh) {
     EXPECT_EQ(lua("local hit = floor:raycast(m.ray3d({1, 5, -8}, -m.up())) return hit.triangle .. ' ' .. tostring(hit.barycentric:approximately({0.2, 0.1, 0.7}))"), "2 true");
     EXPECT_EQ(lua("return tostring(floor:raycast(m.ray3d({3, 5, -1}, m.up()))) .. ' ' .. tostring(floor:intersects(m.ray3d({3, 5, -1}, -m.up())))"), "nil true");
     EXPECT_EQ(lua("local closest = floor:closestPoint({3, 4, -1}) return closest.distance .. ' ' .. tostring(closest.point:approximately({3, 0, -1})) .. ' ' .. tostring(floor:closestPoint({3, 4, -1}, 1))"), "4.0 true nil");
-    EXPECT_EQ(lua("local list = floor:queryBox(m.box({8, -1, -1}, {9, 1, 0})) return #list .. ' ' .. list[1] .. ' ' .. #floor:querySphere(m.sphere({5, 0, -5}, 0.1))"), "1 1 2");
+    EXPECT_EQ(lua("local list = floor:queryBox(m.box3d({8, -1, -1}, {9, 1, 0})) return #list .. ' ' .. list[1] .. ' ' .. #floor:querySphere(m.sphere3d({5, 0, -5}, 0.1))"), "1 1 2");
     EXPECT_EQ(lua("return floor.triangleCount .. ' ' .. floor.vertexCount .. ' ' .. tostring(floor.bounds.min) .. ' ' .. tostring(floor:triangle(2).c) .. ' ' .. wall.triangleCount"), "2 4 Vec3(0.0, 0.0, -10.0) Vec3(0.0, 0.0, -10.0) 1");
     EXPECT_NE(lua("floor:triangle(3)").find("The triangle count of the mesh is 2, so it has no triangle 3."), std::string::npos);
     EXPECT_NE(lua("spatial3d.newMeshBvh({{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, {1, 2, 4})").find("Item 3 of the indices of a mesh names vertex 4, but the vertex count of the mesh is 3."), std::string::npos);
@@ -155,11 +155,11 @@ TEST_F(Spatial3DLuaTest, WalksTheCellsOfAGrid) {
 }
 
 TEST_F(Spatial3DLuaTest, RefusesWrongSettings) {
-    EXPECT_NE(lua("spatial3d.newOctree(m.box({0, 0, 0}, {1, 1, 1}), {depth = 2})").find("Unknown option \"depth\"."), std::string::npos);
+    EXPECT_NE(lua("spatial3d.newOctree(m.box3d({0, 0, 0}, {1, 1, 1}), {depth = 2})").find("Unknown option \"depth\"."), std::string::npos);
     EXPECT_NE(lua("spatial3d.newHashGrid(0)").find("A spatial hash needs a positive cell size."), std::string::npos);
     EXPECT_NE(lua("spatial3d.newAabbTree(-1)").find("An AABB tree needs a finite margin of zero or more."), std::string::npos);
-    EXPECT_NE(lua("structures[1]:set(nil, m.box({0, 0, 0}, {1, 1, 1}))").find("a value to store is required"), std::string::npos);
-    EXPECT_EQ(lua("local ok = pcall(structures[1].set, structures[1], {}, m.box({1, 1, 1}, {0, 0, 0})) return tostring(ok) .. ' ' .. structures[1].size"), "false 0");
+    EXPECT_NE(lua("structures[1]:set(nil, m.box3d({0, 0, 0}, {1, 1, 1}))").find("a value to store is required"), std::string::npos);
+    EXPECT_EQ(lua("local ok = pcall(structures[1].set, structures[1], {}, m.box3d({1, 1, 1}, {0, 0, 0})) return tostring(ok) .. ' ' .. structures[1].size"), "false 0");
 }
 
 } // namespace haylen::lua::spatial3d

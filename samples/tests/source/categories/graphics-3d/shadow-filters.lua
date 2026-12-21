@@ -31,7 +31,7 @@ ShadowFilters.source = 0.3
 ShadowFilters.blur = 4
 
 -- The shadows of the plank and of the ball on the plinth, from the sharp start of the shadow of the plank where it leaves the plinth at the front to its soft end below the high back of the plank, which each pane frames close.
-ShadowFilters.bounds = m.box({-0.95, 0, -1.05}, {0.75, 0.3, 1.45})
+ShadowFilters.bounds = m.box3d({-0.95, 0, -1.05}, {0.75, 0.3, 1.45})
 ShadowFilters.yaw = math.rad(-10)
 ShadowFilters.pitch = math.rad(52)
 

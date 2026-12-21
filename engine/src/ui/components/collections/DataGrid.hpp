@@ -11,7 +11,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "ui/Popup.hpp"
@@ -75,9 +75,9 @@ class DataGrid final : public GridCollection {
 
   protected:
     void completeProperties(const PropertyReader& reader) override;
-    void render(Context& context, const math::Rect& bounds) override;
-    [[nodiscard]] bool takePress(Context& context, std::size_t index, const math::Rect& rect, std::optional<math::Vec2> point) override;
-    void paintCell(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect& rect) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
+    [[nodiscard]] bool takePress(Context& context, std::size_t index, const math::Rect2D& rect, std::optional<math::Vec2> point) override;
+    void paintCell(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect) override;
     [[nodiscard]] std::optional<Sort> getSort() const override;
     void sortBy(Context& context, std::size_t column) override;
 
@@ -93,8 +93,8 @@ class DataGrid final : public GridCollection {
     [[nodiscard]] bool isSelectedCell(std::size_t index, std::size_t column) const;
 
     // Returns where a column of a row lies, from the rectangle of its cell, and the part of it that shows beside the pinned columns.
-    [[nodiscard]] math::Rect getCellRect(Context& context, std::size_t column, const math::Rect& row) const;
-    [[nodiscard]] math::Rect getShownRect(Context& context, std::size_t column, const math::Rect& row) const;
+    [[nodiscard]] math::Rect2D getCellRect(Context& context, std::size_t column, const math::Rect2D& row) const;
+    [[nodiscard]] math::Rect2D getShownRect(Context& context, std::size_t column, const math::Rect2D& row) const;
 
     // Moves the focus of a grid that selects cells to the next column in the order they show, or scrolls a grid of rows sideways.
     void moveAcross(Context& context, FocusDirection direction);
@@ -104,7 +104,7 @@ class DataGrid final : public GridCollection {
 
     // Runs the field over the cell being edited, or the list of options of a choice column, and reports the value once the person ends the edit.
     void drawEditor(Context& context);
-    void drawChoices(Context& context, std::size_t index, const math::Rect& anchor);
+    void drawChoices(Context& context, std::size_t index, const math::Rect2D& anchor);
     void finishEditing(Context& context, std::size_t index, bool submitted);
 
     std::string sortColumn;

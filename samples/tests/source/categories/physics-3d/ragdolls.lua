@@ -53,7 +53,7 @@ function Ragdolls:enter()
     self.standing = true
     self.ballShape = physics3d.newSphere(0.15)
     self:build()
-    self:look({yaw = math.rad(-30), pitch = math.rad(15), bounds = m.box({-1.1, 0, -0.6}, {1.1, 2, 0.6})})
+    self:look({yaw = math.rad(-30), pitch = math.rad(15), bounds = m.box3d({-1.1, 0, -0.6}, {1.1, 2, 0.6})})
     self:title(1, 'Limp')
     self:title(2, 'Motors that follow a pose')
     self:frame{

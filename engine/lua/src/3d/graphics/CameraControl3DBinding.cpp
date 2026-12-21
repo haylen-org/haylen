@@ -331,7 +331,7 @@ int CameraControl3DBinding::setTargetBounds(lua_State* L) {
         return luaL_error(L, "Only orbit controls have \"targetBounds\".");
     }
 
-    static_cast<OrbitControl3D&>(*control.control).setTargetBounds(lua::Stack::read<std::optional<haylen::math::Box>>(L, 3));
+    static_cast<OrbitControl3D&>(*control.control).setTargetBounds(lua::Stack::read<std::optional<haylen::math::Box3D>>(L, 3));
     return 0;
 }
 
@@ -455,7 +455,7 @@ int CameraControl3DBinding::getProgress(lua_State* L) {
 
 int CameraControl3DBinding::framingDistance(lua_State* L) {
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
-    const auto sphere = lua::Stack::read<haylen::math::Sphere>(L, 2);
+    const auto sphere = lua::Stack::read<haylen::math::Sphere3D>(L, 2);
     const auto aspect = static_cast<float>(luaL_checknumber(L, 3));
     const auto padding = static_cast<float>(luaL_optnumber(L, 4, 0.1));
     lua_pushnumber(L, CameraControl3D::getFramingDistance(camera, sphere, aspect, padding));
@@ -464,7 +464,7 @@ int CameraControl3DBinding::framingDistance(lua_State* L) {
 
 int CameraControl3DBinding::framing(lua_State* L) {
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
-    const auto box = lua::Stack::read<haylen::math::Box>(L, 2);
+    const auto box = lua::Stack::read<haylen::math::Box3D>(L, 2);
     const auto aspect = static_cast<float>(luaL_checknumber(L, 3));
     CameraControl3D::FramingOptions options;
     if (!lua_isnoneornil(L, 4)) {

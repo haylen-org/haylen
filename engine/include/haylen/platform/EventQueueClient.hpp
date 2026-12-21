@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `00f2e9d90e5f933681fb4c34635d5bc0bb36b2acfdd248fc14fb2373e7c6af5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `364ea71fa9319c56e2cfff9c4b6ceeb8b6083b147aba9ae4c27c88695e474226`.
 #pragma once
 
 #include <array>
@@ -11,7 +11,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/DisplaysClient.hpp"
 #include "haylen/platform/SystemStateClient.hpp"
@@ -164,7 +164,7 @@ class EventQueueClient final {
         std::int32_t compositionEnd{};
         EventQueueClient::TextAction textAction{};
         TextInputClient::EditCommand textCommand{};
-        math::Rect keyboardFrame{};
+        math::Rect2D keyboardFrame{};
         bool online{};
         SystemStateClient::MemoryLevel memoryLevel{};
         std::uint32_t output{};

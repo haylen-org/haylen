@@ -45,11 +45,11 @@ function MeshBvh:enter()
     self:buildTerrain()
     self.spot = self:onTerrain(self.spot)
     local half = MeshBvh.side / 2
-    self:look({bounds = m.box({-half, 0, -half}, {half, 6, half})})
+    self:look({bounds = m.box3d({-half, 0, -half}, {half, 6, half})})
     self:ground({size = m.vec2(MeshBvh.side, MeshBvh.side)})
     self:legend({{'bad', 'Laser'}, {'body', 'Hit triangle'}, {'accent', 'Touched'}})
 
-    local reach = m.box({-12, 0, -12}, {12, 10, 12})
+    local reach = m.box3d({-12, 0, -12}, {12, 10, 12})
     self:addHandle({id = 'laser', text = 'Laser', color = Test.red, plane = 'wall', box = reach, get = function() return self.laser end, set = function(point) self.laser = point end})
     self:addHandle({id = 'spot', text = 'Spot', color = Test.accent, box = reach, get = function() return self.spot end, set = function(point) self.spot = self:onTerrain(point) end})
     self:addHandle({id = 'ball', text = 'Ball', color = Test.warm, plane = 'wall', box = reach, get = function() return self.ball end, set = function(point) self.ball = point end})
@@ -208,10 +208,10 @@ function MeshBvh:ask()
     found.blocked = self.bvh:intersects(m.ray3dBetween(self.ball, self.laser))
     found.closest = self.bvh:closestPoint(self.ball)
     if self.probeShape == 'sphere' then
-        found.touched = self.bvh:querySphere(m.sphere(self.ball, self.radius), self.touched)
+        found.touched = self.bvh:querySphere(m.sphere3d(self.ball, self.radius), self.touched)
     else
         local size = self.radius * 2
-        found.touched = self.bvh:queryBox(m.boxFromCenter(self.ball, {size, size, size}), self.touched)
+        found.touched = self.bvh:queryBox(m.box3dFromCenter(self.ball, {size, size, size}), self.touched)
     end
     local reach = found.hit and found.hit.point or self.spot
     if self.walking then
@@ -292,7 +292,7 @@ end
 -- The calls with the laser, the spot, the ball and the radius on screen.
 function MeshBvh:source()
     local vector = MeshBvh.vector
-    local probe = self.probeShape == 'sphere' and string.format('terrain:querySphere(m.sphere(ball, %.2f), results)', self.radius) or string.format('terrain:queryBox(m.boxFromCenter(ball, {%.1f, %.1f, %.1f}), results)', self.radius * 2, self.radius * 2, self.radius * 2)
+    local probe = self.probeShape == 'sphere' and string.format('terrain:querySphere(m.sphere3d(ball, %.2f), results)', self.radius) or string.format('terrain:queryBox(m.box3dFromCenter(ball, {%.1f, %.1f, %.1f}), results)', self.radius * 2, self.radius * 2, self.radius * 2)
     local lines = {
         string.format('local terrain = spatial3d.newMeshBvh(positions, indices) -- %d triangles', self.bvh.triangleCount),
         string.format('local hit = terrain:raycast(m.ray3d(%s, spot - laser))', vector(self.laser)),

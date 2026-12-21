@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::animation2d {
@@ -15,7 +15,7 @@ namespace haylen::animation2d {
 struct SpriteFrame {
     struct Box {
         std::string name;
-        math::Rect area{};
+        math::Rect2D area{};
     };
 
     struct Point {
@@ -23,7 +23,7 @@ struct SpriteFrame {
         math::Vec2 position{};
     };
 
-    math::Rect source{};
+    math::Rect2D source{};
     math::Vec2 offset{};
     math::Vec2 originalSize{};
     float duration = 0.1F;

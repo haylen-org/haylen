@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/platform/TextInputClient.hpp"
 #include "platform/ContractTextInput.hpp"
@@ -64,7 +64,7 @@ TEST_F(TextInputServiceTest, HandsTheSentFormsAndTheEditMenuThroughTheContract) 
     EXPECT_EQ(system.getSubmittedForms(), std::vector<std::uint64_t>{5});
     ASSERT_TRUE(system.getEditMenu().has_value());
     EXPECT_EQ(system.getEditMenu()->field, 7U);
-    EXPECT_EQ(system.getEditMenu()->target, (math::Rect{40.0F, 20.0F, 80.0F, 36.0F}));
+    EXPECT_EQ(system.getEditMenu()->target, (math::Rect2D{40.0F, 20.0F, 80.0F, 36.0F}));
     EXPECT_EQ(system.getEditMenu()->commands, std::vector<TextInput::EditCommand>(commands.begin(), commands.end()));
 
     input.hideEditMenu();

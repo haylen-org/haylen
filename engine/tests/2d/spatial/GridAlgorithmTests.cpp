@@ -198,7 +198,7 @@ TEST(FieldOfViewTest, IsSymmetricBetweenOpenCells) {
 
 TEST(VisibilityPolygonTest, OutlinesWhatAPointSeesAmongWalls) {
     VisibilityPolygon visibility;
-    const haylen::math::Rect room{0.0F, 0.0F, 100.0F, 100.0F};
+    const haylen::math::Rect2D room{0.0F, 0.0F, 100.0F, 100.0F};
     const std::vector<haylen::math::Vec2>& open = visibility.compute({50.0F, 50.0F}, {}, room);
     EXPECT_GE(open.size(), 4U);
     EXPECT_NEAR(std::fabs(haylen::math::Geometry2D::signedArea(open)), 10000.0F, 1.0F);

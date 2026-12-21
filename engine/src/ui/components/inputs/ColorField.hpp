@@ -11,7 +11,7 @@
 
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/FocusDirection.hpp"
@@ -54,17 +54,17 @@ class ColorField final : public Component {
     [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override;
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     // The areas of the picker: the square of saturation and value, the bar of hue, for a field with opacity the bar of opacity, and the field of the color in text under them.
     struct Parts {
-        math::Rect square;
-        math::Rect hue;
-        std::optional<math::Rect> opacity;
-        math::Rect text;
+        math::Rect2D square;
+        math::Rect2D hue;
+        std::optional<math::Rect2D> opacity;
+        math::Rect2D text;
     };
 
     // The channels of the color that the picker shows as sliders to the focus and to screen readers, where saturation and brightness share the square, since no platform has a role for an area of two values.
@@ -93,7 +93,7 @@ class ColorField final : public Component {
     // The size of the squares of the checkerboard that shows through the bar of opacity, as a share of the width of the bar.
     static constexpr float kCheckerShare = 0.5F;
 
-    [[nodiscard]] Parts place(Context& context, const math::Rect& box) const;
+    [[nodiscard]] Parts place(Context& context, const math::Rect2D& box) const;
     [[nodiscard]] float measureSquare(Context& context) const;
 
     // Moves the color to where a press of a part of the picker holds the pointer, and returns whether the color changed.
@@ -110,11 +110,11 @@ class ColorField final : public Component {
     bool commitPicked();
 
     // Edits the color in text, and returns whether the color changed.
-    bool type(Context& context, const math::Rect& field);
+    bool type(Context& context, const math::Rect2D& field);
     static void writeColor(std::string& written, math::Color color, bool opacity);
     void paintPicker(Context& context, const Parts& parts) const;
-    void paintFocusRing(Painter& painter, Context& context, const math::Rect& area, ImGuiID item, float radius) const;
-    static void paintMarker(Painter& painter, const math::Rect& bar, float share);
+    void paintFocusRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item, float radius) const;
+    static void paintMarker(Painter& painter, const math::Rect2D& bar, float share);
 
     // The hue, saturation and value that the picker shows, which keep the hue of a gray and the hue and saturation of black while the person picks.
     void followValue();

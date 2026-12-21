@@ -38,7 +38,7 @@ void SkeletonRenderer2D::draw(Renderer2D& renderer, const animation2d::Skeleton&
     }
 }
 
-math::Rect SkeletonRenderer2D::getBounds(const animation2d::Skeleton& skeleton) {
+math::Rect2D SkeletonRenderer2D::getBounds(const animation2d::Skeleton& skeleton) {
     vertices.clear();
     indices.clear();
 
@@ -49,12 +49,12 @@ math::Rect SkeletonRenderer2D::getBounds(const animation2d::Skeleton& skeleton) 
     }
 
     if (vertices.empty()) {
-        return math::Rect::fromCenter(skeleton.position, {});
+        return math::Rect2D::fromCenter(skeleton.position, {});
     }
 
-    math::Rect bounds = math::Rect::fromCenter(vertices.front().position, {});
+    math::Rect2D bounds = math::Rect2D::fromCenter(vertices.front().position, {});
     for (const MeshVertex& vertex : vertices) {
-        bounds = bounds.merged(math::Rect::fromCenter(vertex.position, {}));
+        bounds = bounds.merged(math::Rect2D::fromCenter(vertex.position, {}));
     }
 
     return bounds;

@@ -26,7 +26,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -412,7 +412,7 @@ int SoftBody3DBinding::addSoftBody(lua_State* L) {
 
 int SoftBody3DBinding::querySoftBodies(lua_State* L) {
     haylen::physics3d::World& world = WorldBinding::check(L);
-    const auto& box = lua::Userdata::check<haylen::math::Box>(L, 2);
+    const auto& box = lua::Userdata::check<haylen::math::Box3D>(L, 2);
     std::uint32_t mask = ~std::uint32_t{0};
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);

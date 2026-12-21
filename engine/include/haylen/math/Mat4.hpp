@@ -11,7 +11,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Plane.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -180,7 +180,7 @@ struct Mat4 {
     [[nodiscard]] Decomposition decompose() const;
 
     // Returns the projection with its near plane replaced by `plane` of the space of the camera, so nothing in front of the camera and behind the plane draws, such as the scene behind a mirror or a portal. The plane must face away from the camera, with the camera behind it, and cross the view before its far end. The range and direction of depth are those the projection was built with. Throws `std::invalid_argument` for a plane that does not cross the view that way or a projection that is singular.
-    [[nodiscard]] Mat4 getObliqueNearPlane(const Plane& plane, DepthRange depthRange, bool reversedDepth) const;
+    [[nodiscard]] Mat4 getObliqueNearPlane(const Plane3D& plane, DepthRange depthRange, bool reversedDepth) const;
 
     [[nodiscard]] static bool approximately(const Mat4& lhs, const Mat4& rhs, float epsilon = 1e-5F) noexcept;
 

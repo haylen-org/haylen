@@ -139,8 +139,8 @@ class NullDevice final : public Device {
         return 0;
     }
 
-    void applyViewport(const math::Rect& pixels) override;
-    void applyScissor(const math::Rect& pixels) override;
+    void applyViewport(const math::Rect2D& pixels) override;
+    void applyScissor(const math::Rect2D& pixels) override;
     void applyPipeline(Pipeline pipeline) override;
     void applyBindings(const Bindings& bindings) override;
     void applyUniforms(int slot, std::span<const std::byte> data) override;
@@ -229,7 +229,7 @@ class NullDevice final : public Device {
 
     // A draw of the frame that the device committed last, with the scissor it drew inside and the bytes of the uniform blocks that `applyUniforms` fed it by their slots, which the device keeps only while a test records draws.
     struct DrawRecord {
-        math::Rect scissor{};
+        math::Rect2D scissor{};
         std::vector<std::pair<int, std::vector<std::byte>>> uniforms;
     };
 
@@ -398,7 +398,7 @@ class NullDevice final : public Device {
 
     // The scissor and the uniform blocks that the pass applied last, and the draws of the frame that records and of the frame before it, while a test records draws.
     bool recordingDraws = false;
-    math::Rect appliedScissor{};
+    math::Rect2D appliedScissor{};
     std::vector<std::pair<int, std::vector<std::byte>>> appliedUniforms;
     std::vector<DrawRecord> draws;
     std::vector<DrawRecord> lastDraws;

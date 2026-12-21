@@ -8,7 +8,7 @@
 
 namespace haylen::spatial3d {
 
-void EntryBounds::requireValid(const math::Box& bounds) {
+void EntryBounds::requireValid(const math::Box3D& bounds) {
     if (!bounds.min.isFinite() || !bounds.max.isFinite() || bounds.isEmpty()) {
         throw std::invalid_argument("Spatial bounds must be finite, and no coordinate of their largest corner may lie below the one of their smallest corner.");
     }
@@ -26,7 +26,7 @@ void EntryBounds::requirePoint(math::Vec3 point) {
     }
 }
 
-void EntryBounds::requireSphere(const math::Sphere& sphere) {
+void EntryBounds::requireSphere(const math::Sphere3D& sphere) {
     requirePoint(sphere.center);
     if (!(sphere.radius >= 0.0F) || !std::isfinite(sphere.radius)) {
         throw std::invalid_argument("A spatial sphere needs a finite radius of zero or more.");
@@ -39,7 +39,7 @@ void EntryBounds::requireBatch(std::size_t ids, std::size_t bounds) {
     }
 }
 
-std::optional<float> EntryBounds::enter(const math::Ray3D& ray, const math::Box& box) noexcept {
+std::optional<float> EntryBounds::enter(const math::Ray3D& ray, const math::Box3D& box) noexcept {
     const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, box);
     if (!hit) {
         return std::nullopt;
@@ -48,7 +48,7 @@ std::optional<float> EntryBounds::enter(const math::Ray3D& ray, const math::Box&
     return hit->distance;
 }
 
-std::optional<std::array<float, 2>> EntryBounds::clip(const math::Ray3D& ray, const math::Box& box) noexcept {
+std::optional<std::array<float, 2>> EntryBounds::clip(const math::Ray3D& ray, const math::Box3D& box) noexcept {
     const std::array<float, 3> origin{ray.origin.x, ray.origin.y, ray.origin.z};
     const std::array<float, 3> direction{ray.direction.x, ray.direction.y, ray.direction.z};
     const std::array<float, 3> low{box.min.x, box.min.y, box.min.z};
@@ -77,7 +77,7 @@ std::optional<std::array<float, 2>> EntryBounds::clip(const math::Ray3D& ray, co
     return std::array<float, 2>{enter, leave};
 }
 
-void EntryBounds::addHit(std::vector<RayHit>& hits, std::uint64_t id, const math::Ray3D& ray, const math::Box& bounds) {
+void EntryBounds::addHit(std::vector<RayHit>& hits, std::uint64_t id, const math::Ray3D& ray, const math::Box3D& bounds) {
     if (const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, bounds)) {
         insertHit(hits, {.id = id, .point = hit->point, .normal = hit->normal, .distance = hit->distance});
     }

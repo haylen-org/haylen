@@ -47,11 +47,11 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
-#include "math/PolygonBinding.hpp"
+#include "math/Polygon2DBinding.hpp"
 #include "nodes/ComponentBinding.hpp"
 #include "text/FontBinding.hpp"
 #include "text/LayoutBinding.hpp"
@@ -232,13 +232,13 @@ int Graphics2DBinding::newNineSlice(lua_State* L) {
     haylen::graphics2d::NineSlice slice;
     lua_getfield(L, 2, "pieces");
     if (!lua_isnil(L, -1)) {
-        const std::vector<haylen::math::Rect> pieces = lua::Stack::read<std::vector<haylen::math::Rect>>(L, -1);
+        const std::vector<haylen::math::Rect2D> pieces = lua::Stack::read<std::vector<haylen::math::Rect2D>>(L, -1);
         luaL_argcheck(L, pieces.size() == 9, 2, "a nine-slice needs exactly nine pieces");
-        std::array<haylen::math::Rect, 9> regions{};
+        std::array<haylen::math::Rect2D, 9> regions{};
         std::copy(pieces.begin(), pieces.end(), regions.begin());
         slice = haylen::graphics2d::NineSlice::fromPieces(texture, regions);
     } else {
-        haylen::math::Rect source{};
+        haylen::math::Rect2D source{};
         std::array<float, 4> borders{};
         lua::Table::readField(L, 2, "source", source);
         lua_getfield(L, 2, "borders");
@@ -288,7 +288,7 @@ void Graphics2DBinding::offerPick(lua_State* L, int value, const haylen::debug::
     lua_remove(L, value);
 }
 
-haylen::debug::Picking::Placement Graphics2DBinding::placeRect(const haylen::math::Rect& rect, float rotation) {
+haylen::debug::Picking::Placement Graphics2DBinding::placeRect(const haylen::math::Rect2D& rect, float rotation) {
     const haylen::math::Vec2 center = rect.getCenter();
     const haylen::math::Vec2 half{rect.width * 0.5F, rect.height * 0.5F};
     const haylen::math::Transform2D placed = haylen::math::Transform2D::compose(center, rotation, {1.0F, 1.0F});
@@ -500,7 +500,7 @@ int Graphics2DBinding::drawStatic(lua_State* L) {
 }
 
 int Graphics2DBinding::drawRect(lua_State* L) {
-    const haylen::math::Rect rect = lua::Stack::read<haylen::math::Rect>(L, 1);
+    const haylen::math::Rect2D rect = lua::Stack::read<haylen::math::Rect2D>(L, 1);
     const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 3, {kPickFields});
     getRenderer(L).drawRect(rect, lua::Stack::read<haylen::math::Color>(L, 2), order);
     if (const int pick = pushPick(L, 3); pick != 0) {
@@ -511,7 +511,7 @@ int Graphics2DBinding::drawRect(lua_State* L) {
 }
 
 int Graphics2DBinding::drawRectOutline(lua_State* L) {
-    getRenderer(L).drawRectOutline(lua::Stack::read<haylen::math::Rect>(L, 1), lua::Stack::read<float>(L, 2), lua::Stack::read<haylen::math::Color>(L, 3), lua::TypeConverter2D::readDrawOrder(L, 4));
+    getRenderer(L).drawRectOutline(lua::Stack::read<haylen::math::Rect2D>(L, 1), lua::Stack::read<float>(L, 2), lua::Stack::read<haylen::math::Color>(L, 3), lua::TypeConverter2D::readDrawOrder(L, 4));
     return 0;
 }
 
@@ -634,7 +634,7 @@ void Graphics2DBinding::readShapeField(lua_State* L, std::string_view key, hayle
 
 // Draws a rounded rectangle, an ellipse, a circle, a capsule, a ring or an arc with `drawShape(rect, {kind, radius, rotation, startAngle, sweep, color, texture, borderWidth, borderColor, softness, layer, depth, ...})`.
 int Graphics2DBinding::drawShape(lua_State* L) {
-    haylen::graphics2d::Shape shape{.bounds = lua::Stack::read<haylen::math::Rect>(L, 1)};
+    haylen::graphics2d::Shape shape{.bounds = lua::Stack::read<haylen::math::Rect2D>(L, 1)};
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         // clang-format off
@@ -655,7 +655,7 @@ int Graphics2DBinding::drawShape(lua_State* L) {
 
 // Fills a polygon or a shape of outlines with `drawPolygon(points or shape, color, order)`, where a shape takes the outlines of `m.polygon`.
 int Graphics2DBinding::drawPolygon(lua_State* L) {
-    lua::math::PolygonBinding::readShape(L, 1, pointScratch, countScratch);
+    lua::math::Polygon2DBinding::readShape(L, 1, pointScratch, countScratch);
     getRenderer(L).drawPolygon(pointScratch, countScratch, lua::Stack::read<haylen::math::Color>(L, 2), lua::TypeConverter2D::readDrawOrder(L, 3));
     return 0;
 }
@@ -728,7 +728,7 @@ int Graphics2DBinding::drawNineSlice(lua_State* L) {
         // clang-format on
     }
 
-    getRenderer(L).drawNineSlice(lua::Userdata::check<haylen::graphics2d::NineSlice>(L, 1), lua::Stack::read<haylen::math::Rect>(L, 2), color, lua::TypeConverter2D::readDrawOrder(L, 4, {kNineSliceDrawFields}), borderScale);
+    getRenderer(L).drawNineSlice(lua::Userdata::check<haylen::graphics2d::NineSlice>(L, 1), lua::Stack::read<haylen::math::Rect2D>(L, 2), color, lua::TypeConverter2D::readDrawOrder(L, 4, {kNineSliceDrawFields}), borderScale);
     return 0;
 }
 
@@ -788,7 +788,7 @@ int Graphics2DBinding::drawMetaballs(lua_State* L) {
 
 // Blends two textures with `drawImageBlend(from, to, rect, {pattern = 'dissolve', progress = 0.5, center = {0.5, 0.5}, cellSize, blockSize, color, reversed, angle, layer, depth, ...})`.
 int Graphics2DBinding::drawImageBlend(lua_State* L) {
-    haylen::graphics2d::ImageBlend blend{.from = lua::Stack::read<haylen::graphics::Texture>(L, 1), .to = lua::Stack::read<haylen::graphics::Texture>(L, 2), .area = lua::Stack::read<haylen::math::Rect>(L, 3)};
+    haylen::graphics2d::ImageBlend blend{.from = lua::Stack::read<haylen::graphics::Texture>(L, 1), .to = lua::Stack::read<haylen::graphics::Texture>(L, 2), .area = lua::Stack::read<haylen::math::Rect2D>(L, 3)};
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         // clang-format off
@@ -821,7 +821,7 @@ int Graphics2DBinding::drawImageBlend(lua_State* L) {
 // Clips the draws that follow with `pushClip(rect, radius)`, whose corners round by the radius, in the coordinates of the pushed transforms.
 int Graphics2DBinding::pushClip(lua_State* L) {
     const float radius = lua_isnoneornil(L, 2) ? 0.0F : lua::Stack::read<float>(L, 2);
-    getRenderer(L).pushClip(lua::Stack::read<haylen::math::Rect>(L, 1), radius);
+    getRenderer(L).pushClip(lua::Stack::read<haylen::math::Rect2D>(L, 1), radius);
     return 0;
 }
 
@@ -851,7 +851,7 @@ int Graphics2DBinding::popTint(lua_State* L) {
 }
 
 int Graphics2DBinding::pushFade(lua_State* L) {
-    const auto rect = lua::Stack::read<haylen::math::Rect>(L, 1);
+    const auto rect = lua::Stack::read<haylen::math::Rect2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     haylen::graphics2d::Renderer2D::Fade fade;
     // clang-format off
@@ -919,7 +919,7 @@ int Graphics2DBinding::drawn(lua_State* L) {
     lua_Integer count = 0;
     // clang-format off
     getRenderer(L).visitDrawn([L, &count](const haylen::graphics2d::Renderer2D::Drawn& item) {
-        const haylen::math::Rect bounds = haylen::math::Geometry2D::bounds(item.corners);
+        const haylen::math::Rect2D bounds = haylen::math::Geometry2D::bounds(item.corners);
         lua_createtable(L, 0, 6);
         lua::Stack::push(L, bounds.x);
         lua_setfield(L, -2, "x");

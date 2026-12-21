@@ -32,7 +32,7 @@ class Font;
 }
 
 namespace haylen::math {
-struct Rect;
+struct Rect2D;
 }
 
 namespace haylen::lua::graphics2d {
@@ -125,7 +125,7 @@ class Graphics2DBinding final {
     static void offerPick(lua_State* L, int value, const haylen::debug::Picking::Placement& placement, int layer);
 
     // Where a rectangle turned around its center draws for the picking of the inspector, whose position is the corner of the rectangle that its `x` and `y` name.
-    [[nodiscard]] static haylen::debug::Picking::Placement placeRect(const haylen::math::Rect& rect, float rotation);
+    [[nodiscard]] static haylen::debug::Picking::Placement placeRect(const haylen::math::Rect2D& rect, float rotation);
 
     static int addCanvasOverlay(lua_State* L);
     static void runOverlay(const lua::Owners::Function& function, const OverlayLink& link, lua_State* L, haylen::graphics2d::Renderer2D& renderer);

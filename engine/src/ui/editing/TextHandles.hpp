@@ -6,7 +6,7 @@
 #include <optional>
 #include <span>
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::ui {
@@ -27,24 +27,24 @@ class TextHandles final {
 
     // The field being edited: the carets at the start and the end of its selection, which are the same without one, the caret at the end that moves, and the area that shows its text.
     struct Field {
-        math::Rect start;
-        math::Rect end;
-        math::Rect moving;
-        math::Rect clip;
+        math::Rect2D start;
+        math::Rect2D end;
+        math::Rect2D moving;
+        math::Rect2D clip;
     };
 
     // A handle as it shows: the line along its end, empty in the standard style, the knob, a circle whose drop in the standard style points at the end from below, and the area that a finger presses, at least a touch target around the knob.
     struct Shape {
         Handle handle = Handle::Caret;
-        math::Rect stem{};
+        math::Rect2D stem{};
         math::Vec2 center{};
         float radius = 0.0F;
-        math::Rect area{};
+        math::Rect2D area{};
     };
 
     // The loupe: its frame, the rounding of its corners, the point of the text that its center shows and how much it magnifies it.
     struct Loupe {
-        math::Rect frame;
+        math::Rect2D frame;
         float radius = 0.0F;
         math::Vec2 focus;
         float zoom = 1.0F;
@@ -106,11 +106,11 @@ class TextHandles final {
     [[nodiscard]] std::optional<Target> takeTarget() noexcept;
 
     // The loupe over the line of the end that moves while a handle drags, kept inside `screen` and above the line where it fits.
-    [[nodiscard]] std::optional<Loupe> getLoupe(const math::Rect& screen) const;
+    [[nodiscard]] std::optional<Loupe> getLoupe(const math::Rect2D& screen) const;
 
   private:
-    void add(Handle handle, const math::Rect& caret);
-    [[nodiscard]] Shape makeShape(Handle handle, const math::Rect& caret) const;
+    void add(Handle handle, const math::Rect2D& caret);
+    [[nodiscard]] Shape makeShape(Handle handle, const math::Rect2D& caret) const;
 
     Style style = Style::Standard;
     bool shown = false;

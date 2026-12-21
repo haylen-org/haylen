@@ -13,7 +13,7 @@ ShadowBias.yaw = math.rad(-30)
 ShadowBias.pitch = math.rad(30)
 
 -- The box of the scene that the camera frames, which holds the sun as it starts.
-ShadowBias.bounds = m.box({-2.4, 0, -1.6}, {2.4, 1.9, 1.6})
+ShadowBias.bounds = m.box3d({-2.4, 0, -1.6}, {2.4, 1.9, 1.6})
 
 -- The middle of the scene that the sun shines on, how far its handle stands from it and the direction the sun shines along at the start.
 ShadowBias.center = m.vec3(0, 0.5, 0)

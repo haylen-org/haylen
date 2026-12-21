@@ -30,7 +30,7 @@ TextEditMenuView::TextEditMenuView(Context& drawingContext, GuiLayer& pointerLay
 }
 
 // The menu draws with the surface, the rows and the highlight of the other menus of the UI, and a screen reader reaches each command as a button.
-void TextEditMenuView::draw(const math::Rect& screen) {
+void TextEditMenuView::draw(const math::Rect2D& screen) {
     const std::optional<TextSession::EditMenu>& shown = session.getEditMenu();
     if (!shown) {
         return;
@@ -52,7 +52,7 @@ void TextEditMenuView::draw(const math::Rect& screen) {
 
     const auto count = static_cast<float>(menu.commands.size());
     const math::Vec2 content = menu.atPoint ? math::Vec2{widest, height * count} : math::Vec2{total, height};
-    const math::Rect frame = place(screen, content + math::Vec2{padding * 2.0F, padding * 2.0F}, menu);
+    const math::Rect2D frame = place(screen, content + math::Vec2{padding * 2.0F, padding * 2.0F}, menu);
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
     const std::array<float, 4> rowRadii = Surfaces::getRadii(Surfaces::getInnerRadius(radius, padding), ImDrawFlags_RoundAll);
     DrawList& list = context.getFrameDrawList();
@@ -67,8 +67,8 @@ void TextEditMenuView::draw(const math::Rect& screen) {
         const platform::TextInput::EditCommand command = menu.commands[index];
         const std::string_view label = kLabels[static_cast<std::size_t>(command)];
         const math::Vec2 start{frame.x + padding, frame.y + padding};
-        const math::Rect laid = menu.atPoint ? math::Rect{start.x, start.y + height * static_cast<float>(index), widest, height} : math::Rect{start.x + along, start.y, widths[index], height};
-        const math::Rect item = context.mirror(laid, frame);
+        const math::Rect2D laid = menu.atPoint ? math::Rect2D{start.x, start.y + height * static_cast<float>(index), widest, height} : math::Rect2D{start.x + along, start.y, widths[index], height};
+        const math::Rect2D item = context.mirror(laid, frame);
         along += widths[index];
 
         const Widgets::Interaction state = Widgets::interactRegion(context, layer, regions[static_cast<std::size_t>(command)], item, ImGui::GetID(label.data(), label.data() + label.size()));
@@ -97,8 +97,8 @@ void TextEditMenuView::draw(const math::Rect& screen) {
     context.getBackend().runEditCommand(field, *picked);
 }
 
-math::Rect TextEditMenuView::place(const math::Rect& screen, math::Vec2 size, const TextSession::EditMenu& menu) const {
-    const math::Rect& target = menu.target;
+math::Rect2D TextEditMenuView::place(const math::Rect2D& screen, math::Vec2 size, const TextSession::EditMenu& menu) const {
+    const math::Rect2D& target = menu.target;
     math::Vec2 corner;
     if (menu.atPoint) {
         const bool toLeft = context.isRightToLeft() ? target.x - size.x >= screen.x : target.x + size.x > screen.getRight();

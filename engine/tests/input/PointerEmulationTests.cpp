@@ -6,7 +6,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/PointerEmulation.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
 
 namespace haylen::input {
@@ -95,7 +95,7 @@ TEST_F(PointerEmulationTest, LetsTheFirstFingerDriveTheMouse) {
 // A finger that lands on a touch control belongs to the controls, so the mouse follows the next finger of the app instead.
 TEST_F(PointerEmulationTest, LeavesAFingerOnATouchControlOutOfTheMouse) {
     emulation.setTouchAsMouse(true);
-    const std::vector<math::Rect> controls{{0.0F, 0.0F, 100.0F, 100.0F}};
+    const std::vector<math::Rect2D> controls{{0.0F, 0.0F, 100.0F, 100.0F}};
     input.setControlAreas(controls);
     EXPECT_EQ(getTypes(convert(makeTouch(Type::TouchBegan, 1, {50.0F, 50.0F}))), (std::vector{Type::TouchBegan}));
     EXPECT_EQ(getTypes(convert(makeTouch(Type::TouchMoved, 1, {400.0F, 50.0F}))), (std::vector{Type::TouchMoved}));

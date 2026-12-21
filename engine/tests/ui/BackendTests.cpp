@@ -125,8 +125,8 @@ TEST_F(BackendTest, DrawsMeshesAndReportsClicks) {
     frame(build);
     EXPECT_GT(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
     EXPECT_GT(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().indices, 0U);
-    EXPECT_EQ(backend.getDisplayRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
-    EXPECT_EQ(backend.getSafeRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
+    EXPECT_EQ(backend.getDisplayRect(), (math::Rect2D{0.0F, 0.0F, 1920.0F, 1080.0F}));
+    EXPECT_EQ(backend.getSafeRect(), (math::Rect2D{0.0F, 0.0F, 1920.0F, 1080.0F}));
 
     send(PointerEvent::Kind::Move, {150.0F, 130.0F});
     frame(build);

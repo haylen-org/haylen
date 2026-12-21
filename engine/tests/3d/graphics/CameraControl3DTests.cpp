@@ -14,10 +14,10 @@
 #include "haylen/3d/graphics/FollowControl3D.hpp"
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/RailControl3D.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/math/Rect.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Spline3D.hpp"
 
 namespace haylen::graphics3d {
@@ -60,7 +60,7 @@ class CameraControl3DTest : public ::testing::Test {
     }
 
     // The sentence that framing refuses the box, the area or the padding with, or an empty one when it frames them.
-    [[nodiscard]] static std::string getRefusal(const Camera3D& camera, const math::Box& box, const CameraControl3D::FramingOptions& options) {
+    [[nodiscard]] static std::string getRefusal(const Camera3D& camera, const math::Box3D& box, const CameraControl3D::FramingOptions& options) {
         try {
             static_cast<void>(CameraControl3D::getFraming(camera, box, 1.0F, options));
         } catch (const std::invalid_argument& error) {
@@ -201,7 +201,7 @@ TEST_F(CameraControl3DTest, ControlsAtRestHoldTheCameraStillThroughFramesOfVaryi
 // A pan that runs far keeps the target on the edge of its bounds, so the scene never leaves the view, while the camera still turns and zooms freely.
 TEST_F(CameraControl3DTest, OrbitKeepsItsTargetInsideItsBounds) {
     Camera3D camera = facingOrigin();
-    OrbitControl3D orbit{OrbitControl3D::Options{.targetBounds = math::Box{{-1.0F, 0.0F, -1.0F}, {1.0F, 2.0F, 1.0F}}, .smoothing = 0.0F}};
+    OrbitControl3D orbit{OrbitControl3D::Options{.targetBounds = math::Box3D{{-1.0F, 0.0F, -1.0F}, {1.0F, 2.0F, 1.0F}}, .smoothing = 0.0F}};
     orbit.attach(camera);
 
     for (int frame = 0; frame < 60; ++frame) {
@@ -215,13 +215,13 @@ TEST_F(CameraControl3DTest, OrbitKeepsItsTargetInsideItsBounds) {
     orbit.setTarget({5.0F, -3.0F, 0.5F});
     EXPECT_EQ(orbit.getTarget(), (math::Vec3{1.0F, 0.0F, 0.5F}));
 
-    orbit.setTargetBounds(math::Box{{3.0F, 0.0F, 0.0F}, {4.0F, 1.0F, 1.0F}});
+    orbit.setTargetBounds(math::Box3D{{3.0F, 0.0F, 0.0F}, {4.0F, 1.0F, 1.0F}});
     EXPECT_EQ(orbit.getTarget(), (math::Vec3{3.0F, 0.0F, 0.5F}));
     orbit.setTargetBounds(std::nullopt);
     orbit.setTarget({-20.0F, 0.0F, 0.0F});
     EXPECT_EQ(orbit.getTarget(), (math::Vec3{-20.0F, 0.0F, 0.0F}));
 
-    EXPECT_THROW(orbit.setTargetBounds(math::Box{{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 1.0F}}), std::invalid_argument);
+    EXPECT_THROW(orbit.setTargetBounds(math::Box3D{{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 1.0F}}), std::invalid_argument);
 }
 
 TEST_F(CameraControl3DTest, FramingDistanceFitsTheSphereInTheNarrowAngle) {
@@ -238,8 +238,8 @@ TEST_F(CameraControl3DTest, FramingFitsABoxInAnAreaOfTheViewThroughTheEdgesOfIts
     Camera3D camera;
     camera.position = {6.0F, 4.0F, 8.0F};
     camera.lookAt({});
-    const math::Box box{{-1.0F, 0.0F, -0.5F}, {1.0F, 1.5F, 0.5F}};
-    const math::Rect destination{0.0F, 0.0F, 1600.0F, 900.0F};
+    const math::Box3D box{{-1.0F, 0.0F, -0.5F}, {1.0F, 1.5F, 0.5F}};
+    const math::Rect2D destination{0.0F, 0.0F, 1600.0F, 900.0F};
     const CameraControl3D::Framing framing = CameraControl3D::getFraming(camera, box, 16.0F / 9.0F, {.area = {0.5F, 0.0F, 0.5F, 1.0F}, .padding = 0.05F});
 
     camera.position = framing.position;
@@ -276,7 +276,7 @@ TEST_F(CameraControl3DTest, FramingFitsABoxInAnAreaOfTheViewThroughTheEdgesOfIts
 
 TEST_F(CameraControl3DTest, FramingRefusesBoxesAreasAndPaddingItCannotUse) {
     const Camera3D camera;
-    const math::Box box{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}};
+    const math::Box3D box{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}};
     EXPECT_EQ(getRefusal(camera, {{1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F}}, {}), "Framing needs a box with a size, whose corners are finite numbers.");
     EXPECT_EQ(getRefusal(camera, box, {.area = {0.5F, 0.0F, 0.6F, 1.0F}}), "The area of framing must lie inside the view, from 0 to 1 along each axis, with a width and a height above 0.");
     EXPECT_EQ(getRefusal(camera, box, {.padding = 0.5F}), "The padding of framing must be a number from 0 up to below 0.5, the share of the area kept clear on each side.");

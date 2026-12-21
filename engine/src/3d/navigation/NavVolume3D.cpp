@@ -53,7 +53,7 @@ const NavVolume3D::Settings& NavVolume3D::getSettings() const noexcept {
     return state->settings;
 }
 
-const math::Box& NavVolume3D::getBounds() const noexcept {
+const math::Box3D& NavVolume3D::getBounds() const noexcept {
     return state->bounds;
 }
 

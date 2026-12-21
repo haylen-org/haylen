@@ -72,7 +72,7 @@ function Picking.rock()
 end
 
 function Picking:enter()
-    self:look({bounds = m.box({-1, 0, -5}, {1, 1.4, 2.5}), yaw = Picking.yaw, pitch = Picking.pitch})
+    self:look({bounds = m.box3d({-1, 0, -5}, {1, 1.4, 2.5}), yaw = Picking.yaw, pitch = Picking.pitch})
     self.time = 0
     self.post = m.vec3(0, 1.2, 2)
     local world = self:renderWorld()
@@ -109,7 +109,7 @@ function Picking:enter()
     legend[#legend + 1] = {Picking.beamHex, 'Beam'}
     self:legend(legend)
     self.hitLabel = self:label({at = self.post, text = ''})
-    self:addHandle({id = 'beam', text = 'Beam', box = m.box({-6, 1.2, -38}, {6, 1.2, 3}), color = Picking.beamHex, get = function() return self.post end, set = function(point) self.post = m.vec3(point.x, 1.2, point.z) end})
+    self:addHandle({id = 'beam', text = 'Beam', box = m.box3d({-6, 1.2, -38}, {6, 1.2, 3}), color = Picking.beamHex, get = function() return self.post end, set = function(point) self.post = m.vec3(point.x, 1.2, point.z) end})
     self:frame({
         hint = 'Green rocks draw the mesh itself, yellow ones its middle level and red ones its coarsest level, so the colors show which level each rock draws. A bias below 1 turns the rocks coarse sooner and a bias above 1 keeps them fine longer, and a level changes only past a margin, so a rock at the edge never flickers. The beam lights the rock it hits with a marker on its surface, and the draw distance leaves out the far rocks. Move closer and the far rocks turn green.',
         code = Picking.code,

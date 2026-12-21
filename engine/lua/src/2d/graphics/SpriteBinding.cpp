@@ -80,7 +80,7 @@ void SpriteBinding::offerPick(lua_State* L, haylen::graphics2d::Renderer2D& rend
 
 haylen::debug::Picking::Placement SpriteBinding::place(const haylen::graphics2d::Sprite& sprite, haylen::math::Vec2 naturalSize) {
     const haylen::math::Vec2 size = sprite.size.isZero() ? naturalSize : sprite.size;
-    const haylen::math::Rect area{-sprite.pivot.x * size.x, -sprite.pivot.y * size.y, size.x, size.y};
+    const haylen::math::Rect2D area{-sprite.pivot.x * size.x, -sprite.pivot.y * size.y, size.x, size.y};
     const haylen::math::Transform2D placed = haylen::math::Transform2D::compose(sprite.position, sprite.rotation, sprite.scale);
     haylen::debug::Picking::Placement placement{.position = sprite.position, .rotation = sprite.rotation, .scale = sprite.scale};
     placement.outline = {placed.apply(area.getMin()), placed.apply({area.getRight(), area.y}), placed.apply(area.getMax()), placed.apply({area.x, area.getBottom()})};

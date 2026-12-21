@@ -12,12 +12,12 @@
 
 namespace haylen::ui {
 
-Widgets::Interaction ListRow::interact(Context& context, const math::Rect& bounds, float radius) {
+Widgets::Interaction ListRow::interact(Context& context, const math::Rect2D& bounds, float radius) {
     const float rounding = radius < 0.0F ? context.getMetric(Theme::Metric::ControlRadius) * 0.5F : radius;
     return Widgets::interact(context, bounds, rounding, "##row");
 }
 
-std::array<float, 4> ListRow::getRadii(Context& context, const math::Rect& bounds, float radius) {
+std::array<float, 4> ListRow::getRadii(Context& context, const math::Rect2D& bounds, float radius) {
     if (radius >= 0.0F) {
         return Surfaces::getRadii(radius, ImDrawFlags_RoundAll);
     }
@@ -25,7 +25,7 @@ std::array<float, 4> ListRow::getRadii(Context& context, const math::Rect& bound
     return context.getInnerRadii(bounds, context.getMetric(Theme::Metric::ControlRadius) * 0.5F);
 }
 
-void ListRow::paintHighlight(Painter& painter, Context& context, const math::Rect& bounds, const InteractionState& state, bool selected, const std::array<float, 4>& radii) {
+void ListRow::paintHighlight(Painter& painter, Context& context, const math::Rect2D& bounds, const InteractionState& state, bool selected, const std::array<float, 4>& radii) {
     const bool pressed = state.has(InteractionState::State::Pressed);
     if (!selected && !pressed && !state.has(InteractionState::State::Hovered)) {
         return;
@@ -42,7 +42,7 @@ void ListRow::paintHighlight(Painter& painter, Context& context, const math::Rec
 }
 
 // The image stands on the side the UI starts, before the text, and takes the color of the text unless the item sets its icon color.
-void ListRow::paintContent(Painter& painter, Context& context, const math::Rect& bounds, const ChoiceItem& item) {
+void ListRow::paintContent(Painter& painter, Context& context, const math::Rect2D& bounds, const ChoiceItem& item) {
     float x = bounds.x + context.getMetric(Theme::Metric::RowPadding);
     if (!item.image.empty()) {
         const float icon = context.getMetric(Theme::Metric::IconSize);
@@ -50,7 +50,7 @@ void ListRow::paintContent(Painter& painter, Context& context, const math::Rect&
         x += icon + context.getMetric(Theme::Metric::RowPadding);
     }
 
-    const math::Rect text = context.mirror(math::Rect::fromMinMax({x, bounds.y}, {bounds.getRight() - context.getMetric(Theme::Metric::RowPadding), bounds.getBottom()}), bounds);
+    const math::Rect2D text = context.mirror(math::Rect2D::fromMinMax({x, bounds.y}, {bounds.getRight() - context.getMetric(Theme::Metric::RowPadding), bounds.getBottom()}), bounds);
     const std::string_view caption = context.getText(item.caption);
     if (caption.empty()) {
         Typography::drawAligned(painter, context, Theme::Font::Body, text, context.getColor(Theme::Color::Text), context.getText(item.text), Alignment::Start);

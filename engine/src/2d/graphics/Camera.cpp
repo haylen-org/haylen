@@ -30,7 +30,7 @@ Camera Camera::blend(const Camera& from, const Camera& to, float amount) {
     result.smoothedRotation = result.rotation;
     result.zoom = {std::exp(math::Math::lerp(std::log(from.zoom.x), std::log(to.zoom.x), amount)), std::exp(math::Math::lerp(std::log(from.zoom.y), std::log(to.zoom.y), amount))};
     if (from.viewport && to.viewport) {
-        result.viewport = math::Rect::fromMinMax(math::Vec2::lerp(from.viewport->getMin(), to.viewport->getMin(), amount), math::Vec2::lerp(from.viewport->getMax(), to.viewport->getMax(), amount));
+        result.viewport = math::Rect2D::fromMinMax(math::Vec2::lerp(from.viewport->getMin(), to.viewport->getMin(), amount), math::Vec2::lerp(from.viewport->getMax(), to.viewport->getMax(), amount));
     }
 
     return result;
@@ -62,18 +62,18 @@ void Camera::setMaxZoom(float value) {
     setZoom(zoom);
 }
 
-math::Vec2 Camera::getWorldViewSize(const math::Rect& screen) const noexcept {
+math::Vec2 Camera::getWorldViewSize(const math::Rect2D& screen) const noexcept {
     return getViewRect(screen).getSize() / zoom;
 }
 
-math::Vec2 Camera::limitPosition(math::Vec2 point, const math::Rect& screen) const noexcept {
+math::Vec2 Camera::limitPosition(math::Vec2 point, const math::Rect2D& screen) const noexcept {
     if (!limits) {
         return point;
     }
 
     const math::Vec2 worldView = getWorldViewSize(screen);
     const math::Vec2 before = anchor == Anchor::Center ? worldView * 0.5F : math::Vec2{};
-    const math::Rect& area = *limits;
+    const math::Rect2D& area = *limits;
     const float x = area.width <= worldView.x ? area.getCenter().x - worldView.x * 0.5F + before.x : std::clamp(point.x, area.getLeft() + before.x, area.getRight() - worldView.x + before.x);
     const float y = area.height <= worldView.y ? area.getCenter().y - worldView.y * 0.5F + before.y : std::clamp(point.y, area.getTop() + before.y, area.getBottom() - worldView.y + before.y);
     return {x, y};
@@ -107,7 +107,7 @@ void Camera::update(float deltaSeconds) noexcept {
     shakeAngle = noise.simplex(phase, 3.0F) * maxShakeAngle * strength;
 }
 
-void Camera::clampToLimits(const math::Rect& screen) noexcept {
+void Camera::clampToLimits(const math::Rect2D& screen) noexcept {
     position = limitPosition(position, screen);
 }
 
@@ -115,12 +115,12 @@ void Camera::resetSmoothing() noexcept {
     smoothedRotation = rotation;
 }
 
-void Camera::snapTo(math::Vec2 point, const math::Rect& screen) noexcept {
+void Camera::snapTo(math::Vec2 point, const math::Rect2D& screen) noexcept {
     position = limitPosition(point, screen);
     smoothedRotation = rotation;
 }
 
-void Camera::zoomAt(float factor, math::Vec2 screenPoint, const math::Rect& screen) {
+void Camera::zoomAt(float factor, math::Vec2 screenPoint, const math::Rect2D& screen) {
     const math::Vec2 before = screenToWorld(screenPoint, screen);
     setZoom(zoom * factor);
     position += before - screenToWorld(screenPoint, screen);
@@ -178,30 +178,30 @@ math::Transform2D Camera::viewTransform(math::Vec2 viewSize) const noexcept {
     return math::Transform2D::translation(pivot) * math::Transform2D::scaling(zoom) * math::Transform2D::rotation(-getRenderRotation()) * math::Transform2D::translation(-getRenderPosition());
 }
 
-math::Vec2 Camera::worldToScreen(math::Vec2 world, const math::Rect& screen) const noexcept {
-    const math::Rect view = getViewRect(screen);
+math::Vec2 Camera::worldToScreen(math::Vec2 world, const math::Rect2D& screen) const noexcept {
+    const math::Rect2D view = getViewRect(screen);
     return view.getMin() + viewTransform(view.getSize()).apply(world);
 }
 
-math::Vec2 Camera::screenToWorld(math::Vec2 point, const math::Rect& screen) const noexcept {
-    const math::Rect view = getViewRect(screen);
+math::Vec2 Camera::screenToWorld(math::Vec2 point, const math::Rect2D& screen) const noexcept {
+    const math::Rect2D view = getViewRect(screen);
     return viewTransform(view.getSize()).getInverse().apply(point - view.getMin());
 }
 
-std::array<math::Vec2, 4> Camera::getViewCorners(const math::Rect& screen) const noexcept {
-    const math::Rect view = getViewRect(screen);
+std::array<math::Vec2, 4> Camera::getViewCorners(const math::Rect2D& screen) const noexcept {
+    const math::Rect2D view = getViewRect(screen);
     return {screenToWorld(view.getMin(), screen), screenToWorld({view.getRight(), view.getTop()}, screen), screenToWorld(view.getMax(), screen), screenToWorld({view.getLeft(), view.getBottom()}, screen)};
 }
 
-math::Rect Camera::visibleBounds(const math::Rect& screen) const noexcept {
+math::Rect2D Camera::visibleBounds(const math::Rect2D& screen) const noexcept {
     return math::Geometry2D::bounds(getViewCorners(screen));
 }
 
-math::Ray2D Camera::screenRay(math::Vec2 point, const math::Rect& screen) const noexcept {
+math::Ray2D Camera::screenRay(math::Vec2 point, const math::Rect2D& screen) const noexcept {
     return math::Ray2D::between(screenToWorld(getViewRect(screen).getCenter(), screen), screenToWorld(point, screen));
 }
 
-void Camera::drawDebug(Renderer2D& renderer, const math::Rect& screen, const DrawOrder& order) const {
+void Camera::drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder& order) const {
     const float thickness = kDebugThickness * renderer.getCanvasUnitSize();
     const std::array<math::Vec2, 4> corners = getViewCorners(screen);
     renderer.drawPolyline(corners, thickness, math::Color::fromHex(0xFFFFFFC0U), true, order);

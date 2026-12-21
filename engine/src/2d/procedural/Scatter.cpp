@@ -47,7 +47,7 @@ std::vector<math::Vec2> Scatter::placeRandom(const Region& region, const Options
 }
 
 std::vector<math::Vec2> Scatter::placeGrid(const Region& region, const Options& options, math::Random& random) {
-    const math::Rect bounds = region.getBounds();
+    const math::Rect2D bounds = region.getBounds();
     const float columns = std::ceil(bounds.width / options.spacing);
     const float rows = std::ceil(bounds.height / options.spacing);
     if (!(columns > 0.0F && rows > 0.0F)) {

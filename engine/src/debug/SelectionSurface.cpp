@@ -59,7 +59,7 @@ void SelectionSurface::paint(ui::PaintContext& paintContext, ui::Painter& painte
             painter.drawPolygon(through, mark.color);
             break;
         case Marks::Mark::Shape::Disc:
-            painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect::fromCenter(through.front(), {mark.size * 2.0F, mark.size * 2.0F}), .color = mark.color});
+            painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(through.front(), {mark.size * 2.0F, mark.size * 2.0F}), .color = mark.color});
             break;
         }
     }

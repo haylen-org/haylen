@@ -51,13 +51,13 @@ math::Vec2 Table::measureContent(LayoutContext& layout, const Constraints& const
     return {availableWidth < Constraints::kUnbounded ? availableWidth : measureWidth(context), height * 0.75F + height * static_cast<float>(rows.size())};
 }
 
-void Table::render(Context& context, const math::Rect& bounds) {
+void Table::render(Context& context, const math::Rect2D& bounds) {
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float header = height * 0.75F;
     shown.begin();
     for (std::size_t index = 0; index < rows.size(); ++index) {
         const Row& entry = rows[index];
-        const math::Rect area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
+        const math::Rect2D area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
         ImGui::PushID(entry.id.c_str());
         const Widgets::Interaction state = ListRow::interact(context, area);
         addPart(context, state.id, entry, area);
@@ -84,7 +84,7 @@ void Table::render(Context& context, const math::Rect& bounds) {
 // Columns run from the right in a right-to-left UI.
 void Table::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float header = height * 0.75F;
     const float flexible = getFlexibleWidth(bounds.width);
@@ -92,7 +92,7 @@ void Table::paint(PaintContext& paintContext, Painter& painter) {
     float x = bounds.x;
     for (const Column& column : columns) {
         const float width = column.width.value_or(flexible);
-        const math::Rect cell = context.mirror({x + padding, bounds.y, width - padding * 2.0F, header}, bounds);
+        const math::Rect2D cell = context.mirror({x + padding, bounds.y, width - padding * 2.0F, header}, bounds);
         Typography::drawAligned(painter, context, Theme::Font::Caption, cell, context.getColor(Theme::Color::TextMuted), context.getText(column.text), column.align);
         x += width;
     }
@@ -103,12 +103,12 @@ void Table::paint(PaintContext& paintContext, Painter& painter) {
 
     for (const std::size_t index : shown.getRows()) {
         const Row& entry = rows[index];
-        const math::Rect area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
+        const math::Rect2D area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
         const std::size_t filled = std::min(columns.size(), entry.cells.size());
         x = bounds.x;
         for (std::size_t column = 0; column < filled; ++column) {
             const float width = columns[column].width.value_or(flexible);
-            const math::Rect cell = context.mirror({x + padding, area.y, width - padding * 2.0F, height}, area);
+            const math::Rect2D cell = context.mirror({x + padding, area.y, width - padding * 2.0F, height}, area);
             Typography::drawAligned(painter, context, Theme::Font::Body, cell, context.getColor(Theme::Color::Text), context.getText(entry.cells[column]), columns[column].align);
             x += width;
         }
@@ -117,11 +117,11 @@ void Table::paint(PaintContext& paintContext, Painter& painter) {
 
 void Table::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float header = height * 0.75F;
     for (std::size_t index = 0; index < rows.size(); ++index) {
-        const math::Rect area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
+        const math::Rect2D area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
         const std::array<float, 4> radii = ListRow::getRadii(context, area.translated(paintContext.getOffset()));
         ListRow::paintHighlight(painter, context, area, shown.getState(index), rows[index].id == selected, radii);
     }
@@ -271,7 +271,7 @@ float Table::getFlexibleWidth(float total) const {
 }
 
 // While the accessibility tree is enabled, every row reads as an element of the table, its cells separated by commas, with whether it is selected.
-void Table::addPart(Context& context, ImGuiID row, const Row& entry, const math::Rect& area) const {
+void Table::addPart(Context& context, ImGuiID row, const Row& entry, const math::Rect2D& area) const {
     if (!context.getAccessibility().isEnabled()) {
         return;
     }

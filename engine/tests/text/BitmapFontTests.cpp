@@ -100,7 +100,7 @@ class BitmapFontTest : public ::testing::Test {
         ASSERT_EQ(description.pages, (std::vector<std::string>{"pixel_0.png", "pixel_1.png"}));
         ASSERT_EQ(description.characters.size(), 3U);
         EXPECT_EQ(description.characters[0].codePoint, U'A');
-        EXPECT_EQ(description.characters[0].source, math::Rect(0.0F, 0.0F, 8.0F, 12.0F));
+        EXPECT_EQ(description.characters[0].source, math::Rect2D(0.0F, 0.0F, 8.0F, 12.0F));
         EXPECT_EQ(description.characters[0].offset, math::Vec2(1.0F, -12.0F));
         EXPECT_FLOAT_EQ(description.characters[0].advance, 10.0F);
         EXPECT_EQ(description.characters[1].page, 1U);
@@ -154,9 +154,9 @@ TEST_F(BitmapFontTest, KeepsEveryFieldInsideItsBlockAndRange) {
 TEST_F(BitmapFontTest, DescribesGridsOfCells) {
     const BitmapFont::Description grid = BitmapFont::describeGrid({.characters = "ABCDE", .cellWidth = 8.0F, .cellHeight = 10.0F, .spacing = {2.0F, 1.0F}, .margin = {1.0F, 3.0F}, .advance = 7.0F, .baseline = 8.0F}, {33.0F, 30.0F});
     ASSERT_EQ(grid.characters.size(), 5U);
-    EXPECT_EQ(grid.characters[0].source, math::Rect(1.0F, 3.0F, 8.0F, 10.0F));
-    EXPECT_EQ(grid.characters[2].source, math::Rect(21.0F, 3.0F, 8.0F, 10.0F));
-    EXPECT_EQ(grid.characters[3].source, math::Rect(1.0F, 14.0F, 8.0F, 10.0F));
+    EXPECT_EQ(grid.characters[0].source, math::Rect2D(1.0F, 3.0F, 8.0F, 10.0F));
+    EXPECT_EQ(grid.characters[2].source, math::Rect2D(21.0F, 3.0F, 8.0F, 10.0F));
+    EXPECT_EQ(grid.characters[3].source, math::Rect2D(1.0F, 14.0F, 8.0F, 10.0F));
     EXPECT_EQ(grid.characters[0].offset, math::Vec2(0.0F, -8.0F));
     EXPECT_FLOAT_EQ(grid.characters[4].advance, 7.0F);
     EXPECT_FLOAT_EQ(grid.lineHeight, 10.0F);

@@ -46,8 +46,8 @@ void Surfaced::writeDefaultStyle(Context& context, ComponentStyle& style) const 
 }
 
 // The nodes inside round their highlights concentric with the corners of the surface, which a surface that a theme paints with an image leaves to the image.
-void Surfaced::render(Context& context, const math::Rect& bounds) {
-    const math::Rect& box = getBounds();
+void Surfaced::render(Context& context, const math::Rect2D& bounds) {
+    const math::Rect2D& box = getBounds();
     context.pushEnclosure(box, context.getSurface(surface) != nullptr && !glass ? 0.0F : context.getMetric(Theme::Metric::PanelRadius));
     Linear::render(context, bounds);
     context.popEnclosure();

@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/CurveFrame.hpp"
+#include "haylen/math/CurveFrame3D.hpp"
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -60,7 +60,7 @@ class CurvePath3D final {
     // Returns points `spacing` apart along the path from its start, plus the end point of an open path. Throws `std::invalid_argument` for a spacing that is not finite and above 0 or that would take more than 16777216 steps along the path.
     [[nodiscard]] std::vector<Vec3> sampleByDistance(float spacing) const;
     // Returns `count` frames spread evenly by distance, as `Spline3D::getFrames` describes.
-    [[nodiscard]] std::vector<CurveFrame> getFrames(std::size_t count, Vec3 up = Vec3::up()) const;
+    [[nodiscard]] std::vector<CurveFrame3D> getFrames(std::size_t count, Vec3 up = Vec3::up()) const;
 
   private:
     [[nodiscard]] static Continuity measureJoin(const Spline3D& before, const Spline3D& after);

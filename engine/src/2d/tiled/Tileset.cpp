@@ -4,7 +4,7 @@
 
 namespace haylen::tiled {
 
-math::Rect Tileset::getSource(std::uint32_t tileId) const {
+math::Rect2D Tileset::getSource(std::uint32_t tileId) const {
     if (const Tile* found = findTile(tileId); found != nullptr && !found->image.empty()) {
         return found->source;
     }

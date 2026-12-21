@@ -5,7 +5,7 @@
 #include <cstdint>
 
 #include "haylen/2d/graphics/Glass.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -18,7 +18,7 @@ struct GlassDraw {
     float blurPixels = 0.0F;
     float refractionPixels = 0.0F;
     std::size_t targets = 0;
-    math::Rect read{};
+    math::Rect2D read{};
     bool ready = false;
 };
 

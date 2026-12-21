@@ -8,7 +8,7 @@
 
 #include "haylen/3d/graphics/CameraControl3D.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics3d {
@@ -27,7 +27,7 @@ class OrbitControl3D final : public CameraControl3D {
     struct Options {
         Mode mode = Mode::Orbit;
         math::Vec3 target{};
-        std::optional<math::Box> targetBounds{};
+        std::optional<math::Box3D> targetBounds{};
         float distance = 5.0F;
         float minDistance = 0.1F;
         float maxDistance = 1000.0F;
@@ -59,10 +59,10 @@ class OrbitControl3D final : public CameraControl3D {
     void setDistance(float value);
 
     // The box that the target never leaves. A target set, panned, moved or followed outside the box stays at its nearest point inside it, as a distance stays within its limits, and new bounds take the target inside at once. Throws `std::invalid_argument` for a box whose corners are not finite or out of order.
-    [[nodiscard]] const std::optional<math::Box>& getTargetBounds() const noexcept {
+    [[nodiscard]] const std::optional<math::Box3D>& getTargetBounds() const noexcept {
         return options.targetBounds;
     }
-    void setTargetBounds(const std::optional<math::Box>& value);
+    void setTargetBounds(const std::optional<math::Box3D>& value);
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
     }
@@ -75,7 +75,7 @@ class OrbitControl3D final : public CameraControl3D {
         return options.mode == Mode::Arcball || options.mode == Mode::Trackball;
     }
 
-    static void checkTargetBounds(const std::optional<math::Box>& value);
+    static void checkTargetBounds(const std::optional<math::Box3D>& value);
 
     // Returns the point inside the target bounds nearest to the point.
     [[nodiscard]] math::Vec3 keepInBounds(math::Vec3 point) const noexcept;

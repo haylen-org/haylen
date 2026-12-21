@@ -76,17 +76,17 @@ int GeometryBinding::addMesh(lua_State* L) {
 }
 
 int GeometryBinding::addBox(lua_State* L) {
-    check(L).addBox(lua::Stack::read<haylen::math::Obb>(L, 2), readArea(L, 3));
+    check(L).addBox(lua::Stack::read<haylen::math::Obb3D>(L, 2), readArea(L, 3));
     return 0;
 }
 
 int GeometryBinding::addSphere(lua_State* L) {
-    check(L).addSphere(lua::Stack::read<haylen::math::Sphere>(L, 2), readArea(L, 3));
+    check(L).addSphere(lua::Stack::read<haylen::math::Sphere3D>(L, 2), readArea(L, 3));
     return 0;
 }
 
 int GeometryBinding::addCapsule(lua_State* L) {
-    check(L).addCapsule(lua::Stack::read<haylen::math::Capsule>(L, 2), readArea(L, 3));
+    check(L).addCapsule(lua::Stack::read<haylen::math::Capsule3D>(L, 2), readArea(L, 3));
     return 0;
 }
 

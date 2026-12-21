@@ -18,7 +18,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/CollectionSource.hpp"
@@ -324,15 +324,15 @@ class Collection : public Component {
     void setTypes(core::Json definitions);
 
     // Returns the part of an area where the cells of a vertical collection lie across it, inside the padding and beside the lane of the scroll bar while it shows, such as the part that the header of a data grid lines its columns up with.
-    [[nodiscard]] math::Rect getCellSpan(const Context& context, const math::Rect& area) const;
+    [[nodiscard]] math::Rect2D getCellSpan(const Context& context, const math::Rect2D& area) const;
 
     // Lets a kind take a press of an interactive cell before the collection selects the item and reports it, such as the press on the arrow of a row of a tree table that opens the row, and returns whether it took the press. The point is where the pointer pressed in UI coordinates, and empty for a press of accept. The collection asks while it draws its cells, so a kind changes its items only once the collection drew.
-    [[nodiscard]] virtual bool takePress(Context&, std::size_t, const math::Rect&, std::optional<math::Vec2>) {
+    [[nodiscard]] virtual bool takePress(Context&, std::size_t, const math::Rect2D&, std::optional<math::Vec2>) {
         return false;
     }
 
     // Lets a kind paint over the surface of an interactive cell and under its parts, every frame the cell draws, such as the arrow of a row of a tree table.
-    virtual void paintCell(Painter&, Context&, const CollectionCell&, const math::Rect&) {}
+    virtual void paintCell(Painter&, Context&, const CollectionCell&, const math::Rect2D&) {}
 
     // Lets a kind move the parts of a cell once the cell is placed and before it draws, every frame, such as the columns of a data grid that scroll sideways.
     virtual void prepareCell(Context&, CollectionCell&) {}
@@ -358,8 +358,8 @@ class Collection : public Component {
     void prepare(Context& context) override;
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layoutPass, const Constraints& constraints) override;
-    void arrangeContent(LayoutContext& layoutPass, const math::Rect& bounds) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void arrangeContent(LayoutContext& layoutPass, const math::Rect2D& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void drawingStopped(Context& context) override;
     void saveKeptState(NodeStateStore::State& state) const override;
     void restoreKeptState(const NodeStateStore::State& state) override;
@@ -436,7 +436,7 @@ class Collection : public Component {
     [[nodiscard]] double getBase() const noexcept;
     [[nodiscard]] double getItemStart(std::size_t index) const;
     [[nodiscard]] double getViewStart() const noexcept;
-    [[nodiscard]] math::Rect getItemRect(std::size_t index) const;
+    [[nodiscard]] math::Rect2D getItemRect(std::size_t index) const;
     [[nodiscard]] math::Vec2 getScrolledOffset() const noexcept;
 
     // Returns the first item of the first line that starts at or after an offset from the start of the first line.
@@ -497,8 +497,8 @@ class Collection : public Component {
     [[nodiscard]] bool takeCarry(Context& context, const CollectionCell& cell);
     [[nodiscard]] std::optional<std::size_t> findCellIndex(std::string_view item) const;
     bool drawLifted(Context& context, ImGuiID reveal);
-    void paintDropMark(Painter& painter, Context& context, const math::Rect& target, bool before) const;
-    void paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect& rect, ImGuiID item) const;
+    void paintDropMark(Painter& painter, Context& context, const math::Rect2D& target, bool before) const;
+    void paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect, ImGuiID item) const;
     void takePaging(Context& context);
     void requestScroll(std::size_t index, ScrollRequest request);
     void checkFinite(double value, std::string_view what) const;
@@ -509,14 +509,14 @@ class Collection : public Component {
     [[nodiscard]] double findSnapPoint() const;
 
     void bindWindow(Context& context);
-    void drawContent(Context& context, const math::Rect& bounds);
+    void drawContent(Context& context, const math::Rect2D& bounds);
     void drawCells(Context& context, const Range& window, std::optional<std::size_t> sticky);
     bool drawSticky(Context& context, std::size_t index, ImGuiID reveal);
-    bool drawCell(Context& context, CollectionCell& cell, const math::Rect& layoutRect, ImGuiID reveal);
-    [[nodiscard]] bool drawInteractive(Context& context, CollectionCell& cell, const math::Rect& rect);
+    bool drawCell(Context& context, CollectionCell& cell, const math::Rect2D& layoutRect, ImGuiID reveal);
+    [[nodiscard]] bool drawInteractive(Context& context, CollectionCell& cell, const math::Rect2D& rect);
     void select(std::size_t index, bool value);
     void drawProxy(Context& context, bool focusDrawn, ImGuiID reveal);
-    void drawFaded(Context& context, CollectionCell& cell, const math::Rect& rect);
+    void drawFaded(Context& context, CollectionCell& cell, const math::Rect2D& rect);
     void drawLeaving(Context& context);
     void drawEmpty(Context& context);
     void drawRefresh(Context& context);
@@ -591,7 +591,7 @@ class Collection : public Component {
     std::vector<std::string> entering;
     bool drawing = false;
 
-    math::Rect viewport;
+    math::Rect2D viewport;
     float keyboardCover = 0.0F;
     float crossLength = -1.0F;
     double crossBefore = 0.0;

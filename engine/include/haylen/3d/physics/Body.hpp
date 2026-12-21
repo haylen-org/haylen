@@ -12,7 +12,7 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Box.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -272,7 +272,7 @@ class Body final {
     void setShape(std::shared_ptr<const CollisionShape3D> value);
 
     // Returns the box that holds the body in the world.
-    [[nodiscard]] math::Box getBounds() const;
+    [[nodiscard]] math::Box3D getBounds() const;
 
     // The children of the own copy of a mutable compound that the body took, in the space of the body. Throws `std::logic_error` when the shape of the body is not a mutable compound and `std::out_of_range` for an index past the last child.
     [[nodiscard]] std::size_t getChildCount() const;

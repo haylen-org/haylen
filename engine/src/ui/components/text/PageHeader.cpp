@@ -42,16 +42,16 @@ math::Vec2 PageHeader::measureContent(LayoutContext& layout, const Constraints& 
     return {size.x + padding.getHorizontal(), size.y + padding.getVertical()};
 }
 
-void PageHeader::render(Context&, const math::Rect&) {}
+void PageHeader::render(Context&, const math::Rect2D&) {}
 
 void PageHeader::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     if (banner) {
         Surfaces::draw(painter, context, Theme::Surface::Banner, bounds, context.getColor(Theme::Color::Accent), std::nullopt);
     }
 
-    const math::Rect inner = bounds.inset(getInsets(context));
+    const math::Rect2D inner = bounds.inset(getInsets(context));
     const std::string_view titleText = context.getText(title);
     const float titleHeight = Typography::measureParagraph(context, Theme::Font::Title, titleText, inner.width).y;
     Typography::drawParagraph(painter, context, Theme::Font::Title, {inner.x, inner.y, inner.width, titleHeight}, context.getColor(banner ? Theme::Color::OnAccent : Theme::Color::Text), titleText, textAlign);

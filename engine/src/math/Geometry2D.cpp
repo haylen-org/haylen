@@ -10,12 +10,12 @@
 
 namespace haylen::math {
 
-bool Geometry2D::intersects(const Circle& lhs, const Circle& rhs) noexcept {
+bool Geometry2D::intersects(const Circle2D& lhs, const Circle2D& rhs) noexcept {
     const float radius = lhs.radius + rhs.radius;
     return Vec2::distanceSquared(lhs.center, rhs.center) <= radius * radius;
 }
 
-bool Geometry2D::intersects(const Circle& circle, const Rect& rect) noexcept {
+bool Geometry2D::intersects(const Circle2D& circle, const Rect2D& rect) noexcept {
     return Vec2::distanceSquared(rect.clamp(circle.center), circle.center) <= circle.radius * circle.radius;
 }
 
@@ -119,7 +119,7 @@ bool Geometry2D::isConvex(std::span<const Vec2> polygon) noexcept {
     return winding != 0.0F && std::fabs(turning) < Math::kTau * 1.5F;
 }
 
-Rect Geometry2D::bounds(std::span<const Vec2> points) noexcept {
+Rect2D Geometry2D::bounds(std::span<const Vec2> points) noexcept {
     if (points.empty()) {
         return {};
     }
@@ -131,7 +131,7 @@ Rect Geometry2D::bounds(std::span<const Vec2> points) noexcept {
         maximum = Vec2::max(maximum, point);
     }
 
-    return Rect::fromMinMax(minimum, maximum);
+    return Rect2D::fromMinMax(minimum, maximum);
 }
 
 std::vector<Vec2> Geometry2D::convexHull(std::span<const Vec2> points) {

@@ -8,7 +8,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Component.hpp"
@@ -45,7 +45,7 @@ class SegmentedControl final : public Component {
     }
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    void render(Context& context, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
@@ -62,8 +62,8 @@ class SegmentedControl final : public Component {
     [[nodiscard]] float layOut(Context& context, float width);
     [[nodiscard]] static float getLongestWord(Context& context, std::string_view label);
     [[nodiscard]] text::Style getLabelStyle(Context& context, float width) const;
-    [[nodiscard]] static math::Rect getSegment(const Context& context, const math::Rect& inner, float offset, float width);
-    void paintLabel(Painter& painter, Context& context, const math::Rect& area, std::string_view label, math::Color color) const;
+    [[nodiscard]] static math::Rect2D getSegment(const Context& context, const math::Rect2D& inner, float offset, float width);
+    void paintLabel(Painter& painter, Context& context, const math::Rect2D& area, std::string_view label, math::Color color) const;
     // Returns the index of the next item that can be picked in a direction, or the current one when there is none.
     [[nodiscard]] int findNext(int from, int direction, bool wrap) const;
     void select(Context& context, int index);

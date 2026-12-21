@@ -27,7 +27,7 @@ class UiTransformTest : public ::testing::Test {
   protected:
     // What the GUIs drew in the last frame: the box around every shape, text and image and the strongest value of two color channels.
     struct Drawn {
-        haylen::math::Rect box;
+        haylen::math::Rect2D box;
         std::uint32_t alpha = 0;
         std::uint32_t green = 0;
     };
@@ -38,7 +38,7 @@ class UiTransformTest : public ::testing::Test {
         haylen::math::Vec2 highest{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
         Drawn drawn;
         // clang-format off
-        const auto add = [&](const haylen::math::Rect& area, haylen::math::Color color) {
+        const auto add = [&](const haylen::math::Rect2D& area, haylen::math::Color color) {
             lowest = haylen::math::Vec2::min(lowest, area.getMin());
             highest = haylen::math::Vec2::max(highest, area.getMax());
             const std::uint32_t packed = color.toRgba8();
@@ -61,7 +61,7 @@ class UiTransformTest : public ::testing::Test {
             for (const haylen::text::Layout::Line& line : laid->lines) {
                 const haylen::math::Vec2 first = text.origin + line.box.getMin() * text.axes;
                 const haylen::math::Vec2 second = text.origin + line.box.getMax() * text.axes;
-                add(haylen::math::Rect::fromMinMax(haylen::math::Vec2::min(first, second), haylen::math::Vec2::max(first, second)), text.style.color);
+                add(haylen::math::Rect2D::fromMinMax(haylen::math::Vec2::min(first, second), haylen::math::Vec2::max(first, second)), text.style.color);
             }
         }
 
@@ -69,13 +69,13 @@ class UiTransformTest : public ::testing::Test {
             add(image.area, image.tint);
         }
 
-        drawn.box = haylen::math::Rect::fromMinMax(lowest, highest);
+        drawn.box = haylen::math::Rect2D::fromMinMax(lowest, highest);
         return drawn;
     }
 
     // Returns where a scale around a center moves a rectangle.
-    [[nodiscard]] static haylen::math::Rect scaleAround(const haylen::math::Rect& rect, haylen::math::Vec2 center, float scale) {
-        return haylen::math::Rect::fromMinMax(center + (rect.getMin() - center) * scale, center + (rect.getMax() - center) * scale);
+    [[nodiscard]] static haylen::math::Rect2D scaleAround(const haylen::math::Rect2D& rect, haylen::math::Vec2 center, float scale) {
+        return haylen::math::Rect2D::fromMinMax(center + (rect.getMin() - center) * scale, center + (rect.getMax() - center) * scale);
     }
 };
 
@@ -86,7 +86,7 @@ TEST_F(UiTransformTest, MovesScalesFadesAndTintsANode) {
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.createGui({{"kind", "button"}, {"id", "title"}, {"text", "Hello there"}}, haylen::ui::Placement::Screen);
     plugin.mount(gui, 0);
     fixture.frames(2);
-    const haylen::math::Rect plain = test::LuaUiFixture::getComponent(*gui, "title").getBounds();
+    const haylen::math::Rect2D plain = test::LuaUiFixture::getComponent(*gui, "title").getBounds();
     const Drawn before = getDrawn(plugin);
     EXPECT_EQ(before.alpha, 255U);
 
@@ -96,7 +96,7 @@ TEST_F(UiTransformTest, MovesScalesFadesAndTintsANode) {
     shape.opacity = 0.5F;
     shape.tint = {1.0F, 0.0F, 0.0F, 1.0F};
     fixture.frames(1);
-    const haylen::math::Rect moved = test::LuaUiFixture::getComponent(*gui, "title").getBounds();
+    const haylen::math::Rect2D moved = test::LuaUiFixture::getComponent(*gui, "title").getBounds();
     EXPECT_FLOAT_EQ(moved.x, plain.x + 30.0F);
     EXPECT_FLOAT_EQ(moved.y, plain.y + 10.0F);
 
@@ -135,9 +135,9 @@ TEST_F(UiTransformTest, ScalesTheClipsOfTheNodesInsideItOnce) {
     plugin.mount(gui, 0);
     fixture.frames(2);
 
-    const haylen::math::Rect panel = gui->find("panel")->getBounds();
-    const haylen::math::Rect outside = gui->find("outside")->getBounds();
-    const haylen::math::Rect inside = gui->find("inside")->getBounds();
+    const haylen::math::Rect2D panel = gui->find("panel")->getBounds();
+    const haylen::math::Rect2D outside = gui->find("outside")->getBounds();
+    const haylen::math::Rect2D inside = gui->find("inside")->getBounds();
     ASSERT_TRUE(test::LuaUiFixture::hasClip(plugin, outside));
     ASSERT_TRUE(test::LuaUiFixture::hasClip(plugin, inside));
 

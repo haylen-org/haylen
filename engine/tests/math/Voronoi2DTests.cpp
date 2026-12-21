@@ -93,7 +93,7 @@ TEST_F(Voronoi2DTest, DelaunayHandlesCollinearAndTinyInputs) {
 
 TEST_F(Voronoi2DTest, VoronoiCellsTileTheBoundsAroundTheirSites) {
     const std::vector<Vec2> points = randomPoints(120, 5);
-    const Rect bounds{0.0F, 0.0F, 1000.0F, 1000.0F};
+    const Rect2D bounds{0.0F, 0.0F, 1000.0F, 1000.0F};
     const Voronoi2D voronoi(points, bounds);
 
     float total = 0.0F;

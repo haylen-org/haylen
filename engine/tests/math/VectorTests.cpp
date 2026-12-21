@@ -6,7 +6,7 @@
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::math {
@@ -100,7 +100,7 @@ TEST(MathTest, ScalarHelpers) {
 }
 
 TEST(RectTest, EdgesAndContainment) {
-    const Rect rect{10.0F, 20.0F, 100.0F, 50.0F};
+    const Rect2D rect{10.0F, 20.0F, 100.0F, 50.0F};
     EXPECT_EQ(rect.getLeft(), 10.0F);
     EXPECT_EQ(rect.getRight(), 110.0F);
     EXPECT_EQ(rect.getTop(), 20.0F);
@@ -110,29 +110,29 @@ TEST(RectTest, EdgesAndContainment) {
     EXPECT_EQ(rect.getPosition(), Vec2(10.0F, 20.0F));
     EXPECT_FLOAT_EQ(rect.getArea(), 5000.0F);
     EXPECT_FALSE(rect.isEmpty());
-    EXPECT_TRUE(Rect{}.isEmpty());
+    EXPECT_TRUE(Rect2D{}.isEmpty());
 
     EXPECT_TRUE(rect.contains(Vec2(10.0F, 20.0F)));
     EXPECT_FALSE(rect.contains(Vec2(110.0F, 20.0F)));
-    EXPECT_TRUE(rect.contains(Rect{20.0F, 30.0F, 10.0F, 10.0F}));
-    EXPECT_FALSE(rect.contains(Rect{0.0F, 30.0F, 20.0F, 10.0F}));
+    EXPECT_TRUE(rect.contains(Rect2D{20.0F, 30.0F, 10.0F, 10.0F}));
+    EXPECT_FALSE(rect.contains(Rect2D{0.0F, 30.0F, 20.0F, 10.0F}));
     EXPECT_EQ(rect.clamp(Vec2(0.0F, 100.0F)), Vec2(10.0F, 70.0F));
 }
 
 TEST(RectTest, SetOperations) {
-    const Rect a{0.0F, 0.0F, 10.0F, 10.0F};
-    const Rect b{5.0F, 5.0F, 10.0F, 10.0F};
+    const Rect2D a{0.0F, 0.0F, 10.0F, 10.0F};
+    const Rect2D b{5.0F, 5.0F, 10.0F, 10.0F};
     EXPECT_TRUE(a.intersects(b));
-    EXPECT_FALSE(a.intersects(Rect{20.0F, 20.0F, 1.0F, 1.0F}));
-    EXPECT_EQ(a.intersection(b), (Rect{5.0F, 5.0F, 5.0F, 5.0F}));
-    EXPECT_TRUE(a.intersection(Rect{20.0F, 20.0F, 1.0F, 1.0F}).isEmpty());
-    EXPECT_EQ(a.merged(b), (Rect{0.0F, 0.0F, 15.0F, 15.0F}));
-    EXPECT_EQ(a.expanded(1.0F), (Rect{-1.0F, -1.0F, 12.0F, 12.0F}));
-    EXPECT_EQ(a.translated(Vec2(2.0F, 3.0F)), (Rect{2.0F, 3.0F, 10.0F, 10.0F}));
-    EXPECT_EQ(a.inset(Insets{1.0F, 2.0F, 3.0F, 4.0F}), (Rect{1.0F, 2.0F, 6.0F, 4.0F}));
+    EXPECT_FALSE(a.intersects(Rect2D{20.0F, 20.0F, 1.0F, 1.0F}));
+    EXPECT_EQ(a.intersection(b), (Rect2D{5.0F, 5.0F, 5.0F, 5.0F}));
+    EXPECT_TRUE(a.intersection(Rect2D{20.0F, 20.0F, 1.0F, 1.0F}).isEmpty());
+    EXPECT_EQ(a.merged(b), (Rect2D{0.0F, 0.0F, 15.0F, 15.0F}));
+    EXPECT_EQ(a.expanded(1.0F), (Rect2D{-1.0F, -1.0F, 12.0F, 12.0F}));
+    EXPECT_EQ(a.translated(Vec2(2.0F, 3.0F)), (Rect2D{2.0F, 3.0F, 10.0F, 10.0F}));
+    EXPECT_EQ(a.inset(Insets{1.0F, 2.0F, 3.0F, 4.0F}), (Rect2D{1.0F, 2.0F, 6.0F, 4.0F}));
     EXPECT_EQ(a.inset(Insets::uniform(20.0F)).getSize(), Vec2{});
-    EXPECT_EQ(Rect::fromCenter(Vec2(5.0F, 5.0F), Vec2(10.0F, 10.0F)), a);
-    EXPECT_EQ(Rect::fromMinMax(Vec2{}, Vec2(10.0F, 10.0F)), a);
+    EXPECT_EQ(Rect2D::fromCenter(Vec2(5.0F, 5.0F), Vec2(10.0F, 10.0F)), a);
+    EXPECT_EQ(Rect2D::fromMinMax(Vec2{}, Vec2(10.0F, 10.0F)), a);
     EXPECT_FLOAT_EQ((Insets{1.0F, 2.0F, 3.0F, 4.0F}.getHorizontal()), 4.0F);
     EXPECT_FLOAT_EQ((Insets{1.0F, 2.0F, 3.0F, 4.0F}.getVertical()), 6.0F);
 }

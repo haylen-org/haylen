@@ -26,10 +26,10 @@ Distance.postGap = 5
 Distance.chartRange = 45
 
 -- The box of a post around its top, which the label of its distance stays off.
-Distance.postBox = m.box({-0.06, -0.6, -0.06}, {0.06, 0, 0.06})
+Distance.postBox = m.box3d({-0.06, -0.6, -0.06}, {0.06, 0, 0.06})
 
 -- The box of the figure of the listener, which its label stays off.
-Distance.figureBox = m.box({-0.25, 0, -0.25}, {0.25, 1.8, 0.25})
+Distance.figureBox = m.box3d({-0.25, 0, -0.25}, {0.25, 1.8, 0.25})
 
 -- The points of the curve of the chart, and the largest gap between the gain of the mix and the gain that a check expects that still passes.
 Distance.curveSteps = 90
@@ -49,7 +49,7 @@ function Distance:enter()
     self.reported = {}
     self.results = Results(self.entry.code)
 
-    self:look({bounds = m.box({-1.6, 0, -Distance.trackLength - 0.5}, {1.6, AudioStage3D.earHeight + 0.3, 0.5})})
+    self:look({bounds = m.box3d({-1.6, 0, -Distance.trackLength - 0.5}, {1.6, AudioStage3D.earHeight + 0.3, 0.5})})
     self:ground()
     local world = self:renderWorld()
     local block = shapes.box(1)
@@ -68,7 +68,7 @@ function Distance:enter()
     self:placeSpeakerOnStand()
     self:label({text = 'Listener', at = self.listener.position + m.vec3(0, 0.2, 0), around = Distance.figureBox, side = 'left'})
 
-    self:addHandle({id = 'speaker', text = 'Speaker', color = Test.warm, box = m.box({-3, self.speakerAt.y, -Distance.trackLength}, {3, self.speakerAt.y, -0.3}), get = function() return self.speakerAt end, set = function(point) self:moveSpeaker(point) end})
+    self:addHandle({id = 'speaker', text = 'Speaker', color = Test.warm, box = m.box3d({-3, self.speakerAt.y, -Distance.trackLength}, {3, self.speakerAt.y, -0.3}), get = function() return self.speakerAt end, set = function(point) self:moveSpeaker(point) end})
     local settings = audio.spatialization('world')
     self:frame({
         hint = 'The speaker plays at full gain within the reference distance and fades past it by the model: linear falls to silence at the maximum distance with a rolloff of 1, inverse falls like sound in air and exponential falls faster or slower by the rolloff. Every model keeps the gain it reaches at the maximum distance beyond it.',

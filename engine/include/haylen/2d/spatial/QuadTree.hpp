@@ -9,7 +9,7 @@
 #include "haylen/2d/spatial/Neighbor.hpp"
 #include "haylen/2d/spatial/RayHit.hpp"
 #include "haylen/math/Ray2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::spatial2d {
@@ -25,25 +25,25 @@ class QuadTree final {
     };
 
     // Throws `std::invalid_argument` for an empty area, a `maxEntries` of 0 or a `maxDepth` outside 0 to `kMaxDepth`.
-    explicit QuadTree(const math::Rect& area, const Settings& settings = kDefaultSettings);
+    explicit QuadTree(const math::Rect2D& area, const Settings& settings = kDefaultSettings);
 
-    void set(std::uint64_t id, const math::Rect& bounds);
+    void set(std::uint64_t id, const math::Rect2D& bounds);
     bool remove(std::uint64_t id);
     void clear();
 
     [[nodiscard]] bool contains(std::uint64_t id) const;
-    [[nodiscard]] std::optional<math::Rect> getBounds(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Rect2D> getBounds(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return entries.size();
     }
-    [[nodiscard]] const math::Rect& getArea() const noexcept {
+    [[nodiscard]] const math::Rect2D& getArea() const noexcept {
         return nodes.front().bounds;
     }
 
     // Returns the number of quadrants in use, including the root.
     [[nodiscard]] std::size_t getNodeCount() const noexcept;
 
-    void query(const math::Rect& area, std::vector<std::uint64_t>& ids) const;
+    void query(const math::Rect2D& area, std::vector<std::uint64_t>& ids) const;
     void queryCircle(math::Vec2 center, float radius, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec2 point, std::vector<std::uint64_t>& ids) const;
     void raycast(const math::Ray2D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
@@ -51,7 +51,7 @@ class QuadTree final {
 
   private:
     struct Node {
-        math::Rect bounds;
+        math::Rect2D bounds;
         std::int32_t parent = -1;
         std::int32_t firstChild = -1;
         int depth = 0;
@@ -59,15 +59,15 @@ class QuadTree final {
     };
 
     struct Entry {
-        math::Rect bounds;
+        math::Rect2D bounds;
         std::int32_t node = 0;
     };
 
     static const Settings kDefaultSettings;
 
     // Returns the child quadrant that contains the bounds whole, or -1 when they straddle the children or the node is a leaf.
-    [[nodiscard]] std::int32_t childFor(std::int32_t node, const math::Rect& bounds) const noexcept;
-    void insert(std::uint64_t id, const math::Rect& bounds);
+    [[nodiscard]] std::int32_t childFor(std::int32_t node, const math::Rect2D& bounds) const noexcept;
+    void insert(std::uint64_t id, const math::Rect2D& bounds);
     void split(std::int32_t node);
 
     // Folds the children of a node back into it, and then its ancestors, while their subtrees hold few enough entries.
@@ -78,7 +78,7 @@ class QuadTree final {
     // Frees the quadrant blocks below a node, which becomes a leaf.
     void release(std::int32_t node);
 
-    void collectOverlapping(std::int32_t node, const math::Rect& area, std::vector<std::uint64_t>& ids) const;
+    void collectOverlapping(std::int32_t node, const math::Rect2D& area, std::vector<std::uint64_t>& ids) const;
     void collectCrossed(std::int32_t node, const math::Ray2D& ray, std::size_t limit, std::vector<RayHit>& hits) const;
     void collectNearest(std::int32_t node, math::Vec2 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
 

@@ -77,7 +77,7 @@ function desktop:area()
     local aspect = config.window.width / config.window.height
     local width = math.min(visible.width - 2 * margin, (visible.height - 2 * margin) * aspect)
     local height = width / aspect
-    return m.rect(visible.x + (visible.width - width) / 2, visible.y + (visible.height - height) / 2, width, height)
+    return m.rect2d(visible.x + (visible.width - width) / 2, visible.y + (visible.height - height) / 2, width, height)
 end
 
 -- Draws the page around the framed window: a dark backdrop over the whole page and a soft shadow under the window.

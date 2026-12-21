@@ -5,7 +5,7 @@
 
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics {
 
@@ -15,24 +15,24 @@ class ScreenCanvasTest : public ::testing::Test {
     class Recorder final : public ScreenCanvas {
       public:
         void begin(const Options&) override {}
-        [[nodiscard]] math::Rect getBounds() const override {
+        [[nodiscard]] math::Rect2D getBounds() const override {
             return {};
         }
-        void drawRect(const math::Rect&, math::Color) override {}
-        void drawRectOutline(const math::Rect&, float, math::Color) override {}
+        void drawRect(const math::Rect2D&, math::Color) override {}
+        void drawRectOutline(const math::Rect2D&, float, math::Color) override {}
         void drawLine(math::Vec2, math::Vec2, float, math::Color) override {}
         void drawPanel(const Panel& panel) override {
             panels.push_back(panel);
         }
         void drawText(text::Font&, std::string_view, math::Vec2, const text::Style&) override {}
-        void drawImage(const Texture&, const math::Rect&, BlendMode::Type, math::Color) override {}
-        void pushClip(const math::Rect&) override {}
+        void drawImage(const Texture&, const math::Rect2D&, BlendMode::Type, math::Color) override {}
+        void pushClip(const math::Rect2D&) override {}
         void popClip() override {}
 
         std::vector<Panel> panels;
     };
 
-    static constexpr math::Rect kTrack{10.0F, 20.0F, 200.0F, 8.0F};
+    static constexpr math::Rect2D kTrack{10.0F, 20.0F, 200.0F, 8.0F};
 
     Recorder canvas;
 };

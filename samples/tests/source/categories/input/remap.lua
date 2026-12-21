@@ -116,7 +116,7 @@ end
 
 -- The meadow covers the play area, and the bindings stand in a card of two columns at its bottom.
 function Remap:resize(area)
-    self.meadow = Meadow(m.rect(0, 0, area.width, area.height), 96)
+    self.meadow = Meadow(m.rect2d(0, 0, area.width, area.height), 96)
     self.cardTop = area.height - 24 - 32 - 3 * (kChip + 8) + 8
     self.x = self.x or area.width / 2
     self.y = self.y or (self.cardTop + kHeroSize + 72) / 2

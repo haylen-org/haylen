@@ -11,7 +11,7 @@
 #include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/math/Raycast.hpp"
+#include "haylen/math/Raycast2D.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {
@@ -172,7 +172,7 @@ math::Ray2D Raycaster::bounce(const math::Ray2D& ray, int bounces, const Filter&
         throw std::invalid_argument("A bouncing physics ray needs a finite length.");
     }
 
-    return math::Raycast::bounce(ray, bounces, [this, &filter](const math::Ray2D& leg) { return castRay(leg.origin, leg.getEnd(), filter); }, hits);
+    return math::Raycast2D::bounce(ray, bounces, [this, &filter](const math::Ray2D& leg) { return castRay(leg.origin, leg.getEnd(), filter); }, hits);
 }
 
 void Raycaster::fan(math::Vec2 origin, float angle, float spread, std::size_t count, float length, const Filter& filter, std::vector<std::optional<RaycastHit2D>>& results) const {
@@ -180,7 +180,7 @@ void Raycaster::fan(math::Vec2 origin, float angle, float spread, std::size_t co
         throw std::invalid_argument("A fan of physics rays needs a finite length.");
     }
 
-    math::Raycast::fan(origin, angle, spread, count, length, [this, &filter](const math::Ray2D& ray) { return castRay(ray.origin, ray.getEnd(), filter); }, results);
+    math::Raycast2D::fan(origin, angle, spread, count, length, [this, &filter](const math::Ray2D& ray) { return castRay(ray.origin, ray.getEnd(), filter); }, results);
 }
 
 bool Raycaster::hasLineOfSight(math::Vec2 from, math::Vec2 to, const Filter& filter) const {

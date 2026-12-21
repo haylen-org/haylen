@@ -1,6 +1,6 @@
 #pragma once
 
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::ui {
 
@@ -14,7 +14,7 @@ class ScrollStretch final {
     [[nodiscard]] static double getShownOffset(const Scroller& scroller) noexcept;
 
     // Stretches what the area draws until `end` over its box, whose content starts at its right edge when it is `mirrored`. Returns whether it stretched anything, which only then needs `end`.
-    [[nodiscard]] static bool begin(Context& context, const Scroller& scroller, const math::Rect& box, bool horizontal, bool mirrored);
+    [[nodiscard]] static bool begin(Context& context, const Scroller& scroller, const math::Rect2D& box, bool horizontal, bool mirrored);
     static void end(Context& context);
 };
 

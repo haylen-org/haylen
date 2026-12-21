@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include "haylen/gpu/Device.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics {
 
@@ -27,7 +27,7 @@ struct FramePass {
     const RenderTarget* image = nullptr;
 
     // The pixels of the destination, the whole image or the framebuffer of the window.
-    math::Rect bounds{};
+    math::Rect2D bounds{};
 };
 
 } // namespace haylen::graphics

@@ -23,13 +23,13 @@ math::Vec2 Icon::measureContent(LayoutContext& layout, const Constraints&) {
     return {side, side};
 }
 
-void Icon::render(Context&, const math::Rect&) {}
+void Icon::render(Context&, const math::Rect2D&) {}
 
 void Icon::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float side = std::min(bounds.width, bounds.height);
-    const math::Rect square{bounds.getCenter().x - side * 0.5F, bounds.getCenter().y - side * 0.5F, side, side};
+    const math::Rect2D square{bounds.getCenter().x - side * 0.5F, bounds.getCenter().y - side * 0.5F, side, side};
     painter.drawImage(context.getImage(image, square.getSize()), square, color ? context.getColor(*color) : math::Color::white());
 }
 

@@ -11,7 +11,7 @@
 #include <utility>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
@@ -34,7 +34,7 @@ class Typography final {
     [[nodiscard]] static math::Vec2 measure(Context& context, Theme::Font font, std::string_view text, float wrapWidth = -1.0F);
 
     // Draws one line centered vertically in the bounds, shortened with an ellipsis when it does not fit.
-    static void drawAligned(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal);
+    static void drawAligned(Painter& painter, Context& context, Theme::Font font, const math::Rect2D& bounds, math::Color color, std::string_view text, Alignment horizontal);
 
     // Returns the text when it fits in the width, or else the longest start of it that fits with an ellipsis, which the context keeps until the next frame.
     [[nodiscard]] static std::string_view elide(Context& context, Theme::Font font, std::string_view text, float width);
@@ -49,8 +49,8 @@ class Typography final {
     };
 
     // Draws wrapped lines aligned inside the bounds, where start and end follow the direction of the UI. A scale below 1 draws the text smaller than its font, and a minimum scale below 1 draws lines taller than the bounds smaller, down to that share, until they fit.
-    static void drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal);
-    static void drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal, const Paint& paint, float scale = 1.0F, float minScale = 1.0F);
+    static void drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect2D& bounds, math::Color color, std::string_view text, Alignment horizontal);
+    static void drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect2D& bounds, math::Color color, std::string_view text, Alignment horizontal, const Paint& paint, float scale = 1.0F, float minScale = 1.0F);
 
     // Returns the style that lays text out in a font role of the theme in the language of the node being drawn, where start and end become the sides of the UI they name.
     [[nodiscard]] static text::Style getStyle(Context& context, Theme::Font font, float wrapWidth = -1.0F, text::Alignment align = text::Alignment::Start);

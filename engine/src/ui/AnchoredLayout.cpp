@@ -6,14 +6,14 @@
 
 namespace haylen::ui {
 
-AnchoredLayout::Result AnchoredLayout::place(const GuiAnchor::Spot& spot, math::Vec2 size, const math::Rect& safe) noexcept {
+AnchoredLayout::Result AnchoredLayout::place(const GuiAnchor::Spot& spot, math::Vec2 size, const math::Rect2D& safe) noexcept {
     const math::Vec2 scaled = size * spot.scale;
-    const math::Rect bounds{spot.point.x - spot.pivot.x * scaled.x, spot.point.y - spot.pivot.y * scaled.y, scaled.x, scaled.y};
+    const math::Rect2D bounds{spot.point.x - spot.pivot.x * scaled.x, spot.point.y - spot.pivot.y * scaled.y, scaled.x, scaled.y};
     if (!spot.clampToScreen) {
         return {.bounds = bounds, .pivot = spot.point};
     }
 
-    const math::Rect kept = getKeptArea(spot, safe);
+    const math::Rect2D kept = getKeptArea(spot, safe);
     if (kept.contains(spot.point)) {
         return slideInside(bounds, spot.point, kept);
     }
@@ -21,17 +21,17 @@ AnchoredLayout::Result AnchoredLayout::place(const GuiAnchor::Spot& spot, math::
     return slideAlongEdge(spot, scaled, kept);
 }
 
-math::Rect AnchoredLayout::getKeptArea(const GuiAnchor::Spot& spot, const math::Rect& safe) noexcept {
+math::Rect2D AnchoredLayout::getKeptArea(const GuiAnchor::Spot& spot, const math::Rect2D& safe) noexcept {
     if (spot.area.isEmpty()) {
         return safe;
     }
 
-    const math::Rect shared = spot.area.intersection(safe);
+    const math::Rect2D shared = spot.area.intersection(safe);
     return shared.isEmpty() ? spot.area : shared;
 }
 
 // A GUI larger than its area keeps its top-left corner inside it.
-AnchoredLayout::Result AnchoredLayout::slideInside(const math::Rect& bounds, math::Vec2 pivot, const math::Rect& kept) noexcept {
+AnchoredLayout::Result AnchoredLayout::slideInside(const math::Rect2D& bounds, math::Vec2 pivot, const math::Rect2D& kept) noexcept {
     const float x = std::clamp(bounds.x, kept.x, std::max(kept.x, kept.getRight() - bounds.width));
     const float y = std::clamp(bounds.y, kept.y, std::max(kept.y, kept.getBottom() - bounds.height));
     const math::Vec2 moved{x - bounds.x, y - bounds.y};
@@ -39,7 +39,7 @@ AnchoredLayout::Result AnchoredLayout::slideInside(const math::Rect& bounds, mat
 }
 
 // The middle of the GUI runs along the line from the middle of its area toward the point until the GUI and the room of its arrow meet the edge of the area on one axis.
-AnchoredLayout::Result AnchoredLayout::slideAlongEdge(const GuiAnchor::Spot& spot, math::Vec2 size, const math::Rect& kept) noexcept {
+AnchoredLayout::Result AnchoredLayout::slideAlongEdge(const GuiAnchor::Spot& spot, math::Vec2 size, const math::Rect2D& kept) noexcept {
     const math::Vec2 middle = kept.getCenter();
     const math::Vec2 toward = spot.point - middle;
     const math::Vec2 direction = toward.isZero() || !toward.isFinite() ? math::Vec2{0.0F, 1.0F} : toward.getNormalized();
@@ -55,7 +55,7 @@ AnchoredLayout::Result AnchoredLayout::slideAlongEdge(const GuiAnchor::Spot& spo
     }
 
     const math::Vec2 center = middle + direction * along;
-    const math::Rect bounds = math::Rect::fromCenter(center, size);
+    const math::Rect2D bounds = math::Rect2D::fromCenter(center, size);
     Result result{.bounds = bounds, .pivot = bounds.getMin() + spot.pivot * size, .clamped = true, .angle = direction.getAngle()};
 
     // The arrow starts where the line leaves the GUI, on the edge it crosses first.

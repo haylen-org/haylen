@@ -12,7 +12,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
@@ -26,8 +26,8 @@ namespace haylen::ui {
 class LabelTest : public ::testing::Test, public test::UiFixture {
   protected:
     // Runs a frame and returns the bounds of the blocks of text the renderer drew on the screen, in UI coordinates.
-    [[nodiscard]] std::vector<math::Rect> drawText() {
-        std::vector<math::Rect> blocks;
+    [[nodiscard]] std::vector<math::Rect2D> drawText() {
+        std::vector<math::Rect2D> blocks;
         graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         // clang-format off
         const std::uint64_t overlay = renderer.addCanvasOverlay([&blocks](graphics2d::Renderer2D& drawing) {
@@ -41,7 +41,7 @@ class LabelTest : public ::testing::Test, public test::UiFixture {
         frames();
         renderer.removeCanvasOverlay(overlay);
 
-        for (math::Rect& block : blocks) {
+        for (math::Rect2D& block : blocks) {
             block = block.translated(-getEngine().getService<graphics::Viewport>().getVisibleRect().getMin());
         }
 
@@ -53,12 +53,12 @@ class LabelTest : public ::testing::Test, public test::UiFixture {
 TEST_F(LabelTest, KeepsTheLinesOfATextThatDoesNotWrapInsideTheLabel) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "lines", "wrap": false, "width": 260, "text": "The first line is far too long for the label\nSecond\nThird"}]})");
     const float line = getUi().getTheme().getFont(Theme::Font::Body).size;
-    const math::Rect box = getBounds(*gui, "lines");
+    const math::Rect2D box = getBounds(*gui, "lines");
     EXPECT_GE(box.height, line * 3.0F);
 
-    const std::vector<math::Rect> blocks = drawText();
+    const std::vector<math::Rect2D> blocks = drawText();
     ASSERT_EQ(blocks.size(), 1U);
-    const math::Rect& text = blocks.front();
+    const math::Rect2D& text = blocks.front();
     EXPECT_GT(text.height, line * 2.5F);
     EXPECT_NEAR(text.getCenter().y, box.getCenter().y, line * 0.25F);
     // Glyph quads reach a little past the letters, by the spread of their distance field.
@@ -68,7 +68,7 @@ TEST_F(LabelTest, KeepsTheLinesOfATextThatDoesNotWrapInsideTheLabel) {
 
     // In a taller box the block of lines stays in the middle.
     gui->set("lines", {{"height", 400}});
-    const std::vector<math::Rect> centered = drawText();
+    const std::vector<math::Rect2D> centered = drawText();
     ASSERT_EQ(centered.size(), 1U);
     EXPECT_NEAR(centered.front().getCenter().y, getBounds(*gui, "lines").getCenter().y, line * 0.25F);
 }
@@ -77,15 +77,15 @@ TEST_F(LabelTest, KeepsTheLinesOfATextThatDoesNotWrapInsideTheLabel) {
 TEST_F(LabelTest, DrawsItsTextInsideThePaddingOfItsStyle) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "boxed", "width": 300, "text": "Snappy", "style": {"padding": {"top": 30, "left": 40}}}]})");
     const float spread = getUi().getTheme().getFont(Theme::Font::Body).size * 0.2F;
-    const math::Rect box = getBounds(*gui, "boxed");
+    const math::Rect2D box = getBounds(*gui, "boxed");
 
-    const std::vector<math::Rect> wrapped = drawText();
+    const std::vector<math::Rect2D> wrapped = drawText();
     ASSERT_EQ(wrapped.size(), 1U);
     EXPECT_GE(wrapped.front().x, box.x + 40.0F - spread);
     EXPECT_GE(wrapped.front().y, box.y + 30.0F - spread);
 
     gui->set("boxed", {{"wrap", false}});
-    const std::vector<math::Rect> single = drawText();
+    const std::vector<math::Rect2D> single = drawText();
     ASSERT_EQ(single.size(), 1U);
     EXPECT_GE(single.front().x, box.x + 40.0F - spread);
     EXPECT_GE(single.front().y, box.y + 30.0F - spread);
@@ -95,9 +95,9 @@ TEST_F(LabelTest, DrawsItsTextInsideThePaddingOfItsStyle) {
 TEST_F(LabelTest, KeepsTheLabelOfAPaddedButtonInsideThePaddingWhileTheBoxPresses) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "button", "id": "save", "text": "Save", "style": {"padding": {"left": 120}}}]})");
     const float spread = getUi().getTheme().getFont(Theme::Font::Button).size * 0.2F;
-    const math::Rect box = getBounds(*gui, "save");
+    const math::Rect2D box = getBounds(*gui, "save");
 
-    const std::vector<math::Rect> labels = drawText();
+    const std::vector<math::Rect2D> labels = drawText();
     ASSERT_EQ(labels.size(), 1U);
     EXPECT_GE(labels.front().x, box.x + 120.0F - spread);
 
@@ -109,9 +109,9 @@ TEST_F(LabelTest, KeepsTheLabelOfAPaddedButtonInsideThePaddingWhileTheBoxPresses
 TEST_F(LabelTest, KeepsTheTextOfAPaddedFieldInsideThePadding) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "textField", "id": "name", "value": "Mara", "width": 400, "style": {"padding": {"left": 100}}}]})");
     const float spread = getUi().getTheme().getFont(Theme::Font::Body).size * 0.2F;
-    const math::Rect box = getBounds(*gui, "name");
+    const math::Rect2D box = getBounds(*gui, "name");
 
-    const std::vector<math::Rect> texts = drawText();
+    const std::vector<math::Rect2D> texts = drawText();
     ASSERT_EQ(texts.size(), 1U);
     EXPECT_GE(texts.front().x, box.x + 100.0F - spread);
     EXPECT_LE(texts.front().getRight(), box.getRight() + spread);
@@ -121,10 +121,10 @@ TEST_F(LabelTest, KeepsTheTextOfAPaddedFieldInsideThePadding) {
 TEST_F(LabelTest, ShrinksATextThatIsTooWideBeforeItShortensIt) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "title", "wrap": false, "width": 200, "minScale": 0.4, "text": "A long title of the general store of the island"}]})");
     const float line = getUi().getTheme().getFont(Theme::Font::Body).size;
-    const math::Rect box = getBounds(*gui, "title");
+    const math::Rect2D box = getBounds(*gui, "title");
     const float spread = line * 0.2F;
 
-    const std::vector<math::Rect> shrunk = drawText();
+    const std::vector<math::Rect2D> shrunk = drawText();
     ASSERT_EQ(shrunk.size(), 1U);
     EXPECT_LT(shrunk.front().height, line * 0.9F);
     EXPECT_GT(shrunk.front().width, box.width * 0.8F);
@@ -132,7 +132,7 @@ TEST_F(LabelTest, ShrinksATextThatIsTooWideBeforeItShortensIt) {
 
     // At the full size the same text no longer fits and ends with an ellipsis at the height of its font.
     gui->set("title", {{"minScale", 1}});
-    const std::vector<math::Rect> shortened = drawText();
+    const std::vector<math::Rect2D> shortened = drawText();
     ASSERT_EQ(shortened.size(), 1U);
     EXPECT_GT(shortened.front().height, line * 0.9F);
     EXPECT_LE(shortened.front().getRight(), box.getRight() + spread);
@@ -141,15 +141,15 @@ TEST_F(LabelTest, ShrinksATextThatIsTooWideBeforeItShortensIt) {
 // A label whose wrapped lines are taller than its height draws them smaller, down to its smallest scale, until they fit.
 TEST_F(LabelTest, ShrinksWrappedLinesThatAreTallerThanTheLabel) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "story", "width": 300, "height": 90, "minScale": 0.3, "text": "The tide rose over the reef while the crew counted the coins of the old wreck and sang."}]})");
-    const math::Rect box = getBounds(*gui, "story");
+    const math::Rect2D box = getBounds(*gui, "story");
     const float spread = getUi().getTheme().getFont(Theme::Font::Body).size * 0.2F;
 
-    const std::vector<math::Rect> fitted = drawText();
+    const std::vector<math::Rect2D> fitted = drawText();
     ASSERT_EQ(fitted.size(), 1U);
     EXPECT_LE(fitted.front().height, box.height + spread * 2.0F);
 
     gui->set("story", {{"minScale", 1}});
-    const std::vector<math::Rect> full = drawText();
+    const std::vector<math::Rect2D> full = drawText();
     ASSERT_EQ(full.size(), 1U);
     EXPECT_GT(full.front().height, box.height + spread * 2.0F);
 }

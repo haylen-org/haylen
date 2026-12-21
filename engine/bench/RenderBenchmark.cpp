@@ -57,7 +57,7 @@
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Obb.hpp"
+#include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -466,7 +466,7 @@ class RenderBenchmark final {
         sea.setOptions(options);
         measure(engine, gpu, "3D water over a bank, soft edge", draw);
 
-        std::vector<math::Obb> boxes;
+        std::vector<math::Obb3D> boxes;
         for (std::size_t index = 0; index < graphics3d::WaterExclusions3D::kMaxBoxes; ++index) {
             const math::Vec3 center{static_cast<float>(index % 4) * 6.0F - 9.0F, 0.0F, -static_cast<float>(index / 4) * 8.0F - 4.0F};
             boxes.push_back({.center = center, .rotation = math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.4F), .halfExtents = {1.5F, 0.5F, 0.8F}});
@@ -762,7 +762,7 @@ class RenderBenchmark final {
             renderer.beginWorld(camera);
 
             for (int index = 0; index < 10000; ++index) {
-                const math::Rect source = atlas.getFrame(atlas.getFrameNames()[static_cast<std::size_t>(index) % 4]).source;
+                const math::Rect2D source = atlas.getFrame(atlas.getFrameNames()[static_cast<std::size_t>(index) % 4]).source;
                 renderer.draw({.texture = atlas.getTexture(), .source = source, .position = {static_cast<float>(index % 100) * 19.0F - 950.0F, static_cast<float>(index / 100) * 10.0F - 500.0F}, .size = {16.0F, 16.0F}, .rotation = static_cast<float>(index) * 0.01F});
             }
         });

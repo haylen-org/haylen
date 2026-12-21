@@ -21,7 +21,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Window.hpp"
@@ -518,7 +518,7 @@ class Component {
     void addPartState(ImGuiID item, const InteractionState& state) noexcept;
 
     // Keeps the focus ring the node shows this frame around an item, in UI coordinates, with the corner radius of the item and whether the clip of its window cuts it, which the node paints into its focus layer once it moves or changes.
-    void setFocusRing(const math::Rect& ring, float radius, bool clipped) noexcept;
+    void setFocusRing(const math::Rect2D& ring, float radius, bool clipped) noexcept;
 
     // A kind whose paint follows the pointer and the presses, such as a link whose label changes color under the pointer, records its whole paint again when they change.
     [[nodiscard]] virtual bool isPaintInteractive() const noexcept {
@@ -553,7 +553,7 @@ class Component {
     }
 
     // Places the node in the rectangle its parent gives it, whose margin it leaves out, and its children inside it. A node that keeps its rectangle and holds nothing that changed keeps the place of every node inside it.
-    void arrange(LayoutContext& layout, const math::Rect& rect);
+    void arrange(LayoutContext& layout, const math::Rect2D& rect);
 
     // Draws the node in the rectangle it was arranged in, moved by the translation of the context, such as the offset of a scroll around it.
     void draw(Context& context);
@@ -567,12 +567,12 @@ class Component {
     [[nodiscard]] float boundHeight(float outer) const noexcept;
 
     // The rectangle the component was last drawn in, in UI coordinates.
-    [[nodiscard]] const math::Rect& getBounds() const noexcept {
+    [[nodiscard]] const math::Rect2D& getBounds() const noexcept {
         return drawnBounds;
     }
 
     // The rectangle the component was last drawn in without the keyboard lift of its GUI, in UI coordinates, where the GUIs of its region lay out.
-    [[nodiscard]] const math::Rect& getUnliftedBounds() const noexcept {
+    [[nodiscard]] const math::Rect2D& getUnliftedBounds() const noexcept {
         return unliftedBounds;
     }
 
@@ -590,11 +590,11 @@ class Component {
     }
 
     // The rectangle the layout last arranged the node in without its margin, and the one its parent gave it with the margin, in the coordinates of the layout, which scrolls move away from when they draw.
-    [[nodiscard]] const math::Rect& getLayoutBounds() const noexcept {
+    [[nodiscard]] const math::Rect2D& getLayoutBounds() const noexcept {
         return layoutBounds;
     }
-    [[nodiscard]] math::Rect getArrangedRect() const noexcept {
-        return layoutCache.getArranged().value_or(math::Rect{});
+    [[nodiscard]] math::Rect2D getArrangedRect() const noexcept {
+        return layoutCache.getArranged().value_or(math::Rect2D{});
     }
 
     // Whether the node takes no part in the flow of its container: anchored, floating or absolute.
@@ -613,7 +613,7 @@ class Component {
     }
 
     // Returns where an anchored component goes, measured for the area its anchor names, where the parent area is the bounds of its parent, or the area of the GUI for the root.
-    [[nodiscard]] math::Rect getAnchoredBounds(LayoutContext& layout, const math::Rect& container);
+    [[nodiscard]] math::Rect2D getAnchoredBounds(LayoutContext& layout, const math::Rect2D& container);
 
     // A column places a child across its width with the alignment, and a row places it across its height with the row alignment.
     [[nodiscard]] Alignment getAlignment() const noexcept {
@@ -682,10 +682,10 @@ class Component {
     [[nodiscard]] virtual math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) = 0;
 
     // Places the children of the node inside its bounds, which leave its margin out. A leaf has nothing to place.
-    virtual void arrangeContent(LayoutContext&, const math::Rect&) {}
+    virtual void arrangeContent(LayoutContext&, const math::Rect2D&) {}
 
     // Runs the items of the node in its content, the bounds it was arranged in inside the padding of its style, which take the pointer, the keyboard and the focus, with `drawChildren` where its children go, and measures and paints nothing. An item that the whole box of the node presses, such as the item of a button, takes the box from `getBounds`.
-    virtual void render(Context& context, const math::Rect& bounds) = 0;
+    virtual void render(Context& context, const math::Rect2D& bounds) = 0;
 
     // Draws the children of the flow in the order of their z-index, and in their order among siblings of the same z-index.
     void drawChildren(Context& context);
@@ -749,7 +749,7 @@ class Component {
     virtual void restoreKeptState(const NodeStateStore::State&) {}
 
     // A floating component places itself while it renders and reports that place as the rectangle it was drawn in, with the rectangle it takes without the keyboard lift.
-    void setBounds(const math::Rect& value, const math::Rect& unlifted) noexcept {
+    void setBounds(const math::Rect2D& value, const math::Rect2D& unlifted) noexcept {
         drawnBounds = value;
         unliftedBounds = unlifted;
     }
@@ -780,10 +780,10 @@ class Component {
     static constexpr int kMaxZIndex = 1000000;
     static constexpr std::array<std::string_view, 4> kNeighborKeys{"focusLeft", "focusRight", "focusUp", "focusDown"};
 
-    [[nodiscard]] static math::Rect fitAspect(const math::Rect& area, float ratio) noexcept;
+    [[nodiscard]] static math::Rect2D fitAspect(const math::Rect2D& area, float ratio) noexcept;
     [[nodiscard]] static bool isPlaced(const std::unique_ptr<Component>& child) noexcept;
-    [[nodiscard]] math::Rect getAbsoluteBounds(LayoutContext& layout, const math::Rect& area);
-    void arrangeDetachedChildren(LayoutContext& layout, const math::Rect& bounds);
+    [[nodiscard]] math::Rect2D getAbsoluteBounds(LayoutContext& layout, const math::Rect2D& area);
+    void arrangeDetachedChildren(LayoutContext& layout, const math::Rect2D& bounds);
 
     // A node whose size never follows its content, such as one of a fixed size, ends the walk of a change up the tree, and the layout lays it out again in the rectangle it had.
     [[nodiscard]] bool isRelayoutBoundary() const noexcept;
@@ -823,7 +823,7 @@ class Component {
     void moveStyle(Context& context, const ResolvedStyle* previous, const ResolvedStyle& found, bool appears);
 
     // Slides the node from where it drew to where its layout put it, relative to its parent, when its parent animates the layout of its children.
-    void slideFrom(LayoutContext& layout, const math::Rect& previous);
+    void slideFrom(LayoutContext& layout, const math::Rect2D& previous);
 
     // Draws the children that left the GUI and still disappear, without input or focus, and lets go of those whose motion ended.
     void drawDeparting(Context& context);
@@ -857,24 +857,24 @@ class Component {
     void readAccepts(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeAccepts(std::string_view name) const;
     [[nodiscard]] std::optional<math::Vec2> followDrag(Context& context);
-    void followDrop(Context& context, const math::Rect& bounds);
+    void followDrop(Context& context, const math::Rect2D& bounds);
     void reportPointer(Context& context);
     void reportPress(Context& context, bool over);
     [[nodiscard]] static std::string_view getButtonName(int button);
     void reportFocus(Context& context, FocusNavigator::Notice notice);
     void drawTooltip(Context& context);
 
-    void renderPainted(Context& context, const math::Rect& bounds);
+    void renderPainted(Context& context, const math::Rect2D& bounds);
 
     // Whether what the node and the nodes inside it draw lies over itself, where an opacity below 1 draws them as one group, since a plain opacity on each draw would show the lower ones through the upper ones.
     [[nodiscard]] bool drawsOverlapping() const noexcept;
-    [[nodiscard]] math::Rect getPlacedArea() const noexcept;
+    [[nodiscard]] math::Rect2D getPlacedArea() const noexcept;
 
     // Updates the effects of the node in place for the bounds it draws in, hands them to the backend and returns their place among the effects of the frame.
-    std::size_t pushEffect(Context& context, const math::Rect& bounds, const ResolvedStyle::Part& own, std::optional<float> groupOpacity);
+    std::size_t pushEffect(Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& own, std::optional<float> groupOpacity);
     void noticeStoppedDrawing(Context& context);
     void recordPaint(Context& context);
-    [[nodiscard]] math::Rect getPaintArea() const noexcept;
+    [[nodiscard]] math::Rect2D getPaintArea() const noexcept;
     [[nodiscard]] bool isRepaintDue(const Context& context) const noexcept;
     void recordFocusRing(Context& context, bool repainting);
 
@@ -893,15 +893,15 @@ class Component {
 
     // The node that holds this one, which is null for the root of a GUI and of a collection cell.
     Component* parent = nullptr;
-    math::Rect drawnBounds;
-    math::Rect unliftedBounds;
+    math::Rect2D drawnBounds;
+    math::Rect2D unliftedBounds;
 
     // The effects of the node, made the first time they draw and kept, so the effects of a node allocate only once.
     std::shared_ptr<NodeEffect> effect;
 
     // What the layout keeps of the node, the bounds it was arranged in and the baseline of its last measure, and the baseline that its content reports while it measures.
     LayoutCache layoutCache;
-    math::Rect layoutBounds;
+    math::Rect2D layoutBounds;
     std::optional<float> baseline;
     std::optional<float> pendingBaseline;
 
@@ -930,7 +930,7 @@ class Component {
 
     // The focus ring of the node in the coordinates of its layout.
     struct FocusRing {
-        math::Rect bounds;
+        math::Rect2D bounds;
         float radius = 0.0F;
         bool clipped = false;
 
@@ -948,7 +948,7 @@ class Component {
     std::shared_ptr<PaintStore> paintStore = std::make_shared<PaintStore>();
 
     // The rectangle in the coordinates of the layout that the paint of the node records in, which starts at the place of its layout and takes the size the node drew in, and the paint revision of the context it recorded at.
-    math::Rect paintBounds;
+    math::Rect2D paintBounds;
     std::uint64_t paintRevision = 0;
     std::uint64_t paintRecords = 0;
 
@@ -1003,7 +1003,7 @@ class Component {
     bool departureStarted = false;
 
     // Where the node of the same key drew before its GUI built it again, which it slides from, and the place the node had at the start of its arrange, which its children slide relative to.
-    std::optional<math::Rect> handedBounds;
+    std::optional<math::Rect2D> handedBounds;
     math::Vec2 arrangedFrom{};
     core::LifetimeSource lifetime;
 };

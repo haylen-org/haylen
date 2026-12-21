@@ -64,7 +64,7 @@ class Graphics3DBinding final {
     // Writes Gerstner waves into a material of the water surface shader with `setWaves(material, waves, time)`, the waves of `math.newGerstnerWaves3D` or a list of their tables, at the time in seconds of the waves of the physics.
     static int setWaves(lua_State* L);
 
-    // Writes the boxes where a material of the water surface shader never shows its water with `setWaterExclusions(material, boxes)`, a list of up to 8 `Obb`, such as those of `field:exclusionBoxes()`.
+    // Writes the boxes where a material of the water surface shader never shows its water with `setWaterExclusions(material, boxes)`, a list of up to 8 `Obb3D`, such as those of `field:exclusionBoxes()`.
     static int setWaterExclusions(lua_State* L);
 
     // Writes a wind into a material of the foliage surface shader with `setWind(material, {direction, strength, frequency, gustLength, flutter, bendHeight, benders})`, whose benders are up to 4 tables `{center, radius}`.

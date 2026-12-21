@@ -8,7 +8,7 @@
 
 namespace haylen::spatial3d {
 
-void BvhNodes::build(std::span<const math::Box> boxes, std::vector<std::uint32_t>& order) {
+void BvhNodes::build(std::span<const math::Box3D> boxes, std::vector<std::uint32_t>& order) {
     if (boxes.size() > std::numeric_limits<std::uint32_t>::max()) {
         throw std::invalid_argument("A bounding volume hierarchy holds at most 4294967295 boxes.");
     }
@@ -30,12 +30,12 @@ void BvhNodes::clear() noexcept {
     depth = 0;
 }
 
-std::uint32_t BvhNodes::split(std::span<const math::Box> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int level) {
+std::uint32_t BvhNodes::split(std::span<const math::Box3D> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int level) {
     const auto index = static_cast<std::uint32_t>(nodes.size());
     nodes.emplace_back();
     depth = std::max(depth, level);
 
-    math::Box box = boxes[order[first]];
+    math::Box3D box = boxes[order[first]];
     for (std::uint32_t position = first + 1; position < first + count; ++position) {
         box = box.merged(boxes[order[position]]);
     }
@@ -54,7 +54,7 @@ std::uint32_t BvhNodes::split(std::span<const math::Box> boxes, std::vector<std:
     return index;
 }
 
-std::uint32_t BvhNodes::splitAtMedian(std::span<const math::Box> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int axis) {
+std::uint32_t BvhNodes::splitAtMedian(std::span<const math::Box3D> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int axis) {
     const std::uint32_t half = count / 2;
     const auto offset = static_cast<std::ptrdiff_t>(first);
     const auto middle = static_cast<std::ptrdiff_t>(half);
@@ -64,12 +64,12 @@ std::uint32_t BvhNodes::splitAtMedian(std::span<const math::Box> boxes, std::vec
     return half;
 }
 
-std::uint32_t BvhNodes::partition(std::span<const math::Box> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int level) {
+std::uint32_t BvhNodes::partition(std::span<const math::Box3D> boxes, std::vector<std::uint32_t>& order, std::uint32_t first, std::uint32_t count, int level) {
     const auto offset = static_cast<std::ptrdiff_t>(first);
     const auto length = static_cast<std::ptrdiff_t>(count);
     const auto begin = order.begin() + offset;
     const auto end = begin + length;
-    math::Box centroids{centroidOf(boxes[*begin]), centroidOf(boxes[*begin])};
+    math::Box3D centroids{centroidOf(boxes[*begin]), centroidOf(boxes[*begin])};
     for (auto position = begin + 1; position != end; ++position) {
         centroids = centroids.merged(centroidOf(boxes[*position]));
     }
@@ -86,7 +86,7 @@ std::uint32_t BvhNodes::partition(std::span<const math::Box> boxes, std::vector<
 
     // The surface area heuristic sorts the centers into bins and picks the boundary between bins where the two sides cost the least, each side costing its area times its boxes.
     std::array<std::uint32_t, kBins> binCounts{};
-    std::array<math::Box, kBins> binBoxes{};
+    std::array<math::Box3D, kBins> binBoxes{};
     const auto binOf = [&](std::uint32_t box) { return std::min(kBins - 1, static_cast<std::size_t>((along(centroidOf(boxes[box]), axis) - low) * scale)); };
     for (auto position = begin; position != end; ++position) {
         const std::size_t bin = binOf(*position);
@@ -95,7 +95,7 @@ std::uint32_t BvhNodes::partition(std::span<const math::Box> boxes, std::vector<
     }
 
     std::array<float, kBins - 1> leftCosts{};
-    math::Box leftBox;
+    math::Box3D leftBox;
     std::uint32_t leftCount = 0;
     for (std::size_t bin = 0; bin + 1 < kBins; ++bin) {
         if (binCounts[bin] > 0) {
@@ -108,7 +108,7 @@ std::uint32_t BvhNodes::partition(std::span<const math::Box> boxes, std::vector<
 
     float bestCost = std::numeric_limits<float>::infinity();
     std::size_t bestBin = 0;
-    math::Box rightBox;
+    math::Box3D rightBox;
     std::uint32_t rightCount = 0;
     for (std::size_t bin = kBins - 1; bin > 0; --bin) {
         if (binCounts[bin] > 0) {

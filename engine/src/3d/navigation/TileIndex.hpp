@@ -22,7 +22,7 @@ class TileIndex final {
 
   private:
     [[nodiscard]] static math::Vec3 getCorner(const SourceGeometry& source, std::size_t triangle, std::size_t corner) noexcept;
-    [[nodiscard]] static math::Box getTriangleBounds(const SourceGeometry& source, std::size_t triangle) noexcept;
+    [[nodiscard]] static math::Box3D getTriangleBounds(const SourceGeometry& source, std::size_t triangle) noexcept;
 
     const TileGrid* grid = nullptr;
     std::vector<std::size_t> offsets;

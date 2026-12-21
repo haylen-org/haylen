@@ -41,7 +41,7 @@ class SoftBody3DBinding final {
     // Adds a soft body with `world:addSoftBody(options)`.
     static int addSoftBody(lua_State* L);
 
-    // Returns the soft bodies whose bounds overlap a `Box` with `world:querySoftBodies(box[, {mask}])`.
+    // Returns the soft bodies whose bounds overlap a `Box3D` with `world:querySoftBodies(box[, {mask}])`.
     static int querySoftBodies(lua_State* L);
 
   private:

@@ -34,19 +34,19 @@ math::Vec2 Progress::measureContent(LayoutContext& layout, const Constraints& co
 }
 
 // The label draws twice, cut where the fill ends across the bar: in the ink of the tone over the fill and in the text color over the empty track, so every letter keeps its contrast. The fill grows from the side the UI starts.
-void Progress::render(Context&, const math::Rect&) {}
+void Progress::render(Context&, const math::Rect2D&) {}
 
 void Progress::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
-    const math::Rect filled = Widgets::paintProgress(painter, context, bounds, value, getPartStyle("track"), getPartStyle("fill"));
+    const math::Rect2D& bounds = paintContext.getContent();
+    const math::Rect2D filled = Widgets::paintProgress(painter, context, bounds, value, getPartStyle("track"), getPartStyle("fill"));
     const std::string_view shown = context.getText(text);
     if (shown.empty()) {
         return;
     }
 
     const float lineHeight = Typography::getLineHeight(context, Theme::Font::Caption);
-    const math::Rect line{bounds.x, bounds.getCenter().y - lineHeight * 0.5F, bounds.width, lineHeight};
+    const math::Rect2D line{bounds.x, bounds.getCenter().y - lineHeight * 0.5F, bounds.width, lineHeight};
     // The text changes color at the edge of the fill, which an empty bar has where it starts filling.
     const bool rightToLeft = context.isRightToLeft();
     float edge = rightToLeft ? filled.x : filled.getRight();
@@ -54,8 +54,8 @@ void Progress::paint(PaintContext& paintContext, Painter& painter) {
         edge = rightToLeft ? bounds.getRight() : bounds.x;
     }
 
-    const math::Rect start = math::Rect::fromMinMax(bounds.getMin(), {edge, bounds.getBottom()});
-    const math::Rect end = math::Rect::fromMinMax({edge, bounds.y}, bounds.getMax());
+    const math::Rect2D start = math::Rect2D::fromMinMax(bounds.getMin(), {edge, bounds.getBottom()});
+    const math::Rect2D end = math::Rect2D::fromMinMax({edge, bounds.y}, bounds.getMax());
     const math::Color ink = context.getColor(Widgets::getToneColors(tone == Widgets::Tone::Neutral ? Widgets::Tone::Accent : tone).ink);
     const math::Color plain = context.getColor(Theme::Color::Text);
 

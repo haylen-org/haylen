@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::platform {
@@ -31,7 +31,7 @@ struct Fold {
         Book,
     };
 
-    math::Rect bounds{};
+    math::Rect2D bounds{};
     Axis axis = Axis::Vertical;
     State state = State::Flat;
     bool separating = false;
@@ -40,7 +40,7 @@ struct Fold {
     [[nodiscard]] Posture getPosture() const noexcept;
 
     // Returns the areas of a window of the given size on each side of a separating fold, the left or top one first and without the bounds of the fold, or the whole window when the fold does not separate it.
-    [[nodiscard]] std::vector<math::Rect> getSegments(math::Vec2 size) const;
+    [[nodiscard]] std::vector<math::Rect2D> getSegments(math::Vec2 size) const;
 
     [[nodiscard]] bool operator==(const Fold&) const = default;
 };

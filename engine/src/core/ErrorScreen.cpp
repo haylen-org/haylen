@@ -328,7 +328,7 @@ void ErrorScreen::pressFocus(const platform::Event& event) {
 }
 
 std::optional<ErrorScreen::Action> ErrorScreen::findButton(math::Vec2 point) const {
-    const std::array<std::pair<Action, const math::Rect*>, kActionCount> buttons{{{Action::Copy, &copyButton}, {Action::Restart, &restartButton}, {Action::Back, &backButton}, {Action::Close, &closeButton}}};
+    const std::array<std::pair<Action, const math::Rect2D*>, kActionCount> buttons{{{Action::Copy, &copyButton}, {Action::Restart, &restartButton}, {Action::Back, &backButton}, {Action::Close, &closeButton}}};
     for (const auto& [action, bounds] : buttons) {
         if (bounds->contains(point)) {
             return action;
@@ -494,14 +494,14 @@ void ErrorScreen::render() {
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
     const float unit = getUnit();
-    const math::Rect safe = engine.getService<graphics::Viewport>().getSafeRect().inset(math::Insets::uniform(kMargin * unit));
+    const math::Rect2D safe = engine.getService<graphics::Viewport>().getSafeRect().inset(math::Insets::uniform(kMargin * unit));
 
     canvas.begin({});
     canvas.drawRect(canvas.getBounds(), kBackgroundColor);
 
     // The footer keeps its place at the bottom, and the content scrolls in the area above it.
     const float footerTop = drawFooter(canvas, font, safe, unit);
-    const math::Rect content = math::Rect::fromMinMax(safe.getMin(), {safe.getRight(), std::max(safe.y, footerTop - kGap * unit)});
+    const math::Rect2D content = math::Rect2D::fromMinMax(safe.getMin(), {safe.getRight(), std::max(safe.y, footerTop - kGap * unit)});
     page = content.height;
     scroll = std::clamp(scroll, 0.0F, maxScroll);
 
@@ -518,7 +518,7 @@ float ErrorScreen::drawContent(graphics::ScreenCanvas& canvas, text::Font& font,
     float y = origin.y;
     partBounds.fill({});
 
-    const auto part = [this](Part which) -> math::Rect& { return partBounds[static_cast<std::size_t>(which)]; };
+    const auto part = [this](Part which) -> math::Rect2D& { return partBounds[static_cast<std::size_t>(which)]; };
     float drawn = drawLine(canvas, font, kTitle, {origin.x, y}, {.size = kTitleSize * unit, .color = kTitleColor});
     part(Part::Title) = {origin.x, y, width, drawn};
     y += drawn + gap * 0.3F;
@@ -552,12 +552,12 @@ float ErrorScreen::drawContent(graphics::ScreenCanvas& canvas, text::Font& font,
     return y - origin.y;
 }
 
-math::Rect ErrorScreen::toFramebuffer(const math::Rect& bounds) const {
+math::Rect2D ErrorScreen::toFramebuffer(const math::Rect2D& bounds) const {
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
-    return math::Rect::fromMinMax(viewport.toFramebuffer(bounds.getMin()), viewport.toFramebuffer(bounds.getMax()));
+    return math::Rect2D::fromMinMax(viewport.toFramebuffer(bounds.getMin()), viewport.toFramebuffer(bounds.getMax()));
 }
 
-void ErrorScreen::describe(std::size_t index, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value) {
+void ErrorScreen::describe(std::size_t index, std::uint64_t id, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value) {
     if (index == elements.size()) {
         elements.emplace_back();
     }
@@ -578,7 +578,7 @@ void ErrorScreen::describe(std::size_t index, std::uint64_t id, const math::Rect
 }
 
 // The texts of the content cover only what the scrolling area shows of them, and a text scrolled out of sight is a line without area on the nearest edge of the area, which a screen reader still moves to.
-void ErrorScreen::publishAccessibility(const math::Rect& content) {
+void ErrorScreen::publishAccessibility(const math::Rect2D& content) {
     platform::Accessibility& accessibility = engine.getAccessibility();
     if (!accessibility.isTreeWanted()) {
         return;
@@ -599,17 +599,17 @@ void ErrorScreen::publishAccessibility(const math::Rect& content) {
     }};
 
     for (std::size_t index = 0; index < kPartCount; ++index) {
-        const math::Rect& bounds = partBounds[index];
+        const math::Rect2D& bounds = partBounds[index];
         if (bounds.isEmpty()) {
             continue;
         }
 
-        const math::Rect shown = math::Rect::fromMinMax(content.clamp(bounds.getMin()), content.clamp(bounds.getMax()));
+        const math::Rect2D shown = math::Rect2D::fromMinMax(content.clamp(bounds.getMin()), content.clamp(bounds.getMax()));
         const bool stack = static_cast<Part>(index) == Part::Stack;
         describe(count++, kFirstPartElement + index, toFramebuffer(shown), parts[index].first, parts[index].second, stack ? error.getTraceback() : std::string());
     }
 
-    const std::array<std::pair<Action, const math::Rect*>, kActionCount> buttons{{{Action::Copy, &copyButton}, {Action::Restart, &restartButton}, {Action::Back, &backButton}, {Action::Close, &closeButton}}};
+    const std::array<std::pair<Action, const math::Rect2D*>, kActionCount> buttons{{{Action::Copy, &copyButton}, {Action::Restart, &restartButton}, {Action::Back, &backButton}, {Action::Close, &closeButton}}};
     const std::array<std::string_view, kActionCount> labels{getCopyLabel(), "Restart app", "Back to the app", "Close app"};
     const std::uint64_t focusedElement = isGamepadDriven() ? kFirstActionElement + static_cast<std::size_t>(focused) : 0;
     for (std::size_t index = 0; index < kActionCount; ++index) {
@@ -687,7 +687,7 @@ float ErrorScreen::drawStack(graphics::ScreenCanvas& canvas, text::Font& font, m
 }
 
 // Keyboards see the key of each action in front of its label, touch devices get plain buttons, and gamepads see the focused button outlined. Every button answers to a click or a tap.
-math::Rect ErrorScreen::drawAction(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const {
+math::Rect2D ErrorScreen::drawAction(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const {
     const text::Style style{.size = kBodySize * unit, .color = kTextColor};
     const float padding = kPadding * unit;
     const float height = kButtonHeight * unit;
@@ -695,7 +695,7 @@ math::Rect ErrorScreen::drawAction(graphics::ScreenCanvas& canvas, text::Font& f
     const bool gamepad = isGamepadDriven();
     const bool keyboard = !gamepad && !isTouchDevice();
     const float keyWidth = keyboard ? font.measure(key, style).x + padding * 1.6F : 0.0F;
-    const math::Rect button{position.x, position.y, keyWidth + labelSize.x + padding * 2.0F, height};
+    const math::Rect2D button{position.x, position.y, keyWidth + labelSize.x + padding * 2.0F, height};
     canvas.drawRect(button, kButtonColor);
 
     if (gamepad && action == focused) {
@@ -715,14 +715,14 @@ math::Rect ErrorScreen::drawAction(graphics::ScreenCanvas& canvas, text::Font& f
     return button;
 }
 
-float ErrorScreen::drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect& area, float unit) {
+float ErrorScreen::drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& area, float unit) {
     const float gap = kGap * unit;
     const float buttonsTop = area.getBottom() - kButtonHeight * unit;
     copyButton = drawAction(canvas, font, {area.x, buttonsTop}, Action::Copy, "C", getCopyLabel(), unit);
     restartButton = drawAction(canvas, font, {copyButton.getRight() + gap, buttonsTop}, Action::Restart, "R", "Restart app", unit);
-    backButton = engine.isRecoverable() ? drawAction(canvas, font, {restartButton.getRight() + gap, buttonsTop}, Action::Back, "Esc", "Back to the app", unit) : math::Rect{};
+    backButton = engine.isRecoverable() ? drawAction(canvas, font, {restartButton.getRight() + gap, buttonsTop}, Action::Back, "Esc", "Back to the app", unit) : math::Rect2D{};
     const float closeLeft = (engine.isRecoverable() ? backButton.getRight() : restartButton.getRight()) + gap;
-    closeButton = engine.isLaunched() ? drawAction(canvas, font, {closeLeft, buttonsTop}, Action::Close, "Q", "Close app", unit) : math::Rect{};
+    closeButton = engine.isLaunched() ? drawAction(canvas, font, {closeLeft, buttonsTop}, Action::Close, "Q", "Close app", unit) : math::Rect2D{};
 
     float top = buttonsTop - gap;
     if (!copy->reason.empty()) {

@@ -17,7 +17,7 @@ TEST(ViewportLuaTest, ConvertsViewportCoordinates) {
     EXPECT_EQ(fixture.lua("local x, y = viewport.toFramebuffer(960, 540) return x .. ',' .. y"), "480.0,270.0");
     EXPECT_EQ(fixture.lua("return viewport.visibleRect().width"), "1920.0");
     EXPECT_EQ(fixture.lua("return viewport.safeRect().x"), "40.0");
-    EXPECT_EQ(fixture.lua("return tostring(viewport.pixelRect())"), "Rect(0.0, 0.0, 960.0, 540.0)");
+    EXPECT_EQ(fixture.lua("return tostring(viewport.pixelRect())"), "Rect2D(0.0, 0.0, 960.0, 540.0)");
     EXPECT_EQ(fixture.lua("return viewport.scaling()"), "expand");
 }
 
@@ -25,7 +25,7 @@ TEST(ViewportLuaTest, PlacesLetterboxedViewportsInPixels) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"scaling": "fit"}})"}});
     fixture.device().resize({1000.0F, 540.0F});
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return tostring(require('haylen.viewport').pixelRect())"), "Rect(20.0, 0.0, 960.0, 540.0)");
+    EXPECT_EQ(fixture.lua("return tostring(require('haylen.viewport').pixelRect())"), "Rect2D(20.0, 0.0, 960.0, 540.0)");
 }
 
 } // namespace haylen::lua::viewport

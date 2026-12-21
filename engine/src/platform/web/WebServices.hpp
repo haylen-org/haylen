@@ -16,7 +16,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/Output.hpp"
@@ -56,8 +56,8 @@ class WebServices final {
     [[nodiscard]] static float getStatusBarHeight();
     static void setSystemGestures(Window::SystemGestures value);
     [[nodiscard]] static std::optional<Fold> getFold();
-    static void getCutouts(std::vector<math::Rect>& cutouts);
-    [[nodiscard]] static math::Rect getWindowFrame();
+    static void getCutouts(std::vector<math::Rect2D>& cutouts);
+    [[nodiscard]] static math::Rect2D getWindowFrame();
     [[nodiscard]] static std::vector<std::string> getNativePlugins();
     static void dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
     static void cancel(std::uint64_t id);

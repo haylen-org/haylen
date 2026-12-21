@@ -11,7 +11,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/UiPlugin.hpp"
@@ -27,7 +27,7 @@ class LayerTest : public ::testing::Test, public test::UiFixture {
     // A layer of a plugin that covers an area, takes the pointer over it and the keys it is told to take, and writes down what it hears and when it draws.
     class TestLayer final : public Layer {
       public:
-        TestLayer(int layerOrder, const math::Rect& layerArea, std::string layerName, std::vector<std::string>& drawLog) : order(layerOrder), area(layerArea), name(std::move(layerName)), drawn(drawLog) {}
+        TestLayer(int layerOrder, const math::Rect2D& layerArea, std::string layerName, std::vector<std::string>& drawLog) : order(layerOrder), area(layerArea), name(std::move(layerName)), drawn(drawLog) {}
 
         [[nodiscard]] int getOrder() const noexcept override {
             return order;
@@ -66,7 +66,7 @@ class LayerTest : public ::testing::Test, public test::UiFixture {
 
       private:
         int order = 0;
-        math::Rect area;
+        math::Rect2D area;
         std::string name;
         std::vector<std::string>& drawn;
         input::Key takenKey = input::Key::Unknown;
@@ -74,7 +74,7 @@ class LayerTest : public ::testing::Test, public test::UiFixture {
         std::vector<KeyEvent> keys;
     };
 
-    std::shared_ptr<TestLayer> addLayer(int order, const math::Rect& area, std::string name) {
+    std::shared_ptr<TestLayer> addLayer(int order, const math::Rect2D& area, std::string name) {
         auto layer = std::make_shared<TestLayer>(order, area, std::move(name), drawn);
         getUi().addLayer(layer, owner.getLifetime());
         return layer;
@@ -125,7 +125,7 @@ TEST_F(LayerTest, OrdersLayersAroundTheGuisAndDrawsThemFromTheBottom) {
 TEST_F(LayerTest, ALayerAboveTheGuisTakesThePointerFromAButton) {
     auto gui = mountButton();
     frames(2);
-    const math::Rect button = getBounds(*gui, "play");
+    const math::Rect2D button = getBounds(*gui, "play");
     const auto cover = addLayer(10, button, "cover");
 
     click(button.getCenter());
@@ -148,7 +148,7 @@ TEST_F(LayerTest, ALayerAboveTheGuisTakesThePointerFromAButton) {
 TEST_F(LayerTest, ALayerUnderTheGuisHearsOnlyWhatTheGuisLeave) {
     auto gui = mountButton();
     frames(2);
-    const math::Rect button = getBounds(*gui, "play");
+    const math::Rect2D button = getBounds(*gui, "play");
     const auto ground = addLayer(-10, {0.0F, 0.0F, 1920.0F, 1080.0F}, "ground");
 
     click(button.getCenter());
@@ -184,7 +184,7 @@ TEST_F(LayerTest, ALayerThatLetsAPressPassHearsItCancelled) {
 TEST_F(LayerTest, AnswersWhetherTheUiUsesThePointerAndTheKeyboard) {
     auto gui = mountButton();
     frames(2);
-    const math::Rect button = getBounds(*gui, "play");
+    const math::Rect2D button = getBounds(*gui, "play");
     EXPECT_FALSE(getUi().isUsingPointer());
     EXPECT_FALSE(getUi().isUsingKeyboard());
 

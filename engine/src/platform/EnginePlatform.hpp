@@ -15,7 +15,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AppPlugin.hpp"
 #include "haylen/platform/BackgroundAudioClient.hpp"
@@ -114,7 +114,7 @@ class EnginePlatform final {
     [[nodiscard]] std::optional<Fold> getFold() const;
     void setFoldSimulation(std::optional<FoldSimulation> value);
     [[nodiscard]] const std::optional<FoldSimulation>& getFoldSimulation() const noexcept;
-    [[nodiscard]] std::span<const math::Rect> getCutouts() const noexcept;
+    [[nodiscard]] std::span<const math::Rect2D> getCutouts() const noexcept;
     [[nodiscard]] const math::Insets& getReservedInsets() const noexcept;
 
     // The plugins that `haylen.json` lists with whether their native part runs, and the ids of the plugins whose native part runs, as `core::Engine` describes them.
@@ -147,7 +147,7 @@ class EnginePlatform final {
     [[nodiscard]] static math::Insets readReservedInsets(const NativeViews& views);
     [[nodiscard]] static std::string joinWords(std::span<const std::string> words);
     void applyCover();
-    void publishKeyboard(const math::Rect& value);
+    void publishKeyboard(const math::Rect2D& value);
     void publishLinks();
     void setAppState(core::Engine::AppState value);
     void refreshForegroundState();
@@ -190,11 +190,11 @@ class EnginePlatform final {
     SafeAreaService safeArea{[this] { return getSafeAreaInsets(); }};
     std::optional<FoldSimulation> foldSimulation;
     std::optional<Fold> fold;
-    math::Rect keyboardFrame;
+    math::Rect2D keyboardFrame;
 
     // The cutouts of the screen over the window in framebuffer pixels, and the storage that each frame reads them into.
-    std::vector<math::Rect> cutouts;
-    std::vector<math::Rect> readCutouts;
+    std::vector<math::Rect2D> cutouts;
+    std::vector<math::Rect2D> readCutouts;
 
     bool backLeavesApp = true;
     std::optional<math::Color> statusBarColor;

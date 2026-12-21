@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/math/CurveFrame.hpp"
+#include "haylen/math/CurveFrame3D.hpp"
 #include "haylen/math/CurvePath3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/NurbsSurface.hpp"
@@ -166,7 +166,7 @@ TEST_F(Spline3DTest, DrawsExactEllipsesAndArcsInSpace) {
     expectNear(orbit.getPoint(0.0F), center + xAxis, 1e-5F);
     expectNear(orbit.getPoint(0.25F), center + yAxis, 1e-5F);
     expectNear(orbit.getPointAtDistance(orbit.getLength() + 0.5F), orbit.getPointAtDistance(0.5F), 1e-4F);
-    const std::vector<CurveFrame> frames = orbit.getFrames(9);
+    const std::vector<CurveFrame3D> frames = orbit.getFrames(9);
     expectNear(frames.back().normal, frames.front().normal, 1e-4F);
 
     // A half of an ellipse takes two pieces and keeps its ends open.
@@ -233,20 +233,20 @@ TEST_F(Spline3DTest, FindsTheClosestPointAtARightAngle) {
 // Parallel transport keeps the frames at right angles without spinning around the tangent, so a straight piece keeps its normal and a closed loop meets its first frame.
 TEST_F(Spline3DTest, CarriesFramesWithoutTwist) {
     const Spline3D straight({{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, -10.0F}});
-    for (const CurveFrame& frame : straight.getFrames(5)) {
+    for (const CurveFrame3D& frame : straight.getFrames(5)) {
         expectNear(frame.tangent, Vec3::forward(), 1e-5F);
         expectNear(frame.normal, Vec3::up(), 1e-5F);
         expectNear(frame.binormal, Vec3::cross(Vec3::forward(), Vec3::up()), 1e-5F);
     }
 
     // A vertical piece runs along the up, so its first normal crosses the tangent along the axis of the world most across it.
-    const std::vector<CurveFrame> rising = Spline3D({{0.0F, 0.0F, 0.0F}, {0.0F, 5.0F, 0.0F}}).getFrames(2);
+    const std::vector<CurveFrame3D> rising = Spline3D({{0.0F, 0.0F, 0.0F}, {0.0F, 5.0F, 0.0F}}).getFrames(2);
     EXPECT_NEAR(Vec3::dot(rising.front().normal, Vec3::up()), 0.0F, 1e-6F);
 
     const Spline3D helix({{1.0F, 0.0F, 0.0F}, {0.0F, 0.5F, -1.0F}, {-1.0F, 1.0F, 0.0F}, {0.0F, 1.5F, 1.0F}, {1.0F, 2.0F, 0.0F}, {0.0F, 2.5F, -1.0F}});
-    const std::vector<CurveFrame> frames = helix.getFrames(64);
+    const std::vector<CurveFrame3D> frames = helix.getFrames(64);
     ASSERT_EQ(frames.size(), 64U);
-    for (const CurveFrame& frame : frames) {
+    for (const CurveFrame3D& frame : frames) {
         EXPECT_NEAR(frame.tangent.getLength(), 1.0F, 1e-4F);
         EXPECT_NEAR(frame.normal.getLength(), 1.0F, 1e-4F);
         EXPECT_NEAR(Vec3::dot(frame.tangent, frame.normal), 0.0F, 1e-4F);
@@ -258,7 +258,7 @@ TEST_F(Spline3DTest, CarriesFramesWithoutTwist) {
     }
 
     const Spline3D ring({{4.0F, 0.0F, 0.0F}, {0.0F, 2.0F, -4.0F}, {-4.0F, 0.0F, 0.0F}, {0.0F, -2.0F, 4.0F}}, {.closed = true});
-    const std::vector<CurveFrame> around = ring.getFrames(48);
+    const std::vector<CurveFrame3D> around = ring.getFrames(48);
     expectNear(around.back().position, around.front().position, 1e-4F);
     expectNear(around.back().normal, around.front().normal, 1e-3F);
 }

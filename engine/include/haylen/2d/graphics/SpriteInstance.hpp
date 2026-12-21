@@ -2,7 +2,7 @@
 
 #include "haylen/2d/graphics/SpriteFlip.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -11,7 +11,7 @@ namespace haylen::graphics2d {
 struct SpriteInstance {
     math::Vec2 position{};
     math::Vec2 size{};
-    math::Rect source{};
+    math::Rect2D source{};
     math::Vec2 pivot{0.5F, 0.5F};
     float rotation = 0.0F;
     float tilt = 0.0F;

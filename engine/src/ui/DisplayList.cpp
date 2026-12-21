@@ -28,8 +28,8 @@ void DisplayList::leave() noexcept {
 }
 
 // A clip keeps only what it shares with the clips around it in its pane, so a hit test checks one rectangle for every node.
-void DisplayList::pushClip(const math::Rect& rect, std::optional<Panes::Id> pane) {
-    math::Rect shown = rect;
+void DisplayList::pushClip(const math::Rect2D& rect, std::optional<Panes::Id> pane) {
+    math::Rect2D shown = rect;
     if (const std::int32_t outer = findOpenClip(pane); outer != kNone) {
         shown = clips[static_cast<std::size_t>(outer)].rect.intersection(rect);
     }

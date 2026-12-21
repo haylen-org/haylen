@@ -155,9 +155,9 @@ function Attachments:enter()
         self.dots[index] = world:add({mesh = shapes.sphere(0.025), materials = {dot}, castsShadows = false})
     end
 
-    self:addHandle({id = 'puppet', text = 'Puppet', color = Test.green, box = m.box({-2.5, 0, -2.5}, {2.5, 0, 2.5}), get = function() return self.puppet.position end, set = function(point) self.puppet.position = m.vec3(point.x, 0, point.z) end})
-    self:look({yaw = Attachments.yaw, pitch = Attachments.pitch, bounds = m.box({-0.7, 0, -0.4}, {0.5, 2.1, 0.6})})
-    self:label({text = 'Flag', node = self.flag, box = m.box({-0.1, -0.15, -0.1}, {0.5, 0.9, 0.1})})
+    self:addHandle({id = 'puppet', text = 'Puppet', color = Test.green, box = m.box3d({-2.5, 0, -2.5}, {2.5, 0, 2.5}), get = function() return self.puppet.position end, set = function(point) self.puppet.position = m.vec3(point.x, 0, point.z) end})
+    self:look({yaw = Attachments.yaw, pitch = Attachments.pitch, bounds = m.box3d({-0.7, 0, -0.4}, {0.5, 2.1, 0.6})})
+    self:label({text = 'Flag', node = self.flag, box = m.box3d({-0.1, -0.15, -0.1}, {0.5, 0.9, 0.1})})
     self:legend({{'#FFB899F2', 'Bones of the animator'}})
 
     self:frame({
@@ -265,7 +265,7 @@ function Attachments:applyOffset()
 end
 
 function Attachments:act(ray)
-    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
         self.puppet.position = m.vec3(m.clamp(hit.point.x, -2.5, 2.5), 0, m.clamp(hit.point.z, -2.5, 2.5))
     end

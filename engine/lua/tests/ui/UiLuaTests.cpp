@@ -12,7 +12,7 @@
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -65,7 +65,7 @@ class UiLuaTest : public ::testing::Test {
     // A layer of a plugin above the GUIs that covers an area and takes the key F2.
     class PanelLayer final : public haylen::ui::Layer {
       public:
-        explicit PanelLayer(const haylen::math::Rect& panelArea) : area(panelArea) {}
+        explicit PanelLayer(const haylen::math::Rect2D& panelArea) : area(panelArea) {}
 
         [[nodiscard]] int getOrder() const noexcept override {
             return 10;
@@ -78,7 +78,7 @@ class UiLuaTest : public ::testing::Test {
         }
 
       private:
-        haylen::math::Rect area;
+        haylen::math::Rect2D area;
     };
 
     test::LuaFixture fixture;
@@ -420,7 +420,7 @@ TEST_F(UiLuaTest, SwitchesThemesAndReadsInputCapture) {
 TEST_F(UiLuaTest, AnswersWhetherALayerOfAPluginUsesThePointerAndTheKeyboard) {
     fixture.runLua("ui = require('haylen.ui')");
     haylen::core::LifetimeSource owner;
-    getEngine().getService<haylen::ui::UiPlugin>().addLayer(std::make_shared<PanelLayer>(haylen::math::Rect{1400.0F, 800.0F, 200.0F, 200.0F}), owner.getLifetime());
+    getEngine().getService<haylen::ui::UiPlugin>().addLayer(std::make_shared<PanelLayer>(haylen::math::Rect2D{1400.0F, 800.0F, 200.0F, 200.0F}), owner.getLifetime());
     pointer(haylen::platform::Event::Type::MouseMove, {200.0F, 200.0F});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer()) .. tostring(ui.usingKeyboard())"), "falsefalse");

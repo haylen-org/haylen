@@ -14,13 +14,13 @@
 #include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/Random.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::lua::math {
 
-// Installs `haylen.math` and the `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane`, the 3D shapes, `Rect`, `Color`, `Transform2D`, `Transform3D`, `DualQuat`, `Random`, `Noise2D`, `Noise3D`, `Spline2D`, the 3D curves and NURBS shapes, `Spring`, `ShuffleBag` and `WeightedChoice` classes.
+// Installs `haylen.math` and the `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane3D`, the 3D shapes, `Rect2D`, `Color`, `Transform2D`, `Transform3D`, `DualQuat`, `Random`, `Noise2D`, `Noise3D`, `Spline2D`, the 3D curves and NURBS shapes, `Spring`, `ShuffleBag` and `WeightedChoice` classes.
 class MathBinding final {
   public:
     static void install(lua_State* L);
@@ -53,10 +53,10 @@ class MathBinding final {
     static int rectEqual(lua_State* L);
     static int rectToString(lua_State* L);
     static int rectContains(lua_State* L);
-    [[nodiscard]] static bool rectIntersects(const haylen::math::Rect& self, haylen::math::Rect other);
-    [[nodiscard]] static haylen::math::Rect rectIntersection(const haylen::math::Rect& self, haylen::math::Rect other);
-    [[nodiscard]] static haylen::math::Rect rectMerged(const haylen::math::Rect& self, haylen::math::Rect other);
-    [[nodiscard]] static haylen::math::Rect rectExpanded(const haylen::math::Rect& self, float amount);
+    [[nodiscard]] static bool rectIntersects(const haylen::math::Rect2D& self, haylen::math::Rect2D other);
+    [[nodiscard]] static haylen::math::Rect2D rectIntersection(const haylen::math::Rect2D& self, haylen::math::Rect2D other);
+    [[nodiscard]] static haylen::math::Rect2D rectMerged(const haylen::math::Rect2D& self, haylen::math::Rect2D other);
+    [[nodiscard]] static haylen::math::Rect2D rectExpanded(const haylen::math::Rect2D& self, float amount);
 
     static int colorNew(lua_State* L);
     static int colorEqual(lua_State* L);
@@ -86,7 +86,7 @@ class MathBinding final {
     [[nodiscard]] static haylen::math::Vec3 randomInSphere(haylen::math::Random& self, std::optional<float> radius);
     [[nodiscard]] static haylen::math::Vec3 randomOnSphere(haylen::math::Random& self, std::optional<float> radius);
     [[nodiscard]] static haylen::math::Vec3 randomInCone(haylen::math::Random& self, haylen::math::Vec3 axis, float angle);
-    [[nodiscard]] static haylen::math::Vec3 randomInBox(haylen::math::Random& self, const haylen::math::Box& box);
+    [[nodiscard]] static haylen::math::Vec3 randomInBox(haylen::math::Random& self, const haylen::math::Box3D& box);
     static int randomWeightedIndex(lua_State* L);
     static int randomShuffle(lua_State* L);
     static int randomState(lua_State* L);
@@ -110,7 +110,7 @@ class MathBinding final {
     [[nodiscard]] static bool approximatelyValue(float lhs, float rhs, std::optional<float> epsilon);
 
     static int circleIntersects(lua_State* L);
-    [[nodiscard]] static haylen::math::Rect pointBounds(std::vector<haylen::math::Vec2> points);
+    [[nodiscard]] static haylen::math::Rect2D pointBounds(std::vector<haylen::math::Vec2> points);
     [[nodiscard]] static bool polygonContains(std::vector<haylen::math::Vec2> polygon, haylen::math::Vec2 point);
     [[nodiscard]] static float polygonSignedArea(std::vector<haylen::math::Vec2> polygon);
     [[nodiscard]] static haylen::math::Vec2 polygonCentroid(std::vector<haylen::math::Vec2> polygon);

@@ -151,7 +151,7 @@ void Queries3D::collidePoint(math::Vec3 point, const Simulation::QueryFilter& fi
 }
 
 // The sphere lives on the stack for the one query, so it takes no reference count.
-void Queries3D::collideSphere(const math::Sphere& sphere, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const {
+void Queries3D::collideSphere(const math::Sphere3D& sphere, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const {
     bodies.clear();
     JPH::SphereShape shape(sphere.radius);
     shape.SetEmbedded();
@@ -163,7 +163,7 @@ void Queries3D::collideSphere(const math::Sphere& sphere, const Simulation::Quer
     sortBodies(bodies);
 }
 
-void Queries3D::overlapBounds(const math::Box& box, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const {
+void Queries3D::overlapBounds(const math::Box3D& box, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const {
     bodies.clear();
     const QueryFilter layerFilter(layers, filter.mask, filter.sensors);
     const IgnoredBodies3D bodyFilter(filter.ignored);

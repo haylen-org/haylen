@@ -92,8 +92,8 @@ class Device final : public gpu::Device {
         return 0;
     }
 
-    void applyViewport(const math::Rect& pixels) override;
-    void applyScissor(const math::Rect& pixels) override;
+    void applyViewport(const math::Rect2D& pixels) override;
+    void applyScissor(const math::Rect2D& pixels) override;
     void applyPipeline(Pipeline pipeline) override;
     void applyBindings(const Bindings& bindings) override;
     void applyUniforms(int slot, std::span<const std::byte> data) override;
@@ -198,7 +198,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] static std::uintptr_t toAddress(const void* pointer) noexcept;
     [[nodiscard]] static std::size_t readUniformAlignment(const Gl& functions);
     static void copyPixels(std::byte* destination, std::span<const std::byte> source, bool swapsRedBlue) noexcept;
-    [[nodiscard]] StateCache::Rectangle toWindow(const math::Rect& pixels) const noexcept;
+    [[nodiscard]] StateCache::Rectangle toWindow(const math::Rect2D& pixels) const noexcept;
 
     void applyDriverIssues();
     void readCapabilities();

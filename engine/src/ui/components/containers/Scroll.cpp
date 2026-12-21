@@ -141,7 +141,7 @@ math::Vec2 Scroll::measureContent(LayoutContext& layout, const Constraints& cons
 }
 
 // The bar takes its lane while the child at the whole width is longer than the area, so the content never moves back and forth as the bar comes and goes. The child lies in the box the lane leaves at the start of its content, and the scroll moves it by its offset only as it draws.
-void Scroll::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+void Scroll::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     auto visible = getLayoutChildren();
     Component* child = visible.empty() ? nullptr : visible.front();
@@ -165,15 +165,15 @@ GestureInterest Scroll::getGestureInterest(const PointerEvent&) const {
 }
 
 // The scroll is an area of the display list of its GUI: its content draws inside its clip, moved by its offset, and the focus that lands on a control inside it brings the control into view as the content drew.
-void Scroll::render(Context& context, const math::Rect& bounds) {
+void Scroll::render(Context& context, const math::Rect2D& bounds) {
     if (bounds.isEmpty()) {
         return;
     }
 
     auto visible = getLayoutChildren();
     Component* child = visible.empty() ? nullptr : visible.front();
-    const math::Rect box = contentBox.translated(getBounds().getMin() - getLayoutBounds().getMin());
-    const math::Rect arranged = child != nullptr ? child->getArrangedRect() : math::Rect{};
+    const math::Rect2D box = contentBox.translated(getBounds().getMin() - getLayoutBounds().getMin());
+    const math::Rect2D arranged = child != nullptr ? child->getArrangedRect() : math::Rect2D{};
     const float view = horizontal ? box.width : box.height;
     const ImGuiID area = ImGui::GetID("##scroll");
 
@@ -250,7 +250,7 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
 
         // The items of the child are the places snapping settles on, measured from the start of the content where the layout placed them.
         for (const auto& item : child->getChildren()) {
-            const math::Rect& placed = item->getLayoutBounds();
+            const math::Rect2D& placed = item->getLayoutBounds();
             if (item->getCommon().visible && !placed.isEmpty()) {
                 points.push_back(horizontal ? placed.x - contentBox.x : placed.y - contentBox.y);
             }
@@ -305,7 +305,7 @@ void Scroll::paintHighlight(PaintContext& paintContext, Painter& painter) {
 }
 
 // The child spans the scrolling axis at its measured length, or at least the length of the area when the scroll fills, and stretches across the other axis within its size bounds, or sits there at the alignment it sets.
-math::Rect Scroll::place(Context& context, Component& child, math::Vec2 size, const math::Rect& view) const {
+math::Rect2D Scroll::place(Context& context, Component& child, math::Vec2 size, const math::Rect2D& view) const {
     const Alignment alignment = child.getCommon().align.value_or(Alignment::Stretch);
     if (horizontal) {
         const float height = alignment == Alignment::Stretch ? std::min(child.clampHeight(view.height), view.height) : std::min(size.y, view.height);
@@ -327,7 +327,7 @@ std::optional<double> Scroll::findTarget(const Request& value, math::Vec2 origin
         return std::nullopt;
     }
 
-    const math::Rect area = node->getBounds();
+    const math::Rect2D area = node->getBounds();
     const double position = horizontal ? area.x - origin.x : area.y - origin.y;
     const double length = horizontal ? area.width : area.height;
     const double current = scroller.getOffset();

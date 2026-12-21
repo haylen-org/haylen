@@ -34,7 +34,7 @@ void ContractTextInput::submitForm(std::uint64_t form) {
 }
 
 // Without a provider the system has no menu either, so the UI shows its own.
-void ContractTextInput::showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) {
+void ContractTextInput::showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands) {
     static_assert(static_cast<TextInputClient::EditCommand>(EditCommand::SelectAll) == TextInputClient::EditCommand::SelectAll);
     commandList.clear();
     for (const EditCommand command : commands) {

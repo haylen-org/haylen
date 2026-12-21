@@ -12,7 +12,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/VirtualInput.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Component.hpp"
@@ -59,13 +59,13 @@ class GuiLayerTest : public ::testing::Test, public test::UiFixture {
             auto visible = getLayoutChildren();
             return visible.empty() ? math::Vec2{} : visible.front()->measure(layout, constraints);
         }
-        void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override {
+        void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override {
             auto visible = getLayoutChildren();
             if (!visible.empty()) {
                 visible.front()->arrange(layout, bounds);
             }
         }
-        void render(Context& context, const math::Rect&) override {
+        void render(Context& context, const math::Rect2D&) override {
             drawChildren(context);
         }
     };
@@ -183,7 +183,7 @@ TEST_F(GuiLayerTest, AControlThatHidesLetsGoOfItsFinger) {
 TEST_F(GuiLayerTest, ADragThatStartsOnAButtonScrollsTheListAndPressesNothing) {
     auto gui = mountList();
     frames(2);
-    const math::Rect first = getBounds(*gui, "first");
+    const math::Rect2D first = getBounds(*gui, "first");
     swipe(first.getCenter(), first.getCenter() - math::Vec2{0.0F, 200.0F});
     EXPECT_LT(getBounds(*gui, "first").y, first.y);
     EXPECT_FALSE(hasEvent("first:click"));
@@ -198,7 +198,7 @@ TEST_F(GuiLayerTest, ADragThatStartsOnAButtonScrollsTheListAndPressesNothing) {
 TEST_F(GuiLayerTest, AFingerThatLandsOnAFlingCatchesItAndPressesNothing) {
     auto gui = mountList();
     frames(2);
-    const math::Rect area = getBounds(*gui, "area");
+    const math::Rect2D area = getBounds(*gui, "area");
     const math::Vec2 start{getBounds(*gui, "second").getCenter().x, area.getBottom() - 40.0F};
     touch(platform::Event::Type::TouchBegan, 1, start);
     frames();
@@ -305,9 +305,9 @@ TEST_F(GuiLayerTest, AWindowComesToTheFrontWhenPressed) {
     ]})");
     // clang-format on
     frames(2);
-    const math::Rect first = getBounds(*gui, "first");
-    const math::Rect second = getBounds(*gui, "second");
-    const math::Rect overlap = math::Rect::fromMinMax(math::Vec2::max(first.getMin(), second.getMin()), math::Vec2::min(first.getMax(), second.getMax()));
+    const math::Rect2D first = getBounds(*gui, "first");
+    const math::Rect2D second = getBounds(*gui, "second");
+    const math::Rect2D overlap = math::Rect2D::fromMinMax(math::Vec2::max(first.getMin(), second.getMin()), math::Vec2::min(first.getMax(), second.getMax()));
     ASSERT_FALSE(overlap.isEmpty());
     click(overlap.getCenter());
     EXPECT_TRUE(hasEvent("second:click"));
@@ -345,7 +345,7 @@ TEST_F(GuiLayerTest, PressesAButtonWithAPressAndAReleaseInTheSameFrame) {
 TEST_F(GuiLayerTest, AMenuTakesThePointerBetweenItsRows) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "combo", "id": "mode", "width": 300, "items": [{"id": "easy", "text": "Easy"}, {"id": "hard", "text": "Hard"}], "selected": "easy"}]})");
     frames(2);
-    const math::Rect mode = getBounds(*gui, "mode");
+    const math::Rect2D mode = getBounds(*gui, "mode");
     click(mode.getCenter());
     frames(2);
 
@@ -369,8 +369,8 @@ TEST_F(GuiLayerTest, ASliderClaimsItsFingerInsideAScrollArea) {
     ]}]}]})");
     // clang-format on
     frames(2);
-    const math::Rect volume = getBounds(*gui, "volume");
-    const math::Rect first = getBounds(*gui, "first");
+    const math::Rect2D volume = getBounds(*gui, "volume");
+    const math::Rect2D first = getBounds(*gui, "first");
     swipe({volume.x + 20.0F, volume.getCenter().y}, {volume.getRight() - 20.0F, volume.getCenter().y - 120.0F});
     EXPECT_EQ(getBounds(*gui, "first").y, first.y) << "The area did not scroll.";
     EXPECT_GT(findLastEvent("change").value.at("value").get<double>(), 80.0);
@@ -391,7 +391,7 @@ TEST_F(GuiLayerTest, TheMouseEntersAndLeavesNodesFromTheirCommonAncestor) {
     ]}]}]})");
     // clang-format on
     frames(2);
-    const math::Rect outer = getBounds(*gui, "outer");
+    const math::Rect2D outer = getBounds(*gui, "outer");
 
     pointer(platform::Event::Type::MouseMove, getBounds(*gui, "left").getCenter());
     frames();

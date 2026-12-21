@@ -5,7 +5,7 @@
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -21,7 +21,7 @@ class Parallax final {
     graphics::Texture texture;
 
     // The part of the texture to draw, or the whole texture when empty.
-    math::Rect source{};
+    math::Rect2D source{};
 
     // Where the layer sits in the world while the camera shows the world origin.
     math::Vec2 position{};
@@ -41,7 +41,7 @@ class Parallax final {
     math::Vec2 autoscroll{};
 
     // The camera positions, in world units, where the layer scrolls. Outside them the layer stays as it was at the edge.
-    std::optional<math::Rect> limits;
+    std::optional<math::Rect2D> limits;
     math::Color color = math::Color::white();
 
     void update(float deltaSeconds) noexcept;

@@ -5,8 +5,8 @@
 #include <string_view>
 
 #include "haylen/core/Engine.hpp"
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 
@@ -29,11 +29,11 @@ class WindowBinding final {
 
     [[nodiscard]] static bool isRect(lua_State* L, int index);
     [[nodiscard]] static haylen::platform::Display::Mode readMode(lua_State* L, int index);
-    [[nodiscard]] static haylen::math::Polygon::Outline readRegion(lua_State* L, int index);
-    [[nodiscard]] static haylen::math::Rect toDesign(const haylen::graphics::Viewport& viewport, const haylen::math::Rect& pixels);
+    [[nodiscard]] static haylen::math::Polygon2D::Outline readRegion(lua_State* L, int index);
+    [[nodiscard]] static haylen::math::Rect2D toDesign(const haylen::graphics::Viewport& viewport, const haylen::math::Rect2D& pixels);
 
     // Pushes a rectangle of framebuffer pixels as a table of design units with `x`, `y`, `width` and `height`, as the events of the window carry it.
-    static void pushArea(lua_State* L, const haylen::graphics::Viewport& viewport, const haylen::math::Rect& pixels);
+    static void pushArea(lua_State* L, const haylen::graphics::Viewport& viewport, const haylen::math::Rect2D& pixels);
     static void pushFoldChanged(lua_State* L, const haylen::core::Engine::WindowFoldChanged& event);
     static void pushCutoutsChanged(lua_State* L, const haylen::core::Engine::WindowCutoutsChanged& event);
     [[nodiscard]] static std::function<void(haylen::platform::SystemAnswer)> awaitAnswer(lua_State* L, int options, std::string_view function);

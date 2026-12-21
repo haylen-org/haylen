@@ -47,7 +47,7 @@ void AppleTextInput::submitForm(std::uint64_t form) {
 }
 
 #if TARGET_OS_OSX
-void AppleTextInput::showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) {
+void AppleTextInput::showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands) {
     if (![editor showMenu:field target:target commands:commands]) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "AppKit shows the edit menu only for the field that edits, with the titles of the items of the main menu of the app, so the UI shows its own for this field or for a command that the main menu lacks.");
     }
@@ -57,7 +57,7 @@ void AppleTextInput::hideEditMenu() {
     [editor hideMenu];
 }
 #elif !TARGET_OS_TV && !TARGET_OS_MACCATALYST
-void AppleTextInput::showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) {
+void AppleTextInput::showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands) {
     if (![editor showMenu:field target:target commands:commands]) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "UIKit shows the edit menu only for the field that edits, so the UI shows its own for this field.");
     }
@@ -125,12 +125,12 @@ SEL AppleTextInput::getSelector(EditCommand command) noexcept {
     return @selector(selectAll:);
 }
 
-CGRect AppleTextInput::toPoints(const math::Rect& rect) noexcept {
+CGRect AppleTextInput::toPoints(const math::Rect2D& rect) noexcept {
     const CGFloat scale = NativeWindow::getScale();
     return CGRectMake(rect.x / scale, rect.y / scale, rect.width / scale, rect.height / scale);
 }
 
-math::Rect AppleTextInput::toPixels(CGRect rect) noexcept {
+math::Rect2D AppleTextInput::toPixels(CGRect rect) noexcept {
     const auto scale = static_cast<CGFloat>(NativeWindow::getScale());
     return {static_cast<float>(rect.origin.x * scale), static_cast<float>(rect.origin.y * scale), static_cast<float>(rect.size.width * scale), static_cast<float>(rect.size.height * scale)};
 }

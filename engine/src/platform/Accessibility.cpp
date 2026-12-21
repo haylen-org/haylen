@@ -85,7 +85,7 @@ void Accessibility::send() {
             content = {around.box.x - around.offset.x, around.box.y - around.offset.y};
         }
 
-        const math::Rect bounds{element.box.x - content.x, element.box.y - content.y, element.box.width, element.box.height};
+        const math::Rect2D bounds{element.box.x - content.x, element.box.y - content.y, element.box.width, element.box.height};
         const std::uint32_t order = parent ? childCounts[*parent]++ : rootCount++;
         const AccessibilityElement::TextRuns& text = element.text;
         const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .offset = element.offset, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .graphemes = text.graphemes, .wordStarts = text.wordStarts, .lineStarts = text.lineStarts, .selectionStart = text.selectionStart, .selectionEnd = text.selectionEnd};

@@ -14,7 +14,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Mat4.hpp"
-#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -77,7 +77,7 @@ class MeshTools3D final {
         std::uint32_t triangleOffset = 0;
         std::uint32_t vertexCount = 0;
         std::uint32_t triangleCount = 0;
-        math::Sphere bounds{};
+        math::Sphere3D bounds{};
         math::Vec3 coneAxis{};
         float coneCutoff = 0.0F;
     };

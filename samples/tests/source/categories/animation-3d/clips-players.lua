@@ -25,7 +25,7 @@ ClipsPlayers.landingSpeed = 4
 ClipsPlayers.moods = {'calm', 'happy', 'proud', 'sleepy'}
 
 -- The box of the pond with the hops over it, which the camera frames, and the radius of a pad.
-ClipsPlayers.bounds = m.box({-2.8, 0, -2.8}, {2.8, 1.4, 2.8})
+ClipsPlayers.bounds = m.box3d({-2.8, 0, -2.8}, {2.8, 1.4, 2.8})
 ClipsPlayers.padRadius = 0.45
 
 -- The height of the top of a pad, how many dots trace the curve of the position track, and how long a ripple grows.
@@ -79,7 +79,7 @@ function ClipsPlayers:enter()
     self:placeKeys()
 
     for index = 1, 4 do
-        self:addHandle({id = 'pad' .. index, text = 'Pad ' .. index, color = Test.green, size = ClipsPlayers.padRadius, box = m.box({-2.6, 0, -2.6}, {2.6, 0, 2.6}), get = function() return self.pads[index] end, set = function(point) self:movePad(index, point) end})
+        self:addHandle({id = 'pad' .. index, text = 'Pad ' .. index, color = Test.green, size = ClipsPlayers.padRadius, box = m.box3d({-2.6, 0, -2.6}, {2.6, 0, 2.6}), get = function() return self.pads[index] end, set = function(point) self:movePad(index, point) end})
     end
     self:frame({
         hint = 'One clip of tracks moves, turns and squashes the cube, steps its mood, glows the firefly and reports each landing. The beads mark the keys of its position.',

@@ -8,9 +8,9 @@ math::Vec3 TileIndex::getCorner(const SourceGeometry& source, std::size_t triang
     return {vertices[vertex], vertices[vertex + 1], vertices[vertex + 2]};
 }
 
-math::Box TileIndex::getTriangleBounds(const SourceGeometry& source, std::size_t triangle) noexcept {
+math::Box3D TileIndex::getTriangleBounds(const SourceGeometry& source, std::size_t triangle) noexcept {
     const math::Vec3 first = getCorner(source, triangle, 0);
-    return math::Box{first, first}.merged(getCorner(source, triangle, 1)).merged(getCorner(source, triangle, 2));
+    return math::Box3D{first, first}.merged(getCorner(source, triangle, 1)).merged(getCorner(source, triangle, 2));
 }
 
 TileIndex::TileIndex(const SourceGeometry& source, const TileGrid& tileGrid, float cellSize) : grid(&tileGrid) {
@@ -22,7 +22,7 @@ TileIndex::TileIndex(const SourceGeometry& source, const TileGrid& tileGrid, flo
     offsets.assign(tileGrid.getColumnCount() + 1, 0);
     std::vector<TileGrid::Range> ranges(triangleCount);
     for (std::size_t triangle = 0; triangle < triangleCount; ++triangle) {
-        const math::Box bounds = getTriangleBounds(source, triangle);
+        const math::Box3D bounds = getTriangleBounds(source, triangle);
         ranges[triangle] = tileGrid.getRange({bounds.min - reach, bounds.max + reach});
         for (int z = ranges[triangle].minZ; z <= ranges[triangle].maxZ; ++z) {
             for (int x = ranges[triangle].minX; x <= ranges[triangle].maxX; ++x) {
@@ -52,10 +52,10 @@ std::span<const std::int32_t> TileIndex::getTriangles(int x, int z) const noexce
 }
 
 void TileIndex::collect(const SourceGeometry& source, const TileGrid& grid, float cellSize, int x, int z, std::vector<std::int32_t>& triangles) {
-    const math::Box area = grid.getBakeBounds(x, z, cellSize);
+    const math::Box3D area = grid.getBakeBounds(x, z, cellSize);
     triangles.clear();
     for (std::size_t triangle = 0; triangle < source.getTriangleCount(); ++triangle) {
-        const math::Box bounds = getTriangleBounds(source, triangle);
+        const math::Box3D bounds = getTriangleBounds(source, triangle);
         if (bounds.min.x <= area.max.x && bounds.max.x >= area.min.x && bounds.min.z <= area.max.z && bounds.max.z >= area.min.z) {
             triangles.push_back(static_cast<std::int32_t>(triangle));
         }

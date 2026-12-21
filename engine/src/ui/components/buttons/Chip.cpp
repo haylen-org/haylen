@@ -36,14 +36,14 @@ math::Vec2 Chip::measureContent(LayoutContext& layout, const Constraints&) {
 }
 
 // The chip presses on its whole box, and a removable chip gives the cross the part of the box from the start of its cross to its end edge.
-void Chip::render(Context& context, const math::Rect& bounds) {
-    const math::Rect& box = getBounds();
+void Chip::render(Context& context, const math::Rect2D& bounds) {
+    const math::Rect2D& box = getBounds();
     const float radius = std::min(context.getMetric(Theme::Metric::ChipRadius), box.height * 0.5F);
-    const math::Rect cross = removable ? getCross(context, bounds) : math::Rect{};
+    const math::Rect2D cross = removable ? getCross(context, bounds) : math::Rect2D{};
     const bool rightToLeft = context.isRightToLeft();
-    math::Rect body = box;
+    math::Rect2D body = box;
     if (removable) {
-        body = rightToLeft ? math::Rect::fromMinMax({cross.getRight(), box.y}, box.getMax()) : math::Rect::fromMinMax(box.getMin(), {cross.x, box.getBottom()});
+        body = rightToLeft ? math::Rect2D::fromMinMax({cross.getRight(), box.y}, box.getMax()) : math::Rect2D::fromMinMax(box.getMin(), {cross.x, box.getBottom()});
     }
 
     const Widgets::Interaction state = Widgets::interact(context, body, radius, "##chip");
@@ -54,7 +54,7 @@ void Chip::render(Context& context, const math::Rect& bounds) {
 
     removeState.clear();
     if (removable) {
-        const math::Rect press = rightToLeft ? math::Rect::fromMinMax(box.getMin(), {cross.getRight(), box.getBottom()}) : math::Rect::fromMinMax({cross.x, box.y}, box.getMax());
+        const math::Rect2D press = rightToLeft ? math::Rect2D::fromMinMax(box.getMin(), {cross.getRight(), box.getBottom()}) : math::Rect2D::fromMinMax({cross.x, box.y}, box.getMax());
         const Widgets::Interaction removal = Widgets::interact(context, press, radius, "##remove");
         removeState = removal.state;
         if (removal.clicked) {
@@ -72,9 +72,9 @@ void Chip::render(Context& context, const math::Rect& bounds) {
 
 void Chip::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& content = paintContext.getContent();
+    const math::Rect2D& content = paintContext.getContent();
     const float remove = removable ? getCross(context, content).width : 0.0F;
-    const math::Rect body = context.mirror({content.x, content.y, content.width - remove, content.height}, content);
+    const math::Rect2D body = context.mirror({content.x, content.y, content.width - remove, content.height}, content);
     const math::Color ink = context.getColor(selected ? Theme::Color::AccentText : Theme::Color::Text);
     Typography::drawAligned(painter, context, Theme::Font::Caption, body, ink, context.getText(text), Alignment::Center);
 }
@@ -82,7 +82,7 @@ void Chip::paint(PaintContext& paintContext, Painter& painter) {
 // The surface follows the pointer over the chip, and the cross of a removable chip the pointer over the cross.
 void Chip::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect2D& bounds = paintContext.getBounds();
     const float radius = std::min(context.getMetric(Theme::Metric::ChipRadius), bounds.height * 0.5F);
     const Theme::Surface surface = selected ? Theme::Surface::ChipSelected : Theme::Surface::Chip;
     math::Color fill = context.getColor(selected ? Theme::Color::AccentBackground : Theme::Color::Raised);
@@ -93,7 +93,7 @@ void Chip::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Surfaces::draw(painter, context, surface, bounds, fill, context.getColor(selected ? Theme::Color::Accent : Theme::Color::Border), radius);
 
     if (removable) {
-        const math::Rect cross = getCross(context, paintContext.getContent());
+        const math::Rect2D cross = getCross(context, paintContext.getContent());
         const float remove = cross.width;
         const math::Vec2 center = cross.getCenter() - math::Vec2{context.isRightToLeft() ? -remove * 0.25F : remove * 0.25F, 0.0F};
         const math::Color color = context.getColor(removeState.has(InteractionState::State::Hovered) ? Theme::Color::DangerText : Theme::Color::TextMuted);
@@ -101,7 +101,7 @@ void Chip::paintHighlight(PaintContext& paintContext, Painter& painter) {
     }
 }
 
-math::Rect Chip::getCross(const Context& context, const math::Rect& content) const {
+math::Rect2D Chip::getCross(const Context& context, const math::Rect2D& content) const {
     const float remove = content.height * 0.6F;
     return context.mirror({content.getRight() - remove, content.y, remove, content.height}, content);
 }

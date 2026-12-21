@@ -31,7 +31,7 @@ FirstPerson.touchReach = 90
 FirstPerson.lookLimit = 1.2
 
 -- The floor the walker keeps to, as close to the walls as the near plane lets the eyes come.
-FirstPerson.walkArea = m.box({-2.15, FirstPerson.eyeHeight, -2.65}, {2.8, FirstPerson.eyeHeight, 4.5})
+FirstPerson.walkArea = m.box3d({-2.15, FirstPerson.eyeHeight, -2.65}, {2.8, FirstPerson.eyeHeight, 4.5})
 
 -- Where the back of the tool sits in front of the eyes, and how the tool turns toward the middle of the view and up.
 FirstPerson.toolAt = m.vec3(0.17, -0.115, -0.3)

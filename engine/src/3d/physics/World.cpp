@@ -127,7 +127,7 @@ SoftBody3D World::addSoftBody(const SoftBody3D::Options& options) {
     return {this, key, *id};
 }
 
-void World::querySoftBodies(const math::Box& box, std::vector<SoftBody3D>& softBodies, std::uint32_t mask) {
+void World::querySoftBodies(const math::Box3D& box, std::vector<SoftBody3D>& softBodies, std::uint32_t mask) {
     getSimulation().collectSoftBodies(box, mask, softBodyIds);
     softBodies.clear();
     for (const Simulation::SoftBodyId id : softBodyIds) {
@@ -734,7 +734,7 @@ Simulation::QueryFilter World::resolveFilter(const PhysicsQueryFilter3D& filter)
 }
 
 // No body lies past the bounds of every body, so a ray reaches no farther than the far side of those bounds, which also gives a ray without end a length.
-std::optional<float> World::reachOf(const math::Ray3D& ray, const math::Box& bounds) {
+std::optional<float> World::reachOf(const math::Ray3D& ray, const math::Box3D& bounds) {
     if (ray.length <= 0.0F || bounds.isEmpty()) {
         return std::nullopt;
     }
@@ -877,7 +877,7 @@ void World::queryPoint(math::Vec3 point, std::vector<Body>& bodies, const Physic
 }
 
 // A sphere without a radius is a point, which the shape of a sphere cannot be.
-void World::querySphere(const math::Sphere& sphere, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter) {
+void World::querySphere(const math::Sphere3D& sphere, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter) {
     const Simulation& simulated = getSimulation();
     QueryValidator3D::checkSphere(sphere);
     const Simulation::QueryFilter resolved = resolveFilter(filter);
@@ -890,14 +890,14 @@ void World::querySphere(const math::Sphere& sphere, std::vector<Body>& bodies, c
     takeBodies(bodies);
 }
 
-void World::queryBox(const math::Box& box, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter) {
+void World::queryBox(const math::Box3D& box, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter) {
     const Simulation& simulated = getSimulation();
     QueryValidator3D::checkBox(box);
     simulated.overlapBounds(box, resolveFilter(filter), queryBodies);
     takeBodies(bodies);
 }
 
-math::Box World::prepareBatch(const RayBatch3D& batch) const {
+math::Box3D World::prepareBatch(const RayBatch3D& batch) const {
     const Simulation& simulated = getSimulation();
     batch.requireIdle();
     for (const math::Ray3D& ray : batch.rays) {
@@ -907,7 +907,7 @@ math::Box World::prepareBatch(const RayBatch3D& batch) const {
     return simulated.getBounds();
 }
 
-void World::castBatchRays(RayBatch3D& batch, std::size_t begin, std::size_t end, const Simulation::QueryFilter& filter, const math::Box& bounds) {
+void World::castBatchRays(RayBatch3D& batch, std::size_t begin, std::size_t end, const Simulation::QueryFilter& filter, const math::Box3D& bounds) {
     for (std::size_t index = begin; index < end; ++index) {
         const math::Ray3D& ray = batch.rays[index];
         std::optional<RaycastHit3D>& result = batch.hits[index];
@@ -925,7 +925,7 @@ void World::castBatchRays(RayBatch3D& batch, std::size_t begin, std::size_t end,
 }
 
 void World::raycastBatch(RayBatch3D& batch, const PhysicsQueryFilter3D& filter) {
-    const math::Box bounds = prepareBatch(batch);
+    const math::Box3D bounds = prepareBatch(batch);
     const Simulation::QueryFilter resolved = resolveFilter(filter);
     if (jobs == nullptr || batch.size() <= kBatchChunk) {
         castBatchRays(batch, 0, batch.size(), resolved, bounds);
@@ -945,7 +945,7 @@ void World::raycastBatchAsync(const std::shared_ptr<RayBatch3D>& batch, const Ph
         throw std::logic_error("A 3D physics world casts a ray batch in the background only with the job system of the engine.");
     }
 
-    const math::Box bounds = prepareBatch(*batch);
+    const math::Box3D bounds = prepareBatch(*batch);
     const Simulation::QueryFilter resolved = resolveFilter(filter);
     std::erase_if(pendingReads, [](const std::shared_ptr<QueryJobs3D>& reads) { return reads->isDone(); });
     auto ignored = std::make_shared<const std::vector<Simulation::BodyId>>(resolved.ignored.begin(), resolved.ignored.end());

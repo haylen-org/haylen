@@ -49,14 +49,14 @@ function Tunneling:enter()
         self:show(wall, {pane = index, color = 'scenery'})
         self:showPart(function() return Tunneling.muzzle - m.vec3(0.45, 0, 0), m.quat() end, {shape = Tunneling.barrel, pane = index, color = 'metal'})
         self:showPart(function() return Tunneling.muzzle - m.vec3(0.6, 0.55, 0), m.quat() end, {shape = Tunneling.stand, pane = index, color = 'rubber'})
-        self:label({text = 'Gun', at = Tunneling.muzzle - m.vec3(0.45, 0, 0), around = m.box({-4.9, 0, -0.2}, {-4, 1.2, 0.2}), pane = index, side = 'left'})
-        self:label({text = 'Thin wall', at = m.vec3(Tunneling.wallX, Tunneling.wallHeight, 0), around = m.box({Tunneling.wallX - 0.1, 0, -2}, {Tunneling.wallX + 0.1, Tunneling.wallHeight, 2}), pane = index})
+        self:label({text = 'Gun', at = Tunneling.muzzle - m.vec3(0.45, 0, 0), around = m.box3d({-4.9, 0, -0.2}, {-4, 1.2, 0.2}), pane = index, side = 'left'})
+        self:label({text = 'Thin wall', at = m.vec3(Tunneling.wallX, Tunneling.wallHeight, 0), around = m.box3d({Tunneling.wallX - 0.1, 0, -2}, {Tunneling.wallX + 0.1, Tunneling.wallHeight, 2}), pane = index})
         self.halves[index] = half
     end
     self.clock = 0
     self.time = 0
     self.checked = false
-    self:look({yaw = math.rad(-35), pitch = math.rad(40), bounds = m.box({-5.2, 0, -2}, {5.2, 2, 2})})
+    self:look({yaw = math.rad(-35), pitch = math.rad(40), bounds = m.box3d({-5.2, 0, -2}, {5.2, 2, 2})})
     self:legend({{'accent', 'Flying'}, {'bad', 'Passed the wall'}, {'good', 'Stopped at it'}})
 
     self:frame({

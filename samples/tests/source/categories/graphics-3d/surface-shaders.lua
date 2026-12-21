@@ -21,7 +21,7 @@ SurfaceShaders.rimHeight = 0.16
 SurfaceShaders.rimWidth = 0.2
 SurfaceShaders.ballRadius = 0.5
 
-SurfaceShaders.bounds = m.box({-1.5, 0, -2.3}, {1.5, 1, 1.4})
+SurfaceShaders.bounds = m.box3d({-1.5, 0, -2.3}, {1.5, 1, 1.4})
 SurfaceShaders.yaw = math.rad(-18)
 SurfaceShaders.pitch = math.rad(30)
 

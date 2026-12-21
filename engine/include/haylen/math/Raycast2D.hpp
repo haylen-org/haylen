@@ -8,17 +8,17 @@
 #include <string>
 #include <vector>
 
-#include "haylen/math/Circle.hpp"
+#include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/RayHit2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Segment2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::math {
 
 // Casts rays against shapes without a physics world, and composes any cast into bouncing paths and fans. Circles, rectangles and polygons are solid, so a ray that starts inside one hits it at distance zero with a zero normal. Segments and chains are hit from both sides.
-class Raycast final {
+class Raycast2D final {
   public:
     // The most reflections of a bouncing ray and the most rays of a fan.
     static constexpr int kMaxBounces = 1024;
@@ -27,11 +27,11 @@ class Raycast final {
     static constexpr float kSurfaceOffset = 1e-3F;
 
     // Returns the distances along the ray where it enters and leaves the rectangle, limited to the ray, or nothing when the ray misses the rectangle.
-    [[nodiscard]] static std::optional<std::array<float, 2>> clip(const Ray2D& ray, const Rect& area) noexcept;
+    [[nodiscard]] static std::optional<std::array<float, 2>> clip(const Ray2D& ray, const Rect2D& area) noexcept;
 
     [[nodiscard]] static std::optional<RayHit2D> segment(const Ray2D& ray, const Segment2D& target) noexcept;
-    [[nodiscard]] static std::optional<RayHit2D> rect(const Ray2D& ray, const Rect& target) noexcept;
-    [[nodiscard]] static std::optional<RayHit2D> circle(const Ray2D& ray, const Circle& target) noexcept;
+    [[nodiscard]] static std::optional<RayHit2D> rect(const Ray2D& ray, const Rect2D& target) noexcept;
+    [[nodiscard]] static std::optional<RayHit2D> circle(const Ray2D& ray, const Circle2D& target) noexcept;
 
     // The polygon is simple and in either winding. The hit index is the edge that starts at that point index.
     [[nodiscard]] static std::optional<RayHit2D> polygon(const Ray2D& ray, std::span<const Vec2> points) noexcept;

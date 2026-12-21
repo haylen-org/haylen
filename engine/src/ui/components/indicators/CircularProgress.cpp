@@ -34,11 +34,11 @@ math::Vec2 CircularProgress::measureContent(LayoutContext& layout, const Constra
     return {side, side};
 }
 
-void CircularProgress::render(Context&, const math::Rect&) {}
+void CircularProgress::render(Context&, const math::Rect2D&) {}
 
 void CircularProgress::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect2D& bounds = paintContext.getContent();
     const float radius = std::min(bounds.width, bounds.height) * 0.5F;
     const math::Vec2 center = bounds.getCenter();
     const bool ring = getVariant() != "cooldown";
@@ -55,7 +55,7 @@ void CircularProgress::paint(PaintContext& paintContext, Painter& painter) {
 
     const Theme::Font font = radius < 40.0F ? Theme::Font::Caption : Theme::Font::Body;
     const float line = Typography::getLineHeight(context, font);
-    const math::Rect label{center.x - radius, center.y - line * 0.5F, radius * 2.0F, line};
+    const math::Rect2D label{center.x - radius, center.y - line * 0.5F, radius * 2.0F, line};
     if (ring) {
         Typography::drawAligned(painter, context, font, label, context.getColor(Theme::Color::Text), shown, Alignment::Center);
     } else {
@@ -66,7 +66,7 @@ void CircularProgress::paint(PaintContext& paintContext, Painter& painter) {
 // The track and the fill are bands along the edge of the circle, the fill cut to the share of the value.
 void CircularProgress::paintRing(Painter& painter, Context& context, math::Vec2 center, float radius) const {
     const float width = thickness > 0.0F ? thickness : context.getMetric(Theme::Metric::CircularProgressThickness);
-    const math::Rect circle = math::Rect::fromCenter(center, {radius * 2.0F, radius * 2.0F});
+    const math::Rect2D circle = math::Rect2D::fromCenter(center, {radius * 2.0F, radius * 2.0F});
     const std::array<float, 4> round{radius, radius, radius, radius};
     painter.drawShape({.bounds = circle, .radii = round, .color = math::Color::transparent(), .borderWidth = width, .borderColor = context.getColor(Theme::Color::Border)});
 
@@ -81,7 +81,7 @@ void CircularProgress::paintRing(Painter& painter, Context& context, math::Vec2 
 }
 
 void CircularProgress::paintCooldown(Painter& painter, Context& context, math::Vec2 center, float radius) const {
-    const math::Rect square{center.x - radius, center.y - radius, radius * 2.0F, radius * 2.0F};
+    const math::Rect2D square{center.x - radius, center.y - radius, radius * 2.0F, radius * 2.0F};
     if (!image.empty()) {
         painter.drawImage(context.getImage(image, square.getSize()), square);
     } else {

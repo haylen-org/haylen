@@ -79,7 +79,7 @@ math::Vec2 Stepper::measureContent(LayoutContext& layout, const Constraints& con
     return {std::min(constraints.getAvailableWidth(), widest + height * 2.0F + context.getMetric(Theme::Metric::ControlPaddingX) * 2.0F), height};
 }
 
-void Stepper::render(Context& context, const math::Rect& bounds) {
+void Stepper::render(Context& context, const math::Rect2D& bounds) {
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
     const Arrows arrows = placeArrows(context, bounds);
 
@@ -119,7 +119,7 @@ void Stepper::render(Context& context, const math::Rect& bounds) {
 // The hover of the arrows lies between the surface and the arrows.
 void Stepper::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& content = paintContext.getContent();
+    const math::Rect2D& content = paintContext.getContent();
     const float side = content.height;
     const Arrows arrows = placeArrows(context, content);
     Surfaces::draw(painter, context, Theme::Surface::Field, paintContext.getBounds(), context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border));
@@ -130,7 +130,7 @@ void Stepper::paint(PaintContext& paintContext, Painter& painter) {
         Widgets::arrow(painter, context, area.getCenter(), side * 0.28F, Widgets::mirror(context, direction < 0 ? ImGuiDir_Left : ImGuiDir_Right), color);
     }
 
-    const math::Rect shownArea{content.x + side, content.y, std::max(0.0F, content.width - side * 2.0F), content.height};
+    const math::Rect2D shownArea{content.x + side, content.y, std::max(0.0F, content.width - side * 2.0F), content.height};
     Typography::drawAligned(painter, context, Theme::Font::Body, shownArea, context.getColor(Theme::Color::Text), getShownText(context), Alignment::Center);
 }
 
@@ -150,10 +150,10 @@ void Stepper::paintHighlight(PaintContext& paintContext, Painter& painter) {
     }
 }
 
-Stepper::Arrows Stepper::placeArrows(const Context& context, const math::Rect& bounds) {
+Stepper::Arrows Stepper::placeArrows(const Context& context, const math::Rect2D& bounds) {
     const float side = bounds.height;
-    const math::Rect previous = context.mirror({bounds.x, bounds.y, side, side}, bounds);
-    const math::Rect next = context.mirror({bounds.getRight() - side, bounds.y, side, side}, bounds);
+    const math::Rect2D previous = context.mirror({bounds.x, bounds.y, side, side}, bounds);
+    const math::Rect2D next = context.mirror({bounds.getRight() - side, bounds.y, side, side}, bounds);
     return {.previous = previous, .next = next};
 }
 

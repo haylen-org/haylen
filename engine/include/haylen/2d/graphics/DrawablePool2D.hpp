@@ -5,7 +5,7 @@
 #include <string_view>
 
 #include "haylen/2d/nodes/WorldState2D.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 
 namespace haylen::graphics2d {
@@ -21,7 +21,7 @@ class DrawablePool2D : public nodes::ComponentPool {
     using nodes::ComponentPool::ComponentPool;
 
     // The area that the component at the index covers around its node, in the space of the node, which the drawer leaves out when it lies outside the view, or nothing for a component that the drawer never leaves out, such as particles that fly away from their node.
-    [[nodiscard]] virtual std::optional<math::Rect> getBounds(std::size_t index) const = 0;
+    [[nodiscard]] virtual std::optional<math::Rect2D> getBounds(std::size_t index) const = 0;
 
     // Draws the component at the index into the open canvas at the world state of its node. A pool may gather draws, such as neighbouring sprites of one texture into one batch, until `flush`.
     virtual void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) = 0;

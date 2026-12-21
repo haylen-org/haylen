@@ -12,7 +12,7 @@
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/MarchingSquares.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Polygon.hpp"
+#include "haylen/math/Polygon2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -38,7 +38,7 @@ Terrain2D::~Terrain2D() {
     }
 }
 
-math::Rect Terrain2D::getBounds() const noexcept {
+math::Rect2D Terrain2D::getBounds() const noexcept {
     return {options.origin.x, options.origin.y, static_cast<float>(options.columns - 1) * options.cellSize, static_cast<float>(options.rows - 1) * options.cellSize};
 }
 
@@ -75,8 +75,8 @@ bool Terrain2D::isSolid(math::Vec2 point) const noexcept {
     return math::Math::lerp(top, bottom, down) >= 127.5F;
 }
 
-Terrain2D::Span Terrain2D::spanAround(const math::Rect& area) const noexcept {
-    const math::Rect grown = area.expanded(options.cellSize);
+Terrain2D::Span Terrain2D::spanAround(const math::Rect2D& area) const noexcept {
+    const math::Rect2D grown = area.expanded(options.cellSize);
     // clang-format off
     const auto sample = [this](float position, float origin, int count, bool upward) {
         const float at = (position - origin) / options.cellSize;
@@ -101,7 +101,7 @@ void Terrain2D::markDirty(const Span& span) noexcept {
 }
 
 // The coverage of a sample runs from 1 half a cell inside the shape to 0 half a cell outside, so the outline lands on the shape edge.
-template <typename Distance> void Terrain2D::stamp(const math::Rect& area, bool adding, Distance&& signedDistance) {
+template <typename Distance> void Terrain2D::stamp(const math::Rect2D& area, bool adding, Distance&& signedDistance) {
     const Span span = spanAround(area);
     for (int row = span.firstRow; row <= span.lastRow; ++row) {
         for (int column = span.firstColumn; column <= span.lastColumn; ++column) {
@@ -125,7 +125,7 @@ float Terrain2D::distanceToPolygon(std::span<const math::Vec2> polygon, math::Ve
     return math::Geometry2D::contains(polygon, point) ? -nearest : nearest;
 }
 
-void Terrain2D::fill(const math::Circle& circle) {
+void Terrain2D::fill(const math::Circle2D& circle) {
     stamp(circle.getBounds(), true, [&circle](math::Vec2 point) { return math::Vec2::distance(point, circle.center) - circle.radius; });
 }
 
@@ -133,7 +133,7 @@ void Terrain2D::fill(std::span<const math::Vec2> polygon) {
     stamp(math::Geometry2D::bounds(polygon), true, [polygon](math::Vec2 point) { return distanceToPolygon(polygon, point); });
 }
 
-void Terrain2D::carve(const math::Circle& circle) {
+void Terrain2D::carve(const math::Circle2D& circle) {
     stamp(circle.getBounds(), false, [&circle](math::Vec2 point) { return math::Vec2::distance(point, circle.center) - circle.radius; });
 }
 
@@ -141,7 +141,7 @@ void Terrain2D::carve(std::span<const math::Vec2> polygon) {
     stamp(math::Geometry2D::bounds(polygon), false, [polygon](math::Vec2 point) { return distanceToPolygon(polygon, point); });
 }
 
-std::vector<Explosion2D::Hit> Terrain2D::explode(const math::Circle& crater, const Explosion2D::Options& blast) {
+std::vector<Explosion2D::Hit> Terrain2D::explode(const math::Circle2D& crater, const Explosion2D::Options& blast) {
     carve(crater);
     return Explosion2D::apply(world, blast);
 }
@@ -203,7 +203,7 @@ void Terrain2D::rebuild(std::size_t index) {
     }
 
     const math::Vec2 corner = options.origin + math::Vec2{static_cast<float>(span.firstColumn), static_cast<float>(span.firstRow)} * options.cellSize;
-    const math::Rect area{corner.x, corner.y, static_cast<float>(width - 1) * options.cellSize, static_cast<float>(height - 1) * options.cellSize};
+    const math::Rect2D area{corner.x, corner.y, static_cast<float>(width - 1) * options.cellSize, static_cast<float>(height - 1) * options.cellSize};
     chunk.outlines.clear();
 
     for (const std::vector<math::Vec2>& traced : math::MarchingSquares::trace(field, width, height, {.threshold = 0.5F, .spacing = options.cellSize, .origin = corner})) {
@@ -241,7 +241,7 @@ void Terrain2D::rebuild(std::size_t index) {
 }
 
 // A point traced between two hard samples, one empty and one solid, lies in the middle of their cell edge whatever the true ground there, so it may move up to half a cell. A point between softer samples lies where they put the ground, and a point on the edge of the chunk keeps the chunks beside it joined, so neither moves.
-float Terrain2D::getFreedom(math::Vec2 point, const math::Rect& area, std::span<const float> field, int width) const noexcept {
+float Terrain2D::getFreedom(math::Vec2 point, const math::Rect2D& area, std::span<const float> field, int width) const noexcept {
     const float epsilon = options.cellSize * 1e-3F;
     if (std::fabs(point.x - area.getLeft()) < epsilon || std::fabs(point.x - area.getRight()) < epsilon || std::fabs(point.y - area.getTop()) < epsilon || std::fabs(point.y - area.getBottom()) < epsilon) {
         return 0.0F;
@@ -258,7 +258,7 @@ float Terrain2D::getFreedom(math::Vec2 point, const math::Rect& area, std::span<
 }
 
 // Hard samples, such as the mask of an image or samples of only 0 and 1, put every point of an outline in the middle of the edge of a cell, so a gentle slope traces as stairs. The outline relaxes toward the curve through its neighbors, and every point stays within the room `getFreedom` gives it, where the edge between its samples may lie, so slopes come out straight and bends round while the ground stays where its samples put it.
-std::vector<math::Vec2> Terrain2D::smooth(const std::vector<math::Vec2>& outline, const math::Rect& area, std::span<const float> field, int width) const {
+std::vector<math::Vec2> Terrain2D::smooth(const std::vector<math::Vec2>& outline, const math::Rect2D& area, std::span<const float> field, int width) const {
     const std::size_t count = outline.size();
     std::vector<float> freedom(count);
     for (std::size_t index = 0; index < count; ++index) {
@@ -279,7 +279,7 @@ std::vector<math::Vec2> Terrain2D::smooth(const std::vector<math::Vec2>& outline
     return current;
 }
 
-std::vector<math::Vec2> Terrain2D::simplify(const std::vector<math::Vec2>& outline, const math::Rect& area) const {
+std::vector<math::Vec2> Terrain2D::simplify(const std::vector<math::Vec2>& outline, const math::Rect2D& area) const {
     const float epsilon = options.cellSize * 1e-3F;
     // clang-format off
     const auto edges = [&](math::Vec2 point) {
@@ -299,7 +299,7 @@ std::vector<math::Vec2> Terrain2D::simplify(const std::vector<math::Vec2>& outli
     }
 
     if (anchors.empty()) {
-        return math::Polygon::simplify(outline, options.simplifyTolerance, true);
+        return math::Polygon2D::simplify(outline, options.simplifyTolerance, true);
     }
 
     std::vector<math::Vec2> result;
@@ -311,7 +311,7 @@ std::vector<math::Vec2> Terrain2D::simplify(const std::vector<math::Vec2>& outli
             run.push_back(outline[index % count]);
         }
 
-        const std::vector<math::Vec2> simplified = math::Polygon::simplify(run, options.simplifyTolerance, false);
+        const std::vector<math::Vec2> simplified = math::Polygon2D::simplify(run, options.simplifyTolerance, false);
         result.insert(result.end(), simplified.begin(), simplified.end() - 1);
     }
 

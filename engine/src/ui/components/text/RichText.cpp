@@ -109,7 +109,7 @@ math::Vec2 RichText::measureContent(LayoutContext& layout, const Constraints& co
     return laid.size;
 }
 
-void RichText::render(Context& context, const math::Rect& bounds) {
+void RichText::render(Context& context, const math::Rect2D& bounds) {
     text::RichText& prepared = refreshText(context);
     if (updatedFrame != context.getFrame()) {
         updatedFrame = context.getFrame();
@@ -240,7 +240,7 @@ void RichText::showHint(Context& context, math::Vec2 origin) {
     }
 
     for (const text::Layout::Area& area : richText->getLayout().hints) {
-        const math::Rect rect = area.rect.translated(origin);
+        const math::Rect2D rect = area.rect.translated(origin);
         if (context.getBackend().isPointerIn(rect)) {
             const std::string& hint = richText->getDocument().hints[area.index];
             const ImVec2 textSize = ImGui::CalcTextSize(hint.c_str());
