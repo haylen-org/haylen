@@ -86,7 +86,7 @@ TEST_F(PhysicsFeaturesLuaTest, MovesABodyToAnotherWorldWithItsData) {
         floor = space:createBody({type = 'static', x = 0, y = 200})
         floor:addBox(400, 20)
         touched = 0
-        space.onContactBegin = function(event) touched = touched + 1 end
+        space:on('contactBegin', function() touched = touched + 1 end)
         ball = world:createBody({x = 0, y = 0, vy = 300})
         ball:addCircle(10, {restitution = 0.5})
         ball.data = {name = 'ball'}
@@ -286,7 +286,7 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
         shelf = tuned:createBody({x = 400, y = -60})
         shelf:addBox(40, 10)
         weld = tuned:createJoint('weld', holder, shelf, {ax = 400, ay = -100, breakForce = shelf.mass * 980 * 5})
-        tuned.onJointBreak = function(joint, info) broken = {valid = joint.valid, a = info.bodyA, force = math.abs(info.forceY)} end
+        tuned:on('jointBreak', function(joint, info) broken = {valid = joint.valid, a = info.first, force = math.abs(info.force.y)} end)
         for i = 1, 10 do tuned:step(1 / 60) end
         intact = weld.valid
         anvil = tuned:createBody({x = 400, y = -150})
@@ -318,7 +318,7 @@ TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesShapesAndJointsWhileRunning) {
     // clang-format on
     EXPECT_EQ(lua("return string.format('%.2f', surface.rollingResistance) .. ' ' .. tostring(surface.contactEvents) .. ' ' .. tostring(surface.hitEvents) .. ' ' .. tostring(surface.sensorEvents)"), "0.10 false false true");
     EXPECT_EQ(lua("skin.friction = 0.2 skin.restitution = 0.3 skin.density = 2 skin.rollingResistance = 0.05 skin.hitEvents = false return string.format('%.2f %.2f %.2f %.2f ', skin.friction, skin.restitution, skin.density, skin.rollingResistance) .. tostring(skin.hitEvents)"), "0.20 0.30 2.00 0.05 false");
-    EXPECT_EQ(lua("local contacts = box:contacts() return #contacts .. ' ' .. tostring(contacts[1].other == ground) .. ' ' .. tostring(contacts[1].otherShape == surface) .. ' ' .. contacts[1].normalY .. ' ' .. tostring(contacts[1].force > 0)"), "1 true true 1.0 true");
+    EXPECT_EQ(lua("local contacts = box:contacts() return #contacts .. ' ' .. tostring(contacts[1].second == ground) .. ' ' .. tostring(contacts[1].secondShape == surface) .. ' ' .. contacts[1].normal.y .. ' ' .. tostring(contacts[1].points[1].normalImpulse > 0)"), "1 true true 1.0 true");
     EXPECT_EQ(lua("local inside = trigger:overlaps() return #inside .. ' ' .. tostring(inside[1].body == box)"), "1 true");
 
     EXPECT_EQ(lua("local mass = box.mass box.mass = mass * 2 return tostring(math.abs(box.mass - mass * 2) < 1e-4) .. ' ' .. tostring(box.inertia > 0)"), "true true");
@@ -328,7 +328,7 @@ TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesShapesAndJointsWhileRunning) {
 
     // A platform moved to targets moves by velocity, and the velocity of a point includes the spin.
     EXPECT_EQ(lua("platform:moveTo(510, -6, 0, 1 / 60) return string.format('%.0f %.0f', platform.velocity.x, platform.velocity.y)"), "600 -360");
-    EXPECT_EQ(lua("platform.angularVelocity = 2 platform.velocity = {0, 0} local v = platform:velocityAt(500, 50) return string.format('%.0f %.0f', v.x, v.y)"), "-100 0");
+    EXPECT_EQ(lua("platform.angularVelocity = 2 platform.velocity = {0, 0} local v = platform:velocityAt({500, 50}) return string.format('%.0f %.0f', v.x, v.y)"), "-100 0");
     EXPECT_EQ(lua("local before = box.droppingThrough box:dropThrough() box:dropThrough(0.5) return tostring(box.awake) .. ' ' .. tostring(before) .. ' ' .. tostring(box.droppingThrough)"), "true false true");
 
     // Joints read and change every setting they have, and the members of other joint types raise errors that name the types.

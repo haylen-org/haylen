@@ -87,10 +87,10 @@ function Planets:build()
         end
     end
 
-    self.world.onContactBegin = function(a, b)
+    self.world:on('contactBegin', function(a, b)
         self:crash(a, b)
         self:crash(b, a)
-    end
+    end)
     self:launchFromDock(1)
     timer.after(Planets.secondShip.delay, function() self:launchFromDock(Planets.secondShip.speed) end, {owner = self})
 end

@@ -287,18 +287,18 @@ print(crate.awake, world.awakeBodyCount)
 
 ### Events
 
-A world reports what happened in a step through callbacks that the app sets on it. The callbacks run inside `world:step()`, after Box2D has advanced the bodies.
+A world reports what happened in a step through events that the app listens to with `world:on(event, listener, {owner})`, which returns a `Connection`, as every object of the engine does. The listeners run inside `world:step()`, after Box2D has advanced the bodies, and end with their owner.
 
-| Callback | When it runs |
+| Event | When it is raised |
 | --- | --- |
-| `world.onContactBegin` | Two solid shapes start touching. |
-| `world.onContactEnd` | Two solid shapes stop touching. |
-| `world.onHit` | Two solid shapes hit each other faster than the hit threshold of the world. |
-| `world.onSensorBegin` | A shape starts to overlap a sensor, a shape that detects others and never collides. |
-| `world.onSensorEnd` | A shape stops overlapping a sensor. |
-| `world.onJointBreak` | A step broke a joint because its load passed its break limit. |
+| `contactBegin` | Two solid shapes start touching. |
+| `contactEnd` | Two solid shapes stop touching. |
+| `hit` | Two solid shapes hit each other faster than the hit threshold of the world. |
+| `sensorBegin` | A shape starts to overlap a sensor, a shape that detects others and never collides. |
+| `sensorEnd` | A shape stops overlapping a sensor. |
+| `jointBreak` | A step broke a joint because its load passed its break limit. |
 
-Each shape has switches for its events: `contactEvents`, `hitEvents` and `sensorEvents`. Shapes that nobody listens to, such as debris, turn them off, which also saves the cost of the events reaching Lua. The [reference](../lua-api/physics2d.md#contacts-and-events) lists the arguments of each callback.
+Each shape has switches for its events: `contactEvents`, `hitEvents` and `sensorEvents`. Shapes that nobody listens to, such as debris, turn them off, which also saves the cost of the events reaching Lua. The [reference](../lua-api/physics2d.md#contacts-and-events) lists the arguments of each event.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -308,20 +308,20 @@ local coin = world:createBody({type = 'static', x = 200, y = 0})
 coin:addCircle(10, {sensor = true})
 coin.data = {kind = 'coin'}
 
-world.onSensorBegin = function(sensor, visitor, shapes)
+world:on('sensorBegin', function(sensor, visitor, shapes)
     if sensor.data and sensor.data.kind == 'coin' then
         print('Coin taken.')
         sensor:destroy()
     end
-end
-world.onHit = function(a, b, contact)
+end)
+world:on('hit', function(first, second, contact)
     print('Impact at ' .. math.floor(contact.speed) .. ' units per second.')
-end
+end)
 ```
 
 ### Reading events in one call
 
-A callback costs one call from the engine into Lua for every event. A pile of thousands of bodies can make thousands of hits in one step, so a game that only counts hits or plays a sound for each one reads them all at once instead. After `world:step()`, the functions `world:readContactBegins(list)`, `world:readContactEnds(list)`, `world:readHits(list)`, `world:readSensorBegins(list)` and `world:readSensorEnds(list)` fill a list that the app keeps with one table for each event of the step and return the count of events. Each table of a contact holds `dataA` and `dataB`, the `data` of the two bodies, and the numbers of the contact, and each table of a sensor holds `sensorData` and `visitorData`. The list keeps its tables from one read to the next, so a step whose events fit the tables that the list already holds allocates nothing. The list may hold tables past the count from an earlier step, so a loop runs from 1 to the count. Both ways read the same events, and callbacks still suit a handful of events that each start their own code.
+A listener costs one call from the engine into Lua for every event. A pile of thousands of bodies can make thousands of hits in one step, so a game that only counts hits or plays a sound for each one reads them all at once instead. After `world:step()`, the functions `world:readContactBegins(list)`, `world:readContactEnds(list)`, `world:readHits(list)`, `world:readSensorBegins(list)` and `world:readSensorEnds(list)` fill a list that the app keeps with one table for each event of the step and return the count of events. Each table of a contact holds `firstData` and `secondData`, the `data` of the two bodies, and the numbers of the contact, and each table of a sensor holds `sensorData` and `visitorData`. The list keeps its tables from one read to the next, so a step whose events fit the tables that the list already holds allocates nothing. The list may hold tables past the count from an earlier step, so a loop runs from 1 to the count. Both ways read the same events, and listeners still suit a handful of events that each start their own code.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -340,19 +340,18 @@ local function step(dt)
 end
 ```
 
-The C++ API reads the same lists without a copy: `World2D::getContactBegins`, `getContactEnds`, `getContactHits`, `getSensorBegins` and `getSensorEnds` return the events of the last step in lists that the world reuses from step to step. The Lua benchmark of `haylen engine bench --suite lua` steps a pile of 4000 boxes with hits heard through `onHit` and then read with `readHits`, and prints the time of a step with its events in each way. The test `STR-002` of the test project counts the hits of its toys this way.
+The C++ API reads the same lists without a copy: `World2D::getContactBegins`, `getContactEnds`, `getContactHits`, `getSensorBegins` and `getSensorEnds` return the events of the last step in lists that the world reuses from step to step. The Lua benchmark of `haylen engine bench --suite lua` steps a pile of 4000 boxes with hits heard through the `hit` event and then read with `readHits`, and prints the time of a step with its events in each way. The test `STR-002` of the test project counts the hits of its toys this way.
 
 ### What a contact tells
 
-Every contact tells what happened in the step that solved it. The tables of `onContactBegin` and `onHit`, and the list of [`body:contacts()`](../lua-api/physics2d.md#bodycontacts), hold these facts, as the [contact tables](../lua-api/physics2d.md#contact-tables) list:
+Every contact tells what happened in the step that solved it. The tables of the `contactBegin` and `hit` events, and the list of [`body:contacts()`](../lua-api/physics2d.md#bodycontacts), hold these facts, as the [contact tables](../lua-api/physics2d.md#contact-tables) list:
 
 - **The points** where the shapes touch. A circle on a floor touches at one point, and a box lying flat at two. Each point has the distance between the surfaces, which is negative while they overlap.
 - **The normal**, a direction from the first shape toward the second. It tells the side each shape was hit from, such as whether a character landed on an enemy or ran into it.
 - **The approach speed**, how fast the shapes closed in along the normal before the step solved them. It tells how hard an impact was, so it suits damage, sounds and shaking. It is about 0 for bodies at rest.
-- **The relative velocity** of the bodies at the contact after the step, such as how fast a crate slides along the floor or a wheel spins on it.
-- **The force** that presses the shapes together at the end of the step. For a body at rest it is its weight. So a pressure plate, a scale or a crate that crushes what lies under it can read it. Each point also has its impulses along the normal and along the surface.
+- **The impulses** of each point along the normal and along the surface in the last sub-step. Their sum along the normal divided by the time of a sub-step is the force that presses the shapes together, and for a body at rest it is its weight. So a pressure plate, a scale or a crate that crushes what lies under it can read it. How fast a crate slides along the floor at a point is `second:velocityAt(point) - first:velocityAt(point)`.
 
-Box2D finds the manifold of a contact, its points and normal, before it solves the step. The engine reads the contact as the step left it, with its impulses and approach speeds. A hit whose contact is gone by the time the app reads it keeps the point and normal of the hit, and a new contact whose shapes are gone has no points. In C++ the class `physics2d::ContactManifold2D` holds the same values, in the `manifold` of a `ContactEvent2D` and of a `Body2D::Contact`. The test project shows contacts in `PHY-064`.
+Box2D finds the manifold of a contact, its points and normal, before it solves the step. The engine reads the contact as the step left it, with its impulses and approach speeds. A hit whose contact is gone by the time the app reads it keeps the point and normal of the hit, and a new contact whose shapes are gone has no points. In C++ the struct `physics2d::ContactEvent2D` holds the same values, with its points in `physics2d::ContactPoint2D`, in the events of the world and in `Body2D::getContacts`, with the words that `physics3d::ContactEvent3D` uses. The test project shows contacts in `PHY-064`.
 
 ### Who collides with whom
 
@@ -595,7 +594,7 @@ A chain of many bodies stretches under a heavy load, because the solver cannot h
 - Keep the masses of joined bodies within about ten to one of each other. Then the solver stays accurate. So a heavy lamp hangs from a few strong links rather than many light ones.
 - A rope made with [`physics2d.newRope`](../lua-api/physics2d.md#physics2dnewropeworld-options) adds a slack distance joint between its two ends, unless `limitLength` is `false`. It holds a load a hundred times heavier than a segment at the length of the rope. The limit holds only while the rope is whole. In the next step after a link is cut, breaks or loses its segment, the limit goes too, and the pieces fall apart.
 - Each joint holds itself together with a stiffness of `constraintHertz`, 60 by default, damped by `constraintDampingRatio`, 2 by default. Lower values make a joint soft on purpose, like rubber.
-- A joint that should give way under a load breaks at `breakForce` or `breakTorque`, instead of tearing its bodies apart. The callback `world.onJointBreak` reports it, as [breaking joints](../lua-api/physics2d.md#breaking-joints) shows.
+- A joint that should give way under a load breaks at `breakForce` or `breakTorque`, instead of tearing its bodies apart. The event `jointBreak` of the world reports it, as [breaking joints](../lua-api/physics2d.md#breaking-joints) shows.
 
 Joints explode when they fight each other or fight the contacts. Two joints that pin a body at different points do this, and so do bodies held inside each other. So let joined bodies keep their own space, or keep `collideConnected` off, which is the default.
 
@@ -628,10 +627,10 @@ Bodies that move in uneven jumps on a fast display, or that shake while the came
 
 ### Small bounces and floods of hit events
 
-A bouncy ball at rest keeps bouncing a little, and every tiny bounce of a pile calls `onHit`. Two thresholds of the world control this:
+A bouncy ball at rest keeps bouncing a little, and every tiny bounce of a pile raises `hit`. Two thresholds of the world control this:
 
 - Impacts slower than `restitutionThreshold`, 1 meter per second by default, never bounce. Raise it to stop the small bounces. Lower it to let slow balls with full restitution bounce.
-- Impacts slower than `hitThreshold`, 1 meter per second by default, call no `onHit`. A game that plays impact sounds raises it to the speed of an impact you can hear.
+- Impacts slower than `hitThreshold`, 1 meter per second by default, raise no `hit` event. A game that plays impact sounds raises it to the speed of an impact you can hear.
 
 Shapes that should stay quiet, such as debris, particles and decorations, turn off `contactEvents`, `hitEvents` and `sensorEvents`. This also saves the cost of the events reaching Lua. A contact raises its events when either shape has the switch on. So turn the switch off on both sides of the contacts that should stay quiet.
 
@@ -870,7 +869,7 @@ The command `haylen engine bench --suite physics` builds `haylen-physics-benchma
 | Read the transforms of 5000 bodies | One `readTransforms` call over 5000 bodies. | 0.026 |
 | Read the transforms of 5000 bodies, interpolated | The same call with interpolation. | 0.043 |
 | Pile of 2000 boxes stepped from Lua | A step of a pile of 2000 boxes called from Lua on one thread. | 0.89 |
-| Pile of 2000 boxes stepped from Lua with callbacks | The same step with `onHit` and `onContactBegin` set in Lua. | 0.92 |
+| Pile of 2000 boxes stepped from Lua with listeners | The same step with listeners of `hit` and `contactBegin` in Lua. | 0.92 |
 
 The benchmark also prints the time of the fluid pass alone next to each whole step. It prints the time of the debug drawing of a pile of 2000 boxes, and the number of events that reached Lua.
 

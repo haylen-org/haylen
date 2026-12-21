@@ -7,7 +7,8 @@
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
-#include "haylen/2d/physics/ContactManifold2D.hpp"
+#include "haylen/2d/physics/ContactEvent2D.hpp"
+#include "haylen/2d/physics/SensorEvent2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -22,11 +23,17 @@ class Box2DConverter final {
     [[nodiscard]] static b2Vec2 toMeters(math::Vec2 value, float scale) noexcept;
     [[nodiscard]] static math::Vec2 toPixels(b2Vec2 value, float scale) noexcept;
 
-    // Reads a manifold that the last step solved between the bodies of the first and the second shape of its contact, in world units, with the force of the impulses of its last sub-step.
-    [[nodiscard]] static ContactManifold2D toManifold(const b2Manifold& manifold, b2BodyId first, b2BodyId second, float scale, float subStepSeconds) noexcept;
+    // Returns the event of a contact between two shapes with their bodies, or empty bodies for shapes that are gone, and without points.
+    [[nodiscard]] static ContactEvent2D toContact(World2D* world, b2ShapeId first, b2ShapeId second);
 
-    // Reads the manifold that the last step solved for a contact, which has no points once the contact is gone.
-    [[nodiscard]] static ContactManifold2D toSolvedManifold(b2ContactId contact, float scale, float subStepSeconds);
+    // Returns the event of a visitor of a sensor with their bodies, or empty bodies for shapes that are gone.
+    [[nodiscard]] static SensorEvent2D toSensorEvent(World2D* world, b2ShapeId sensor, b2ShapeId visitor);
+
+    // Reads a manifold that the last step solved from the first shape toward the second into the contact, in world units, with the speed at which the shapes closed in.
+    static void readManifold(ContactEvent2D& contact, const b2Manifold& manifold, b2BodyId first, float scale) noexcept;
+
+    // Returns the contact between two shapes as the last step solved it, which has no points once the contact is gone.
+    [[nodiscard]] static ContactEvent2D toSolvedContact(World2D* world, b2ShapeId first, b2ShapeId second, b2ContactId contact, float scale);
     [[nodiscard]] static b2BodyType toBodyType(Body2D::Type type) noexcept;
     [[nodiscard]] static b2Filter toFilter(const CollisionFilter2D& filter) noexcept;
     [[nodiscard]] static b2QueryFilter toQueryFilter(const CollisionFilter2D& filter) noexcept;

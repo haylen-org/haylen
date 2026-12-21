@@ -177,8 +177,8 @@ TEST_F(World2DTest, SensesQueriesAndCastsRays) {
         world.step(1.0F / 60.0F);
 
         for (const SensorEvent2D& event : world.getSensorBegins()) {
-            EXPECT_EQ(event.sensor, sensor);
-            EXPECT_EQ(event.visitor.getBody(), ball);
+            EXPECT_EQ(event.sensorShape, sensor);
+            EXPECT_EQ(event.visitor, ball);
             ++sensed;
         }
 

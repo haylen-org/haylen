@@ -19,7 +19,7 @@ local vx, vy = -pullX * 7.5, -pullY * 7.5
 local points, hit = world:predictPath(shot.x, shot.y, vx, vy, {steps = 150, radius = 22})
 shot.type = 'dynamic'
 shot.velocity = {vx, vy}  -- It follows the predicted path.
-world.onHit = function(a, b, contact) if contact.speed > 260 then pop(a, b) end end]]
+world:on('hit', function(a, b, contact) if contact.speed > 260 then pop(a, b) end end)]]
 
 Slingshot.actions = {
     {name = 'aim', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left', 'virtualStick:aim'}},
@@ -98,7 +98,7 @@ function Slingshot:build()
     self.pull = m.vec2(-110, 60)
     self:loadShot()
 
-    self.world.onHit = function(a, b, contact)
+    self.world:on('hit', function(a, b, contact)
         if contact.speed < Slingshot.popSpeed then
             return
         end
@@ -109,7 +109,7 @@ function Slingshot:build()
                 body:destroy()
             end
         end
-    end
+    end)
 end
 
 function Slingshot:loadShot()

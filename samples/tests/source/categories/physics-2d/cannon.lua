@@ -108,16 +108,16 @@ function Cannon:build()
     end
     self.hits, self.shots, self.reloading = 0, 0, 0
 
-    self.world.onHit = function(a, b, contact)
+    self.world:on('hit', function(a, b, contact)
         for _, pair in ipairs({{a, b}, {b, a}}) do
             local bullet, other = pair[1], pair[2]
             if bullet.data and bullet.data.bullet and not bullet.data.scored and other.data and other.data.block then
                 bullet.data.scored = true
                 self.hits = self.hits + 1
-                self.impacts:fire(contact.x, contact.y)
+                self.impacts:fire(contact.point.x, contact.point.y)
             end
         end
-    end
+    end)
 end
 
 -- Returns the trunnion of the barrel and the direction it points, which turn with the carriage.

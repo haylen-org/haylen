@@ -20,7 +20,7 @@ lander:applyForce(upX * force, upY * force, nozzleX, nozzleY)  -- Off center, so
 local sensor = pad:addBox(200, 60, {offsetY = -38, sensor = true})
 local overPad = #sensor:overlaps() > 0
 -- A landing faster than 150 units a second crashes the lander.
-world.onHit = function(a, b, contact) crashed = crashed or contact.speed > 150 end]]
+world:on('hit', function(a, b, contact) crashed = crashed or contact.speed > 150 end)]]
 
 Thrusters.actions = {
     {name = 'leftThruster', type = 'button', bindings = {'key:a', 'key:left', 'axis:leftTrigger+', 'button:dpadLeft', 'virtual:leftThruster'}},
@@ -105,14 +105,14 @@ function Thrusters:build()
     self.lander:addCapsule(-30, 10, -50, 40, 5)
     self.lander:addCapsule(30, 10, 50, 40, 5)
 
-    self.world.onHit = function(a, b, contact)
+    self.world:on('hit', function(a, b, contact)
         if (a == self.lander or b == self.lander) and self.state ~= 'crashed' then
             self.touchdown = math.max(self.touchdown, contact.speed)
             if contact.speed > Thrusters.crashSpeed then
                 self.state = 'crashed'
             end
         end
-    end
+    end)
 end
 
 function Thrusters:exit()

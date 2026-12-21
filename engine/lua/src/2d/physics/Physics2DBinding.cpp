@@ -28,35 +28,52 @@
 
 namespace haylen::lua::physics2d {
 
-void Physics2DBinding::setManifold(lua_State* L, const haylen::physics2d::ContactManifold2D& manifold) {
-    setManifoldNumbers(L, manifold);
+void Physics2DBinding::pushContact(lua_State* L, int worldIndex, const haylen::physics2d::ContactEvent2D& contact) {
+    const int world = lua_absindex(L, worldIndex);
+    lua_createtable(L, 0, 6);
+    if (contact.pointCount > 0) {
+        lua::Stack::push(L, contact.points[0].point);
+        lua_setfield(L, -2, "point");
+    }
 
-    lua_createtable(L, static_cast<int>(manifold.pointCount), 0);
-    for (std::size_t index = 0; index < manifold.pointCount; ++index) {
-        const haylen::physics2d::ContactPoint2D& contact = manifold.points[index];
-        lua_createtable(L, 0, 6);
-        setNumber(L, "x", contact.point.x);
-        setNumber(L, "y", contact.point.y);
-        setNumber(L, "separation", contact.separation);
-        setNumber(L, "normalImpulse", contact.normalImpulse);
-        setNumber(L, "tangentImpulse", contact.tangentImpulse);
-        setNumber(L, "approachSpeed", contact.approachSpeed);
+    lua::Stack::push(L, contact.normal);
+    lua_setfield(L, -2, "normal");
+    setNumber(L, "speed", contact.speed);
+    lua_createtable(L, static_cast<int>(contact.pointCount), 0);
+    for (std::size_t index = 0; index < contact.pointCount; ++index) {
+        const haylen::physics2d::ContactPoint2D& point = contact.points[index];
+        lua_createtable(L, 0, 4);
+        lua::Stack::push(L, point.point);
+        lua_setfield(L, -2, "point");
+        setNumber(L, "separation", point.separation);
+        setNumber(L, "normalImpulse", point.normalImpulse);
+        setNumber(L, "tangentImpulse", point.tangentImpulse);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
     lua_setfield(L, -2, "points");
+    pushShapeOrNil(L, world, contact.firstShape);
+    lua_setfield(L, -2, "firstShape");
+    pushShapeOrNil(L, world, contact.secondShape);
+    lua_setfield(L, -2, "secondShape");
 }
 
-void Physics2DBinding::setManifoldNumbers(lua_State* L, const haylen::physics2d::ContactManifold2D& manifold) {
-    const haylen::math::Vec2 point = manifold.getPoint();
+void Physics2DBinding::setContactNumbers(lua_State* L, const haylen::physics2d::ContactEvent2D& contact) {
+    const haylen::math::Vec2 point = contact.pointCount > 0 ? contact.points[0].point : haylen::math::Vec2{};
     setNumber(L, "x", point.x);
     setNumber(L, "y", point.y);
-    setNumber(L, "normalX", manifold.normal.x);
-    setNumber(L, "normalY", manifold.normal.y);
-    setNumber(L, "speed", manifold.approachSpeed);
-    setNumber(L, "relativeVelocityX", manifold.relativeVelocity.x);
-    setNumber(L, "relativeVelocityY", manifold.relativeVelocity.y);
-    setNumber(L, "force", manifold.force);
+    setNumber(L, "normalX", contact.normal.x);
+    setNumber(L, "normalY", contact.normal.y);
+    setNumber(L, "speed", contact.speed);
+}
+
+void Physics2DBinding::pushShapeOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Shape& shape) {
+    if (!shape.isValid()) {
+        lua_pushnil(L);
+        return;
+    }
+
+    push(L, worldIndex, shape);
 }
 
 void Physics2DBinding::setNumber(lua_State* L, const char* name, float value) {

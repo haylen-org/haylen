@@ -1,4 +1,4 @@
--- Joints with a `breakForce` or `breakTorque` that the world destroys when the load passes it: shelves welded to a wall, a bridge of planks between two stone piers, and lamps hanging on chains, with sparks and the force where `world.onJointBreak` reports each break. Weights fall on the shelves and the bridge by themselves when the test opens.
+-- Joints with a `breakForce` or `breakTorque` that the world destroys when the load passes it: shelves welded to a wall, a bridge of planks between two stone piers, and lamps hanging on chains, with sparks and the force where the `jointBreak` event of the world reports each break. Weights fall on the shelves and the bridge by themselves when the test opens.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -22,7 +22,7 @@ local shelf = world:createJoint('weld', wall, board, {ax = -740, ay = -170})
 shelf.breakForce, shelf.breakTorque = weight * 12, weight * 480
 local hinge = world:createJoint('revolute', plank, nextPlank, {ax = x, ay = 110})
 hinge.breakForce = weight * 12
-world.onJointBreak = function(joint, info) spark(info.bodyB, info.forceX, info.forceY) end]]
+world:on('jointBreak', function(joint, info) spark(info.second, info.force) end)]]
 
 BreakingJoints.labelLife = 1.6
 -- A break within this distance of a label that still shows, across and up or down, joins that label.
@@ -127,14 +127,14 @@ function BreakingJoints:build()
         self.lamps[#self.lamps + 1] = {links = links, shade = shade}
     end
 
-    self.world.onJointBreak = function(joint, info)
+    self.world:on('jointBreak', function(joint, info)
         self.breaks = self.breaks + 1
-        local body = info.bodyB or info.bodyA
+        local body = info.second or info.first
         if body then
             self.sparks:fire(body.x, body.y)
-            self:note(body.x, body.y, math.sqrt(info.forceX ^ 2 + info.forceY ^ 2) / weight)
+            self:note(body.x, body.y, math.sqrt(info.force.x ^ 2 + info.force.y ^ 2) / weight)
         end
-    end
+    end)
 end
 
 -- Shows the force of a break where it happened. Breaks close to a label that still shows join it, such as the planks of the bridge that give way together, so the labels never pile on each other.

@@ -4,6 +4,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ShapeBinding.hpp"
 #include "haylen/2d/physics/BodyOccluders2D.hpp"
+#include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -372,7 +373,7 @@ int BodyBinding::moveTo(lua_State* L) {
 }
 
 int BodyBinding::velocityAt(lua_State* L) {
-    lua::Stack::push(L, check(L).getVelocityAt({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}));
+    lua::Stack::push(L, check(L).getVelocityAt(lua::Stack::read<haylen::math::Vec2>(L, 2)));
     return 1;
 }
 
@@ -392,22 +393,19 @@ int BodyBinding::isDroppingThrough(lua_State* L) {
     return 1;
 }
 
-// Lists the touching contacts as `{shape, otherShape, other, x, y, normalX, normalY, impulse}`, where `other` is the body of the other shape.
+// Lists the touching contacts as `{first, second, point, normal, speed, points, firstShape, secondShape}`, each read from this body, which is `first`, so the normal points from it toward `second`.
 int BodyBinding::contacts(lua_State* L) {
-    const std::vector<haylen::physics2d::Body2D::Contact> found = check(L).getContacts();
+    const std::vector<haylen::physics2d::ContactEvent2D> found = check(L).getContacts();
     lua_getiuservalue(L, 1, 1);
     const int world = lua_gettop(L);
     lua_createtable(L, static_cast<int>(found.size()), 0);
     for (std::size_t index = 0; index < found.size(); ++index) {
-        const haylen::physics2d::Body2D::Contact& contact = found[index];
-        lua_createtable(L, 0, 13);
-        Physics2DBinding::push(L, world, contact.shape);
-        lua_setfield(L, -2, "shape");
-        Physics2DBinding::push(L, world, contact.other);
-        lua_setfield(L, -2, "otherShape");
-        Physics2DBinding::push(L, world, contact.other.getBody());
-        lua_setfield(L, -2, "other");
-        Physics2DBinding::setManifold(L, contact.manifold);
+        const haylen::physics2d::ContactEvent2D& contact = found[index];
+        Physics2DBinding::pushContact(L, world, contact);
+        lua_pushvalue(L, 1);
+        lua_setfield(L, -2, "first");
+        Physics2DBinding::push(L, world, contact.second);
+        lua_setfield(L, -2, "second");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 

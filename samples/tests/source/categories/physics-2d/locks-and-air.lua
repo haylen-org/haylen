@@ -102,13 +102,13 @@ function LocksAndAir:build()
     Look.dress(target, 'iron')
     self.target = target
     -- A shot that bounces back off the target crosses the gate again, so the gate counts each shot once.
-    self.world.onSensorBegin = function(sensor, visitor)
+    self.world:on('sensorBegin', function(sensor, visitor)
         if visitor.data.shot and not visitor.data.counted then
             visitor.data.counted = true
             self.counted = self.counted + 1
             self.flash = 1
         end
-    end
+    end)
 
     -- The right stage: the wind, and plates and balls to blow away.
     local wind = LocksAndAir.wind

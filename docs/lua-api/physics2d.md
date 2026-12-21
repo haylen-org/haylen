@@ -51,7 +51,7 @@ A world has many methods. This section describes those that step and read the wo
 | Tiled maps | [`world:addTileCollision`](#worldaddtilecollisionmap-options) |
 | Queries | [`world:queryRect`](#worldqueryrectrect-filter), [`world:queryCircle`](#worldquerycirclex-y-radius-filter), [`world:queryPoint`](#worldquerypointx-y-filter) and [`world:pick`](#worldpickx-y-filter) |
 | Ray and shape casts | [`world:raycast`](#worldraycastx1-y1-x2-y2-filter), [`world:raycastAll`](#worldraycastallx1-y1-x2-y2-filter), [`world:castCircle`](#worldcastcirclex-y-radius-dx-dy-filter), [`world:castBox`](#worldcastboxx-y-width-height-rotation-dx-dy-filter), [`world:castCapsule`](#worldcastcapsulex1-y1-x2-y2-radius-dx-dy-filter), [`world:castPolygon`](#worldcastpolygonpoints-dx-dy-filter), [`world:bounceRay`](#worldbouncerayx-y-dx-dy-length-bounces-filter), [`world:rayFan`](#worldrayfanx-y-angle-spread-count-length-filter), [`world:lineOfSight`](#worldlineofsightx1-y1-x2-y2-filter), [`world:raycastBatch`](#worldraycastbatchbatch-filter), [`world:predictPath`](#worldpredictpathx-y-vx-vy-options) and [`world:debugDrawRays`](#worlddebugdrawraysorder) |
-| Events | [`world.onContactBegin`](#worldoncontactbegina-b-contact), [`world.onContactEnd`](#worldoncontactenda-b-contact), [`world.onHit`](#worldonhita-b-contact), [`world.onSensorBegin`](#worldonsensorbeginsensor-visitor-shapes), [`world.onSensorEnd`](#worldonsensorendsensor-visitor-shapes) and [`world.onJointBreak`](#worldonjointbreakjoint-info), and their reads in one call, [`world:readContactBegins`](#worldreadcontactbeginslist), [`world:readContactEnds`](#worldreadcontactendslist), [`world:readHits`](#worldreadhitslist), [`world:readSensorBegins`](#worldreadsensorbeginslist) and [`world:readSensorEnds`](#worldreadsensorendslist) |
+| Events | [`world:on`](#worldonevent-listener-options) with the events [`contactBegin`](#contactbeginfirst-second-contact), [`contactEnd`](#contactendfirst-second-contact), [`hit`](#hitfirst-second-contact), [`sensorBegin`](#sensorbeginsensor-visitor-shapes), [`sensorEnd`](#sensorendsensor-visitor-shapes) and [`jointBreak`](#jointbreakjoint-info), and their reads in one call, [`world:readContactBegins`](#worldreadcontactbeginslist), [`world:readContactEnds`](#worldreadcontactendslist), [`world:readHits`](#worldreadhitslist), [`world:readSensorBegins`](#worldreadsensorbeginslist) and [`world:readSensorEnds`](#worldreadsensorendslist) |
 | Properties | [World properties](#world-properties), such as `gravity`, `subSteps` and `debugRays` |
 
 ### physics2d.newWorld(options)
@@ -72,7 +72,7 @@ Creates an empty world and returns it. The table `options` is optional, and an u
 | `contactPushSpeed` | number | `3 * pixelsPerMeter` | Fastest speed in world units per second at which contacts push overlapping shapes apart, 192 at the default scale. |
 | `maxSpeed` | number | `400 * pixelsPerMeter` | Speed limit of every body in world units per second, 25600 at the default scale. |
 | `restitutionThreshold` | number | `pixelsPerMeter` | Impacts slower than this, in world units per second, never bounce, whatever the restitution. |
-| `hitThreshold` | number | `pixelsPerMeter` | Impacts slower than this, in world units per second, call no `onHit`. |
+| `hitThreshold` | number | `pixelsPerMeter` | Impacts slower than this, in world units per second, raise no `hit` event. |
 | `owner` | table or userdata | the default owner | The owner of the world, such as the scene that simulates it. The [physics drawing](debug.md#drawings) shows the world until its owner ends or [`world:destroy()`](#worlddestroy) ends it. |
 
 The scale, the threads and `interpolate` stay as the world was created. Every other option is also a [world property](#world-properties) that changes while the world runs. The speeds you leave out keep the values Box2D is tuned for in meters. That is a speed limit of 400 meters per second, overlaps pushed apart at up to 3 meters per second, and bounces and hits from 1 meter per second.
@@ -360,14 +360,8 @@ scene.push({
 | `contactDampingRatio` | number | read and write | Damping of the push that separates overlapping shapes, positive. |
 | `contactPushSpeed` | number | read and write | Fastest speed in world units per second at which contacts push overlapping shapes apart. |
 | `restitutionThreshold` | number | read and write | Slowest impact speed in world units per second that bounces. |
-| `hitThreshold` | number | read and write | Slowest impact speed in world units per second that calls `onHit`. |
+| `hitThreshold` | number | read and write | Slowest impact speed in world units per second that raises the `hit` event. |
 | `debugRays` | boolean | read and write | While `true`, the world records every ray and shape cast for [`world:debugDrawRays()`](#worlddebugdrawraysorder). |
-| `onContactBegin` | function or nil | read and write | Called when two shapes start touching. |
-| `onContactEnd` | function or nil | read and write | Called when two shapes stop touching. |
-| `onHit` | function or nil | read and write | Called when two shapes hit each other fast. |
-| `onSensorBegin` | function or nil | read and write | Called when a shape enters a sensor. |
-| `onSensorEnd` | function or nil | read and write | Called when a shape leaves a sensor. |
-| `onJointBreak` | function or nil | read and write | Called when a step breaks a joint. |
 
 These errors can happen:
 
@@ -518,7 +512,7 @@ scene.push({
 
 ### body:contacts()
 
-Returns a list of the contacts of the body that touch, one table for each pair of touching shapes. Each table has `shape`, the shape of this body, `otherShape`, the shape it touches, and `other`, the body of `otherShape`. It also has the fields of a [contact table](#contact-tables), read from this body: the normal points from `shape` toward `otherShape`, and the relative velocity is that of `other`. Unlike the events, the list tells at any moment what a body stands on and pushes against, and how hard.
+Returns a list of the contacts of the body that touch, one table for each pair of touching shapes. Each table is a [contact table](#contact-tables) read from this body, with `first`, this body, and `second`, the body it touches: `firstShape` is the shape of this body, `secondShape` the shape it touches, and the normal points from `firstShape` toward `secondShape`. Unlike the events, the list tells at any moment what a body stands on and pushes against, and how hard.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -534,7 +528,7 @@ player:addCapsule(0, -16, 0, 16, 12)
 -- The ground lies below the player, so its normal points down, toward positive y.
 local function standing(body)
     for _, contact in ipairs(body:contacts()) do
-        if contact.normalY > 0.7 then
+        if contact.normal.y > 0.7 then
             return true
         end
     end
@@ -682,9 +676,9 @@ scene.push({
 })
 ```
 
-### body:velocityAt(x, y)
+### body:velocityAt(point)
 
-Returns the velocity of the world point `x, y` as if it were fixed to the body, as a `Vec2`. It includes the spin of the body, so it gives the speed of the rim of a wheel, or of the ground under the feet of a character.
+Returns the velocity of the world point `point` as if it were fixed to the body, as a `Vec2`. It includes the spin of the body, so it gives the speed of the rim of a wheel, or of the ground under the feet of a character.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -692,7 +686,7 @@ local physics2d = require('haylen.physics2d')
 local world = physics2d.newWorld({gravity = {0, 0}})
 local wheel = world:createBody({x = 0, y = 0, vx = 10, angularVelocity = 2})
 wheel:addCircle(50)
-local rim = wheel:velocityAt(0, 50)
+local rim = wheel:velocityAt({0, 50})
 print(rim.x, rim.y) -- -90.0 0.0
 ```
 
@@ -977,8 +971,8 @@ Every `add` method takes the same optional table of options. An unknown key rais
 | `rotation` | number | `0` | Turns the shape around the body origin before the offset, in radians. |
 | `tangentSpeed` | number | `0` | Turns the surface into a [conveyor](#conveyors) that carries touching bodies at this speed. |
 | `oneWay` | Vec2 | `nil` | Makes the shape a [one-way platform](#one-way-platforms). |
-| `contactEvents` | boolean | `true` | Lets the contacts of the shape call `onContactBegin` and `onContactEnd`. |
-| `hitEvents` | boolean | `true` | Lets the contacts of the shape call `onHit`. |
+| `contactEvents` | boolean | `true` | Lets the contacts of the shape raise `contactBegin` and `contactEnd`. |
+| `hitEvents` | boolean | `true` | Lets the contacts of the shape raise `hit`. |
 | `sensorEvents` | boolean | `true` | For a sensor, whether it detects visitors. For any other shape, whether sensors detect it. |
 
 A density, friction, restitution or rolling resistance that is negative or not finite raises `A physics shape needs a finite density, friction, restitution and rolling resistance of zero or more.`. A zero `oneWay` direction raises `A one-way direction cannot be zero.`. Both raise before the shape is created. The materials and the event switches also change while the shape exists, as [Shape properties](#shape2d-properties) lists.
@@ -1060,8 +1054,8 @@ The geometry properties return new values on every read. The `points` are in the
 | `friction` | number | read and write | Friction coefficient. |
 | `restitution` | number | read and write | Bounciness. |
 | `rollingResistance` | number | read and write | Resistance of round shapes to rolling. |
-| `contactEvents` | boolean | read and write | Whether the contacts of the shape call `onContactBegin` and `onContactEnd`. |
-| `hitEvents` | boolean | read and write | Whether the contacts of the shape call `onHit`. |
+| `contactEvents` | boolean | read and write | Whether the contacts of the shape raise `contactBegin` and `contactEnd`. |
+| `hitEvents` | boolean | read and write | Whether the contacts of the shape raise `hit`. |
 | `sensorEvents` | boolean | read and write | Whether a sensor detects visitors, or whether sensors detect this shape. |
 | `category` | integer | read and write | Collision category bits. |
 | `mask` | integer | read and write | Categories the shape collides with. The default of all bits reads as `-1`. |
@@ -1412,7 +1406,7 @@ print(fan.motorSpeed) -- -4.0
 
 ### Breaking joints
 
-A joint with a `breakForce` breaks once the force it applies to hold its bodies reaches that value. A joint with a `breakTorque` breaks once its torque reaches that value. Both are in world units. Box2D checks the load in every sub-step, so a short jolt within a step breaks the joint too. The step that loads the joint to its limit destroys it after Box2D advances the bodies. It then calls [`world.onJointBreak`](#worldonjointbreakjoint-info) with it, in the order of the joints. Without the callback the joint breaks all the same.
+A joint with a `breakForce` breaks once the force it applies to hold its bodies reaches that value. A joint with a `breakTorque` breaks once its torque reaches that value. Both are in world units. Box2D checks the load in every sub-step, so a short jolt within a step breaks the joint too. The step that loads the joint to its limit destroys it after Box2D advances the bodies. It then raises [`jointBreak`](#jointbreakjoint-info) with it, in the order of the joints. Without a listener the joint breaks all the same.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1426,9 +1420,9 @@ local bracket = world:createJoint('weld', wall, shelf, {ax = 0, ay = 0, breakFor
 local anvil = world:createBody({x = 0, y = -200})
 anvil:addBox(40, 40, {density = 20})
 
-world.onJointBreak = function(joint, info)
-    print(joint == bracket, joint.valid, info.bodyB == shelf, math.abs(info.forceY))
-end
+world:on('jointBreak', function(joint, info)
+    print(joint == bracket, joint.valid, info.second == shelf, math.abs(info.force.y))
+end)
 
 scene.push({
     fixedUpdate = function(self, step)
@@ -2014,46 +2008,46 @@ world.debugRays = false
 
 ## Contacts and events
 
-Set a function on a callback property of the world to receive its events. Every callback runs inside `world:step()` for the events of that step, in this order: contact begins, contact ends, hits, sensor begins, sensor ends and joint breaks. The world gathers the events of a step before the first callback runs. So a callback may destroy bodies, or even step the world again, and every event of the step still arrives.
+### world:on(event, listener, options)
 
-Body and shape handles passed to callbacks are new userdata every time. So compare them with `==`, and keep per-body state in `body.data` instead of using handles as table keys.
+Connects `listener` to an event of the world and returns a `Connection`. The table `options` takes `owner`, whose end disconnects the listener. The events are `contactBegin`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd` and `jointBreak`. Every listener runs inside `world:step()` for the events of that step, in this order: contact begins, contact ends, hits, sensor begins, sensor ends and joint breaks. The world gathers the events of a step before the first listener runs. So a listener may destroy bodies, or even step the world again, and every event of the step still arrives. A listener ends with its owner or with `disconnect` on its connection, and a name that is no event raises `The 2D physics world has no event "<name>".` with the names it has.
 
-Shapes decide which events they raise with the switches of the [shape options](#shape2d-options). A contact calls `onContactBegin` and `onContactEnd` when either of its shapes has `contactEvents` on, and `onHit` when either has `hitEvents` on. So quiet shapes, such as the debris of an explosion, turn them off on both sides. A sensor reports a visitor only when both shapes have `sensorEvents` on.
+Body and shape handles passed to listeners are new userdata every time. So compare them with `==`, and keep per-body state in `body.data` instead of using handles as table keys.
+
+Shapes decide which events they raise with the switches of the [shape options](#shape2d-options). A contact raises `contactBegin` and `contactEnd` when either of its shapes has `contactEvents` on, and `hit` when either has `hitEvents` on. So quiet shapes, such as the debris of an explosion, turn them off on both sides. A sensor reports a visitor only when both shapes have `sensorEvents` on.
 
 ### Contact tables
 
-The contact tables of `onContactBegin` and `onHit`, and the tables of [`body:contacts()`](#bodycontacts), tell what the contact did in the last step, in world units. The [guide](../2d/physics.md#what-a-contact-tells) explains what each value is good for.
+The contact tables of `contactBegin`, `contactEnd` and `hit`, and the tables of [`body:contacts()`](#bodycontacts), tell what the contact did in the last step, in world units. The [guide](../2d/physics.md#what-a-contact-tells) explains what each value is good for.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `x`, `y` | number | The first contact point, or `0, 0` without points. |
-| `normalX`, `normalY` | number | The contact normal as a unit vector, pointing from the first shape toward the second. So the second shape was hit from the side the normal points away from, and the first from the side it points to. |
+| `point` | `Vec2` or nil | The first contact point, or `nil` without points. |
+| `normal` | `Vec2` | The contact normal as a unit vector, pointing from the first shape toward the second. So the second shape was hit from the side the normal points away from, and the first from the side it points to. |
 | `speed` | number | How fast the shapes closed in along the normal before the step solved them, the fastest over the points, in world units per second. It is 0 for shapes that rest or move apart. |
-| `relativeVelocityX`, `relativeVelocityY` | number | The velocity of the second body relative to the first at the first point after the step, in world units per second. |
-| `force` | number | The force that presses the shapes together at the end of the step, in kilograms times world units per second squared. For a body at rest it is `body.mass` times the gravity. |
-| `points` | list | The one or two points of the contact. Each is a table with `x`, `y`, `separation`, `normalImpulse`, `tangentImpulse` and `approachSpeed`. |
+| `points` | list | The one or two points of the contact. Each is a table with `point`, `separation`, `normalImpulse` and `tangentImpulse`. |
+| `firstShape`, `secondShape` | `Shape2D` or nil | The two shapes of the contact, each `nil` once it is gone. |
 
 The fields of each point mean this:
 
 - The field `separation` is the distance between the surfaces there, negative while they overlap.
-- The fields `normalImpulse` and `tangentImpulse` are the impulses that pushed the shapes apart and held them along the surface in the last sub-step, in kilograms times world units per second.
-- The field `approachSpeed` is how fast the shapes closed in at that point.
+- The fields `normalImpulse` and `tangentImpulse` are the impulses that pushed the shapes apart and held them along the surface in the last sub-step, in kilograms times world units per second. The force that presses the shapes together is the sum of the normal impulses divided by the time of a sub-step, `dt / world.subSteps`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-world.onContactBegin = function(a, b, contact)
+world:on('contactBegin', function(first, second, contact)
     -- Damage grows with the speed of the impact, and the normal tells which side took it.
     if contact.speed > 300 then
-        print('Hard landing', contact.speed, contact.normalY > 0 and 'on top' or 'from below', #contact.points)
+        print('Hard landing', contact.speed, contact.normal.y > 0 and 'on top' or 'from below', #contact.points)
     end
-end
+end)
 ```
 
-### world.onContactBegin(a, b, contact)
+### contactBegin(first, second, contact)
 
-Called when two solid shapes start touching. The arguments `a` and `b` are the bodies of `contact.shapeA` and `contact.shapeB`. The table `contact` holds `shapeA`, `shapeB` and the fields of a [contact table](#contact-tables), where `speed` is how fast the shapes met.
+Raised when two solid shapes start touching. The arguments `first` and `second` are the bodies of `contact.firstShape` and `contact.secondShape`. The table `contact` is a [contact table](#contact-tables), where `speed` is how fast the shapes met.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2065,33 +2059,33 @@ local player = world:createBody({x = 0, y = 0})
 player:addBox(32, 48)
 player.data = {name = 'player', grounded = false}
 
-world.onContactBegin = function(a, b, contact)
-    for _, body in ipairs({a, b}) do
+world:on('contactBegin', function(first, second, contact)
+    for _, body in ipairs({first, second}) do
         if body.data and body.data.name == 'player' then
             body.data.grounded = true
         end
     end
-end
+end)
 ```
 
-### world.onContactEnd(a, b, contact)
+### contactEnd(first, second, contact)
 
-Called when two solid shapes stop touching. The table `contact` carries `shapeA` and `shapeB`. Its point, normal, speed, velocity and force are 0, and its `points` list is empty. When a shape was destroyed during the step, its body argument is `nil` and its shape handle reports `valid == false`.
+Raised when two solid shapes stop touching. The table `contact` carries `firstShape` and `secondShape`. It has no `point`, its normal and speed are 0, and its `points` list is empty. When a shape was destroyed during the step, its body argument is `nil` and so is its shape.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-world.onContactEnd = function(a, b, contact)
-    if a and b then
-        print('Separated', a.data, b.data)
+world:on('contactEnd', function(first, second, contact)
+    if first and second then
+        print('Separated', first.data, second.data)
     end
-end
+end)
 ```
 
-### world.onHit(a, b, contact)
+### hit(first, second, contact)
 
-Called when two solid shapes hit each other faster than `world.hitThreshold`. That is one meter per second, or `pixelsPerMeter` world units per second, unless the world sets it. The table `contact` has the fields of `onContactBegin`. So it holds the hit point, the normal and `speed`, the approach speed in world units per second. It also holds the points, the velocity and the force of the contact. Use it for impact sounds and damage.
+Raised when two solid shapes hit each other faster than `world.hitThreshold`. That is one meter per second, or `pixelsPerMeter` world units per second, unless the world sets it. The table `contact` is a [contact table](#contact-tables). So it holds the hit point, the normal and `speed`, the approach speed in world units per second, with the points of the contact. Use it for impact sounds and damage.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2101,14 +2095,14 @@ local audio = require('haylen.audio')
 local world = physics2d.newWorld({hitThreshold = 120})
 local thud = assets.load('sfx/thud.wav')
 
-world.onHit = function(a, b, contact)
-    audio.play(thud, {volume = math.min(1, contact.speed / 800), x = contact.x, y = contact.y})
-end
+world:on('hit', function(first, second, contact)
+    audio.play(thud, {volume = math.min(1, contact.speed / 800), x = contact.point.x, y = contact.point.y})
+end)
 ```
 
-### world.onSensorBegin(sensor, visitor, shapes)
+### sensorBegin(sensor, visitor, shapes)
 
-Called when a shape starts to overlap a sensor shape. The argument `sensor` is the body of the sensor shape, and `visitor` is the body of the other shape. The table `shapes` has the fields `sensorShape` and `visitorShape`.
+Raised when a shape starts to overlap a sensor shape. The argument `sensor` is the body of the sensor shape, and `visitor` is the body of the other shape. The table `shapes` has the fields `sensorShape` and `visitorShape`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2118,49 +2112,49 @@ local zone = world:createBody({type = 'static', x = 0, y = 200})
 zone:addBox(200, 40, {sensor = true})
 zone.data = {kind = 'water'}
 
-world.onSensorBegin = function(sensor, visitor, shapes)
+world:on('sensorBegin', function(sensor, visitor, shapes)
     if sensor.data and sensor.data.kind == 'water' then
         visitor.gravityScale = 0.3
     end
-end
+end)
 ```
 
-### world.onSensorEnd(sensor, visitor, shapes)
+### sensorEnd(sensor, visitor, shapes)
 
-Called when a shape stops overlapping a sensor shape, with the same arguments as `onSensorBegin`. When a shape was destroyed during the step, its body argument is `nil`.
+Raised when a shape stops overlapping a sensor shape, with the same arguments as `sensorBegin`. When a shape was destroyed during the step, its body argument is `nil`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-world.onSensorEnd = function(sensor, visitor, shapes)
+world:on('sensorEnd', function(sensor, visitor, shapes)
     if visitor then
         visitor.gravityScale = 1
     end
-end
+end)
 ```
 
-### world.onJointBreak(joint, info)
+### jointBreak(joint, info)
 
-Called for every joint that the step broke, because its force passed its `breakForce` or its torque passed its `breakTorque`. The handle `joint` already reports `valid == false`. The table `info` holds `bodyA` and `bodyB`, the bodies the joint held, each `nil` when it is gone. It also holds `forceX`, `forceY` and `torque`, the load that broke the joint, in world units.
+Raised for every joint that the step broke, because its force passed its `breakForce` or its torque passed its `breakTorque`. The handle `joint` already reports `valid == false`. The table `info` holds `first` and `second`, the bodies the joint held, each `nil` when it is gone. It also holds `force`, a `Vec2`, and `torque`, the load that broke the joint, in world units.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-world.onJointBreak = function(joint, info)
-    print('A joint broke under', math.abs(info.forceY), 'with', info.bodyB and info.bodyB.data)
-end
+world:on('jointBreak', function(joint, info)
+    print('A joint broke under', math.abs(info.force.y), 'with', info.second and info.second.data)
+end)
 ```
 
 ### world:readContactBegins(list)
 
-Fills the table `list` with one table for each contact that began in the last step and returns the count of contacts. It reads the events of `world.onContactBegin` without one call into Lua for each, so it suits a step with many events, such as a pile of thousands of bodies, as the [guide](../2d/physics.md#reading-events-in-one-call) explains. Each table holds these fields:
+Fills the table `list` with one table for each contact that began in the last step and returns the count of contacts. It reads the `contactBegin` events without one call into Lua for each, so it suits a step with many events, such as a pile of thousands of bodies, as the [guide](../2d/physics.md#reading-events-in-one-call) explains. Each table holds these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `dataA`, `dataB` | any | The `data` of the bodies of the two shapes, or `nil` for a body without data or one that is gone. |
-| `x`, `y`, `normalX`, `normalY`, `speed`, `relativeVelocityX`, `relativeVelocityY` and `force` | number | The numbers of the [contact table](#contact-tables), without its `points`. |
+| `firstData`, `secondData` | any | The `data` of the bodies of the two shapes, or `nil` for a body without data or one that is gone. |
+| `x`, `y`, `normalX`, `normalY` and `speed` | number | The point, the normal and the speed of the [contact table](#contact-tables) as numbers, with `0, 0` for a contact without points. |
 
 The list keeps its tables from one read to the next, and a read writes over them, so a step whose events fit the tables that the list already holds allocates nothing. Copy a value that must outlive the next read. The list may hold tables past the count from an earlier step, so a loop runs from 1 to the count. A `list` that is no table raises a bad argument error with `table expected`, and a destroyed world raises `The physics world was destroyed.`.
 
@@ -2174,7 +2168,7 @@ local function step(dt)
     world:step(dt)
     for index = 1, world:readContactBegins(begins) do
         local contact = begins[index]
-        if contact.dataA == 'player' or contact.dataB == 'player' then
+        if contact.firstData == 'player' or contact.secondData == 'player' then
             print('The player touched something at', contact.x, contact.y)
         end
     end
@@ -2183,11 +2177,11 @@ end
 
 ### world:readContactEnds(list)
 
-Fills `list` with the contacts that ended in the last step, the events of `world.onContactEnd`, as `world:readContactBegins()` does, and returns their count. Their numbers are 0.
+Fills `list` with the contacts that ended in the last step, the `contactEnd` events, as `world:readContactBegins()` does, and returns their count. Their numbers are 0.
 
 ### world:readHits(list)
 
-Fills `list` with the hits of the last step, the events of `world.onHit`, as `world:readContactBegins()` does, and returns their count. The field `speed` of each one is how fast its shapes met.
+Fills `list` with the hits of the last step, the `hit` events, as `world:readContactBegins()` does, and returns their count. The field `speed` of each one is how fast its shapes met.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2204,7 +2198,7 @@ end
 
 ### world:readSensorBegins(list)
 
-Fills `list` with one table for each visitor that entered a sensor in the last step, the events of `world.onSensorBegin`, and returns their count. Each table holds `sensorData` and `visitorData`, the `data` of the body of the sensor and of the body that entered it, each `nil` for a body without data or one that is gone. The list keeps its tables as the list of `world:readContactBegins()` does.
+Fills `list` with one table for each visitor that entered a sensor in the last step, the `sensorBegin` events, and returns their count. Each table holds `sensorData` and `visitorData`, the `data` of the body of the sensor and of the body that entered it, each `nil` for a body without data or one that is gone. The list keeps its tables as the list of `world:readContactBegins()` does.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2222,7 +2216,7 @@ end
 
 ### world:readSensorEnds(list)
 
-Fills `list` with the visitors that left a sensor in the last step, the events of `world.onSensorEnd`, as `world:readSensorBegins()` does, and returns their count.
+Fills `list` with the visitors that left a sensor in the last step, the `sensorEnd` events, as `world:readSensorBegins()` does, and returns their count.
 
 ## Rope
 
@@ -3440,11 +3434,11 @@ local ground = world:createBody({type = 'static', x = 0, y = 300})
 ground:addBox(1000, 40)
 local crate = world:createBody({x = 100, y = -400})
 crate:addBox(64, 64)
-world.onHit = function(a, b, contact)
-    if (a == crate or b == crate) and crate.valid and contact.speed > 400 then
-        physics2d.fracture(crate, {pieces = 10, impact = {contact.x, contact.y}})
+world:on('hit', function(first, second, contact)
+    if (first == crate or second == crate) and crate.valid and contact.speed > 400 then
+        physics2d.fracture(crate, {pieces = 10, impact = contact.point})
     end
-end
+end)
 
 scene.push({
     fixedUpdate = function(self, step)

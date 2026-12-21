@@ -144,12 +144,13 @@ TEST_F(BodyMotionTest, ListsItsContactsAndTheShapesInsideSensors) {
     Body2D zone = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 50.0F}});
     Shape sensor = zone.addBox({200.0F, 40.0F}, {.sensor = true});
     simulate(1.0F);
-    const std::vector<Body2D::Contact> contacts = crate.getContacts();
+    const std::vector<ContactEvent2D> contacts = crate.getContacts();
     ASSERT_EQ(contacts.size(), 1U);
-    EXPECT_NEAR(contacts[0].manifold.normal.y, 1.0F, 1e-3F);
-    EXPECT_GT(contacts[0].manifold.force, 0.0F);
+    EXPECT_EQ(contacts[0].first, crate);
+    EXPECT_NEAR(contacts[0].normal.y, 1.0F, 1e-3F);
+    EXPECT_GT(contacts[0].points[0].normalImpulse, 0.0F);
     EXPECT_EQ(sensor.getOverlaps().size(), 1U);
-    EXPECT_THROW((void)contacts[0].other.getOverlaps(), std::logic_error);
+    EXPECT_THROW((void)contacts[0].secondShape.getOverlaps(), std::logic_error);
 }
 
 TEST_F(BodyMotionTest, OpenChainsCollideAlongEveryListedSegment) {

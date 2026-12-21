@@ -15,7 +15,7 @@ local Collision = haylen.class('Collision', MapTest)
 Collision.code = [[
 local world = physics2d.newWorld({gravity = {0, 0}})
 local walls = world:addTileCollision(map)  -- Holds one static body per tile layer that collides and per object layer with collision.
-world.onSensorBegin = function(sensor, visitor) visitor.data.wet = true end  -- The pond and the pit are sensors.
+world:on('sensorBegin', function(sensor, visitor) visitor.data.wet = true end)  -- The pond and the pit are sensors.
 local ball = world:createBody({x = x, y = y, vx = 320, linearDamping = 0.3})
 ball:addCircle(10, {restitution = 0.8, mask = ~2})  -- Passes the fences of category 2.]]
 
@@ -57,16 +57,16 @@ function Collision:build()
     self.walls = self.collision:bodies()
     self.balls = {}
     -- Only balls carry data, while the shapes of the map that touch a sensor count for nothing.
-    self.world.onSensorBegin = function(sensor, visitor)
+    self.world:on('sensorBegin', function(sensor, visitor)
         if visitor.data then
             visitor.data.wet = visitor.data.wet + 1
         end
-    end
-    self.world.onSensorEnd = function(sensor, visitor)
+    end)
+    self.world:on('sensorEnd', function(sensor, visitor)
         if visitor and visitor.data then
             visitor.data.wet = visitor.data.wet - 1
         end
-    end
+    end)
 end
 
 -- Balls fly in any direction on the top-down map, and blue ones leave the fence category out of their mask.

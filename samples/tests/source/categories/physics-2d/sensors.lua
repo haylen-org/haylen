@@ -17,10 +17,10 @@ local Sensors = haylen.class('Sensors', PhysicsTest)
 
 Sensors.code = [[
 zone:addBox(520, 140, {sensor = true})  -- Reports overlaps and never collides.
-world.onSensorBegin = function(sensor, visitor) inside = inside + 1 end
-world.onSensorEnd = function(sensor, visitor) inside = inside - 1 end
-world.onContactBegin = function(a, b, contact) begun = begun + 1 end
-world.onHit = function(a, b, contact) spark(contact.x, contact.y, contact.speed) end]]
+world:on('sensorBegin', function(sensor, visitor) inside = inside + 1 end)
+world:on('sensorEnd', function(sensor, visitor) inside = inside - 1 end)
+world:on('contactBegin', function(a, b, contact) begun = begun + 1 end)
+world:on('hit', function(a, b, contact) spark(contact.point, contact.speed) end)]]
 
 Sensors.ground = 330
 Sensors.zone = {0, 185, 520, 140}
@@ -80,30 +80,30 @@ function Sensors:build()
     self.zone = self.world:createBody({type = 'static', x = zone[1], y = zone[2]})
     self.zone:addBox(zone[3], zone[4], {sensor = true})
 
-    self.world.onContactBegin = function(a, b, contact)
+    self.world:on('contactBegin', function(a, b, contact)
         self.counts.begin = self.counts.begin + 1
-    end
-    self.world.onContactEnd = function(a, b, contact)
+    end)
+    self.world:on('contactEnd', function(a, b, contact)
         self.counts.finish = self.counts.finish + 1
-    end
-    self.world.onHit = function(a, b, contact)
+    end)
+    self.world:on('hit', function(a, b, contact)
         self.counts.hits = self.counts.hits + 1
         if contact.speed > 260 then
-            self.sparks:fire(contact.x, contact.y, math.min(1.4, 0.5 + contact.speed / 900))
+            self.sparks:fire(contact.point.x, contact.point.y, math.min(1.4, 0.5 + contact.speed / 900))
         end
         self:note(string.format('A ball hit %s at %.0f units a second.', self:struck(a, b), contact.speed))
-    end
-    self.world.onSensorBegin = function(sensor, visitor, shapes)
+    end)
+    self.world:on('sensorBegin', function(sensor, visitor, shapes)
         visitor.data.inside = true
         self.pulse = 1
         self:note('A ball entered the zone.')
-    end
-    self.world.onSensorEnd = function(sensor, visitor, shapes)
+    end)
+    self.world:on('sensorEnd', function(sensor, visitor, shapes)
         if visitor then
             visitor.data.inside = false
             self:note('A ball left the zone.')
         end
-    end
+    end)
 end
 
 -- Names what a ball struck, which is the other body of the hit.

@@ -11,7 +11,7 @@
 
 #include "2d/physics/ScriptedHandle.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
-#include "haylen/2d/physics/ContactManifold2D.hpp"
+#include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -57,11 +57,11 @@ class Physics2DBinding final {
     static void install(lua_State* L);
 
     // Pushes a body, shape or joint handle that belongs to the Lua world object at `worldIndex`.
-    // Sets the fields of a contact manifold on the table on top of the stack: `x`, `y`, `normalX`, `normalY`, `speed`, `relativeVelocityX`, `relativeVelocityY`, `force` and `points`, a list of `{x, y, separation, normalImpulse, tangentImpulse, approachSpeed}`.
-    static void setManifold(lua_State* L, const haylen::physics2d::ContactManifold2D& manifold);
+    // Pushes a contact as `{point, normal, speed, points, firstShape, secondShape}`, whose `point` is its first point, or `nil` without points, and whose `points` lists `{point, separation, normalImpulse, tangentImpulse}`.
+    static void pushContact(lua_State* L, int worldIndex, const haylen::physics2d::ContactEvent2D& contact);
 
-    // Sets the numbers of a contact manifold on the table on top of the stack, every field of `setManifold` but `points`, which allocates nothing on a table that held them before.
-    static void setManifoldNumbers(lua_State* L, const haylen::physics2d::ContactManifold2D& manifold);
+    // Sets the numbers of a contact on the table on top of the stack, `x`, `y`, `normalX`, `normalY` and `speed`, which allocates nothing on a table that held them before.
+    static void setContactNumbers(lua_State* L, const haylen::physics2d::ContactEvent2D& contact);
 
     template <typename Handle> static void push(lua_State* L, int worldIndex, Handle handle) {
         const int owner = lua_absindex(L, worldIndex);
@@ -86,6 +86,7 @@ class Physics2DBinding final {
     static constexpr int kDefaultThreads = 4;
 
     static void setNumber(lua_State* L, const char* name, float value);
+    static void pushShapeOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Shape& shape);
     static int newWorld(lua_State* L);
     static int open(lua_State* L);
 };

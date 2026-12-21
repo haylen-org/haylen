@@ -1,4 +1,4 @@
--- A hit benchmark for Lua: 4000 boxes fall onto a floor and into each other with hit events on, and the same pile steps twice, once hearing every hit through `world.onHit` and once reading the hits of each step with one `world:readHits(list)`. It logs the average CPU milliseconds of a step with its events and the hits that Lua saw.
+-- A hit benchmark for Lua: 4000 boxes fall onto a floor and into each other with hit events on, and the same pile steps twice, once hearing every hit through the `hit` event of the world and once reading the hits of each step with one `world:readHits(list)`. It logs the average CPU milliseconds of a step with its events and the hits that Lua saw.
 local physics2d = require('haylen.physics2d')
 
 local ContactEvents = {}
@@ -27,9 +27,9 @@ function ContactEvents.measure(mode)
     local world = ContactEvents.newPile()
     local hits, list = 0, {}
     if mode == 'callbacks' then
-        world.onHit = function()
+        world:on('hit', function()
             hits = hits + 1
-        end
+        end)
     end
 
     collectgarbage()

@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "2d/physics/Box2DConverter.hpp"
+#include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Polygon.hpp"
@@ -430,13 +431,13 @@ std::vector<Shape> Body2D::getShapes() const {
     return result;
 }
 
-std::vector<Body2D::Contact> Body2D::getContacts() const {
+std::vector<ContactEvent2D> Body2D::getContacts() const {
     const b2BodyId body = b2LoadBodyId(checkedId());
     std::vector<b2ContactData> data(static_cast<std::size_t>(b2Body_GetContactCapacity(body)));
     data.resize(static_cast<std::size_t>(b2Body_GetContactData(body, data.data(), static_cast<int>(data.size()))));
 
     const float scale = world->getPixelsPerMeter();
-    std::vector<Contact> contacts;
+    std::vector<ContactEvent2D> contacts;
     for (const b2ContactData& contact : data) {
         if (contact.manifold.pointCount == 0) {
             continue;
@@ -444,13 +445,13 @@ std::vector<Body2D::Contact> Body2D::getContacts() const {
 
         // The manifold reads from the first shape toward the second, and the contact reads from the shape of this body.
         const bool first = B2_ID_EQUALS(b2Shape_GetBody(contact.shapeIdA), body);
-        ContactManifold2D manifold = Box2DConverter::toManifold(contact.manifold, b2Shape_GetBody(contact.shapeIdA), b2Shape_GetBody(contact.shapeIdB), scale, world->getLastStep() / static_cast<float>(world->getSubSteps()));
+        ContactEvent2D read = first ? Box2DConverter::toContact(world, contact.shapeIdA, contact.shapeIdB) : Box2DConverter::toContact(world, contact.shapeIdB, contact.shapeIdA);
+        Box2DConverter::readManifold(read, contact.manifold, b2Shape_GetBody(contact.shapeIdA), scale);
         if (!first) {
-            manifold.normal = -manifold.normal;
-            manifold.relativeVelocity = -manifold.relativeVelocity;
+            read.normal = -read.normal;
         }
 
-        contacts.push_back({.shape = {world, b2StoreShapeId(first ? contact.shapeIdA : contact.shapeIdB)}, .other = {world, b2StoreShapeId(first ? contact.shapeIdB : contact.shapeIdA)}, .manifold = manifold});
+        contacts.push_back(read);
     }
 
     return contacts;

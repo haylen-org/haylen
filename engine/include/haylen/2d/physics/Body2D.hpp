@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/physics/ContactManifold2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -16,6 +15,7 @@
 namespace haylen::physics2d {
 
 class World2D;
+struct ContactEvent2D;
 
 // Handle to a rigid body. Every length is in world units and every mass in kilograms, so forces and impulses scale with world units and torques, inertias and angular impulses with squared world units, and the world converts them all to meters for the solver.
 class Body2D final {
@@ -56,13 +56,6 @@ class Body2D final {
         float mass = 0.0F;
         math::Vec2 center{};
         float inertia = 0.0F;
-    };
-
-    // A contact of the body that touches now: its own shape, the other shape and what the contact did in the last step, read from this body, so the normal points from its shape toward the other one and the relative velocity is that of the other body.
-    struct Contact {
-        Shape shape;
-        Shape other;
-        ContactManifold2D manifold;
     };
 
     Body2D() = default;
@@ -145,8 +138,8 @@ class Body2D final {
 
     [[nodiscard]] std::vector<Shape> getShapes() const;
 
-    // Returns the contacts of the shapes of the body that touch now.
-    [[nodiscard]] std::vector<Contact> getContacts() const;
+    // Returns the contacts of the shapes of the body that touch now, as the last step solved them, each read from this body: the body is `first`, its shape `firstShape`, and the normal points from it toward the other body.
+    [[nodiscard]] std::vector<ContactEvent2D> getContacts() const;
 
     // Returns the outlines of every shape in world space for drawing, as `Shape::getOutline` makes them, with the segments of each chain joined into one outline that a loop closes.
     [[nodiscard]] std::vector<Shape::Outline> getOutlines() const;

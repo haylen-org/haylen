@@ -38,23 +38,21 @@ class ContactTest : public ::testing::Test {
     Body2D crate = world.createBody({.position = {0.0F, 0.0F}, .velocity = {0.0F, kSpeed}});
 };
 
-// A contact that begins reports the impact the step solved: the approach speed of its points before the solve, the impulse that stopped the crate and the force it stands for, and how the bodies move after it.
+// A contact that begins reports the impact the step solved: how fast its points closed in before the solve, the normal, the impulse of each point that stopped the crate and where the points are.
 TEST_F(ContactTest, ReportsTheImpactOfAContactThatBegins) {
     const std::vector<ContactEvent2D> begins = stepUntilContact();
     ASSERT_EQ(begins.size(), 1U);
-    const ContactManifold2D& impact = begins[0].manifold;
+    const ContactEvent2D& impact = begins[0];
     ASSERT_EQ(impact.pointCount, 2U);
-    EXPECT_NEAR(impact.approachSpeed, kSpeed, kSpeed * 0.05F);
+    EXPECT_NEAR(impact.speed, kSpeed, kSpeed * 0.05F);
     EXPECT_NEAR(std::fabs(impact.normal.y), 1.0F, 1e-4F);
-    EXPECT_FLOAT_EQ(impact.force, (impact.points[0].normalImpulse + impact.points[1].normalImpulse) / (kStep / static_cast<float>(world.getSubSteps())));
+    EXPECT_GT(impact.points[0].normalImpulse + impact.points[1].normalImpulse, 0.0F);
     EXPECT_NEAR(impact.points[0].point.y, 190.0F, 2.0F);
     EXPECT_LT(impact.points[0].separation, 1.0F);
-
-    // The step stopped the crate, so it no longer moves against the floor.
-    EXPECT_LT(impact.relativeVelocity.getLength(), kSpeed * 0.05F);
+    EXPECT_EQ(impact.getPoints().size(), 2U);
 }
 
-// A hit reports the approach speed of Box2D and the points and impulses of the contact it hit with.
+// A hit reports the approach speed and the points of the contact it hit with.
 TEST_F(ContactTest, ReportsTheContactOfAHit) {
     std::vector<ContactEvent2D> hits;
     for (int step = 0; step < 120 && hits.empty(); ++step) {
@@ -63,11 +61,11 @@ TEST_F(ContactTest, ReportsTheContactOfAHit) {
     }
 
     ASSERT_EQ(hits.size(), 1U);
-    EXPECT_NEAR(hits[0].manifold.approachSpeed, kSpeed, kSpeed * 0.05F);
-    EXPECT_EQ(hits[0].manifold.pointCount, 2U);
+    EXPECT_NEAR(hits[0].speed, kSpeed, kSpeed * 0.05F);
+    EXPECT_EQ(hits[0].pointCount, 2U);
 }
 
-// A crate at rest on the floor pushes it with its weight, so the force of its contact is its mass times the gravity, and it closes in on nothing.
+// A crate at rest on the floor pushes it with its weight, so the impulses of its contact over a sub-step stand for its mass times the gravity, and it closes in on nothing.
 TEST(ContactRestTest, ReportsTheWeightOfABodyAtRest) {
     World2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});
     Body2D floor = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 100.0F}});
@@ -75,16 +73,22 @@ TEST(ContactRestTest, ReportsTheWeightOfABodyAtRest) {
     Body2D crate = world.createBody({.position = {0.0F, 70.0F}});
     crate.addBox({40.0F, 40.0F});
 
+    constexpr float kStep = 1.0F / 60.0F;
     for (int step = 0; step < 120; ++step) {
-        world.step(1.0F / 60.0F);
+        world.step(kStep);
     }
 
-    const std::vector<Body2D::Contact> contacts = crate.getContacts();
+    const std::vector<ContactEvent2D> contacts = crate.getContacts();
     ASSERT_EQ(contacts.size(), 1U);
-    const ContactManifold2D& resting = contacts[0].manifold;
+    const ContactEvent2D& resting = contacts[0];
+    EXPECT_EQ(resting.first, crate);
+    EXPECT_EQ(resting.second, floor);
     EXPECT_EQ(resting.pointCount, 2U);
-    EXPECT_NEAR(resting.force, crate.getMass() * 980.0F, crate.getMass() * 980.0F * 0.02F);
-    EXPECT_LT(resting.approachSpeed, 20.0F);
+
+    const float subStep = kStep / static_cast<float>(world.getSubSteps());
+    const float force = (resting.points[0].normalImpulse + resting.points[1].normalImpulse) / subStep;
+    EXPECT_NEAR(force, crate.getMass() * 980.0F, crate.getMass() * 980.0F * 0.02F);
+    EXPECT_LT(resting.speed, 20.0F);
     EXPECT_NEAR(resting.normal.y, 1.0F, 1e-4F);
     EXPECT_NEAR(resting.points[0].point.y, 90.0F, 1.0F);
 }

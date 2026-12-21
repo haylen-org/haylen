@@ -670,29 +670,28 @@ void World2D::readContactEvents() const {
 
     auto* self = const_cast<World2D*>(this);
     const b2ContactEvents contacts = b2World_GetContactEvents(b2LoadWorldId(getHandle()));
-    const float subStep = lastStep / static_cast<float>(subSteps);
     for (int index = 0; index < contacts.beginCount; ++index) {
         const b2ContactBeginTouchEvent& event = contacts.beginEvents[index];
-        events.contactBegins.push_back({.first = {self, b2StoreShapeId(event.shapeIdA)}, .second = {self, b2StoreShapeId(event.shapeIdB)}, .manifold = Box2DConverter::toSolvedManifold(event.contactId, pixelsPerMeter, subStep)});
+        events.contactBegins.push_back(Box2DConverter::toSolvedContact(self, event.shapeIdA, event.shapeIdB, event.contactId, pixelsPerMeter));
     }
 
     for (int index = 0; index < contacts.endCount; ++index) {
         const b2ContactEndTouchEvent& event = contacts.endEvents[index];
-        events.contactEnds.push_back({.first = {self, b2StoreShapeId(event.shapeIdA)}, .second = {self, b2StoreShapeId(event.shapeIdB)}});
+        events.contactEnds.push_back(Box2DConverter::toContact(self, event.shapeIdA, event.shapeIdB));
     }
 
     // A hit whose contact ended within the step keeps the point and normal Box2D recorded for it.
     for (int index = 0; index < contacts.hitCount; ++index) {
         const b2ContactHitEvent& event = contacts.hitEvents[index];
-        ContactManifold2D hit = Box2DConverter::toSolvedManifold(event.contactId, pixelsPerMeter, subStep);
+        ContactEvent2D hit = Box2DConverter::toSolvedContact(self, event.shapeIdA, event.shapeIdB, event.contactId, pixelsPerMeter);
         if (hit.pointCount == 0) {
             hit.pointCount = 1;
             hit.points[0].point = Box2DConverter::toPixels(event.point, pixelsPerMeter);
             hit.normal = {event.normal.x, event.normal.y};
         }
 
-        hit.approachSpeed = event.approachSpeed * pixelsPerMeter;
-        events.contactHits.push_back({.first = {self, b2StoreShapeId(event.shapeIdA)}, .second = {self, b2StoreShapeId(event.shapeIdB)}, .manifold = hit});
+        hit.speed = event.approachSpeed * pixelsPerMeter;
+        events.contactHits.push_back(hit);
     }
 }
 
@@ -708,11 +707,11 @@ void World2D::readSensorEvents() const {
     auto* self = const_cast<World2D*>(this);
     const b2SensorEvents sensors = b2World_GetSensorEvents(b2LoadWorldId(getHandle()));
     for (int index = 0; index < sensors.beginCount; ++index) {
-        events.sensorBegins.push_back({.sensor = {self, b2StoreShapeId(sensors.beginEvents[index].sensorShapeId)}, .visitor = {self, b2StoreShapeId(sensors.beginEvents[index].visitorShapeId)}});
+        events.sensorBegins.push_back(Box2DConverter::toSensorEvent(self, sensors.beginEvents[index].sensorShapeId, sensors.beginEvents[index].visitorShapeId));
     }
 
     for (int index = 0; index < sensors.endCount; ++index) {
-        events.sensorEnds.push_back({.sensor = {self, b2StoreShapeId(sensors.endEvents[index].sensorShapeId)}, .visitor = {self, b2StoreShapeId(sensors.endEvents[index].visitorShapeId)}});
+        events.sensorEnds.push_back(Box2DConverter::toSensorEvent(self, sensors.endEvents[index].sensorShapeId, sensors.endEvents[index].visitorShapeId));
     }
 }
 

@@ -14,12 +14,12 @@ local Scenery = require('categories.physics-2d.scenery')
 local Collisions = haylen.class('Collisions', PhysicsTest)
 
 Collisions.code = [[
-world.onContactBegin = function(a, b, contact)
-    mark(contact.points, contact.normalX, contact.normalY, contact.relativeVelocityX, contact.relativeVelocityY)
-    label(contact.speed, contact.force)  -- How fast they met and how hard they press.
-end
+world:on('contactBegin', function(a, b, contact)
+    mark(contact.points, contact.normal, b:velocityAt(contact.point) - a:velocityAt(contact.point))
+    label(contact.speed, contact.points[1].normalImpulse)  -- How fast they met and how hard they press.
+end)
 -- The weight of the crate counts only the contacts that hold it from below.
-for _, contact in ipairs(crate:contacts()) do weight = weight + (contact.normalY > 0.5 and contact.force or 0) end]]
+for _, contact in ipairs(crate:contacts()) do weight = weight + (contact.normal.y > 0.5 and push(contact) or 0) end]]
 
 -- Impacts slower than this many units per second only push, so the marks show the landings and not the settling.
 Collisions.slowest = 40
@@ -78,7 +78,7 @@ function Collisions:build()
     self.last, self.shownImpact = nil, nil
     self:set('status', {text = 'Throw a ball or drop a crate to see its impact.'})
     self.time, self.clock, self.thrown = 0, 0, 0
-    self.world.onContactBegin = function(a, b, contact) self:record(a, b, contact) end
+    self.world:on('contactBegin', function(a, b, contact) self:record(a, b, contact) end)
     for index, x in ipairs({-180, 60, 600}) do
         self:addCrate(x, Collisions.ground - 30 - index * 5, 50 + index * 10)
     end
@@ -127,8 +127,9 @@ function Collisions:record(a, b, contact)
     if contact.speed < Collisions.slowest then
         return
     end
-    local normalX, normalY = contact.normalX, contact.normalY
-    local velocityX, velocityY = contact.relativeVelocityX, contact.relativeVelocityY
+    local normalX, normalY = contact.normal.x, contact.normal.y
+    local kept = b:velocityAt(contact.point) - a:velocityAt(contact.point)
+    local velocityX, velocityY = kept.x, kept.y
     local mover, other = b, a
     if b.type == 'static' or (a.type ~= 'static' and normalY > 0.5) then
         mover, other = a, b
@@ -136,11 +137,11 @@ function Collisions:record(a, b, contact)
     end
     local points = {}
     for index, point in ipairs(contact.points) do
-        points[index] = {point.x, point.y}
+        points[index] = {point.point.x, point.point.y}
     end
     local impact = {
-        x = contact.x, y = contact.y, normalX = normalX, normalY = normalY, velocityX = velocityX, velocityY = velocityY,
-        speed = contact.speed, force = contact.force, weight = mover.mass * self.world.gravity.y, points = points, time = self.time,
+        x = contact.point.x, y = contact.point.y, normalX = normalX, normalY = normalY, velocityX = velocityX, velocityY = velocityY,
+        speed = contact.speed, force = self:force(contact), weight = mover.mass * self.world.gravity.y, points = points, time = self.time,
         mover = mover.data.name, other = other.data.name,
     }
     table.insert(self.impacts, 1, impact)
@@ -156,12 +157,21 @@ function Collisions.side(impact)
     return impact.normalX < 0 and 'from the left' or 'from the right'
 end
 
+-- The force of a contact: the impulses that its points pushed with in the last sub-step, over the time of a sub-step.
+function Collisions:force(contact)
+    local impulse = 0
+    for _, point in ipairs(contact.points) do
+        impulse = impulse + point.normalImpulse
+    end
+    return impulse * self.world.subSteps / self.step
+end
+
 -- The force with which the body presses down on what holds it, from its contacts whose normal points down from it.
-function Collisions.weight(body)
+function Collisions:weight(body)
     local force = 0
     for _, contact in ipairs(body:contacts()) do
-        if contact.normalY > 0.5 then
-            force = force + contact.force
+        if contact.normal.y > 0.5 then
+            force = force + self:force(contact)
         end
     end
     return force
@@ -193,6 +203,7 @@ function Collisions:update(dt)
 end
 
 function Collisions:fixedUpdate(step)
+    self.step = step
     self:simulate(self.world, step)
 end
 
@@ -265,7 +276,7 @@ function Collisions:draw(area)
         placed[index] = nil
     end
     for _, body in ipairs(self.bodies) do
-        local force = body.valid and body.data.name == 'a crate' and Collisions.weight(body) or 0
+        local force = body.valid and body.data.name == 'a crate' and self:weight(body) or 0
         if force > 0 then
             self:place(tostring(PhysicsTest.round(force)), body.x, body.y)
         end

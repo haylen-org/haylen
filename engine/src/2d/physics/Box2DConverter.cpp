@@ -14,38 +14,51 @@ math::Vec2 Box2DConverter::toPixels(b2Vec2 value, float scale) noexcept {
     return {value.x * scale, value.y * scale};
 }
 
-// Box2D keeps the points of a solved manifold relative to the center of mass of each body, the relative normal velocity of each point from before the solve, negative while the shapes close in, and the impulses of the last sub-step.
-ContactManifold2D Box2DConverter::toManifold(const b2Manifold& manifold, b2BodyId first, b2BodyId second, float scale, float subStepSeconds) noexcept {
-    ContactManifold2D result{.pointCount = static_cast<std::size_t>(std::clamp(manifold.pointCount, 0, static_cast<int>(ContactManifold2D::kMaxPoints))), .normal = {manifold.normal.x, manifold.normal.y}};
+ContactEvent2D Box2DConverter::toContact(World2D* world, b2ShapeId first, b2ShapeId second) {
+    ContactEvent2D contact{.firstShape = {world, b2StoreShapeId(first)}, .secondShape = {world, b2StoreShapeId(second)}};
+    if (b2Shape_IsValid(first)) {
+        contact.first = {world, b2StoreBodyId(b2Shape_GetBody(first))};
+    }
+
+    if (b2Shape_IsValid(second)) {
+        contact.second = {world, b2StoreBodyId(b2Shape_GetBody(second))};
+    }
+
+    return contact;
+}
+
+SensorEvent2D Box2DConverter::toSensorEvent(World2D* world, b2ShapeId sensor, b2ShapeId visitor) {
+    const ContactEvent2D pair = toContact(world, sensor, visitor);
+    return {.sensor = pair.first, .visitor = pair.second, .sensorShape = pair.firstShape, .visitorShape = pair.secondShape};
+}
+
+// Box2D keeps the points of a solved manifold relative to the center of mass of the first body, the relative normal velocity of each point from before the solve, negative while the shapes close in, and the impulses of the last sub-step.
+void Box2DConverter::readManifold(ContactEvent2D& contact, const b2Manifold& manifold, b2BodyId first, float scale) noexcept {
+    contact.pointCount = static_cast<std::size_t>(std::clamp(manifold.pointCount, 0, static_cast<int>(ContactEvent2D::kMaxPoints)));
+    contact.normal = {manifold.normal.x, manifold.normal.y};
+    contact.speed = 0.0F;
+
     const b2Vec2 center = b2Body_GetWorldCenter(first);
-    for (std::size_t index = 0; index < result.pointCount; ++index) {
+    for (std::size_t index = 0; index < contact.pointCount; ++index) {
         const b2ManifoldPoint& source = manifold.points[index];
-        ContactPoint2D& point = result.points[index];
+        ContactPoint2D& point = contact.points[index];
         point.point = toPixels(b2Add(center, source.anchorA), scale);
         point.separation = source.separation * scale;
         point.normalImpulse = source.normalImpulse * scale;
         point.tangentImpulse = source.tangentImpulse * scale;
-        point.approachSpeed = std::max(-source.normalVelocity, 0.0F) * scale;
-        result.force += point.normalImpulse;
-        result.approachSpeed = std::max(result.approachSpeed, point.approachSpeed);
+        contact.speed = std::max(contact.speed, -source.normalVelocity * scale);
     }
-
-    if (result.pointCount > 0) {
-        const b2Vec2 at = b2Add(center, manifold.points[0].anchorA);
-        result.relativeVelocity = toPixels(b2Sub(b2Body_GetWorldPointVelocity(second, at), b2Body_GetWorldPointVelocity(first, at)), scale);
-    }
-
-    result.force = subStepSeconds > 0.0F ? result.force / subStepSeconds : 0.0F;
-    return result;
 }
 
-ContactManifold2D Box2DConverter::toSolvedManifold(b2ContactId contact, float scale, float subStepSeconds) {
+ContactEvent2D Box2DConverter::toSolvedContact(World2D* world, b2ShapeId first, b2ShapeId second, b2ContactId contact, float scale) {
+    ContactEvent2D result = toContact(world, first, second);
     if (!b2Contact_IsValid(contact)) {
-        return {};
+        return result;
     }
 
     const b2ContactData data = b2Contact_GetData(contact);
-    return toManifold(data.manifold, b2Shape_GetBody(data.shapeIdA), b2Shape_GetBody(data.shapeIdB), scale, subStepSeconds);
+    readManifold(result, data.manifold, b2Shape_GetBody(data.shapeIdA), scale);
+    return result;
 }
 
 b2BodyType Box2DConverter::toBodyType(Body2D::Type type) noexcept {
