@@ -639,8 +639,8 @@ struct Renderer3D::State {
         std::array<float, 4> volume{};
     };
 
-    // The block of the layers of the standard surface, `mesh3d_layers` of `mesh3d.glsl`, laid out under the std140 rules, with two rows for each map of the layers.
-    struct LayersBlock {
+    // The block of the extensions of the standard surface, `mesh3d_extensions` of `mesh3d.glsl`, laid out under the std140 rules, with two rows for each map of the material.
+    struct ExtensionsBlock {
         std::array<float, 4> clearcoat{};
         std::array<float, 4> sheen{};
         std::array<float, 4> specular{};
@@ -803,7 +803,7 @@ struct Renderer3D::State {
     static constexpr int kViewBlock = 0;
     static constexpr int kDrawBlock = 2;
     static constexpr int kMaterialBlock = 6;
-    static constexpr int kLayersBlock = 7;
+    static constexpr int kExtensionsBlock = 7;
     static constexpr int kLightsBlock = 3;
     static constexpr int kShadowsBlock = 4;
     static constexpr int kTransmissionBlock = 5;
@@ -812,9 +812,9 @@ struct Renderer3D::State {
     static constexpr std::array<std::string_view, 3> kTimeUniforms{"haylen_view_time", "haylen_view_previous_time", "haylen_draw_time"};
     static constexpr std::size_t kCopySamplerSlot = 11;
 
-    // The texture array of the maps of the layers of a material and its sampler, which repeats, since the standard surface wraps each map by its own wrap.
-    static constexpr std::size_t kLayerTextureSlot = 9;
-    static constexpr std::size_t kLayerSamplerSlot = 7;
+    // The texture array of the maps of a material and its sampler, which repeats, since the standard surface wraps each map by its own wrap.
+    static constexpr std::size_t kMapTextureSlot = 9;
+    static constexpr std::size_t kMapSamplerSlot = 7;
     static constexpr std::size_t kNoMask = std::numeric_limits<std::size_t>::max();
 
     // The entries of the frame in the upper half of their range name the transitions of the frame, in their order, and the ones below it name views.
@@ -896,8 +896,8 @@ struct Renderer3D::State {
     static constexpr std::uint32_t kPcssBit = 1U << 30U;
     static constexpr std::uint32_t kMomentsBit = 1U << 31U;
 
-    // The layers of a lit material pick programs of their own at a bit past every key of the pipelines but their own, which only the views ask for, while the sort keys of the draws leave it out, since the material of a draw is part of its key.
-    static constexpr std::uint64_t kLayersBit = 1ULL << 54U;
+    // The extensions of a lit material pick programs of their own at a bit past every key of the pipelines but their own, which only the views ask for, while the sort keys of the draws leave it out, since the material of a draw is part of its key.
+    static constexpr std::uint64_t kExtensionsBit = 1ULL << 54U;
 
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
     static constexpr gpu::Device::PixelFormat kTransmittanceFormat = gpu::Device::PixelFormat::Rgba16Float;
@@ -989,11 +989,11 @@ struct Renderer3D::State {
     static constexpr std::size_t kInstanceRecordsStorage = 2;
     static constexpr std::size_t kInstanceIndexSize = sizeof(std::uint32_t);
 
-    // The feature of the layers of a lit material.
-    static constexpr std::string_view kLayersFeature = "layers";
+    // The feature of the extensions of a lit material.
+    static constexpr std::string_view kExtensionsFeature = "extensions";
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 19> kFeatureBits{{{kSoftBit, "soft"}, {kLitBit, "lit"}, {kLayersBit, kLayersFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}}};
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 19> kFeatureBits{{{kSoftBit, "soft"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}}};
     // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for.
     static constexpr std::string_view kFragmentDepth = "fragdepth";
     static constexpr std::size_t kViewDepthSlot = 14;
@@ -1075,8 +1075,8 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D::LightOptions& light) noexcept;
     [[nodiscard]] static MaterialBlock makeMaterialBlock(const Material3D::Options& options, AlphaDraw alpha, float noise) noexcept;
-    [[nodiscard]] static LayersBlock makeLayersBlock(const Material3D::Options& options) noexcept;
-    static void checkLayerCoordinates(const Mesh3D& mesh, const Material3D& material);
+    [[nodiscard]] static ExtensionsBlock makeExtensionsBlock(const Material3D::Options& options) noexcept;
+    static void checkMapCoordinates(const Mesh3D& mesh, const Material3D& material);
     void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
 
     [[nodiscard]] bool waitsForShaders();
@@ -1456,7 +1456,7 @@ std::uint32_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
     const bool coordinates = mesh.has(MeshData3D::Semantic::Uv0);
     const bool lit = options.model == Material3D::Model::Lit;
     const bool shaded = material.hasShader();
-    const bool layered = !shaded && lit && coordinates && (options.layerTexture.isValid() || options.flakes > 0.0F);
+    const bool layered = !shaded && lit && coordinates && (options.mapTexture.isValid() || options.flakes > 0.0F);
     const bool maps = !shaded && lit && coordinates && (material.hasSurfaceTextures() || (transmits && (options.baseColorTexture.isValid() || layered)));
     std::uint32_t variant = 0;
     if (coordinates && (shaded || options.baseColorTexture.isValid() || maps || layered)) {
@@ -1728,13 +1728,13 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
         asked.emplace_back("outline");
     }
 
-    // The standard surface draws the layers of every material that has them, while a surface shader of its own gives the layers only where its variants take them.
+    // The standard surface draws the extensions of every material that has them, while a surface shader of its own gives them only where its variants take them.
     const std::vector<std::string_view> declared = shader.getFeatures();
     const bool standard = meshShader && shader == *meshShader;
-    const bool layered = standard || std::ranges::find(declared, kLayersFeature) != declared.end();
+    const bool layered = standard || std::ranges::find(declared, kExtensionsFeature) != declared.end();
     for (const auto& [bit, feature] : kFeatureBits) {
         const bool readThroughMaps = bit == kTextureBit && (bits & kMapsBit) != 0;
-        const bool unlayered = bit == kLayersBit && !layered;
+        const bool unlayered = bit == kExtensionsBit && !layered;
         if ((bits & bit) != 0 && !readThroughMaps && !unlayered) {
             asked.push_back(feature);
         }
@@ -1810,9 +1810,9 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
             gpu.applyUniforms(kMaterialBlock, std::as_bytes(std::span(&block, 1)));
         }
 
-        if (declares(kLayersBlock)) {
-            const LayersBlock block = makeLayersBlock(options);
-            gpu.applyUniforms(kLayersBlock, std::as_bytes(std::span(&block, 1)));
+        if (declares(kExtensionsBlock)) {
+            const ExtensionsBlock block = makeExtensionsBlock(options);
+            gpu.applyUniforms(kExtensionsBlock, std::as_bytes(std::span(&block, 1)));
         }
 
         return;
@@ -1954,7 +1954,7 @@ void Renderer3D::State::foldSurface(View& view, const Mesh3D& mesh, const Materi
     foldTexture(view, options.normalTexture);
     foldTexture(view, options.occlusionTexture);
     foldTexture(view, options.emissiveTexture);
-    foldTexture(view, options.layerTexture);
+    foldTexture(view, options.mapTexture);
 }
 
 // A texture folds its number and the revision of its pixels, and a texture that the GPU draws into keeps the view from holding still.
@@ -2022,21 +2022,21 @@ Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Mate
     };
 }
 
-// A map of the layers that reads the second texture coordinates needs a mesh that has them, since a mesh without them gives the first ones in their place.
-void Renderer3D::State::checkLayerCoordinates(const Mesh3D& mesh, const Material3D& material) {
+// A map that reads the second texture coordinates needs a mesh that has them, since a mesh without them gives the first ones in their place.
+void Renderer3D::State::checkMapCoordinates(const Mesh3D& mesh, const Material3D& material) {
     if (material.hasShader() || mesh.has(MeshData3D::Semantic::Uv1)) {
         return;
     }
 
-    for (const Material3D::LayerMap* map : Material3D::getLayerMaps(material.getOptions())) {
+    for (const Material3D::Map* map : Material3D::getMaps(material.getOptions())) {
         if (map->layer >= 0 && map->texCoord == 1) {
-            throw std::invalid_argument("A map of the layers of a material reads the second texture coordinates, which the mesh it draws lacks. Give the mesh second texture coordinates, or set the \"texCoord\" of the map to 0.");
+            throw std::invalid_argument("A map of a material reads the second texture coordinates, which the mesh it draws lacks. Give the mesh second texture coordinates, or set the \"texCoord\" of the map to 0.");
         }
     }
 }
 
-// The rows of each map of the layers turn its texture coordinates by the texture transform of glTF, the scale, then the turn and then the offset, and name its layer, its set of texture coordinates and its wraps, whose codes are the values of `graphics::Texture::Wrap`.
-Renderer3D::State::LayersBlock Renderer3D::State::makeLayersBlock(const Material3D::Options& options) noexcept {
+// The rows of each map of the material turn its texture coordinates by the texture transform of glTF, the scale, then the turn and then the offset, and name its layer, its set of texture coordinates and its wraps, whose codes are the values of `graphics::Texture::Wrap`.
+Renderer3D::State::ExtensionsBlock Renderer3D::State::makeExtensionsBlock(const Material3D::Options& options) noexcept {
     const math::Color sheen = options.sheenColor.getLinear();
     const math::Color specular = options.specularColor.getLinear();
     const math::Color diffuse = options.diffuseTransmissionColor.getLinear();
@@ -2044,7 +2044,7 @@ Renderer3D::State::LayersBlock Renderer3D::State::makeLayersBlock(const Material
     const math::Color subsurface = options.subsurfaceColor.getLinear();
     const math::Color& radiusScale = options.subsurfaceRadiusScale;
     const float radius = options.subsurfaceRadius;
-    LayersBlock block{
+    ExtensionsBlock block{
         .clearcoat = {options.clearcoat, options.clearcoatRoughness, options.clearcoatNormalScale, 0.0F},
         .sheen = {sheen.r, sheen.g, sheen.b, options.sheenRoughness},
         .specular = {specular.r, specular.g, specular.b, options.specular},
@@ -2057,9 +2057,9 @@ Renderer3D::State::LayersBlock Renderer3D::State::makeLayersBlock(const Material
         .subsurfaceRadius = {radius * radiusScale.r, radius * radiusScale.g, radius * radiusScale.b, options.subsurfaceAnisotropy},
     };
 
-    const std::array<const Material3D::LayerMap*, 14> maps = Material3D::getLayerMaps(options);
+    const std::array<const Material3D::Map*, 14> maps = Material3D::getMaps(options);
     for (std::size_t index = 0; index < maps.size(); ++index) {
-        const Material3D::LayerMap& map = *maps[index];
+        const Material3D::Map& map = *maps[index];
         const float cosine = std::cos(map.rotation);
         const float sine = std::sin(map.rotation);
         const float wraps = static_cast<float>(map.texCoord) + 2.0F * static_cast<float>(map.wrapU) + 8.0F * static_cast<float>(map.wrapV);
@@ -5420,9 +5420,9 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bits |= kOcclusionBit;
     }
 
-    if ((bits & kLitBit) != 0 && (material.hasShader() || material.hasLayers())) {
-        bits |= kLayersBit;
-        checkLayerCoordinates(mesh, material);
+    if ((bits & kLitBit) != 0 && (material.hasShader() || material.hasExtensions())) {
+        bits |= kExtensionsBit;
+        checkMapCoordinates(mesh, material);
     }
 
     if (isSoft(material)) {
@@ -5478,13 +5478,13 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         }
     }
 
-    // The maps of the layers read their texture array through a sampler that repeats, and a material without maps reads the white texture array.
-    if ((bits & kLayersBit) != 0 && !material.hasShader()) {
-        const graphics::Texture& layerTexture = options.layerTexture.isValid() ? options.layerTexture : device.getWhiteTexture(gpu::Device::TextureType::Array);
-        graphics::Texture::Options sampling = layerTexture.getOptions();
+    // The maps of the material read their texture array through a sampler that repeats, and a material without maps reads the white texture array.
+    if ((bits & kExtensionsBit) != 0 && !material.hasShader()) {
+        const graphics::Texture& mapTexture = options.mapTexture.isValid() ? options.mapTexture : device.getWhiteTexture(gpu::Device::TextureType::Array);
+        graphics::Texture::Options sampling = mapTexture.getOptions();
         sampling.setWrap(graphics::Texture::Wrap::Repeat);
-        bindings.textures[kLayerTextureSlot] = layerTexture.getResource()->getImage();
-        bindings.samplers[kLayerSamplerSlot] = device.getSampler(sampling);
+        bindings.textures[kMapTextureSlot] = mapTexture.getResource()->getImage();
+        bindings.samplers[kMapSamplerSlot] = device.getSampler(sampling);
     }
 
     // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the sampler that blends texels.
@@ -5545,7 +5545,7 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
         inputs.layouts[buffer] = {.stride = strides[buffer]};
     }
 
-    // A raw shader reads the attributes it declares, which the mesh has to give, while the layers of a surface read the second texture coordinates of a mesh without them from its first ones.
+    // A raw shader reads the attributes it declares, which the mesh has to give, while the extensions of a surface read the second texture coordinates of a mesh without them from its first ones.
     const bool sharesCoordinates = !mesh.has(MeshData3D::Semantic::Uv1) && getProgram(shader) == Material3D::kSurfaceProgram;
     for (const auto& [semantic, name] : kInputs) {
         const bool shared = semantic == MeshData3D::Semantic::Uv1 && sharesCoordinates;
@@ -5605,7 +5605,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         return found;
     }
 
-    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kLayersBit), meshState.adds ? Pass::Additive : Pass::View);
+    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit), meshState.adds ? Pass::Additive : Pass::View);
     const graphics::Shader::Program& program = shader.getProgram(device, name);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
 

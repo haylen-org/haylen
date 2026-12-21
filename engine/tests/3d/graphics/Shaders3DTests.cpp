@@ -174,10 +174,10 @@ TEST_F(Shaders3DTest, DrawsOutlinesOnlyInAnAppThatDeclaresThem) {
     EXPECT_EQ(drawFirstFrames(R"(["screenEffects"])", true), Features3D::describeMissing("outlines"));
 }
 
-// A lit material with layers draws through the variants of the feature `materialLayers`, and one with dispersion alone draws without them.
+// A lit material with layers draws through the variants of the feature `materialExtensions`, and one with dispersion alone draws without them.
 TEST_F(Shaders3DTest, DrawsTheLayersOfMaterialsOnlyInAnAppThatDeclaresThem) {
-    EXPECT_EQ(drawFirstFrames(R"(["materialLayers"])", false, {.clearcoat = 1.0F, .sheenColor = math::Color::white()}), "");
-    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.clearcoat = 1.0F}), Features3D::describeMissing("materialLayers"));
+    EXPECT_EQ(drawFirstFrames(R"(["materialExtensions"])", false, {.clearcoat = 1.0F, .sheenColor = math::Color::white()}), "");
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.clearcoat = 1.0F}), Features3D::describeMissing("materialExtensions"));
     EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.dispersion = 0.5F}), "");
 }
 
@@ -236,7 +236,7 @@ TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     };
     // clang-format on
     EXPECT_EQ(error(R"({"features": "shadows"})"), "The value of \"graphics3d.features\" in \"haylen.json\" must be a list of the features of 3D the app draws with, such as [\"shadows\", \"materialTextures\"], or [] for an app without 3D.");
-    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialLayers\", \"materialTextures\", \"morphTargets\", \"outlines\", \"screenEffects\", \"shadows\", \"skinning\", \"softShadows\", \"transmission\", \"transparentViews\", \"vertexColors\" and \"weightedTransparency\".");
+    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialExtensions\", \"materialTextures\", \"morphTargets\", \"outlines\", \"screenEffects\", \"shadows\", \"skinning\", \"softShadows\", \"transmission\", \"transparentViews\", \"vertexColors\" and \"weightedTransparency\".");
     EXPECT_EQ(error(R"({"features": ["shadows", "shadows"]})"), "The feature \"shadows\" appears twice in \"graphics3d.features\" in \"haylen.json\".");
 }
 

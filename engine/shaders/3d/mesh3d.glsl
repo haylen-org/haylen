@@ -1,4 +1,4 @@
-// The standard surface of 3D, the surface shader of every material without a shader of its own, on the surface contract of `haylen/surface3d.glsl`: its base color times its base color texture and the colors of the vertices, and for a lit surface the metallic and roughness model of glTF with its textures, its emission and its transmission. Besides the features of the contract, the renderer compiles it with `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, while `HAYLEN_UV` means a base color texture, and with `HAYLEN_LAYERS` for a lit surface whose material has layers, which reads their values, the maps of its layer texture and the flakes of its base.
+// The standard surface of 3D, the surface shader of every material without a shader of its own, on the surface contract of `haylen/surface3d.glsl`: its base color times its base color texture and the colors of the vertices, and for a lit surface the metallic and roughness model of glTF with its textures, its emission and its transmission. Besides the features of the contract, the renderer compiles it with `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, while `HAYLEN_UV` means a base color texture, and with `HAYLEN_EXTENSIONS` for a lit surface whose material has layers, which reads their values, the maps of its map texture and the flakes of its base.
 @feature maps HAYLEN_MAPS HAYLEN_UV
 @include haylen/surface3d.glsl
 
@@ -19,9 +19,9 @@ layout(binding=6) uniform mesh3d_material {
     vec4 volume;
 };
 
-#ifdef HAYLEN_LAYERS
-// The layers of the material: the clear coat with its roughness and the scale of its normal map, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, and the radius of the subsurface in meters for each color with the anisotropy of its scattering. Then two rows for each map of the layers, in the order of `Material3D::LayerMap` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the layer texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
-layout(binding=7) uniform mesh3d_layers {
+#ifdef HAYLEN_EXTENSIONS
+// The layers of the material: the clear coat with its roughness and the scale of its normal map, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, and the radius of the subsurface in meters for each color with the anisotropy of its scattering. Then two rows for each map of the material, in the order of `Material3D::Map` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the map texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
+layout(binding=7) uniform mesh3d_extensions {
     vec4 layer_clearcoat;
     vec4 layer_sheen;
     vec4 layer_specular;
@@ -32,7 +32,7 @@ layout(binding=7) uniform mesh3d_layers {
     vec4 layer_flake_color;
     vec4 layer_subsurface;
     vec4 layer_subsurface_radius;
-    vec4 layer_maps[28];
+    vec4 map_rows[28];
 };
 
 const int kLayerClearcoat = 0;
@@ -50,9 +50,9 @@ const int kLayerDiffuseTransmissionColor = 11;
 const int kLayerSubsurface = 12;
 const int kLayerSubsurfaceColor = 13;
 
-// The maps of the layers, one layer each of one texture array of the material, whose sampler repeats, so each map wraps itself by its own wrap.
-layout(binding=9) uniform texture2DArray layer_texture;
-layout(binding=7) uniform sampler layer_sampler;
+// The maps of the material, one layer each of one texture array of the material, whose sampler repeats, so each map wraps itself by its own wrap.
+layout(binding=9) uniform texture2DArray map_texture;
+layout(binding=7) uniform sampler map_sampler;
 #endif
 
 #ifdef HAYLEN_UV
@@ -71,8 +71,8 @@ layout(binding=4) uniform texture2D emissive_texture;
 layout(binding=4) uniform sampler emissive_sampler;
 #endif
 
-#ifdef HAYLEN_LAYERS
-float layer_wrap(float coordinate, float mode, float half_texel) {
+#ifdef HAYLEN_EXTENSIONS
+float wrap_map(float coordinate, float mode, float half_texel) {
     if (mode > 1.5) {
         float folded = mod(coordinate, 2.0);
         return folded > 1.0 ? 2.0 - folded : folded;
@@ -80,10 +80,10 @@ float layer_wrap(float coordinate, float mode, float half_texel) {
     return mode > 0.5 ? coordinate : clamp(coordinate, half_texel, 1.0 - half_texel);
 }
 
-// A map of the layers at the point, or the value given for a material without it. The slopes of its texture coordinates come before the wrap, so the seam of a repeated or mirrored map keeps its mip level.
-vec4 layer_map(int map, HaylenFragment f, vec4 missing) {
-    vec4 first = layer_maps[map * 2];
-    vec4 second = layer_maps[map * 2 + 1];
+// A map of the material at the point, or the value given for a material without it. The slopes of its texture coordinates come before the wrap, so the seam of a repeated or mirrored map keeps its mip level.
+vec4 read_map(int map, HaylenFragment f, vec4 missing) {
+    vec4 first = map_rows[map * 2];
+    vec4 second = map_rows[map * 2 + 1];
     if (first.w < 0.0) {
         return missing;
     }
@@ -95,11 +95,11 @@ vec4 layer_map(int map, HaylenFragment f, vec4 missing) {
     vec2 coordinates = vec2(dot(first.xyz, vec3(uv, 1.0)), dot(second.xyz, vec3(uv, 1.0)));
     vec2 across = dFdx(coordinates);
     vec2 down = dFdy(coordinates);
-    vec2 half_texel = 0.5 / vec2(textureSize(sampler2DArray(layer_texture, layer_sampler), 0).xy);
+    vec2 half_texel = 0.5 / vec2(textureSize(sampler2DArray(map_texture, map_sampler), 0).xy);
     float wrap_across = mod(floor(second.w * 0.5), 4.0);
     float wrap_down = floor(second.w / 8.0);
-    vec2 wrapped = vec2(layer_wrap(coordinates.x, wrap_across, half_texel.x), layer_wrap(coordinates.y, wrap_down, half_texel.y));
-    return textureGrad(sampler2DArray(layer_texture, layer_sampler), vec3(wrapped, first.w), across, down);
+    vec2 wrapped = vec2(wrap_map(coordinates.x, wrap_across, half_texel.x), wrap_map(coordinates.y, wrap_down, half_texel.y));
+    return textureGrad(sampler2DArray(map_texture, map_sampler), vec3(wrapped, first.w), across, down);
 }
 
 uint layer_hash(uvec2 cell) {
@@ -172,31 +172,31 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     }
     s.emission *= glow;
 #endif
-#ifdef HAYLEN_LAYERS
+#ifdef HAYLEN_EXTENSIONS
     // The values of each layer, times the channel of its map that glTF names, or the red of the subsurface and the colors of its color, with the colors of the maps decoded from sRGB.
-    s.clearcoat = layer_clearcoat.x * layer_map(kLayerClearcoat, f, vec4(1.0)).r;
-    s.clearcoat_roughness = layer_clearcoat.y * layer_map(kLayerClearcoatRoughness, f, vec4(1.0)).g;
+    s.clearcoat = layer_clearcoat.x * read_map(kLayerClearcoat, f, vec4(1.0)).r;
+    s.clearcoat_roughness = layer_clearcoat.y * read_map(kLayerClearcoatRoughness, f, vec4(1.0)).g;
     s.clearcoat_normal = f.face_normal;
-    if (layer_maps[kLayerClearcoatNormal * 2].w >= 0.0) {
-        vec3 coat_normal = layer_map(kLayerClearcoatNormal, f, vec4(0.5, 0.5, 1.0, 1.0)).rgb * 2.0 - 1.0;
+    if (map_rows[kLayerClearcoatNormal * 2].w >= 0.0) {
+        vec3 coat_normal = read_map(kLayerClearcoatNormal, f, vec4(0.5, 0.5, 1.0, 1.0)).rgb * 2.0 - 1.0;
         s.clearcoat_normal = haylen_map_normal(f, vec3(coat_normal.xy * layer_clearcoat.z, coat_normal.z));
     }
-    s.sheen_color = layer_sheen.rgb * haylen_decode_srgb(layer_map(kLayerSheenColor, f, vec4(1.0)).rgb);
-    s.sheen_roughness = layer_sheen.w * layer_map(kLayerSheenRoughness, f, vec4(1.0)).a;
-    s.specular = layer_specular.w * layer_map(kLayerSpecular, f, vec4(1.0)).a;
-    s.specular_color = layer_specular.rgb * haylen_decode_srgb(layer_map(kLayerSpecularColor, f, vec4(1.0)).rgb);
-    s.iridescence = layer_iridescence.x * layer_map(kLayerIridescence, f, vec4(1.0)).r;
+    s.sheen_color = layer_sheen.rgb * haylen_decode_srgb(read_map(kLayerSheenColor, f, vec4(1.0)).rgb);
+    s.sheen_roughness = layer_sheen.w * read_map(kLayerSheenRoughness, f, vec4(1.0)).a;
+    s.specular = layer_specular.w * read_map(kLayerSpecular, f, vec4(1.0)).a;
+    s.specular_color = layer_specular.rgb * haylen_decode_srgb(read_map(kLayerSpecularColor, f, vec4(1.0)).rgb);
+    s.iridescence = layer_iridescence.x * read_map(kLayerIridescence, f, vec4(1.0)).r;
     s.iridescence_ior = layer_iridescence.y;
-    s.iridescence_thickness = mix(layer_iridescence.z, layer_iridescence.w, layer_map(kLayerIridescenceThickness, f, vec4(1.0)).g);
-    vec3 stretch = layer_map(kLayerAnisotropy, f, vec4(1.0, 0.5, 1.0, 1.0)).rgb;
+    s.iridescence_thickness = mix(layer_iridescence.z, layer_iridescence.w, read_map(kLayerIridescenceThickness, f, vec4(1.0)).g);
+    vec3 stretch = read_map(kLayerAnisotropy, f, vec4(1.0, 0.5, 1.0, 1.0)).rgb;
     vec2 along = stretch.rg * 2.0 - 1.0;
     along = vec2(layer_anisotropy.y * along.x - layer_anisotropy.z * along.y, layer_anisotropy.z * along.x + layer_anisotropy.y * along.y);
     s.anisotropy = layer_anisotropy.x * stretch.b;
     s.anisotropy_direction = haylen_tangent_frame(f, f.face_normal) * vec3(along, 0.0);
-    s.diffuse_transmission = layer_diffuse_transmission.w * layer_map(kLayerDiffuseTransmission, f, vec4(1.0)).a;
-    s.diffuse_transmission_color = layer_diffuse_transmission.rgb * haylen_decode_srgb(layer_map(kLayerDiffuseTransmissionColor, f, vec4(1.0)).rgb);
-    s.subsurface = layer_subsurface.w * layer_map(kLayerSubsurface, f, vec4(1.0)).r;
-    s.subsurface_color = layer_subsurface.rgb * haylen_decode_srgb(layer_map(kLayerSubsurfaceColor, f, vec4(1.0)).rgb);
+    s.diffuse_transmission = layer_diffuse_transmission.w * read_map(kLayerDiffuseTransmission, f, vec4(1.0)).a;
+    s.diffuse_transmission_color = layer_diffuse_transmission.rgb * haylen_decode_srgb(read_map(kLayerDiffuseTransmissionColor, f, vec4(1.0)).rgb);
+    s.subsurface = layer_subsurface.w * read_map(kLayerSubsurface, f, vec4(1.0)).r;
+    s.subsurface_color = layer_subsurface.rgb * haylen_decode_srgb(read_map(kLayerSubsurfaceColor, f, vec4(1.0)).rgb);
     s.subsurface_radius = layer_subsurface_radius.xyz;
     s.subsurface_anisotropy = layer_subsurface_radius.w;
     if (layer_flakes.x > 0.0) {
@@ -210,13 +210,13 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d [uv] [color] [mask] [logdepth] [skin] [morph]
 @variants surface3d (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants surface3d (lit) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
-@variants surface3d (lit) (layers) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
-@variants surface3d (lit) (layers) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants surface3d (lit) (extensions) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants surface3d (lit) (extensions) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants surface3d (additive) [uv] [color] [logdepth] [skin] [morph]
 @variants surface3d (additive) (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants surface3d (additive) (lit) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
-@variants surface3d (additive) (lit) (layers) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
-@variants surface3d (additive) (lit) (layers) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants surface3d (additive) (lit) (extensions) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants surface3d (additive) (lit) (extensions) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants surface3d (gbuffer) [normal] [mask|uv mask|color mask|uv color mask] [motion] [logdepth] [skin] [morph]
 @variants surface3d (reveal) [uv] [color] [logdepth] [skin] [morph]
 @variants surface3d (caster) [mask|uv mask|color mask|uv color mask] [skin] [morph] [moments]

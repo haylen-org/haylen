@@ -14,11 +14,11 @@
 
 namespace haylen::lua {
 
-// A map of the layers of a material crosses into Lua as `{layer, texCoord, offset, rotation, scale, wrapU, wrapV}`, whose layer counts the layers of the layer texture from 1, and `nil` stands for no map.
-template <> struct Converter<haylen::graphics3d::Material3D::LayerMap> {
+// A map of a material crosses into Lua as `{layer, texCoord, offset, rotation, scale, wrapU, wrapV}`, whose layer counts the layers of the map texture from 1, and `nil` stands for no map.
+template <> struct Converter<haylen::graphics3d::Material3D::Map> {
     static constexpr std::array<std::string_view, 7> kFields{"layer", "texCoord", "offset", "rotation", "scale", "wrapU", "wrapV"};
 
-    static void push(lua_State* L, const haylen::graphics3d::Material3D::LayerMap& map) {
+    static void push(lua_State* L, const haylen::graphics3d::Material3D::Map& map) {
         if (map.layer < 0) {
             lua_pushnil(L);
             return;
@@ -41,8 +41,8 @@ template <> struct Converter<haylen::graphics3d::Material3D::LayerMap> {
         lua_setfield(L, -2, "wrapV");
     }
 
-    static haylen::graphics3d::Material3D::LayerMap read(lua_State* L, int index) {
-        haylen::graphics3d::Material3D::LayerMap map;
+    static haylen::graphics3d::Material3D::Map read(lua_State* L, int index) {
+        haylen::graphics3d::Material3D::Map map;
         if (lua_isnil(L, index)) {
             return map;
         }
@@ -52,7 +52,7 @@ template <> struct Converter<haylen::graphics3d::Material3D::LayerMap> {
         int layer = 0;
         fields.read("layer", layer);
         if (layer < 1) {
-            throw std::invalid_argument("A map of the layers of a material names its \"layer\", a layer of its layer texture counted from 1, or is nil for no map.");
+            throw std::invalid_argument("A map of a material names its \"layer\", a layer of its map texture counted from 1, or is nil for no map.");
         }
 
         map.layer = layer - 1;

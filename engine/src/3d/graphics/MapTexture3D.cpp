@@ -1,4 +1,4 @@
-#include "haylen/3d/graphics/LayerTexture3D.hpp"
+#include "haylen/3d/graphics/MapTexture3D.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,15 +7,15 @@
 
 namespace haylen::graphics3d {
 
-LayerTexture3D::Layers LayerTexture3D::pack(std::span<const graphics::Image* const> images) {
+MapTexture3D::Layers MapTexture3D::pack(std::span<const graphics::Image* const> images) {
     if (images.empty()) {
-        throw std::invalid_argument("A layer texture needs at least one image, one for each map of the layers of its material.");
+        throw std::invalid_argument("A map texture needs at least one image, one for each map of its material.");
     }
 
     Layers layers{.count = static_cast<int>(images.size())};
     for (const graphics::Image* image : images) {
         if (image->isEmpty()) {
-            throw std::invalid_argument("An image of a layer texture is empty. Give each layer an image of at least one pixel.");
+            throw std::invalid_argument("An image of a map texture is empty. Give each layer an image of at least one pixel.");
         }
 
         layers.width = std::max(layers.width, image->getWidth());
@@ -31,7 +31,7 @@ LayerTexture3D::Layers LayerTexture3D::pack(std::span<const graphics::Image* con
     return layers;
 }
 
-graphics::Texture LayerTexture3D::create(graphics::Device& device, std::span<const graphics::Image* const> images) {
+graphics::Texture MapTexture3D::create(graphics::Device& device, std::span<const graphics::Image* const> images) {
     const Layers layers = pack(images);
     const std::span<const std::byte> bytes = std::as_bytes(std::span(layers.pixels));
     const std::span<const std::byte> level = bytes;
@@ -42,7 +42,7 @@ graphics::Texture LayerTexture3D::create(graphics::Device& device, std::span<con
 }
 
 // The pixel centers of the layer fall between the pixel centers of the image, whose four nearest pixels blend by their distance, and an image of the size of the layer copies as it is.
-void LayerTexture3D::resample(const graphics::Image& image, int width, int height, std::span<std::uint8_t> target) {
+void MapTexture3D::resample(const graphics::Image& image, int width, int height, std::span<std::uint8_t> target) {
     const std::span<const std::uint8_t> source = image.getPixels();
     const int sourceWidth = image.getWidth();
     const int sourceHeight = image.getHeight();
@@ -75,11 +75,11 @@ void LayerTexture3D::resample(const graphics::Image& image, int width, int heigh
     }
 }
 
-float LayerTexture3D::getChannel(std::span<const std::uint8_t> pixels, int width, int column, int row, int channel) noexcept {
+float MapTexture3D::getChannel(std::span<const std::uint8_t> pixels, int width, int column, int row, int channel) noexcept {
     return static_cast<float>(pixels[getOffset(width, column, row, channel)]);
 }
 
-std::size_t LayerTexture3D::getOffset(int width, int column, int row, int channel) noexcept {
+std::size_t MapTexture3D::getOffset(int width, int column, int row, int channel) noexcept {
     return (static_cast<std::size_t>(row) * static_cast<std::size_t>(width) + static_cast<std::size_t>(column)) * 4 + static_cast<std::size_t>(channel);
 }
 

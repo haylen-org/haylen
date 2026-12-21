@@ -63,7 +63,7 @@ TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirOptionsAsProperties) {
     EXPECT_EQ(lua("return tostring(other.normalTexture) .. ' ' .. tostring(other.occlusionTexture == surface)"), "nil true");
 }
 
-// The layers of a material are properties too, and the maps of its layers are tables that name a layer of its layer texture from 1, or nil for no map.
+// The layers of a material are properties too, and the maps of the material are tables that name a layer of its map texture from 1, or nil for no map.
 TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsProperties) {
     EXPECT_EQ(lua("local coat = graphics3d.newMaterial({clearcoat = 1, clearcoatRoughness = 0.1, sheenColor = {r = 1, g = 0, b = 0, a = 1}, iridescenceIor = 1.5, dispersion = 0.3}) coat.anisotropy = 0.5 return f(coat.clearcoat, coat.clearcoatRoughness, coat.sheenColor.r, coat.iridescenceIor, coat.dispersion, coat.anisotropy, coat.specular, coat.flakeDensity)"), "1.00 0.10 1.00 1.50 0.30 0.50 1.00 500.00");
     EXPECT_NE(lua("graphics3d.newMaterial({clearcoat = 2})").find("The clear coat of a material must lie from 0 to 1."), std::string::npos);
@@ -71,18 +71,18 @@ TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsPr
     // clang-format off
     fixture.runLua(R"(
         graphics = require('haylen.graphics')
-        layers = graphics3d.newLayerTexture({graphics.newImage(4, 4), graphics.newImage(8, 2)})
-        coat = graphics3d.newMaterial({layerTexture = layers, clearcoatMap = {layer = 2, texCoord = 1, scale = m.vec2(2, 2), wrapU = 'mirror'}})
+        layers = graphics3d.newMapTexture({graphics.newImage(4, 4), graphics.newImage(8, 2)})
+        coat = graphics3d.newMaterial({mapTexture = layers, clearcoatMap = {layer = 2, texCoord = 1, scale = m.vec2(2, 2), wrapU = 'mirror'}})
     )");
     // clang-format on
     EXPECT_EQ(lua("return layers.kind .. ' ' .. layers.layers .. ' ' .. layers.width .. ' ' .. layers.height"), "array 2 8 4");
     EXPECT_EQ(lua("local map = coat.clearcoatMap return map.layer .. ' ' .. map.texCoord .. ' ' .. f(map.scale.x, map.rotation) .. ' ' .. map.wrapU .. ' ' .. map.wrapV .. ' ' .. tostring(coat.sheenColorMap)"), "2 1 2.00 0.00 mirror repeat nil");
     EXPECT_EQ(lua("coat.clearcoatMap = nil return tostring(coat.clearcoatMap)"), "nil");
-    EXPECT_NE(lua("coat.sheenColorMap = {layer = 3}").find("which its layer texture of 2 layers lacks"), std::string::npos);
-    EXPECT_NE(lua("coat.sheenColorMap = {texCoord = 1}").find("A map of the layers of a material names its \"layer\""), std::string::npos);
-    EXPECT_NE(lua("graphics3d.newLayerTexture({1})").find("Item 1 of the images of a layer texture is not an image."), std::string::npos);
+    EXPECT_NE(lua("coat.sheenColorMap = {layer = 3}").find("which its map texture of 2 layers lacks"), std::string::npos);
+    EXPECT_NE(lua("coat.sheenColorMap = {texCoord = 1}").find("A map of a material names its \"layer\""), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMapTexture({1})").find("Item 1 of the images of a map texture is not an image."), std::string::npos);
 
-    EXPECT_EQ(lua("local skin = graphics3d.newMaterial({subsurface = 1, subsurfaceRadius = 0.004, subsurfaceAnisotropy = 0.5, subsurfaceMap = {layer = 1}, layerTexture = layers}) skin.subsurfaceColor = {r = 1, g = 0.5, b = 0.4, a = 1} return f(skin.subsurface, skin.subsurfaceRadius * 1000, skin.subsurfaceAnisotropy, skin.subsurfaceColor.g, skin.subsurfaceRadiusScale.b) .. ' ' .. skin.subsurfaceMap.layer"), "1.00 4.00 0.50 0.50 0.25 1");
+    EXPECT_EQ(lua("local skin = graphics3d.newMaterial({subsurface = 1, subsurfaceRadius = 0.004, subsurfaceAnisotropy = 0.5, subsurfaceMap = {layer = 1}, mapTexture = layers}) skin.subsurfaceColor = {r = 1, g = 0.5, b = 0.4, a = 1} return f(skin.subsurface, skin.subsurfaceRadius * 1000, skin.subsurfaceAnisotropy, skin.subsurfaceColor.g, skin.subsurfaceRadiusScale.b) .. ' ' .. skin.subsurfaceMap.layer"), "1.00 4.00 0.50 0.50 0.25 1");
     EXPECT_NE(lua("graphics3d.newMaterial({subsurfaceAnisotropy = -1})").find("The subsurface anisotropy of a material must lie between -1 and 1, without either end."), std::string::npos);
 }
 

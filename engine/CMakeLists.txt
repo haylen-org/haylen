@@ -322,7 +322,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/Gizmo3D.cpp
   src/3d/graphics/Lens3D.cpp
   src/3d/graphics/Impostor3D.cpp
-  src/3d/graphics/LayerTexture3D.cpp
+  src/3d/graphics/MapTexture3D.cpp
   src/3d/graphics/LensFlares3D.cpp
   src/3d/graphics/LightClusters3D.cpp
   src/3d/graphics/LightShafts3D.cpp

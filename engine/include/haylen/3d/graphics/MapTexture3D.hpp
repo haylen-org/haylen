@@ -11,8 +11,8 @@
 
 namespace haylen::graphics3d {
 
-// Makes the layer texture of a material, the texture array that holds the maps of its layers, one image for each layer in order. Every layer takes the widest width and the tallest height of the images, so a smaller image stretches with bilinear filtering, as the maps of one material that a model file gives at several sizes do. Each layer keeps the values of its image as they are, so the colors of its maps stay in sRGB for the surface to decode.
-class LayerTexture3D final {
+// Makes the map texture of a material, the texture array that holds the maps of the material, one image for each layer in order. Every layer takes the widest width and the tallest height of the images, so a smaller image stretches with bilinear filtering, as the maps of one material that a model file gives at several sizes do. Each layer keeps the values of its image as they are, so the colors of its maps stay in sRGB for the surface to decode.
+class MapTexture3D final {
   public:
     // The pixels of every layer one after another, four bytes each, the first layer first.
     struct Layers {

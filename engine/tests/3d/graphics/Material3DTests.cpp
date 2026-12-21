@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/3d/graphics/LayerTexture3D.hpp"
+#include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -125,11 +125,11 @@ TEST_F(Material3DTest, TakesOnlyLinearTexturesForItsValues) {
 
 // The layers follow the ranges of their extensions of glTF, and a material has layers once one of them changes how its surface reflects.
 TEST_F(Material3DTest, TakesLayersWithinTheRangesOfTheirExtensions) {
-    EXPECT_FALSE(Material3D::create().hasLayers());
-    EXPECT_FALSE(Material3D::create({.dispersion = 0.5F}).hasLayers());
-    EXPECT_TRUE(Material3D::create({.clearcoat = 1.0F, .clearcoatRoughness = 0.1F}).hasLayers());
-    EXPECT_TRUE(Material3D::create({.sheenColor = math::Color::white()}).hasLayers());
-    EXPECT_TRUE(Material3D::create({.specular = 0.5F}).hasLayers());
+    EXPECT_FALSE(Material3D::create().hasExtensions());
+    EXPECT_FALSE(Material3D::create({.dispersion = 0.5F}).hasExtensions());
+    EXPECT_TRUE(Material3D::create({.clearcoat = 1.0F, .clearcoatRoughness = 0.1F}).hasExtensions());
+    EXPECT_TRUE(Material3D::create({.sheenColor = math::Color::white()}).hasExtensions());
+    EXPECT_TRUE(Material3D::create({.specular = 0.5F}).hasExtensions());
 
     EXPECT_THROW(static_cast<void>(Material3D::create({.dispersion = -1.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.clearcoat = 1.5F})), std::invalid_argument);
@@ -145,11 +145,11 @@ TEST_F(Material3DTest, TakesLayersWithinTheRangesOfTheirExtensions) {
     }
 }
 
-// Subsurface scattering draws through the variants of the layers, with a radius above 0 and an anisotropy between its ends.
+// Subsurface scattering draws through the variants of the extensions, with a radius above 0 and an anisotropy between its ends.
 TEST_F(Material3DTest, TakesSubsurfaceScatteringWithARadiusAndAnAnisotropyBetweenItsEnds) {
     const Material3D skin = Material3D::create({.thickness = 0.02F, .subsurface = 1.0F, .subsurfaceColor = {.r = 1.0F, .g = 0.6F, .b = 0.5F}, .subsurfaceRadius = 0.005F, .subsurfaceAnisotropy = 0.8F});
-    EXPECT_TRUE(skin.hasLayers());
-    EXPECT_FALSE(Material3D::create({.subsurfaceRadius = 0.1F}).hasLayers());
+    EXPECT_TRUE(skin.hasExtensions());
+    EXPECT_FALSE(Material3D::create({.subsurfaceRadius = 0.1F}).hasExtensions());
 
     EXPECT_THROW(static_cast<void>(Material3D::create({.subsurface = 1.5F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.subsurfaceRadiusScale = {.g = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
@@ -162,25 +162,25 @@ TEST_F(Material3DTest, TakesSubsurfaceScatteringWithARadiusAndAnAnisotropyBetwee
     }
 }
 
-// Every map of the layers names a layer of one texture array of values, the first or second texture coordinates and a wrap without a border.
+// Every map of the material names a layer of one texture array of values, the first or second texture coordinates and a wrap without a border.
 TEST_F(Material3DTest, TakesTheMapsOfItsLayersFromOneTextureArrayOfValues) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::Image image(2, 2);
     const std::array<const graphics::Image*, 2> images{&image, &image};
-    const graphics::Texture layers = LayerTexture3D::create(device, images);
+    const graphics::Texture layers = MapTexture3D::create(device, images);
     const graphics::Texture flat = device.createTexture(image, {.colorSpace = graphics::Texture::ColorSpace::Linear});
 
-    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.layerTexture = layers, .clearcoatMap = {.layer = 1, .texCoord = 1}, .sheenColorMap = {.layer = 0, .wrapU = graphics::Texture::Wrap::Mirror}})));
-    EXPECT_THROW(static_cast<void>(Material3D::create({.layerTexture = flat})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Material3D::create({.layerTexture = layers, .specularMap = {.layer = 0, .texCoord = 2}})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Material3D::create({.layerTexture = layers, .anisotropyMap = {.layer = 0, .wrapV = graphics::Texture::Wrap::Border}})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Material3D::create({.layerTexture = layers, .iridescenceMap = {.layer = 0, .rotation = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
+    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .clearcoatMap = {.layer = 1, .texCoord = 1}, .sheenColorMap = {.layer = 0, .wrapU = graphics::Texture::Wrap::Mirror}})));
+    EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = flat})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .specularMap = {.layer = 0, .texCoord = 2}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .anisotropyMap = {.layer = 0, .wrapV = graphics::Texture::Wrap::Border}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .iridescenceMap = {.layer = 0, .rotation = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
     try {
-        static_cast<void>(Material3D::create({.layerTexture = layers, .clearcoatNormalMap = {.layer = 2}}));
-        ADD_FAILURE() << "The material took a map of a layer that its layer texture lacks.";
+        static_cast<void>(Material3D::create({.mapTexture = layers, .clearcoatNormalMap = {.layer = 2}}));
+        ADD_FAILURE() << "The material took a map of a layer that its map texture lacks.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string_view(error.what()), "A map of the layers of a material names the layer 2, which its layer texture of 2 layers lacks. Name a layer of the layer texture, or -1 for no map.");
+        EXPECT_EQ(std::string_view(error.what()), "A map of a material names the layer 2, which its map texture of 2 layers lacks. Name a layer of the map texture, or -1 for no map.");
     }
 }
 
