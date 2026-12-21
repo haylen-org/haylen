@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/physics/Articulation3D.hpp"
 #include "haylen/3d/physics/Boat3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
@@ -17,12 +18,13 @@
 
 namespace haylen::physics3d {
 
-// One scene of stacks, joints, a car and a boat on waves steps to one state hash on every platform and compiler, the hash that this test holds. The GPU tests build this file too, so the web and Android check it as well. A platform that reaches another hash breaks the rollback of games between its players and the others, so a mismatch is a defect of the engine.
+// One scene of stacks, joints, a car and a boat on waves, and one of articulations, each step to one state hash on every platform and compiler, the hashes that this test holds. The GPU tests build this file too, so the web and Android check it as well. A platform that reaches another hash breaks the rollback of games between its players and the others, so a mismatch is a defect of the engine.
 class PhysicsDeterminism3DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr int kSteps = 300;
     static constexpr std::uint64_t kGoldenHash = 0x59962961D55BA188ULL;
+    static constexpr std::uint64_t kArticulationHash = 0x0ULL;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry, float density = 1000.0F) const {
         return backend.createShape({.geometry = std::move(geometry), .density = density});
@@ -95,6 +97,32 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
         return world.computeStateHash();
     }
 
+    // A ragdoll on a free root that falls on the ground, and an arm on the hinge of a crate that its spring swings, which drags the crate along.
+    [[nodiscard]] std::uint64_t runArticulations() {
+        World world({}, backend);
+        world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 0.8F});
+        const math::Vec3 up{0.0F, 1.0F, 0.0F};
+        Articulation3D::Options body;
+        body.links.push_back({.joint = Articulation3D::JointType::Free, .shape = make(CollisionShape3D::Box{.size = {0.3F, 0.2F, 0.2F}}), .position = {0.0F, 2.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.3F), .mass = 10.0F});
+        body.links.push_back({.parent = 0, .shape = make(CollisionShape3D::Box{.size = {0.32F, 0.35F, 0.2F}}), .position = {0.0F, 2.3F, 0.0F}, .mass = 15.0F, .point = {0.0F, 2.1F, 0.0F}, .axis = up, .lower = -0.4F, .upper = 0.4F, .swingLimit = 0.5F, .damping = 2.0F});
+        for (const float side : {-0.1F, 0.1F}) {
+            body.links.push_back({.parent = 0, .shape = make(CollisionShape3D::Capsule{.height = 0.6F, .radius = 0.07F}), .position = {side, 1.5F, 0.0F}, .mass = 8.0F, .point = {side, 1.9F, 0.0F}, .axis = up, .lower = -0.3F, .upper = 0.3F, .swingLimit = 1.0F, .damping = 2.0F});
+        }
+
+        Articulation3D ragdoll(world, body);
+        const Body crate = world.addBody({.shape = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, 200.0F), .position = {6.0F, 0.5F, 0.0F}});
+        Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = make(CollisionShape3D::Box{.size = {1.6F, 0.15F, 0.15F}}), .position = {6.0F, 1.2F, 0.8F}, .rotation = math::Quat::fromAxisAngle(up, 1.5707964F), .mass = 30.0F, .point = {6.0F, 1.2F, 0.0F}, .axis = up, .damping = 20.0F, .stiffness = 600.0F}}, .parent = crate});
+        for (int step = 0; step < kSteps; ++step) {
+            if (step % 60 == 0) {
+                arm.setJointTarget(0, step % 120 == 0 ? 1.2F : -1.2F);
+            }
+
+            world.step(kStep);
+        }
+
+        return world.computeStateHash();
+    }
+
     jolt::Backend backend;
 };
 
@@ -102,6 +130,12 @@ TEST_F(PhysicsDeterminism3DTest, StepsAFixedSceneToTheSameHashOnEveryPlatform) {
     const std::uint64_t hash = run();
     EXPECT_EQ(hash, run());
     EXPECT_EQ(hash, kGoldenHash) << std::hex << hash;
+}
+
+TEST_F(PhysicsDeterminism3DTest, StepsASceneOfArticulationsToTheSameHashOnEveryPlatform) {
+    const std::uint64_t hash = runArticulations();
+    EXPECT_EQ(hash, runArticulations());
+    EXPECT_EQ(hash, kArticulationHash) << std::hex << hash;
 }
 
 } // namespace haylen::physics3d
