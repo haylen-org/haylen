@@ -1584,6 +1584,30 @@
             "type": "bool",
             "documentation": "Whether the steps play again."
           }
+        },
+        {
+          "name": "setSimulating",
+          "documentation": "Marks whether the code that runs now is a step of the simulation, from its start to its end, so the checks of development tell where that code reads what differs between machines, such as the clock of the system or a random generator that no snapshot holds.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "value",
+              "type": "bool",
+              "documentation": "Whether a step of the simulation runs now."
+            }
+          ]
+        },
+        {
+          "name": "isSimulating",
+          "documentation": "Returns whether the code that runs now is a step of the simulation, which a plugin reads before it hands out what differs between machines.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether a step of the simulation runs."
+          }
         }
       ]
     },

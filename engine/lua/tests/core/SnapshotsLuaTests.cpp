@@ -131,6 +131,38 @@ TEST_F(SnapshotsLuaTest, RollsBackTheTweensOfTheSchedulerOfASimulation) {
     EXPECT_NE(fixture.lua("scheduler:to(state, 1, {x = 1}, {tag = 'hud'})").find("Unknown option \"tag\"."), std::string::npos);
 }
 
+// A generator of the simulation draws the same numbers again after a rollback, and its state joins the hash of the step, so two machines that drew differently disagree.
+TEST_F(SnapshotsLuaTest, RollsBackTheRandomGeneratorsOfASimulation) {
+    // clang-format off
+    fixture.runLua(R"(
+        local m = require('haylen.math')
+        generator = m.random(7)
+        snapshots.add('random', generator)
+        snapshots.save(0)
+        function draw()
+            local seen = {}
+            for _ = 1, 3 do seen[#seen + 1] = generator:integer(1, 1000) end
+            return table.concat(seen, ' ')
+        end
+        first = draw()
+        drawn = snapshots.save(1)
+        snapshots.restore(0)
+        second = draw()
+        again = snapshots.save(1)
+        generator:integer(1, 1000)
+        apart = snapshots.save(1)
+        simulating = tostring(snapshots.simulating())
+        snapshots.setSimulating(true)
+        simulating = simulating .. ' ' .. tostring(snapshots.simulating())
+        snapshots.setSimulating(false)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return first == second"), "true");
+    EXPECT_EQ(fixture.lua("return drawn == again and again ~= apart"), "true");
+    EXPECT_EQ(fixture.lua("return simulating"), "false true");
+}
+
 TEST_F(SnapshotsLuaTest, HoldsTheSoundsOfTheStepsThatPlayAgain) {
     // clang-format off
     fixture.runLua(R"(

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::math {
@@ -26,12 +27,21 @@ void Random::reseed(std::uint64_t seed) noexcept {
     }
 }
 
-void Random::setState(const std::array<std::uint64_t, 4>& value) {
-    if (value == std::array<std::uint64_t, 4>{}) {
+void Random::restore(const State& value) {
+    if (value == State{}) {
         throw std::invalid_argument("A random state cannot be all zeros.");
     }
 
     state = value;
+}
+
+std::uint64_t Random::computeStateHash() const noexcept {
+    core::Fnv1a<std::uint64_t> hash;
+    for (const std::uint64_t word : state) {
+        hash.mix(word);
+    }
+
+    return hash.getValue();
 }
 
 std::uint64_t Random::nextU64() noexcept {

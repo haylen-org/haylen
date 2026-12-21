@@ -26,6 +26,8 @@ class SnapshotsService final : public SnapshotsProvider {
     void getHashes(std::uint64_t step, HaylenSink hashes) override;
     void setResimulating(bool value) override;
     [[nodiscard]] bool isResimulating() noexcept override;
+    void setSimulating(bool value) noexcept override;
+    [[nodiscard]] bool isSimulating() noexcept override;
 
   private:
     Snapshots& snapshots;

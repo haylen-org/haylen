@@ -29,7 +29,7 @@ print(game.score) -- 0
 
 ### snapshots.add(name, part, options)
 
-Adds `part` as a part named `name` and returns a [`Connection`](signal.md#connection). The part is either an object of the engine that keeps its own states, such as the [`TimerScheduler`](timer.md#timerscheduler) and the [`TweenScheduler`](tween.md#tweenscheduler) of a simulation or a [`PhysicsWorld3D`](physics3d.md#physicsworld3d), an [`Animator2D`](animation2d.md#animator2d) or an [`Animator3D`](animation3d.md#animator3d), which the part holds while it lives, or a table that keeps its own states, so it can save what lives outside Lua. Such a table holds these methods.
+Adds `part` as a part named `name` and returns a [`Connection`](signal.md#connection). The part is either an object of the engine that keeps its own states, such as the [`TimerScheduler`](timer.md#timerscheduler), the [`TweenScheduler`](tween.md#tweenscheduler) and the [`Random`](math.md#random) of a simulation, a [`PhysicsWorld3D`](physics3d.md#physicsworld3d), an [`Animator2D`](animation2d.md#animator2d) or an [`Animator3D`](animation3d.md#animator3d), which the part holds while it lives, or a table that keeps its own states, so it can save what lives outside Lua. Such a table holds these methods.
 
 | Method | Meaning |
 | --- | --- |
@@ -152,6 +152,24 @@ Returns whether the steps that run now play again.
 if not snapshots.resimulating() then
     effects:burst(position)
 end
+```
+
+### snapshots.setSimulating(value)
+
+Tells the engine whether the code that runs now is a step of the simulation, the code that every player runs to the same state. In development, the [determinism check](../network/architecture.md#deterministic-lua) warns once for each file and line of such a step that reads what differs between machines, such as the clock of the system. Set it to `true` before the step runs and back to `false` after it.
+
+```lua
+snapshots.setSimulating(true)
+model:run(step)
+snapshots.setSimulating(false)
+```
+
+### snapshots.simulating()
+
+Returns whether the code that runs now is a step of the simulation.
+
+```lua
+print(snapshots.simulating())
 ```
 
 ## Events

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3776a37526a6ac500dd3bcf07a0d37974ee73ffa8a456f2565515d04a5c86395`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `cdfbd261dbd45d0c632d8ce728630843f93760afcefd9be20bf17f087141c579`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -584,6 +584,10 @@ typedef struct HaylenCoreSnapshotsTable {
     HaylenResult (*setResimulating)(void* self, bool value, HaylenError* error);
     // Returns whether the steps that run now play again steps that already ran once, which a plugin that plays effects reads before it starts one.
     bool (*isResimulating)(void* self);
+    // Marks whether the code that runs now is a step of the simulation, from its start to its end, so the checks of development tell where that code reads what differs between machines, such as the clock of the system or a random generator that no snapshot holds.
+    void (*setSimulating)(void* self, bool value);
+    // Returns whether the code that runs now is a step of the simulation, which a plugin reads before it hands out what differs between machines.
+    bool (*isSimulating)(void* self);
 } HaylenCoreSnapshotsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreEmbeddingTable`.

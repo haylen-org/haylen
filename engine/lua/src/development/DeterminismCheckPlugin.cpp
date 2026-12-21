@@ -1,0 +1,127 @@
+#include "development/DeterminismCheckPlugin.hpp"
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/lua/ScriptPlugin.hpp"
+
+namespace haylen::lua::development {
+
+const std::array<DeterminismCheckPlugin::Source, 6> DeterminismCheckPlugin::kSources{{
+    {.library = "os", .function = "time", .action = "calls \"os.time\", which reads the clock of this machine", .advice = "Count the steps and the seconds of the simulation instead."},
+    {.library = "os", .function = "clock", .action = "calls \"os.clock\", which reads the time of the processor of this machine", .advice = "Count the steps and the seconds of the simulation instead."},
+    {.library = "os", .function = "date", .action = "calls \"os.date\", which reads the clock and the time zone of this machine", .advice = "Count the steps and the seconds of the simulation instead."},
+    {.library = "math", .function = "random", .action = "calls \"math.random\", whose generator no snapshot holds", .advice = "Draw from a generator of \"m.random\" that joins the snapshots instead."},
+    {.library = "math", .function = "randomseed", .action = "calls \"math.randomseed\", whose generator no snapshot holds", .advice = "Draw from a generator of \"m.random\" that joins the snapshots instead."},
+    {.library = nullptr, .function = "pairs", .action = "iterates with \"pairs\" over a table whose keys include tables, functions or userdata, whose order follows the memory addresses of this machine", .advice = "Iterate those keys by a sorted list or an array instead.", .checksKeys = true},
+}};
+
+void DeterminismCheckPlugin::define(haylen::core::PluginDefinition& definition) {
+    definition.setId("haylen.lua.determinism-check");
+    definition.setName("Lua determinism check");
+    definition.provide(*this);
+}
+
+// The script plugin starts first, so the functions are wrapped before the code of the app runs. The places that already warned live in a table that every wrapper shares.
+void DeterminismCheckPlugin::start(haylen::core::Engine& engine) {
+    if (engine.getDevelopmentSession() == nullptr) {
+        return;
+    }
+
+    lua_State* L = engine.getService<lua::ScriptPlugin>().getState();
+    lua_newtable(L);
+    const int warned = lua_gettop(L);
+    for (std::size_t index = 0; index < kSources.size(); ++index) {
+        wrap(L, index, engine.getSnapshots(), warned);
+    }
+
+    lua_pop(L, 1);
+}
+
+// Replaces the function with a closure that checks the call and then calls the function with the same arguments. A library that the app does not have, such as one that native access left out, stays as it is.
+void DeterminismCheckPlugin::wrap(lua_State* L, std::size_t index, haylen::core::Snapshots& snapshots, int warned) {
+    const Source& source = kSources[index];
+    if (source.library == nullptr) {
+        lua_pushglobaltable(L);
+    } else if (lua_getglobal(L, source.library) != LUA_TTABLE) {
+        lua_pop(L, 1);
+        return;
+    }
+
+    const int library = lua_gettop(L);
+    if (lua_getfield(L, library, source.function) != LUA_TFUNCTION) {
+        lua_pop(L, 2);
+        return;
+    }
+
+    lua_pushinteger(L, static_cast<lua_Integer>(index));
+    lua_pushlightuserdata(L, &snapshots);
+    lua_pushvalue(L, warned);
+    lua_pushcclosure(L, &check, 4);
+    lua_setfield(L, library, source.function);
+    lua_pop(L, 1);
+}
+
+int DeterminismCheckPlugin::check(lua_State* L) {
+    const Source& source = kSources[static_cast<std::size_t>(lua_tointeger(L, lua_upvalueindex(2)))];
+    const auto* snapshots = static_cast<const haylen::core::Snapshots*>(lua_touserdata(L, lua_upvalueindex(3)));
+    if (snapshots->isSimulating() && (!source.checksKeys || hasAddressKeys(L, 1))) {
+        warnOnce(L, source);
+    }
+
+    const int arguments = lua_gettop(L);
+    lua_pushvalue(L, lua_upvalueindex(1));
+    lua_insert(L, 1);
+    lua_callk(L, arguments, LUA_MULTRET, 0, &returnAll);
+    return returnAll(L, LUA_OK, 0);
+}
+
+// The function may yield, such as the `__pairs` of a table that waits, so the call goes on in this continuation and returns everything the function returned.
+int DeterminismCheckPlugin::returnAll(lua_State* L, int, lua_KContext) {
+    return lua_gettop(L);
+}
+
+// The place is the file and line of the code that called, and a call from native code, which has no line, warns nothing.
+void DeterminismCheckPlugin::warnOnce(lua_State* L, const Source& source) {
+    luaL_where(L, 1);
+    std::string place = lua_tostring(L, -1);
+    lua_pop(L, 1);
+    if (place.empty()) {
+        return;
+    }
+
+    place.resize(place.size() - std::string_view(": ").size());
+    const std::string key = place + " " + source.function;
+    if (lua_getfield(L, lua_upvalueindex(4), key.c_str()) != LUA_TNIL) {
+        lua_pop(L, 1);
+        return;
+    }
+
+    lua_pop(L, 1);
+    lua_pushboolean(L, 1);
+    lua_setfield(L, lua_upvalueindex(4), key.c_str());
+    haylen::core::Log::warning("The step of the simulation at \"{}\" {}, so the players of a match reach different states. {}", place, source.action, source.advice);
+}
+
+bool DeterminismCheckPlugin::hasAddressKeys(lua_State* L, int index) {
+    if (lua_type(L, index) != LUA_TTABLE) {
+        return false;
+    }
+
+    lua_pushnil(L);
+    while (lua_next(L, index) != 0) {
+        const int type = lua_type(L, -2);
+        lua_pop(L, 1);
+        if (type == LUA_TTABLE || type == LUA_TFUNCTION || type == LUA_TUSERDATA || type == LUA_TLIGHTUSERDATA || type == LUA_TTHREAD) {
+            lua_pop(L, 1);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+} // namespace haylen::lua::development

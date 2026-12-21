@@ -206,7 +206,8 @@ core::Json ConversationState::save() const {
         offered.push_back(choice.index);
     }
 
-    const std::array<std::uint64_t, 4>& state = random.getState();
+    math::Random::State state{};
+    random.save(state);
     return {{"node", conversation->getNode(node).name}, {"step", step}, {"started", started}, {"finished", finished}, {"variables", variables}, {"visits", std::move(visited)}, {"chosen", chosen}, {"line", std::move(shown)}, {"choices", std::move(offered)}, {"random", std::vector<std::string>{std::to_string(state[0]), std::to_string(state[1]), std::to_string(state[2]), std::to_string(state[3])}}};
 }
 
@@ -251,7 +252,7 @@ std::shared_ptr<ConversationState> ConversationState::restore(std::shared_ptr<co
             throw std::invalid_argument("the state of its generator has the wrong size");
         }
 
-        state.random.setState({std::stoull(numbers[0]), std::stoull(numbers[1]), std::stoull(numbers[2]), std::stoull(numbers[3])});
+        state.random.restore({std::stoull(numbers[0]), std::stoull(numbers[1]), std::stoull(numbers[2]), std::stoull(numbers[3])});
 
         if (!state.variables.is_object()) {
             throw std::invalid_argument("its variables are not an object");

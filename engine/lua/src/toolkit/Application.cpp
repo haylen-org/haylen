@@ -4,6 +4,7 @@
 #include <string>
 
 #include "development/DebuggerPlugin.hpp"
+#include "development/DeterminismCheckPlugin.hpp"
 #include "development/ExecutionBudgetPlugin.hpp"
 #include "haylen/core/BackgroundTasks.hpp"
 #include "haylen/core/Engine.hpp"
@@ -27,6 +28,7 @@ void Application::configurePlugins(haylen::core::PluginSet& set) {
     set.addBuiltIn(std::make_unique<ScriptPlugin>());
     set.addBuiltIn(std::make_unique<lua::development::ExecutionBudgetPlugin>());
     set.addBuiltIn(std::make_unique<lua::development::DebuggerPlugin>());
+    set.addBuiltIn(std::make_unique<lua::development::DeterminismCheckPlugin>());
 }
 
 // An engine that a background task started runs `source/background.lua` where the app has it, without the autoloads, which belong to the app that people see, and starts again as that app once the app comes to the foreground, such as when its window opens.

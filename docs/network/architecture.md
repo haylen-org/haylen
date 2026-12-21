@@ -566,7 +566,48 @@ void MatchPlugin::step() {
 }
 ```
 
-The tests `SnapshotsTest` and `CommandHistoryTest` roll two machines back with commands that arrive late and reach the same hash on both, the tests `TimerSchedulerTest` and `TweenSchedulerTest` bring back the timers and the tweens of a step, and the Lua tests check that the steps that play again hold their sounds.
+The tests `SnapshotsTest` and `CommandHistoryTest` roll two machines back with commands that arrive late and reach the same hash on both, the tests `TimerSchedulerTest` and `TweenSchedulerTest` bring back the timers and the tweens of a step, and the Lua tests check that the steps that play again hold their sounds and that a generator of random numbers draws the same numbers after a restore.
+
+## Deterministic Lua
+
+The players of a match reach the same state only when every step of the simulation computes the same on every machine. The Lua of the engine is the same on every platform, and these rules keep the code of a step the same too.
+
+- Run the timers and the tweens of the simulation on its schedulers, as [the pieces of a network model](#the-pieces-of-a-network-model) describe.
+- Draw random numbers from a generator of [`m.random(seed)`](../lua-api/math.md#mrandomseed) that joins the snapshots with `snapshots.add`, so a restore draws the same numbers again and the state of the generator joins the hash of the step. The generator of `math.random` belongs to the Lua state, and no snapshot holds it.
+- Read no clock of the machine, such as `os.time`, `os.clock` or `os.date`. Count the steps and the seconds of the simulation instead.
+- Compute sines, cosines, arcsines, arccosines, arctangents and exponentials with `m.sin`, `m.cos`, `m.asin`, `m.acos`, `m.atan2` and `m.exp`, which give the same bits on every platform, while the functions of `math` call the C library of each system.
+- Iterate an array with `ipairs` or a sorted list of keys instead of `pairs`. The function `pairs` visits string keys in the order of their hashes, whose seed changes with every Lua state, and keys that are tables, functions or userdata in the order of their memory addresses.
+- Mark the code of each step with [`snapshots.setSimulating`](../lua-api/snapshots.md#snapshotssetsimulatingvalue), `true` before the step runs and `false` after it.
+
+In development, the plugin `haylen.lua.determinism-check` checks the steps that the app marks. It wraps `os.time`, `os.clock`, `os.date`, `math.random`, `math.randomseed` and `pairs`, and it warns once for each file and line of a step that calls one of them, or that runs `pairs` over a table whose keys follow memory addresses. A built app runs no check. An app that calls them on purpose, such as a game whose steps never meet another machine, removes the check by its id in the `remove` of the [`engine` section](../reference/haylen-json.md) of `haylen.json`.
+
+```lua
+local m = require('haylen.math')
+local snapshots = require('haylen.snapshots')
+
+local Game = {}
+Game.__index = Game
+
+function Game.new(seed)
+    local self = setmetatable({random = m.random(seed), state = {units = {}}}, Game)
+    snapshots.add('random', self.random)
+    snapshots.addTable('game', self.state)
+    return self
+end
+
+function Game:step(inputs)
+    snapshots.setSimulating(true)
+    for _, unit in ipairs(self.state.units) do
+        unit.angle = unit.angle + inputs[unit.player].turn
+        unit.x = unit.x + m.cos(unit.angle)
+        unit.y = unit.y + m.sin(unit.angle)
+        unit.hit = self.random:chance(0.25)
+    end
+    snapshots.setSimulating(false)
+end
+
+return Game
+```
 
 ## Transports of plugins
 

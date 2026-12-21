@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 102 of the contract.
+The engine follows version 103 of the contract.
 
 ## The context content
 
@@ -600,6 +600,8 @@ A registry service. The parts of the state of a simulation, which a network mode
 | `getHashes(step: u64, hashes: sink<PartHash>)` | Nothing | `frame` | `notFound` | Writes the hash of every part that the snapshots saved for a step, in the order of their names, which a model sends to another machine to find the parts that differ. |
 | `setResimulating(value: bool)` | Nothing | `frame` | `failed` | Marks whether the steps that run now play again steps that already ran once, from a restore until the simulation caught up, so the effects that cannot be taken back, such as sounds, do not repeat. A change publishes `ResimulationChanged` on the event bus. |
 | `isResimulating()` | `bool` | `frame` | None | Returns whether the steps that run now play again steps that already ran once, which a plugin that plays effects reads before it starts one. |
+| `setSimulating(value: bool)` | Nothing | `frame` | None | Marks whether the code that runs now is a step of the simulation, from its start to its end, so the checks of development tell where that code reads what differs between machines, such as the clock of the system or a random generator that no snapshot holds. |
+| `isSimulating()` | `bool` | `frame` | None | Returns whether the code that runs now is a step of the simulation, which a plugin reads before it hands out what differs between machines. |
 
 #### The struct `Snapshots.PartHash` of core
 

@@ -155,9 +155,19 @@ int SnapshotsBinding::resimulating(lua_State* L) {
     return 1;
 }
 
+int SnapshotsBinding::setSimulating(lua_State* L) {
+    lua::Runtime::getEngine(L).getSnapshots().setSimulating(lua::Stack::read<bool>(L, 1));
+    return 0;
+}
+
+int SnapshotsBinding::simulating(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getSnapshots().isSimulating());
+    return 1;
+}
+
 int SnapshotsBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"add", &lua::Binding::native<&add>}, {"addTable", &lua::Binding::native<&addTable>}, {"save", &lua::Binding::native<&save>}, {"restore", &lua::Binding::native<&restore>}, {"discard", &lua::Binding::native<&discard>}, {"hasStep", &lua::Binding::native<&hasStep>}, {"hash", &lua::Binding::native<&hash>}, {"hashes", &lua::Binding::native<&hashes>}, {"compare", &lua::Binding::native<&compare>}, {"setResimulating", &lua::Binding::native<&setResimulating>}, {"resimulating", &resimulating}, {nullptr, nullptr},
+        {"add", &lua::Binding::native<&add>}, {"addTable", &lua::Binding::native<&addTable>}, {"save", &lua::Binding::native<&save>}, {"restore", &lua::Binding::native<&restore>}, {"discard", &lua::Binding::native<&discard>}, {"hasStep", &lua::Binding::native<&hasStep>}, {"hash", &lua::Binding::native<&hash>}, {"hashes", &lua::Binding::native<&hashes>}, {"compare", &lua::Binding::native<&compare>}, {"setResimulating", &lua::Binding::native<&setResimulating>}, {"resimulating", &resimulating}, {"setSimulating", &lua::Binding::native<&setSimulating>}, {"simulating", &simulating}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

@@ -18,11 +18,18 @@ class Random final {
 
     void reseed(std::uint64_t seed) noexcept;
 
-    // The whole state of the generator, which a replay restores to draw the same numbers again. Throws `std::invalid_argument` for a state of zeros, which would draw only zeros.
-    [[nodiscard]] const std::array<std::uint64_t, 4>& getState() const noexcept {
-        return state;
+    // The whole state of the generator, which a replay or the snapshots of a simulation take back to draw the same numbers again.
+    using State = std::array<std::uint64_t, 4>;
+
+    void save(State& value) const noexcept {
+        value = state;
     }
-    void setState(const std::array<std::uint64_t, 4>& value);
+
+    // Throws `std::invalid_argument` for a state of zeros, which would draw only zeros.
+    void restore(const State& value);
+
+    // The hash of the state, which is the same on every platform.
+    [[nodiscard]] std::uint64_t computeStateHash() const noexcept;
 
     [[nodiscard]] std::uint64_t nextU64() noexcept;
     [[nodiscard]] std::uint32_t nextU32() noexcept;
@@ -52,7 +59,7 @@ class Random final {
   private:
     [[nodiscard]] static std::uint64_t splitMix(std::uint64_t& seed) noexcept;
 
-    std::array<std::uint64_t, 4> state{};
+    State state{};
 };
 
 } // namespace haylen::math

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `7cb8a677e90fa4e3dc1f08ca72db376c6fa30e2847e85ffc895734c8aa9edc2f`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `134e1ab1ee23bf6b10f2650990de4f1c246ac664aa6ca5001b1d254c5ecc5754`.
 #pragma once
 
 #include <cstdint>
@@ -106,6 +106,14 @@ class SnapshotsClient final {
 
     [[nodiscard]] bool isResimulating() const noexcept {
         return table->isResimulating(self);
+    }
+
+    void setSimulating(bool value) const noexcept {
+        table->setSimulating(self, value);
+    }
+
+    [[nodiscard]] bool isSimulating() const noexcept {
+        return table->isSimulating(self);
     }
 
   private:

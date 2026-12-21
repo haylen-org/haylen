@@ -149,6 +149,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   development/DebuggerStepTests.cpp
   development/DebuggerTests.cpp
   development/DebuggerWebTests.cpp
+  development/DeterminismCheckTests.cpp
   development/EvaluationTests.cpp
   development/ExecutionBudgetTests.cpp
   development/HotReloadTests.cpp

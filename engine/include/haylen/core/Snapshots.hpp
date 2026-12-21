@@ -46,6 +46,7 @@ class Snapshots final {
     // The snapshots started or stopped playing steps again, which the plugins of effects follow, such as the audio, which holds the plays of sounds meanwhile.
     struct ResimulationChanged {
         bool resimulating = false;
+        bool simulating = false;
 
         static void describe(TypeBuilder<ResimulationChanged>& type) {
             type.name("ResimulationChanged").category(TypeDescriptor::Category::Event).field<&ResimulationChanged::resimulating>("resimulating");
@@ -85,6 +86,14 @@ class Snapshots final {
     void setResimulating(bool value);
     [[nodiscard]] bool isResimulating() const noexcept {
         return resimulating;
+    }
+
+    // Marks whether the code that runs now is a step of the simulation, from its start to its end, so the checks of development tell where that code reads what differs between machines, such as the clock of the system.
+    void setSimulating(bool value) noexcept {
+        simulating = value;
+    }
+    [[nodiscard]] bool isSimulating() const noexcept {
+        return simulating;
     }
 
     // The parts that are added now.
@@ -150,6 +159,7 @@ class Snapshots final {
     std::vector<Record> records;
     std::uint64_t nextId = 1;
     bool resimulating = false;
+    bool simulating = false;
     bool passing = false;
 };
 

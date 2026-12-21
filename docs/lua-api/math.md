@@ -4547,7 +4547,7 @@ print(table.concat(sample('quadIn'), ' ')) -- 0.0 0.0625 0.25 0.5625 1.0
 
 ## Random
 
-A `Random` is a seeded generator of random numbers, made with `m.random`. It uses the xoshiro256\*\* algorithm, so the same seed gives the same numbers in the same order on every platform. Use one for anything that must repeat, such as a level from a seed or a replay.
+A `Random` is a seeded generator of random numbers, made with `m.random`. It uses the xoshiro256\*\* algorithm, so the same seed gives the same numbers in the same order on every platform. Use one for anything that must repeat, such as a level from a seed or a replay. A simulation that every player of a match steps draws from a generator of its own, which joins the snapshots with [`snapshots.add`](snapshots.md#snapshotsaddname-part-options), so a restore of a step draws the same numbers again, as the [network guide](../network/architecture.md#deterministic-lua) explains.
 
 ### m.random(seed)
 

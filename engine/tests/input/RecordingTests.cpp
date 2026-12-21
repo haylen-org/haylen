@@ -141,13 +141,14 @@ TEST_F(RecordingTest, RefusesMalformedBytes) {
 TEST(RandomStateTest, RepeatsTheSequenceFromARestoredState) {
     math::Random random(1234);
     (void)random.nextU64();
-    const auto saved = random.getState();
+    math::Random::State saved{};
+    random.save(saved);
     const std::uint64_t first = random.nextU64();
     const std::uint64_t second = random.nextU64();
-    random.setState(saved);
+    random.restore(saved);
     EXPECT_EQ(random.nextU64(), first);
     EXPECT_EQ(random.nextU64(), second);
-    EXPECT_THROW(random.setState({}), std::invalid_argument);
+    EXPECT_THROW(random.restore({}), std::invalid_argument);
 }
 
 } // namespace haylen::input

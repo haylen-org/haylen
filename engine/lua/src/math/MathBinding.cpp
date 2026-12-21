@@ -13,6 +13,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/SnapshotSubjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -352,7 +353,8 @@ int MathBinding::randomShuffle(lua_State* L) {
 
 // Returns the state as a string of 32 bytes, the four words of the generator in little-endian order, so it compares, stores and travels like any string.
 int MathBinding::randomSave(lua_State* L) {
-    const std::array<std::uint64_t, 4>& state = lua::Userdata::check<haylen::math::Random>(L, 1).getState();
+    haylen::math::Random::State state{};
+    lua::Userdata::check<haylen::math::Random>(L, 1).save(state);
     std::array<char, kRandomStateSize> bytes{};
     for (std::size_t word = 0; word < state.size(); ++word) {
         for (std::size_t byte = 0; byte < 8; ++byte) {
@@ -371,14 +373,14 @@ int MathBinding::randomRestore(lua_State* L) {
         return luaL_error(L, "A random state needs %d bytes.", static_cast<int>(kRandomStateSize));
     }
 
-    std::array<std::uint64_t, 4> state{};
+    haylen::math::Random::State state{};
     for (std::size_t word = 0; word < state.size(); ++word) {
         for (std::size_t byte = 0; byte < 8; ++byte) {
             state[word] |= static_cast<std::uint64_t>(static_cast<unsigned char>(bytes[word * 8 + byte])) << (byte * 8);
         }
     }
 
-    self.setState(state);
+    self.restore(state);
     return 0;
 }
 
@@ -704,6 +706,7 @@ void MathBinding::installClasses(lua_State* L) {
     lua::ClassBuilder<haylen::math::Transform2D>(L).field<&haylen::math::Transform2D::a>("a").field<&haylen::math::Transform2D::b>("b").field<&haylen::math::Transform2D::c>("c").field<&haylen::math::Transform2D::d>("d").field<&haylen::math::Transform2D::tx>("tx").field<&haylen::math::Transform2D::ty>("ty").function("apply", &lua::Binding::function<&transformApply>).function("applyVector", &lua::Binding::function<&transformApplyVector>).method<&haylen::math::Transform2D::getDeterminant>("determinant").method<&haylen::math::Transform2D::getTranslation>("translation").method<&haylen::math::Transform2D::isInvertible>("isInvertible").function("inverse", &lua::Binding::function<&transformInverse>).meta("__mul", &transformMultiply).install();
 
     lua::ClassBuilder<haylen::math::Random>(L).function("nextFloat", &lua::Binding::function<&randomNextFloat>).function("range", &lua::Binding::function<&randomRange>).function("integer", &lua::Binding::function<&randomInteger>).function("chance", &lua::Binding::function<&randomChance>).function("reseed", &lua::Binding::function<&randomReseed>).function("inSphere", &lua::Binding::function<&randomInSphere>).function("onSphere", &lua::Binding::function<&randomOnSphere>).function("inCone", &lua::Binding::function<&randomInCone>).function("inBox", &lua::Binding::function<&randomInBox>).function("weightedIndex", &lua::Binding::native<&randomWeightedIndex>).function("shuffle", &randomShuffle).function("save", &randomSave).function("restore", &lua::Binding::native<&randomRestore>).install();
+    lua::SnapshotSubjects::add<haylen::math::Random>(L);
 
     lua::ClassBuilder<haylen::math::Noise2D>(L).function("perlin", &lua::Binding::function<&noisePerlin>).function("simplex", &lua::Binding::function<&noiseSimplex>).function("fractal", &lua::Binding::function<&noiseFractal>).function("worley", &lua::Binding::native<&noiseWorley>).function("warp", &lua::Binding::native<&noiseWarp>).function("sampleGrid", &lua::Binding::native<&noiseSampleGrid>).function("sampleGridAsync", &lua::Binding::native<&noiseSampleGridAsync>).install();
 

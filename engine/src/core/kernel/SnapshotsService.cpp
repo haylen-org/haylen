@@ -67,4 +67,12 @@ bool SnapshotsService::isResimulating() noexcept {
     return snapshots.isResimulating();
 }
 
+void SnapshotsService::setSimulating(bool value) noexcept {
+    snapshots.setSimulating(value);
+}
+
+bool SnapshotsService::isSimulating() noexcept {
+    return snapshots.isSimulating();
+}
+
 } // namespace haylen::core

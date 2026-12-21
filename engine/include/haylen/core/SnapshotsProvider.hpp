@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `ac74cbd59bebdb20eaecafcb8a7775bffda418077ca312391f480a97db4ad696`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `28381a586ff3c34e4caadc04750b1e22dd990669d32a387addc626d821d6132b`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,8 @@ class SnapshotsProvider {
     virtual void getHashes(std::uint64_t step, HaylenSink hashes) = 0;
     virtual void setResimulating(bool value) = 0;
     [[nodiscard]] virtual bool isResimulating() noexcept = 0;
+    virtual void setSimulating(bool value) noexcept = 0;
+    [[nodiscard]] virtual bool isSimulating() noexcept = 0;
 
   protected:
     SnapshotsProvider() = default;
@@ -86,8 +88,16 @@ class SnapshotsProvider {
         return core::ContractGuard::call({core::ContractChecks::Thread::Frame, SnapshotsClient::kName, "isResimulating", {}}, [&]() noexcept { return static_cast<SnapshotsProvider*>(self)->isResimulating(); });
     }
 
+    static void setSimulatingEntry(void* self, bool value) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, SnapshotsClient::kName, "setSimulating", {}}, [&]() noexcept { static_cast<SnapshotsProvider*>(self)->setSimulating(value); });
+    }
+
+    static bool isSimulatingEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, SnapshotsClient::kName, "isSimulating", {}}, [&]() noexcept { return static_cast<SnapshotsProvider*>(self)->isSimulating(); });
+    }
+
     [[nodiscard]] static const HaylenCoreSnapshotsTable& getTable() noexcept {
-        static constexpr HaylenCoreSnapshotsTable table{.add = &SnapshotsProvider::addEntry, .remove = &SnapshotsProvider::removeEntry, .save = &SnapshotsProvider::saveEntry, .restore = &SnapshotsProvider::restoreEntry, .discard = &SnapshotsProvider::discardEntry, .getHash = &SnapshotsProvider::getHashEntry, .getHashes = &SnapshotsProvider::getHashesEntry, .setResimulating = &SnapshotsProvider::setResimulatingEntry, .isResimulating = &SnapshotsProvider::isResimulatingEntry};
+        static constexpr HaylenCoreSnapshotsTable table{.add = &SnapshotsProvider::addEntry, .remove = &SnapshotsProvider::removeEntry, .save = &SnapshotsProvider::saveEntry, .restore = &SnapshotsProvider::restoreEntry, .discard = &SnapshotsProvider::discardEntry, .getHash = &SnapshotsProvider::getHashEntry, .getHashes = &SnapshotsProvider::getHashesEntry, .setResimulating = &SnapshotsProvider::setResimulatingEntry, .isResimulating = &SnapshotsProvider::isResimulatingEntry, .setSimulating = &SnapshotsProvider::setSimulatingEntry, .isSimulating = &SnapshotsProvider::isSimulatingEntry};
         return table;
     }
 };

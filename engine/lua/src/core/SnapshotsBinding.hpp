@@ -25,6 +25,8 @@ class SnapshotsBinding final {
     static int compare(lua_State* L);
     static int setResimulating(lua_State* L);
     static int resimulating(lua_State* L);
+    static int setSimulating(lua_State* L);
+    static int simulating(lua_State* L);
 
     // Adds the part that the binding made from the arguments with the owner of the options at index 3 and pushes its connection.
     static int addPart(lua_State* L, std::unique_ptr<haylen::core::SnapshotPartProvider> part);

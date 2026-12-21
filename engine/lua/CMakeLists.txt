@@ -204,6 +204,7 @@ set(HAYLEN_LUA_SOURCES
   src/development/Breakpoints.cpp
   src/development/Debugger.cpp
   src/development/DebuggerPlugin.cpp
+  src/development/DeterminismCheckPlugin.cpp
   src/development/Development.cpp
   src/development/Evaluation.cpp
   src/development/ExecutionBudget.cpp
