@@ -41,7 +41,7 @@ function ToyBin.new(place, texture, random)
     local self = setmetatable({}, ToyBin)
     self.random = random
     self.world = physics2d.world(place, {interpolate = true})
-    self.bodies = {}
+    self.bodies = self.world:newBodyList()
     self.pending = 0
     self.shake = 0
     self.row = 0
@@ -160,7 +160,7 @@ function ToyBin:remove(amount)
     local keep = math.max(0, count - (amount - waiting))
     for index = count, keep + 1, -1 do
         self.bodies[index]:destroy()
-        self.bodies[index] = nil
+        self.bodies:remove()
     end
     self.batch:resize(keep)
     self:fitTransforms()
@@ -175,7 +175,7 @@ function ToyBin:removeAt(index)
         local sprite = self.batch:get(last)
         self.batch:set(index, {width = sprite.width, height = sprite.height, source = sprite.source})
     end
-    self.bodies[last] = nil
+    self.bodies:remove()
     self.batch:remove(last)
 end
 

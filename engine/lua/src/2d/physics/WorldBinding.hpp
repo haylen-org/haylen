@@ -58,7 +58,7 @@ class WorldBinding final {
     static void dispatchSensors(lua_State* L, int worldIndex, Event event, const std::vector<haylen::physics2d::SensorEvent2D>& events);
     static void dispatchJointBreaks(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::World2D::JointBreak>& breaks);
 
-    // Reads a list of bodies into the bodies that every call reuses, so a call in every frame allocates nothing once the list stopped growing, and the float buffer after it, whose values start at the optional one-based position after the buffer.
+    // Reads the `BodyList2D` of the world at the index in place, and the float buffer after it, whose values start at the optional one-based position after the buffer.
     [[nodiscard]] static std::span<const haylen::physics2d::Body2D> readBodies(lua_State* L, int index);
     [[nodiscard]] static std::span<float> readTransformValues(lua_State* L, int index);
 
@@ -79,6 +79,7 @@ class WorldBinding final {
     static int readSensorEnds(lua_State* L);
     static int addBody(lua_State* L);
     static int addJoint(lua_State* L);
+    static int newBodyList(lua_State* L);
     static int readTransforms(lua_State* L);
     static int writeTransforms(lua_State* L);
     static int step(lua_State* L);
@@ -119,7 +120,6 @@ class WorldBinding final {
     static int setHitThreshold(lua_State* L);
 
     // The bodies of the last list that a call read, which the frame thread reuses.
-    inline static std::vector<haylen::physics2d::Body2D> listedBodies;
 };
 
 } // namespace haylen::lua::physics2d

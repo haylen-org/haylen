@@ -16,7 +16,7 @@ local ManyBodies = haylen.class('ManyBodies', Test)
 
 ManyBodies.code = [[
 local world = physics2d.world(scene.world(self), {interpolate = true})
-world:addBody({shape = pill, friction = 0.5, contactEvents = false, hitEvents = true, sensorEvents = false})  -- Every pill shares one shape.
+bodies:add(world:addBody({shape = pill, friction = 0.5, hitEvents = true}))  -- A list of bodies that the world reads in place.
 world:readTransforms(bodies, buffer, 1, true)  -- The interpolated place of every toy in one call.
 batch:writeFields(buffer, {'x', 'y', 'rotation'})  -- The whole pile is one draw call.
 world:explode({center = {x, y}, radius = 560, impulse = 360, falloff = 'linear'})

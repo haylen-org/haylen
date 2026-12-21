@@ -122,7 +122,7 @@ TEST(SpriteLayoutTest, CopiesBodyTransformsAndParticlePositionsInBulk) {
         buffer = require('haylen.collections').newFloatBuffer(7)
         nodesWorld = require('haylen.nodes').newWorld()
         world = physics2d.world(nodesWorld)
-        bodies = {world:addBody({position = {10, 20}, rotation = 0.5}), world:addBody({position = {-4, 8}})}
+        bodies = world:newBodyList({world:addBody({position = {10, 20}, rotation = 0.5}), world:addBody({position = {-4, 8}})})
         world:readTransforms(bodies, buffer, 2)
         read = string.format('%g %g %.2f %g %g', buffer[2], buffer[3], buffer[4], buffer[5], buffer[6])
         buffer:set(1, {100, 200, 0, 300, 400, 1})
@@ -133,7 +133,10 @@ TEST(SpriteLayoutTest, CopiesBodyTransformsAndParticlePositionsInBulk) {
     EXPECT_EQ(fixture.lua("return read"), "10 20 0.50 -4 8");
     EXPECT_EQ(fixture.lua("return moved"), "100 200 300 1.00");
     EXPECT_NE(fixture.lua("world:readTransforms(bodies, buffer, 3)").find("three floats for each body"), std::string::npos);
-    EXPECT_NE(fixture.lua("local other = require('haylen.nodes').newWorld() world:readTransforms({bodies[1], physics2d.world(other):addBody()}, buffer)").find("live bodies of this world"), std::string::npos);
+    EXPECT_NE(fixture.lua("bodies:add(physics2d.world(require('haylen.nodes').newWorld()):addBody())").find("This 2D body belongs to another 2D physics world."), std::string::npos);
+    EXPECT_NE(fixture.lua("physics2d.world(require('haylen.nodes').newWorld()):readTransforms(bodies, buffer)").find("This list of bodies belongs to another 2D physics world."), std::string::npos);
+    EXPECT_NE(fixture.lua("local gone = world:addBody() local held = world:newBodyList({gone}) gone:destroy() world:readTransforms(held, buffer)").find("live bodies of this world"), std::string::npos);
+    EXPECT_NE(fixture.lua("local gone = world:addBody() gone:destroy() world:newBodyList({gone})").find("The 2D physics body was destroyed."), std::string::npos);
     EXPECT_NE(fixture.lua("world:readTransforms(bodies, buffer, 9)").find("outside the buffer"), std::string::npos);
 
     // clang-format off

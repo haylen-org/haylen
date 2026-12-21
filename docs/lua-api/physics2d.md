@@ -193,7 +193,7 @@ A world has many methods. This section describes those that step and read the wo
 
 | Topic | Members |
 | --- | --- |
-| Stepping and reading | [`world:step`](#worldstepdeltaseconds), [`world:wakeAll`](#worldwakeall), [`world:destroy`](#worlddestroy), [`world:readTransforms`](#worldreadtransformsbodies-buffer-first-interpolated), [`world:writeTransforms`](#worldwritetransformsbodies-buffer-first), [`world:stats`](#worldstats), [`world:stateHash`](#worldstatehash) and [`world:debugDraw`](#worlddebugdraworder) |
+| Stepping and reading | [`world:step`](#worldstepdeltaseconds), [`world:wakeAll`](#worldwakeall), [`world:destroy`](#worlddestroy), [`world:newBodyList`](#worldnewbodylistbodies), [`world:readTransforms`](#worldreadtransformsbodies-buffer-first-interpolated), [`world:writeTransforms`](#worldwritetransformsbodies-buffer-first), [`world:stats`](#worldstats), [`world:stateHash`](#worldstatehash) and [`world:debugDraw`](#worlddebugdraworder) |
 | Bodies | [`world:addBody`](#worldaddbodyoptions) |
 | Joints | [`world:addJoint`](#worldaddjointtype-first-second-options) |
 | Characters | [`world:addCharacter`](#worldaddcharacteroptions) |
@@ -345,15 +345,25 @@ function Level:startOver()
 end
 ```
 
+### world:newBodyList(bodies)
+
+Returns a new [`BodyList2D`](#bodylist2d) of the world, filled with the bodies of the Lua array `bodies` in order, or empty without it. The calls `world:readTransforms` and `world:writeTransforms` take such a list.
+
+```lua
+local crates = world:newBodyList()
+crates:add(world:addBody({shape = box, position = {0, 200}}))
+```
+
 ### world:readTransforms(bodies, buffer, first, interpolated)
 
-Copies the `x`, `y` and `rotation` of every body in the list `bodies` into a float buffer of [`haylen.collections`](collections.md#float-buffers). It writes three values for each body, in order, from the position `first`, which defaults to 1. Together with `SpriteBatch:writeFields` of [`haylen.graphics2d`](graphics2d.md), it keeps thousands of sprites on their bodies with two calls a frame, instead of one property read per body.
+Copies the `x`, `y` and `rotation` of every body of the [`BodyList2D`](#bodylist2d) `bodies` into a float buffer of [`haylen.collections`](collections.md#float-buffers). It writes three values for each body, in order, from the position `first`, which defaults to 1. Together with `SpriteBatch:writeFields` of [`haylen.graphics2d`](graphics2d.md), it keeps thousands of sprites on their bodies with two calls a frame, instead of one property read per body.
 
 With `interpolated` set to `true`, a world created with `interpolate` gives each body between its transforms of the last two steps. It blends them by [`haylen.interpolation()`](haylen.md#hayleninterpolation), like [`body:renderTransform()`](#bodyrendertransform).
 
 These errors can happen:
 
-- A body that is destroyed or belongs to another world raises `Body transforms need live bodies of this world.`.
+- A list of another world raises `This list of bodies belongs to another 2D physics world.`.
+- A body of the list that was destroyed raises `Body transforms need live bodies of this world.`.
 - A buffer without three values for each body from `first` raises `Body transforms take three floats for each body.`.
 - A `first` outside the buffer raises a bad argument error with `the first position is outside the buffer`.
 - An `interpolated` read in a world without interpolation raises `Only a world created with interpolation blends the transforms of its bodies.`.
@@ -370,10 +380,9 @@ local world, crates, count, ground, transforms, fields, batch
 scene.push({
     enter = function(self)
         world = physics2d.world(scene.world(self), {interpolate = true})
-        crates, count = {}, 500
+        crates, count = world:newBodyList(), 500
         for index = 1, count do
-            local crate = world:addBody({position = {math.random(100, 1800), math.random(-2000, 0)}, shape = physics2d.newBox({16, 16})})
-            crates[index] = crate
+            crates:add(world:addBody({position = {math.random(100, 1800), math.random(-2000, 0)}, shape = physics2d.newBox({16, 16})}))
         end
         ground = world:addBody({type = 'static', position = {960, 1060}, shape = physics2d.newBox({1920, 40})})
 
@@ -398,7 +407,7 @@ scene.push({
 
 ### world:writeTransforms(bodies, buffer, first)
 
-Moves every body in the list `bodies` to the `x`, `y` and `rotation` that the buffer holds for it, three values for each body from the position `first`. It works like setting the transform of each body in turn. It suits kinematic bodies that follow positions the app computes in bulk. It raises the errors of `world:readTransforms()`.
+Moves every body of the [`BodyList2D`](#bodylist2d) `bodies` to the `x`, `y` and `rotation` that the buffer holds for it, three values for each body from the position `first`. It works like setting the transform of each body in turn. It suits kinematic bodies that follow positions the app computes in bulk. It raises the errors of `world:readTransforms()`.
 
 ```lua
 local collections = require('haylen.collections')
@@ -407,7 +416,7 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld, {gravity = {0, 0}})
-local platforms = {world:addBody({type = 'kinematic'}), world:addBody({type = 'kinematic'})}
+local platforms = world:newBodyList({world:addBody({type = 'kinematic'}), world:addBody({type = 'kinematic'})})
 local transforms = collections.newFloatBuffer(6)
 transforms:set(1, {200, 400, 0, 600, 400, 0.2})
 world:writeTransforms(platforms, transforms)
@@ -1410,6 +1419,32 @@ world:reportNoise(thief.position, {range = 160, loudness = 0.8, source = thief})
 #### Senses2D
 
 A `Senses2D`, named `haylen.Senses2D` in messages, holds the sights, hearings and noises of one 2D world, which the first sight, hearing or noise of the world makes. The world keeps it for itself, so an app never holds one. It has no methods or properties.
+
+## BodyList2D
+
+A `BodyList2D`, named `haylen.BodyList2D` in messages, is an ordered list of bodies of one world, which [`world:newBodyList`](#worldnewbodylistbodies) makes. The engine reads it in place, so `world:readTransforms` and `world:writeTransforms` walk no Lua table and a frame that hands thousands of bodies over runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
+
+| Member | Meaning |
+| --- | --- |
+| `list[index]` | The body at the position, or `nil` past the ends. |
+| `#list` | The number of bodies. |
+| `list[index] = body` | Replaces the body at the position, or adds one at `#list + 1`. |
+| `list:add(body)` | Adds the body after the last one. |
+| `list:remove(index)` | Takes the body at the position out, or the last one without a position, moves the later ones down and returns it. |
+| `list:clear()` | Takes every body out. |
+
+- A body of another world raises `This 2D body belongs to another 2D physics world.`.
+- A body that was destroyed raises `The 2D physics body was destroyed.` when it joins. A body that the list holds when it is destroyed stays in the list until the app takes it out, and the calls that read the list raise their error for it.
+- A position outside `1` to `#list + 1` raises `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.`, and `nil` raises `A list holds no nil. Take a value out with "remove".`.
+- A position that `remove` does not hold raises `The list holds <count> values, so it has no position <index> to remove.`, and an empty list raises `The list is empty, so it has nothing to remove.`.
+
+```lua
+local crates = world:newBodyList()
+for index = 1, 100 do
+    crates:add(world:addBody({shape = box, position = {index * 20, 0}}))
+end
+crates:remove():destroy() -- Takes the last crate out and destroys it.
+```
 
 ## CollisionShape2D
 
@@ -4407,7 +4442,10 @@ Invalid input raises Lua errors with these messages.
 | `A physics speed needs to be finite and zero or more.` | A speed of the world, or the sleep threshold of a body, is negative or not finite. |
 | `A physics world needs a positive contact stiffness.` | The property `world.contactHertz` got a value that is not positive. |
 | `A physics world needs a positive contact damping ratio.` | The property `world.contactDampingRatio` got a value that is not positive. |
-| `Body transforms need live bodies of this world.` | The method `world:readTransforms()` or `world:writeTransforms()` got a destroyed body or one of another world. |
+| `Body transforms need live bodies of this world.` | The list of `world:readTransforms()` or `world:writeTransforms()` holds a body that was destroyed. |
+| `This list of bodies belongs to another 2D physics world.` | The method `world:readTransforms()` or `world:writeTransforms()` got a list that another world made. |
+| `This 2D body belongs to another 2D physics world.` | A body of another world joined a `BodyList2D`. |
+| `The 2D physics body was destroyed.` | A destroyed body joined a `BodyList2D`. |
 | `Body transforms take three floats for each body.` | The buffer of `world:readTransforms()` or `world:writeTransforms()` is too short. |
 | `the first position is outside the buffer` | The position `first` of `world:readTransforms()` or `world:writeTransforms()` lies outside the buffer. It comes inside a bad argument error. |
 | `Only a world created with interpolation blends the transforms of its bodies.` | The method `world:readTransforms()` asked for interpolated transforms of a world without `interpolate`. |

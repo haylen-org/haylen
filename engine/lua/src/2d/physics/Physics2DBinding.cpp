@@ -1,4 +1,5 @@
 #include "2d/physics/Physics2DBinding.hpp"
+#include "2d/physics/BodyList2DBinding.hpp"
 
 #include <memory>
 #include <optional>
@@ -184,6 +185,7 @@ int Physics2DBinding::open(lua_State* L) {
 
 void Physics2DBinding::install(lua_State* L) {
     WorldBinding::install(L);
+    BodyList2D::install(L);
     BodyBinding::install(L);
     CollisionShape2DBinding::install(L);
     JointBinding::install(L);

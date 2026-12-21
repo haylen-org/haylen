@@ -262,7 +262,7 @@ world.subSteps = 4
 
 A display that refreshes 120 or 144 times per second shows several frames for each fixed step of 60. A display at 50 frames per second skips steps. So bodies drawn where they are move in uneven jumps.
 
-Interpolation fixes this. A world created with `interpolate = true` records the transforms of the last two steps of every body that moved. It then draws each body between them, by the interpolation of the frame that [`haylen.interpolation()`](../lua-api/haylen.md#hayleninterpolation) returns. Read one body with [`body:renderTransform()`](../lua-api/physics2d.md#bodyrendertransform), which returns its blended `x`, `y` and `rotation`. Read thousands of bodies into a float buffer in one call with [`world:readTransforms(bodies, buffer, 1, true)`](../lua-api/physics2d.md#worldreadtransformsbodies-buffer-first-interpolated).
+Interpolation fixes this. A world created with `interpolate = true` records the transforms of the last two steps of every body that moved. It then draws each body between them, by the interpolation of the frame that [`haylen.interpolation()`](../lua-api/haylen.md#hayleninterpolation) returns. Read one body with [`body:renderTransform()`](../lua-api/physics2d.md#bodyrendertransform), which returns its blended `x`, `y` and `rotation`. Read thousands of bodies into a float buffer in one call with [`world:readTransforms(bodies, buffer, 1, true)`](../lua-api/physics2d.md#worldreadtransformsbodies-buffer-first-interpolated), whose bodies are a list of the world that [`world:newBodyList`](../lua-api/physics2d.md#worldnewbodylistbodies) makes and the engine reads in place.
 
 Interpolated bodies show up to one fixed step behind the simulation, which nobody notices at 60 steps per second. A body that a teleport placed shows where it is, so a respawn never slides across the screen. Interpolation has a small cost. Reading the interpolated transforms of 5000 bodies takes 0.043 milliseconds, against 0.026 without. Recording them also costs a little in each step. So a world that draws only static or slow bodies leaves interpolation off.
 
@@ -279,10 +279,9 @@ scene.push({
     enter = function(self)
         world = physics2d.world(scene.world(self), {interpolate = true})
         ground = world:addBody({type = 'static', position = {960, 1060}, shape = physics2d.newBox({1920, 40})})
-        bodies = {}
+        bodies = world:newBodyList()
         for index = 1, 1000 do
-            local crate = world:addBody({position = {math.random(100, 1800), math.random(-3000, 0)}, shape = physics2d.newBox({16, 16})})
-            bodies[index] = crate
+            bodies:add(world:addBody({position = {math.random(100, 1800), math.random(-3000, 0)}, shape = physics2d.newBox({16, 16})}))
         end
         transforms = collections.newFloatBuffer(#bodies * 3)
         batch = graphics2d.newSpriteBatch(graphics.whiteTexture())

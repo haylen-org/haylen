@@ -94,7 +94,7 @@ function SoftBodies:blob(x, y)
     self.groups = self.groups + 1
     local group = -self.groups
     local center = self.world:addBody({shape = SoftBodies.centerShape, group = group, position = {x, y}})
-    local nodes = {}
+    local nodes = self.world:newBodyList()
     for index = 1, count do
         local angle = (index - 1) / count * math.pi * 2
         local node = self.world:addBody({shape = SoftBodies.nodeShape, group = group, friction = 0.8, position = {x + math.cos(angle) * radius, y + math.sin(angle) * radius}})

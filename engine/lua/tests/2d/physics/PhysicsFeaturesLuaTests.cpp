@@ -54,14 +54,14 @@ TEST_F(PhysicsFeaturesLuaTest, BuildsRopesBridgesRagdollsAndVehicles) {
     EXPECT_NE(lua("return car.motorSpeed").find("has no member \"motorSpeed\""), std::string::npos);
 }
 
-// A scene that hands the transforms of its bodies over in every frame reads and writes them through lists that the binding reuses.
+// A scene that hands the transforms of its bodies over in every frame reads and writes them through a list of bodies that the world reads in place.
 TEST_F(PhysicsFeaturesLuaTest, ReadsAndWritesTheTransformsOfBodiesInFramesThatAllocateNothing) {
     // clang-format off
     fixture.runLua(R"(
-        bodies = {}
+        bodies = world:newBodyList()
         local cube = physics2d.newBox({8, 8})
         for index = 1, 100 do
-            bodies[index] = world:addBody({position = {index * 10, 0}, shape = cube})
+            bodies:add(world:addBody({position = {index * 10, 0}, shape = cube}))
         end
         places = require('haylen.collections').newFloatBuffer(3 * 100)
         require('haylen.scene').push({update = function()
@@ -265,7 +265,7 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     EXPECT_EQ(lua("local stats = tuned:stats() return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. tostring(stats.stepMilliseconds >= 0) .. ' ' .. tostring(stats.contacts >= 1) .. ' ' .. tuned.activeBodyCount"), "2 1 true true 1");
     EXPECT_EQ(lua("local hash = tuned:stateHash() return math.type(hash) .. ' ' .. tostring(hash == tuned:stateHash())"), "integer true");
     EXPECT_EQ(lua("local position, rotation = crate:renderTransform() return tostring(math.abs(position.y - crate.y) < 20) .. ' ' .. tostring(rotation ~= nil)"), "true true");
-    EXPECT_EQ(lua("local buffer = require('haylen.collections').newFloatBuffer(3) tuned:readTransforms({crate}, buffer, 1, true) return tostring(math.abs(buffer:get(2) - crate.y) < 20)"), "true");
+    EXPECT_EQ(lua("local buffer = require('haylen.collections').newFloatBuffer(3) tuned:readTransforms(tuned:newBodyList({crate}), buffer, 1, true) return tostring(math.abs(buffer:get(2) - crate.y) < 20)"), "true");
     EXPECT_EQ(lua("tuned:wakeAll() return crate.awake"), "true");
 
     // A predicted throw ends at the floor it would hit.
@@ -291,7 +291,7 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     EXPECT_NE(lua("physics2d.world(nodes.newWorld(), {threads = 0})").find("at least one thread"), std::string::npos);
     EXPECT_NE(lua("tuned.maxLinearSpeed = -1").find("A physics speed needs to be finite and zero or more."), std::string::npos);
     EXPECT_NE(lua("physics2d.world(nodes.newWorld(), {warp = 1})").find("Unknown option \"warp\""), std::string::npos);
-    EXPECT_NE(lua("local other = nodes.newWorld() physics2d.world(other):readTransforms({}, require('haylen.collections').newFloatBuffer(3), 1, true)").find("interpolation"), std::string::npos);
+    EXPECT_NE(lua("local other = nodes.newWorld() local plain = physics2d.world(other) plain:readTransforms(plain:newBodyList(), require('haylen.collections').newFloatBuffer(3), 1, true)").find("interpolation"), std::string::npos);
 }
 
 TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesAndJointsWhileRunning) {
