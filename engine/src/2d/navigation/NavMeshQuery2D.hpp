@@ -67,7 +67,22 @@ class NavMeshQuery2D final {
         std::size_t visited = 0;
     };
 
+    static constexpr std::uint8_t kNoSide = 3;
+
+    // Where a walk along a segment through the triangles stopped: the triangle it ended in, the point it reached, and the side of the triangle that stopped it, which is `kNoSide` for a walk that reached the end of its segment.
+    struct Walk {
+        std::uint32_t node = 0;
+        math::Vec2 point;
+        std::uint8_t wall = kNoSide;
+    };
+
     static constexpr std::uint32_t kNoEdge = 0xFFFFFFFFU;
+
+    // A move slides along at most this many walls, such as a wall and then the other wall of a corner.
+    static constexpr std::size_t kMaxSlides = 3;
+
+    // A slide runs this far inside the wall it follows, so its walk does not stop on that wall again at once.
+    static constexpr float kSlideInset = NavGraph2D::kEdgeTolerance * 0.5F;
     static constexpr std::size_t kRandomTries = 16;
     static const NavQueryFilter2D kDefaultFilter;
 
@@ -105,6 +120,8 @@ class NavMeshQuery2D final {
     void pullString(const NavGraph2D& graph, math::Vec2 from, math::Vec2 to, std::size_t begin, std::size_t end, float radius, NavMesh2D::Path& path);
     void bendAroundTurns(math::Vec2 start, math::Vec2 goal, NavMesh2D::Path& path);
     static void addPoint(NavMesh2D::Path& path, math::Vec2 point);
+
+    [[nodiscard]] static Walk walk(const NavGraph2D& graph, std::uint32_t node, math::Vec2 origin, math::Vec2 end, const NavQueryFilter2D& filter);
 
     // Visits the triangles that the filter passes and that reach the circle from the start triangle without crossing a wall or a link, at most `maxNodes` of them, into `queue`.
     void flood(const NavGraph2D& graph, std::uint32_t start, math::Vec2 center, float radius, const NavQueryFilter2D& filter, std::size_t maxNodes);

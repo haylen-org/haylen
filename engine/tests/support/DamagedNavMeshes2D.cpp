@@ -44,6 +44,7 @@ void DamagedNavMeshes2D::read(std::span<const std::uint8_t> bytes) {
         math::Random random(1);
         static_cast<void>(mesh.findPath({-80.0F, 40.0F}, {80.0F, -40.0F}, {.radius = 4.0F}));
         static_cast<void>(mesh.raycast({-80.0F, 40.0F}, {80.0F, -40.0F}));
+        static_cast<void>(mesh.moveAlongSurface({-80.0F, 40.0F}, {80.0F, -40.0F}));
         static_cast<void>(mesh.findRandomPoint(random));
         static_cast<void>(mesh.findRandomPointAround({0.0F, 0.0F}, 30.0F, random));
         static_cast<void>(mesh.getTriangles());

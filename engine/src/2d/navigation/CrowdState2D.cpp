@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "haylen/core/JobSystem.hpp"
+
 namespace haylen::navigation2d {
 
 Crowd2D::State::State(const NavMesh2D& navMesh, const Options& crowdOptions) : mesh(navMesh.state), options(crowdOptions) {
@@ -203,20 +205,53 @@ void Crowd2D::State::followPath(std::size_t slot, float deltaSeconds) {
     agent.desired = direction * speed;
 }
 
-void Crowd2D::State::separate(Agent& agent) {
+void Crowd2D::State::forEachAgent(core::JobSystem* jobs, void (State::*phase)(Agent&)) {
+    // clang-format off
+    const auto run = [this, phase](std::size_t begin, std::size_t end) {
+        for (std::size_t index = begin; index < end; ++index) {
+            (this->*phase)(agents[active[index]]);
+        }
+    };
+    // clang-format on
+    if (jobs == nullptr) {
+        run(0, active.size());
+        return;
+    }
+
+    jobs->parallelFor(0, active.size(), kGrainSize, run);
+}
+
+void Crowd2D::State::sortAgents() {
+    grid.clear();
+    for (const std::size_t slot : active) {
+        grid.add(agents[slot].position, static_cast<std::uint32_t>(slot));
+    }
+
+    grid.build(options.maxAgentRadius * kGridCellRadii);
+}
+
+void Crowd2D::State::findNeighbors(Agent& agent) {
+    if (agent.state != AgentState::Walking) {
+        agent.neighbors.clear();
+        return;
+    }
+
+    grid.findNearest(agent.position, agent.options.collisionRange, kMaxNeighbors, getSlot(agent), agent.neighbors);
+}
+
+void Crowd2D::State::addSeparation(Agent& agent) {
+    if (!agent.options.separation || agent.state != AgentState::Walking) {
+        return;
+    }
+
     math::Vec2 push;
     std::size_t count = 0;
     const float range = agent.options.collisionRange;
-    for (const std::size_t other : active) {
-        const Agent& neighbor = agents[other];
-        if (&neighbor == &agent) {
-            continue;
-        }
-
-        const math::Vec2 away = agent.position - neighbor.position;
-        const float distance = away.getLength();
-        if (distance > 0.0F && distance < range) {
-            push = push + away / distance * (1.0F - distance / range);
+    for (const auto& [distanceSquared, slot] : agent.neighbors) {
+        const math::Vec2 away = agent.position - agents[slot].position;
+        const float distance = std::sqrt(distanceSquared);
+        if (distance > 0.0F) {
+            push += away / distance * (1.0F - distance / range);
             ++count;
         }
     }
@@ -227,11 +262,64 @@ void Crowd2D::State::separate(Agent& agent) {
 }
 
 void Crowd2D::State::integrate(Agent& agent, float deltaSeconds) {
+    if (agent.state != AgentState::Walking) {
+        return;
+    }
+
     const math::Vec2 planned = avoidance.getVelocity(agent.avoidanceId);
     agent.velocity = agent.velocity + (planned - agent.velocity).clampedLength(agent.options.maxAcceleration * deltaSeconds);
+    agent.start = agent.position;
+    agent.position = agent.position + agent.velocity * deltaSeconds;
+}
 
-    // The agent keeps to the mesh, sliding along the walls it meets.
-    const std::optional<NavMesh2D::Location> moved = query.moveAlongSurface(mesh->getGraph(), agent.position, agent.position + agent.velocity * deltaSeconds, getQuery(agent));
+void Crowd2D::State::separate(Agent& agent) {
+    agent.displacement = {};
+    if (agent.state != AgentState::Walking) {
+        return;
+    }
+
+    // Agents that overlap push each other apart, each one half of the way, and two on the same spot part to the sides of their way.
+    float weight = 0.0F;
+    const std::uint32_t self = getSlot(agent);
+    for (const auto& [distanceSquared, slot] : agent.neighbors) {
+        const Agent& other = agents[slot];
+        math::Vec2 away = agent.position - other.position;
+        const float reach = agent.options.radius + other.options.radius;
+        const float distance = away.getLength();
+        if (distance > reach) {
+            continue;
+        }
+
+        float push = 0.0F;
+        if (distance < reach * kSameSpot) {
+            away = self > slot ? math::Vec2{-agent.desired.y, agent.desired.x} : math::Vec2{agent.desired.y, -agent.desired.x};
+            push = 0.01F;
+        } else {
+            push = (reach - distance) * 0.5F * kCollisionResolve / distance;
+        }
+
+        agent.displacement += away * push;
+        weight += 1.0F;
+    }
+
+    if (weight > 0.0F) {
+        agent.displacement /= weight;
+    }
+}
+
+void Crowd2D::State::displace(Agent& agent) {
+    if (agent.state == AgentState::Walking) {
+        agent.position += agent.displacement;
+    }
+}
+
+void Crowd2D::State::constrain(Agent& agent) {
+    if (agent.state != AgentState::Walking) {
+        return;
+    }
+
+    // The agent slides along the mesh from where the step started to where it moved, so it never crosses a wall.
+    const std::optional<NavMesh2D::Location> moved = query.moveAlongSurface(mesh->getGraph(), agent.start, agent.position, getQuery(agent));
     if (!moved) {
         agent.state = AgentState::Invalid;
         agent.velocity = {};

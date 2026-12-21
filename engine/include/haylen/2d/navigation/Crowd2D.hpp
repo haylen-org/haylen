@@ -27,7 +27,7 @@ class DebugDrawClient;
 
 namespace haylen::navigation2d {
 
-// Many agents that walk a navigation mesh of 2D together: each one follows a path for its radius toward its target, which path requests plan within a budget of each step, steers around the corners ahead, keeps clear of the other agents with optimal reciprocal collision avoidance, stays on the mesh, and crosses the links on its way by their kind. Every agent is allocated when the crowd is made, so a step allocates no more as agents move once their paths have grown. Avoidance spreads over the job system, and a step gives the same result whatever the number of threads. Agents are named by ids that are never reused while the crowd lives.
+// Many agents that walk a navigation mesh of 2D together: each one follows a path for its radius toward its target, which path requests plan within a budget of each step, steers around the corners ahead, keeps clear of the other agents with optimal reciprocal collision avoidance, pushes apart from the agents it still overlaps, stays on the mesh, and crosses the links on its way by their kind. A grid of cells finds the closest neighbors of every agent, so a step grows with the agents times their neighbors. Every agent is allocated when the crowd is made, so a step allocates no more as agents move once their paths have grown. The work of the agents spreads over the job system, and a step gives the same result whatever the number of threads. Agents are named by ids that are never reused while the crowd lives.
 class Crowd2D final {
   public:
     using AgentId = std::uint32_t;
@@ -52,7 +52,7 @@ class Crowd2D final {
         Manual,
     };
 
-    // The `maxAgents` that the crowd holds at once and the largest radius among them, and how many triangles the path requests of all agents visit in each step at most, where the request that passes the budget still finishes.
+    // The `maxAgents` that the crowd holds at once and the largest radius among them, which sizes the cells of the grid that finds neighbors, and how many triangles the path requests of all agents visit in each step at most, where the request that passes the budget still finishes.
     struct Options {
         std::size_t maxAgents = 256;
         float maxAgentRadius = 32.0F;

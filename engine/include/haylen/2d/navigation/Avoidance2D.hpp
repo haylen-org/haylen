@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <utility>
@@ -14,6 +15,8 @@ class JobSystem;
 }
 
 namespace haylen::navigation2d {
+
+class ProximityGrid2D;
 
 // Moves many agents at once with optimal reciprocal collision avoidance (ORCA). Every step, each agent takes the velocity closest to the one it prefers among those that keep it clear of its neighbors for a time horizon, sharing the effort with them, and clear of static obstacles for a shorter one. Flocking weights can bend the preferred velocities. Steps are deterministic and allocate nothing once the buffers have grown, and a job system spreads them over its workers.
 class Avoidance2D final {
@@ -40,6 +43,10 @@ class Avoidance2D final {
     };
 
     explicit Avoidance2D(const Flocking& value = kDefaultFlocking);
+    ~Avoidance2D();
+
+    Avoidance2D(const Avoidance2D&) = delete;
+    Avoidance2D& operator=(const Avoidance2D&) = delete;
 
     AgentId addAgent(const AgentOptions& options);
     bool removeAgent(AgentId id);
@@ -132,8 +139,8 @@ class Avoidance2D final {
     [[nodiscard]] Agent& agentAt(AgentId id);
     [[nodiscard]] const Agent& agentAt(AgentId id) const;
 
-    // Sorts the agents into grid buckets as wide as the largest neighbor distance, which neighbor queries scan.
-    void bucketAgents();
+    // Sorts the agents into the cells of the grid, as wide as the largest neighbor distance, which neighbor queries scan.
+    void sortAgents();
     void findNeighbors(std::uint32_t agentIndex, Scratch& scratch) const;
     void findWalls(std::uint32_t agentIndex, Scratch& scratch) const;
     [[nodiscard]] math::Vec2 preferredVelocity(std::uint32_t agentIndex, const Scratch& scratch, float deltaSeconds) const noexcept;
@@ -149,14 +156,7 @@ class Avoidance2D final {
     std::size_t activeAgents = 0;
     std::vector<Vertex> vertices;
     std::vector<Scratch> scratches;
-
-    math::Vec2 bucketOrigin{};
-    float bucketSize = 1.0F;
-    int bucketsX = 0;
-    int bucketsY = 0;
-    std::vector<std::uint32_t> bucketStarts;
-    std::vector<std::uint32_t> bucketFill;
-    std::vector<std::uint32_t> bucketAgentIds;
+    std::unique_ptr<ProximityGrid2D> grid;
 };
 
 } // namespace haylen::navigation2d

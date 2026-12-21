@@ -9,12 +9,13 @@
 
 #include "2d/navigation/NavMeshQuery2D.hpp"
 #include "2d/navigation/NavMeshState2D.hpp"
+#include "2d/navigation/ProximityGrid2D.hpp"
 #include "haylen/2d/navigation/Avoidance2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
 
 namespace haylen::navigation2d {
 
-// What a crowd owns: its agents in fixed slots with their paths, the filters they name, the queue of their path requests, the avoidance that keeps them apart and the buffers of its queries of the mesh.
+// What a crowd owns: its agents in fixed slots with their paths and neighbors, the filters they name, the queue of their path requests, the grid that finds the neighbors, the avoidance that keeps them apart and the buffers of its queries of the mesh.
 struct Crowd2D::State {
     // How long an agent follows its path before it plans it again, so it takes a shorter way that opened.
     static constexpr float kTopologyInterval = 1.0F;
@@ -27,6 +28,22 @@ struct Crowd2D::State {
 
     // The neighbors that each level of avoidance looks at.
     static constexpr std::array<std::size_t, 4> kNeighbors{0, 4, 8, 16};
+
+    // The closest neighbors that the separation and the push apart of an agent look at.
+    static constexpr std::size_t kMaxNeighbors = 6;
+
+    // The cells of the grid that finds neighbors are this many times the largest radius wide.
+    static constexpr float kGridCellRadii = 3.0F;
+
+    // Agents that overlap move this share of the overlap apart in each of the passes of a step.
+    static constexpr float kCollisionResolve = 0.7F;
+    static constexpr int kCollisionIterations = 4;
+
+    // Two agents closer than this share of their radii stand on the same spot, so they part to the sides of their way.
+    static constexpr float kSameSpot = 1e-4F;
+
+    // The phases of a step that touch only their own agent run spread over the job system in chunks of at least this many agents.
+    static constexpr std::size_t kGrainSize = 64;
 
     enum class Target : std::uint8_t {
         None,
@@ -58,6 +75,9 @@ struct Crowd2D::State {
         math::Vec2 desired;
         math::Vec2 requested;
         math::Vec2 targetPoint;
+        math::Vec2 start;
+        math::Vec2 displacement;
+        std::vector<ProximityGrid2D::Neighbor> neighbors;
         NavMesh2D::Path path;
         std::size_t corner = 0;
         float topologyTime = 0.0F;
@@ -75,6 +95,7 @@ struct Crowd2D::State {
     std::vector<std::size_t> requests;
     std::size_t nextRequest = 0;
     NavMeshQuery2D query;
+    ProximityGrid2D grid;
     Avoidance2D avoidance;
     std::vector<LinkEntry> linkEntries;
 
@@ -92,10 +113,22 @@ struct Crowd2D::State {
     void requestPath(std::size_t slot);
     [[nodiscard]] std::optional<NavMesh2D::Location> place(const Agent& agent, math::Vec2 point);
 
+    [[nodiscard]] std::uint32_t getSlot(const Agent& agent) const noexcept {
+        return static_cast<std::uint32_t>(&agent - agents.data());
+    }
+
+    // Runs the phase for every active agent, spread over the job system when there is one, since the phase touches only its own agent.
+    void forEachAgent(core::JobSystem* jobs, void (State::*phase)(Agent&));
+
     void planPaths();
     void followPath(std::size_t slot, float deltaSeconds);
-    void separate(Agent& agent);
+    void sortAgents();
+    void findNeighbors(Agent& agent);
+    void addSeparation(Agent& agent);
     void integrate(Agent& agent, float deltaSeconds);
+    void separate(Agent& agent);
+    void displace(Agent& agent);
+    void constrain(Agent& agent);
     void crossLink(Agent& agent, float deltaSeconds);
 };
 

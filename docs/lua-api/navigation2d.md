@@ -1031,7 +1031,7 @@ print(wall and wall.point)
 
 ### mesh:moveAlongSurface(start, end, options)
 
-Moves from the start toward the end along the mesh, without crossing the walls it meets, and returns where it stopped as `{position, polygon, area}`, or `nil` when the start is off the mesh. It suits a character that the player steers and that must stay on the mesh.
+Moves from the start toward the end through the triangles along the way, sliding along the walls it meets, and returns where it stopped as `{position, polygon, area}`, or `nil` when the start is off the mesh. It suits a character that the player steers and that must stay on the mesh.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1231,7 +1231,7 @@ Adds an agent and returns its id. The agent starts at the point of the mesh clos
 | `radius` | `16` | Its radius, at most the `maxAgentRadius` of the crowd. |
 | `maxSpeed` | `120` | Its top speed. |
 | `maxAcceleration` | `600` | How fast its velocity changes, in units per second squared. |
-| `collisionRange` | 12 times the radius | How far it looks for walls and agents. |
+| `collisionRange` | 12 times the radius | How far it looks for the agents it avoids and pushes apart. |
 | `pathOptimizationRange` | 30 times the radius | How far ahead it shortens its corridor when it sees past a corner. |
 | `separation` | `false` | Whether it also pushes away from close neighbors, with the weight `separationWeight`, `2` by default. |
 | `avoidance` | `'high'` | How many of its closest neighbors it avoids: `'none'` walks straight at them, and `'low'`, `'medium'` and `'high'` avoid more of the closest ones. |

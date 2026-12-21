@@ -49,6 +49,7 @@ Crowd2D::AgentId Crowd2D::addAgent(const AgentOptions& options) {
     const std::uint16_t generation = agent.generation == 0xFFFFU ? std::uint16_t{1} : static_cast<std::uint16_t>(agent.generation + 1);
     agent = {};
     agent.generation = generation;
+    agent.neighbors.reserve(State::kMaxNeighbors);
     agent.options = options;
     if (agent.options.collisionRange == 0.0F) {
         agent.options.collisionRange = options.radius * 12.0F;
@@ -202,12 +203,11 @@ void Crowd2D::step(float deltaSeconds, core::JobSystem* jobs) {
     for (const std::size_t slot : state->active) {
         state->followPath(slot, deltaSeconds);
     }
-    for (const std::size_t slot : state->active) {
-        State::Agent& agent = state->agents[slot];
-        if (agent.options.separation && agent.state == AgentState::Walking) {
-            state->separate(agent);
-        }
-    }
+
+    // Each agent finds its closest neighbors once, through the grid of the positions where the step starts, for its separation and for the push apart.
+    state->sortAgents();
+    state->forEachAgent(jobs, &State::findNeighbors);
+    state->forEachAgent(jobs, &State::addSeparation);
 
     // Avoidance picks the velocities of every agent from where all of them stand, and agents that do not walk only stand in the way.
     for (const std::size_t slot : state->active) {
@@ -218,12 +218,19 @@ void Crowd2D::step(float deltaSeconds, core::JobSystem* jobs) {
     state->avoidance.step(deltaSeconds, jobs);
 
     for (const std::size_t slot : state->active) {
-        State::Agent& agent = state->agents[slot];
-        if (agent.state == AgentState::Walking) {
-            state->integrate(agent, deltaSeconds);
-        } else if (agent.state == AgentState::OnLink) {
-            state->crossLink(agent, deltaSeconds);
-        }
+        state->integrate(state->agents[slot], deltaSeconds);
+    }
+
+    // Agents that still overlap push each other apart in a few passes, and every move then slides along the mesh from where the step started.
+    for (int iteration = 0; iteration < State::kCollisionIterations; ++iteration) {
+        state->forEachAgent(jobs, &State::separate);
+        state->forEachAgent(jobs, &State::displace);
+    }
+    for (const std::size_t slot : state->active) {
+        state->constrain(state->agents[slot]);
+    }
+    for (const std::size_t slot : state->active) {
+        state->crossLink(state->agents[slot], deltaSeconds);
     }
 }
 

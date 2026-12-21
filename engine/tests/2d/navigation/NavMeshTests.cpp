@@ -351,6 +351,27 @@ TEST_F(NavMesh2DTest, CastsRaysAlongTheMeshToTheWalls) {
     EXPECT_EQ(outside->polygon, 0U);
 }
 
+// A move walks the triangles along its way and slides along the wall it meets, so it never rounds the end of a wall that lies past the wall it hit.
+TEST_F(NavMesh2DTest, SlidesAlongTheWallsItMeetsWithoutRoundingTheirEnds) {
+    const std::array<Polygon, 1> wall{box(140.0F, -20.0F, 20.0F, 150.0F)};
+    const NavMesh2D mesh = NavMesh2D::build(floor(300.0F, 200.0F, wall), settings());
+
+    const std::optional<NavMesh2D::Location> slid = mesh.moveAlongSurface({130.0F, 50.0F}, {170.0F, 70.0F});
+    ASSERT_TRUE(slid.has_value());
+    EXPECT_NEAR(slid->position.x, 140.0F, 1e-2F);
+    EXPECT_NEAR(slid->position.y, 70.0F, 1e-2F);
+
+    const std::optional<NavMesh2D::Location> nearEnd = mesh.moveAlongSurface({135.0F, 125.0F}, {165.0F, 128.0F});
+    ASSERT_TRUE(nearEnd.has_value());
+    EXPECT_NEAR(nearEnd->position.x, 140.0F, 1e-2F);
+    EXPECT_NEAR(nearEnd->position.y, 128.0F, 1e-2F);
+
+    const std::optional<NavMesh2D::Location> open = mesh.moveAlongSurface({20.0F, 180.0F}, {60.0F, 170.0F});
+    ASSERT_TRUE(open.has_value());
+    EXPECT_EQ(open->position, (math::Vec2{60.0F, 170.0F}));
+    EXPECT_FALSE(mesh.moveAlongSurface({-200.0F, 50.0F}, {20.0F, 50.0F}).has_value());
+}
+
 TEST_F(NavMesh2DTest, FindsTheSameRandomPointsForTheSameSeed) {
     const NavMesh2D mesh = NavMesh2D::build(floor(300.0F, 300.0F), settings());
     math::Random first(7);
@@ -455,6 +476,9 @@ TEST_F(NavMesh2DTest, WritesAndReadsBackTheSameMesh) {
     EXPECT_EQ(read.getLink(1), mesh.getLink(1));
     EXPECT_EQ(read.getObstacleCount(), 0U);
     EXPECT_EQ(read.encode(), bytes);
+
+    // The file holds the triangles of every tile without the obstacle, which the mesh that reads takes as they are.
+    EXPECT_EQ(read.getTriangles().corners, NavMesh2D::build(source, settings(64.0F)).getTriangles().corners);
     EXPECT_EQ(read.findPath({10.0F, 100.0F}, {290.0F, 100.0F}).points, NavMesh2D::build(source, settings(64.0F)).findPath({10.0F, 100.0F}, {290.0F, 100.0F}).points);
 }
 
@@ -468,6 +492,29 @@ TEST_F(NavMesh2DTest, RefusesEveryCutOfAFileWithTheSentenceOfADamagedFile) {
             EXPECT_NE(std::string(error.what()).find("room.navmesh2d"), std::string::npos);
         }
     }
+}
+
+// The last triangle of a file ends it with its three corners, its three neighbors and its area, so a neighbor that does not name it back or the area that cuts holes makes the file damaged.
+TEST_F(NavMesh2DTest, RefusesTrianglesWhoseNeighborsOrAreasBreakTheirTile) {
+    const std::vector<std::uint8_t>& room = test::DamagedNavMeshes2D::getRoom();
+    ASSERT_GT(room.size(), 25U);
+
+    const std::size_t neighbor = room.size() - 13;
+    std::uint32_t value = 0;
+    for (std::size_t index = 0; index < 4; ++index) {
+        value |= static_cast<std::uint32_t>(room[neighbor + index]) << (8U * index);
+    }
+
+    std::vector<std::uint8_t> unshared = room;
+    const std::uint32_t replaced = value == 0xFFFFFFFFU ? 0U : 0xFFFFFFFFU;
+    for (std::size_t index = 0; index < 4; ++index) {
+        unshared[neighbor + index] = static_cast<std::uint8_t>(replaced >> (8U * index));
+    }
+    EXPECT_THROW(static_cast<void>(NavMesh2D::decode(unshared, "room.navmesh2d")), content::Error);
+
+    std::vector<std::uint8_t> hole = room;
+    hole.back() = 0;
+    EXPECT_THROW(static_cast<void>(NavMesh2D::decode(hole, "room.navmesh2d")), content::Error);
 }
 
 TEST_F(NavMesh2DTest, ReadsFlippedBytesOnlyIntoMeshesThatStillAnswerQueries) {

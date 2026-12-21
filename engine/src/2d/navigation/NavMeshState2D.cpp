@@ -116,7 +116,7 @@ void NavMesh2D::State::deliverBake(const std::shared_ptr<Bake>& bake) {
     bake->jobs->postToFrame([bake, result] { bake->callback(std::move(*result)); });
 }
 
-std::unique_ptr<NavMesh2D::State> NavMesh2D::State::make(const NavMeshFile2D::Contents& contents) {
+std::unique_ptr<NavMesh2D::State> NavMesh2D::State::make(NavMeshFile2D::Contents contents) {
     auto state = std::make_unique<State>();
     state->settings = contents.settings;
     state->areas = contents.areas;
@@ -128,9 +128,10 @@ std::unique_ptr<NavMesh2D::State> NavMesh2D::State::make(const NavMeshFile2D::Co
         state->nextLink = std::max(state->nextLink, link.id + 1);
     }
 
+    // The triangles of a file take their place as they are, so a mesh loads without triangulating its tiles.
     for (std::size_t tile = 0; tile < state->tiles.size(); ++tile) {
-        state->tiles[tile].sources = contents.tiles[tile];
-        state->meshes[tile] = NavTile2D::build(state->grid.getTileMin(tile), state->grid.getTileMax(tile), state->tiles[tile].sources, {});
+        state->tiles[tile].sources = std::move(contents.tiles[tile].sources);
+        state->meshes[tile] = std::move(contents.tiles[tile].mesh);
         state->meshes[tile].generation = 1;
     }
 
@@ -142,8 +143,11 @@ NavMeshFile2D::Contents NavMesh2D::State::getContents() const {
     for (const auto& [id, link] : links) {
         contents.links.push_back(link);
     }
-    for (const Tile& tile : tiles) {
-        contents.tiles.push_back(tile.sources);
+    // A tile that obstacles cut writes its triangles without them, as a file holds no obstacles.
+    for (std::size_t index = 0; index < tiles.size(); ++index) {
+        const Tile& tile = tiles[index];
+        NavTile2D::Mesh mesh = tile.carved ? NavTile2D::build(grid.getTileMin(index), grid.getTileMax(index), tile.sources, {}) : meshes[index];
+        contents.tiles.push_back({.sources = tile.sources, .mesh = std::move(mesh)});
     }
 
     return contents;
@@ -231,6 +235,7 @@ NavMesh2D::State::Built NavMesh2D::State::buildTile(Work work) {
     }
 
     built.mesh = NavTile2D::build(work.min, work.max, built.sources, work.obstacles);
+    built.carved = !work.obstacles.empty();
     return built;
 }
 
@@ -269,6 +274,7 @@ void NavMesh2D::State::place(std::size_t index, Built built) {
     // A generation of 16 bits that skips 0 keeps the references of the tile apart from those of the triangles it replaces.
     const std::uint32_t generation = meshes[index].generation % 0xFFFFU + 1U;
     tiles[index].sources = std::move(built.sources);
+    tiles[index].carved = built.carved;
     meshes[index] = std::move(built.mesh);
     meshes[index].generation = generation;
     stale = true;

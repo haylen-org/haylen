@@ -167,6 +167,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/navigation/NavMeshState2D.cpp
   src/2d/navigation/NavQueryFilter2D.cpp
   src/2d/navigation/NavTile2D.cpp
+  src/2d/navigation/ProximityGrid2D.cpp
   src/2d/navigation/SourceGeometry2D.cpp
   src/2d/navigation/SteeringAgent2D.cpp
   src/2d/navigation/TileGrid2D.cpp

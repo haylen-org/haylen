@@ -575,28 +575,19 @@ std::optional<NavMesh2D::Location> NavMeshQuery2D::findNearest(const NavGraph2D&
     return locate(graph, nearest->node, nearest->point);
 }
 
-std::optional<NavRayHit2D> NavMeshQuery2D::raycast(const NavGraph2D& graph, math::Vec2 start, math::Vec2 end, const NavMesh2D::QueryOptions& options) {
-    const NavQueryFilter2D& filter = getFilter(options);
-    const std::optional<NavGraph2D::Nearest> from = graph.findNearest(start, options.searchExtents, filter, found);
-    const float length = math::Vec2::distance(start, end);
-    if (!from) {
-        return NavRayHit2D{.hit = {.point = start, .normal = {}, .distance = 0.0F, .fraction = 0.0F, .index = 0}, .polygon = 0};
-    }
-
-    // The ray walks from triangle to triangle through the side it leaves by, and stops at a side that leads to no triangle the filter passes.
+NavMeshQuery2D::Walk NavMeshQuery2D::walk(const NavGraph2D& graph, std::uint32_t node, math::Vec2 origin, math::Vec2 end, const NavQueryFilter2D& filter) {
+    // The walk goes from triangle to triangle through the side it leaves by, and stops at a side that leads to no triangle the filter passes.
     const std::vector<NavGraph2D::Node>& nodes = graph.getNodes();
-    const math::Vec2 origin = from->point;
     const math::Vec2 direction = end - origin;
-    std::uint32_t node = from->node;
     float travelled = 0.0F;
     for (std::size_t step = 0; step <= nodes.size(); ++step) {
         if (graph.isInside(node, end)) {
-            return std::nullopt;
+            return {.node = node, .point = end, .wall = kNoSide};
         }
 
         const std::array<math::Vec2, 3>& corners = nodes[node].corners;
         float exit = std::numeric_limits<float>::infinity();
-        std::uint8_t exitSide = 3;
+        std::uint8_t exitSide = kNoSide;
         for (std::uint8_t side = 0; side < 3; ++side) {
             const math::Vec2 a = corners[side];
             const math::Vec2 edge = corners[(side + 1U) % 3U] - a;
@@ -611,8 +602,8 @@ std::optional<NavRayHit2D> NavMeshQuery2D::raycast(const NavGraph2D& graph, math
                 exitSide = side;
             }
         }
-        if (exitSide == 3 || exit >= 1.0F) {
-            return std::nullopt;
+        if (exitSide == kNoSide || exit >= 1.0F) {
+            return {.node = node, .point = end, .wall = kNoSide};
         }
 
         const math::Vec2 crossing = origin + direction * exit;
@@ -632,16 +623,33 @@ std::optional<NavRayHit2D> NavMeshQuery2D::raycast(const NavGraph2D& graph, math
         }
 
         if (next == NavGraph2D::kNoNode) {
-            const math::Vec2 wall = corners[(exitSide + 1U) % 3U] - corners[exitSide];
-            const float distance = math::Vec2::distance(start, crossing);
-            return NavRayHit2D{.hit = {.point = crossing, .normal = wall.getNormalized().getPerpendicular(), .distance = distance, .fraction = length > 0.0F ? distance / length : 0.0F, .index = 0}, .polygon = graph.getReference(node)};
+            return {.node = node, .point = crossing, .wall = exitSide};
         }
 
         node = next;
         travelled = exit;
     }
 
-    return std::nullopt;
+    return {.node = node, .point = origin + direction * travelled, .wall = kNoSide};
+}
+
+std::optional<NavRayHit2D> NavMeshQuery2D::raycast(const NavGraph2D& graph, math::Vec2 start, math::Vec2 end, const NavMesh2D::QueryOptions& options) {
+    const NavQueryFilter2D& filter = getFilter(options);
+    const std::optional<NavGraph2D::Nearest> from = graph.findNearest(start, options.searchExtents, filter, found);
+    const float length = math::Vec2::distance(start, end);
+    if (!from) {
+        return NavRayHit2D{.hit = {.point = start, .normal = {}, .distance = 0.0F, .fraction = 0.0F, .index = 0}, .polygon = 0};
+    }
+
+    const Walk walked = walk(graph, from->node, from->point, end, filter);
+    if (walked.wall == kNoSide) {
+        return std::nullopt;
+    }
+
+    const std::array<math::Vec2, 3>& corners = graph.getNodes()[walked.node].corners;
+    const math::Vec2 wall = corners[(walked.wall + 1U) % 3U] - corners[walked.wall];
+    const float distance = math::Vec2::distance(start, walked.point);
+    return NavRayHit2D{.hit = {.point = walked.point, .normal = wall.getNormalized().getPerpendicular(), .distance = distance, .fraction = length > 0.0F ? distance / length : 0.0F, .index = 0}, .polygon = graph.getReference(walked.node)};
 }
 
 void NavMeshQuery2D::flood(const NavGraph2D& graph, std::uint32_t start, math::Vec2 center, float radius, const NavQueryFilter2D& filter, std::size_t maxNodes) {
@@ -674,22 +682,24 @@ std::optional<NavMesh2D::Location> NavMeshQuery2D::moveAlongSurface(const NavGra
         return std::nullopt;
     }
 
-    // The move reaches the triangles that the start reaches within the length of the move, and stops at their point closest to the end.
-    flood(graph, from->node, from->point, math::Vec2::distance(from->point, end) + NavGraph2D::kEdgeTolerance, filter, options.maxNodes);
-    std::uint32_t best = from->node;
-    math::Vec2 reached = from->point;
-    float bestDistance = math::Vec2::distanceSquared(reached, end);
-    for (const std::uint32_t node : queue) {
-        const math::Vec2 candidate = graph.getClosestPoint(node, end);
-        const float distance = math::Vec2::distanceSquared(candidate, end);
-        if (distance < bestDistance) {
-            bestDistance = distance;
-            best = node;
-            reached = candidate;
+    // The move walks the triangles along its segment. The rest of a move that a wall stops slides along that wall from a hair inside it, as long as the slide still heads the way of the move.
+    const math::Vec2 heading = end - from->point;
+    math::Vec2 target = end;
+    Walk walked = walk(graph, from->node, from->point, target, filter);
+    for (std::size_t slide = 0; slide < kMaxSlides && walked.wall != kNoSide; ++slide) {
+        const std::array<math::Vec2, 3>& corners = graph.getNodes()[walked.node].corners;
+        const math::Vec2 along = (corners[(walked.wall + 1U) % 3U] - corners[walked.wall]).getNormalized();
+        const math::Vec2 inside = walked.point + along.getPerpendicular() * kSlideInset;
+        const math::Vec2 slid = along * math::Vec2::dot(target - inside, along);
+        if (math::Vec2::dot(slid, heading) <= 0.0F) {
+            break;
         }
+
+        target = inside + slid;
+        walked = walk(graph, walked.node, inside, target, filter);
     }
 
-    return locate(graph, best, reached);
+    return locate(graph, walked.node, walked.point);
 }
 
 std::optional<NavMesh2D::WallHit> NavMeshQuery2D::findDistanceToWall(const NavGraph2D& graph, math::Vec2 point, float radius, const NavMesh2D::QueryOptions& options) {

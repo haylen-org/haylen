@@ -162,6 +162,8 @@ class AlgorithmBenchmark final {
         const navigation2d::NavMeshSettings2D settings;
         BenchmarkTable::measure("Navmesh build 4096x4096, 400 obstacles", 5, [&] { (void)navigation2d::NavMesh2D::build(yard, settings); });
         navigation2d::NavMesh2D mesh = navigation2d::NavMesh2D::build(yard, settings);
+        const std::vector<std::uint8_t> file = mesh.encode();
+        BenchmarkTable::measure("Navmesh read 4096x4096, 400 obstacles", 20, [&file] { (void)navigation2d::NavMesh2D::decode(file, "yard.navmesh2d"); });
 
         std::vector<std::pair<math::Vec2, math::Vec2>> trips;
         while (trips.size() < 200) {

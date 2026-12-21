@@ -96,7 +96,7 @@ class NavMesh2D final {
     // Writes the mesh as the bytes of a `.navmesh2d` file, which `decode` reads back to the same mesh. Obstacles stay out of the file, since they belong to the running app.
     [[nodiscard]] std::vector<std::uint8_t> encode() const;
 
-    // Reads the bytes of a `.navmesh2d` file. Throws `content::Error` with a sentence that names the file for bytes that are damaged or were not written by this version of Haylen.
+    // Reads the bytes of a `.navmesh2d` file, whose tiles keep the triangles that the file holds, so reading triangulates nothing. Throws `content::Error` with a sentence that names the file for bytes that are damaged or were not written by this version of Haylen.
     [[nodiscard]] static NavMesh2D decode(std::span<const std::uint8_t> bytes, std::string_view file);
 
     [[nodiscard]] const NavMeshSettings2D& getSettings() const noexcept;
@@ -116,7 +116,7 @@ class NavMesh2D final {
     // Casts a ray along the mesh from the start toward the end, and returns nothing when it reaches the end. A start that is not within the search extents of the mesh is a hit at the start.
     [[nodiscard]] std::optional<NavRayHit2D> raycast(math::Vec2 start, math::Vec2 end, const QueryOptions& options = kDefaultQuery) const;
 
-    // Moves from the start toward the end along the mesh, without crossing the walls it meets, and returns where it stopped, or nothing when the start is off the mesh.
+    // Moves from the start toward the end through the triangles along the way, sliding along the walls it meets, and returns where it stopped, or nothing when the start is off the mesh.
     [[nodiscard]] std::optional<Location> moveAlongSurface(math::Vec2 start, math::Vec2 end, const QueryOptions& options = kDefaultQuery) const;
 
     [[nodiscard]] std::optional<WallHit> findDistanceToWall(math::Vec2 point, float radius, const QueryOptions& options = kDefaultQuery) const;

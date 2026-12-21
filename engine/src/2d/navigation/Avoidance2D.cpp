@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "2d/navigation/ProximityGrid2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Geometry2D.hpp"
 
@@ -13,7 +14,9 @@ namespace haylen::navigation2d {
 
 const Avoidance2D::Flocking Avoidance2D::kDefaultFlocking{};
 
-Avoidance2D::Avoidance2D(const Flocking& value) : flocking(value) {}
+Avoidance2D::Avoidance2D(const Flocking& value) : flocking(value), grid(std::make_unique<ProximityGrid2D>()) {}
+
+Avoidance2D::~Avoidance2D() = default;
 
 float Avoidance2D::leftOf(math::Vec2 a, math::Vec2 b, math::Vec2 c) noexcept {
     return math::Vec2::cross(a - c, b - a);
@@ -186,95 +189,23 @@ std::optional<math::Vec2> Avoidance2D::getTarget(AgentId id) const {
     return agentAt(id).target;
 }
 
-void Avoidance2D::bucketAgents() {
-    math::Vec2 low{std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity()};
-    math::Vec2 high = -low;
-    float reach = 1.0F;
-    for (const Agent& agent : agents) {
+void Avoidance2D::sortAgents() {
+    float reach = 0.0F;
+    grid->clear();
+    for (std::uint32_t agentIndex = 0; agentIndex < agents.size(); ++agentIndex) {
+        const Agent& agent = agents[agentIndex];
         if (agent.active) {
-            low = math::Vec2::min(low, agent.options.position);
-            high = math::Vec2::max(high, agent.options.position);
+            grid->add(agent.options.position, agentIndex);
             reach = std::max(reach, agent.options.neighborDistance);
         }
     }
 
-    if (activeAgents == 0) {
-        bucketsX = 0;
-        bucketsY = 0;
-        return;
-    }
-
-    // Buckets are at least as wide as the widest neighbor distance, and grow further when agents spread over a huge area.
-    bucketOrigin = low;
-    bucketSize = reach;
-    const auto limit = static_cast<float>(activeAgents * 4 + 16);
-    while (std::floor((high.x - low.x) / bucketSize + 1.0F) * std::floor((high.y - low.y) / bucketSize + 1.0F) > limit) {
-        bucketSize *= 2.0F;
-    }
-
-    bucketsX = static_cast<int>((high.x - low.x) / bucketSize) + 1;
-    bucketsY = static_cast<int>((high.y - low.y) / bucketSize) + 1;
-
-    const auto bucketOf = [this](math::Vec2 position) { return static_cast<std::size_t>(static_cast<int>((position.y - bucketOrigin.y) / bucketSize) * bucketsX + static_cast<int>((position.x - bucketOrigin.x) / bucketSize)); };
-    const auto bucketCount = static_cast<std::size_t>(bucketsX) * static_cast<std::size_t>(bucketsY);
-    bucketStarts.assign(bucketCount + 1, 0);
-    for (const Agent& agent : agents) {
-        if (agent.active) {
-            ++bucketStarts[bucketOf(agent.options.position) + 1];
-        }
-    }
-
-    for (std::size_t bucket = 0; bucket < bucketCount; ++bucket) {
-        bucketStarts[bucket + 1] += bucketStarts[bucket];
-    }
-
-    bucketFill.assign(bucketStarts.begin(), bucketStarts.end() - 1);
-    bucketAgentIds.resize(activeAgents);
-    for (std::uint32_t agentIndex = 0; agentIndex < agents.size(); ++agentIndex) {
-        if (agents[agentIndex].active) {
-            bucketAgentIds[bucketFill[bucketOf(agents[agentIndex].options.position)]++] = agentIndex;
-        }
-    }
+    grid->build(reach);
 }
 
 void Avoidance2D::findNeighbors(std::uint32_t agentIndex, Scratch& scratch) const {
     const AgentOptions& self = agents[agentIndex].options;
-    scratch.neighbors.clear();
-    const float range = self.neighborDistance;
-    if (self.maxNeighbors == 0 || range <= 0.0F) {
-        return;
-    }
-
-    const auto cellOf = [this](float value, float origin, int count) { return std::clamp(static_cast<int>(std::floor((value - origin) / bucketSize)), 0, count - 1); };
-    const int left = cellOf(self.position.x - range, bucketOrigin.x, bucketsX);
-    const int right = cellOf(self.position.x + range, bucketOrigin.x, bucketsX);
-    const int top = cellOf(self.position.y - range, bucketOrigin.y, bucketsY);
-    const int bottom = cellOf(self.position.y + range, bucketOrigin.y, bucketsY);
-
-    // Keeps the closest neighbors sorted by distance and then by slot, so every step sees them in the same order.
-    for (int y = top; y <= bottom; ++y) {
-        for (int x = left; x <= right; ++x) {
-            const auto bucket = static_cast<std::size_t>(y * bucketsX + x);
-            for (std::uint32_t slot = bucketStarts[bucket]; slot < bucketStarts[bucket + 1]; ++slot) {
-                const std::uint32_t other = bucketAgentIds[slot];
-                const float distanceSquared = math::Vec2::distanceSquared(self.position, agents[other].options.position);
-                if (other == agentIndex || distanceSquared >= range * range) {
-                    continue;
-                }
-
-                const std::pair<float, std::uint32_t> candidate{distanceSquared, other};
-                if (scratch.neighbors.size() == self.maxNeighbors) {
-                    if (!(candidate < scratch.neighbors.back())) {
-                        continue;
-                    }
-
-                    scratch.neighbors.pop_back();
-                }
-
-                scratch.neighbors.insert(std::ranges::upper_bound(scratch.neighbors, candidate), candidate);
-            }
-        }
-    }
+    grid->findNearest(self.position, self.neighborDistance, self.maxNeighbors, agentIndex, scratch.neighbors);
 }
 
 void Avoidance2D::findWalls(std::uint32_t agentIndex, Scratch& scratch) const {
@@ -654,7 +585,7 @@ void Avoidance2D::step(float deltaSeconds, core::JobSystem* jobs) {
         throw std::invalid_argument("A step of an avoidance needs a positive and finite time.");
     }
 
-    bucketAgents();
+    sortAgents();
 
     // Every agent picks its velocity from the state before the step, so the chunks may run in any order on any thread with the same result.
     const std::size_t chunks = jobs == nullptr ? 1 : std::clamp<std::size_t>(activeAgents / kChunkAgents, 1, jobs->getWorkerCount());

@@ -16,7 +16,7 @@
 
 namespace haylen::navigation2d {
 
-// Steps crowds on navigation meshes of 2D: many agents that cross a plaza around its pillars, the same steps on one thread and on many, agents that cross links by their kind and the reads and writes of every agent at once.
+// Steps crowds on navigation meshes of 2D: many agents that cross a plaza around its pillars, the same steps on one thread and on many, agents that overlap and push apart, agents that cross links by their kind and the reads and writes of every agent at once.
 class Crowd2DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 0.1F;
@@ -126,6 +126,28 @@ TEST_F(Crowd2DTest, StepsTheSameOnOneThreadAsOnManyAndReadsEveryAgentAtOnce) {
     ASSERT_TRUE(target.has_value());
     EXPECT_NEAR(target->x, -600.0F, 1e-3F);
     EXPECT_THROW(serial.readVelocities(std::span(targets).first(3)), std::invalid_argument);
+}
+
+// Agents placed over each other without avoidance part until they only touch, since every pair moves its overlap apart in each step.
+TEST_F(Crowd2DTest, PushesOverlappingAgentsApartWithoutAvoidance) {
+    const NavMesh2D mesh = plaza();
+    Crowd2D crowd(mesh, {.maxAgents = 8, .maxAgentRadius = 8.0F});
+    std::vector<Crowd2D::AgentId> ids;
+    for (int index = 0; index < 7; ++index) {
+        const math::Vec2 offset = math::Vec2::fromAngle(static_cast<float>(index) * 0.9F, 1.0F + static_cast<float>(index) * 0.5F);
+        ids.push_back(crowd.addAgent({.position = math::Vec2{-400.0F, 0.0F} + offset, .radius = 8.0F, .avoidance = Crowd2D::Avoidance::None}));
+    }
+
+    for (int step = 0; step < 60; ++step) {
+        crowd.step(kStep, nullptr);
+    }
+
+    for (std::size_t first = 0; first < ids.size(); ++first) {
+        EXPECT_EQ(crowd.getState(ids[first]), Crowd2D::AgentState::Walking);
+        for (std::size_t second = first + 1; second < ids.size(); ++second) {
+            EXPECT_GT(math::Vec2::distance(crowd.getPosition(ids[first]), crowd.getPosition(ids[second])), 15.0F);
+        }
+    }
 }
 
 TEST_F(Crowd2DTest, CrossesLinksByTheirKindAndReportsEachEntry) {

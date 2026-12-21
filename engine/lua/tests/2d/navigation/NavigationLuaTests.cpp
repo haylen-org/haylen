@@ -215,6 +215,10 @@ TEST_F(NavigationLuaTest, BuildsMeshesWhosePathsKeepTheRadiusFromTheWalls) {
     EXPECT_EQ(lua("local hit = mesh:raycast({20, 150}, {380, 150}) return string.format('%.1f %.1f %.3f', hit.point.x, hit.normal.x, hit.fraction) .. ' ' .. tostring(mesh:raycast({20, 270}, {380, 270}))"), "190.0 -1.0 0.472 nil");
     EXPECT_EQ(lua("local triangles = mesh:triangles() return tostring(#triangles > 0 and #triangles % 6 == 0)"), "true");
 
+    // A move that meets the wall slides along it and stays on its side, even where the end of the wall lies close.
+    EXPECT_EQ(lua("local moved = mesh:moveAlongSurface({185, 230}, {215, 235}) return string.format('%.1f %.1f', moved.position.x, moved.position.y) .. ' ' .. moved.area"), "190.0 235.0 ground");
+    EXPECT_EQ(lua("local moved = mesh:moveAlongSurface({20, 150}, {60, 160}) return string.format('%.1f %.1f', moved.position.x, moved.position.y) .. ' ' .. tostring(mesh:moveAlongSurface({-100, 150}, {20, 150}))"), "60.0 160.0 nil");
+
     // A filter that makes the road dear or closes it keeps the paths that would cross it on the ground.
     EXPECT_EQ(lua("local closed = mesh:newFilter({excluded = {'road'}}) return tostring(closed:excluded('road')) .. ' ' .. mesh:findPath({50, 275}, {90, 275}, {filter = closed}).status .. ' ' .. mesh:area('road')"), "true outside 2");
     EXPECT_EQ(lua("local dear = mesh:newFilter({costs = {road = 4}}) return dear:cost('road') .. ' ' .. dear:cost('ground')"), "4.0 1.0");
@@ -302,6 +306,10 @@ TEST_F(NavigationLuaTest, StepsACrowdOnAMeshAndReadsEveryAgentInOneCall) {
     EXPECT_EQ(lua("local arrived = 0 for index = 1, 6 do if math.abs(positions[index * 2 - 1] - 150) < 5 then arrived = arrived + 1 end end return arrived"), "6");
     EXPECT_EQ(lua("local id = crowd.agents[1] return crowd:state(id) .. ' ' .. tostring(crowd:partial(id)) .. ' ' .. crowd:target(id).x .. ' ' .. crowd:target(id).y"), "walking false 150.0 -90.0");
     EXPECT_NE(lua("crowd:addAgent({position = {0, 0}, speed = 3})").find("Unknown option \"speed\"."), std::string::npos);
+
+    // Two agents placed over each other without avoidance push apart until they only touch.
+    fixture.runLua("pile = navigation2d.newCrowd(mesh, {maxAgents = 2, maxAgentRadius = 5}) first = pile:addAgent({position = {0, 0}, radius = 5, avoidance = 'none'}) second = pile:addAgent({position = {2, 1}, radius = 5, avoidance = 'none'}) for frame = 1, 20 do pile:step(0.1) end");
+    EXPECT_EQ(lua("local a, b = pile:position(first), pile:position(second) return tostring(math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) >= 9.9)"), "true");
     EXPECT_NE(lua("crowd:readPositions(collections.newFloatBuffer(2))").find("The positions of 6 agents need 12 numbers, but there is room for 2."), std::string::npos);
 }
 

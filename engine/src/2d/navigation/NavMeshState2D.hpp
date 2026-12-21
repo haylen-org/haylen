@@ -23,11 +23,12 @@ namespace haylen::navigation2d {
 
 // What a navigation mesh of 2D owns: its settings and grid, the clipped polygons and the triangles of every tile, its links and obstacles, the tiles that wait for a rebuild, the graph that its queries walk, which is made again once a tile or a link changed, and the buffers of the queries of the frame thread.
 struct NavMesh2D::State : std::enable_shared_from_this<NavMesh2D::State> {
-    // A tile: its clipped polygons, the geometry of a build that waits for it with the areas of that geometry in the mesh, and whether it waits for a rebuild or one runs.
+    // A tile: its clipped polygons, the geometry of a build that waits for it with the areas of that geometry in the mesh, whether obstacles cut the triangles in place, which a file leaves out, and whether it waits for a rebuild or one runs.
     struct Tile {
         std::vector<NavTile2D::Polygon> sources;
         std::shared_ptr<const SourceGeometry2D> source;
         std::vector<std::uint8_t> sourceAreas;
+        bool carved = false;
         bool dirty = false;
         bool building = false;
     };
@@ -45,6 +46,7 @@ struct NavMesh2D::State : std::enable_shared_from_this<NavMesh2D::State> {
     struct Built {
         std::vector<NavTile2D::Polygon> sources;
         NavTile2D::Mesh mesh;
+        bool carved = false;
     };
 
     // The build that every tile shares, whose last tile to finish makes the mesh.
@@ -80,7 +82,7 @@ struct NavMesh2D::State : std::enable_shared_from_this<NavMesh2D::State> {
     static void bakeTile(const std::shared_ptr<Bake>& bake, std::size_t index);
     static void deliverBake(const std::shared_ptr<Bake>& bake);
     [[nodiscard]] static std::unique_ptr<State> start(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
-    [[nodiscard]] static std::unique_ptr<State> make(const NavMeshFile2D::Contents& contents);
+    [[nodiscard]] static std::unique_ptr<State> make(NavMeshFile2D::Contents contents);
     [[nodiscard]] static Built buildTile(Work work);
 
     // The outline that an obstacle carves, where a circle becomes a polygon whose sides touch the circle, and its bounds.

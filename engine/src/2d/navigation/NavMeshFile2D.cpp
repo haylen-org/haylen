@@ -1,6 +1,7 @@
 #include "2d/navigation/NavMeshFile2D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <set>
@@ -55,13 +56,29 @@ std::vector<std::uint8_t> NavMeshFile2D::encode(const Contents& contents) {
     }
 
     writer.write(static_cast<std::uint32_t>(contents.tiles.size()));
-    for (const std::vector<NavTile2D::Polygon>& tile : contents.tiles) {
-        writer.write(static_cast<std::uint32_t>(tile.size()));
-        for (const NavTile2D::Polygon& polygon : tile) {
+    for (const Tile& tile : contents.tiles) {
+        writer.write(static_cast<std::uint32_t>(tile.sources.size()));
+        for (const NavTile2D::Polygon& polygon : tile.sources) {
             writer.write(polygon.area).write(static_cast<std::uint32_t>(polygon.points.size()));
             for (const math::Vec2 point : polygon.points) {
                 writePoint(writer, point);
             }
+        }
+
+        writer.write(static_cast<std::uint32_t>(tile.mesh.vertices.size()));
+        for (const math::Vec2 vertex : tile.mesh.vertices) {
+            writePoint(writer, vertex);
+        }
+
+        writer.write(static_cast<std::uint32_t>(tile.mesh.triangles.size()));
+        for (const NavTile2D::Triangle& triangle : tile.mesh.triangles) {
+            for (const std::uint32_t vertex : triangle.vertices) {
+                writer.write(vertex);
+            }
+            for (const std::int32_t neighbor : triangle.neighbors) {
+                writer.write(static_cast<std::uint32_t>(neighbor));
+            }
+            writer.write(triangle.area);
         }
     }
 
@@ -162,9 +179,13 @@ MeshLink2D NavMeshFile2D::readLink(content::BinaryReader& reader, std::size_t ar
     return link;
 }
 
-std::vector<NavTile2D::Polygon> NavMeshFile2D::readTile(content::BinaryReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max, std::size_t& points) {
-    // A polygon of a tile was clipped to it, so every point lies on the tile within the rounding of a float.
+bool NavMeshFile2D::isInsideTile(math::Vec2 point, math::Vec2 min, math::Vec2 max) noexcept {
+    // The points of a tile were clipped to it, so every one lies on the tile within the rounding of a float.
     const float slack = std::max(max.x - min.x, max.y - min.y) * 1e-4F;
+    return point.x >= min.x - slack && point.x <= max.x + slack && point.y >= min.y - slack && point.y <= max.y + slack;
+}
+
+std::vector<NavTile2D::Polygon> NavMeshFile2D::readSources(content::BinaryReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max, std::size_t& points) {
     const std::size_t count = readCount(reader, 29);
     std::vector<NavTile2D::Polygon> polygons;
     polygons.reserve(count);
@@ -180,7 +201,7 @@ std::vector<NavTile2D::Polygon> NavMeshFile2D::readTile(content::BinaryReader& r
         polygon.points.reserve(size);
         for (std::size_t point = 0; point < size; ++point) {
             const math::Vec2 value = readPoint(reader);
-            if (value.x < min.x - slack || value.x > max.x + slack || value.y < min.y - slack || value.y > max.y + slack) {
+            if (!isInsideTile(value, min, max)) {
                 reader.fail();
             }
             polygon.points.push_back(value);
@@ -190,6 +211,95 @@ std::vector<NavTile2D::Polygon> NavMeshFile2D::readTile(content::BinaryReader& r
     }
 
     return polygons;
+}
+
+NavTile2D::Triangle NavMeshFile2D::readTriangle(content::BinaryReader& reader, std::size_t areaCount, std::size_t vertexCount, std::size_t triangleCount, std::size_t index) {
+    NavTile2D::Triangle triangle;
+    for (std::uint32_t& vertex : triangle.vertices) {
+        vertex = reader.read<std::uint32_t>();
+        if (vertex >= vertexCount) {
+            reader.fail();
+        }
+    }
+    for (std::int32_t& neighbor : triangle.neighbors) {
+        neighbor = std::bit_cast<std::int32_t>(reader.read<std::uint32_t>());
+        const bool wall = neighbor == -1;
+        const bool other = neighbor >= 0 && static_cast<std::size_t>(neighbor) < triangleCount && static_cast<std::size_t>(neighbor) != index;
+        if (!wall && !other) {
+            reader.fail();
+        }
+    }
+    triangle.area = reader.read<std::uint8_t>();
+
+    const std::array<std::uint32_t, 3>& corners = triangle.vertices;
+    if (corners[0] == corners[1] || corners[1] == corners[2] || corners[2] == corners[0] || triangle.area == SourceGeometry2D::kNoneArea || triangle.area > areaCount) {
+        reader.fail();
+    }
+
+    return triangle;
+}
+
+bool NavMeshFile2D::areNeighborsShared(const std::vector<NavTile2D::Triangle>& triangles) noexcept {
+    for (std::size_t index = 0; index < triangles.size(); ++index) {
+        const NavTile2D::Triangle& triangle = triangles[index];
+        for (std::size_t side = 0; side < 3; ++side) {
+            if (triangle.neighbors[side] < 0) {
+                continue;
+            }
+
+            const NavTile2D::Triangle& other = triangles[static_cast<std::size_t>(triangle.neighbors[side])];
+            const std::uint32_t from = triangle.vertices[side];
+            const std::uint32_t to = triangle.vertices[(side + 1) % 3];
+            bool shared = false;
+            for (std::size_t back = 0; back < 3; ++back) {
+                shared = shared || (other.neighbors[back] == static_cast<std::int32_t>(index) && other.vertices[back] == to && other.vertices[(back + 1) % 3] == from);
+            }
+            if (!shared) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+NavTile2D::Mesh NavMeshFile2D::readMesh(content::BinaryReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max) {
+    NavTile2D::Mesh mesh;
+    mesh.min = min;
+    mesh.max = max;
+
+    const std::size_t vertexCount = readCount(reader, 8);
+    mesh.vertices.reserve(vertexCount);
+    for (std::size_t vertex = 0; vertex < vertexCount; ++vertex) {
+        const math::Vec2 value = readPoint(reader);
+        if (!isInsideTile(value, min, max)) {
+            reader.fail();
+        }
+        mesh.vertices.push_back(value);
+    }
+
+    // Every corner and neighbor of a triangle is checked before the mesh takes it, so its queries never read past the tile.
+    const std::size_t triangleCount = readCount(reader, 25);
+    if (triangleCount > NavTile2D::kMaxTriangles) {
+        reader.fail();
+    }
+
+    mesh.triangles.reserve(triangleCount);
+    for (std::size_t index = 0; index < triangleCount; ++index) {
+        mesh.triangles.push_back(readTriangle(reader, areaCount, vertexCount, triangleCount, index));
+    }
+    if (!areNeighborsShared(mesh.triangles)) {
+        reader.fail();
+    }
+
+    return mesh;
+}
+
+NavMeshFile2D::Tile NavMeshFile2D::readTile(content::BinaryReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max, std::size_t& points) {
+    Tile tile;
+    tile.sources = readSources(reader, areaCount, min, max, points);
+    tile.mesh = readMesh(reader, areaCount, min, max);
+    return tile;
 }
 
 NavMeshFile2D::Contents NavMeshFile2D::decode(std::span<const std::uint8_t> bytes, std::string_view file) {
@@ -224,7 +334,7 @@ NavMeshFile2D::Contents NavMeshFile2D::decode(std::span<const std::uint8_t> byte
     }
 
     // Every tile of the bounds is in the file once, in the order of the grid.
-    const std::size_t tileCount = readCount(reader, 4);
+    const std::size_t tileCount = readCount(reader, 12);
     if (tileCount != grid.getTileCount()) {
         reader.fail();
     }
