@@ -1,15 +1,20 @@
 #pragma once
 
+#include "platform/SystemObserver.hpp"
+#include "platform/apple/AppleNotifications.hpp"
+
 namespace haylen::platform {
 
-// Reports the time zone of the system to the engine, as its IANA name.
-class AppleTimeZone final {
+// Follows the time zone of the system and reports it as its IANA name.
+class AppleTimeZone final : public SystemObserver {
   public:
-    // Reports the time zone now and after every change that the system announces.
-    static void observe();
+    void observe() override;
+    void stop() override;
 
   private:
     static void report();
+
+    AppleNotifications notifications;
 };
 
 } // namespace haylen::platform

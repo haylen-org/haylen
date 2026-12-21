@@ -1409,8 +1409,10 @@ elseif(APPLE)
     src/platform/apple/AppleFonts.mm
     src/platform/apple/AppleOutputs.mm
     src/platform/apple/AppleLanguages.mm
+    src/platform/apple/AppleMemory.mm
     src/platform/apple/AppleMain.cpp
     src/platform/apple/AppleNetwork.mm
+    src/platform/apple/AppleNotifications.mm
     src/platform/apple/AppleOrientation.mm
     src/platform/apple/ApplePluginList.cpp
     src/platform/apple/ApplePlugins.mm

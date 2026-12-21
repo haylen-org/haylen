@@ -8,14 +8,17 @@
 
 #include "haylen/platform/AccessibilitySettings.hpp"
 #include "haylen/platform/TextCurve.hpp"
+#include "platform/SystemObserver.hpp"
+#include "platform/apple/AppleNotifications.hpp"
 
 namespace haylen::platform {
 
-// Reports the accessibility settings of the system to the engine: the display options of `NSWorkspace` on macOS, whose VoiceOver state the application delegate follows with key-value observing, and the settings of `UIAccessibility` with the preferred content size of the app on iOS, iPadOS, tvOS, visionOS and Mac Catalyst. No Apple platform forces the colors of apps, so Increase Contrast reports only the higher contrast.
-class AppleAccessibilitySettings final {
+// Follows the accessibility settings of the system: the display options of `NSWorkspace` on macOS, whose VoiceOver state the application delegate follows with key-value observing and reports through `report`, and the settings of `UIAccessibility` with the preferred content size of the app on iOS, iPadOS, tvOS, visionOS and Mac Catalyst. No Apple platform forces the colors of apps, so Increase Contrast reports only the higher contrast.
+class AppleAccessibilitySettings final : public SystemObserver {
   public:
-    // Reports the settings now and after every change that the system announces.
-    static void observe();
+    void observe() override;
+    void stop() override;
+
     static void report();
 
   private:
@@ -30,6 +33,8 @@ class AppleAccessibilitySettings final {
     [[nodiscard]] static UITraitCollection* getMetricsTraits();
     [[nodiscard]] static TextCurve readTextCurve();
 #endif
+
+    AppleNotifications notifications;
 };
 
 } // namespace haylen::platform

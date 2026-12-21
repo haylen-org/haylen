@@ -19,13 +19,20 @@ void AppleBattery::observe() {
     Process::getCurrent().getSystemState().reportBattery(readPowerSources());
 
     // A Mac that reports no power sources gives no source of their changes either, and its battery stays as it was read.
-    CFRunLoopSourceRef source = IOPSNotificationCreateRunLoopSource(&powerSourcesChanged, nullptr);
+    source = IOPSNotificationCreateRunLoopSource(&powerSourcesChanged, nullptr);
+    if (source != nullptr) {
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, kCFRunLoopDefaultMode);
+    }
+}
+
+void AppleBattery::stop() {
     if (source == nullptr) {
         return;
     }
 
-    CFRunLoopAddSource(CFRunLoopGetMain(), source, kCFRunLoopDefaultMode);
+    CFRunLoopRemoveSource(CFRunLoopGetMain(), source, kCFRunLoopDefaultMode);
     CFRelease(source);
+    source = nullptr;
 }
 
 void AppleBattery::powerSourcesChanged(void*) {
@@ -77,11 +84,19 @@ Battery AppleBattery::readPowerSources() {
 // The class `UIDevice` reports the level in steps of 5 percent and posts its notifications about once a minute.
 void AppleBattery::observe() {
     UIDevice.currentDevice.batteryMonitoringEnabled = YES;
-    Process::getCurrent().getSystemState().reportBattery(readDevice());
-    NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
+    report();
     for (NSNotificationName name in @[ UIDeviceBatteryLevelDidChangeNotification, UIDeviceBatteryStateDidChangeNotification ]) {
-        [center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { Process::getCurrent().getSystemState().reportBattery(readDevice()); }); }];
+        notifications.add(NSNotificationCenter.defaultCenter, name, &AppleBattery::report);
     }
+}
+
+void AppleBattery::stop() {
+    notifications.removeAll();
+    UIDevice.currentDevice.batteryMonitoringEnabled = NO;
+}
+
+void AppleBattery::report() {
+    Process::getCurrent().getSystemState().reportBattery(readDevice());
 }
 
 Battery AppleBattery::readDevice() {
@@ -113,6 +128,8 @@ Battery AppleBattery::readDevice() {
 void AppleBattery::observe() {
     Process::getCurrent().getSystemState().reportBattery({.state = Battery::State::None});
 }
+
+void AppleBattery::stop() {}
 #endif
 
 } // namespace haylen::platform

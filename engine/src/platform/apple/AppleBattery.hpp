@@ -2,15 +2,21 @@
 
 #include <TargetConditionals.h>
 
+#if TARGET_OS_OSX || TARGET_OS_MACCATALYST
+#include <CoreFoundation/CoreFoundation.h>
+#endif
+
 #include "haylen/platform/Battery.hpp"
+#include "platform/SystemObserver.hpp"
+#include "platform/apple/AppleNotifications.hpp"
 
 namespace haylen::platform {
 
-// Reports the battery to the engine: the power sources of IOKit on macOS and Mac Catalyst, the battery monitoring of `UIDevice` on iOS and iPadOS, and no battery on tvOS, since TVs run on mains power.
-class AppleBattery final {
+// Follows the battery: the power sources of IOKit on macOS and Mac Catalyst, the battery monitoring of `UIDevice` on iOS and iPadOS, and no battery on tvOS, since TVs run on mains power.
+class AppleBattery final : public SystemObserver {
   public:
-    // Reports the battery now and after every change that the system announces.
-    static void observe();
+    void observe() override;
+    void stop() override;
 
   private:
 #if TARGET_OS_OSX || TARGET_OS_MACCATALYST
@@ -19,8 +25,13 @@ class AppleBattery final {
 
     // The callback of the run loop source that IOKit signals whenever a power source changes.
     static void powerSourcesChanged(void* context);
+
+    CFRunLoopSourceRef source = nullptr;
 #elif TARGET_OS_IOS || TARGET_OS_VISION
     [[nodiscard]] static Battery readDevice();
+    static void report();
+
+    AppleNotifications notifications;
 #endif
 };
 

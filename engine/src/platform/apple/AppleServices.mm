@@ -34,7 +34,6 @@
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
-#include "platform/SystemStateService.hpp"
 #include "platform/TextInputService.hpp"
 #include "platform/UserDataService.hpp"
 #include "platform/VideoDecodersService.hpp"
@@ -49,6 +48,7 @@
 #import "platform/apple/AppleFonts.hpp"
 #import "platform/apple/AppleGamepads.hpp"
 #import "platform/apple/AppleLanguages.hpp"
+#import "platform/apple/AppleMemory.hpp"
 #import "platform/apple/AppleNetwork.hpp"
 #import "platform/apple/AppleOrientation.hpp"
 #import "platform/apple/ApplePlugins.hpp"
@@ -152,6 +152,14 @@ void AppleServices::provide(RuntimePlugin& runtime) {
         runtime.provide(port::Provision::of(std::make_shared<AppleTurnScreen>()));
     }
 #endif
+    runtime.addObserver(std::make_unique<AppleNetwork>());
+    runtime.addObserver(std::make_unique<AppleBattery>());
+    runtime.addObserver(std::make_unique<ApplePowerSaving>());
+    runtime.addObserver(std::make_unique<AppleThermalState>());
+    runtime.addObserver(std::make_unique<AppleTimeZone>());
+    runtime.addObserver(std::make_unique<AppleAccessibilitySettings>());
+    runtime.addObserver(std::make_unique<AppleLanguages>());
+    runtime.addObserver(std::make_unique<AppleMemory>());
     runtime.setPhases({.launch = &AppleServices::launchPlatform, .end = &AppleServices::endProcess});
 }
 
@@ -164,21 +172,7 @@ std::string AppleServices::openOutput(std::uint32_t number, std::string_view dis
 #endif
 
 void AppleServices::launchPlatform() {
-    AppleNetwork::observe();
-    AppleBattery::observe();
-    ApplePowerSaving::observe();
-    AppleThermalState::observe();
-    AppleTimeZone::observe();
-    AppleAccessibilitySettings::observe();
-    AppleLanguages::observe();
-#if TARGET_OS_OSX
-    // AppKit sends apps no memory warnings, so the runtime follows the memory pressure of the system with its level.
-    static dispatch_source_t pressure = dispatch_source_create(DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0, DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL, dispatch_get_main_queue());
-    dispatch_source_set_event_handler(pressure, ^{ BoundaryGuard::run("DISPATCH_SOURCE_TYPE_MEMORYPRESSURE", [] { SystemStateService::reportMemoryWarning((dispatch_source_get_data(pressure) & DISPATCH_MEMORYPRESSURE_CRITICAL) != 0 ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning); }); });
-    dispatch_resume(pressure);
-#else
-    // The memory warnings of UIKit tell no level.
-    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidReceiveMemoryWarningNotification object:nil queue:nil usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { SystemStateService::reportMemoryWarning(Event::MemoryLevel::Warning); }); }];
+#if !TARGET_OS_OSX
     [NSNotificationCenter.defaultCenter addObserverForName:AVAudioSessionMediaServicesWereResetNotification object:nil queue:nil usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { Player::postEvent({.type = Event::Type::AudioServicesReset}); }); }];
 #endif
 #if TARGET_OS_MACCATALYST

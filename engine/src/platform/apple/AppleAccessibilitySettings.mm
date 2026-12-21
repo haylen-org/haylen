@@ -8,20 +8,23 @@
 
 #include <cstddef>
 
-#include "platform/BoundaryGuard.hpp"
 #include "platform/Process.hpp"
 
 namespace haylen::platform {
 
 void AppleAccessibilitySettings::observe() {
 #if TARGET_OS_OSX
-    [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { report(); }); }];
+    notifications.add(NSWorkspace.sharedWorkspace.notificationCenter, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, &AppleAccessibilitySettings::report);
 #else
     for (NSNotificationName name in @[ UIAccessibilityReduceMotionStatusDidChangeNotification, UIAccessibilityDarkerSystemColorsStatusDidChangeNotification, UIAccessibilityReduceTransparencyStatusDidChangeNotification, UIAccessibilityVoiceOverStatusDidChangeNotification, UIContentSizeCategoryDidChangeNotification ]) {
-        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { report(); }); }];
+        notifications.add(NSNotificationCenter.defaultCenter, name, &AppleAccessibilitySettings::report);
     }
 #endif
     report();
+}
+
+void AppleAccessibilitySettings::stop() {
+    notifications.removeAll();
 }
 
 void AppleAccessibilitySettings::report() {

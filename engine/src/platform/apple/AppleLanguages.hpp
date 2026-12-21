@@ -1,15 +1,20 @@
 #pragma once
 
+#include "platform/SystemObserver.hpp"
+#include "platform/apple/AppleNotifications.hpp"
+
 namespace haylen::platform {
 
-// Reports the languages the person prefers to the engine from `NSLocale.preferredLanguages`, which also holds the language that the settings of the system give the app alone and the `-AppleLanguages` argument of a launch.
-class AppleLanguages final {
+// Follows the languages the person prefers through `NSLocale.preferredLanguages`, which also holds the language that the settings of the system give the app alone and the `-AppleLanguages` argument of a launch, and reads them again whenever the system announces that its locale changed.
+class AppleLanguages final : public SystemObserver {
   public:
-    // Reports the languages now and again whenever the system announces that its locale changed.
-    static void observe();
+    void observe() override;
+    void stop() override;
 
   private:
     static void report();
+
+    AppleNotifications notifications;
 };
 
 } // namespace haylen::platform

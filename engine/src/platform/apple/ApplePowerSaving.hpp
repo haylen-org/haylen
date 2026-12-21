@@ -1,15 +1,20 @@
 #pragma once
 
+#include "platform/SystemObserver.hpp"
+#include "platform/apple/AppleNotifications.hpp"
+
 namespace haylen::platform {
 
-// Reports the low power mode of the system to the engine through `NSProcessInfo`, on macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS.
-class ApplePowerSaving final {
+// Follows the low power mode of the system through `NSProcessInfo`, on macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS.
+class ApplePowerSaving final : public SystemObserver {
   public:
-    // Reports the mode now and after every change that the system announces.
-    static void observe();
+    void observe() override;
+    void stop() override;
 
   private:
     static void report();
+
+    AppleNotifications notifications;
 };
 
 } // namespace haylen::platform

@@ -1,11 +1,19 @@
 #pragma once
 
+#import <Network/Network.h>
+
+#include "platform/SystemObserver.hpp"
+
 namespace haylen::platform {
 
-// Follows the network path of the device with NWPathMonitor and reports whether it reaches the network, first when the monitor starts and then on every change.
-class AppleNetwork final {
+// Follows the network path of the device with `NWPathMonitor` and reports whether it reaches the network, first when the monitor starts and then on every change.
+class AppleNetwork final : public SystemObserver {
   public:
-    static void observe();
+    void observe() override;
+    void stop() override;
+
+  private:
+    nw_path_monitor_t monitor = nil;
 };
 
 } // namespace haylen::platform
