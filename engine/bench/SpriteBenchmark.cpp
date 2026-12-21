@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -9,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -33,10 +33,11 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/platform/native/AppNativeLibraries.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
-// Draws each phase for a while with vsync off through the graphics API that the window starts with, which `--graphics-api` of the command line picks, and reports the wall time between frames, which includes the GPU and displays that pace frames themselves, like macOS does, and the slowest frame. The GPU column is the time the GPU took for a frame, where the device measures it. The work column is the CPU time of the frame outside the submit step, where the renderer uploads and waits for the next drawable. Dynamic phases move every sprite every frame, and baked phases draw a static batch. The last phase loads textures in the background while it draws, and lasts until they are ready, so its frames show what finishing them on the frame thread within the upload budget of the asset manager costs.
+// Draws each phase for a while with vsync off through the graphics API that the window starts with, which `--graphics-api` of the command line picks, and prints the wall time between frames through the table of every benchmark, which includes the GPU and displays that pace frames themselves, like macOS does. The GPU column is the time the GPU took for a frame, where the device measures it. The work column is the CPU time of the frame outside the submit step, where the renderer uploads and waits for the next drawable. Dynamic phases move every sprite every frame, and baked phases draw a static batch. The last phase loads textures in the background while it draws, and lasts until they are ready, so its frames show what finishing them on the frame thread within the upload budget of the asset manager costs.
 class SpriteBenchmark final : public core::Application {
   public:
     void start(core::Engine& engine) override {
@@ -82,7 +83,7 @@ class SpriteBenchmark final : public core::Application {
             graphics::Device& graphics = engine.getGraphics();
             texture = graphics.createTexture(graphics::Image(4, 4, math::Color::white()));
             core::Log::info("Graphics API \"{}\" on \"{}\".", graphics.getApiName(), graphics.getAdapterName());
-            core::Log::info("{:>10} {:<22} {:>9} {:>9} {:>9} {:>14} {:>9} {:>9} {:>7}", "sprites", "kind", "ms", "max ms", "fps", "Msprites/s", "work ms", "gpu ms", "frames");
+            BenchmarkTable::printTitles("Sprites on the GPU", kColumns);
             begin(engine);
         }
 
@@ -90,22 +91,21 @@ class SpriteBenchmark final : public core::Application {
             const auto now = std::chrono::steady_clock::now();
             const Phase& current = kPhases[phaseIndex];
             if (frame == kWarmupFrames) {
-                measureStart = now;
+                frameTimes.clear();
                 workMilliseconds = 0.0;
-                slowestMilliseconds = 0.0;
                 gpuSeconds = 0.0;
                 gpuFrames = 0;
                 loadTextures(engine, current.textures);
             } else if (frame > kWarmupFrames) {
                 workMilliseconds += getWorkMilliseconds(engine.getProfiler());
                 addGpuTime(engine);
-                slowestMilliseconds = std::max(slowestMilliseconds, std::chrono::duration<double, std::milli>(now - previousFrame).count());
+                frameTimes.push_back(std::chrono::duration<double, std::milli>(now - previousFrame).count());
             }
 
             previousFrame = now;
             const bool measured = current.textures > 0 ? frame > kWarmupFrames && loading == 0 : frame == kWarmupFrames + kMeasuredFrames;
             if (measured) {
-                finishPhase(engine, now, frame - kWarmupFrames);
+                finishPhase(engine);
                 return;
             }
 
@@ -134,6 +134,7 @@ class SpriteBenchmark final : public core::Application {
         static constexpr int kWarmupFrames = 30;
         static constexpr int kMeasuredFrames = 240;
         static constexpr std::size_t kParallelGrain = 16384;
+        static constexpr std::array<std::string_view, 3> kColumns{"Msprites/s", "Work ms", "GPU ms"};
 
         [[nodiscard]] static double getWorkMilliseconds(const debug::Profiler& profiler) {
             double total = 0.0;
@@ -204,14 +205,23 @@ class SpriteBenchmark final : public core::Application {
             // clang-format on
         }
 
-        void finishPhase(core::Engine& engine, std::chrono::steady_clock::time_point now, int frames) {
+        void finishPhase(core::Engine& engine) {
             const Phase& current = kPhases[phaseIndex];
-            const double milliseconds = std::chrono::duration<double, std::milli>(now - measureStart).count() / frames;
-            const double fps = 1000.0 / milliseconds;
-            const double work = workMilliseconds / frames;
+            double total = 0.0;
+            for (const double milliseconds : frameTimes) {
+                total += milliseconds;
+            }
+
+            const auto frames = static_cast<double>(frameTimes.size());
+            const double spritesPerSecond = static_cast<double>(current.sprites) * frames / total * 1000.0;
             const std::string kind = current.textures > 0 ? std::format("dynamic, {} textures", current.textures) : current.baked ? "baked" : "dynamic";
             const std::string gpu = gpuFrames == 0 ? std::string("-") : std::format("{:.2f}", gpuSeconds * 1000.0 / gpuFrames);
-            core::Log::info("{:>10} {:<22} {:>9.2f} {:>9.2f} {:>9.1f} {:>14.1f} {:>9.2f} {:>9} {:>7}", current.sprites, kind, milliseconds, slowestMilliseconds, fps, static_cast<double>(current.sprites) * fps / 1'000'000.0, work, gpu, frames);
+            const std::array<BenchmarkTable::Column, 3> columns{{
+                {kColumns[0], std::format("{:.1f}", spritesPerSecond / 1'000'000.0)},
+                {kColumns[1], std::format("{:.2f}", workMilliseconds / frames)},
+                {kColumns[2], gpu},
+            }};
+            BenchmarkTable::addRow(std::format("{} sprites, {}", current.sprites, kind), frameTimes, columns);
             textures.clear();
 
             if (++phaseIndex == kPhases.size()) {
@@ -230,11 +240,10 @@ class SpriteBenchmark final : public core::Application {
         std::size_t phaseIndex = 0;
         int frame = 0;
         float elapsed = 0.0F;
+        std::vector<double> frameTimes;
         double workMilliseconds = 0.0;
-        double slowestMilliseconds = 0.0;
         double gpuSeconds = 0.0;
         int gpuFrames = 0;
-        std::chrono::steady_clock::time_point measureStart;
         std::chrono::steady_clock::time_point previousFrame;
         std::vector<assets::Handle<graphics::Texture>> textures;
         int loading = 0;

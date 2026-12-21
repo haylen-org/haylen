@@ -1408,22 +1408,17 @@ The benchmark runs these phases:
 - Baked phases draw one static batch made with `createStaticBatch`, and shift it every frame through the offset of `drawStatic`.
 - A seventh phase moves 100,000 sprites while it loads 48 textures of 1024 by 1024 pixels in the background. An asset type of the benchmark makes the pixels of each image on a worker. It makes the texture on the frame thread within the upload budget of the asset manager, as a picture of an app loads. The phase lasts until every texture is ready, so it shows what finishing GPU resources costs a frame.
 
-The app quits after the last phase. Each phase logs one line:
+The app quits after the last phase. Each phase prints one row of the table that every benchmark prints, as the [benchmarks guide](../tools/benchmarks.md#what-the-numbers-mean) describes. The row names the sprites drawn per frame and the kind of the phase, `dynamic`, `baked`, or `dynamic` with the textures that load. Its times are the wall time between frames, which includes the GPU and, on displays that pace frames themselves like macOS does, the display, so `P99 ms` shows the worst hitches of the phase. Its runs are the frames measured, 240, or until every texture of the last phase is ready. The benchmark adds three columns:
 
 | Column | Meaning |
 | --- | --- |
-| `sprites` | Sprites drawn per frame. |
-| `kind` | `dynamic`, `baked`, or `dynamic` with the textures that load. |
-| `ms` | Wall time between frames. It includes the GPU and, on displays that pace frames themselves like macOS does, the display. |
-| `max ms` | The longest of those times, the worst hitch of the phase. |
-| `fps` | Frames per second from `ms`. |
 | `Msprites/s` | Millions of sprites drawn per second. |
-| `work ms` | CPU time of the frame outside the `submit` step, where the renderer uploads and waits for the next drawable. |
-| `frames` | Frames measured, 240, or until every texture of the last phase is ready. |
+| `Work ms` | CPU time of the frame outside the `submit` step, where the renderer uploads and waits for the next drawable. |
+| `GPU ms` | The average time the GPU took for a frame, where the device measures it, or a dash. |
 
 These are the results measured on an Apple M5 Pro with Metal in Release:
 
-| Phase | Frame rate | CPU per frame (`work ms`) |
+| Phase | Frame rate | CPU per frame (`Work ms`) |
 | --- | --- | --- |
 | 2,000,000 animated sprites | 105 fps | 4.5 ms |
 | 2,000,000 baked sprites | 120 Hz, the refresh limit of the display | 0.02 ms |

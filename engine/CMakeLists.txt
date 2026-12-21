@@ -1746,6 +1746,7 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
     SOURCES bench/SpriteBenchmark.cpp
     CONTENT "${CMAKE_CURRENT_LIST_DIR}/bench/sprite-benchmark"
   )
+  target_link_libraries(haylen-sprite-benchmark PRIVATE haylen-benchmark-table)
 
   # The content benchmark times building, opening and reading a protected release, catalog lookups, the planning of update ranges and the local store, with the largest allocation of each.
   add_executable(haylen-content-benchmark bench/ContentBenchmark.cpp bench/support/BenchmarkMain.cpp)
