@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -18,13 +19,22 @@ namespace haylen::nodes {
 
 class NodeTree;
 
-// The components of the nodes of one tree, one pool for each type that a node of the tree holds. A node holds at most one component of each type. Its components go with it, a clone of the node holds copies of them, and they rest while the node is off in the hierarchy.
+// The components of the nodes of one tree, one pool for each type that a node of the tree holds. A node holds at most one component of each type and of each group of types. Its components go with it, a clone of the node holds copies of them, and they rest while the node is off in the hierarchy.
 class ComponentStore final {
   public:
+    // The index of a node without a component in `Column::indices`.
+    static constexpr std::uint32_t kAbsent = std::numeric_limits<std::uint32_t>::max();
+
     // The pool that keeps a component and the index of the component in it, which stays right until a component of the pool goes.
     struct Place {
         ComponentPool& pool;
         std::size_t index = 0;
+    };
+
+    // The components of one type for a part that walks the nodes of the tree, such as the drawer of 2D nodes: the pool, and the index of the component of each node in the pool by the index of the node, `kAbsent` for a node without one. The indices may end before the last node, whose nodes hold none.
+    struct Column {
+        ComponentPool& pool;
+        std::span<const std::uint32_t> indices;
     };
 
     explicit ComponentStore(NodeTree& owner) noexcept : tree(owner) {}
@@ -32,7 +42,7 @@ class ComponentStore final {
     ComponentStore(const ComponentStore&) = delete;
     ComponentStore& operator=(const ComponentStore&) = delete;
 
-    // Adds a component of the type to a node of the tree with its options, an object of the values of properties marked `serialize` by their names. Throws `std::invalid_argument` for a type that the dimension of the tree does not take, a node that holds a component of the type already, an option that the type does not have and a value that its property refuses, and adds nothing then.
+    // Adds a component of the type to a node of the tree with its options, an object of the values of properties marked `serialize` by their names. Throws `std::invalid_argument` for a type that the dimension of the tree does not take, a node that holds a component of the type or of its group already, an option that the type does not have and a value that its property refuses, and adds nothing then.
     void add(const Node& node, const std::shared_ptr<const ComponentType>& type, const core::Json& options);
 
     // Removes the component of the type from the node, or does nothing for a node without one.
@@ -66,13 +76,17 @@ class ComponentStore final {
     // The number of components of every type.
     [[nodiscard]] std::size_t size() const noexcept;
 
+    // The types of the tree, in the order the tree first held each type, with the components of each, which stay right until a component is added or removed.
+    [[nodiscard]] std::size_t getColumnCount() const noexcept {
+        return pools.size();
+    }
+    [[nodiscard]] Column getColumn(std::size_t place) noexcept;
+
     // Removes every component, which a tree does as it goes, before the arrays of its dimension.
     void clear() noexcept;
 
   private:
     friend class NodeTree;
-
-    static constexpr std::uint32_t kAbsent = std::numeric_limits<std::uint32_t>::max();
 
     // The components of one type: the pool with their state, and the node of each component, whether that node is on, and the index of the component of each node by the index of the node in the tree.
     struct Pool {

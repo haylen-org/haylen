@@ -40,6 +40,11 @@ class ComponentType {
     [[nodiscard]] virtual std::span<const Dimension> getDimensions() const noexcept = 0;
     [[nodiscard]] virtual std::span<const Phase> getPhases() const noexcept = 0;
 
+    // The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group.
+    [[nodiscard]] virtual std::string_view getGroup() const noexcept {
+        return {};
+    }
+
     // The type of the values of one component in the type registry. Its properties marked `serialize` are the options of a component, which saving writes, and every property is what `Component::get` and `Component::set` read and write.
     [[nodiscard]] const core::TypeDescriptor& getValues() const noexcept {
         return values;

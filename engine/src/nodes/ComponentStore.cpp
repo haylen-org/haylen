@@ -20,6 +20,13 @@ void ComponentStore::add(const Node& node, const std::shared_ptr<const Component
         throw std::invalid_argument("The \"" + std::string(type->getName()) + "\" component does not go on " + std::to_string(static_cast<int>(tree.getDimension())) + "D nodes.");
     }
 
+    const std::string_view group = type->getGroup();
+    for (const Pool& held : pools) {
+        if (held.type != type && !group.empty() && held.type->getGroup() == group && indexOf(held, node) != kAbsent) {
+            throw std::invalid_argument("The node \"" + node.getPath() + "\" holds a \"" + std::string(held.type->getName()) + "\" component, and a node holds one component of the group \"" + std::string(group) + "\".");
+        }
+    }
+
     Pool* pool = findPool(*type);
     if (pool == nullptr) {
         pools.push_back({.type = type, .components = type->createPool(tree)});
@@ -215,6 +222,11 @@ const ComponentStore::Pool* ComponentStore::findPool(const ComponentType& type) 
     }
 
     return nullptr;
+}
+
+ComponentStore::Column ComponentStore::getColumn(std::size_t place) noexcept {
+    Pool& pool = pools[place];
+    return {.pool = *pool.components, .indices = pool.indices};
 }
 
 std::uint32_t ComponentStore::indexOf(const Pool& pool, const Node& node) noexcept {

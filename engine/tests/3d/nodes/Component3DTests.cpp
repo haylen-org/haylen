@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -31,7 +32,7 @@ namespace haylen::nodes3d {
 
 class Component3DTest : public ::testing::Test {
   protected:
-    // A type whose components hold what their options do not carry: a resource that many components share, and the number of updates each one ran. It copies both to a clone.
+    // A type whose components hold what their options do not carry: a resource that many components share, and the number of updates each one ran. It copies both to a clone. Its name and its group are those it is made with.
     class CounterComponent3D final : public nodes::ComponentType {
       public:
         struct Counter {
@@ -77,10 +78,13 @@ class Component3DTest : public ::testing::Test {
             std::vector<Counter> counters;
         };
 
-        explicit CounterComponent3D(core::TypeRegistry& registry) : ComponentType(registry.add<Counter>()) {}
+        explicit CounterComponent3D(core::TypeRegistry& registry, std::string typeName = "counter", std::string typeGroup = {}) : ComponentType(registry.add<Counter>()), name(std::move(typeName)), group(std::move(typeGroup)) {}
 
         [[nodiscard]] std::string_view getName() const noexcept override {
-            return "counter";
+            return name;
+        }
+        [[nodiscard]] std::string_view getGroup() const noexcept override {
+            return group;
         }
         [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
             return kPhases;
@@ -95,6 +99,9 @@ class Component3DTest : public ::testing::Test {
       private:
         static constexpr std::array<Phase, 1> kPhases{Phase::Update};
         static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
+
+        std::string name;
+        std::string group;
     };
 
     // The state of the counter of a node, which its typed handle would read the same way.
@@ -123,6 +130,29 @@ TEST_F(Component3DTest, RegistersEachTypeOnceByName) {
     EXPECT_FALSE(spinner->runsIn(nodes::ComponentType::Phase::LateUpdate));
     ASSERT_NE(spinner->getValues().findProperty("axis"), nullptr);
     EXPECT_EQ(spinner->getValues().findProperty("axis")->getKind(), core::Variant::Kind::Vec3);
+}
+
+TEST_F(Component3DTest, KeepsOneComponentOfAGroupOnANode) {
+    core::TypeRegistry otherTypes;
+    const auto lamp = std::make_shared<CounterComponent3D>(types, "lamp", "shown");
+    const auto torch = std::make_shared<CounterComponent3D>(otherTypes, "torch", "shown");
+    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+    Node3D post = tree->add({.name = "post"});
+    post.addComponent(lamp);
+    EXPECT_THROW(post.addComponent(torch), std::invalid_argument);
+    post.addComponent(spinner);
+
+    // A part that walks the nodes reads the component of each node by the index of the node.
+    nodes::ComponentStore& store = tree->getComponents();
+    ASSERT_EQ(store.getColumnCount(), 2U);
+    const nodes::ComponentStore::Column column = store.getColumn(0);
+    EXPECT_EQ(&column.pool.getType(), lamp.get());
+    ASSERT_GT(column.indices.size(), post.getIndex());
+    EXPECT_EQ(column.indices[post.getIndex()], 0U);
+
+    post.findComponent(lamp).remove();
+    post.addComponent(torch);
+    EXPECT_TRUE(post.findComponent(torch).isValid());
 }
 
 TEST_F(Component3DTest, RunsComponentsInBulkAndRestsThemWhileTheirNodeIsOff) {
