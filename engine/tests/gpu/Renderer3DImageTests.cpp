@@ -2307,6 +2307,28 @@ TEST_P(GpuRenderer3DTest, RunsThePostMaterialsOfTheDisplayAndTheOutputOnTheirCol
     expectColor(striped, kSize / 2, kSize / 2 + 1, math::Color::black());
 }
 
+// A post material of the lens in two passes keeps the light above its threshold on an image of a quarter of the size and adds it where the normals of the G-buffer face the camera, so a wall facing the camera takes twice its light.
+TEST_P(GpuRenderer3DTest, RunsTheSmallerPassesOfAPostMaterialThatReadsTheGBuffer) {
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which the G-buffer of the post material needs.";
+    }
+
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getPostGlowShader());
+    const graphics3d::PostMaterial3D::Options options{.shader = shader, .stage = graphics3d::PostEffect3D::Stage::Lens, .passes = {{.features = {"bright"}, .scale = 4}, {}}};
+    const auto glow = std::make_shared<graphics3d::PostMaterial3D>(fixture->engine().getGraphics(), options);
+    const std::array<float, 1> strength{1.0F};
+    glow->set("strength", strength);
+    const core::Connection connection = renderer.addPostEffect("glow", glow);
+    const graphics3d::Material3D gray = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x404040FFU)});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {gray}}));
+    camera.colorFormat = Device::PixelFormat::Rgba16Float;
+    camera.post.toneMapping = "none";
+    camera.post.effects = {{"glow"}};
+    const float doubled = math::Color::fromHex(0x404040FFU).getLinear().r * 2.0F;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({doubled, doubled, doubled, 1.0F}));
+}
+
 // A masked effect changes only the pixels whose nearest surface belongs to the instances of its layers and stencil, or only the others with `invert`, and keeps the colors of every other pixel.
 TEST_P(GpuRenderer3DTest, ChangesOnlyThePixelsOfTheMaskOfAnEffect) {
     graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();

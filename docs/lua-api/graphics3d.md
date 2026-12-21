@@ -2780,13 +2780,38 @@ A post material, a shader of the app that a view runs on its image at a stage of
 | `shader` | `Shader` | The shader of the material. |
 | `stage` | string | The stage that the material runs at: `'scene'`, `'lens'`, `'display'` or `'output'`. |
 
-It has the method `material:support()` of every effect of the lens, and its uniforms and textures take their values through `set` and `get`.
+It has the method `material:support()` of every effect of the lens. Its uniforms and textures take their values through `set` and `get`, and they also read and write as fields of the material by their names in the source, so `glow.strength = 2` sets the uniform `strength` and a [tween](tween.md) animates it.
+
+```lua
+local tween = require('haylen.tween')
+
+glow.strength = 1
+tween.to(glow, 0.5, {strength = 3}, {owner = self})
+```
 
 ### graphics3d.newPostMaterial(shader, options)
 
-Returns a new `PostMaterial3D` that runs the shader, a `.shader` package compiled from a source that includes `haylen/post3d.glsl` and declares one program. The options hold its `stage`, `'display'` by default, and the values of its uniforms and textures by their names in the source, which take what `material:set` takes.
+Returns a new `PostMaterial3D` that runs the shader, a `.shader` package compiled from a source that includes `haylen/post3d.glsl` and declares one program. The options hold its `stage`, `'display'` by default, its `passes`, and the values of its uniforms and textures by their names in the source, which take what `material:set` takes.
 
-A shader that holds no single program raises `The shader "<name>" holds no single program, which a post material runs. Compile it with "haylen app shaders" from a source that includes "haylen/post3d.glsl" and declares one "@program".`, a multisampled texture raises `The shader "<name>" declares the multisampled texture "<texture>", which no post material binds. Declare it as a "texture2D" to sample a texture of the material.`, a storage buffer raises `The shader "<name>" reads the storage buffer "<buffer>", which no post material binds.`, and a name that the shader lacks raises `The shader "<shader>" has no uniform named "<name>".`
+The option `passes` lists the passes of the material in order, one pass of the program itself when it is missing. Each pass is a table of two fields, and the last pass draws the image of the view, so its `scale` is 1:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `features` | list of strings | `{}` | The features of the variant of the program that the pass draws, as the source declares them with `@feature` and `@variants`. |
+| `scale` | integer | `1` | The number from 1 to 16 that divides the size of the view into the size of the image of the pass, rounded up, such as `4` for a quarter. |
+
+Each pass reads the image of the pass before it with `haylen_post_read`, the first pass the image of the view, and every pass reads the image of the view with `haylen_post_read_light`. A material whose program declares the depth, the normals or the motion of `haylen/post3d.glsl` makes the view draw them in its G-buffer, as the [rendering guide](../3d/rendering.md#post-materials) shows.
+
+```lua
+local glow = graphics3d.newPostMaterial(assets.shader('shaders/glow.shader'), {
+    stage = 'lens',
+    passes = {{features = {'bright'}, scale = 4}, {features = {'blur'}, scale = 4}, {}},
+    threshold = 1,
+    strength = 0.6,
+})
+```
+
+A shader that holds no single program raises `The shader "<name>" holds no single program, which a post material runs. Compile it with "haylen app shaders" from a source that includes "haylen/post3d.glsl" and declares one "@program".`, a multisampled texture raises `The shader "<name>" declares the multisampled texture "<texture>", which no post material binds. Declare it as a "texture2D" to sample a texture of the material.`, a storage buffer raises `The shader "<name>" reads the storage buffer "<buffer>", which no post material binds.`, a texture of the material below binding 5 raises `The shader "<name>" declares its texture "<texture>" at binding <binding>, which the library of post materials keeps for the images of the view. Declare the textures of the material from binding 5.`, and a name that the shader lacks raises `The shader "<shader>" has no uniform named "<name>".` A pass whose variant the shader lacks raises `The shader "<name>" holds no variant of its program "<program>" with the features "<feature>", which pass <number> of the post material draws. Declare the features with "@feature" and the variant with "@variants" in its source.`, a scale out of range raises `The scale of a pass of a post material divides the size of the view and must be a whole number from 1 to 16.`, a last pass of another scale raises `The last pass of a post material draws the image of the view, so its scale must be 1.`, and an unknown field of a pass raises `Unknown option "<key>".`
 
 ```lua
 local assets = require('haylen.assets')

@@ -82,8 +82,9 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/raw-sphere.glsl" SYMBOL getRawSphereShader)
 # The tone mapping of the image tests of 3D compiles into the eight variants of a tone mapping that the shader library declares, the way `haylen app shaders` compiles the tone mappings of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/soft-tone.glsl" SYMBOL getSoftToneShader)
-# The post material of the image tests of 3D compiles into its one program, the way `haylen app shaders` compiles the post materials of apps.
+# The post materials of the image tests of 3D compile into their programs and the variants that their sources declare, the way `haylen app shaders` compiles the post materials of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/post-scanlines.glsl" SYMBOL getPostScanlinesShader)
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/post-glow.glsl" SYMBOL getPostGlowShader)
 # The reference cases of the 3D renderer read the glTF files of the grid of materials and of the textured cube from the program itself, so every platform reads them without files beside the tests.
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/material-grid.glb" getMaterialGridModel)
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/textured-materials.glb" getTexturedMaterialsModel)

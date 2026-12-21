@@ -1,7 +1,10 @@
 #pragma once
 
+#include <array>
 #include <memory>
+#include <span>
 #include <string_view>
+#include <vector>
 
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -19,17 +22,23 @@ template <> struct Type<haylen::graphics3d::PostMaterial3D> {
 
 namespace haylen::lua::graphics3d {
 
-// Installs the `PostMaterial3D` class of `haylen.graphics3d`, a shader of the app that runs at a stage of the post chain, which `addPostEffect` offers to cameras under a name, and whose settings in `camera.post` are the values of its uniforms and textures by name.
+// Installs the `PostMaterial3D` class of `haylen.graphics3d`, a shader of the app that runs at a stage of the post chain in one pass or in several, which `addPostEffect` offers to cameras under a name, whose uniforms and textures read and write as fields of the material by name, which tweens animate, and whose settings in `camera.post` are the values of its uniforms and textures by name.
 class PostMaterial3DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates a post material with `newPostMaterial(shader, [options])`, whose options are its `stage` and the values of its uniforms and textures by name.
+    // Creates a post material with `newPostMaterial(shader, [options])`, whose options are its `stage`, its `passes` and the values of its uniforms and textures by name.
     static int create(lua_State* L);
 
   private:
-    // Reads the values of the uniforms and textures of the shader by name from the table at the index into `values`, skipping the key `skipped`.
-    static void readValues(lua_State* L, int index, const haylen::graphics::Shader& shader, haylen::graphics::ShaderValues& values, std::string_view skipped);
+    static constexpr std::array<std::string_view, 2> kOptionFields{"stage", "passes"};
+    static constexpr std::array<std::string_view, 2> kPassFields{"features", "scale"};
+
+    // Reads the values of the uniforms and textures of the shader by name from the table at the index into `values`, skipping the keys `skipped`.
+    static void readValues(lua_State* L, int index, const haylen::graphics::Shader& shader, haylen::graphics::ShaderValues& values, std::span<const std::string_view> skipped);
+
+    // Reads the list of the option `passes` of the table at the index, each a table of the `features` of its variant and its `scale`.
+    [[nodiscard]] static std::vector<haylen::graphics3d::PostMaterial3D::Pass> readPasses(lua_State* L, int index);
 
     // Reads the values that a camera gives the material from the table at the index, which start from the values of the material, and pushes them as a table of every uniform and every texture that they set.
     [[nodiscard]] static haylen::graphics3d::PostMaterial3D::Settings readSettings(lua_State* L, int index, const haylen::graphics3d::PostMaterial3D& material);

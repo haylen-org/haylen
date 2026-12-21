@@ -724,7 +724,7 @@ A post material is a shader of the app that a view runs on its image at a stage 
 
 The views of the display and the output draw on an image of half floats of the size of the area of the view, and the view copies the result into its destination, so a material sees whole pixels of the screen at any resolution scale. A view of a stereo display or a turned display gets the same copy that a view without post materials gets.
 
-A source includes `haylen/post3d.glsl`, pastes `haylen_post3d_fragment` into its fragment stage, defines `vec4 haylen_post(HaylenPost p)`, which returns the color of a pixel, pastes `haylen_post3d_main` after it and declares its one program with the vertex stage `haylen_post3d_vs`. Its own uniform blocks start at binding 2 and its own textures at binding 1, as the [shader library](../graphics/shaders.md#the-shader-library) lists. The command `haylen app shaders` compiles it like any other shader of the app.
+A source includes `haylen/post3d.glsl`, pastes `haylen_post3d_fragment` into its fragment stage, defines `vec4 haylen_post(HaylenPost p)`, which returns the color of a pixel, pastes `haylen_post3d_main` after it and declares its one program with the vertex stage `haylen_post3d_vs`. Its own uniform blocks start at binding 2 and its own textures at binding 5, since bindings 1 to 4 hold the images of the view, as the [shader library](../graphics/shaders.md#the-shader-library) lists. The command `haylen app shaders` compiles it like any other shader of the app.
 
 ```glsl
 @include haylen/post3d.glsl
@@ -747,7 +747,7 @@ vec4 haylen_post(HaylenPost p) {
 @program scanlines haylen_post3d_vs scanlines_fs
 ```
 
-The app makes the material with [`graphics3d.newPostMaterial`](../lua-api/graphics3d.md#graphics3dnewpostmaterialshader-options), offers it to cameras with `graphics3d.addPostEffect` and sets its uniforms and textures by name. A camera gives it values of its own in its `post` under the name of the material, which start from the values of the material, so each camera tunes one material.
+The app makes the material with [`graphics3d.newPostMaterial`](../lua-api/graphics3d.md#graphics3dnewpostmaterialshader-options), offers it to cameras with `graphics3d.addPostEffect` and sets its uniforms and textures by name, through `set` or as fields of the material, which tweens animate. A camera gives it values of its own in its `post` under the name of the material, which start from the values of the material, so each camera tunes one material.
 
 ```lua
 local assets = require('haylen.assets')
@@ -758,7 +758,123 @@ graphics3d.addPostEffect('scanlines', scanlines, {owner = self})
 camera.post = {effects = {'scanlines'}, scanlines = {strength = 0.3}}
 ```
 
-In C++, a `graphics3d::PostMaterial3D` takes the shader and the stage in its options, and `Renderer3D::addPostEffect` offers it to the views under a name, with an owner that ends it. The sample `samples/cpp/retro-screen` adds one from a plugin of the app in C++, so its scene draws through a pass of its own.
+In C++, a `graphics3d::PostMaterial3D` takes the shader, the stage and the passes in its options, and `Renderer3D::addPostEffect` offers it to the views under a name, with an owner that ends it. The sample `samples/cpp/retro-screen` adds one from a plugin of the app in C++, so its scene draws through a pass of its own.
+
+### The G-buffer in post materials
+
+A post material reads the surfaces of the view, such as for an outline, a fog that thickens with the distance or a rim of light on the edges that face away. After `haylen_post3d_fragment`, its fragment stage pastes the blocks of what it reads: `haylen_post3d_depth` for the depth, `haylen_post3d_normals` for the normals and the roughness, and `haylen_post3d_motion` for how far each pixel moved since the frame before. The view draws its G-buffer for every material that declares one of them, with the depth that its other effects share, so a material asks for nothing in code. Every function takes a place from 0 to 1 on the image, such as `p.uv`, so a material reads the same pixel of the G-buffer whatever the size of its pass or of the area of the view.
+
+| Block | Function | Returns |
+| --- | --- | --- |
+| `haylen_post3d_depth` | `haylen_post_surface(place)` | Whether a surface drew there, where the sky shows otherwise. |
+| `haylen_post3d_depth` | `haylen_post_distance(place)` | The distance in meters along the camera to the surface. |
+| `haylen_post3d_depth` | `haylen_post_position(place)` | The point of the surface in the space of the camera. |
+| `haylen_post3d_depth` | `haylen_post_read_depth(place)` | The value of the depth image. |
+| `haylen_post3d_motion` | `haylen_post_read_motion(place)` | How far the surface moved on the image since the frame before, as a share of the image. |
+| `haylen_post3d_normals` | `haylen_post_normal(place)` | The normal of the surface in the world. |
+| `haylen_post3d_normals` | `haylen_post_roughness(place)` | The roughness of the surface. |
+
+This fog of the display mixes a color into the surfaces by their distance:
+
+```glsl
+@include haylen/post3d.glsl
+
+@fs fog_fs
+@include_block haylen_post3d_fragment
+@include_block haylen_post3d_depth
+
+layout(binding=2) uniform fog_params {
+    vec4 color;
+    float density;
+};
+
+vec4 haylen_post(HaylenPost p) {
+    float distance = haylen_post_surface(p.uv) ? haylen_post_distance(p.uv) : 1000.0;
+    float amount = 1.0 - exp(-density * distance);
+    return vec4(mix(p.color.rgb, color.rgb * p.color.a, amount), p.color.a);
+}
+
+@include_block haylen_post3d_main
+@end
+
+@program fog haylen_post3d_vs fog_fs
+```
+
+A device that samples no depth image of 3D views runs no material that reads the G-buffer, and one that draws no image of motion runs no material that reads the motion, which `material:support()` tells with the reason.
+
+### Passes of post materials
+
+A post material may run in several passes, such as a glow that keeps the bright light on an image of a quarter of the size, blurs it there and adds it to the view. The source declares a feature for each kind of pass with `@feature` and the variants of its program with `@variants`, and the code of each pass follows its define. The `passes` of the material list the features of the variant that each pass draws and the number that divides the size of the view into the size of its image. Each pass reads the image of the pass before it with `haylen_post_read`, the first one the image of the view, and every pass reads the image of the view with `haylen_post_read_light`. The last pass draws the result at the size of the view, so its scale is 1.
+
+```glsl
+@include haylen/post3d.glsl
+
+@feature bright GLOW_BRIGHT
+@feature blur GLOW_BLUR
+@variants * [bright] [blur]
+
+@fs glow_fs
+@include_block haylen_post3d_fragment
+
+layout(binding=2) uniform glow_params {
+    float threshold;
+    float strength;
+};
+
+vec4 haylen_post(HaylenPost p) {
+#if defined(GLOW_BRIGHT)
+    return vec4(max(p.color.rgb - vec3(threshold), vec3(0.0)), 0.0);
+#elif defined(GLOW_BLUR)
+    vec2 step = 1.0 / p.size;
+    vec3 sum = vec3(0.0);
+    for (int x = -2; x <= 2; x++) {
+        for (int y = -2; y <= 2; y++) {
+            sum += haylen_post_read(p.uv + vec2(x, y) * step).rgb;
+        }
+    }
+    return vec4(sum / 25.0, 0.0);
+#else
+    vec4 view = haylen_post_read_light(p.uv);
+    return vec4(view.rgb + p.color.rgb * strength, view.a);
+#endif
+}
+
+@include_block haylen_post3d_main
+@end
+
+@program glow haylen_post3d_vs glow_fs
+```
+
+```lua
+local glow = graphics3d.newPostMaterial(assets.shader('shaders/glow.shader'), {
+    stage = 'lens',
+    passes = {{features = {'bright'}, scale = 4}, {features = {'blur'}, scale = 4}, {}},
+    threshold = 1,
+    strength = 0.6,
+})
+graphics3d.addPostEffect('glow', glow, {owner = self})
+camera.post = {effects = {'glow'}}
+tween.to(glow, 2, {strength = 1.2}, {owner = self, repeatCount = -1, loopMode = 'yoyo'})
+```
+
+The same material in C++ names its passes in its options:
+
+```cpp
+#include <array>
+#include <memory>
+#include <utility>
+
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/PostMaterial3D.hpp"
+
+using haylen::graphics3d::PostMaterial3D;
+
+PostMaterial3D::Options options{.shader = shader, .stage = PostMaterial3D::Stage::Lens, .passes = {{.features = {"bright"}, .scale = 4}, {.features = {"blur"}, .scale = 4}, {}}};
+auto glow = std::make_shared<PostMaterial3D>(engine.getGraphics(), std::move(options));
+const std::array<float, 1> strength{0.6F};
+glow->set("strength", strength);
+engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().addPostEffect("glow", glow, getLifetime());
+```
 
 ### Masks of effects
 

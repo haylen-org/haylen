@@ -3,8 +3,10 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
@@ -17,10 +19,12 @@
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/ShaderValues.hpp"
 #include "haylen/math/Color.hpp"
@@ -47,6 +51,12 @@ class PostMaterial3DTest : public ::testing::Test {
     [[nodiscard]] graphics::Shader getScanlines() {
         fixture.package().setFile("content/shaders/post-scanlines.shader", test::MaterialShaders::postScanlines());
         return fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/post-scanlines.shader");
+    }
+
+    // The post material of `shaders/post-glow.glsl`, whose variant with the feature `bright` keeps the bright light and whose program adds it where a surface faces up.
+    [[nodiscard]] graphics::Shader getGlow() {
+        fixture.package().setFile("content/shaders/post-glow.shader", test::MaterialShaders::read("post-glow"));
+        return fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/post-glow.shader");
     }
 
     [[nodiscard]] graphics::Shader getTint() {
@@ -171,6 +181,56 @@ TEST_F(PostMaterial3DTest, SettlesTheViewWhenTheValuesOfTheSceneChange) {
     material->set("strength", strength);
     fixture.frames(1);
     EXPECT_TRUE(getRenderer().isSettling());
+}
+
+// A post material asks the view for the images of its G-buffer that the programs of its passes declare, and its passes before the last one draw into images of their own, each a pass of the frame.
+TEST_F(PostMaterial3DTest, ReadsTheGBufferOfTheViewInPassesOnSmallerImages) {
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    const gpu::Device::Capabilities& capabilities = graphics.getGpu().getCapabilities();
+    const auto single = std::make_shared<PostMaterial3D>(graphics, PostMaterial3D::Options{.shader = getGlow(), .stage = PostEffect3D::Stage::Lens});
+    const auto passes = std::make_shared<PostMaterial3D>(graphics, PostMaterial3D::Options{.shader = getGlow(), .stage = PostEffect3D::Stage::Lens, .passes = {{.features = {"bright"}, .scale = 4}, {}}});
+    const PostEffect3D::Needs needs = passes->getNeeds(Tier3D::Modern, capabilities);
+    EXPECT_TRUE(needs.depth);
+    EXPECT_TRUE(needs.normals);
+    EXPECT_FALSE(needs.motion);
+    EXPECT_FALSE(makeMaterial(PostEffect3D::Stage::Lens)->getNeeds(Tier3D::Modern, capabilities).depth);
+
+    const core::Connection one = getRenderer().addPostEffect("glow", single);
+    const core::Connection two = getRenderer().addPostEffect("glowPasses", passes);
+    const std::array<float, 2> values{0.5F, 2.0F};
+    passes->set("threshold", std::span(values).first(1));
+    passes->set("strength", std::span(values).last(1));
+    camera.post.effects = {{"glow"}};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    const std::size_t singlePasses = countPasses();
+
+    camera.post.effects = {{"glowPasses"}};
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "");
+    EXPECT_EQ(countPasses(), singlePasses + 1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// A pass names a variant that the shader holds, divides the size of the view by a whole number from 1 to 16 and draws the image of the view at its own size when it is the last.
+TEST_F(PostMaterial3DTest, RefusesPassesThatItCannotDraw) {
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    // clang-format off
+    const auto refuse = [&](std::vector<PostMaterial3D::Pass> passes) {
+        try {
+            PostMaterial3D refused(graphics, {.shader = getGlow(), .passes = std::move(passes)});
+        } catch (const std::invalid_argument& error) {
+            return std::string(error.what());
+        }
+
+        return std::string();
+    };
+    // clang-format on
+
+    EXPECT_EQ(refuse({{.features = {"blur"}, .scale = 2}, {}}), "The shader \"post-glow\" holds no variant of its program \"glow\" with the features \"blur\", which pass 1 of the post material draws. Declare the features with \"@feature\" and the variant with \"@variants\" in its source.");
+    EXPECT_EQ(refuse({{.features = {"bright"}, .scale = 17}, {}}), "The scale of a pass of a post material divides the size of the view and must be a whole number from 1 to 16.");
+    EXPECT_EQ(refuse({{.features = {"bright"}, .scale = 2}}), "The last pass of a post material draws the image of the view, so its scale must be 1.");
+    EXPECT_EQ(refuse({{.features = {"bright"}, .scale = 2}, {}}), "");
 }
 
 } // namespace haylen::graphics3d

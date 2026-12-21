@@ -14,14 +14,24 @@
 
 namespace haylen::graphics3d {
 
-// A post material of 3D views, an effect that runs a shader of an app or a plugin at a stage of the post chain, such as a vignette or scanlines at the stage of the display. The shader is a `.shader` package compiled from a source that includes `haylen/post3d.glsl` and declares one program, whose uniforms and textures take their values through `set` and `setTexture`. A camera that names the material in its post chain may give it values of its own, its `Settings`, which it draws the views of that camera with in place of its own values, so each camera tunes one material. In a view whose camera clears only its depth, the material runs its program on the light that the view adds to what lies behind it too, as `PostEffect3D::Frame` describes. Every method runs on the frame thread.
+// A post material of 3D views, an effect that runs a shader of an app or a plugin at a stage of the post chain, such as a vignette or scanlines at the stage of the display, an outline at the stage of the lens or a glow made of passes on smaller images. The shader is a `.shader` package compiled from a source that includes `haylen/post3d.glsl` and declares one program, whose uniforms and textures take their values through `set` and `setTexture`. The material asks the view for the depth, the normals or the motion of its G-buffer when a program of the shader declares the textures that `haylen/post3d.glsl` gives them. A camera that names the material in its post chain may give it values of its own, its `Settings`, which it draws the views of that camera with in place of its own values, so each camera tunes one material. In a view whose camera clears only its depth, the material runs its program on the light that the view adds to what lies behind it too, as `PostEffect3D::Frame` describes. Every method runs on the frame thread.
 class PostMaterial3D final : public PostEffect3D {
   public:
-    // The shader and the stage that the material runs at, the display by default.
+    // A pass of the material: the features of the variant of the program of the shader that it draws, as the source declares them with `@feature` and `@variants`, and the number that divides the size of the view into the size of its image, rounded up. Each pass reads the image of the pass before it, the first one the image of the view, and the last one draws the result at the size of the view.
+    struct Pass {
+        std::vector<std::string> features;
+        int scale = 1;
+    };
+
+    // The shader, the stage that the material runs at, the display by default, and its passes, where none means one pass of the program itself.
     struct Options {
         graphics::Shader shader;
         Stage stage = Stage::Display;
+        std::vector<Pass> passes;
     };
+
+    // The largest number that divides the size of the view into the image of a pass.
+    static constexpr int kMaxScale = 16;
 
     // The values that a camera gives the material, with the shader that they were set for, which must be the shader of the material.
     struct Settings {
@@ -31,7 +41,7 @@ class PostMaterial3D final : public PostEffect3D {
         [[nodiscard]] bool operator==(const Settings&) const = default;
     };
 
-    // Throws `std::invalid_argument` for a shader that is empty, that holds more or fewer than one program of its source, or that declares a multisampled texture or a storage buffer, which no post material binds.
+    // Throws `std::invalid_argument` for a shader that is empty, that holds more or fewer than one program of its source, that declares a multisampled texture, a storage buffer or a texture of its own at a binding of the library, for a pass whose variant the shader lacks, a scale out of range or a last pass whose scale is not 1.
     PostMaterial3D(graphics::Device& device, Options options);
     ~PostMaterial3D() override;
 
@@ -59,6 +69,9 @@ class PostMaterial3D final : public PostEffect3D {
     struct State;
 
     static void checkShader(const graphics::Shader& shader);
+    static void checkPass(const Pass& pass, bool last);
+
+    void drawPasses(const Frame& frame, const graphics::ShaderValues& values, gpu::Device::Image source, gpu::Device::Image target, std::string_view label);
 
     std::unique_ptr<State> state;
 };

@@ -2,7 +2,10 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
 #include <memory>
+#include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -21,7 +24,7 @@ namespace haylen::lua::graphics3d {
 
 using haylen::graphics3d::PostMaterial3D;
 
-void PostMaterial3DBinding::readValues(lua_State* L, int index, const haylen::graphics::Shader& shader, haylen::graphics::ShaderValues& values, std::string_view skipped) {
+void PostMaterial3DBinding::readValues(lua_State* L, int index, const haylen::graphics::Shader& shader, haylen::graphics::ShaderValues& values, std::span<const std::string_view> skipped) {
     const int table = lua_absindex(L, index);
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {
@@ -30,7 +33,7 @@ void PostMaterial3DBinding::readValues(lua_State* L, int index, const haylen::gr
         }
 
         const std::string_view name = lua_tostring(L, -2);
-        if (name != skipped) {
+        if (std::ranges::find(skipped, name) == skipped.end()) {
             const lua::graphics::ShaderValueBinding::Value value = lua::graphics::ShaderValueBinding::read(L, -1, shader, name);
             if (value.texture) {
                 values.setTexture(shader, name, value.image);
@@ -43,19 +46,45 @@ void PostMaterial3DBinding::readValues(lua_State* L, int index, const haylen::gr
     }
 }
 
+std::vector<PostMaterial3D::Pass> PostMaterial3DBinding::readPasses(lua_State* L, int index) {
+    std::vector<PostMaterial3D::Pass> passes;
+    lua_getfield(L, index, "passes");
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        return passes;
+    }
+
+    lua::Table::requireType(L, "passes", LUA_TTABLE);
+    const lua_Integer count = luaL_len(L, -1);
+    for (lua_Integer item = 1; item <= count; ++item) {
+        lua_geti(L, -1, item);
+        lua::Table::requireItemType(L, "passes", item, LUA_TTABLE);
+        const int entry = lua_absindex(L, -1);
+        lua::Table::checkFields(L, entry, {kPassFields});
+        PostMaterial3D::Pass& pass = passes.emplace_back();
+        lua::Table::readField(L, entry, "features", pass.features);
+        lua::Table::readField(L, entry, "scale", pass.scale);
+        lua_pop(L, 1);
+    }
+
+    lua_pop(L, 1);
+    return passes;
+}
+
 int PostMaterial3DBinding::create(lua_State* L) {
     PostMaterial3D::Options options{.shader = lua::Stack::read<haylen::graphics::Shader>(L, 1)};
     const bool hasOptions = !lua_isnoneornil(L, 2);
     if (hasOptions) {
         luaL_checktype(L, 2, LUA_TTABLE);
         lua::Table::readField(L, 2, "stage", options.stage);
+        options.passes = readPasses(L, 2);
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     auto material = std::make_shared<PostMaterial3D>(engine.getGraphics(), std::move(options));
     if (hasOptions) {
         haylen::graphics::ShaderValues values;
-        readValues(L, 2, material->getOptions().shader, values, "stage");
+        readValues(L, 2, material->getOptions().shader, values, kOptionFields);
         material->setValues(std::move(values));
     }
 
@@ -70,7 +99,7 @@ PostMaterial3D::Settings PostMaterial3DBinding::readSettings(lua_State* L, int i
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    readValues(L, index, settings.shader, settings.values, {});
+    readValues(L, index, settings.shader, settings.values, std::span<const std::string_view>());
     return settings;
 }
 
@@ -125,7 +154,7 @@ int PostMaterial3DBinding::getStage(lua_State* L) {
 
 void PostMaterial3DBinding::install(lua_State* L) {
     lua::PostEffects3D::add<PostMaterial3D, PostMaterial3D::Settings, &readSettings, &pushSettings>(L);
-    lua::ClassBuilder<PostMaterial3D>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).property("shader", &lua::Binding::native<&getShader>).property("stage", &lua::Binding::native<&getStage>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<PostMaterial3D>>).meta("__eq", &lua::Userdata::equal<PostMaterial3D>).install();
+    lua::ClassBuilder<PostMaterial3D>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).property("shader", &lua::Binding::native<&getShader>).property("stage", &lua::Binding::native<&getStage>).named(&lua::Binding::native<&get>, &lua::Binding::native<&set>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<PostMaterial3D>>).meta("__eq", &lua::Userdata::equal<PostMaterial3D>).install();
 }
 
 } // namespace haylen::lua::graphics3d

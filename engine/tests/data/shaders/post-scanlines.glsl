@@ -8,8 +8,8 @@ layout(binding=2) uniform scanlines_params {
     vec4 tint;
     float strength;
 };
-layout(binding=1) uniform texture2D pattern;
-layout(binding=1) uniform sampler pattern_sampler;
+layout(binding=5) uniform texture2D pattern;
+layout(binding=5) uniform sampler pattern_sampler;
 
 vec4 haylen_post(HaylenPost p) {
     float row = mod(floor(p.pixel.y), 2.0);
