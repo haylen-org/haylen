@@ -10,6 +10,7 @@ from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_generator import ContractGenerator
 from haylen.contract.contract_rules import ContractRules
 from haylen.contract.cpp_layer_writer import CppLayerWriter
+from haylen.contract.lua_provider_writer import LuaProviderWriter
 from haylen.contract.reference_writer import ReferenceWriter
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.outdated_contract_error import OutdatedContractError
@@ -322,6 +323,23 @@ class ContractGeneratorTest:
         assert "engine/lua/include/haylen/test/ShapesClient.hpp" in written
         assert not any(name.startswith("engine/include/haylen/test/") for name in written)
         assert generator.check(ToolingFixture(tmp_path).context.process)["files"] == len(written)
+
+    def test_lua_provides_the_services_of_the_frame_thread_whose_values_it_carries_and_says_why_not_the_others(self, tmp_path):
+        document = ContractGeneratorTest.document()
+        function = {"name": "measure", "documentation": "Measures.", "thread": "frame", "errors": [], "parameters": [{"name": "label", "type": "string", "documentation": "The label."}]}
+        function["returns"] = {"type": "struct<Point>", "documentation": "The size."}
+        point = {"name": "Point", "documentation": "A point.", "fields": [{"name": "x", "type": "f32", "documentation": "The x."}]}
+        document["services"].append({"name": "Rulers", "kind": "singleton", "documentation": "Measures labels.", "structs": [point], "functions": [function]})
+        description = ContractGeneratorTest.description(tmp_path, [document])
+        files = LuaProviderWriter(description).files()
+        provider = files["haylen/lua/test/ScriptedRulers.hpp"]
+        index = files[LuaProviderWriter.INDEX]
+        assert "class ScriptedRulers final : public haylen::test::RulersProvider, public haylen::lua::ScriptedService {" in provider
+        assert 'runMethod("measure", [&](lua_State* L) {' in provider
+        assert "reportFailure(failure);" in provider
+        assert 'if (service == "haylen.test.Rulers") {' in index
+        assert '"The service \\"haylen.test.Shapes\\" has the function \\"getCount\\", which any thread may call, while Lua runs only on the frame thread' in index
+        assert "haylen/lua/test/ScriptedShapes.hpp" not in files
 
     def test_each_broken_rule_names_the_file_and_the_entry(self, tmp_path):
         function = {"documentation": "Does it.", "parameters": []}

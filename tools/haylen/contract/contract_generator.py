@@ -9,6 +9,7 @@ from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_names import ContractNames
 from haylen.contract.contract_rules import ContractRules
 from haylen.contract.cpp_layer_writer import CppLayerWriter
+from haylen.contract.lua_provider_writer import LuaProviderWriter
 from haylen.contract.reference_writer import ReferenceWriter
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.outdated_contract_error import OutdatedContractError
@@ -28,13 +29,14 @@ class ContractGenerator:
 
     @dataclass(frozen=True)
     class Paths:
-        """Where the description, the boundary header, the headers it generates, the version header and the reference page lie, with the root that messages show paths from. The headers of each context go to the public headers of its library, the core in `engine/include` or the Lua layer in `engine/lua/include`, since the core never names Lua. A description of the tests writes every context into one folder and has no version header and no reference page of its own."""
+        """Where the description, the boundary header, the headers it generates, the version header and the reference page lie, with the root that messages show paths from. The headers of each context go to the public headers of its library, the core in `engine/include` or the Lua layer in `engine/lua/include`, since the core never names Lua, and the providers that Lua plugins give go to the public headers of the Lua layer in `scripted`. A description of the tests writes every context into one folder and has no Lua providers, no version header and no reference page of its own."""
 
         root: Path
         description: Path
         boundary: Path
         include: Path
         layers: dict[str, Path]
+        scripted: Path | None
         version: Path | None
         reference: Path | None
 
@@ -51,6 +53,7 @@ class ContractGenerator:
             boundary=include / "haylen" / "contract" / "HaylenContract.h",
             include=include,
             layers={ContractGenerator.CORE: include, "lua": root / "engine" / "lua" / "include"},
+            scripted=root / "engine" / "lua" / "include",
             version=include / CHeaderWriter.VERSION,
             reference=root / "docs" / "reference" / "contract.md",
         )
@@ -66,6 +69,7 @@ class ContractGenerator:
             boundary=root / "engine" / "include" / "haylen" / "contract" / "HaylenContract.h",
             include=folder / "include",
             layers={ContractGenerator.CORE: folder / "include", "lua": folder / "include"},
+            scripted=None,
             version=None,
             reference=None,
         )
@@ -136,6 +140,9 @@ class ContractGenerator:
             sources[include / CHeaderWriter.FOLDER / ContractNames.c_header(document["context"])] = (source, c_header.header(document))
             for relative, text in cpp_layer.files(document).items():
                 sources[include / relative] = (source, text)
+        if self.paths.scripted is not None:
+            for relative, text in LuaProviderWriter(description).files().items():
+                sources[self.paths.scripted / relative] = (self.shown(self.paths.description), text)
         outputs = {path: self.stamped(source, self.formatted(process, path, text)) for path, (source, text) in sources.items()}
         if self.paths.reference is not None:
             outputs[self.paths.reference] = ReferenceWriter(description).page()

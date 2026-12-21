@@ -4,7 +4,9 @@
 
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
+#include <utility>
 
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
@@ -13,6 +15,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
+#include "haylen/storage/PreferencesClient.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua {
@@ -97,6 +100,18 @@ class ScriptedPluginTest : public ::testing::Test {
         };
         // clang-format on
     }
+
+    // A package and the sentence of the error that stops it as it starts.
+    using Refusal = std::pair<std::map<std::string, std::string>, std::string>;
+
+    // Each package plays in an engine of its own, which ends before the next one starts.
+    static void expectRefusals(std::span<const Refusal> refusals) {
+        for (const auto& [files, sentence] : refusals) {
+            test::LuaFixture fixture(files);
+            ASSERT_NE(fixture.engine().getError(), nullptr) << sentence;
+            EXPECT_NE(std::string(fixture.engine().getError()->what()).find(sentence), std::string::npos) << fixture.engine().getError()->what();
+        }
+    }
 };
 
 TEST_F(ScriptedPluginTest, StartsThePluginsBeforeTheAppWithTheirHooksAndServices) {
@@ -157,21 +172,70 @@ TEST_F(ScriptedPluginTest, StopsWithItsStopAndEndsWhatItOwns) {
     EXPECT_EQ(seen, "stopped atlas");
 }
 
-// Each package plays in an engine of its own, which ends before the next one starts.
+// The plugin `prefs` gives the preferences of the engine from Lua, which `engine.choose` of `haylen.json` picks over those of the storage, so a plugin of C++ that uses the service calls the methods of its table.
+TEST_F(ScriptedPluginTest, ProvidesAServiceOfTheContractThatItsManifestDeclares) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"prefs": {}}, "engine": {"choose": {"haylen.storage.Preferences": "prefs"}}})"},
+        {"plugins/prefs/plugin.json", R"({"contract": 1, "id": "prefs", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}})"},
+        {"plugins/prefs/source/plugin.lua", R"(
+            local Preferences = {values = {}}
+
+            function Preferences:get(key)
+                return self.values[key] or 'null'
+            end
+
+            function Preferences:set(key, value)
+                self.values[key] = value
+            end
+
+            function Preferences:remove(key)
+                local had = self.values[key] ~= nil
+                self.values[key] = nil
+                return had
+            end
+
+            return {provides = {['haylen.storage.Preferences'] = Preferences}}
+        )"},
+        {"source/main.lua", ""},
+    });
+    // clang-format on
+    fixture.frames(1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+
+    const storage::PreferencesClient preferences = fixture.engine().getClient<storage::PreferencesClient>();
+    preferences.set("audio.volume", "0.5");
+    EXPECT_EQ(preferences.get("audio.volume"), "0.5");
+    EXPECT_TRUE(preferences.remove("audio.volume"));
+    EXPECT_EQ(preferences.get("audio.volume"), "null");
+}
+
 TEST_F(ScriptedPluginTest, RefusesAFileWithoutATableAServiceNamedAfterAnotherPluginAndAMissingDependency) {
     std::map<std::string, std::string> withoutMaps = package("return {}");
     withoutMaps["haylen.json"] = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"atlas": {}}})";
-    const std::pair<std::map<std::string, std::string>, std::string> cases[] = {
+    const Refusal cases[] = {
         {package("return 3"), "The file \"plugins/maps/source/plugin.lua\" returns a number, not the table of the plugin \"maps\"."},
         {package("return {provides = {['roads.Router'] = {}}}"), "The plugin \"maps\" provides the service \"roads.Router\", whose name does not start with the id of the plugin."},
         {withoutMaps, "The plugin \"atlas\" depends on the plugin \"maps\", which \"plugins\" of \"haylen.json\" does not list."},
     };
 
-    for (const auto& [files, sentence] : cases) {
-        test::LuaFixture fixture(files);
-        ASSERT_NE(fixture.engine().getError(), nullptr) << sentence;
-        EXPECT_NE(std::string(fixture.engine().getError()->what()).find(sentence), std::string::npos) << fixture.engine().getError()->what();
-    }
+    expectRefusals(cases);
+}
+
+// A service of the contract needs its declaration in the manifest of the plugin, its table in the plugin file and functions that Lua runs and values that Lua carries.
+TEST_F(ScriptedPluginTest, RefusesServicesOfTheContractThatItCannotGive) {
+    std::map<std::string, std::string> withClipboard = package("return {}");
+    withClipboard["plugins/maps/plugin.json"] = R"({"contract": 1, "id": "maps", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"provides": ["haylen.platform.Clipboard"]}}})";
+    std::map<std::string, std::string> withoutTable = package("return {}");
+    withoutTable["haylen.json"] = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"atlas": {}, "maps": {}}, "engine": {"choose": {"haylen.storage.Preferences": "maps"}}})";
+    withoutTable["plugins/maps/plugin.json"] = R"({"contract": 1, "id": "maps", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}})";
+    const Refusal cases[] = {
+        {withClipboard, "The plugin \"maps\" declares the service \"haylen.platform.Clipboard\" in \"parts.lua.provides\" of its \"plugin.json\". The service \"haylen.platform.Clipboard\" has the function \"setText\", which takes a callback"},
+        {withoutTable, "while the \"provides\" of its plugin file gives no table for it."},
+        {package("return {provides = {['haylen.storage.Preferences'] = {}}}"), "The plugin \"maps\" provides the service \"haylen.storage.Preferences\" of the engine, which \"parts.lua.provides\" of its \"plugin.json\" does not declare."},
+    };
+
+    expectRefusals(cases);
 }
 
 } // namespace haylen::lua

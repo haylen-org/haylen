@@ -1,0 +1,106 @@
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ef4003b4d0012846fe90a5d88b97a6178b71b83cbc575c7539830dae5edc01ad`.
+#pragma once
+
+#include <lua.hpp>
+
+#include <exception>
+#include <string_view>
+
+#include "haylen/input/UsersProvider.hpp"
+#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/Stack.hpp"
+
+namespace haylen::lua::input {
+
+// The provider of `haylen.input.Users` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The players of a local multiplayer app, each paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own, which follows its pairing. A user whose gamepad disconnects is lost until a gamepad connects at the same place again. Users and gamepads count from 1.
+class ScriptedUsers final : public haylen::input::UsersProvider, public haylen::lua::ScriptedService {
+  public:
+    ScriptedUsers() noexcept : ScriptedService(kService) {}
+
+    static constexpr std::string_view kService = "haylen.input.Users";
+
+    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
+        return getObject();
+    }
+
+    [[nodiscard]] std::uint32_t add(const haylen::input::UsersClient::Pairing& pairing, HaylenOwner owner) override {
+        std::uint32_t result{};
+        // clang-format off
+        runMethod("add", [&](lua_State* L) {
+            pushUsersPairing(L, pairing);
+            haylen::lua::Stack::push(L, owner);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void pair(std::uint32_t user, const haylen::input::UsersClient::Pairing& pairing) override {
+        // clang-format off
+        runMethod("pair", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, user);
+            pushUsersPairing(L, pairing);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void remove(std::uint32_t user) noexcept override {
+        try {
+            // clang-format off
+            runMethod("remove", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, user);
+                callMethod(L, 1, 0);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+    }
+
+    [[nodiscard]] std::uint32_t getGamepadUser(std::uint32_t gamepad) noexcept override {
+        std::uint32_t result{};
+        try {
+            // clang-format off
+            runMethod("getGamepadUser", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, gamepad);
+                callMethod(L, 1, 1);
+                result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] bool isLost(std::uint32_t user) override {
+        bool result{};
+        // clang-format off
+        runMethod("isLost", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, user);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<bool>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+  private:
+    static void pushUsersPairing(lua_State* L, const haylen::input::UsersClient::Pairing& value) {
+        lua_createtable(L, 0, 5);
+        haylen::lua::Stack::push(L, value.keyboard);
+        lua_setfield(L, -2, "keyboard");
+        haylen::lua::Stack::push(L, value.mouse);
+        lua_setfield(L, -2, "mouse");
+        haylen::lua::Stack::push(L, value.gamepad);
+        lua_setfield(L, -2, "gamepad");
+        haylen::lua::Stack::push(L, value.virtualControls);
+        lua_setfield(L, -2, "virtualControls");
+        haylen::lua::Stack::push(L, value.virtualPrefix);
+        lua_setfield(L, -2, "virtualPrefix");
+    }
+};
+
+} // namespace haylen::lua::input

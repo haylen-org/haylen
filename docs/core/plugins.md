@@ -426,6 +426,12 @@ void App::configurePlugins(haylen::core::PluginSet& set) {
 
 Without the `remove`, the set holds two providers of each service of the network, `haylen.net.Net`, `haylen.net.Sockets`, `haylen.net.Transports`, `haylen.net.Matchmakers` and `haylen.net.Authenticators`, and the engine refuses it with the problem `TwoProviders` and both ids, unless the app chooses the plugin for each service, such as with `set.choose(haylen::net::NetPlugin::kService, "my-studio.net")` and `set.choose(haylen::net::SocketsClient::kName, "my-studio.net")`.
 
+A Lua app replaces a service of the contract without C++: the [plugin file](../platform/plugins.md#services-of-the-contract-in-lua) of a plugin gives the service from a table when `parts.lua.provides` of its `plugin.json` declares it, and `engine.choose` of `haylen.json` picks it over the provider of the engine.
+
+```json
+"engine": {"choose": {"haylen.storage.Preferences": "prefs"}}
+```
+
 ## Scopes
 
 Every plugin has a scope.

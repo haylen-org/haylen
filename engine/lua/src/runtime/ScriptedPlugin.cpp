@@ -6,13 +6,18 @@
 #include <format>
 #include <map>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "core/StagesBinding.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
@@ -20,6 +25,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
+#include "haylen/lua/ScriptedServices.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/platform/plugins/NativePlugin.hpp"
 #include "runtime/Owners.hpp"
@@ -27,7 +33,19 @@
 
 namespace haylen::lua {
 
-ScriptedPlugin::ScriptedPlugin(std::string plugin, std::string member) : pluginId(std::move(plugin)), memberId(std::move(member)) {}
+// A service that the contract describes but whose functions Lua cannot run, or carry the values of, is refused with the reason, and a name that it does not describe with the way to name one.
+ScriptedPlugin::ScriptedPlugin(std::string plugin, std::string member, const std::vector<std::string>& declared) : pluginId(std::move(plugin)), memberId(std::move(member)) {
+    for (const std::string& name : declared) {
+        std::unique_ptr<ScriptedService> provider = ScriptedServices::create(name);
+        if (provider == nullptr) {
+            const std::string_view refusal = ScriptedServices::findRefusal(name);
+            const std::string reason = refusal.empty() ? std::string("The plugin contract describes no service of that name, so name a service of the engine, such as \"haylen.storage.Preferences\".") : std::string(refusal);
+            throw std::invalid_argument(std::format("The plugin \"{}\" declares the service \"{}\" in \"parts.lua.provides\" of its \"plugin.json\". {}", pluginId, name, reason));
+        }
+
+        provided.push_back({.name = name, .provider = std::move(provider), .bound = false});
+    }
+}
 
 void ScriptedPlugin::addAll(haylen::core::PluginSet& set, const haylen::io::Package& package) {
     const std::map<std::string, haylen::core::AppConfig::Plugin> plugins = haylen::core::AppConfig::readPlugins(package);
@@ -42,7 +60,7 @@ void ScriptedPlugin::addAll(haylen::core::PluginSet& set, const haylen::io::Pack
         }
 
         std::string member = set.contains(plugin.id) ? plugin.id + std::string(kEnginePartSuffix) : plugin.id;
-        set.add(std::make_unique<ScriptedPlugin>(plugin.id, std::move(member)));
+        set.add(std::make_unique<ScriptedPlugin>(plugin.id, std::move(member), readProvided(package, plugin.id)));
     }
 }
 
@@ -50,10 +68,38 @@ bool ScriptedPlugin::hasFile(const haylen::io::Package& package, const std::stri
     return package.exists(haylen::io::Path::plugin(id, haylen::io::Path::kSourceDirectory) + "/plugin.lua");
 }
 
+// The services of the contract that the Lua part provides come from `parts.lua.provides` of the `plugin.json` of the plugin, since the plugin set checks them before any Lua runs.
+std::vector<std::string> ScriptedPlugin::readProvided(const haylen::io::Package& package, const std::string& id) {
+    const std::string path = haylen::io::Path::plugin(id, haylen::io::Path::kPluginManifestFile);
+    const haylen::core::Json document = haylen::core::JsonReader::parse(package.readText(path), path);
+    const haylen::core::JsonReader manifest(document, path);
+    const std::optional<haylen::core::JsonReader> parts = manifest.find("parts");
+    const std::optional<haylen::core::JsonReader> part = parts ? parts->find("lua") : std::nullopt;
+    const std::optional<haylen::core::JsonReader> list = part ? part->find("provides") : std::nullopt;
+    std::vector<std::string> names;
+    if (!list) {
+        return names;
+    }
+
+    for (std::size_t index = 0; index < list->size(); ++index) {
+        names.push_back(list->item(index).readText());
+    }
+
+    return names;
+}
+
 void ScriptedPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.setId(memberId);
     definition.setName(pluginId);
     definition.require(ScriptPlugin::kService, scriptObject);
+    for (Provided& service : provided) {
+        definition.provide(service.name, service.provider->getProvidedObject());
+    }
+}
+
+ScriptedPlugin::Provided* ScriptedPlugin::findProvided(std::string_view name) noexcept {
+    const auto found = std::ranges::find(provided, name, &Provided::name);
+    return found == provided.end() ? nullptr : &*found;
 }
 
 // The plugin keeps its table from the moment it loaded, so a `start` that fails still lets go of what the plugin added when it stops. What `start` registers without an owner belongs to the table of the plugin.
@@ -85,6 +131,11 @@ void ScriptedPlugin::load(lua_State* L) {
     table = Reference(L, index);
     addHooks(L, index);
     publish(L, index);
+    for (const Provided& service : provided) {
+        if (!service.bound) {
+            throw std::invalid_argument(std::format("The plugin \"{}\" declares the service \"{}\" in \"parts.lua.provides\" of its \"plugin.json\", while the \"provides\" of its plugin file gives no table for it. Add the table of the service under its name.", pluginId, service.name));
+        }
+    }
 }
 
 void ScriptedPlugin::checkField(lua_State* L, int index, const char* name, int type) const {
@@ -133,7 +184,7 @@ void ScriptedPlugin::addHooks(lua_State* L, int index) const {
     lua_pop(L, 1);
 }
 
-// The names of the services of a plugin start with its id, such as `maps.Geocoder` of the plugin `maps`.
+// The names of the services of a plugin for scripts start with its id, such as `maps.Geocoder` of the plugin `maps`, and the table of a service of the contract that its `plugin.json` declares goes to the provider of that service instead.
 void ScriptedPlugin::publish(lua_State* L, int index) {
     lua_getfield(L, index, "provides");
     if (lua_isnil(L, -1)) {
@@ -149,6 +200,17 @@ void ScriptedPlugin::publish(lua_State* L, int index) {
         }
 
         const std::string name = Stack::read<std::string>(L, -2);
+        if (Provided* service = findProvided(name)) {
+            service->provider->bindTable(Reference(L, -1));
+            service->bound = true;
+            lua_pop(L, 1);
+            continue;
+        }
+
+        if (name.starts_with(haylen::core::PluginSet::kReservedPrefix)) {
+            throw std::invalid_argument(std::format("The plugin \"{}\" provides the service \"{}\" of the engine, which \"parts.lua.provides\" of its \"plugin.json\" does not declare. Declare it there, so the plugin set hands it to the plugins that use it.", pluginId, name));
+        }
+
         if (!name.starts_with(pluginId + ".")) {
             throw std::invalid_argument(std::format("The plugin \"{}\" provides the service \"{}\", whose name does not start with the id of the plugin. Name it like \"{}.Geocoder\".", pluginId, name, pluginId));
         }
@@ -164,6 +226,11 @@ void ScriptedPlugin::publish(lua_State* L, int index) {
 void ScriptedPlugin::stop(haylen::core::Engine&) {
     for (const std::uint64_t service : std::exchange(services, {})) {
         published->removeTable(service);
+    }
+
+    for (Provided& service : provided) {
+        service.provider->unbindTable();
+        service.bound = false;
     }
 
     if (!table.isValid()) {

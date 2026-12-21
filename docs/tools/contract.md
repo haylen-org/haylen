@@ -164,6 +164,12 @@ class Memory final : public haylen::core::MemoryProvider {
 };
 ```
 
+The Lua layer gets a provider of each service whose functions all run on the frame thread and take and return only values that Lua carries, `lua::<context>::Scripted<Service>` in `engine/lua/include/haylen/lua/<context>/`, such as `lua::storage::ScriptedPreferences`. It derives from the provider of the service and from `lua::ScriptedService` and calls the method of the same name of a Lua table, which the [plugin file](../platform/plugins.md#services-of-the-contract-in-lua) of a plugin gives. The class `lua::ScriptedServices` makes the provider of a service by its name, and tells for every other service the function and the reason that keep Lua from providing it, such as a function that any thread may call or a value that is a list, a callback or an object of an interface.
+
+```cpp
+std::unique_ptr<haylen::lua::ScriptedService> provider = haylen::lua::ScriptedServices::create("haylen.storage.Preferences");
+```
+
 ## Events
 
 A service lists in `events` the events that its provider publishes, each a struct whose name is the name of its type in the type registry, so scripts hear it with a lowercase first letter. The C header writes the struct of the event and the constant of its name, and the client of the service nests the C++ face of the event with three members: `Accessors`, which reads its fields for the type registry, so the inspector, the listeners of every plugin and the scripts read them while nothing writes them, `addType`, which registers its type through `haylen.core.Types` and returns its id, and `emit`, which publishes it through `haylen.core.Events`.

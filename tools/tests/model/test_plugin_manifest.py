@@ -57,7 +57,7 @@ class PluginManifestTest:
         assert 'The part "web" of "parts" names "android", which "platforms" does not list.' in message
         assert 'Contribution 1 of "contributions", of the type "fake.package", names "ios", which "platforms" does not list.' in message
         assert 'names the parameter "missing" in "${missing}", which "parameters" does not declare.' in message
-        assert 'The plugin folder holds the Lua API "source/init.lua", and "parts" has no part "lua". Add "lua": {} to "parts".' in message
+        assert 'The plugin folder holds Lua in "source/init.lua" or "source/plugin.lua", and "parts" has no part "lua". Add "lua": {} to "parts".' in message
         assert "The plugin depends on itself" in message
         assert 'The part "engine" of "parts" names the entry "haylen_plugin_scanner", and the entry of the plugin "camera" is "haylen_plugin_camera".' in message
         assert 'The native library "camera" of "native" names "android", which "platforms" does not list.' in message
@@ -67,7 +67,16 @@ class PluginManifestTest:
         (folder / "source" / "init.lua").unlink()
         with pytest.raises(InvalidManifestError) as raised:
             PluginManifest.load(folder)
-        assert 'The part "lua" of "parts" names the Lua API of the plugin, and the plugin folder has no "source/init.lua".' in raised.value.message
+        assert 'The part "lua" of "parts" names the Lua of the plugin, and the plugin folder has neither the Lua API "source/init.lua" nor the plugin file "source/plugin.lua".' in raised.value.message
+
+    def test_a_lua_part_that_provides_services_needs_the_plugin_file(self, tmp_path):
+        folder = ToolingFixture(tmp_path).plugin(tmp_path, "prefs", {"parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}})
+        with pytest.raises(InvalidManifestError) as raised:
+            PluginManifest.load(folder)
+        assert 'The part "lua" of "parts" declares services in "provides", which the plugin file gives, and the plugin folder has no "source/plugin.lua".' in raised.value.message
+        (folder / "source" / "init.lua").unlink()
+        (folder / "source" / "plugin.lua").write_text("return {}\n", encoding="utf-8")
+        assert PluginManifest.load(folder).parts["lua"].fields["provides"] == ("haylen.storage.Preferences",)
 
     def test_follows_the_schema(self, tmp_path):
         folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {"implementations": {"ios": "native"}, "parts": {"apple": {}, "desktop": {}}})

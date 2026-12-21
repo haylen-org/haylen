@@ -292,7 +292,7 @@ A plugin that runs Lua of its own keeps it in `source/plugin.lua`, which returns
 | `start` | function | Runs as a method once the hooks and services of the plugin are in place. What it registers without an `owner`, such as a listener or a timer, belongs to the plugin. |
 | `stop` | function | Runs as a method when the plugin stops, the last plugin first, after the autoloads stopped and the services of the plugin left. Then everything that the plugin owns ends. |
 | `hooks` | list of tables | Functions in the stages of the frame, each a table with the name of its `stage`, its function `run`, which receives the seconds of the step as [`stages.add`](../lua-api/stages.md) describes, and its `before` and `after`. They belong to the id that the plugin takes in the set, so other plugins and scripts order themselves around them by that id. |
-| `provides` | table | Tables or objects that scripts reach with [`plugins.service(name)`](../lua-api/plugins.md#pluginsservicename), by names that start with the id of the plugin, such as `maps.Geocoder`. |
+| `provides` | table | Tables or objects that scripts reach with [`plugins.service(name)`](../lua-api/plugins.md#pluginsservicename), by names that start with the id of the plugin, such as `maps.Geocoder`, and the tables of the services of the contract that `parts.lua.provides` of its `plugin.json` declares, as [services of the contract](#services-of-the-contract-in-lua) describes. |
 
 ```lua
 -- plugins/maps/source/plugin.lua
@@ -322,6 +322,37 @@ return Maps
 ```
 
 A file that returns no table, a key of the wrong type, a hook without its `stage` or its function `run`, a stage that the frame does not have, a service whose name does not start with the id of the plugin and a dependency that `haylen.json` does not list stop the app on the error screen as it starts, with a sentence that names the plugin. A change of `source/plugin.lua` in development restarts the app, since the plugin started with it.
+
+#### Services of the contract in Lua
+
+The plugin file gives a service of the [plugin contract](../core/plugins.md) to the other plugins, the engine itself included, when `parts.lua.provides` of its `plugin.json` names the service and the `provides` of the file holds a table under that name. The plugin set reads the list before any Lua runs, so the plugins that require the service start after the Lua part, and `engine.choose` of `haylen.json` picks it over a provider of the engine, as [replacing a part of the engine](../core/plugins.md) describes. Each function of the service calls the method of the table with the same name, with the table first and then the arguments of the call, and reads its result back from what the method returns: numbers, booleans, texts, vectors, matrices, colors, rectangles, handles and the names of enums as their Lua values, and structs as tables with the names of their fields.
+
+```json
+"parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}
+```
+
+```lua
+-- plugins/prefs/source/plugin.lua
+local Preferences = {values = {}}
+
+function Preferences:get(key)
+    return self.values[key] or 'null'
+end
+
+function Preferences:set(key, value)
+    self.values[key] = value
+end
+
+function Preferences:remove(key)
+    local had = self.values[key] ~= nil
+    self.values[key] = nil
+    return had
+end
+
+return {provides = {['haylen.storage.Preferences'] = Preferences}}
+```
+
+Lua runs only on the frame thread, so a Lua plugin gives only the services whose functions all run there and whose values Lua carries. The app stops on the error screen as it starts, with the reason, when the list names a service that a function of another thread has, such as `haylen.core.Log`, or that takes or returns a list, a callback, an object of an interface or bytes, such as `haylen.platform.Clipboard`, which the engine part of a plugin gives instead. It stops too when the table of a declared service is missing, and when the file gives a table under the name of a service of the engine that the list does not declare. A failure of a method reaches the caller as the failure of its call, and a function that answers no failure shows it on the error screen. The reference of the [plugin contract](../reference/contract.md) lists the thread and the values of every function.
 
 ### The plugin handle
 

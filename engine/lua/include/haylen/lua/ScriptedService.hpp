@@ -1,0 +1,59 @@
+#pragma once
+
+#include <exception>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/lua/Reference.hpp"
+#include "haylen/lua/Runtime.hpp"
+
+struct lua_State;
+
+namespace haylen::lua {
+
+// The base of the providers of the services of the plugin contract that the Lua part of a plugin gives, which `haylen engine contract` generates for every service whose functions all run on the frame thread. Each function of the service calls the method of the same name of the table that the plugin file provides under the name of the service, with the arguments of the call as Lua values and its result read back from the value that the method returns.
+class ScriptedService {
+  public:
+    virtual ~ScriptedService() = default;
+
+    ScriptedService(const ScriptedService&) = delete;
+    ScriptedService& operator=(const ScriptedService&) = delete;
+
+    // The object of the provider, which the plugin set hands to the plugins that require the service.
+    [[nodiscard]] virtual HaylenObject getProvidedObject() noexcept = 0;
+
+    // Takes the table whose methods the provider calls, from the start of the plugin until it stops.
+    void bindTable(Reference value) noexcept;
+    void unbindTable() noexcept;
+
+  protected:
+    explicit ScriptedService(std::string_view service) noexcept : name(service) {}
+
+    // Calls the method `function` of the table in a protected call on the main thread of its state, where `body` pushes the arguments, calls `callMethod` and reads the result, so a failure of the method or of the reading of its result throws `core::AppError` with its stack.
+    template <typename Body> void runMethod(const char* function, Body&& body) const {
+        lua_State* L = requireState(function);
+
+        // clang-format off
+        Runtime::protectedRun(L, [this, function, &body](lua_State* running) {
+            pushMethod(running, function);
+            body(running);
+        });
+        // clang-format on
+    }
+
+    // Calls the method that `runMethod` pushed, with the table as its first argument before the arguments that the body pushed.
+    static void callMethod(lua_State* L, int arguments, int results);
+
+    // Reports the failure of a function that answers its caller no error, which the error screen shows as a failure of the plugin, while the function answers the empty value of its result.
+    void reportFailure(const std::exception& failure) const noexcept;
+
+  private:
+    [[nodiscard]] lua_State* requireState(const char* function) const;
+    void pushMethod(lua_State* L, const char* function) const;
+
+    std::string_view name;
+    Reference table;
+    lua_State* state = nullptr;
+};
+
+} // namespace haylen::lua

@@ -19,8 +19,19 @@
             "properties": {
                 "lua": {
                     "type": "object",
-                    "description": "The Lua API of the plugin in its folder source, whose init.lua is the module that the app requires, which the package of every app that runs Lua carries.",
-                    "additionalProperties": false
+                    "description": "The Lua API of the plugin in its folder source, whose init.lua is the module that the app requires, and its plugin file source/plugin.lua, which the package of every app that runs Lua carries.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "provides": {
+                            "type": "array",
+                            "description": "The services of the plugin contract that the plugin file gives through the tables of its provides under their names, which the plugin set hands to the plugins that use them. A service qualifies when its functions all run on the frame thread and take and return values that Lua carries.",
+                            "uniqueItems": true,
+                            "items": {
+                                "type": "string",
+                                "pattern": "^haylen\\.[a-z][a-z0-9]*\\.[A-Z][A-Za-z0-9]*$"
+                            }
+                        }
+                    }
                 },
                 "engine": {
                     "type": "object",

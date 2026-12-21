@@ -111,11 +111,15 @@ class PluginManifest:
             problems.append(f'The part "engine" of "parts" names the entry "{engine.field("entry")}", and the entry of the plugin "{self.id}" is "{self.entry}".')
         for library in self.native:
             problems += self.outside(f'The native library "{library.name}" of "native"', library.platforms)
-        has_lua = (self.folder / "source" / "init.lua").is_file()
-        if PluginPart.LUA in self.parts and not has_lua:
-            problems.append('The part "lua" of "parts" names the Lua API of the plugin, and the plugin folder has no "source/init.lua".')
-        if has_lua and PluginPart.LUA not in self.parts:
-            problems.append('The plugin folder holds the Lua API "source/init.lua", and "parts" has no part "lua". Add "lua": {} to "parts".')
+        has_api = (self.folder / "source" / "init.lua").is_file()
+        has_file = (self.folder / "source" / "plugin.lua").is_file()
+        lua = self.parts.get(PluginPart.LUA)
+        if lua is not None and not has_api and not has_file:
+            problems.append('The part "lua" of "parts" names the Lua of the plugin, and the plugin folder has neither the Lua API "source/init.lua" nor the plugin file "source/plugin.lua".')
+        if lua is not None and lua.fields.get("provides") and not has_file:
+            problems.append('The part "lua" of "parts" declares services in "provides", which the plugin file gives, and the plugin folder has no "source/plugin.lua".')
+        if (has_api or has_file) and lua is None:
+            problems.append('The plugin folder holds Lua in "source/init.lua" or "source/plugin.lua", and "parts" has no part "lua". Add "lua": {} to "parts".')
 
         for index, contribution in enumerate(self.contributions):
             problems += self.outside(f'Contribution {index + 1} of "contributions", of the type "{contribution.type}",', contribution.platforms)
