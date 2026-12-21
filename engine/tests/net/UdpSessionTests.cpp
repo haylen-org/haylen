@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/net/ConnectToken.hpp"
 #include "haylen/net/UdpSession.hpp"
 #include "haylen/net/UdpSocket.hpp"
 #include "net/PeerContractTest.hpp"
@@ -103,6 +104,10 @@ class UdpSessionTest : public ::testing::Test {
             return *sessions[index];
         }
 
+        [[nodiscard]] UdpSession& getLastSession() noexcept {
+            return *sessions.back();
+        }
+
       private:
         static constexpr std::chrono::milliseconds kPollBudget{5};
 
@@ -117,14 +122,20 @@ class UdpSessionTest : public ::testing::Test {
     }
 
   protected:
-    // A relay between a client and the server, which forwards the packets of the client from one of two sockets, so the server sees the address of the client change, as a phone that moves from Wi-Fi to mobile data shows.
+    // A relay between a client and the server, which forwards the packets of the client from one of two sockets, so the server sees the address of the client change, as a phone that moves from Wi-Fi to mobile data shows. It keeps the sealed packets of the client while it records and counts the packets that the server sends to each socket.
     struct Relay {
         std::unique_ptr<UdpSocket> front;
         std::array<std::unique_ptr<UdpSocket>, 2> backs;
         std::size_t current = 0;
         std::string clientHost;
         int clientPort = 0;
+        bool recording = false;
+        std::vector<std::vector<std::uint8_t>> recorded;
+        std::array<int, 2> answers{};
     };
+
+    // The data packets of a session have the kind 5.
+    static constexpr std::uint8_t kDataKind = 5;
 
     [[nodiscard]] static std::vector<std::string> describe(const std::vector<PeerHarness::Received>& events) {
         std::vector<std::string> lines;
@@ -141,6 +152,27 @@ class UdpSessionTest : public ::testing::Test {
         return notices;
     }
 
+    // Steps until the session tells the app something, and answers what it told.
+    [[nodiscard]] std::vector<std::string> waitForNotices(UdpSession& session) {
+        std::vector<std::string> notices;
+        // clang-format off
+        harness.stepUntil([&] {
+            std::vector<std::string> taken = takeNotices(session);
+            notices.insert(notices.end(), taken.begin(), taken.end());
+            return !notices.empty();
+        });
+        // clang-format on
+        return notices;
+    }
+
+    [[nodiscard]] std::string describeServer() {
+        return "The server at \"127.0.0.1:" + std::to_string(harness.getSession(0).getPort()) + "\"";
+    }
+
+    [[nodiscard]] static std::int64_t getUnixTime() {
+        return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    }
+
     void startRelay(Relay& relay) {
         relay.front = std::make_unique<UdpSocket>(harness.getJobs(), UdpSocket::Options{.host = "127.0.0.1"});
         for (std::unique_ptr<UdpSocket>& back : relay.backs) {
@@ -152,10 +184,14 @@ class UdpSessionTest : public ::testing::Test {
         std::ignore = relay.front->received.connect([&relay, serverPort](std::span<const std::uint8_t> bytes, std::string_view host, int port) {
             relay.clientHost = host;
             relay.clientPort = port;
+            if (relay.recording && !bytes.empty() && bytes[0] == kDataKind) {
+                relay.recorded.emplace_back(bytes.begin(), bytes.end());
+            }
             relay.backs[relay.current]->send("127.0.0.1", serverPort, bytes);
         });
-        for (std::unique_ptr<UdpSocket>& back : relay.backs) {
-            std::ignore = back->received.connect([&relay](std::span<const std::uint8_t> bytes, std::string_view, int) {
+        for (std::size_t index = 0; index < relay.backs.size(); ++index) {
+            std::ignore = relay.backs[index]->received.connect([&relay, index](std::span<const std::uint8_t> bytes, std::string_view, int) {
+                ++relay.answers[index];
                 relay.front->send(relay.clientHost, relay.clientPort, bytes);
             });
         }
@@ -224,17 +260,7 @@ TEST_F(UdpSessionTest, RefusesAClientOnceTheServerIsFull) {
     (void)harness.waitFor(first, 1);
 
     const Peer second = harness.addClient({});
-    UdpSession& session = harness.getSession(2);
-    std::vector<std::string> notices;
-    // clang-format off
-    harness.stepUntil([&] {
-        std::vector<std::string> taken = takeNotices(session);
-        notices.insert(notices.end(), taken.begin(), taken.end());
-        return !notices.empty();
-    });
-    // clang-format on
-
-    EXPECT_EQ(notices, (std::vector<std::string>{"failed The server at \"127.0.0.1:" + std::to_string(harness.getSession(0).getPort()) + "\" holds as many players as it takes."}));
+    EXPECT_EQ(waitForNotices(harness.getSession(2)), (std::vector<std::string>{"failed " + describeServer() + " holds as many players as it takes."}));
     EXPECT_TRUE(harness.settle(second).empty());
     EXPECT_EQ(second.getLocalPlayer(), 0U);
 }
@@ -273,6 +299,120 @@ TEST_F(UdpSessionTest, TellsAClientThatTheServerEndedTheSession) {
     EXPECT_EQ(takeNotices(harness.getSession(1)), (std::vector<std::string>{"closed The server at \"127.0.0.1:" + std::to_string(harness.getSession(0).getPort()) + "\" ended the session."}));
 }
 
+// A copy of a packet of the client, sent again from its address or from another one, delivers nothing and moves the server nowhere, and a packet whose counter someone changed to one that never arrived opens never and ends nothing.
+TEST_F(UdpSessionTest, DropsCopiesAndChangedPackets) {
+    const Peer server = harness.addServer({});
+    Relay relay;
+    startRelay(relay);
+    const Peer client = harness.addClient({.port = relay.front->getPort()});
+    (void)harness.waitFor(server, 1);
+    (void)harness.waitFor(client, 1);
+
+    relay.recording = true;
+    client.send(UdpSession::kServerPlayer, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Once."));
+    EXPECT_EQ(describe(harness.waitFor(server, 1)), (std::vector<std::string>{"received 2 Once."}));
+    relay.recording = false;
+    ASSERT_FALSE(relay.recorded.empty());
+
+    const int serverPort = harness.getSession(0).getPort();
+    for (std::vector<std::uint8_t>& packet : relay.recorded) {
+        relay.backs[0]->send("127.0.0.1", serverPort, packet);
+        relay.backs[1]->send("127.0.0.1", serverPort, packet);
+        packet[16] = static_cast<std::uint8_t>(packet[16] ^ 0x80U);
+        relay.backs[1]->send("127.0.0.1", serverPort, packet);
+    }
+
+    EXPECT_TRUE(harness.settle(server).empty());
+    relay.answers = {};
+    server.send(2, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Still here."));
+    EXPECT_EQ(describe(harness.waitFor(client, 1)), (std::vector<std::string>{"received 1 Still here."}));
+    EXPECT_GT(relay.answers[0], 0);
+    EXPECT_EQ(relay.answers[1], 0);
+}
+
+// A server that checks connect tokens takes a client with a token that its backend signed for it, and hands the app the data of the token.
+TEST_F(UdpSessionTest, JoinsAClientWithAConnectTokenOfItsBackend) {
+    const ConnectToken::KeyPair backend = ConnectToken::makeKeyPair();
+    const Peer server = harness.addServer({.tokenKey = backend.publicKey, .serverName = "eu-1"});
+    const Peer client = harness.addClient({.token = ConnectToken::sign("eu-1", getUnixTime() + 60, PeerHarness::bytesOf("Account 7."), backend.secretKey)});
+    EXPECT_EQ(describe(harness.waitFor(server, 1)), (std::vector<std::string>{"joined 2"}));
+    EXPECT_EQ(describe(harness.waitFor(client, 1)), (std::vector<std::string>{"joined 1"}));
+
+    const std::span<const std::byte> data = harness.getSession(0).getTokenData(2);
+    EXPECT_EQ(std::string(reinterpret_cast<const char*>(data.data()), data.size()), "Account 7.");
+}
+
+// A client without a token, or whose token expired, names another server, carries the signature of another key or joined before, hears why the server refused it.
+TEST_F(UdpSessionTest, RefusesAClientWhoseTokenDoesNotLetItJoin) {
+    const ConnectToken::KeyPair backend = ConnectToken::makeKeyPair();
+    const Peer server = harness.addServer({.tokenKey = backend.publicKey, .serverName = "eu-1"});
+    const std::int64_t later = getUnixTime() + 60;
+    const std::vector<std::byte> used = ConnectToken::sign("eu-1", later, {}, backend.secretKey);
+    const Peer first = harness.addClient({.token = used});
+    EXPECT_EQ(describe(harness.waitFor(first, 1)), (std::vector<std::string>{"joined 1"}));
+
+    const std::vector<std::pair<std::vector<std::byte>, std::string>> cases{
+        {{}, "takes only players with a connect token of its backend. Hand the session the token in \"token\"."}, {ConnectToken::sign("eu-1", getUnixTime() - 10, {}, backend.secretKey), "refused the connect token, which expired. Ask the backend for a new one."}, {ConnectToken::sign("us-1", later, {}, backend.secretKey), "refused the connect token, which the backend issued for another server."}, {ConnectToken::sign("eu-1", later, {}, ConnectToken::makeKeyPair().secretKey), "refused the connect token, which does not carry the signature of its backend."}, {used, "refused the connect token, which a player joined with before. Ask the backend for a new one."},
+    };
+    for (const auto& [token, sentence] : cases) {
+        const Peer client = harness.addClient({.token = token});
+        EXPECT_EQ(waitForNotices(harness.getLastSession()), (std::vector<std::string>{"failed " + describeServer() + " " + sentence}));
+    }
+}
+
+// A client that knows the static key of its server reaches that server alone: a server with another key answers a handshake that does not open, and a server without one refuses it.
+TEST_F(UdpSessionTest, ChecksTheServerByItsStaticKey) {
+    const UdpSession::KeyPair keys = UdpSession::makeKeyPair();
+    const Peer server = harness.addServer({.secretKey = keys.secretKey});
+    const Peer client = harness.addClient({.serverKey = keys.publicKey});
+    EXPECT_EQ(describe(harness.waitFor(client, 1)), (std::vector<std::string>{"joined 1"}));
+
+    const Peer impostor = harness.addClient({.timeout = 0.5, .serverKey = UdpSession::makeKeyPair().publicKey});
+    EXPECT_EQ(waitForNotices(harness.getLastSession()), (std::vector<std::string>{"failed " + describeServer() + " answered with keys that do not open under the key in \"serverKey\", so it is not the server that the key names."}));
+
+    const Peer plain = harness.addServer({});
+    const Peer expecting = harness.addClient({.serverKey = keys.publicKey});
+    const std::string address = "The server at \"127.0.0.1:" + std::to_string(harness.getSession(3).getPort()) + "\"";
+    EXPECT_EQ(waitForNotices(harness.getLastSession()), (std::vector<std::string>{"failed " + address + " has no static key, so the session cannot check it with the key in \"serverKey\"."}));
+}
+
+// A server takes the handshakes of one address at its rate and drops the rest, so of two clients of one address at a rate of one handshake each second, one joins and the other hears no answer.
+TEST_F(UdpSessionTest, LimitsTheHandshakesOfEachAddress) {
+    const Peer server = harness.addServer({.maxHandshakesPerSecond = 1.0});
+    const Peer first = harness.addClient({.timeout = 0.5});
+    const Peer second = harness.addClient({.timeout = 0.5});
+    std::vector<std::string> notices;
+    // clang-format off
+    harness.stepUntil([&] {
+        for (std::size_t index = 1; index <= 2; ++index) {
+            std::vector<std::string> taken = takeNotices(harness.getSession(index));
+            notices.insert(notices.end(), taken.begin(), taken.end());
+        }
+        return !notices.empty();
+    });
+    // clang-format on
+
+    EXPECT_EQ(notices.size(), 1U);
+    EXPECT_EQ(describe(harness.settle(server)), (std::vector<std::string>{"joined 2"}));
+}
+
+// A connection takes the packets of the other side at its rate and drops the rest before it opens them, so of a burst of messages that each fill a packet only a few arrive.
+TEST_F(UdpSessionTest, LimitsThePacketsOfEachConnection) {
+    const Peer server = harness.addServer({.maxPacketsPerSecond = 5.0});
+    const Peer client = harness.addClient({});
+    (void)harness.waitFor(server, 1);
+    (void)harness.waitFor(client, 1);
+
+    const std::vector<std::byte> message(1000, std::byte{1});
+    for (int index = 0; index < 16; ++index) {
+        client.send(UdpSession::kServerPlayer, Peer::Channel::Unreliable, message);
+    }
+
+    const std::vector<PeerHarness::Received> received = harness.settle(server);
+    EXPECT_GE(received.size(), 1U);
+    EXPECT_LE(received.size(), 8U);
+}
+
 TEST_F(UdpSessionTest, RefusesOptionsOutOfTheirRanges) {
     core::JobSystem& jobs = harness.getJobs();
     EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Client, .port = 7777}), std::invalid_argument);
@@ -283,6 +423,12 @@ TEST_F(UdpSessionTest, RefusesOptionsOutOfTheirRanges) {
     EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .maxClients = 0}), std::invalid_argument);
     EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .timeout = 0.0}), std::invalid_argument);
     EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .resumeWindow = -1.0}), std::invalid_argument);
+
+    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .maxPacketsPerSecond = 0.0}), std::invalid_argument);
+    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .tokenKey = ConnectToken::Key{}}), std::invalid_argument);
+    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .token = std::vector<std::byte>(1)}), std::invalid_argument);
+    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Client, .host = "127.0.0.1", .port = 7777, .secretKey = UdpSession::Key{}}), std::invalid_argument);
+    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Client, .host = "127.0.0.1", .port = 7777, .token = std::vector<std::byte>(ConnectToken::kMaxSize + 1)}), std::invalid_argument);
 
     const std::shared_ptr<UdpSession> session = UdpSession::create(jobs, {.role = Peer::Role::Server, .host = "127.0.0.1"});
     const Peer peer = session->addPeer();

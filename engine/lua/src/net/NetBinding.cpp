@@ -18,6 +18,7 @@
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/SocketLink.hpp"
 #include "haylen/net/SocketsClient.hpp"
+#include "net/ConnectTokenBinding.hpp"
 #include "net/MessagePackBinding.hpp"
 #include "net/PeerBinding.hpp"
 #include "runtime/Owners.hpp"
@@ -236,6 +237,7 @@ int NetBinding::open(lua_State* L) {
     lua::Binding::newModule(L, functions);
     MessagePackBinding::addFunctions(L);
     PeerBinding::addFunctions(L);
+    ConnectTokenBinding::addFunctions(L);
     return 1;
 }
 

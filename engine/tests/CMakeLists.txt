@@ -290,6 +290,7 @@ set(HAYLEN_TEST_SOURCES
   math/Vec3Tests.cpp
   math/Voronoi2DTests.cpp
   math/VectorTests.cpp
+  net/ConnectTokenTests.cpp
   net/ContractWebSocketTests.cpp
   net/HttpClientTests.cpp
   net/LocalNetworkTests.cpp
@@ -299,7 +300,10 @@ set(HAYLEN_TEST_SOURCES
   net/PeerMembersContractTests.cpp
   net/SocketTests.cpp
   net/SocketsServiceTests.cpp
+  net/UdpCipherTests.cpp
   net/UdpConnectionTests.cpp
+  net/UdpHandshakeTests.cpp
+  net/UdpProtocolTests.cpp
   net/UdpSessionTests.cpp
   net/UdpSocketTests.cpp
   net/WebRtcSessionTests.cpp
@@ -673,7 +677,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of highlight rules, of image placeholders, of image files, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of highlight rules, of image placeholders, of image files, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -720,6 +724,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-qpack-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-qpack-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-qpack-fuzzer)
+
+  add_executable(haylen-udp-packet-fuzzer fuzz/UdpPacketFuzzer.cpp)
+  set_target_properties(haylen-udp-packet-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-udp-packet-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-udp-packet-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-udp-packet-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-udp-packet-fuzzer)
 
   add_executable(haylen-highlight-rules-fuzzer fuzz/HighlightRulesFuzzer.cpp)
   set_target_properties(haylen-highlight-rules-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

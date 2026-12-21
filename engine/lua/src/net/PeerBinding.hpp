@@ -5,9 +5,11 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
@@ -57,7 +59,7 @@ class PeerBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newLocalNetwork`, `newWebRtcSession`, `newWebTransportSession`, `newWebSocketServer` and `newUdpSession` on the module table at the top of the stack.
+    // Sets `newLocalNetwork`, `newWebRtcSession`, `newWebTransportSession`, `newWebSocketServer`, `newUdpSession` and `sessionKeys` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
   private:
@@ -88,7 +90,7 @@ class PeerBinding final {
     static constexpr std::array<std::string_view, 3> kIceServerFields{"urls", "username", "credential"};
     static constexpr std::array<std::string_view, 4> kTransportOptions{"url", "serverPlayer", "serverCertificateHashes", "fallbackUrl"};
     static constexpr std::array<std::string_view, 5> kServerOptions{"host", "port", "maxMessageSize", "certificateFile", "keyFile"};
-    static constexpr std::array<std::string_view, 7> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxClients", "timeout", "resumeWindow"};
+    static constexpr std::array<std::string_view, 14> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxClients", "timeout", "resumeWindow", "secretKey", "serverKey", "tokenKey", "serverName", "token", "maxHandshakesPerSecond", "maxPacketsPerSecond"};
 
     [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L);
     static void pushEvent(lua_State* L, const Received& event);
@@ -107,8 +109,11 @@ class PeerBinding final {
     static int addServerPeer(lua_State* L);
     static int getPort(lua_State* L);
     static int newUdpSession(lua_State* L);
+    [[nodiscard]] static std::optional<std::array<std::uint8_t, 32>> readKey(lua_State* L, const lua::Options& fields, const char* name);
+    static int sessionKeys(lua_State* L);
     static int addUdpPeer(lua_State* L);
     static int getUdpPort(lua_State* L);
+    static int tokenData(lua_State* L);
     static int addPeer(lua_State* L);
     static int advance(lua_State* L);
     static int getTime(lua_State* L);

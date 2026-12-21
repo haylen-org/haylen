@@ -234,6 +234,15 @@ Makes a session of players over UDP for native apps and dedicated servers, and r
 | `maxClients` | integer | `64` | The clients that a server takes at most. |
 | `timeout` | number | `10` | The seconds without a packet of the other side after which a connection ends, above `0`. |
 | `resumeWindow` | number | `60` | The seconds after a connection ended in which its client joins again as the same player, `0` or more, where `0` lets no player resume. |
+| `secretKey` | string | none | The secret static key of a server, 32 bytes from [`net.sessionKeys`](#netsessionkeys), which lets its clients check that they reach this server. Only a server takes it. |
+| `serverKey` | string | none | The public static key of the server, 32 bytes, with which a client reaches that server alone. Only a client takes it. |
+| `tokenKey` | string | none | The public key of the backend of the game, 32 bytes from [`net.tokenKeys`](#nettokenkeys), with which a server takes only the clients that bring a connect token that the backend signed. Only a server takes it, and it needs `serverName`. |
+| `serverName` | string | none | The name of this server that the connect tokens for it name, of 1 to 255 bytes. Only a server takes it. |
+| `token` | string | none | The connect token that the backend gave this player, at most 1024 bytes. Only a client takes it. |
+| `maxHandshakesPerSecond` | number | `10` | The handshakes that a server takes from each address in a second, above `0`, with a burst of one second. It drops the rest. |
+| `maxPacketsPerSecond` | number | `2000` | The packets that a connection takes from the other side in a second, above `0`, with a burst of one second. It drops the rest before it decrypts them. |
+
+Every connection is encrypted and authenticated, as the [network architecture guide](../network/architecture.md#security-of-udp-sessions) explains.
 
 ```lua
 local net = require('haylen.net')
@@ -243,6 +252,59 @@ local host = server:addPeer()
 
 local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
 local client = session:addPeer()
+```
+
+### net.sessionKeys()
+
+Makes a static key pair of a server from random bytes of the system and returns the table `{secretKey = bytes, publicKey = bytes}`, each a string of 32 bytes. The server keeps the secret key in its option `secretKey`, and its clients take the public key in their option `serverKey`. The module `crypto` of Varn turns the keys into text to keep them in a file, with `crypto.hexEncode` and `crypto.hexDecode`.
+
+```lua
+local net = require('haylen.net')
+local crypto = require('crypto')
+
+local keys = net.sessionKeys()
+print(crypto.hexEncode(keys.publicKey))
+```
+
+### net.tokenKeys()
+
+Makes the Ed25519 key pair of a backend that signs connect tokens and returns the table `{secretKey = bytes, publicKey = bytes}`, each a string of 32 bytes. The secret key stays on the backend, and the servers take the public key in their option `tokenKey`.
+
+```lua
+local net = require('haylen.net')
+
+local backend = net.tokenKeys()
+local server = net.newUdpSession({role = 'server', port = 7400, tokenKey = backend.publicKey, serverName = 'eu-1'})
+```
+
+### net.connectToken(options, secretKey)
+
+Signs a connect token with the secret key of a backend and returns it as a string of bytes, which the backend hands the player, such as in the answer of a request of matchmaking. A token lets one player join the server that it names once, until it expires. The [network architecture guide](../network/architecture.md#connect-tokens) describes its bytes, so a backend in any language writes it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `server` | string | none | The `serverName` of the server that the token lets the player join, of 1 to 255 bytes. |
+| `expiresIn` | number | none | The seconds after the time of the system in which the token expires, above `0`. A short time, such as 30 seconds, keeps a token that leaked from being of use for long. |
+| `data` | string | `''` | Bytes of the backend that the server reads with [`session:tokenData`](#sessiontokendataplayer), such as the account of the player, at most 677 bytes. |
+
+```lua
+local net = require('haylen.net')
+
+local token = net.connectToken({server = 'eu-1', expiresIn = 30, data = 'account-7'}, backendSecretKey)
+local session = net.newUdpSession({host = 'eu-1.example.com', port = 7400, token = token})
+```
+
+### net.verifyConnectToken(token, publicKey)
+
+Returns the claims `{server, expiresAt, data}` of a token whose signature the public key verifies, where `expiresAt` is the Unix time in seconds, and `nil` for a token that breaks the form or that another key signed. A server checks its tokens on its own, so this function serves tools and backends that read a token.
+
+```lua
+local net = require('haylen.net')
+
+local claims = net.verifyConnectToken(token, backend.publicKey)
+if claims then
+    print(claims.server .. ' until ' .. claims.expiresAt)
+end
 ```
 
 ### Reconnection
@@ -820,6 +882,36 @@ for _, item in ipairs(session:receive()) do
 end
 ```
 
+A client hears these sentences of its handshake, where `<server>` is its `host` and `port`.
+
+| Sentence | Cause |
+| --- | --- |
+| `The server at "<server>" holds as many players as it takes.` | The server holds `maxClients` clients. |
+| `The server at "<server>" speaks another version of the protocol of sessions, so the app and the server need the same version of Haylen.` | The app and the server run different versions of Haylen. |
+| `The server at "<server>" no longer knows the player <player>, whose time to join again ran out.` | The client asked for its player back after `resumeWindow`. |
+| `The server at "<server>" takes only players with a connect token of its backend. Hand the session the token in "token".` | The server has a `tokenKey`, and the client has no `token`. |
+| `The server at "<server>" refused the connect token, which does not carry the signature of its backend.` | Another key signed the token, or its bytes changed. |
+| `The server at "<server>" refused the connect token, which expired. Ask the backend for a new one.` | The token expired by the clock of the server. |
+| `The server at "<server>" refused the connect token, which the backend issued for another server.` | The token names another `serverName`. |
+| `The server at "<server>" refused the connect token, which a player joined with before. Ask the backend for a new one.` | A player joined this server with the token already. |
+| `The server at "<server>" has no static key, so the session cannot check it with the key in "serverKey".` | The client has a `serverKey`, and the server has no `secretKey`. |
+| `The server at "<server>" answered with keys that do not open under the key in "serverKey", so it is not the server that the key names.` | The server answered within `timeout`, but its static key is not the one of `serverKey`. |
+| `No server of a session answered at "<server>" within <seconds> seconds.` | Nothing answered within `timeout`. |
+| `The server at "<server>" did not take the player <player> back within <seconds> seconds.` | The client could not join again within `resumeWindow`. |
+| `The server at "<server>" stopped answering for <seconds> seconds.` | The server fell silent and `resumeWindow` is `0`. |
+
+### session:tokenData(player)
+
+Returns the data of the connect token that the client `player` joined with, as a string of bytes, which is empty when the server checks no tokens. The player keeps its data when it joins again within `resumeWindow`.
+
+```lua
+for _, event in ipairs(host:receive()) do
+    if event.kind == 'joined' then
+        print('Player ' .. event.player .. ' is ' .. server:tokenData(event.player) .. '.')
+    end
+end
+```
+
 ### Properties
 
 #### session.port
@@ -913,7 +1005,7 @@ These messages are raised by the functions and methods.
 | `The client <id> connects to its server alone, so it cannot connect to the player <other>.` | A client connects to a second player. |
 | `A client joins a local network that holds a server, so add the server first.` | The method `network:addPeer` adds a client to a network without a server. |
 | `A local network holds a server with its clients or members, never both.` | The method `network:addPeer` mixes members with a server or clients. |
-| `The player <id> does not reach the player <other>.` | The methods `peer:send`, `peer:stats` or `peer:disconnect` name a player that the peer does not reach. |
+| `The player <id> does not reach the player <other>.` | The methods `peer:send`, `peer:stats` or `peer:disconnect`, or the method `session:tokenData` of a UDP session, name a player that the peer does not reach. |
 | `A message of <size> bytes is larger than the <largest> bytes that the channel "<channel>" carries.` | The data of `peer:send` is larger than `peer:maxMessageSize` of its channel. |
 | `The peer is closed.` | A method of a peer ran after `peer:close`. |
 | `A WebSocket server needs the address to listen on in "host", such as "0.0.0.0" for every network of the machine.` | The option `host` of `net.newWebSocketServer` is empty. |
@@ -931,6 +1023,15 @@ These messages are raised by the functions and methods.
 | `A server of a UDP session takes at least one client in "maxClients".` | The option `maxClients` is `0`. |
 | `A UDP session needs a timeout of more than 0 seconds.` | The option `timeout` is not above `0` or not finite. |
 | `A UDP session needs a window to resume of 0 seconds or more, where 0 lets no player resume.` | The option `resumeWindow` is negative or not finite. |
+| `A UDP session needs rates of handshakes and packets above 0 per second.` | The option `maxHandshakesPerSecond` or `maxPacketsPerSecond` is not above `0` or not finite. |
+| `The options "secretKey", "tokenKey" and "serverName" belong to the server of a UDP session.` | A client has one of these options. |
+| `The options "serverKey" and "token" belong to a client of a UDP session.` | A server has one of these options. |
+| `A server that checks connect tokens needs the name that its tokens name in "serverName", of 1 to 255 bytes.` | A server has a `tokenKey` without a `serverName`, or with a longer one. |
+| `A connect token has at most 1024 bytes, and the token has <size>.` | The option `token` is too long. |
+| `The key "<name>" holds 32 bytes, and the string has <size>.` | A key of `net.newUdpSession`, `net.connectToken` or `net.verifyConnectToken` is not a string of 32 bytes. |
+| `A connect token needs a time to expire in "expiresIn" of more than 0 seconds.` | The option `expiresIn` of `net.connectToken` is missing, not above `0` or not finite. |
+| `A connect token names a server of 1 to 255 bytes, and the name has <size>.` | The option `server` of `net.connectToken` is missing or too long. |
+| `A connect token carries at most 677 bytes of data, and the data has <size>.` | The option `data` of `net.connectToken` is too long. |
 | `A UDP session holds one peer at a time, which it already has.` | The method `session:addPeer` ran while the session holds a peer. |
 | `A WebSocket that reconnects carries no peer, since every connection of a session is a new player.` | The method `socket:addPeer` ran on a socket with the option `reconnect`. |
 | `The WebSocket to "<url>" closes, so it carries no peer.` | The method `socket:addPeer` ran on a socket that closes. |

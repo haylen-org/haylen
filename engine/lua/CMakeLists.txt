@@ -291,6 +291,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/VideoModule.cpp
   src/modules/ViewportModule.cpp
   src/modules/WindowModule.cpp
+  src/net/ConnectTokenBinding.cpp
   src/net/MessagePackBinding.cpp
   src/net/MessagePackCodec.cpp
   src/net/MessagePackExtensions.cpp

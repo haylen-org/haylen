@@ -9,7 +9,7 @@
 
 namespace haylen::content {
 
-// The private Ed25519 key that signs manifests, which exists only where content is published. It is wiped when it ends.
+// The private Ed25519 key that signs the manifests of releases where content is published and the connect tokens of sessions where a backend issues them. It is wiped when it ends.
 class SigningKey final {
   public:
     static constexpr std::size_t kSeedSize = 32;

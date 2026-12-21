@@ -5,19 +5,26 @@
 #include <format>
 #include <stdexcept>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/net/UdpSocket.hpp"
 #include "net/PeerEvents.hpp"
+#include "net/RateLimit.hpp"
+#include "net/UdpCipher.hpp"
 #include "net/UdpConnection.hpp"
+#include "net/UdpGate.hpp"
+#include "net/UdpHandshake.hpp"
 #include "net/UdpProtocol.hpp"
 #include "net/UdpSessionPeer.hpp"
+#include "varn/crypto/CryptoPrimitives.h"
 
 namespace haylen::net {
 
 std::shared_ptr<UdpSession> UdpSession::create(core::JobSystem& jobSystem, Options options) {
     static_assert(kMaxMessageSize == UdpConnection::kMaxMessageSize && kMaxUnreliableSize == UdpConnection::kMaxUnreliableSize);
+    static_assert(std::is_same_v<Key, UdpProtocol::Key> && std::is_same_v<Key, UdpProtocol::Cookie> && ConnectToken::kMaxSize <= UdpProtocol::kMaxTokenSize);
     if (options.role == Peer::Role::Member) {
         throw std::invalid_argument("A UDP session takes the role \"server\" or \"client\".");
     }
@@ -51,10 +58,38 @@ std::shared_ptr<UdpSession> UdpSession::create(core::JobSystem& jobSystem, Optio
         throw std::invalid_argument("A UDP session needs a window to resume of 0 seconds or more, where 0 lets no player resume.");
     }
 
+    if (!std::isfinite(options.maxHandshakesPerSecond) || options.maxHandshakesPerSecond <= 0.0 || !std::isfinite(options.maxPacketsPerSecond) || options.maxPacketsPerSecond <= 0.0) {
+        throw std::invalid_argument("A UDP session needs rates of handshakes and packets above 0 per second.");
+    }
+
+    const bool serverOption = options.secretKey || options.tokenKey || !options.serverName.empty();
+    if (client && serverOption) {
+        throw std::invalid_argument("The options \"secretKey\", \"tokenKey\" and \"serverName\" belong to the server of a UDP session.");
+    }
+
+    if (!client && (options.serverKey || !options.token.empty())) {
+        throw std::invalid_argument("The options \"serverKey\" and \"token\" belong to a client of a UDP session.");
+    }
+
+    if (options.tokenKey && (options.serverName.empty() || options.serverName.size() > ConnectToken::kMaxServerSize)) {
+        throw std::invalid_argument(std::format("A server that checks connect tokens needs the name that its tokens name in \"serverName\", of 1 to {} bytes.", ConnectToken::kMaxServerSize));
+    }
+
+    if (options.token.size() > ConnectToken::kMaxSize) {
+        throw std::invalid_argument(std::format("A connect token has at most {} bytes, and the token has {}.", ConnectToken::kMaxSize, options.token.size()));
+    }
+
     return std::shared_ptr<UdpSession>(new UdpSession(jobSystem, std::move(options)));
 }
 
-UdpSession::UdpSession(core::JobSystem& jobSystem, Options settings) : jobs(jobSystem), options(std::move(settings)), events(std::make_unique<PeerEvents>()), random(std::random_device{}()) {}
+UdpSession::KeyPair UdpSession::makeKeyPair() {
+    KeyPair pair;
+    pair.secretKey = UdpHandshake::makeRandomKey();
+    pair.publicKey = UdpHandshake::getPublicKey(pair.secretKey);
+    return pair;
+}
+
+UdpSession::UdpSession(core::JobSystem& jobSystem, Options settings) : jobs(jobSystem), options(std::move(settings)), events(std::make_unique<PeerEvents>()) {}
 
 UdpSession::~UdpSession() = default;
 
@@ -66,9 +101,9 @@ Peer UdpSession::addPeer() {
     const bool server = options.role == Peer::Role::Server;
     stage = server ? Stage::Open : Stage::Connecting;
     nextPlayer = kServerPlayer + 1;
-    token = makeId();
+    gate = server ? std::make_unique<UdpGate>(UdpGate::Options{.tokenKey = options.tokenKey, .serverName = options.serverName, .maxHandshakesPerSecond = options.maxHandshakesPerSecond}) : nullptr;
     resume = 0;
-    requested = false;
+    startHandshake();
     localPlayer = server ? kServerPlayer : 0;
     maxMessageSize = server ? options.maxMessageSize : 0;
     boundPort = options.port;
@@ -88,6 +123,10 @@ void UdpSession::receive(core::FunctionRef<void(const Event&)> visitor) {
     for (const Notice& notice : reading) {
         visitor(Event{.kind = notice.kind, .text = notice.text});
     }
+}
+
+std::span<const std::byte> UdpSession::getTokenData(std::uint32_t player) {
+    return getPlayer(player)->second.tokenData;
 }
 
 bool UdpSession::hasEvents() const noexcept {
@@ -157,6 +196,7 @@ void UdpSession::detach() noexcept {
     socket.reset();
     remotes.clear();
     parked.clear();
+    gate.reset();
     events->clear();
     notices.clear();
     stage = Stage::Ended;
@@ -194,31 +234,21 @@ void UdpSession::hear(std::span<const std::uint8_t> bytes, std::string_view host
 // A packet of no kind, of no known connection or of the other role is not meant for the session, which ignores it.
 void UdpSession::hearServer(std::span<const std::byte> packet, std::string_view host, int port) {
     const std::optional<UdpProtocol::Kind> kind = UdpProtocol::readKind(packet);
-    if (kind == UdpProtocol::Kind::Connect) {
-        hearConnect(packet, host, port);
+    if (kind == UdpProtocol::Kind::Hello) {
+        hearHello(packet, host, port);
         return;
     }
 
-    if (kind != UdpProtocol::Kind::Data && kind != UdpProtocol::Kind::Disconnect) {
-        return;
-    }
-
-    const std::optional<std::uint64_t> id = UdpProtocol::readConnection(packet);
-    const auto found = id ? remotes.find(*id) : remotes.end();
-    if (found == remotes.end()) {
-        return;
-    }
-
-    if (kind == UdpProtocol::Kind::Disconnect) {
-        leave(found->first, false);
-        return;
-    }
-
-    hearData(found->first, found->second, packet, host, port);
+    hearSealed(packet, host, port);
 }
 
 void UdpSession::hearClient(std::span<const std::byte> packet) {
     const std::optional<UdpProtocol::Kind> kind = UdpProtocol::readKind(packet);
+    if (kind == UdpProtocol::Kind::Challenge) {
+        hearChallenge(packet);
+        return;
+    }
+
     if (kind == UdpProtocol::Kind::Accept) {
         hearAccept(packet);
         return;
@@ -229,93 +259,145 @@ void UdpSession::hearClient(std::span<const std::byte> packet) {
         return;
     }
 
-    if (kind != UdpProtocol::Kind::Data && kind != UdpProtocol::Kind::Disconnect) {
-        return;
-    }
-
-    const std::optional<std::uint64_t> id = UdpProtocol::readConnection(packet);
-    const auto found = id ? remotes.find(*id) : remotes.end();
-    if (found == remotes.end()) {
-        return;
-    }
-
-    if (kind == UdpProtocol::Kind::Disconnect) {
-        end(EventKind::Closed, std::format("The server at \"{}\" ended the session.", describeServer()));
-        return;
-    }
-
-    hearData(found->first, found->second, packet, {}, 0);
+    hearSealed(packet, {}, 0);
 }
 
-// A request whose answer was lost comes again with the same token, and the server repeats its answer. A client that asks to resume takes its player back, from a connection that the server still holds or from one that fell silent within the window to resume.
-void UdpSession::hearConnect(std::span<const std::byte> packet, std::string_view host, int port) {
-    const std::optional<UdpProtocol::Connect> connect = UdpProtocol::readConnect(packet);
-    if (!connect) {
+// The server keeps nothing of a hello until its cookie proves the address of the client, and refuses or accepts only those whose address the rate of handshakes leaves room for. A hello whose accept was lost comes again with the same ephemeral key, and the server repeats its accept. A client that asks to resume proves with the key to resume of its connection that it held it, and takes its player back from a connection that the server still holds or from one that fell silent within the window to resume.
+void UdpSession::hearHello(std::span<const std::byte> packet, std::string_view host, int port) {
+    const std::optional<UdpProtocol::Hello> hello = UdpProtocol::readHello(packet);
+    if (!hello) {
         return;
     }
 
-    control.clear();
-    if (connect->version != UdpProtocol::kVersion) {
-        UdpProtocol::writeRefuse(control, {.token = connect->token, .reason = UdpProtocol::Refusal::Version});
+    // clang-format off
+    const auto refuse = [this, &hello, host, port](UdpProtocol::Refusal reason) {
+        control.clear();
+        UdpProtocol::writeRefuse(control, {.ephemeral = hello->ephemeral, .reason = reason});
         answer(host, port);
+    };
+    // clang-format on
+
+    if (hello->version != UdpProtocol::kVersion) {
+        refuse(UdpProtocol::Refusal::Version);
+        return;
+    }
+
+    if (!gate->hasCookie(*hello, host, port, now)) {
+        control.clear();
+        UdpProtocol::writeChallenge(control, {.ephemeral = hello->ephemeral, .cookie = gate->makeCookie(hello->ephemeral, host, port, now)});
+        answer(host, port);
+        return;
+    }
+
+    if (!gate->takeHandshake(host, now)) {
         return;
     }
 
     for (const auto& [id, remote] : remotes) {
-        if (remote.token == connect->token) {
-            sendAccept(id, remote);
+        if (remote.ephemeral == hello->ephemeral) {
+            sendPacket(host, port, remote.accept);
             return;
         }
     }
 
-    const auto active = connect->resume != 0 ? remotes.find(connect->resume) : remotes.end();
-    const auto held = connect->resume != 0 ? parked.find(connect->resume) : parked.end();
-    if (connect->resume != 0 && active == remotes.end() && held == parked.end()) {
-        UdpProtocol::writeRefuse(control, {.token = connect->token, .reason = UdpProtocol::Refusal::Unknown});
-        answer(host, port);
+    const bool staticKey = (hello->flags & UdpProtocol::kStaticKeyFlag) != 0;
+    if (staticKey && !options.secretKey) {
+        refuse(UdpProtocol::Refusal::NoServerKey);
         return;
     }
 
+    const auto active = hello->resume != 0 ? remotes.find(hello->resume) : remotes.end();
+    const auto held = hello->resume != 0 ? parked.find(hello->resume) : parked.end();
+    if (hello->resume != 0) {
+        const Key* key = active != remotes.end() ? &active->second.resumeKey : (held != parked.end() ? &held->second.resumeKey : nullptr);
+        if (key == nullptr || !UdpHandshake::isEqual(hello->proof, UdpHandshake::makeProof(*key, hello->ephemeral))) {
+            refuse(UdpProtocol::Refusal::Unknown);
+            return;
+        }
+    }
+
+    ConnectToken::Claims claims;
+    if (hello->resume == 0 && gate->checksTokens()) {
+        if (const std::optional<UdpProtocol::Refusal> refusal = gate->checkToken(hello->token, claims)) {
+            refuse(*refusal);
+            return;
+        }
+    }
+
     if (active == remotes.end() && remotes.size() >= options.maxClients) {
-        UdpProtocol::writeRefuse(control, {.token = connect->token, .reason = UdpProtocol::Refusal::Full});
-        answer(host, port);
+        refuse(UdpProtocol::Refusal::Full);
         return;
     }
 
     std::uint32_t player = 0;
+    std::vector<std::byte> tokenData;
     if (active != remotes.end()) {
         player = active->second.player;
+        tokenData = std::move(active->second.tokenData);
         leave(active->first, false);
     } else if (held != parked.end()) {
         player = held->second.player;
+        tokenData = std::move(held->second.tokenData);
         parked.erase(held);
     } else {
         player = nextPlayer++;
+        tokenData = std::move(claims.data);
     }
 
-    join(connect->token, player, host, port);
+    if (hello->resume == 0 && gate->checksTokens()) {
+        gate->useToken(claims);
+    }
+
+    join(hello->ephemeral, staticKey, player, std::move(tokenData), host, port);
 }
 
-// An answer that names IDs a session cannot hold, or a largest message that no session carries, comes from no server of a session.
-void UdpSession::hearAccept(std::span<const std::byte> packet) {
-    const std::optional<UdpProtocol::Accept> accept = UdpProtocol::readAccept(packet);
-    if (!accept || stage != Stage::Connecting || accept->token != token) {
+// A challenge carries the cookie of the server for this address, which the next hello brings at once.
+void UdpSession::hearChallenge(std::span<const std::byte> packet) {
+    const std::optional<UdpProtocol::Challenge> challenge = UdpProtocol::readChallenge(packet);
+    if (!challenge || stage != Stage::Connecting || challenge->ephemeral != ephemeralPublic) {
         return;
     }
 
-    const bool players = accept->player != 0 && accept->server != 0 && accept->player != accept->server;
-    const bool largest = accept->maxMessageSize != 0 && accept->maxMessageSize <= kMaxMessageSize;
-    if (!players || !largest || accept->connection == 0) {
+    cookie = challenge->cookie;
+    sendHello();
+}
+
+// An accept opens only under the keys that this client agreed with the server, so an accept that someone else forged opens never. An accept that names IDs a session cannot hold, or a largest message that no session carries, comes from no server of a session.
+void UdpSession::hearAccept(std::span<const std::byte> packet) {
+    const std::optional<UdpProtocol::Accept> accept = UdpProtocol::readAccept(packet);
+    if (!accept || stage != Stage::Connecting || accept->ephemeral != ephemeralPublic) {
+        return;
+    }
+
+    const std::optional<Key> ephemeralShared = UdpHandshake::exchange(ephemeralSecret, accept->serverEphemeral);
+    const std::optional<Key> staticShared = options.serverKey ? UdpHandshake::exchange(ephemeralSecret, *options.serverKey) : std::nullopt;
+    if (!ephemeralShared || (options.serverKey && !staticShared)) {
+        return;
+    }
+
+    const UdpHandshake::Keys keys = UdpHandshake::deriveKeys(*ephemeralShared, staticShared, ephemeralPublic, accept->serverEphemeral);
+    std::array<std::byte, UdpProtocol::kWelcomeSize> opened{};
+    if (!UdpHandshake::openWelcome(keys.server, packet.first(UdpProtocol::kAcceptSize - accept->sealed.size()), accept->sealed, opened)) {
+        unopenedAccept = true;
+        return;
+    }
+
+    const UdpProtocol::Welcome welcome = *UdpProtocol::readWelcome(opened);
+    const bool players = welcome.player != 0 && welcome.server != 0 && welcome.player != welcome.server;
+    const bool largest = welcome.maxMessageSize != 0 && welcome.maxMessageSize <= kMaxMessageSize;
+    if (!players || !largest || welcome.connection == 0) {
         end(EventKind::Failed, std::format("The server at \"{}\" is no server of a session of players, since its answer names IDs or a largest message that a session does not take.", describeServer()));
         return;
     }
 
-    localPlayer = accept->player;
-    maxMessageSize = accept->maxMessageSize;
-    Remote& server = remotes[accept->connection];
-    server.connection = std::make_unique<UdpConnection>(accept->connection, maxMessageSize, now);
-    server.player = accept->server;
-    server.token = token;
+    localPlayer = welcome.player;
+    maxMessageSize = welcome.maxMessageSize;
+    Remote& server = remotes[welcome.connection];
+    server.connection = std::make_unique<UdpConnection>(welcome.connection, maxMessageSize, now);
+    server.cipher = std::make_unique<UdpCipher>(keys.client, keys.server);
+    server.packets = std::make_unique<RateLimit>(options.maxPacketsPerSecond, now);
+    server.player = welcome.server;
+    server.resumeKey = keys.resume;
     server.host = options.host;
     server.port = options.port;
     stage = Stage::Open;
@@ -325,25 +407,71 @@ void UdpSession::hearAccept(std::span<const std::byte> packet) {
 
 void UdpSession::hearRefuse(std::span<const std::byte> packet) {
     const std::optional<UdpProtocol::Refuse> refusal = UdpProtocol::readRefuse(packet);
-    if (!refusal || stage != Stage::Connecting || refusal->token != token) {
+    if (!refusal || stage != Stage::Connecting || refusal->ephemeral != ephemeralPublic) {
         return;
     }
 
+    const std::string server = describeServer();
     switch (refusal->reason) {
     case UdpProtocol::Refusal::Full:
-        end(EventKind::Failed, std::format("The server at \"{}\" holds as many players as it takes.", describeServer()));
+        end(EventKind::Failed, std::format("The server at \"{}\" holds as many players as it takes.", server));
         return;
     case UdpProtocol::Refusal::Version:
-        end(EventKind::Failed, std::format("The server at \"{}\" speaks another version of the protocol of sessions, so the app and the server need the same version of Haylen.", describeServer()));
+        end(EventKind::Failed, std::format("The server at \"{}\" speaks another version of the protocol of sessions, so the app and the server need the same version of Haylen.", server));
         return;
     case UdpProtocol::Refusal::Unknown:
-        end(EventKind::Failed, std::format("The server at \"{}\" no longer knows the player {}, whose time to join again ran out.", describeServer(), localPlayer));
+        end(EventKind::Failed, std::format("The server at \"{}\" no longer knows the player {}, whose time to join again ran out.", server, localPlayer));
+        return;
+    case UdpProtocol::Refusal::NoToken:
+        end(EventKind::Failed, std::format("The server at \"{}\" takes only players with a connect token of its backend. Hand the session the token in \"token\".", server));
+        return;
+    case UdpProtocol::Refusal::BadToken:
+        end(EventKind::Failed, std::format("The server at \"{}\" refused the connect token, which does not carry the signature of its backend.", server));
+        return;
+    case UdpProtocol::Refusal::ExpiredToken:
+        end(EventKind::Failed, std::format("The server at \"{}\" refused the connect token, which expired. Ask the backend for a new one.", server));
+        return;
+    case UdpProtocol::Refusal::OtherServer:
+        end(EventKind::Failed, std::format("The server at \"{}\" refused the connect token, which the backend issued for another server.", server));
+        return;
+    case UdpProtocol::Refusal::UsedToken:
+        end(EventKind::Failed, std::format("The server at \"{}\" refused the connect token, which a player joined with before. Ask the backend for a new one.", server));
+        return;
+    case UdpProtocol::Refusal::NoServerKey:
+        end(EventKind::Failed, std::format("The server at \"{}\" has no static key, so the session cannot check it with the key in \"serverKey\".", server));
         return;
     }
 }
 
-// A packet that breaks the form ends its connection, and the other side hears that it ended. A server follows a client to the address that its last packet came from.
-void UdpSession::hearData(std::uint64_t id, Remote& remote, std::span<const std::byte> packet, std::string_view host, int port) {
+// A sealed packet opens only under the keys of its connection and only once, and the packets of a connection beyond its rate are dropped before they cost a decryption. A packet that the tag does not authenticate may come from anyone, so it ends nothing.
+void UdpSession::hearSealed(std::span<const std::byte> packet, std::string_view host, int port) {
+    const std::optional<UdpProtocol::Sealed> header = UdpProtocol::readSealedHeader(packet);
+    const auto found = header ? remotes.find(header->connection) : remotes.end();
+    if (found == remotes.end() || !found->second.packets->hasRoom(now)) {
+        return;
+    }
+
+    const std::optional<UdpCipher::Opened> opened = found->second.cipher->open(*header, packet);
+    if (!opened) {
+        return;
+    }
+
+    found->second.packets->take();
+    if (header->kind == UdpProtocol::Kind::Disconnect && options.role == Peer::Role::Server) {
+        leave(found->first, false);
+        return;
+    }
+
+    if (header->kind == UdpProtocol::Kind::Disconnect) {
+        end(EventKind::Closed, std::format("The server at \"{}\" ended the session.", describeServer()));
+        return;
+    }
+
+    hearData(found->first, found->second, opened->packet, opened->newest, host, port);
+}
+
+// A packet that breaks the form ends its connection, and the other side hears that it ended. A server follows a client to the address of the newest packet that opened, so a copy of an older packet that someone sends from another address moves nothing.
+void UdpSession::hearData(std::uint64_t id, Remote& remote, std::span<const std::byte> packet, bool newest, std::string_view host, int port) {
     const std::uint32_t player = remote.player;
     try {
         // clang-format off
@@ -362,32 +490,59 @@ void UdpSession::hearData(std::uint64_t id, Remote& remote, std::span<const std:
         return;
     }
 
-    if (options.role == Peer::Role::Server && (remote.port != port || remote.host != host)) {
+    if (options.role == Peer::Role::Server && newest && (remote.port != port || remote.host != host)) {
         remote.host = host;
         remote.port = port;
     }
 }
 
-void UdpSession::join(std::uint64_t clientToken, std::uint32_t player, std::string_view host, int port) {
+// The server agrees the keys of the connection with a new ephemeral key of its own, and with its static key when the client asked for it, and seals the welcome under them.
+void UdpSession::join(const Key& ephemeral, bool staticKey, std::uint32_t player, std::vector<std::byte> tokenData, std::string_view host, int port) {
+    const KeyPair serverEphemeral = makeKeyPair();
+    const std::optional<Key> ephemeralShared = UdpHandshake::exchange(serverEphemeral.secretKey, ephemeral);
+    const std::optional<Key> staticShared = staticKey ? UdpHandshake::exchange(*options.secretKey, ephemeral) : std::nullopt;
+    if (!ephemeralShared || (staticKey && !staticShared)) {
+        return;
+    }
+
+    const UdpHandshake::Keys keys = UdpHandshake::deriveKeys(*ephemeralShared, staticShared, ephemeral, serverEphemeral.publicKey);
     const std::uint64_t id = makeId();
     Remote& remote = remotes[id];
     remote.connection = std::make_unique<UdpConnection>(id, options.maxMessageSize, now);
+    remote.cipher = std::make_unique<UdpCipher>(keys.server, keys.client);
+    remote.packets = std::make_unique<RateLimit>(options.maxPacketsPerSecond, now);
     remote.player = player;
-    remote.token = clientToken;
+    remote.ephemeral = ephemeral;
+    remote.resumeKey = keys.resume;
+    remote.tokenData = std::move(tokenData);
     remote.host = host;
     remote.port = port;
-    events->add(Peer::EventKind::Joined, player, Peer::Channel::ReliableOrdered, {});
-    sendAccept(id, remote);
-}
 
-void UdpSession::sendAccept(std::uint64_t id, const Remote& remote) {
     control.clear();
-    UdpProtocol::writeAccept(control, {.token = remote.token, .connection = id, .player = remote.player, .server = kServerPlayer, .maxMessageSize = static_cast<std::uint32_t>(options.maxMessageSize)});
-    answer(remote.host, remote.port);
+    UdpProtocol::writeWelcome(control, {.connection = id, .player = player, .server = kServerPlayer, .maxMessageSize = static_cast<std::uint32_t>(options.maxMessageSize)});
+    std::array<std::byte, UdpProtocol::kWelcomeSize + UdpProtocol::kTagSize> sealed{};
+    core::ByteWriter header;
+    UdpProtocol::writeAccept(header, {.ephemeral = ephemeral, .serverEphemeral = serverEphemeral.publicKey, .sealed = {}});
+    UdpHandshake::sealWelcome(keys.server, header.getBytes(), control.getBytes(), sealed);
+    header.writeBytes(sealed);
+    remote.accept.assign(header.getBytes().begin(), header.getBytes().end());
+
+    events->add(Peer::EventKind::Joined, player, Peer::Channel::ReliableOrdered, {});
+    sendPacket(host, port, remote.accept);
 }
 
 void UdpSession::answer(std::string_view host, int port) {
     sendPacket(host, port, control.getBytes());
+}
+
+// Every handshake of a client takes a new ephemeral key, which names the handshake in the answers of the server, so a new handshake starts without a cookie.
+void UdpSession::startHandshake() {
+    const KeyPair pair = makeKeyPair();
+    ephemeralSecret = pair.secretKey;
+    ephemeralPublic = pair.publicKey;
+    cookie = {};
+    requested = false;
+    unopenedAccept = false;
 }
 
 // A client asks again until its server answers, and gives up once the timeout passed, or the window to resume when it asks for its player back.
@@ -401,6 +556,11 @@ void UdpSession::requestConnection() {
     }
 
     const double limit = resume != 0 ? options.resumeWindow : options.timeout;
+    if (now - connectingSince > limit && unopenedAccept && options.serverKey) {
+        end(EventKind::Failed, std::format("The server at \"{}\" answered with keys that do not open under the key in \"serverKey\", so it is not the server that the key names.", describeServer()));
+        return;
+    }
+
     if (now - connectingSince > limit && resume != 0) {
         end(EventKind::Failed, std::format("The server at \"{}\" did not take the player {} back within {} seconds.", describeServer(), localPlayer, options.resumeWindow));
         return;
@@ -415,8 +575,20 @@ void UdpSession::requestConnection() {
         return;
     }
 
+    sendHello();
+}
+
+// A hello that resumes proves that the client held its connection instead of bringing a token, which the server took once.
+void UdpSession::sendHello() {
+    UdpProtocol::Hello hello{.version = UdpProtocol::kVersion, .ephemeral = ephemeralPublic, .flags = static_cast<std::uint8_t>(options.serverKey ? UdpProtocol::kStaticKeyFlag : 0), .cookie = cookie, .resume = resume};
+    if (resume != 0) {
+        hello.proof = UdpHandshake::makeProof(resumeKey, ephemeralPublic);
+    } else {
+        hello.token = options.token;
+    }
+
     control.clear();
-    UdpProtocol::writeConnect(control, token, resume);
+    UdpProtocol::writeHello(control, hello);
     answer(options.host, options.port);
     requested = true;
     lastRequest = now;
@@ -443,8 +615,8 @@ void UdpSession::expire() {
         }
 
         resume = current->first;
-        token = makeId();
-        requested = false;
+        resumeKey = current->second.resumeKey;
+        startHandshake();
         stage = Stage::Connecting;
         leave(current->first, false);
         return;
@@ -453,8 +625,8 @@ void UdpSession::expire() {
 
 void UdpSession::writeConnections() {
     for (auto& [id, remote] : remotes) {
-        const Remote& target = remote;
-        remote.connection->write(now, [this, &target](std::span<const std::byte> packet) { sendPacket(target.host, target.port, packet); });
+        Remote& target = remote;
+        remote.connection->write(now, [this, &target](std::span<const std::byte> packet) { sendPacket(target.host, target.port, target.cipher->seal(packet)); });
     }
 }
 
@@ -467,11 +639,14 @@ void UdpSession::sendPacket(std::string_view host, int port, std::span<const std
     socket->send(host, port, std::span(reinterpret_cast<const std::uint8_t*>(packet.data()), packet.size()));
 }
 
-void UdpSession::sendDisconnect(std::uint64_t id, const Remote& remote) {
+// The copies are one sealed packet, so the other side opens the first that arrives and drops the rest as copies.
+void UdpSession::sendDisconnect(std::uint64_t id, Remote& remote) {
     control.clear();
-    UdpProtocol::writeDisconnect(control, id);
+    control.writeInteger(static_cast<std::uint8_t>(UdpProtocol::Kind::Disconnect));
+    control.writeInteger(id);
+    const std::span<const std::byte> sealed = remote.cipher->seal(control.getBytes());
     for (int copy = 0; copy < kDisconnectCopies; ++copy) {
-        answer(remote.host, remote.port);
+        sendPacket(remote.host, remote.port, sealed);
     }
 }
 
@@ -483,7 +658,7 @@ void UdpSession::leave(std::uint64_t id, bool resumable) {
     const auto found = remotes.find(id);
     const std::uint32_t player = found->second.player;
     if (resumable && options.resumeWindow > 0.0) {
-        parked[id] = Parked{.player = player, .until = now + options.resumeWindow};
+        parked[id] = Parked{.player = player, .until = now + options.resumeWindow, .resumeKey = found->second.resumeKey, .tokenData = std::move(found->second.tokenData)};
     }
 
     remotes.erase(found);
@@ -502,10 +677,14 @@ void UdpSession::end(EventKind kind, std::string text) {
     socket->close();
 }
 
-std::uint64_t UdpSession::makeId() {
+std::uint64_t UdpSession::makeId() const {
     std::uint64_t id = 0;
     while (id == 0 || remotes.contains(id) || parked.contains(id)) {
-        id = random();
+        const std::string bytes = varn::crypto::CryptoPrimitives::randomBytes(sizeof(id));
+        id = 0;
+        for (const char byte : bytes) {
+            id = (id << 8) | static_cast<std::uint8_t>(byte);
+        }
     }
 
     return id;
@@ -564,7 +743,7 @@ void UdpSession::disconnect(std::uint32_t player) {
 
 // Every other side hears the end, the socket closes once those packets left, and destroying the provider ends the peer, which makes no call after that.
 void UdpSession::remove() noexcept {
-    for (const auto& [id, remote] : remotes) {
+    for (auto& [id, remote] : remotes) {
         sendDisconnect(id, remote);
     }
 
@@ -575,6 +754,7 @@ void UdpSession::remove() noexcept {
     socket.reset();
     remotes.clear();
     parked.clear();
+    gate.reset();
     events->clear();
     notices.clear();
     socketOpened = false;

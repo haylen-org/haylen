@@ -1,37 +1,59 @@
 #include "net/UdpProtocol.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 #include "haylen/core/ByteReader.hpp"
 
 namespace haylen::net {
 
-void UdpProtocol::writeConnect(core::ByteWriter& writer, std::uint64_t token, std::uint64_t resume) {
-    writer.writeInteger(static_cast<std::uint8_t>(Kind::Connect));
+void UdpProtocol::writeHello(core::ByteWriter& writer, const Hello& hello) {
+    const std::size_t start = writer.size();
+    writer.writeInteger(static_cast<std::uint8_t>(Kind::Hello));
     writer.writeInteger(kMagic);
-    writer.writeInteger(kVersion);
-    writer.writeInteger(token);
-    writer.writeInteger(resume);
+    writer.writeInteger(hello.version);
+    writeArray(writer, hello.ephemeral);
+    writer.writeInteger(hello.flags);
+    writeArray(writer, hello.cookie);
+    writer.writeInteger(hello.resume);
+    writeArray(writer, hello.proof);
+    writer.writeInteger(static_cast<std::uint16_t>(hello.token.size()));
+    writer.writeBytes(hello.token);
+
+    const std::array<std::byte, kMaxPacketSize> zeros{};
+    writer.writeBytes(std::span(zeros).first(kMaxPacketSize - (writer.size() - start)));
+}
+
+void UdpProtocol::writeChallenge(core::ByteWriter& writer, const Challenge& challenge) {
+    writer.writeInteger(static_cast<std::uint8_t>(Kind::Challenge));
+    writeArray(writer, challenge.ephemeral);
+    writeArray(writer, challenge.cookie);
 }
 
 void UdpProtocol::writeAccept(core::ByteWriter& writer, const Accept& accept) {
     writer.writeInteger(static_cast<std::uint8_t>(Kind::Accept));
-    writer.writeInteger(accept.token);
-    writer.writeInteger(accept.connection);
-    writer.writeInteger(accept.player);
-    writer.writeInteger(accept.server);
-    writer.writeInteger(accept.maxMessageSize);
+    writeArray(writer, accept.ephemeral);
+    writeArray(writer, accept.serverEphemeral);
+    writer.writeBytes(accept.sealed);
 }
 
 void UdpProtocol::writeRefuse(core::ByteWriter& writer, const Refuse& refuse) {
     writer.writeInteger(static_cast<std::uint8_t>(Kind::Refuse));
-    writer.writeInteger(refuse.token);
+    writeArray(writer, refuse.ephemeral);
     writer.writeInteger(static_cast<std::uint8_t>(refuse.reason));
 }
 
-void UdpProtocol::writeDisconnect(core::ByteWriter& writer, std::uint64_t connection) {
-    writer.writeInteger(static_cast<std::uint8_t>(Kind::Disconnect));
-    writer.writeInteger(connection);
+void UdpProtocol::writeWelcome(core::ByteWriter& writer, const Welcome& welcome) {
+    writer.writeInteger(welcome.connection);
+    writer.writeInteger(welcome.player);
+    writer.writeInteger(welcome.server);
+    writer.writeInteger(welcome.maxMessageSize);
+}
+
+void UdpProtocol::writeSealedHeader(core::ByteWriter& writer, const Sealed& sealed) {
+    writer.writeInteger(static_cast<std::uint8_t>(sealed.kind));
+    writer.writeInteger(sealed.connection);
+    writer.writeInteger(sealed.counter);
 }
 
 std::optional<UdpProtocol::Kind> UdpProtocol::readKind(std::span<const std::byte> packet) noexcept {
@@ -40,79 +62,134 @@ std::optional<UdpProtocol::Kind> UdpProtocol::readKind(std::span<const std::byte
     }
 
     const auto kind = static_cast<std::uint8_t>(packet[0]);
-    if (kind < static_cast<std::uint8_t>(Kind::Connect) || kind > static_cast<std::uint8_t>(Kind::Disconnect)) {
+    if (kind < static_cast<std::uint8_t>(Kind::Hello) || kind > static_cast<std::uint8_t>(Kind::Disconnect)) {
         return std::nullopt;
     }
 
     return static_cast<Kind>(kind);
 }
 
-// Every version of the protocol opens its connect packet with the magic, the version and the token, so a server refuses a client of another version with the token that the client waits for, and leaves the rest unread.
-std::optional<UdpProtocol::Connect> UdpProtocol::readConnect(std::span<const std::byte> packet) noexcept {
+// Every version of the protocol opens its hello with the magic, the version and the ephemeral key, so a server refuses a client of another version with the key that the client waits for, and leaves the rest unread.
+std::optional<UdpProtocol::Hello> UdpProtocol::readHello(std::span<const std::byte> packet) noexcept {
     try {
         core::ByteReader reader(packet);
         reader.skip(1);
-        Connect connect;
-        connect.magic = reader.readInteger<std::uint32_t>();
-        if (connect.magic != kMagic) {
+        if (reader.readInteger<std::uint32_t>() != kMagic) {
             return std::nullopt;
         }
 
-        connect.version = reader.readInteger<std::uint8_t>();
-        connect.token = reader.readInteger<std::uint64_t>();
-        if (connect.version != kVersion) {
-            return connect;
+        Hello hello;
+        hello.version = reader.readInteger<std::uint8_t>();
+        readArray(reader, hello.ephemeral);
+        if (hello.version != kVersion) {
+            return hello;
         }
 
-        connect.resume = reader.readInteger<std::uint64_t>();
-        return connect;
+        if (packet.size() != kMaxPacketSize) {
+            return std::nullopt;
+        }
+
+        hello.flags = reader.readInteger<std::uint8_t>();
+        readArray(reader, hello.cookie);
+        hello.resume = reader.readInteger<std::uint64_t>();
+        readArray(reader, hello.proof);
+        const auto tokenSize = reader.readInteger<std::uint16_t>();
+        if (tokenSize > kMaxTokenSize) {
+            return std::nullopt;
+        }
+
+        hello.token = reader.readBytes(tokenSize);
+        return hello;
     } catch (const std::invalid_argument&) {
         return std::nullopt;
     }
+}
+
+std::optional<UdpProtocol::Challenge> UdpProtocol::readChallenge(std::span<const std::byte> packet) noexcept {
+    if (packet.size() != kChallengeSize) {
+        return std::nullopt;
+    }
+
+    core::ByteReader reader(packet);
+    reader.skip(1);
+    Challenge challenge;
+    readArray(reader, challenge.ephemeral);
+    readArray(reader, challenge.cookie);
+    return challenge;
 }
 
 std::optional<UdpProtocol::Accept> UdpProtocol::readAccept(std::span<const std::byte> packet) noexcept {
-    try {
-        core::ByteReader reader(packet);
-        reader.skip(1);
-        Accept accept;
-        accept.token = reader.readInteger<std::uint64_t>();
-        accept.connection = reader.readInteger<std::uint64_t>();
-        accept.player = reader.readInteger<std::uint32_t>();
-        accept.server = reader.readInteger<std::uint32_t>();
-        accept.maxMessageSize = reader.readInteger<std::uint32_t>();
-        return accept;
-    } catch (const std::invalid_argument&) {
+    if (packet.size() != kAcceptSize) {
         return std::nullopt;
     }
+
+    core::ByteReader reader(packet);
+    reader.skip(1);
+    Accept accept;
+    readArray(reader, accept.ephemeral);
+    readArray(reader, accept.serverEphemeral);
+    accept.sealed = reader.readBytes(kWelcomeSize + kTagSize);
+    return accept;
 }
 
 std::optional<UdpProtocol::Refuse> UdpProtocol::readRefuse(std::span<const std::byte> packet) noexcept {
-    try {
-        core::ByteReader reader(packet);
-        reader.skip(1);
-        Refuse refuse;
-        refuse.token = reader.readInteger<std::uint64_t>();
-        const auto reason = reader.readInteger<std::uint8_t>();
-        if (reason < static_cast<std::uint8_t>(Refusal::Full) || reason > static_cast<std::uint8_t>(Refusal::Unknown)) {
-            return std::nullopt;
-        }
-
-        refuse.reason = static_cast<Refusal>(reason);
-        return refuse;
-    } catch (const std::invalid_argument&) {
+    if (packet.size() != kRefuseSize) {
         return std::nullopt;
     }
+
+    core::ByteReader reader(packet);
+    reader.skip(1);
+    Refuse refuse;
+    readArray(reader, refuse.ephemeral);
+    const auto reason = reader.readInteger<std::uint8_t>();
+    if (reason < static_cast<std::uint8_t>(Refusal::Full) || reason > static_cast<std::uint8_t>(Refusal::NoServerKey)) {
+        return std::nullopt;
+    }
+
+    refuse.reason = static_cast<Refusal>(reason);
+    return refuse;
 }
 
-std::optional<std::uint64_t> UdpProtocol::readConnection(std::span<const std::byte> packet) noexcept {
-    try {
-        core::ByteReader reader(packet);
-        reader.skip(1);
-        return reader.readInteger<std::uint64_t>();
-    } catch (const std::invalid_argument&) {
+std::optional<UdpProtocol::Welcome> UdpProtocol::readWelcome(std::span<const std::byte> bytes) noexcept {
+    if (bytes.size() != kWelcomeSize) {
         return std::nullopt;
     }
+
+    core::ByteReader reader(bytes);
+    Welcome welcome;
+    welcome.connection = reader.readInteger<std::uint64_t>();
+    welcome.player = reader.readInteger<std::uint32_t>();
+    welcome.server = reader.readInteger<std::uint32_t>();
+    welcome.maxMessageSize = reader.readInteger<std::uint32_t>();
+    return welcome;
+}
+
+std::optional<UdpProtocol::Sealed> UdpProtocol::readSealedHeader(std::span<const std::byte> packet) noexcept {
+    const std::optional<Kind> kind = readKind(packet);
+    if (kind != Kind::Data && kind != Kind::Disconnect) {
+        return std::nullopt;
+    }
+
+    if (packet.size() < kSealedHeaderSize + kTagSize || packet.size() > kMaxPacketSize) {
+        return std::nullopt;
+    }
+
+    core::ByteReader reader(packet);
+    reader.skip(1);
+    Sealed sealed;
+    sealed.kind = *kind;
+    sealed.connection = reader.readInteger<std::uint64_t>();
+    sealed.counter = reader.readInteger<std::uint64_t>();
+    return sealed;
+}
+
+void UdpProtocol::writeArray(core::ByteWriter& writer, std::span<const std::uint8_t> bytes) {
+    writer.writeBytes(std::as_bytes(bytes));
+}
+
+void UdpProtocol::readArray(core::ByteReader& reader, std::span<std::uint8_t> output) {
+    const std::span<const std::byte> bytes = reader.readBytes(output.size());
+    std::ranges::transform(bytes, output.begin(), [](std::byte value) { return static_cast<std::uint8_t>(value); });
 }
 
 } // namespace haylen::net

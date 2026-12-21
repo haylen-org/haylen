@@ -142,9 +142,63 @@ const haylen::net::Peer client = session->addPeer();
 
 Each connection measures its round trip and the share of packets that the network loses, which `stats` reports, and sends no more packets in flight than its congestion window, which grows while packets arrive and halves when the network loses one. A packet counts as lost once three later packets arrived or once it waited a round trip and a quarter. The largest message of the reliable channels is the `maxMessageSize` of the server, at most 563200 bytes, and the largest unreliable message is at most 4400 bytes, which the smallest congestion window always sends whole.
 
-A client keeps its connection when its address changes, such as a phone that moves from Wi-Fi to mobile data, since every packet names its connection by an ID that the server picked, and the server answers at the address of the last packet. A connection that hears nothing of the other side for `timeout` seconds ends and both sides hear its player leave. Within `resumeWindow` seconds the client joins again as the same player, such as an app that comes back from the background, and both sides hear it join again. The messages that were in flight when the connection ended are gone, so the app sends its state again when a player joins. A client hears from `receive` of its session why the session failed, such as a full server or a server that never answered, and that the server closed it.
+A client keeps its connection when its address changes, such as a phone that moves from Wi-Fi to mobile data, since every packet names its connection by an ID that the server picked, and the server answers at the address of the newest packet that opened. A connection that hears nothing of the other side for `timeout` seconds ends and both sides hear its player leave. Within `resumeWindow` seconds the client joins again as the same player, such as an app that comes back from the background, and both sides hear it join again. The messages that were in flight when the connection ended are gone, so the app sends its state again when a player joins. A client hears from `receive` of its session why the session failed, such as a full server or a server that never answered, and that the server closed it.
 
-The session reads its socket at the start of every frame of an app in the foreground and writes what the app sent at the end of the frame, so a message leaves in the frame that sent it. The packets travel through a `net::UdpSocket` on the event loop of the engine, so their bytes cross the system on the threads of that loop while the session reads them on the frame thread. The form of the packets is open: a handshake of `Connect`, `Accept` or `Refuse`, then `Data` packets with a sequence, the acknowledgements of the 33 latest packets and the pieces of the messages, and `Disconnect`, all in little-endian order. A browser opens no UDP socket, so a page takes WebTransport or a WebSocket session instead. The tests `UdpSessionTest` run the suite `PeerContractTest` on a server and its clients on the loopback address of the machine, and the tests `UdpConnectionTest` check the channels, the round trip, the loss and the congestion window over a simulated network that loses, doubles, delays and reorders packets.
+The session reads its socket at the start of every frame of an app in the foreground and writes what the app sent at the end of the frame, so a message leaves in the frame that sent it. The packets travel through a `net::UdpSocket` on the event loop of the engine, so their bytes cross the system on the threads of that loop while the session reads them on the frame thread. The form of the packets is open: a handshake of `Hello`, `Challenge`, `Accept` or `Refuse`, then sealed `Data` packets with a sequence, the acknowledgements of the 33 latest packets and the pieces of the messages, and a sealed `Disconnect`, all in little-endian order. A browser opens no UDP socket, so a page takes WebTransport or a WebSocket session instead. The tests `UdpSessionTest` run the suite `PeerContractTest` on a server and its clients on the loopback address of the machine, the tests `UdpConnectionTest` check the channels, the round trip, the loss and the congestion window over a simulated network that loses, doubles, delays and reorders packets, and the fuzzer `haylen-udp-packet-fuzzer` reads hostile bytes as every packet and token.
+
+### Security of UDP sessions
+
+Every connection of a UDP session is encrypted and authenticated with the cryptography of the engine alone, from Monocypher:
+
+- The client starts every handshake with a new ephemeral X25519 key in a `Hello` that fills the largest packet. The server answers a `Hello` without a valid cookie with a `Challenge` that holds one, a keyed BLAKE2b hash of the address, the port and the ephemeral key of the client under a secret of the server that changes every 10 seconds. The server keeps nothing of a client until its cookie proves that it receives at its address, and every answer is smaller than the hello that caused it, so nobody makes the server send large packets to an address that someone else owns.
+- The server agrees a secret with a new ephemeral key of its own and, when the client asked for it, with its static key. Both sides hash the secrets with both ephemeral keys into a key of each direction and a key to resume, and the server seals its welcome under its key, so only the client that sent the hello opens it.
+- Every packet after the handshake is sealed with XChaCha20-Poly1305, which encrypts its messages and authenticates its header, under a counter that grows with every packet. A side opens each counter once, within the 256 counters behind the newest, so a packet that someone recorded and sends again, from the same address or from another, delivers nothing. A server follows its client only to the address of the newest packet that opened, so a copy of an older packet moves nothing.
+- A client that joins again within `resumeWindow` proves with the key to resume of its old connection that it held it, so nobody else takes its player.
+- A server counts the handshakes of each address that proved it against `maxHandshakesPerSecond` and the packets of each connection against `maxPacketsPerSecond`, and drops the packets of a connection beyond its rate before it decrypts them.
+
+A client without `serverKey` encrypts its connection against anyone who only listens, but it trusts the first server that answers. A client that knows the public static key of its server in `serverKey`, which the app ships or the backend hands over with the address of the server, reaches that server alone, since a server without the secret key cannot open the handshake. `net.sessionKeys` makes the static key pair of a server.
+
+```lua
+local net = require('haylen.net')
+
+-- On the server, with the keys that the operator made once with net.sessionKeys().
+local server = net.newUdpSession({role = 'server', port = 7400, secretKey = keys.secretKey})
+
+-- In the app, which ships the public key of its server.
+local session = net.newUdpSession({host = 'play.example.com', port = 7400, serverKey = serverPublicKey})
+```
+
+### Connect tokens
+
+A server with a `tokenKey` takes only the players that bring a connect token of the backend of the game, so a player reaches a server only after the backend let it in, such as after it signed in and matchmaking picked the server. The backend keeps the secret key of an Ed25519 key pair from `net.tokenKeys`, and every server takes its public key. For each player that it sends to a server, the backend signs a token that names the `serverName` of that server, expires a short time later and carries data for the server, such as the account of the player, and hands it to the app with the address of the server. The server checks the signature, the name, the expiry by its clock and that no player joined with the token before, and hands the app the data with `session:tokenData(player)`.
+
+```lua
+local net = require('haylen.net')
+
+-- On the backend, which may itself be a Haylen app without a window.
+local token = net.connectToken({server = 'eu-1', expiresIn = 30, data = 'account-7'}, backend.secretKey)
+
+-- On the server.
+local server = net.newUdpSession({role = 'server', port = 7400, tokenKey = backendPublicKey, serverName = 'eu-1'})
+
+-- In the app, with the token and the address that the backend answered.
+local session = net.newUdpSession({host = 'eu-1.example.com', port = 7400, token = token})
+```
+
+A backend in another language writes the same bytes, every integer in little-endian order, and signs them with Ed25519 as RFC 8032 describes, which every common cryptography library offers:
+
+| Bytes | Meaning |
+| --- | --- |
+| 1 | The version of the token, `1`. |
+| 8 | The Unix time in seconds when the token expires, as a signed integer. |
+| 16 | A random nonce, which a server takes once. |
+| 1 | The size of the server name. |
+| 1 to 255 | The server name in UTF-8. |
+| 2 | The size of the data. |
+| 0 to 677 | The data. |
+| 64 | The Ed25519 signature of every byte before it. |
+
+A whole token has at most 1024 bytes. The C++ API `net::ConnectToken` signs and verifies the same tokens, and `net::UdpSession::Options` takes the keys and the token as arrays and bytes.
 
 ## WebRTC
 

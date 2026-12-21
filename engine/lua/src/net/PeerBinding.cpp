@@ -15,6 +15,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/net/NetPlugin.hpp"
+#include "net/ConnectTokenBinding.hpp"
 
 namespace haylen::lua::net {
 
@@ -202,7 +203,7 @@ int PeerBinding::getPort(lua_State* L) {
     return 1;
 }
 
-// Makes a session over UDP with `newUdpSession({role = 'server' or 'client', host = address, port = number, maxMessageSize = bytes, maxClients = count, timeout = seconds, resumeWindow = seconds})`, which binds its socket once its peer is added.
+// Makes a session over UDP with `newUdpSession({role = 'server' or 'client', host = address, port = number, ...})`, whose keys and token are strings of bytes, and which binds its socket once its peer is added.
 int PeerBinding::newUdpSession(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kUdpOptions});
@@ -214,7 +215,41 @@ int PeerBinding::newUdpSession(lua_State* L) {
     fields.read("maxClients", options.maxClients);
     fields.read("timeout", options.timeout);
     fields.read("resumeWindow", options.resumeWindow);
+    options.secretKey = readKey(L, fields, "secretKey");
+    options.serverKey = readKey(L, fields, "serverKey");
+    options.tokenKey = readKey(L, fields, "tokenKey");
+    fields.read("serverName", options.serverName);
+    std::string token;
+    fields.read("token", token);
+    const std::span<const std::byte> tokenBytes = std::as_bytes(std::span(token));
+    options.token.assign(tokenBytes.begin(), tokenBytes.end());
+    fields.read("maxHandshakesPerSecond", options.maxHandshakesPerSecond);
+    fields.read("maxPacketsPerSecond", options.maxPacketsPerSecond);
     lua::Userdata::emplace<haylen::net::UdpSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createUdpSession(std::move(options)));
+    return 1;
+}
+
+std::optional<std::array<std::uint8_t, 32>> PeerBinding::readKey(lua_State* L, const lua::Options& fields, const char* name) {
+    if (!fields.push(name)) {
+        return std::nullopt;
+    }
+
+    const std::array<std::uint8_t, 32> key = ConnectTokenBinding::toKey(lua::Stack::read<std::string_view>(L, -1), name);
+    lua_pop(L, 1);
+    return key;
+}
+
+int PeerBinding::sessionKeys(lua_State* L) {
+    const haylen::net::UdpSession::KeyPair pair = haylen::net::UdpSession::makeKeyPair();
+    ConnectTokenBinding::pushKeyPair(L, pair.secretKey, pair.publicKey);
+    return 1;
+}
+
+// Answers the data of the connect token that a client joined with as a string of bytes, which is empty without a token.
+int PeerBinding::tokenData(lua_State* L) {
+    haylen::net::UdpSession& session = lua::Userdata::check<haylen::net::UdpSession>(L, 1);
+    const std::span<const std::byte> data = session.getTokenData(lua::Stack::read<std::uint32_t>(L, 2));
+    lua::Stack::push(L, std::string_view(reinterpret_cast<const char*>(data.data()), data.size()));
     return 1;
 }
 
@@ -334,7 +369,7 @@ int PeerBinding::close(lua_State* L) {
 
 void PeerBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>}, {"newWebRtcSession", &lua::Binding::native<&newWebRtcSession>}, {"newWebTransportSession", &lua::Binding::native<&newWebTransportSession>}, {"newWebSocketServer", &lua::Binding::native<&newWebSocketServer>}, {"newUdpSession", &lua::Binding::native<&newUdpSession>}, {nullptr, nullptr},
+        {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>}, {"newWebRtcSession", &lua::Binding::native<&newWebRtcSession>}, {"newWebTransportSession", &lua::Binding::native<&newWebTransportSession>}, {"newWebSocketServer", &lua::Binding::native<&newWebSocketServer>}, {"newUdpSession", &lua::Binding::native<&newUdpSession>}, {"sessionKeys", &lua::Binding::native<&sessionKeys>}, {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
 }
@@ -344,7 +379,7 @@ void PeerBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::net::WebRtcSession>(L).function("addPeer", &lua::Binding::native<&addSessionPeer>).function("connect", &lua::Binding::native<&connect>).function("signal", &lua::Binding::native<&signal>).function("receive", &lua::Binding::native<&receiveSession>).install();
     lua::ClassBuilder<haylen::net::WebTransportSession>(L).function("addPeer", &lua::Binding::native<&addTransportPeer>).function("receive", &lua::Binding::native<&receiveNotices<haylen::net::WebTransportSession>>).install();
     lua::ClassBuilder<haylen::net::WebSocketServer>(L).function("addPeer", &lua::Binding::native<&addServerPeer>).property("port", &getPort).install();
-    lua::ClassBuilder<haylen::net::UdpSession>(L).function("addPeer", &lua::Binding::native<&addUdpPeer>).function("receive", &lua::Binding::native<&receiveNotices<haylen::net::UdpSession>>).property("port", &getUdpPort).install();
+    lua::ClassBuilder<haylen::net::UdpSession>(L).function("addPeer", &lua::Binding::native<&addUdpPeer>).function("receive", &lua::Binding::native<&receiveNotices<haylen::net::UdpSession>>).function("tokenData", &lua::Binding::native<&tokenData>).property("port", &getUdpPort).install();
     lua::ClassBuilder<haylen::net::Peer>(L).function("maxMessageSize", &lua::Binding::native<&maxMessageSize>).function("send", &lua::Binding::native<&send>).function("receive", &lua::Binding::native<&receive>).function("stats", &lua::Binding::native<&stats>).function("disconnect", &lua::Binding::native<&disconnect>).function("close", &lua::Binding::native<&close>).property("localPlayer", &getLocalPlayer).property("role", &getRole).install();
 }
 

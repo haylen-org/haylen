@@ -507,6 +507,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/crypto/Digest.cpp
   src/content/crypto/Hasher.cpp
   src/content/crypto/KeyRing.cpp
+  src/content/crypto/SigningKey.cpp
   src/content/crypto/VerifyingKey.cpp
   src/content/EmbeddedKeyProvider.cpp
   src/content/KeyProvider.cpp
@@ -800,6 +801,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Triangulator.cpp
   src/math/Voronoi2D.cpp
   src/math/WeightedChoice.cpp
+  src/net/ConnectToken.cpp
   src/net/ContractWebSocket.cpp
   src/net/FailureHint.cpp
   src/net/HttpClient.cpp
@@ -812,7 +814,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/PeerEvents.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
+  src/net/UdpCipher.cpp
   src/net/UdpConnection.cpp
+  src/net/UdpGate.cpp
+  src/net/UdpHandshake.cpp
   src/net/UdpProtocol.cpp
   src/net/UdpSession.cpp
   src/net/UdpSessionPeer.cpp
@@ -1380,7 +1385,6 @@ endif()
 # The writing side of the content format, which builds, seals and signs releases on the machines that make them with the modules that a module compiler of the scripts compiles: the content tool, the tests and the benchmarks link it, while apps link only the reading side of the engine, so it builds only for them.
 add_library(haylen-content-writer STATIC EXCLUDE_FROM_ALL
   src/content/ContentBuilder.cpp
-  src/content/crypto/SigningKey.cpp
   src/content/format/CatalogWriter.cpp
   src/content/format/ChannelWriter.cpp
   src/content/format/Chunker.cpp

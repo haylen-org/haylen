@@ -147,7 +147,7 @@ void UdpConnection::beginPacket() {
 }
 
 bool UdpConnection::hasRoom(std::size_t size) const noexcept {
-    return packet.size() + kPieceHeaderSize + size <= UdpProtocol::kMaxPacketSize;
+    return packet.size() + kPieceHeaderSize + size <= UdpProtocol::kMaxConnectionPacketSize;
 }
 
 void UdpConnection::writePiece(std::uint8_t channel, std::uint16_t pieceId, std::uint32_t index, std::uint32_t count, std::span<const std::byte> data) {

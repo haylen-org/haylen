@@ -134,6 +134,36 @@ TEST_F(PeerLuaTest, PlaysASessionOverUdpFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A server with a static key and the key of its backend takes a client that knows its key and brings a token of the backend, and hands the app the data of the token.
+TEST_F(PeerLuaTest, JoinsAUdpSessionWithKeysAndATokenFromLua) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        serverKeys = net.sessionKeys()
+        backend = net.tokenKeys()
+        server = net.newUdpSession({role = 'server', host = '127.0.0.1', secretKey = serverKeys.secretKey, tokenKey = backend.publicKey, serverName = 'eu-1'})
+        host = server:addPeer()
+        token = net.connectToken({server = 'eu-1', expiresIn = 60, data = 'Account 7.'}, backend.secretKey)
+        claims = net.verifyConnectToken(token, backend.publicKey)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return #serverKeys.secretKey .. ' ' .. #serverKeys.publicKey .. ' ' .. claims.server .. ' ' .. claims.data .. ' ' .. tostring(claims.expiresAt > os.time())"), "32 32 eu-1 Account 7. true");
+    EXPECT_EQ(fixture.lua("return tostring(net.verifyConnectToken(token, net.tokenKeys().publicKey))"), "nil");
+    ASSERT_TRUE(playUntil(fixture, "server.port > 0"));
+    fixture.runLua("session = net.newUdpSession({host = '127.0.0.1', port = server.port, serverKey = serverKeys.publicKey, token = token}) client = session:addPeer()");
+    ASSERT_TRUE(playUntil(fixture, "#host:receive() == 1"));
+    EXPECT_EQ(fixture.lua("return server:tokenData(2)"), "Account 7.");
+
+    EXPECT_NE(fixture.lua("net.newUdpSession({role = 'server', secretKey = 'short'})").find("The key \"secretKey\" holds 32 bytes, and the string has 5."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newUdpSession({role = 'server', tokenKey = backend.publicKey})").find("A server that checks connect tokens needs the name that its tokens name in \"serverName\""), std::string::npos);
+    EXPECT_NE(fixture.lua("net.connectToken({server = 'eu-1', expiresIn = 0}, backend.secretKey)").find("A connect token needs a time to expire in \"expiresIn\" of more than 0 seconds."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.connectToken({expiresIn = 60}, backend.secretKey)").find("A connect token names a server of 1 to 255 bytes, and the name has 0."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.connectToken({server = 'eu-1', expiresIn = 60, audience = 'x'}, backend.secretKey)").find("Unknown option \"audience\""), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(PeerLuaTest, RefusesAWebRtcSessionWhereThePlatformHasNoConnections) {
     test::LuaFixture fixture;
 
