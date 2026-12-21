@@ -76,8 +76,7 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-                "pauseOnBackground": {"type": "boolean"},
-                "pauseOnFocusLoss": {"type": "boolean"},
+                "halt": {"enum": ["never", "background", "inactive"]},
                 "muteOnFocusLoss": {"type": "boolean"}
             }
         },

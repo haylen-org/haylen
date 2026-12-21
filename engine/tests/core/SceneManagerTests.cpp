@@ -1049,7 +1049,7 @@ TEST_F(SceneManagerTest, FocusLossHaltsTheCoverAndTheLoadingDelay) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
-    engine.setLifecycle({.pauseOnFocusLoss = true});
+    engine.setLifecycle({.halt = AppConfig::Lifecycle::Halt::Inactive});
     SceneManager& scenes = engine.getService<SceneManager>();
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);

@@ -25,7 +25,7 @@
         "iosSession": "playback"
     },
     "lifecycle": {
-        "pauseOnBackground": false
+        "halt": "never"
     },
     "splash": {
         "background": "#FF0B0A12"

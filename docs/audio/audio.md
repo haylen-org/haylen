@@ -693,12 +693,12 @@ A plugin that plays in the background, such as one that shows what plays in the 
     "name": "Night Radio",
     "identifier": "com.haylen.app.nightradio",
     "audio": {"iosSession": "playback"},
-    "lifecycle": {"pauseOnBackground": false},
+    "lifecycle": {"halt": "never"},
     "platforms": {"ios": {"infoPlist": {"UIBackgroundModes": ["audio"]}}}
 }
 ```
 
-The engine keeps the output running in the background while a voice plays, and stops it once no voice plays there, so the system may suspend an app whose sound ended or paused. A voice that starts again in the background, such as from the play button that a plugin shows on the lock screen, brings the output back. The rest of the app follows the [lifecycle options](../core/lifecycle.md#halting-the-app): with `pauseOnBackground` left at `true`, scenes, timers and tweens stand still while the sound plays on. A player that moves to the next track in the background sets `pauseOnBackground` to `false`, so its timers and the end of each track keep running there. An app that mutes itself with `muteOnFocusLoss` is muted in the background as well. The function [`audio.setBackground`](../lua-api/audio.md#audiosetbackgroundenabled) turns the background off and on again while the app runs, within what the app declared, such as for a game whose radio alone plays on there or a desktop game that goes quiet when its window is minimized.
+The engine keeps the output running in the background while a voice plays, and stops it once no voice plays there, so the system may suspend an app whose sound ended or paused. A voice that starts again in the background, such as from the play button that a plugin shows on the lock screen, brings the output back. The rest of the app follows the [lifecycle options](../core/lifecycle.md#halting-the-app): with `halt` left at `'background'`, scenes, timers and tweens stand still while the sound plays on. A player that moves to the next track in the background sets `halt` to `'never'`, so its timers and the end of each track keep running there. An app that mutes itself with `muteOnFocusLoss` is muted in the background as well. The function [`audio.setBackground`](../lua-api/audio.md#audiosetbackgroundenabled) turns the background off and on again while the app runs, within what the app declared, such as for a game whose radio alone plays on there or a desktop game that goes quiet when its window is minimized.
 
 ```lua
 local assets = require('haylen.assets')

@@ -432,10 +432,9 @@ TEST_F(EngineTest, KeepsTheDesignOfAnAppOfOneOrientation) {
 }
 
 TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lifecycle": {"pauseOnFocusLoss": true, "muteOnFocusLoss": true}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lifecycle": {"halt": "inactive", "muteOnFocusLoss": true}})"}});
     haylen::core::Engine& engine = fixture.engine();
-    EXPECT_TRUE(engine.getLifecycle().pauseOnBackground);
-    EXPECT_TRUE(engine.getLifecycle().pauseOnFocusLoss);
+    EXPECT_EQ(engine.getLifecycle().halt, haylen::core::AppConfig::Lifecycle::Halt::Inactive);
     int ticks = 0;
     engine.getService<haylen::core::TimerScheduler>().every(0.05F, [&] { ++ticks; });
 
@@ -460,7 +459,7 @@ TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
     const std::uint64_t passes = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().passes;
     fixture.frames(3);
     EXPECT_EQ(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().passes, passes);
-    engine.setLifecycle({.pauseOnBackground = false});
+    engine.setLifecycle({.halt = haylen::core::AppConfig::Lifecycle::Halt::Never});
     EXPECT_FALSE(engine.isHalted());
     fixture.frames(1, 0.06);
     fixture.frames(1, 0.06);

@@ -301,11 +301,9 @@ int CoreBinding::rootDrawing(lua_State* L) {
 
 int CoreBinding::rootLifecycle(lua_State* L) {
     const haylen::core::AppConfig::Lifecycle& lifecycle = lua::Runtime::getEngine(L).getLifecycle();
-    lua_createtable(L, 0, 3);
-    lua::Stack::push(L, lifecycle.pauseOnBackground);
-    lua_setfield(L, -2, "pauseOnBackground");
-    lua::Stack::push(L, lifecycle.pauseOnFocusLoss);
-    lua_setfield(L, -2, "pauseOnFocusLoss");
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, lifecycle.halt);
+    lua_setfield(L, -2, "halt");
     lua::Stack::push(L, lifecycle.muteOnFocusLoss);
     lua_setfield(L, -2, "muteOnFocusLoss");
     return 1;
@@ -317,8 +315,7 @@ int CoreBinding::rootSetLifecycle(lua_State* L) {
     const lua::Options fields(L, 1, {kLifecycleFields});
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::core::AppConfig::Lifecycle lifecycle = engine.getLifecycle();
-    fields.read("pauseOnBackground", lifecycle.pauseOnBackground);
-    fields.read("pauseOnFocusLoss", lifecycle.pauseOnFocusLoss);
+    fields.read("halt", lifecycle.halt);
     fields.read("muteOnFocusLoss", lifecycle.muteOnFocusLoss);
     engine.setLifecycle(lifecycle);
     return 0;

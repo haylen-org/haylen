@@ -108,10 +108,11 @@ struct AppConfig {
         float fadeOut = 0.25F;
     };
 
-    // How the app reacts when it leaves the foreground. Pausing halts updates, so timers, tweens, physics and scenes stand still, while the event loop keeps delivering network replies. An app in the background also stops rendering.
+    // How the app reacts when it leaves the foreground. Halting stops updates, so timers, tweens, physics and scenes stand still, while the event loop keeps delivering network replies. An app in the background also stops rendering. The halt names the first app state that halts the app, and every state after it halts it too, so an app that halts while it is inactive also halts in the background.
     struct Lifecycle {
-        bool pauseOnBackground = true;
-        bool pauseOnFocusLoss = false;
+        enum class Halt { Never, Background, Inactive };
+
+        Halt halt = Halt::Background;
         bool muteOnFocusLoss = false;
     };
 
@@ -334,6 +335,10 @@ struct AppConfig {
     static void readLocalization(const JsonReader& section, AppConfig& config);
     [[nodiscard]] static bool isServerAddress(std::string_view url) noexcept;
     [[nodiscard]] static bool isPluginId(std::string_view text) noexcept;
+};
+
+template <> struct EnumNames<haylen::core::AppConfig::Lifecycle::Halt> : EnumTable<haylen::core::AppConfig::Lifecycle::Halt> {
+    static constexpr std::array<Entry, 3> kNames{{{"never", Value::Never}, {"background", Value::Background}, {"inactive", Value::Inactive}}};
 };
 
 template <> struct EnumNames<haylen::core::AppConfig::Category> : EnumTable<haylen::core::AppConfig::Category> {

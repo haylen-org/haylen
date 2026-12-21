@@ -50,7 +50,7 @@ The file `haylen.json` holds the settings that the engine needs before any Lua r
     "category": "game",
     "window": {"title": "Haylen Island", "width": 1280, "height": 720},
     "design": {"width": 1920, "height": 1080, "scaling": "expand"},
-    "lifecycle": {"pauseOnFocusLoss": true},
+    "lifecycle": {"halt": "inactive"},
     "clearColor": "#FF47ABA9"
 }
 ```

@@ -366,11 +366,11 @@ TEST(CoreLuaTest, PausesAndConfiguresTheLifecycle) {
     fixture.frames(5, 0.1);
     EXPECT_EQ(fixture.lua("return counts.menu .. ' ' .. counts.timer .. ' ' .. counts.menuTimer"), "10 0 5");
 
-    EXPECT_EQ(fixture.lua("local l = haylen.lifecycle() return tostring(l.pauseOnBackground) .. tostring(l.pauseOnFocusLoss) .. tostring(l.muteOnFocusLoss)"), "truefalsefalse");
-    fixture.runLua("haylen.setLifecycle({pauseOnFocusLoss = true})");
-    EXPECT_TRUE(fixture.engine().getLifecycle().pauseOnFocusLoss);
-    EXPECT_TRUE(fixture.engine().getLifecycle().pauseOnBackground);
-    EXPECT_EQ(fixture.lua("return haylen.config.lifecycle.pauseOnBackground"), "true");
+    EXPECT_EQ(fixture.lua("local l = haylen.lifecycle() return l.halt .. ' ' .. tostring(l.muteOnFocusLoss)"), "background false");
+    fixture.runLua("haylen.setLifecycle({halt = 'inactive'})");
+    EXPECT_EQ(fixture.engine().getLifecycle().halt, haylen::core::AppConfig::Lifecycle::Halt::Inactive);
+    EXPECT_EQ(fixture.lua("return haylen.config.lifecycle.halt"), "background");
+    EXPECT_NE(fixture.lua("haylen.setLifecycle({halt = 'sometimes'})").find("error: "), std::string::npos);
     EXPECT_NE(fixture.lua("haylen.setLifecycle({pauseOnSleep = true})").find("Unknown option \"pauseOnSleep\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({processMode = 'sometimes'})").find("error: "), std::string::npos);
     EXPECT_NE(fixture.lua("timer.after(1, function() end, {count = 2})").find("Unknown option \"count\""), std::string::npos);

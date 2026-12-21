@@ -194,7 +194,7 @@ TEST_F(HotReloadPluginTest, IgnoresTheFilesOfEditors) {
 
 TEST_F(HotReloadPluginTest, ScansWhileTheAppIsHalted) {
     const test::TemporaryDirectory directory;
-    directory.write("hot/haylen.json", R"({"name": "Hot", "lifecycle": {"pauseOnFocusLoss": true}})");
+    directory.write("hot/haylen.json", R"({"name": "Hot", "lifecycle": {"halt": "inactive"}})");
     directory.write("hot/source/main.lua", "");
     directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(2, 2, 0xFFFFFFFFU)));
     WatchedEngine watched(directory.getPath() / "hot");

@@ -69,7 +69,7 @@ Every field is optional, and the table holds every field, with the default of ea
     "category": "game",
     "window": {"title": "Haylen Island", "width": 1280, "height": 720},
     "design": {"width": 1920, "height": 1080, "scaling": "expand"},
-    "lifecycle": {"pauseOnFocusLoss": true},
+    "lifecycle": {"halt": "inactive"},
     "clearColor": "#FF47ABA9"
 }
 ```
@@ -81,7 +81,7 @@ local config = haylen.config
 print(config.name .. ' ' .. config.version)
 print('The design size is ' .. config.design.width .. ' by ' .. config.design.height .. '.')
 print('Fixed updates per second: ' .. config.fixedRate .. '.')
-print('Halts in the background: ' .. tostring(config.lifecycle.pauseOnBackground) .. '.')
+print('Halts from the state: ' .. config.lifecycle.halt .. '.')
 ```
 
 The [reference of `haylen.json`](../reference/haylen-json.md) lists every key with its type, its default and its meaning, and the messages of every value that the engine refuses.
@@ -330,30 +330,29 @@ print('Drawing: ' .. tostring(haylen.drawing()) .. '.')
 
 #### haylen.lifecycle()
 
-Returns a new table with the current lifecycle options: `pauseOnBackground`, `pauseOnFocusLoss` and `muteOnFocusLoss`. They start with the `lifecycle` section of `haylen.json`, whose [table](../reference/haylen-json.md#lifecycle) says what each one does.
+Returns a new table with the current lifecycle options: `halt` and `muteOnFocusLoss`. They start with the `lifecycle` section of `haylen.json`, whose [table](../reference/haylen-json.md#lifecycle) says what each one does.
 
 ```lua
 local haylen = require('haylen')
 
 local options = haylen.lifecycle()
-print(options.pauseOnBackground, options.pauseOnFocusLoss, options.muteOnFocusLoss) -- true false false
+print(options.halt, options.muteOnFocusLoss) -- background false
 ```
 
 #### haylen.setLifecycle(options)
 
-Changes the lifecycle options that the table `options` names, and keeps the others. The keys are those of [`haylen.lifecycle()`](#haylenlifecycle), each a boolean. An unknown key raises `Unknown option "<key>".`.
+Changes the lifecycle options that the table `options` names, and keeps the others. The keys are those of [`haylen.lifecycle()`](#haylenlifecycle). An unknown key raises `Unknown option "<key>".`.
 
 | Key | Meaning |
 | --- | --- |
-| `pauseOnBackground` | Halts the app in the background. |
-| `pauseOnFocusLoss` | Halts the app while its window has no focus. |
+| `halt` | The first app state that halts the app, `'never'`, `'background'` or `'inactive'`. Every state after it halts the app too. |
 | `muteOnFocusLoss` | Mutes the output while the app is not active. |
 
 ```lua
 local haylen = require('haylen')
 
 -- A music player keeps playing when the player switches to another window.
-haylen.setLifecycle({pauseOnFocusLoss = false, muteOnFocusLoss = false})
+haylen.setLifecycle({halt = 'background', muteOnFocusLoss = false})
 ```
 
 #### haylen.networkState()

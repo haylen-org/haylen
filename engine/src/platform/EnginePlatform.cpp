@@ -574,7 +574,21 @@ bool EnginePlatform::isFrameTransparent() const noexcept {
 }
 
 bool EnginePlatform::isHalted() const noexcept {
-    return covered || (appState == core::Engine::AppState::Background && options.pauseOnBackground) || (appState == core::Engine::AppState::Inactive && options.pauseOnFocusLoss);
+    using Halt = core::AppConfig::Lifecycle::Halt;
+    if (covered) {
+        return true;
+    }
+
+    switch (appState) {
+    case core::Engine::AppState::Active:
+        return false;
+    case core::Engine::AppState::Inactive:
+        return options.halt == Halt::Inactive;
+    case core::Engine::AppState::Background:
+        return options.halt != Halt::Never;
+    }
+
+    return false;
 }
 
 bool EnginePlatform::isHidden() const noexcept {

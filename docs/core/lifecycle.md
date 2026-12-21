@@ -153,15 +153,14 @@ The lifecycle options decide whether the app keeps running while it is not activ
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `pauseOnBackground` | `true` | Halts the app in the background. |
-| `pauseOnFocusLoss` | `false` | Halts the app while it is inactive. Haylen Island turns it on, so the run stands still whenever the window loses the focus. It also opens its pause menu on `appInactive` and `appBackground`, so the run stays paused when the player comes back. |
+| `halt` | `'background'` | The first app state that halts the app: `'never'`, `'background'` or `'inactive'`. Every state after it halts the app too, so `'inactive'` halts it while it is inactive and in the background. Haylen Island takes `'inactive'`, so the run stands still whenever the window loses the focus. It also opens its pause menu on `appInactive` and `appBackground`, so the run stays paused when the player comes back. |
 | `muteOnFocusLoss` | `false` | Mutes the output while the app is not active. The mute applies after every bus, so the mutes of the buses stay what the app and the player chose, and the app reads and saves them unchanged. |
 
 ```json
 {
     "name": "Haylen Island",
     "identifier": "com.haylen.app.island",
-    "lifecycle": {"pauseOnFocusLoss": true, "muteOnFocusLoss": true}
+    "lifecycle": {"halt": "inactive", "muteOnFocusLoss": true}
 }
 ```
 
@@ -182,7 +181,7 @@ end)
 
 -- A music player keeps playing when the window loses the focus, and a strategy game may keep simulating in the background.
 haylen.setLifecycle({muteOnFocusLoss = false})
-print(haylen.lifecycle().pauseOnFocusLoss, haylen.halted())
+print(haylen.lifecycle().halt, haylen.halted())
 ```
 
 ### Keeping the screen on
@@ -201,7 +200,7 @@ events.on('levelEnded', function() window.setKeepScreenOnAsync(false) end)
 
 The event loop and the platform bridge run inside the frames of the app. So nothing arrives while the platform runs no frames at all. Each platform runs frames differently while the app is away.
 
-- **Android.** A dialog, a message or the notification shade only takes the focus of the window, and the frames keep running under it. The activity pauses in the background and under every activity over the app, such as a document picker, a permission prompt or a screen that is an activity of its own. The app is then in the background and draws nothing, but it keeps ticking ten times a second, for as long as the process lives. Each tick is a frame of the app in the background. So Varn's event loop runs, Varn timers fire, cancellations and timeouts of bridge calls take effect, and network callbacks, `async` results and the replies and events of the platform bridge arrive while the other activity shows. An app whose `pauseOnBackground` is `false` also updates at that rate.
+- **Android.** A dialog, a message or the notification shade only takes the focus of the window, and the frames keep running under it. The activity pauses in the background and under every activity over the app, such as a document picker, a permission prompt or a screen that is an activity of its own. The app is then in the background and draws nothing, but it keeps ticking ten times a second, for as long as the process lives. Each tick is a frame of the app in the background. So Varn's event loop runs, Varn timers fire, cancellations and timeouts of bridge calls take effect, and network callbacks, `async` results and the replies and events of the platform bridge arrive while the other activity shows. An app whose `halt` is `'never'` also updates at that rate.
 - **iOS, iPadOS, tvOS and Mac Catalyst.** The frames go on while the scene is inactive, such as under the app switcher or Control Center, and they stop while it is in the background, except in an app that [plays in the background](../audio/audio.md#playing-in-the-background), whose frames go on ten times a second while its sound plays.
 - **The web.** Browsers stop the frames of a hidden tab.
 

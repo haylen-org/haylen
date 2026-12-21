@@ -13,7 +13,7 @@ local Test = require('harness.test')
 local Lifecycle = haylen.class('Lifecycle', AudioTest)
 
 Lifecycle.code = [[
-haylen.setLifecycle({muteOnFocusLoss = true, pauseOnFocusLoss = false, pauseOnBackground = true})
+haylen.setLifecycle({muteOnFocusLoss = true, halt = 'background'})
 events.on('audioInterrupted', function() showPaused() end, {owner = self})  -- Every voice paused.
 events.on('audioResumed', function() hidePaused() end, {owner = self})
 events.on('audioRouteChanged', function() audio.pauseAll() end, {owner = self})  -- Headphones were unplugged.
@@ -65,8 +65,8 @@ function Lifecycle:enter()
     local controls = {
         ui.button{id = 'chime', text = 'Play a chime', variant = 'primary', onClick = function() audio.play(sounds.get('audio/ui/confirm.ogg'), {bus = 'ui'}) end},
         ui.toggle{id = 'mute', text = 'Mute while not active', checked = self.saved.muteOnFocusLoss, onChange = function(event) haylen.setLifecycle({muteOnFocusLoss = event.checked}) end},
-        ui.toggle{id = 'halt', text = 'Halt while not active', checked = self.saved.pauseOnFocusLoss, onChange = function(event) haylen.setLifecycle({pauseOnFocusLoss = event.checked}) end},
-        ui.toggle{id = 'background', text = 'Halt in the background', checked = self.saved.pauseOnBackground, onChange = function(event) haylen.setLifecycle({pauseOnBackground = event.checked}) end},
+        ui.label{text = 'Halt the app', font = 'caption'},
+        ui.segmentedControl{id = 'halt', items = {{id = 'never', text = 'Never'}, {id = 'background', text = 'In the background'}, {id = 'inactive', text = 'While not active'}}, selected = self.saved.halt, onChange = function(event) haylen.setLifecycle({halt = event.value}) end},
     }
     for _, note in ipairs(kNotes) do
         controls[#controls + 1] = ui.label{text = note, color = 'textMuted', font = 'caption'}

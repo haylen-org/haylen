@@ -38,7 +38,7 @@ function gameplay:enter()
         self:openPause()
     end, {owner = self})
     events.on('appInactive', function()
-        if haylen.lifecycle().pauseOnFocusLoss then
+        if haylen.lifecycle().halt == 'inactive' then
             self:openPause()
         end
     end, {owner = self})

@@ -39,7 +39,7 @@ class CoreBinding final {
     static constexpr std::array<std::string_view, 5> kLaunchFields{"address", "developmentServer", "nativeAccess", "returnOverlay", "returnHold"};
     static constexpr std::array<std::string_view, 5> kReturnOverlayFields{"panel", "border", "text", "track", "progress"};
     static constexpr std::array<std::string_view, 5> kReturnHoldFields{"escape", "playPause", "gamepad", "fingers", "back"};
-    static constexpr std::array<std::string_view, 3> kLifecycleFields{"pauseOnBackground", "pauseOnFocusLoss", "muteOnFocusLoss"};
+    static constexpr std::array<std::string_view, 2> kLifecycleFields{"halt", "muteOnFocusLoss"};
     static constexpr std::array<std::string_view, 1> kFinishFields{"succeeded"};
 
     [[nodiscard]] static PackageInfo readPackageInfo(const std::filesystem::path& path);

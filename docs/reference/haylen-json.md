@@ -79,8 +79,7 @@ These options start the values of [`haylen.lifecycle()`](../lua-api/haylen.md#ha
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `lifecycle.pauseOnBackground` | boolean | `true` | Halts the app while it is in the background. |
-| `lifecycle.pauseOnFocusLoss` | boolean | `false` | Halts the app while its window has no focus. |
+| `lifecycle.halt` | string | `"background"` | The first app state that halts the app: `"never"`, `"background"` or `"inactive"`. Every state after it halts the app too, so `"inactive"` halts it while its window has no focus and in the background. |
 | `lifecycle.muteOnFocusLoss` | boolean | `false` | Mutes the output while the app is not active. |
 
 ## Audio
