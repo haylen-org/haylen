@@ -35,7 +35,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
     return std::make_unique<Device>(surface, Settings{.validation = options.validation, .software = options.software, .lowPower = options.lowPower});
 }
 
-Device::Device(const std::optional<Surface>& surface, const Settings& settings) : instance(std::make_unique<Instance>(settings.validation)), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, Context::Preference{.software = settings.software, .lowPower = settings.lowPower})), releases(*context), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), staging(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kStagingChunkSize, kFramesInFlight, "haylen-staging"), uniforms(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, kUniformChunkSize, kFramesInFlight, "haylen-uniforms"), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
+Device::Device(const std::optional<Surface>& surface, const Settings& settings) : instance(std::make_unique<Instance>(settings.validation)), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, Context::Preference{.software = settings.software, .lowPower = settings.lowPower})), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), staging(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kStagingChunkSize, kFramesInFlight, "haylen-staging"), uniforms(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, kUniformChunkSize, kFramesInFlight, "haylen-uniforms"), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
     try {
         const VkPipelineCacheCreateInfo cacheInfo{.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO, .pNext = nullptr, .flags = 0, .initialDataSize = 0, .pInitialData = nullptr};
         Context::check(vk.vkCreatePipelineCache(context->getDevice(), &cacheInfo, nullptr, &pipelineCache), "make its pipeline cache");
@@ -272,8 +272,20 @@ void Device::shutdown() noexcept {
     frames = {};
     vk.vkDestroyPipelineCache(device, pipelineCache, nullptr);
     pipelineCache = VK_NULL_HANDLE;
-    releases.clear();
+    // clang-format off
+    releases.clear([this](const Retired::Object& object) {
+        Retired::destroy(*context, object);
+    });
+    // clang-format on
     chains.clear();
+}
+
+void Device::releaseRetired(std::uint64_t completed) {
+    // clang-format off
+    releases.release(completed, [this](const Retired::Object& object) {
+        Retired::destroy(*context, object);
+    });
+    // clang-format on
 }
 
 gpu::Device::Language Device::getLanguage() const noexcept {
@@ -327,7 +339,7 @@ bool Device::ensureFrame() {
 
     Frame& frame = frames[frameIndex];
     Context::check(vk.vkResetFences(context->getDevice(), 1, &frame.fence), "reset the fence of a frame");
-    releases.collect(completedSerial);
+    releaseRetired(completedSerial);
     if (std::exchange(frame.trim, false)) {
         staging.trim(static_cast<int>(frameIndex));
         uniforms.trim(static_cast<int>(frameIndex));
@@ -432,7 +444,7 @@ void Device::commit() {
 
     if (!frameOpen) {
         pollFrames();
-        releases.collect(completedSerial);
+        releaseRetired(completedSerial);
         finishTrim();
         readbacks.sweep();
         return;
@@ -527,7 +539,7 @@ void Device::commit() {
     ++nextSerial;
     frameIndex = (frameIndex + 1) % frames.size();
     pollFrames();
-    releases.collect(completedSerial);
+    releaseRetired(completedSerial);
     descriptors.trim(completedSerial);
     finishTrim();
     readbacks.sweep();
@@ -635,7 +647,7 @@ void Device::trim() {
 
     pollFrames();
     const bool idle = !frameOpen && std::ranges::none_of(frames, [](const Frame& frame) { return frame.submitted; }) && !readbacks.isCopying();
-    releases.collect(idle ? nextSerial : completedSerial);
+    releaseRetired(idle ? nextSerial : completedSerial);
 
     for (std::size_t index = 0; index < frames.size(); ++index) {
         Frame& frame = frames[index];
@@ -709,7 +721,7 @@ void Device::detachSurface() {
 
     waitIdle();
     forgetViews(*window.swapchain);
-    releases.collect(completedSerial);
+    releaseRetired(completedSerial);
     window.swapchain.reset();
 }
 
@@ -771,7 +783,7 @@ void Device::removeSurface(int number) {
 
     waitIdle();
     forgetViews(*chain.swapchain);
-    releases.collect(completedSerial);
+    releaseRetired(completedSerial);
     chains[static_cast<std::size_t>(number)].reset();
 }
 
@@ -824,7 +836,7 @@ void Device::reconfigureSwapchain(SurfaceChain& chain) {
     }
 
     forgetViews(*chain.swapchain);
-    releases.collect(completedSerial);
+    releaseRetired(completedSerial);
     chain.swapchain->configure(chain.settings);
     chain.dirty = false;
     updateSwapchainTarget();
@@ -937,7 +949,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     }
 
     VmaAllocationInfo allocated{};
-    ReleaseQueue::Hold room = releases.hold();
+    Retired::Queue::Hold room = releases.hold();
     Context::check(vmaCreateBuffer(context->getAllocator(), &info, &memory, &record.buffer, &record.allocation, &allocated), std::format("make a buffer of {} bytes", size));
     room.keep();
     record.mapped = static_cast<std::byte*>(allocated.pMappedData);
@@ -950,7 +962,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
 
         return {buffers.add(std::move(record))};
     } catch (...) {
-        releases.push(ReleaseQueue::Buffer{.buffer = record.buffer, .allocation = record.allocation}, nextSerial);
+        releases.retire(Retired::Buffer{.buffer = record.buffer, .allocation = record.allocation}, nextSerial);
         throw;
     }
 }
@@ -1056,14 +1068,14 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
     const VmaMemoryUsage placement = desc.transient && capabilities.memorylessAttachments ? VMA_MEMORY_USAGE_GPU_LAZILY_ALLOCATED : VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
     const VmaAllocationCreateInfo memory{.flags = 0, .usage = placement, .requiredFlags = 0, .preferredFlags = 0, .memoryTypeBits = 0, .pool = VK_NULL_HANDLE, .pUserData = nullptr, .priority = 0.0F, .minAlignment = 0};
-    ReleaseQueue::Hold imageRoom = releases.hold();
+    Retired::Queue::Hold imageRoom = releases.hold();
     Context::check(vmaCreateImage(context->getAllocator(), &info, &memory, &record.image, &record.allocation, nullptr), std::format("make the image \"{}\"", desc.label));
     imageRoom.keep();
     context->setName(VK_OBJECT_TYPE_IMAGE, record.image, desc.label);
 
     try {
         if (sampled) {
-            ReleaseQueue::Hold viewRoom = releases.hold();
+            Retired::Queue::Hold viewRoom = releases.hold();
             record.sampleView = makeSampleView(record, {.type = desc.type, .baseMipLevel = 0, .mipLevels = desc.mipLevels, .baseLayer = 0, .layers = desc.layers, .label = desc.label});
             viewRoom.keep();
         }
@@ -1101,7 +1113,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     ImageRecord record{.format = image.format, .aspects = image.aspects, .description = description};
     image.views.reserve(image.views.size() + 1);
 
-    ReleaseQueue::Hold room = releases.hold();
+    Retired::Queue::Hold room = releases.hold();
     record.sampleView = makeSampleView(image, desc);
     try {
         const std::uint64_t id = images.add(std::move(record));
@@ -1225,7 +1237,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
         .unnormalizedCoordinates = VK_FALSE,
     };
     SamplerRecord record{.description = description};
-    ReleaseQueue::Hold room = releases.hold();
+    Retired::Queue::Hold room = releases.hold();
     Context::check(vk.vkCreateSampler(context->getDevice(), &info, nullptr, &record.sampler), "make a sampler");
     context->setName(VK_OBJECT_TYPE_SAMPLER, record.sampler, desc.label);
     try {
@@ -1355,8 +1367,8 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         return module;
     };
     // clang-format on
-    ReleaseQueue::Hold vertexRoom = releases.hold();
-    ReleaseQueue::Hold fragmentRoom = releases.hold();
+    Retired::Queue::Hold vertexRoom = releases.hold();
+    Retired::Queue::Hold fragmentRoom = releases.hold();
     record.vertex = makeModule(desc.vertex.bytecode);
     try {
         record.fragment = makeModule(desc.fragment.bytecode);
@@ -1401,7 +1413,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         record.stored = storePipeline(desc);
     }
 
-    ReleaseQueue::Hold room = releases.hold();
+    Retired::Queue::Hold room = releases.hold();
     record.pipeline = buildPipeline(desc, *program);
     try {
         const std::uint64_t id = pipelines.add(std::move(record));
@@ -1529,10 +1541,10 @@ VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& 
 // The frames in flight may still draw with the old pipeline, which waits for them.
 void Device::rebuildPipeline(PipelineRecord& record) {
     const ProgramRecord& program = *programs.find(record.program);
-    ReleaseQueue::Hold room = releases.hold();
+    Retired::Queue::Hold room = releases.hold();
     const VkPipeline rebuilt = buildPipeline(record.stored->desc, program);
     room.keep();
-    releases.push(ReleaseQueue::Pipeline{.pipeline = record.pipeline}, nextSerial);
+    releases.retire(Retired::Pipeline{.pipeline = record.pipeline}, nextSerial);
     record.pipeline = rebuilt;
     record.generation = swapchainTarget.generation;
 }
@@ -1551,7 +1563,7 @@ void Device::destroy(Buffer buffer) noexcept {
         descriptors.forgetStorageBuffer(buffer.id, nextSerial);
     }
 
-    releases.push(ReleaseQueue::Buffer{.buffer = record->buffer, .allocation = record->allocation}, nextSerial);
+    releases.retire(Retired::Buffer{.buffer = record->buffer, .allocation = record->allocation}, nextSerial);
 }
 
 // An image takes its views with it at the same serial, and a view leaves its image, which lives as long as the view does.
@@ -1578,15 +1590,15 @@ void Device::destroy(Image image) noexcept {
 void Device::releaseImage(ImageRecord& record, std::uint64_t serial) {
     for (const AttachmentView& view : record.attachmentViews) {
         renderPasses.forgetView(view.view, serial);
-        releases.push(ReleaseQueue::ImageView{.view = view.view}, serial);
+        releases.retire(Retired::ImageView{.view = view.view}, serial);
     }
 
     if (record.sampleView != VK_NULL_HANDLE) {
-        releases.push(ReleaseQueue::ImageView{.view = record.sampleView}, serial);
+        releases.retire(Retired::ImageView{.view = record.sampleView}, serial);
     }
 
     if (!record.description.isView()) {
-        releases.push(ReleaseQueue::Image{.image = record.image, .allocation = record.allocation}, serial);
+        releases.retire(Retired::Image{.image = record.image, .allocation = record.allocation}, serial);
     }
 }
 
@@ -1597,7 +1609,7 @@ void Device::destroy(Sampler sampler) noexcept {
     }
 
     descriptors.forgetSampler(sampler.id, nextSerial);
-    releases.push(ReleaseQueue::Sampler{.sampler = record->sampler}, nextSerial);
+    releases.retire(Retired::Sampler{.sampler = record->sampler}, nextSerial);
 }
 
 // The modules of a program stay while pipelines that draw into the swapchain may need them to make themselves again.
@@ -1615,8 +1627,8 @@ void Device::destroy(Program program) noexcept {
 }
 
 void Device::releaseProgram(ProgramRecord& record, std::uint64_t serial) {
-    releases.push(ReleaseQueue::ShaderModule{.module = record.vertex}, serial);
-    releases.push(ReleaseQueue::ShaderModule{.module = record.fragment}, serial);
+    releases.retire(Retired::ShaderModule{.module = record.vertex}, serial);
+    releases.retire(Retired::ShaderModule{.module = record.fragment}, serial);
 }
 
 void Device::forgetProgramUse(std::uint64_t program, std::uint64_t serial) noexcept {
@@ -1647,7 +1659,7 @@ void Device::destroy(Pipeline pipeline) noexcept {
     }
 
     const std::optional<PipelineRecord> record = pipelines.remove(pipeline.id);
-    releases.push(ReleaseQueue::Pipeline{.pipeline = record->pipeline}, nextSerial);
+    releases.retire(Retired::Pipeline{.pipeline = record->pipeline}, nextSerial);
     forgetProgramUse(record->program, nextSerial);
 }
 
@@ -2010,7 +2022,7 @@ VkImageView Device::getAttachmentView(ImageRecord& record, int mipLevel, int lay
     const VkImageViewCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .pNext = nullptr, .flags = 0, .image = record.image, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = record.format, .components = {}, .subresourceRange = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = static_cast<std::uint32_t>(layer), .layerCount = 1}};
     VkImageView view = VK_NULL_HANDLE;
     record.attachmentViews.reserve(record.attachmentViews.size() + 1);
-    ReleaseQueue::Hold room = releases.hold();
+    Retired::Queue::Hold room = releases.hold();
     Context::check(vk.vkCreateImageView(context->getDevice(), &info, nullptr, &view), "make the view of an attachment");
     room.keep();
     record.attachmentViews.push_back({.mipLevel = mipLevel, .layer = layer, .view = view});

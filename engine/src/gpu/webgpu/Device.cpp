@@ -201,7 +201,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     descriptor.usage = Conversions::toBufferUsage(desc.usage) | (desc.update == BufferUpdate::Immutable ? WGPUBufferUsage_None : WGPUBufferUsage_CopyDst);
     descriptor.size = alignTo(size, 4);
     descriptor.mappedAtCreation = !desc.data.empty();
-    holdRetirements(1);
+    retired.hold(1).keep();
     WGPUBuffer buffer = wgpuDeviceCreateBuffer(device, &descriptor);
     if (buffer == nullptr) {
         throw std::runtime_error(std::format("The graphics device found no memory for a buffer of {} bytes.", size));
@@ -261,7 +261,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         break;
     }
 
-    holdRetirements(2);
+    retired.hold(2).keep();
     WGPUTexture texture = wgpuDeviceCreateTexture(device, &descriptor);
 
     // Draws sample the depth of a depth stencil image, and a multisampled image as one flat image.
@@ -293,7 +293,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     descriptor.arrayLayerCount = volume ? 1U : static_cast<std::uint32_t>(desc.layers);
     descriptor.aspect = ImageInfo::isDepth(image.description.format) ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
     image.views.reserve(image.views.size() + 1);
-    holdRetirements(1);
+    retired.hold(1).keep();
 
     const std::uint64_t id = images.add({.sampled = wgpuTextureCreateView(image.texture, &descriptor), .description = description});
     image.views.push_back(id);
@@ -314,7 +314,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     descriptor.lodMaxClamp = desc.maxLod;
     descriptor.compare = desc.compare ? Conversions::toCompare(*desc.compare) : WGPUCompareFunction_Undefined;
     descriptor.maxAnisotropy = static_cast<std::uint16_t>(desc.maxAnisotropy);
-    holdRetirements(1);
+    retired.hold(1).keep();
     return {samplers.add({.sampler = wgpuDeviceCreateSampler(device, &descriptor), .description = description})};
 }
 
@@ -327,7 +327,7 @@ WGPUShaderModule Device::acquireModule(std::string_view source, std::string_view
         WGPUShaderModuleDescriptor descriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
         descriptor.nextInChain = &code.chain;
         descriptor.label = Conversions::toText(label);
-        holdRetirements(1);
+        retired.hold(1).keep();
         found = modules.emplace(std::string(source), ShaderModule{.module = wgpuDeviceCreateShaderModule(device, &descriptor)}).first;
     }
 
@@ -465,7 +465,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     record.fragment = acquireModule(desc.fragment.source, desc.label, record.fragmentSource);
     ++modules.find(*record.vertexSource)->second.programs;
     ++modules.find(*record.fragmentSource)->second.programs;
-    holdRetirements(2);
+    retired.hold(2).keep();
     wgpuShaderModuleAddRef(record.vertex);
     wgpuShaderModuleAddRef(record.fragment);
 
@@ -565,7 +565,7 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
     descriptor.multisample.count = static_cast<std::uint32_t>(desc.swapchain ? swapchainSamples : desc.sampleCount);
     descriptor.multisample.alphaToCoverageEnabled = desc.alphaToCoverage ? 1U : 0U;
     descriptor.fragment = &fragment;
-    holdRetirements(1);
+    retired.hold(1).keep();
     return wgpuDeviceCreateRenderPipeline(device, &descriptor);
 }
 
@@ -592,47 +592,38 @@ void Device::rebuildSwapchainPipelines() {
     // clang-format on
 }
 
-// Every handle that a destroy retires later holds its place in the list from the moment the device makes it, so a destroy never allocates.
-void Device::holdRetirements(std::size_t count) {
-    retirable += count;
-    const std::size_t needed = retired.size() + retirable;
-    if (retired.capacity() < needed) {
-        retired.reserve(std::max(needed, retired.capacity() * 2));
-    }
-}
-
 void Device::retire(Retired::Kind kind, void* handle) noexcept {
-    --retirable;
-    retired.push_back({.kind = kind, .handle = handle});
+    retired.retire({.kind = kind, .handle = handle}, frame);
 }
 
+// WebGPU keeps what the submitted commands use alive, so every retired object goes once its frame is submitted.
 void Device::releaseRetired() noexcept {
-    for (const Retired& object : retired) {
-        switch (object.kind) {
-        case Retired::Kind::Buffer:
-            wgpuBufferDestroy(static_cast<WGPUBuffer>(object.handle));
-            wgpuBufferRelease(static_cast<WGPUBuffer>(object.handle));
-            break;
-        case Retired::Kind::Texture:
-            wgpuTextureDestroy(static_cast<WGPUTexture>(object.handle));
-            wgpuTextureRelease(static_cast<WGPUTexture>(object.handle));
-            break;
-        case Retired::Kind::TextureView:
-            wgpuTextureViewRelease(static_cast<WGPUTextureView>(object.handle));
-            break;
-        case Retired::Kind::Sampler:
-            wgpuSamplerRelease(static_cast<WGPUSampler>(object.handle));
-            break;
-        case Retired::Kind::Pipeline:
-            wgpuRenderPipelineRelease(static_cast<WGPURenderPipeline>(object.handle));
-            break;
-        case Retired::Kind::ShaderModule:
-            wgpuShaderModuleRelease(static_cast<WGPUShaderModule>(object.handle));
-            break;
-        }
-    }
+    retired.clear(&Device::destroyRetired);
+}
 
-    retired.clear();
+void Device::destroyRetired(const Retired& object) noexcept {
+    switch (object.kind) {
+    case Retired::Kind::Buffer:
+        wgpuBufferDestroy(static_cast<WGPUBuffer>(object.handle));
+        wgpuBufferRelease(static_cast<WGPUBuffer>(object.handle));
+        break;
+    case Retired::Kind::Texture:
+        wgpuTextureDestroy(static_cast<WGPUTexture>(object.handle));
+        wgpuTextureRelease(static_cast<WGPUTexture>(object.handle));
+        break;
+    case Retired::Kind::TextureView:
+        wgpuTextureViewRelease(static_cast<WGPUTextureView>(object.handle));
+        break;
+    case Retired::Kind::Sampler:
+        wgpuSamplerRelease(static_cast<WGPUSampler>(object.handle));
+        break;
+    case Retired::Kind::Pipeline:
+        wgpuRenderPipelineRelease(static_cast<WGPURenderPipeline>(object.handle));
+        break;
+    case Retired::Kind::ShaderModule:
+        wgpuShaderModuleRelease(static_cast<WGPUShaderModule>(object.handle));
+        break;
+    }
 }
 
 // The commands that recorded a bind group keep what it points at, so the groups of the sources of the mip levels go at once.
@@ -802,7 +793,7 @@ void Device::generateMipmaps(Image image) {
     if (record.mipmapSources.empty()) {
         const auto sources = static_cast<std::size_t>(description.mipLevels - 1);
         record.mipmapSources.reserve(sources);
-        holdRetirements(sources);
+        retired.hold(sources).keep();
         for (int level = 1; level < description.mipLevels; ++level) {
             record.mipmapSources.push_back(mipmaps.makeSource(record.texture, volume, level, description.layers));
         }
@@ -842,7 +833,7 @@ WGPUTextureView Device::getAttachmentView(ImageRecord& image, int mipLevel, int 
     descriptor.mipLevelCount = 1;
     descriptor.baseArrayLayer = static_cast<std::uint32_t>(viewLayer);
     descriptor.arrayLayerCount = 1;
-    holdRetirements(1);
+    retired.hold(1).keep();
     WGPUTextureView view = wgpuTextureCreateView(image.texture, &descriptor);
     image.attachments.emplace_back(key, view);
     return view;

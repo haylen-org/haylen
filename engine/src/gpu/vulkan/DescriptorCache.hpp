@@ -11,12 +11,12 @@
 
 #include <volk.h>
 
+#include "gpu/vulkan/Retired.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::vulkan {
 
 class Context;
-class ReleaseQueue;
 
 // The descriptor sets of a device, which outlive the frames that use them. A set of storage buffers, textures and samplers is made once for each layout and each choice of buffers, images and samplers, so a frame that binds what the frame before it bound writes no descriptor, and it goes when one of its buffers, images or samplers is destroyed or, past a bound, when no frame used it for a while. A set of uniform blocks points each block at its buffer, a buffer of the uniform ring or a uniform buffer of the bindings, with the size of the block, since programs of one layout may hold blocks of other sizes, and each draw passes the offsets of its blocks as dynamic offsets. It goes once one of its buffers goes.
 class DescriptorCache final {
@@ -41,7 +41,7 @@ class DescriptorCache final {
         friend bool operator==(const UniformBlock&, const UniformBlock&) = default;
     };
 
-    DescriptorCache(const Context& owner, ReleaseQueue& releases) noexcept : context(owner), releaseQueue(releases) {}
+    DescriptorCache(const Context& owner, Retired::Queue& releases) noexcept : context(owner), releaseQueue(releases) {}
     ~DescriptorCache();
     DescriptorCache(const DescriptorCache&) = delete;
     DescriptorCache& operator=(const DescriptorCache&) = delete;
@@ -101,7 +101,7 @@ class DescriptorCache final {
     template <typename Predicate> void forget(Predicate&& holds, std::uint64_t serial);
 
     const Context& context;
-    ReleaseQueue& releaseQueue;
+    Retired::Queue& releaseQueue;
     std::vector<VkDescriptorPool> pools;
     std::unordered_map<ResourceKey, Entry, KeyHash> resourceSets;
     std::map<UniformKey, Entry> uniformSets;

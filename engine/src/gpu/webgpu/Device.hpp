@@ -26,6 +26,7 @@
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/webgpu/BindGroupCache.hpp"
 #include "gpu/webgpu/Connection.hpp"
@@ -285,9 +286,9 @@ class Device final : public gpu::Device {
     void bindBlocks(const ProgramRecord& program);
     void bindImages(const ProgramRecord& program);
     void bindIndexBuffer(WGPUIndexFormat format);
-    void holdRetirements(std::size_t count);
     void retire(Retired::Kind kind, void* handle) noexcept;
     void releaseRetired() noexcept;
+    static void destroyRetired(const Retired& object) noexcept;
     void countFinishedWork();
     static void receiveFinishedWork(WGPUQueueWorkDoneStatus status, WGPUStringView message, void* first, void* second);
     void releaseImage(ImageRecord& image) noexcept;
@@ -325,9 +326,8 @@ class Device final : public gpu::Device {
     std::map<std::vector<std::uint64_t>, std::unique_ptr<BlockLayout>> blockLayouts;
     std::map<std::vector<std::uint64_t>, WGPUBindGroupLayout> imageLayouts;
     std::map<std::pair<WGPUBindGroupLayout, WGPUBindGroupLayout>, WGPUPipelineLayout> pipelineLayouts;
-    // The objects that wait for the submit of their frame, with room for every handle that the device made and a destroy retires later, which `retirable` counts.
-    std::vector<Retired> retired;
-    std::size_t retirable = 0;
+    // The objects that wait for the submit of their frame, with room for every handle that the device made and a destroy retires later.
+    RetireQueue<Retired> retired;
     std::vector<std::byte> padded;
 
     // The order of the calls of the frame, and the encoder of the pass that records, which a swapchain pass of a frame without a canvas to draw into leaves empty.

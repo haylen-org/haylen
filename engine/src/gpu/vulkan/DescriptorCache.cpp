@@ -4,7 +4,6 @@
 #include <array>
 
 #include "gpu/vulkan/Context.hpp"
-#include "gpu/vulkan/ReleaseQueue.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -47,7 +46,7 @@ VkDescriptorSet DescriptorCache::findResourceSet(const ResourceKey& key, std::ui
 }
 
 VkDescriptorSet DescriptorCache::addResourceSet(const ResourceKey& key, std::span<VkWriteDescriptorSet> writes, std::uint64_t serial) {
-    ReleaseQueue::Hold room = releaseQueue.hold();
+    Retired::Queue::Hold room = releaseQueue.hold();
     const auto [pool, set] = allocate(key.layout);
     for (VkWriteDescriptorSet& write : writes) {
         write.dstSet = set;
@@ -75,7 +74,7 @@ VkDescriptorSet DescriptorCache::getUniformSet(VkDescriptorSetLayout layout, std
         return found->second.set;
     }
 
-    ReleaseQueue::Hold room = releaseQueue.hold();
+    Retired::Queue::Hold room = releaseQueue.hold();
     const auto [pool, set] = allocate(layout);
     std::array<VkDescriptorBufferInfo, Device::kMaxBlocks> infos{};
     std::array<VkWriteDescriptorSet, Device::kMaxBlocks> writes{};
@@ -102,7 +101,7 @@ template <typename Predicate> void DescriptorCache::forget(Predicate&& holds, st
             continue;
         }
 
-        releaseQueue.push(ReleaseQueue::DescriptorSet{.pool = entry->second.pool, .set = entry->second.set}, serial);
+        releaseQueue.retire(Retired::DescriptorSet{.pool = entry->second.pool, .set = entry->second.set}, serial);
         entry = resourceSets.erase(entry);
     }
 }
@@ -127,7 +126,7 @@ void DescriptorCache::forgetUniformBuffer(VkBuffer buffer, std::uint64_t serial)
             continue;
         }
 
-        releaseQueue.push(ReleaseQueue::DescriptorSet{.pool = entry->second.pool, .set = entry->second.set}, serial);
+        releaseQueue.retire(Retired::DescriptorSet{.pool = entry->second.pool, .set = entry->second.set}, serial);
         entry = uniformSets.erase(entry);
     }
 }

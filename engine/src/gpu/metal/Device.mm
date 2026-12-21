@@ -29,10 +29,10 @@
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/metal/EncoderState.hpp"
 #include "gpu/metal/Formats.hpp"
-#include "gpu/metal/Graveyard.hpp"
 #include "gpu/metal/LibraryCache.hpp"
 #include "gpu/metal/Staging.hpp"
 #include "gpu/metal/Swapchain.hpp"
@@ -181,10 +181,7 @@ struct Device::Native {
     [[nodiscard]] MTLTextureDescriptor* describeImage(const ImageDesc& desc) const;
     void releaseLibraries(const ProgramEntry& entry);
 
-    // Holds the place in the graveyard of the object that the device makes next, and of every object that lives, so a destroy never allocates.
-    void reserveRetirement() {
-        graveyard.reserve(static_cast<std::size_t>(buffers.size() + images.size() + samplers.size() + pipelines.size()) + 1);
-    }
+    void releaseRetired(std::uint64_t completed);
     static void copyLevel(id<MTLBlitCommandEncoder> blit, id<MTLBuffer> source, NSUInteger offset, const ImageEntry& image, int level);
 
     id<MTLDevice> device = nil;
@@ -197,7 +194,8 @@ struct Device::Native {
     // The texture indices that a stage binds, all the slots of the contract except on the A8 to A10X of the Apple TVs before the second Apple TV 4K, which bind 31. The simulator binds them on the GPU of the Mac.
     int textureBindings = static_cast<int>(kMaxTextures);
     std::shared_ptr<Signals> signals = std::make_shared<Signals>();
-    Graveyard graveyard{kFirstFrame};
+    // The Metal objects that the device let go of, which wait for the frames that may use them, since the command buffers of the device do not retain what they reference.
+    RetireQueue<id> retired;
     Swapchain swapchain;
 
     // The swapchains of the surfaces beyond the window, at their numbers less one, with an empty place for a surface that went away.
@@ -250,7 +248,7 @@ struct Device::Native {
     std::optional<std::filesystem::path> capturePath;
 };
 
-Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, graveyard, swapchainSamples, hasTileMemory(metal)), libraries(metal) {
+Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal)), libraries(metal) {
 #if !TARGET_OS_SIMULATOR
     if ([metal supportsFamily:MTLGPUFamilyApple1]) {
         uniformAlignment = 16;
@@ -605,6 +603,11 @@ MTLTextureDescriptor* Device::Native::describeImage(const ImageDesc& desc) const
     return made;
 }
 
+// Dropping the last reference releases a Metal object.
+void Device::Native::releaseRetired(std::uint64_t completed) {
+    retired.release(completed, [](__strong id& object) { object = nil; });
+}
+
 void Device::Native::releaseLibraries(const ProgramEntry& entry) {
     if (entry.vertexLibrary != nil) {
         libraries.release(entry.vertexLibrary);
@@ -774,8 +777,10 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
         entry.buffer.label = Native::toText(desc.label);
     }
 
-    native->reserveRetirement();
-    return {native->buffers.add(std::move(entry))};
+    RetireQueue<id>::Hold room = native->retired.hold();
+    const Buffer made{native->buffers.add(std::move(entry))};
+    room.keep();
+    return made;
 }
 
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
@@ -792,8 +797,9 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         entry.texture.label = Native::toText(desc.label);
     }
 
-    native->reserveRetirement();
+    RetireQueue<id>::Hold room = native->retired.hold();
     const Image image{native->images.add(std::move(entry))};
+    room.keep();
     if (desc.kind == ImageKind::Texture) {
         try {
             uploadLevels(image, desc.levels);
@@ -851,8 +857,9 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 
     // The records of the table never move, so the image keeps its place while the view takes one, and its list holds room for the view first.
     image.views.reserve(image.views.size() + 1);
-    native->reserveRetirement();
+    RetireQueue<id>::Hold room = native->retired.hold();
     const std::uint64_t view = native->images.add(std::move(entry));
+    room.keep();
     image.views.push_back(view);
     return {view};
 }
@@ -887,8 +894,10 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
         throw std::runtime_error(std::format("Metal could not make the sampler \"{}\".", desc.label));
     }
 
-    native->reserveRetirement();
-    return {native->samplers.add({.state = sampler, .description = description})};
+    RetireQueue<id>::Hold room = native->retired.hold();
+    const Sampler made{native->samplers.add({.state = sampler, .description = description})};
+    room.keep();
+    return made;
 }
 
 // The stages come from the library cache, where a program that `prepareProgram` announced finds its libraries made or in the making on the queue of preparations. The bytecode of a stage is the Metal library that its package holds next to its source.
@@ -1050,13 +1059,15 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     }
 
     entry.depthStencil = native->getDepthStencilState(desc.depthStencil, depth, stencil);
-    native->reserveRetirement();
-    return {native->pipelines.add(std::move(entry))};
+    RetireQueue<id>::Hold room = native->retired.hold();
+    const Pipeline made{native->pipelines.add(std::move(entry))};
+    room.keep();
+    return made;
 }
 
 void Device::destroy(Buffer buffer) noexcept {
     if (std::optional<Native::BufferEntry> entry = native->buffers.remove(buffer.id)) {
-        native->graveyard.retire(entry->buffer);
+        native->retired.retire(entry->buffer, native->frameNumber);
     }
 }
 
@@ -1067,7 +1078,7 @@ void Device::destroy(Image image) noexcept {
         return;
     }
 
-    native->graveyard.retire(entry->texture);
+    native->retired.retire(entry->texture, native->frameNumber);
     if (entry->description.isView()) {
         Native::ImageEntry* viewed = native->images.find(entry->description.viewed.id);
         if (viewed != nullptr) {
@@ -1079,14 +1090,14 @@ void Device::destroy(Image image) noexcept {
 
     for (const std::uint64_t view : entry->views) {
         if (std::optional<Native::ImageEntry> removed = native->images.remove(view)) {
-            native->graveyard.retire(removed->texture);
+            native->retired.retire(removed->texture, native->frameNumber);
         }
     }
 }
 
 void Device::destroy(Sampler sampler) noexcept {
     if (std::optional<Native::SamplerEntry> entry = native->samplers.remove(sampler.id)) {
-        native->graveyard.retire(entry->state);
+        native->retired.retire(entry->state, native->frameNumber);
     }
 }
 
@@ -1100,7 +1111,7 @@ void Device::destroy(Program program) noexcept {
 void Device::destroy(Pipeline pipeline) noexcept {
     native->rules.destroy(pipeline);
     if (std::optional<Native::PipelineEntry> entry = native->pipelines.remove(pipeline.id)) {
-        native->graveyard.retire(entry->state);
+        native->retired.retire(entry->state, native->frameNumber);
     }
 }
 
@@ -1550,7 +1561,7 @@ void Device::openFrame() {
         dispatch_semaphore_wait(native->signals->semaphore, DISPATCH_TIME_FOREVER);
     }
 
-    native->graveyard.release(native->signals->completed.load(std::memory_order_acquire));
+    native->releaseRetired(native->signals->completed.load(std::memory_order_acquire));
     reportErrors();
 
     native->frameSlot = static_cast<std::size_t>(native->frameNumber % kFramesInFlight);
@@ -1651,7 +1662,6 @@ void Device::commit() {
     native->commands = nil;
     native->frameOpen = false;
     ++native->frameNumber;
-    native->graveyard.setFrame(native->frameNumber);
 }
 
 bool Device::paceWindow(int framesPerSecond, std::function<void()> due) {
@@ -1703,7 +1713,7 @@ void Device::trim() {
 
     const std::uint64_t completed = native->signals->completed.load(std::memory_order_acquire);
     const bool idle = !native->frameOpen && completed + 1 >= native->frameNumber;
-    native->graveyard.release(idle ? native->frameNumber : completed);
+    native->releaseRetired(idle ? native->frameNumber : completed);
 
     for (std::size_t slot = 0; slot < native->rings.size(); ++slot) {
         const bool reading = (native->frameOpen && slot == native->frameSlot) || native->getLastFrame(slot) > completed;
@@ -1742,7 +1752,7 @@ void Device::attachSurface(const Surface& surface) {
 
 int Device::addSurface(const Surface& surface) {
     native->rules.requireNoPass();
-    auto chain = std::make_unique<Swapchain>(native->device, native->graveyard, native->swapchain.getSampleCount(), native->swapchain.isMemoryless());
+    auto chain = std::make_unique<Swapchain>(native->device, native->retired, native->frameNumber, native->swapchain.getSampleCount(), native->swapchain.isMemoryless());
     chain->attach(surface);
     const auto free = std::ranges::find_if(native->surfaces, [](const std::unique_ptr<Swapchain>& slot) { return slot == nullptr; });
     if (free != native->surfaces.end()) {
