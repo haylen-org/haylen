@@ -58,6 +58,7 @@ Starts a window and returns two booleans: whether its content is visible, and wh
 | `noResize` | boolean | `false` | Stops the player from resizing the window. |
 | `noMove` | boolean | `false` | Stops the player from moving the window. |
 | `autoResize` | boolean | `false` | Sizes the window to its content every frame. |
+| `menuBar` | boolean | `false` | Gives the window a bar of menus under its title, which [`imgui.beginMenuBar`](#imguibeginmenubar) fills. |
 
 A closable window keeps showing for as long as the app calls `beginWindow`, so the app remembers that the player closed it.
 
@@ -229,6 +230,24 @@ scene.push({
 })
 ```
 
+### imgui.bulletText(text)
+
+Shows text after a bullet, as an item of a list.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Quests')
+        imgui.bulletText('Find the key')
+        imgui.bulletText('Open the gate')
+        imgui.endWindow()
+    end,
+})
+```
+
 ## Widgets
 
 ### imgui.button(label, width, height)
@@ -244,6 +263,49 @@ scene.push({
         imgui.beginWindow('Debug')
         if imgui.button('Spawn enemy', 240, 48) then
             print('spawned')
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.smallButton(label)
+
+Shows a button without the padding of a frame, which fits inside a line of text, and returns `true` in the frame the player presses it.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Wallet')
+        imgui.text('Coins 120')
+        imgui.sameLine()
+        if imgui.smallButton('Reset') then
+            print('reset')
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.radioButton(label, active)
+
+Shows one choice of a group of choices, filled when `active` is `true`, and returns `true` in the frame the player presses it. The app keeps which choice is active.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    mode = 'normal',
+    ui = function(self)
+        imgui.beginWindow('Difficulty')
+        for _, mode in ipairs({'easy', 'normal', 'hard'}) do
+            if imgui.radioButton(mode, self.mode == mode) then
+                self.mode = mode
+            end
         end
         imgui.endWindow()
     end,
@@ -329,6 +391,25 @@ scene.push({
 })
 ```
 
+### imgui.dragInt(label, value, speed, min, max)
+
+Shows a whole number that the player drags, and returns `changed, value`. The argument `speed` is the change for each pixel of the drag (default `1`), and `min` and `max` limit the value when they differ (default `0` and `0`, no limit).
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    lives = 3,
+    ui = function(self)
+        imgui.beginWindow('Cheats')
+        local changed
+        changed, self.lives = imgui.dragInt('Lives', self.lives, 0.2, 0, 9)
+        imgui.endWindow()
+    end,
+})
+```
+
 ### imgui.inputText(label, value, hint)
 
 Shows a text entry for the string `value` and returns `changed, value`. The argument `hint` is shown while the entry is empty.
@@ -346,6 +427,25 @@ scene.push({
         if imgui.button('Run') then
             print('run ' .. self.command)
         end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.inputTextMultiline(label, value, width, height)
+
+Shows a text field of several lines for the string `value`, where Enter starts a new line, and returns `changed, value`. The arguments `width` and `height` default to `0`, which takes the width of the window and the height of a few lines.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    notes = '',
+    ui = function(self)
+        imgui.beginWindow('Notes')
+        local changed
+        changed, self.notes = imgui.inputTextMultiline('Notes', self.notes, 400, 160)
         imgui.endWindow()
     end,
 })
@@ -458,6 +558,51 @@ scene.push({
 })
 ```
 
+### imgui.beginListBox(label, width, height)
+
+Starts a framed list that scrolls, which usually holds [`imgui.selectable`](#imguiselectablelabel-selected) items, and returns whether it shows. The function `imgui.endListBox` must follow only when it returned `true`. The arguments `width` and `height` default to `0`, which takes the width of an item and the height of about seven items.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    level = 1,
+    ui = function(self)
+        imgui.beginWindow('Levels')
+        if imgui.beginListBox('Levels', 300, 200) then
+            for index, name in ipairs({'Forest', 'Cave', 'Castle'}) do
+                if imgui.selectable(name, self.level == index) then
+                    self.level = index
+                end
+            end
+            imgui.endListBox()
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.endListBox()
+
+Ends the list that `beginListBox` started when it returned `true`.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Inventory')
+        if imgui.beginListBox('Items') then
+            imgui.selectable('Sword', true)
+            imgui.endListBox()
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
 ### imgui.progressBar(fraction, width, height, overlay)
 
 Shows a bar filled to `fraction`, from 0 to 1. The argument `width` is `-1` by default, which fills the width of the window. The argument `height` is `0` by default, which uses the height of a line. The argument `overlay` is text drawn on the bar, and without it the bar shows the percentage.
@@ -527,6 +672,170 @@ scene.push({
     ui = function(self)
         imgui.beginWindow('Character')
         imgui.image(portrait, 128, 128)
+        imgui.endWindow()
+    end,
+})
+```
+
+## Menus
+
+A bar of menus runs along the top of a window that `beginWindow` opened with `menuBar`, or along the top of the visible area for the main bar. A menu opens from a bar or from another menu, and its items run code when the player chooses them. Each `begin` function returns whether its part shows, and its `end` function must follow only when it returned `true`.
+
+### imgui.beginMainMenuBar()
+
+Starts the bar of menus along the top of the visible area and returns whether it shows. The function `imgui.endMainMenuBar` must follow only when it returned `true`.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        if imgui.beginMainMenuBar() then
+            if imgui.beginMenu('Debug') then
+                if imgui.menuItem('Reload level', 'F5') then
+                    print('reloading')
+                end
+                imgui.endMenu()
+            end
+            imgui.endMainMenuBar()
+        end
+    end,
+})
+```
+
+### imgui.endMainMenuBar()
+
+Ends the bar that `beginMainMenuBar` started when it returned `true`.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        if imgui.beginMainMenuBar() then
+            imgui.menuItem('Pause')
+            imgui.endMainMenuBar()
+        end
+    end,
+})
+```
+
+### imgui.beginMenuBar()
+
+Starts the bar of menus of the current window, which `beginWindow` opened with `menuBar = true`, and returns whether it shows. The function `imgui.endMenuBar` must follow only when it returned `true`.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Editor', {menuBar = true})
+        if imgui.beginMenuBar() then
+            if imgui.beginMenu('File') then
+                imgui.menuItem('Save', 'Ctrl+S')
+                imgui.endMenu()
+            end
+            imgui.endMenuBar()
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.endMenuBar()
+
+Ends the bar that `beginMenuBar` started when it returned `true`.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Map', {menuBar = true})
+        if imgui.beginMenuBar() then
+            imgui.menuItem('Zoom in')
+            imgui.endMenuBar()
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.beginMenu(label, enabled)
+
+Shows the title of a menu in a bar or in another menu and returns `true` while the menu is open, so its items follow. The function `imgui.endMenu` must follow only when it returned `true`. The argument `enabled` defaults to `true`, and `false` shows the title dimmed and keeps the menu closed.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    unlocked = true,
+    ui = function(self)
+        imgui.beginWindow('Level', {menuBar = true})
+        if imgui.beginMenuBar() then
+            if imgui.beginMenu('Spawn') then
+                if imgui.beginMenu('Enemies', self.unlocked) then
+                    imgui.menuItem('Slime')
+                    imgui.endMenu()
+                end
+                imgui.endMenu()
+            end
+            imgui.endMenuBar()
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.endMenu()
+
+Ends the menu that `beginMenu` opened when it returned `true`.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Scene', {menuBar = true})
+        if imgui.beginMenuBar() then
+            if imgui.beginMenu('View') then
+                imgui.menuItem('Grid')
+                imgui.endMenu()
+            end
+            imgui.endMenuBar()
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.menuItem(label, shortcut, selected, enabled)
+
+Shows an item of a menu and returns `true` in the frame the player chooses it, which closes the menu. The string `shortcut` only shows next to the label, so the app handles the keys itself. The boolean `selected` shows a check mark, and `enabled` defaults to `true`, while `false` dims the item so the player cannot choose it.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    colliders = false,
+    ui = function(self)
+        imgui.beginWindow('Physics', {menuBar = true})
+        if imgui.beginMenuBar() then
+            if imgui.beginMenu('View') then
+                if imgui.menuItem('Show colliders', nil, self.colliders) then
+                    self.colliders = not self.colliders
+                end
+                imgui.endMenu()
+            end
+            imgui.endMenuBar()
+        end
         imgui.endWindow()
     end,
 })
@@ -888,6 +1197,33 @@ scene.push({
 })
 ```
 
+### imgui.beginPopupModal(name)
+
+Starts the popup that `openPopup` opened as a modal window, which dims the windows under it, takes their input until it closes and sizes itself to its content, and returns `true` while it is open. The function `imgui.endPopup` must follow only when it returned `true`, and `imgui.closeCurrentPopup` closes it.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Saves')
+        if imgui.button('Delete save') then
+            imgui.openPopup('Confirm')
+        end
+        if imgui.beginPopupModal('Confirm') then
+            imgui.text('Delete the save for good?')
+            if imgui.button('Delete') then
+                print('deleted')
+                imgui.closeCurrentPopup()
+            end
+            imgui.endPopup()
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
 ### imgui.endPopup()
 
 Ends the content of the popup `beginPopup` started.
@@ -950,6 +1286,90 @@ scene.push({
         imgui.button('Paint')
         if imgui.isItemHovered() then
             imgui.setTooltip('Paints the selected tile')
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.isItemActive()
+
+Returns whether the last widget is active, such as a button held down or a slider being dragged.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    charge = 0,
+    ui = function(self)
+        imgui.beginWindow('Weapon')
+        imgui.button('Charge')
+        if imgui.isItemActive() then
+            self.charge = self.charge + 1
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.isItemClicked()
+
+Returns whether the player clicked the last widget in this frame, also a widget that does not report presses itself, such as text.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('World')
+        imgui.text('Seed 4521')
+        if imgui.isItemClicked() then
+            print('copy the seed')
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.beginTooltip()
+
+Starts a tooltip next to the pointer that holds any widgets and returns whether it shows. The function `imgui.endTooltip` must follow only when it returned `true`. Call it while [`imgui.isItemHovered`](#imguiisitemhovered) is `true` to explain the last widget.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Shop')
+        imgui.button('Potion')
+        if imgui.isItemHovered() and imgui.beginTooltip() then
+            imgui.text('Heals 50 points')
+            imgui.progressBar(0.5)
+            imgui.endTooltip()
+        end
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.endTooltip()
+
+Ends the tooltip that `beginTooltip` started when it returned `true`.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Car')
+        imgui.text('Speed')
+        if imgui.isItemHovered() and imgui.beginTooltip() then
+            imgui.text('Meters per second')
+            imgui.endTooltip()
         end
         imgui.endWindow()
     end,
@@ -1051,6 +1471,86 @@ scene.push({
         imgui.text('Above')
         imgui.dummy(0, 60)
         imgui.text('Below')
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.indent(width)
+
+Moves the next widgets of the window to the right by `width`, or by the indent of the theme without it, until `imgui.unindent` moves them back by the same amount.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Party')
+        imgui.text('Player')
+        imgui.indent()
+        imgui.text('Health 80')
+        imgui.unindent()
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.unindent(width)
+
+Moves the next widgets back to the left by `width`, or by the indent of the theme without it.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Layout')
+        imgui.indent(40)
+        imgui.text('Nested')
+        imgui.unindent(40)
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.beginGroup()
+
+Starts a group of widgets that lays out as one item until `imgui.endGroup`, so `sameLine` puts the next widget beside the whole group and `isItemHovered` asks about all of it.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Party')
+        imgui.beginGroup()
+        imgui.text('Hero')
+        imgui.text('Level 7')
+        imgui.endGroup()
+        imgui.sameLine()
+        imgui.button('Equip')
+        imgui.endWindow()
+    end,
+})
+```
+
+### imgui.endGroup()
+
+Ends the group that `beginGroup` started.
+
+```lua
+local imgui = require('haylen.imgui')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        imgui.beginWindow('Wallet')
+        imgui.beginGroup()
+        imgui.text('Gold 40')
+        imgui.endGroup()
         imgui.endWindow()
     end,
 })

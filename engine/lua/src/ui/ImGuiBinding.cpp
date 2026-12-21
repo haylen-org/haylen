@@ -105,7 +105,7 @@ int ImGuiBinding::returnChanged(lua_State* L, bool changed, int values) {
     return values + 1;
 }
 
-// Opens a window with `beginWindow(name[, {x, y, width, height, closable, noTitleBar, noResize, noMove, autoResize}])` and returns whether it is visible and, for closable windows, whether it is still open.
+// Opens a window with `beginWindow(name[, {x, y, width, height, closable, noTitleBar, noResize, noMove, autoResize, menuBar}])` and returns whether it is visible and, for closable windows, whether it is still open.
 int ImGuiBinding::beginWindow(lua_State* L) {
     haylen::ui::Backend& backend = requireFrame(L);
     ImGuiWindowFlags flags = ImGuiWindowFlags_None;
@@ -120,6 +120,7 @@ int ImGuiBinding::beginWindow(lua_State* L) {
         bool noResize = false;
         bool noMove = false;
         bool autoResize = false;
+        bool menuBar = false;
 
         // The options of a window that draws every frame are read in one pass over the keys the table holds.
         // clang-format off
@@ -142,6 +143,8 @@ int ImGuiBinding::beginWindow(lua_State* L) {
                 lua::Table::readValue(L, key, noMove);
             } else if (key == "autoResize") {
                 lua::Table::readValue(L, key, autoResize);
+            } else if (key == "menuBar") {
+                lua::Table::readValue(L, key, menuBar);
             }
         });
         // clang-format on
@@ -158,6 +161,7 @@ int ImGuiBinding::beginWindow(lua_State* L) {
         flags |= noResize ? ImGuiWindowFlags_NoResize : ImGuiWindowFlags_None;
         flags |= noMove ? ImGuiWindowFlags_NoMove : ImGuiWindowFlags_None;
         flags |= autoResize ? ImGuiWindowFlags_AlwaysAutoResize : ImGuiWindowFlags_None;
+        flags |= menuBar ? ImGuiWindowFlags_MenuBar : ImGuiWindowFlags_None;
     }
 
     bool open = true;
@@ -200,9 +204,29 @@ int ImGuiBinding::textWrapped(lua_State* L) {
     return 0;
 }
 
+int ImGuiBinding::bulletText(lua_State* L) {
+    (void)requireFrame(L);
+    ImGui::Bullet();
+    ImGui::TextUnformatted(readLabel(L, 1));
+    return 0;
+}
+
 int ImGuiBinding::button(lua_State* L) {
     (void)requireFrame(L);
     lua::Stack::push(L, ImGui::Button(readLabel(L, 1), readOptionalSize(L, 2)));
+    return 1;
+}
+
+int ImGuiBinding::smallButton(lua_State* L) {
+    (void)requireFrame(L);
+    lua::Stack::push(L, ImGui::SmallButton(readLabel(L, 1)));
+    return 1;
+}
+
+// Shows one choice of a group with `radioButton(label, active)` and returns whether the player pressed it.
+int ImGuiBinding::radioButton(lua_State* L) {
+    (void)requireFrame(L);
+    lua::Stack::push(L, ImGui::RadioButton(readLabel(L, 1), lua_toboolean(L, 2) != 0));
     return 1;
 }
 
@@ -261,10 +285,27 @@ int ImGuiBinding::dragFloat(lua_State* L) {
     return returnChanged(L, changed, 1);
 }
 
+int ImGuiBinding::dragInt(lua_State* L) {
+    (void)requireFrame(L);
+    auto value = lua::Stack::read<int>(L, 2);
+    const bool changed = ImGui::DragInt(readLabel(L, 1), &value, lua::Converter<float>::readOr(L, 3, 1.0), static_cast<int>(luaL_optinteger(L, 4, 0)), static_cast<int>(luaL_optinteger(L, 5, 0)));
+    lua::Stack::push(L, value);
+    return returnChanged(L, changed, 1);
+}
+
 int ImGuiBinding::inputText(lua_State* L) {
     (void)requireFrame(L);
     std::string value = lua::Stack::read<std::string>(L, 2);
     const bool changed = lua_isnoneornil(L, 3) ? ImGui::InputText(readLabel(L, 1), &value) : ImGui::InputTextWithHint(readLabel(L, 1), readLabel(L, 3), &value);
+    lua::Stack::push(L, value);
+    return returnChanged(L, changed, 1);
+}
+
+// Edits text of several lines with `inputTextMultiline(label, value[, width, height])`, where Enter starts a new line.
+int ImGuiBinding::inputTextMultiline(lua_State* L) {
+    (void)requireFrame(L);
+    std::string value = lua::Stack::read<std::string>(L, 2);
+    const bool changed = ImGui::InputTextMultiline(readLabel(L, 1), &value, readOptionalSize(L, 3));
     lua::Stack::push(L, value);
     return returnChanged(L, changed, 1);
 }
@@ -322,6 +363,78 @@ int ImGuiBinding::selectable(lua_State* L) {
     return 1;
 }
 
+// Opens a framed list of selectables with `beginListBox(label[, width, height])`, which `endListBox` closes only when it returned `true`.
+int ImGuiBinding::beginListBox(lua_State* L) {
+    (void)requireFrame(L);
+    lua::Stack::push(L, ImGui::BeginListBox(readLabel(L, 1), readOptionalSize(L, 2)));
+    return 1;
+}
+
+int ImGuiBinding::endListBox(lua_State* L) {
+    (void)requireFrame(L);
+    ImGui::EndListBox();
+    return 0;
+}
+
+// The bar of menus along the top of the visible area is a window of its own, so it keeps the fingers like the windows that `beginWindow` opens.
+int ImGuiBinding::beginMainMenuBar(lua_State* L) {
+    haylen::ui::Backend& backend = requireFrame(L);
+    const bool open = ImGui::BeginMainMenuBar();
+    if (open) {
+        backend.markImmediateWindow();
+    }
+
+    lua::Stack::push(L, open);
+    return 1;
+}
+
+int ImGuiBinding::endMainMenuBar(lua_State* L) {
+    (void)requireFrame(L);
+    ImGui::EndMainMenuBar();
+    return 0;
+}
+
+int ImGuiBinding::beginMenuBar(lua_State* L) {
+    (void)requireFrame(L);
+    lua::Stack::push(L, ImGui::BeginMenuBar());
+    return 1;
+}
+
+int ImGuiBinding::endMenuBar(lua_State* L) {
+    (void)requireFrame(L);
+    ImGui::EndMenuBar();
+    return 0;
+}
+
+// Opens a menu of a bar or of another menu with `beginMenu(label[, enabled])`. An open menu is a window of its own, so it keeps the fingers like a popup.
+int ImGuiBinding::beginMenu(lua_State* L) {
+    haylen::ui::Backend& backend = requireFrame(L);
+    const bool enabled = lua_isnoneornil(L, 2) || lua_toboolean(L, 2) != 0;
+    const bool open = ImGui::BeginMenu(readLabel(L, 1), enabled);
+    if (open) {
+        backend.markImmediateWindow();
+    }
+
+    lua::Stack::push(L, open);
+    return 1;
+}
+
+int ImGuiBinding::endMenu(lua_State* L) {
+    (void)requireFrame(L);
+    ImGui::EndMenu();
+    return 0;
+}
+
+// Shows an item of a menu with `menuItem(label[, shortcut, selected, enabled])` and returns whether the player chose it, where the shortcut is only the text shown next to the label.
+int ImGuiBinding::menuItem(lua_State* L) {
+    (void)requireFrame(L);
+    const char* shortcut = luaL_optstring(L, 2, nullptr);
+    const bool selected = lua_toboolean(L, 3) != 0;
+    const bool enabled = lua_isnoneornil(L, 4) || lua_toboolean(L, 4) != 0;
+    lua::Stack::push(L, ImGui::MenuItem(readLabel(L, 1), shortcut, selected, enabled));
+    return 1;
+}
+
 int ImGuiBinding::treeNode(lua_State* L) {
     (void)requireFrame(L);
     lua::Stack::push(L, ImGui::TreeNode(readLabel(L, 1)));
@@ -366,6 +479,31 @@ int ImGuiBinding::spacing(lua_State* L) {
 int ImGuiBinding::dummy(lua_State* L) {
     (void)requireFrame(L);
     ImGui::Dummy({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)});
+    return 0;
+}
+
+int ImGuiBinding::indent(lua_State* L) {
+    (void)requireFrame(L);
+    ImGui::Indent(lua::Converter<float>::readOr(L, 1, 0.0));
+    return 0;
+}
+
+int ImGuiBinding::unindent(lua_State* L) {
+    (void)requireFrame(L);
+    ImGui::Unindent(lua::Converter<float>::readOr(L, 1, 0.0));
+    return 0;
+}
+
+// Lays the widgets up to `endGroup` out as one item, so `sameLine` and `isItemHovered` take the whole group.
+int ImGuiBinding::beginGroup(lua_State* L) {
+    (void)requireFrame(L);
+    ImGui::BeginGroup();
+    return 0;
+}
+
+int ImGuiBinding::endGroup(lua_State* L) {
+    (void)requireFrame(L);
+    ImGui::EndGroup();
     return 0;
 }
 
@@ -513,6 +651,31 @@ int ImGuiBinding::isItemHovered(lua_State* L) {
     return 1;
 }
 
+int ImGuiBinding::isItemActive(lua_State* L) {
+    (void)requireFrame(L);
+    lua::Stack::push(L, ImGui::IsItemActive());
+    return 1;
+}
+
+int ImGuiBinding::isItemClicked(lua_State* L) {
+    (void)requireFrame(L);
+    lua::Stack::push(L, ImGui::IsItemClicked());
+    return 1;
+}
+
+// Opens a tooltip of any widgets with `beginTooltip()`, which `endTooltip` closes only when it returned `true`.
+int ImGuiBinding::beginTooltip(lua_State* L) {
+    (void)requireFrame(L);
+    lua::Stack::push(L, ImGui::BeginTooltip());
+    return 1;
+}
+
+int ImGuiBinding::endTooltip(lua_State* L) {
+    (void)requireFrame(L);
+    ImGui::EndTooltip();
+    return 0;
+}
+
 int ImGuiBinding::setTooltip(lua_State* L) {
     (void)requireFrame(L);
     ImGui::SetTooltip("%s", readLabel(L, 1));
@@ -533,6 +696,21 @@ int ImGuiBinding::beginPopup(lua_State* L) {
     const bool open = ImGui::BeginPopup(name);
     paintBars(L, open);
 
+    if (open) {
+        backend.markImmediateWindow();
+    }
+
+    lua::Stack::push(L, open);
+    return 1;
+}
+
+// Opens a popup that `openPopup` named as a modal window with `beginPopupModal(name)`, which dims the windows under it and keeps their input until it closes.
+int ImGuiBinding::beginPopupModal(lua_State* L) {
+    haylen::ui::Backend& backend = requireFrame(L);
+    const char* name = readLabel(L, 1);
+    hideBars();
+    const bool open = ImGui::BeginPopupModal(name, nullptr, ImGuiWindowFlags_AlwaysAutoResize);
+    paintBars(L, open);
     if (open) {
         backend.markImmediateWindow();
     }
@@ -605,17 +783,31 @@ int ImGuiBinding::open(lua_State* L) {
         {"text", &lua::Binding::native<&text>},
         {"textColored", &lua::Binding::native<&textColored>},
         {"textWrapped", &lua::Binding::native<&textWrapped>},
+        {"bulletText", &lua::Binding::native<&bulletText>},
         {"button", &lua::Binding::native<&button>},
+        {"smallButton", &lua::Binding::native<&smallButton>},
+        {"radioButton", &lua::Binding::native<&radioButton>},
         {"checkbox", &lua::Binding::native<&checkbox>},
         {"sliderFloat", &lua::Binding::native<&sliderFloat>},
         {"sliderInt", &lua::Binding::native<&sliderInt>},
         {"dragFloat", &lua::Binding::native<&dragFloat>},
+        {"dragInt", &lua::Binding::native<&dragInt>},
         {"inputText", &lua::Binding::native<&inputText>},
+        {"inputTextMultiline", &lua::Binding::native<&inputTextMultiline>},
         {"inputFloat", &lua::Binding::native<&inputFloat>},
         {"inputInt", &lua::Binding::native<&inputInt>},
         {"colorEdit", &lua::Binding::native<&colorEdit>},
         {"combo", &lua::Binding::native<&combo>},
         {"selectable", &lua::Binding::native<&selectable>},
+        {"beginListBox", &lua::Binding::native<&beginListBox>},
+        {"endListBox", &lua::Binding::native<&endListBox>},
+        {"beginMainMenuBar", &lua::Binding::native<&beginMainMenuBar>},
+        {"endMainMenuBar", &lua::Binding::native<&endMainMenuBar>},
+        {"beginMenuBar", &lua::Binding::native<&beginMenuBar>},
+        {"endMenuBar", &lua::Binding::native<&endMenuBar>},
+        {"beginMenu", &lua::Binding::native<&beginMenu>},
+        {"endMenu", &lua::Binding::native<&endMenu>},
+        {"menuItem", &lua::Binding::native<&menuItem>},
         {"treeNode", &lua::Binding::native<&treeNode>},
         {"treePop", &lua::Binding::native<&treePop>},
         {"collapsingHeader", &lua::Binding::native<&collapsingHeader>},
@@ -623,6 +815,10 @@ int ImGuiBinding::open(lua_State* L) {
         {"sameLine", &lua::Binding::native<&sameLine>},
         {"spacing", &lua::Binding::native<&spacing>},
         {"dummy", &lua::Binding::native<&dummy>},
+        {"indent", &lua::Binding::native<&indent>},
+        {"unindent", &lua::Binding::native<&unindent>},
+        {"beginGroup", &lua::Binding::native<&beginGroup>},
+        {"endGroup", &lua::Binding::native<&endGroup>},
         {"beginChild", &lua::Binding::native<&beginChild>},
         {"endChild", &lua::Binding::native<&endChild>},
         {"beginTabBar", &lua::Binding::native<&beginTabBar>},
@@ -643,9 +839,14 @@ int ImGuiBinding::open(lua_State* L) {
         {"setNextWindowSize", &lua::Binding::native<&setNextWindowSize>},
         {"setNextItemWidth", &lua::Binding::native<&setNextItemWidth>},
         {"isItemHovered", &lua::Binding::native<&isItemHovered>},
+        {"isItemActive", &lua::Binding::native<&isItemActive>},
+        {"isItemClicked", &lua::Binding::native<&isItemClicked>},
         {"setTooltip", &lua::Binding::native<&setTooltip>},
+        {"beginTooltip", &lua::Binding::native<&beginTooltip>},
+        {"endTooltip", &lua::Binding::native<&endTooltip>},
         {"openPopup", &lua::Binding::native<&openPopup>},
         {"beginPopup", &lua::Binding::native<&beginPopup>},
+        {"beginPopupModal", &lua::Binding::native<&beginPopupModal>},
         {"endPopup", &lua::Binding::native<&endPopup>},
         {"closeCurrentPopup", &lua::Binding::native<&closeCurrentPopup>},
         {"pushId", &lua::Binding::native<&pushId>},

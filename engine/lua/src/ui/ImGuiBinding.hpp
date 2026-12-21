@@ -18,7 +18,7 @@ class ImGuiBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 9> kWindowFields{"x", "y", "width", "height", "closable", "noTitleBar", "noResize", "noMove", "autoResize"};
+    static constexpr std::array<std::string_view, 10> kWindowFields{"x", "y", "width", "height", "closable", "noTitleBar", "noResize", "noMove", "autoResize", "menuBar"};
 
     static haylen::ui::Backend& requireFrame(lua_State* L);
     [[nodiscard]] static const char* readLabel(lua_State* L, int index);
@@ -34,17 +34,31 @@ class ImGuiBinding final {
     static int text(lua_State* L);
     static int textColored(lua_State* L);
     static int textWrapped(lua_State* L);
+    static int bulletText(lua_State* L);
     static int button(lua_State* L);
+    static int smallButton(lua_State* L);
+    static int radioButton(lua_State* L);
     static int checkbox(lua_State* L);
     static int sliderFloat(lua_State* L);
     static int sliderInt(lua_State* L);
     static int dragFloat(lua_State* L);
+    static int dragInt(lua_State* L);
     static int inputText(lua_State* L);
+    static int inputTextMultiline(lua_State* L);
     static int inputFloat(lua_State* L);
     static int inputInt(lua_State* L);
     static int colorEdit(lua_State* L);
     static int combo(lua_State* L);
     static int selectable(lua_State* L);
+    static int beginListBox(lua_State* L);
+    static int endListBox(lua_State* L);
+    static int beginMainMenuBar(lua_State* L);
+    static int endMainMenuBar(lua_State* L);
+    static int beginMenuBar(lua_State* L);
+    static int endMenuBar(lua_State* L);
+    static int beginMenu(lua_State* L);
+    static int endMenu(lua_State* L);
+    static int menuItem(lua_State* L);
     static int treeNode(lua_State* L);
     static int treePop(lua_State* L);
     static int collapsingHeader(lua_State* L);
@@ -52,6 +66,10 @@ class ImGuiBinding final {
     static int sameLine(lua_State* L);
     static int spacing(lua_State* L);
     static int dummy(lua_State* L);
+    static int indent(lua_State* L);
+    static int unindent(lua_State* L);
+    static int beginGroup(lua_State* L);
+    static int endGroup(lua_State* L);
     static int beginChild(lua_State* L);
     static int endChild(lua_State* L);
     static int beginTabBar(lua_State* L);
@@ -72,9 +90,14 @@ class ImGuiBinding final {
     static int setNextWindowSize(lua_State* L);
     static int setNextItemWidth(lua_State* L);
     static int isItemHovered(lua_State* L);
+    static int isItemActive(lua_State* L);
+    static int isItemClicked(lua_State* L);
     static int setTooltip(lua_State* L);
+    static int beginTooltip(lua_State* L);
+    static int endTooltip(lua_State* L);
     static int openPopup(lua_State* L);
     static int beginPopup(lua_State* L);
+    static int beginPopupModal(lua_State* L);
     static int endPopup(lua_State* L);
     static int closeCurrentPopup(lua_State* L);
     static int pushId(lua_State* L);

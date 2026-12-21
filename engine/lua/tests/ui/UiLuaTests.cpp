@@ -652,8 +652,12 @@ TEST_F(UiLuaTest, DrawsImmediateWindowsInsideScenes) {
         results = {}
         scene.push({
             ui = function(self)
-                local visible, open = imgui.beginWindow('Debug', {x = 10, y = 10, width = 500, height = 700, closable = true})
+                local visible, open = imgui.beginWindow('Debug', {x = 10, y = 10, width = 500, height = 700, closable = true, menuBar = true})
                 if visible then
+                    if imgui.beginMenuBar() then
+                        if imgui.beginMenu('File') then results.item = imgui.menuItem('Save', 'Ctrl+S', false, true) imgui.endMenu() end
+                        imgui.endMenuBar()
+                    end
                     imgui.text('Frame')
                     imgui.textColored('#FFFF0000', 'Red')
                     imgui.textWrapped('Wrapped text')
@@ -688,6 +692,18 @@ TEST_F(UiLuaTest, DrawsImmediateWindowsInsideScenes) {
                     imgui.setNextItemWidth(100) imgui.pushId('scope') imgui.popId()
                     imgui.pushFont('default', 40) imgui.text('Big') imgui.popFont()
                     results.hovered = imgui.isItemHovered()
+                    results.small = imgui.smallButton('Small')
+                    results.radio = imgui.radioButton('Radio', true)
+                    results.dragInt = select(2, imgui.dragInt('Steps', 4, 1, 0, 9))
+                    results.notes = select(2, imgui.inputTextMultiline('Notes', 'a\nb', 200, 60))
+                    imgui.bulletText('Point')
+                    if imgui.beginListBox('List', 200, 60) then imgui.selectable('Row', true) imgui.endListBox() end
+                    imgui.indent(10) imgui.unindent(10)
+                    imgui.beginGroup() imgui.text('Grouped') imgui.endGroup()
+                    results.active = imgui.isItemActive() or imgui.isItemClicked()
+                    if imgui.beginTooltip() then imgui.text('Tip') imgui.endTooltip() end
+                    imgui.openPopup('modal')
+                    if imgui.beginPopupModal('modal') then imgui.text('Sure?') imgui.closeCurrentPopup() imgui.endPopup() end
                     imgui.openPopup('popup')
                     if imgui.beginPopup('popup') then imgui.text('Popup') imgui.closeCurrentPopup() imgui.endPopup() end
                     imgui.setTooltip('tip')
@@ -695,6 +711,7 @@ TEST_F(UiLuaTest, DrawsImmediateWindowsInsideScenes) {
                 imgui.endWindow()
                 imgui.setNextWindowPos(600, 10, true) imgui.setNextWindowSize(200, 100, true)
                 imgui.beginWindow('Second') imgui.endWindow()
+                if imgui.beginMainMenuBar() then imgui.menuItem('Quit') imgui.endMainMenuBar() end
                 results.open = open
                 results.fps = imgui.framerate() >= 0
             end,
@@ -705,6 +722,7 @@ TEST_F(UiLuaTest, DrawsImmediateWindowsInsideScenes) {
     ASSERT_EQ(getEngine().getError(), nullptr) << getEngine().getError()->what();
     EXPECT_EQ(fixture.lua("return tostring(results.button) .. ' ' .. tostring(results.check) .. ' ' .. results.slider .. ' ' .. results.sliderInt .. ' ' .. results.drag"), "false true 0.5 3 2.0");
     EXPECT_EQ(fixture.lua("return results.text .. ' ' .. results.float .. ' ' .. results.int .. ' ' .. results.color .. ' ' .. results.combo .. ' ' .. tostring(results.open) .. ' ' .. tostring(results.fps)"), "Ana 1.5 7 #FF336699 2 true true");
+    EXPECT_EQ(fixture.lua("return tostring(results.small) .. ' ' .. tostring(results.radio) .. ' ' .. results.dragInt .. ' ' .. tostring(results.notes == 'a\\nb') .. ' ' .. tostring(results.active) .. ' ' .. tostring(results.item)"), "false false 4 true false nil");
     EXPECT_NE(fixture.lua("require('haylen.imgui').text('late')").find("only be used while a frame is running"), std::string::npos);
 }
 
