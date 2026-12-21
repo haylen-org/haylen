@@ -34,8 +34,8 @@ class NativeBinding final {
     static int findSymbol(lua_State* L);
     static int callback(lua_State* L);
     static int getPointer(lua_State* L);
-    static int isFreed(lua_State* L);
-    static int freeCallback(lua_State* L);
+    static int isReleased(lua_State* L);
+    static int releaseCallback(lua_State* L);
     static int open(lua_State* L);
 
     // Pushes the `ffi` module of Varn, which turns loaded libraries into callable namespaces.

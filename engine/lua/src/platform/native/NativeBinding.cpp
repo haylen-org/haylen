@@ -115,13 +115,13 @@ int NativeBinding::getPointer(lua_State* L) {
     return 1;
 }
 
-int NativeBinding::isFreed(lua_State* L) {
+int NativeBinding::isReleased(lua_State* L) {
     lua_pushboolean(L, getStorage(L) == nullptr ? 1 : 0);
     return 1;
 }
 
-// Frees the function pointer, which native code must no longer call. Freeing twice does nothing.
-int NativeBinding::freeCallback(lua_State* L) {
+// Releases the function pointer, which native code must no longer call. Releasing twice does nothing.
+int NativeBinding::releaseCallback(lua_State* L) {
     std::shared_ptr<haylen::platform::NativeCallback>& storage = getStorage(L);
     if (storage == nullptr) {
         return 0;
@@ -140,7 +140,7 @@ void NativeBinding::pushFfi(lua_State* L) {
 }
 
 int NativeBinding::open(lua_State* L) {
-    lua::ClassBuilder<haylen::platform::NativeCallback>(L).property("pointer", &getPointer).property("freed", &isFreed).function("free", &lua::Binding::native<&freeCallback>).install();
+    lua::ClassBuilder<haylen::platform::NativeCallback>(L).property("pointer", &getPointer).property("released", &isReleased).function("release", &lua::Binding::native<&releaseCallback>).install();
 
     const luaL_Reg functions[] = {
         {"available", &available}, {"load", &lua::Binding::native<&load>}, {"findSymbol", &lua::Binding::native<&findSymbol>}, {"callback", &lua::Binding::native<&callback>}, {nullptr, nullptr},

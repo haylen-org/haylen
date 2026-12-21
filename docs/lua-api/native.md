@@ -130,7 +130,7 @@ A copied pointer outlives the native call, but the memory it points to may not. 
 
 An error raised in `fn` stops the app with the error screen, and native code goes on as if `fn` had returned. A range whose count arrives negative does not call `fn`, and it stops the app with `The native callback received the negative length <count> for "<name>".`.
 
-A callback lives until `callback:free()`, even when Lua no longer holds it, because native code may keep its pointer. When the app stops, every callback of the app stops calling Lua. A call that arrives afterwards, even after the app restarted, does nothing. A callback that must return a value to native code at once is a Varn `ffi.cast` callback instead, as the [native code guide](../platform/native.md#callbacks) explains.
+A callback lives until `callback:release()`, even when Lua no longer holds it, because native code may keep its pointer. When the app stops, every callback of the app stops calling Lua. A call that arrives afterwards, even after the app restarted, does nothing. A callback that must return a value to native code at once is a Varn `ffi.cast` callback instead, as the [native code guide](../platform/native.md#callbacks) explains.
 
 A declaration that is not a C function type returning `void`, or that has a parameter of an unknown type, a structure passed by value or a range without a count, raises an error that names the problem. The [errors](#errors) section lists them.
 
@@ -157,23 +157,23 @@ local visitor = native.callback('void (int32_t index, const char* label)', funct
     print('Visited', index, label)
 end, {thread = 'frame'})
 lib.native_test_visit(3, visitor.pointer)
-visitor:free()
+visitor:release()
 ```
 
 ## NativeCallback
 
 A `NativeCallback`, named `haylen.NativeCallback` in messages, is the C function pointer that [`native.callback`](#nativecallbackdeclaration-fn-options) returns.
 
-### callback:free()
+### callback:release()
 
-Releases the function pointer. Native code must no longer call it. Freeing twice does nothing.
+Releases the function pointer. Native code must no longer call it. Releasing twice does nothing.
 
 ### Properties
 
 | Property | Type | Meaning |
 | --- | --- | --- |
-| `pointer` | light userdata | The C function pointer, which an `ffi` function takes for any pointer parameter, a function pointer included. Reading it after `free` raises `This "haylen.NativeCallback" was already released.`. |
-| `freed` | boolean | Whether `free` was called. |
+| `pointer` | light userdata | The C function pointer, which an `ffi` function takes for any pointer parameter, a function pointer included. Reading it after `release` raises `This "haylen.NativeCallback" was already released.`. |
+| `released` | boolean | Whether `release` was called. |
 
 The properties are read-only.
 
@@ -183,9 +183,9 @@ local native = require('haylen.native')
 local done = native.callback('void (int status)', function(status)
     print('Finished with', status)
 end)
-print(done.pointer, done.freed) -- false
-done:free()
-print(done.freed) -- true
+print(done.pointer, done.released) -- false
+done:release()
+print(done.released) -- true
 ```
 
 ## The C interface of the engine

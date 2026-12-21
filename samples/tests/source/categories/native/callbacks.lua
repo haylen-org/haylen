@@ -32,9 +32,9 @@ function Callbacks:enter()
     self:run()
 end
 
--- Callbacks live until they are freed, so the ones of the previous run go before new ones take their place.
+-- Callbacks live until they are released, so the ones of the previous run go before new ones take their place.
 function Callbacks:run()
-    self:free()
+    self:releaseCallbacks()
     self.checks:clear()
     haylen.spawn(function()
         if native.available() then
@@ -125,17 +125,17 @@ function Callbacks:runPage()
     checks:skip('Callbacks of the library', 'The browser has no native callbacks, so the callbacks of "ffi.cast", during the call and at the next frame, run only where native libraries load.')
 end
 
-function Callbacks:free()
+function Callbacks:releaseCallbacks()
     for _, name in ipairs({'atOnce', 'later', 'reporter'}) do
         if self[name] then
-            self[name]:free()
+            self[name]:release()
             self[name] = nil
         end
     end
 end
 
 function Callbacks:exit()
-    self:free()
+    self:releaseCallbacks()
     Callbacks.super.exit(self)
 end
 

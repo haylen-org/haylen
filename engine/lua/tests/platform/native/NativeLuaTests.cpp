@@ -142,8 +142,8 @@ TEST_F(NativeLuaTest, RunsFrameCallbacksAtOnceAndOthersAtTheNextFrame) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(visits, ',')"), "frame:0zero,frame:1one,ffi:0zero,any:0zero,any:1one");
 
-    fixture.runLua("later:free() later:free()");
-    EXPECT_EQ(fixture.lua("return later.freed and not atOnce.freed"), "true");
+    fixture.runLua("later:release() later:release()");
+    EXPECT_EQ(fixture.lua("return later.released and not atOnce.released"), "true");
     EXPECT_NE(fixture.lua("return later.pointer").find("was already released"), std::string::npos);
     EXPECT_NE(fixture.lua("native.callback('void (int)', print, {thread = 'main'})").find("is \"any\" or \"frame\""), std::string::npos);
     EXPECT_NE(fixture.lua("native.callback('int (int)', print)").find("returns nothing"), std::string::npos);
