@@ -35,7 +35,7 @@ The device records each frame into two command buffers: one for the copies into 
 - The pixels of images go through staging memory that stays mapped, in chunks that each frame reuses once the GPU finished it.
 - The descriptor sets of textures and samplers are made once for each choice of images and samplers, so a frame that binds what the frame before bound writes no descriptor.
 - The descriptor set of the uniform blocks of a layout points, for each block, at a buffer of the uniform ring or at the uniform buffer of the bindings, whose offset is the dynamic offset of the block. A set goes with any of its buffers, when the ring destroys one after a burst or in a trim or when the engine destroys a uniform buffer, so a buffer that takes the same handle later never finds it. `readPools` reports the descriptor sets that the device holds as `descriptorSets`.
-- Memory comes from the Vulkan Memory Allocator, and released objects wait in a release queue for the frames that may use them.
+- Memory comes from the Vulkan Memory Allocator, and released objects wait in the retire queue of the device for the frames that may use them.
 
 Passes draw with dynamic rendering where the GPU has it, from Vulkan 1.3 or through its extension. Elsewhere the device makes a render pass for each choice of formats, sample counts and load and store actions, and a framebuffer for each set of views, once. Images rest in one layout, and a pass moves its attachments out of it with barriers and back when it ends.
 

@@ -10,12 +10,12 @@
 
 #include <volk.h>
 
+#include "gpu/vulkan/Retired.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::vulkan {
 
 class Context;
-class ReleaseQueue;
 
 // The render passes and framebuffers of a device whose GPU lacks dynamic rendering. A render pass is made once for each choice of formats, sample counts, load and store actions and resolves, and a framebuffer once for each render pass, set of image views and size. The attachments keep their layouts through a pass, since the device moves them in and out of those layouts with barriers of its own. A pass that resolves its depth is made through the second version of render passes, which a GPU that resolves depth has, and every other pass through the first.
 class RenderPassCache final {
@@ -46,7 +46,7 @@ class RenderPassCache final {
     // The views of a framebuffer in the order of the attachments of its render pass: the colors, the images that resolve them, the depth and stencil image and the image that resolves its depth.
     static constexpr std::size_t kMaxViews = Device::kMaxColorTargets * 2 + 2;
 
-    RenderPassCache(const Context& owner, ReleaseQueue& releases) noexcept : context(owner), releaseQueue(releases) {}
+    RenderPassCache(const Context& owner, Retired::Queue& releases) noexcept : context(owner), releaseQueue(releases) {}
     ~RenderPassCache();
     RenderPassCache(const RenderPassCache&) = delete;
     RenderPassCache& operator=(const RenderPassCache&) = delete;
@@ -78,7 +78,7 @@ class RenderPassCache final {
     [[nodiscard]] static VkAttachmentReference2 toVersion2(const VkAttachmentReference& reference, VkImageAspectFlags aspects) noexcept;
 
     const Context& context;
-    ReleaseQueue& releaseQueue;
+    Retired::Queue& releaseQueue;
     std::vector<std::pair<PassKey, VkRenderPass>> renderPasses;
     std::unordered_map<FramebufferKey, VkFramebuffer, FramebufferHash> framebuffers;
 };

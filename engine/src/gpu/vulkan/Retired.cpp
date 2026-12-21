@@ -1,57 +1,10 @@
-#include "gpu/vulkan/ReleaseQueue.hpp"
-
-#include <algorithm>
+#include "gpu/vulkan/Retired.hpp"
 
 #include "gpu/vulkan/Context.hpp"
 
 namespace haylen::gpu::vulkan {
 
-ReleaseQueue::~ReleaseQueue() {
-    clear();
-}
-
-ReleaseQueue::Hold::Hold(ReleaseQueue& owner) : queue(&owner) {
-    const std::size_t needed = owner.pending.size() + owner.held + 1;
-    if (owner.pending.capacity() < needed) {
-        owner.pending.reserve(std::max(needed, owner.pending.capacity() * 2));
-    }
-
-    ++owner.held;
-}
-
-ReleaseQueue::Hold::~Hold() {
-    if (queue != nullptr) {
-        queue->forgo();
-    }
-}
-
-void ReleaseQueue::forgo() noexcept {
-    --held;
-}
-
-void ReleaseQueue::push(Object object, std::uint64_t serial) noexcept {
-    --held;
-    pending.emplace_back(serial, object);
-}
-
-void ReleaseQueue::collect(std::uint64_t completed) {
-    const auto end = std::ranges::find_if(pending, [completed](const auto& entry) { return entry.first > completed; });
-    for (auto entry = pending.begin(); entry != end; ++entry) {
-        destroy(entry->second);
-    }
-
-    pending.erase(pending.begin(), end);
-}
-
-void ReleaseQueue::clear() {
-    for (const auto& entry : pending) {
-        destroy(entry.second);
-    }
-
-    pending.clear();
-}
-
-void ReleaseQueue::destroy(const Object& object) const {
+void Retired::destroy(const Context& context, const Object& object) noexcept {
     const VkDevice device = context.getDevice();
     const VolkDeviceTable& vk = context.getFunctions();
     if (const auto* buffer = std::get_if<Buffer>(&object)) {

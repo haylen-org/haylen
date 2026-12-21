@@ -10,13 +10,16 @@
 
 namespace haylen::gpu::metal {
 
-Swapchain::Swapchain(id<MTLDevice> metal, Graveyard& retired, int samples, bool tileMemory) : device(metal), graveyard(retired), sampleCount(samples), memoryless(tileMemory) {}
+// The swapchain holds the room of its drawable and its two attachments in the retire queue for as long as it lives.
+Swapchain::Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory) : device(metal), retiredObjects(retired), recordingFrame(frame), sampleCount(samples), memoryless(tileMemory) {
+    retired.hold(3).keep();
+}
 
 Swapchain::~Swapchain() {
     stopLink();
-    graveyard.retire(drawable);
-    graveyard.retire(depth);
-    graveyard.retire(multisample);
+    retiredObjects.retire(drawable, recordingFrame);
+    retiredObjects.retire(depth, recordingFrame);
+    retiredObjects.retire(multisample, recordingFrame);
 }
 
 void Swapchain::attach(const Surface& surface) {
@@ -44,10 +47,11 @@ void Swapchain::attach(const Surface& surface) {
     }
 }
 
-// The frame that records may draw the drawable already, which then waits for the frame in the graveyard.
+// The frame that records may draw the drawable already, which then waits for the frame in the retire queue, while the next drawable takes a room of its own.
 void Swapchain::detach() {
+    retiredObjects.hold().keep();
     stopLink();
-    graveyard.retire(drawable);
+    retiredObjects.retire(drawable, recordingFrame);
     layer = nil;
     drawable = nil;
     drawn = false;
@@ -179,16 +183,21 @@ bool Swapchain::present(id<MTLCommandBuffer> commands) {
     return true;
 }
 
-// The attachments of the old size may still be drawn by frames in flight, so they wait for them in the graveyard.
+// The attachments of the old size may still be drawn by frames in flight, so they wait for them in the retire queue, while the new ones take rooms of their own.
 void Swapchain::makeAttachments(NSUInteger pixelWidth, NSUInteger pixelHeight) {
     if (depth != nil && depth.width == pixelWidth && depth.height == pixelHeight) {
         return;
     }
 
-    graveyard.retire(depth);
-    graveyard.retire(multisample);
-    depth = makeAttachment(kDepthFormat, sampleCount, pixelWidth, pixelHeight, @"haylen-swapchain-depth");
-    multisample = sampleCount > 1 ? makeAttachment(kColorFormat, sampleCount, pixelWidth, pixelHeight, @"haylen-swapchain-color") : nil;
+    RetireQueue<id>::Hold rooms = retiredObjects.hold(2);
+    id<MTLTexture> madeDepth = makeAttachment(kDepthFormat, sampleCount, pixelWidth, pixelHeight, @"haylen-swapchain-depth");
+    id<MTLTexture> madeMultisample = sampleCount > 1 ? makeAttachment(kColorFormat, sampleCount, pixelWidth, pixelHeight, @"haylen-swapchain-color") : nil;
+
+    retiredObjects.retire(depth, recordingFrame);
+    retiredObjects.retire(multisample, recordingFrame);
+    depth = madeDepth;
+    multisample = madeMultisample;
+    rooms.keep();
 }
 
 id<MTLTexture> Swapchain::makeAttachment(MTLPixelFormat format, int samples, NSUInteger pixelWidth, NSUInteger pixelHeight, NSString* label) {

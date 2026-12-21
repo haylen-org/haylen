@@ -5,7 +5,7 @@
 
 #include <functional>
 
-#include "gpu/metal/Graveyard.hpp"
+#include "gpu/RetireQueue.hpp"
 #include "haylen/gpu/Surface.hpp"
 
 namespace haylen::gpu::metal {
@@ -19,9 +19,10 @@ class Swapchain final {
     // The drawables a layer keeps, the one that the display shows and the one that the next frame draws, so no frame waits to be shown behind another and its input reaches the screen at the next refresh it makes.
     static constexpr NSUInteger kDrawables = 2;
 
-    Swapchain(id<MTLDevice> metal, Graveyard& retired, int samples, bool tileMemory);
+    // The objects that the swapchain lets go of wait in the retire queue of the device for the frame that the device records, which `frame` names.
+    Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory);
 
-    // The frames in flight may still draw the drawable and the attachments, which then wait for them in the graveyard.
+    // The frames in flight may still draw the drawable and the attachments, which then wait for them in the retire queue.
     ~Swapchain();
     Swapchain(const Swapchain&) = delete;
     Swapchain& operator=(const Swapchain&) = delete;
@@ -77,7 +78,8 @@ class Swapchain final {
     [[nodiscard]] id<MTLTexture> makeAttachment(MTLPixelFormat format, int samples, NSUInteger pixelWidth, NSUInteger pixelHeight, NSString* label);
 
     id<MTLDevice> device = nil;
-    Graveyard& graveyard;
+    RetireQueue<id>& retiredObjects;
+    const std::uint64_t& recordingFrame;
     CAMetalLayer* layer = nil;
     id<CAMetalDrawable> drawable = nil;
 

@@ -25,6 +25,7 @@
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/d3d12/BufferArena.hpp"
 #include "gpu/d3d12/Capturer.hpp"
@@ -205,9 +206,8 @@ class Device final : public gpu::Device {
         std::uint64_t fence = 0;
     };
 
-    // An object, a descriptor of a heap with the views of single mip levels of an image in the same heap, the views of the attachments of an image or a range of the buffer arena, that the GPU may use until the fence passes the value. A destroyed object leaves exactly one entry, whose place the device holds from the moment the object was made.
+    // An object, a descriptor of a heap with the views of single mip levels of an image in the same heap, the views of the attachments of an image or a range of the buffer arena, that the GPU may use until the fence passes the value of its frame. A destroyed object leaves exactly one entry, whose room the device holds from the moment the object was made.
     struct Garbage {
-        std::uint64_t fence = 0;
         Microsoft::WRL::ComPtr<IUnknown> object{};
         DescriptorHeap* heap = nullptr;
         D3D12_CPU_DESCRIPTOR_HANDLE handle{};
@@ -281,9 +281,8 @@ class Device final : public gpu::Device {
     void waitFor(std::uint64_t value);
     void waitIdle();
     void release(std::uint64_t completedValue);
-    void reserveGarbage();
     void retire(Microsoft::WRL::ComPtr<IUnknown> object);
-    void discard(Garbage&& entry) noexcept;
+    void releaseGarbage(Garbage& entry);
     void loseDevice(HRESULT reason);
     void describeRemoval();
     void setHeaps();
@@ -367,8 +366,7 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
-    // The entries in the order of their fences, with room for one more entry for every object that lives.
-    std::vector<Garbage> garbage;
+    RetireQueue<Garbage> garbage;
 
     std::array<Frame, kFramesInFlight> frames;
     std::size_t frameIndex = 0;

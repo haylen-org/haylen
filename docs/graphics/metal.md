@@ -27,13 +27,13 @@ The device records each frame into one command buffer. The command buffer holds 
 - Immutable buffers live in shared memory on GPUs that share the memory of the CPU, and in the memory of the GPU elsewhere.
 - Objects made with data copy it through a command buffer of their own, which runs before the frame that uses them.
 - The encoder of a pass receives only the state that changes. A buffer that stays bound moves to its new offset alone, and pipelines with the same depth and stencil tests share one state object.
-- Released objects wait in a graveyard until the GPU finished every frame that may use them.
+- Released objects wait in the retire queue of the device until the GPU finished every frame that may use them.
 
 ## Windows and swapchains
 
 Swapchain passes draw into the drawables of the `CAMetalLayer` of the window, which keeps two of them: the one that the display shows and the one that the next frame draws. A drawable that the wait for the display took stays for the next frame that draws, and one of a size that the surface left goes back unshown. From macOS 14, iOS 17 and tvOS 17 on, the `CAMetalDisplayLink` of the layer of the window paces the frames of the window and offers its drawables, through `paceWindow`, as [frame pacing](rhi.md#frame-pacing) describes. On Apple GPUs the multisampled color and the depth and stencil of the window live in tile memory alone, through memoryless textures, since no pass stores them. A swapchain pass that keeps what the pass before it drew continues in the same encoder, so its color, depth and stencil stay in tile memory too. The iOS and tvOS simulators run on the GPU of the Mac, which has no tile memory, so there these attachments live in ordinary memory.
 
-A transparent window makes the layer not opaque, and the system composites its premultiplied pixels. Vertical sync is off when the layer turns off `displaySyncEnabled`, which only macOS and Mac Catalyst have, so iOS, iPadOS and tvOS always present at the pace of the display. A new size of the drawable takes effect at the next frame, and the attachments of the old size wait in the graveyard for the frames that still draw them.
+A transparent window makes the layer not opaque, and the system composites its premultiplied pixels. Vertical sync is off when the layer turns off `displaySyncEnabled`, which only macOS and Mac Catalyst have, so iOS, iPadOS and tvOS always present at the pace of the display. A new size of the drawable takes effect at the next frame, and the attachments of the old size wait in the retire queue for the frames that still draw them.
 
 Debug builds of iOS, iPadOS, Mac Catalyst, tvOS and visionOS check at every frame that the view of the window covers the window and that its drawable has the pixels of the view, its bounds times its scale. When they part, `platform::SurfaceCheck` logs an error once, so a layout that leaves the view or the drawable behind the window shows in the log.
 

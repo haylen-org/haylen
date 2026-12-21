@@ -317,44 +317,35 @@ void Device::waitIdle() {
     release(fence->GetCompletedValue());
 }
 
-// The garbage keeps room for an entry of every object that lives, which the make of an object takes before it allocates anything of the object, so a destroy never allocates.
-void Device::reserveGarbage() {
-    const auto living = static_cast<std::size_t>(buffers.size() + images.size() + samplers.size() + pipelines.size());
-    const std::size_t needed = garbage.size() + living + 1;
-    if (garbage.capacity() < needed) {
-        garbage.reserve(std::max(needed, garbage.capacity() * 2));
-    }
-}
-
-// An object that the device replaces while it lives, such as the state of a pipeline made again, takes a place of its own.
+// An object that the device replaces while it lives, such as the state of a pipeline made again, takes a room of its own.
 void Device::retire(ComPtr<IUnknown> object) {
-    reserveGarbage();
-    discard({.fence = fenceValue + 1, .object = std::move(object)});
+    garbage.hold().keep();
+    garbage.retire({.object = std::move(object)}, fenceValue + 1);
 }
 
-void Device::discard(Garbage&& entry) noexcept {
-    garbage.push_back(std::move(entry));
+void Device::releaseGarbage(Garbage& entry) {
+    if (entry.heap != nullptr) {
+        entry.heap->free(entry.handle);
+    }
+
+    for (const D3D12_CPU_DESCRIPTOR_HANDLE view : entry.levelViews) {
+        entry.heap->free(view);
+    }
+
+    for (const Attachment& attachment : entry.attachments) {
+        entry.attachmentHeap->free(attachment.handle);
+    }
+
+    bufferArena->free(entry.range);
+    entry.object.Reset();
 }
 
 void Device::release(std::uint64_t completedValue) {
-    const auto finished = std::ranges::find_if(garbage, [completedValue](const Garbage& entry) { return entry.fence > completedValue; });
-    for (auto entry = garbage.begin(); entry != finished; ++entry) {
-        if (entry->heap != nullptr) {
-            entry->heap->free(entry->handle);
-        }
-
-        for (const D3D12_CPU_DESCRIPTOR_HANDLE view : entry->levelViews) {
-            entry->heap->free(view);
-        }
-
-        for (const Attachment& attachment : entry->attachments) {
-            entry->attachmentHeap->free(attachment.handle);
-        }
-
-        bufferArena->free(entry->range);
-    }
-
-    garbage.erase(garbage.begin(), finished);
+    // clang-format off
+    garbage.release(completedValue, [this](Garbage& entry) {
+        releaseGarbage(entry);
+    });
+    // clang-format on
 
     uploads->release(completedValue);
     textureTables->release(completedValue);
@@ -487,7 +478,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     const BufferUsage& usage = description.usage;
     const bool own = isWrittenBetweenPasses(description) || usage.copySource || usage.storage;
 
-    reserveGarbage();
+    RetireQueue<Garbage>::Hold room = garbage.hold();
     BufferRecord record{.description = description, .readState = getReadState(usage)};
     if (own) {
         record.resource = makeBufferResource(D3D12_HEAP_TYPE_DEFAULT, description.size, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_FLAG_NONE, desc.label);
@@ -514,7 +505,9 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
         }
     }
 
-    return {buffers.add(std::move(record))};
+    const Buffer made{buffers.add(std::move(record))};
+    room.keep();
+    return made;
 }
 
 // A view reads the mip levels and layers of its description from the first ones it names, which are the first of the image for an image itself, and a cube array reads whole cubes from its first face.
@@ -622,7 +615,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     const bool depth = ImageInfo::isDepth(desc.format);
     const bool generates = desc.kind == ImageKind::Dynamic && desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
 
-    reserveGarbage();
+    RetireQueue<Garbage>::Hold room = garbage.hold();
     D3D12_RESOURCE_DESC made{};
     made.Dimension = desc.type == TextureType::Volume ? D3D12_RESOURCE_DIMENSION_TEXTURE3D : D3D12_RESOURCE_DIMENSION_TEXTURE2D;
     made.Width = static_cast<UINT64>(desc.width);
@@ -645,19 +638,22 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         stagePixels(record, desc.levels);
     }
 
-    return {images.add(std::move(record))};
+    const Image made{images.add(std::move(record))};
+    room.keep();
+    return made;
 }
 
 // The view shares the resource of its image and rests in its state, and the image keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     ImageRecord& image = images.get(desc.image.id);
     const ImageRules::Description description = ImageRules::checkView(image.description, desc, capabilities);
-    reserveGarbage();
+    RetireQueue<Garbage>::Hold room = garbage.hold();
     image.views.reserve(image.views.size() + 1);
 
     ImageRecord view{.resource = image.resource, .description = description, .home = image.home};
     view.view = makeTextureView(*image.resource.Get(), description);
     const std::uint64_t id = images.add(std::move(view));
+    room.keep();
     image.views.push_back(id);
     return {id};
 }
@@ -665,10 +661,12 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
     const D3D12_SAMPLER_DESC made = StateDescriptions::makeSampler(desc);
-    reserveGarbage();
+    RetireQueue<Garbage>::Hold room = garbage.hold();
     SamplerRecord record{.handle = samplerViews->allocate(), .description = description};
     device->CreateSampler(&made, record.handle);
-    return {samplers.add(std::move(record))};
+    const Sampler made{samplers.add(std::move(record))};
+    room.keep();
+    return made;
 }
 
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
@@ -732,7 +730,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         state.SampleDesc.Count = static_cast<UINT>(std::max(1, desc.sampleCount));
     }
 
-    reserveGarbage();
+    RetireQueue<Garbage>::Hold room = garbage.hold();
     HResult::check(device->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(record.state.GetAddressOf())), std::format("create the pipeline \"{}\"", desc.label));
     setName(*record.state.Get(), desc.label);
 
@@ -744,7 +742,9 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         record.stateDescription = {};
     }
 
-    return {pipelines.add(std::move(record))};
+    const Pipeline made{pipelines.add(std::move(record))};
+    room.keep();
+    return made;
 }
 
 void Device::rebuildSwapchainPipelines() {
@@ -766,7 +766,7 @@ void Device::rebuildSwapchainPipelines() {
 
 void Device::destroy(Buffer buffer) noexcept {
     if (std::optional<BufferRecord> record = buffers.remove(buffer.id)) {
-        discard({.fence = fenceValue + 1, .object = std::move(record->resource), .range = record->range});
+        garbage.retire({.object = std::move(record->resource), .range = record->range}, fenceValue + 1);
     }
 }
 
@@ -783,24 +783,24 @@ void Device::destroy(Image image) noexcept {
             std::erase(viewed->views, image.id);
         }
 
-        discard({.fence = fenceValue + 1, .object = std::move(record->resource), .heap = textureViews.get(), .handle = record->view});
+        garbage.retire({.object = std::move(record->resource), .heap = textureViews.get(), .handle = record->view}, fenceValue + 1);
         return;
     }
 
     for (const std::uint64_t id : record->views) {
         std::optional<ImageRecord> view = images.remove(id);
         if (view) {
-            discard({.fence = fenceValue + 1, .object = std::move(view->resource), .heap = textureViews.get(), .handle = view->view});
+            garbage.retire({.object = std::move(view->resource), .heap = textureViews.get(), .handle = view->view}, fenceValue + 1);
         }
     }
 
     DescriptorHeap* attachmentHeap = record->description.kind == ImageKind::DepthStencil ? depthViews.get() : targetViews.get();
-    discard({.fence = fenceValue + 1, .object = std::move(record->resource), .heap = textureViews.get(), .handle = record->view, .levelViews = std::move(record->levelViews), .attachmentHeap = attachmentHeap, .attachments = std::move(record->attachments)});
+    garbage.retire({.object = std::move(record->resource), .heap = textureViews.get(), .handle = record->view, .levelViews = std::move(record->levelViews), .attachmentHeap = attachmentHeap, .attachments = std::move(record->attachments)}, fenceValue + 1);
 }
 
 void Device::destroy(Sampler sampler) noexcept {
     if (std::optional<SamplerRecord> record = samplers.remove(sampler.id)) {
-        discard({.fence = fenceValue + 1, .heap = samplerViews.get(), .handle = record->handle});
+        garbage.retire({.heap = samplerViews.get(), .handle = record->handle}, fenceValue + 1);
     }
 }
 
@@ -811,7 +811,7 @@ void Device::destroy(Program program) noexcept {
 void Device::destroy(Pipeline pipeline) noexcept {
     rules.destroy(pipeline);
     if (std::optional<PipelineRecord> record = pipelines.remove(pipeline.id)) {
-        discard({.fence = fenceValue + 1, .object = std::move(record->state)});
+        garbage.retire({.object = std::move(record->state)}, fenceValue + 1);
     }
 
     if (bound.pipeline == pipeline.id) {

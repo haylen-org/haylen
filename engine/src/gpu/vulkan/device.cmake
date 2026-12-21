@@ -10,7 +10,7 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/LayoutCache.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/PreparedModules.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/ReadbackQueue.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/ReleaseQueue.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/Retired.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/RenderPassCache.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Swapchain.cpp"

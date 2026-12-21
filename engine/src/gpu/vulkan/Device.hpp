@@ -29,8 +29,8 @@
 #include "gpu/vulkan/DescriptorCache.hpp"
 #include "gpu/vulkan/LayoutCache.hpp"
 #include "gpu/vulkan/ReadbackQueue.hpp"
-#include "gpu/vulkan/ReleaseQueue.hpp"
 #include "gpu/vulkan/RenderPassCache.hpp"
+#include "gpu/vulkan/Retired.hpp"
 #include "gpu/vulkan/Swapchain.hpp"
 #include "gpu/vulkan/UploadRing.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -358,6 +358,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] bool ensureFrame();
     void completeFrame(Frame& frame);
     void pollFrames();
+    void releaseRetired(std::uint64_t completed);
     void waitForSurfaces();
     void waitForPresents();
     void waitForNextFrame();
@@ -422,7 +423,7 @@ class Device final : public gpu::Device {
     // The swapchains of the surfaces at their numbers, the window at 0, with an empty place for a surface that went away.
     std::vector<std::unique_ptr<SurfaceChain>> chains;
     std::unique_ptr<Context> context;
-    ReleaseQueue releases;
+    Retired::Queue releases;
     LayoutCache layouts;
     DescriptorCache descriptors;
     RenderPassCache renderPasses;

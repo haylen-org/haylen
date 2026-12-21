@@ -4,7 +4,6 @@
 
 #include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Conversions.hpp"
-#include "gpu/vulkan/ReleaseQueue.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -174,7 +173,7 @@ VkFramebuffer RenderPassCache::getFramebuffer(VkRenderPass pass, std::span<const
 
     const VkFramebufferCreateInfo info{.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO, .pNext = nullptr, .flags = 0, .renderPass = pass, .attachmentCount = key.viewCount, .pAttachments = views.data(), .width = extent.width, .height = extent.height, .layers = 1};
     VkFramebuffer framebuffer = VK_NULL_HANDLE;
-    ReleaseQueue::Hold room = releaseQueue.hold();
+    Retired::Queue::Hold room = releaseQueue.hold();
     Context::check(context.getFunctions().vkCreateFramebuffer(context.getDevice(), &info, nullptr, &framebuffer), "make a framebuffer");
     try {
         framebuffers.emplace(key, framebuffer);
@@ -194,7 +193,7 @@ void RenderPassCache::forgetView(VkImageView view, std::uint64_t serial) {
             continue;
         }
 
-        releaseQueue.push(ReleaseQueue::Framebuffer{.framebuffer = entry->second}, serial);
+        releaseQueue.retire(Retired::Framebuffer{.framebuffer = entry->second}, serial);
         entry = framebuffers.erase(entry);
     }
 }

@@ -208,6 +208,7 @@ set(HAYLEN_TEST_SOURCES
   gpu/HandleTableTests.cpp
   gpu/NullDeviceTests.cpp
   gpu/PixelConverterTests.cpp
+  gpu/RetireQueueTests.cpp
   gpu/SurfaceTurnTests.cpp
   graphics/ExternalTextureTests.cpp
   graphics/FrameComposerTests.cpp
@@ -539,11 +540,6 @@ if(APPLE)
   target_sources(haylen-tests PRIVATE platform/HaylenVideoStreamTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/HaylenVideoStream.mm")
   set_source_files_properties(platform/HaylenVideoStreamTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/HaylenVideoStream.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_link_libraries(haylen-tests PRIVATE "-framework CoreText" "-framework CoreVideo" "-framework Foundation")
-endif()
-# The graveyard of the Metal device keeps the objects that frames still use, which its tests check without a GPU.
-if("metal" IN_LIST HAYLEN_GRAPHICS_APIS)
-  target_sources(haylen-tests PRIVATE gpu/metal/GraveyardTests.mm)
-  set_source_files_properties(gpu/metal/GraveyardTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endif()
 haylen_enable_warnings(haylen-tests)
 haylen_enable_coverage(haylen-tests)
