@@ -372,6 +372,27 @@ class HaylenSockets {
     }
 }
 
+// The side modules of the engine parts of plugins that a page hands the dynamic runtime of the web SDK as `Module.haylen.pluginLibraries`, each `{id, url, entry}`, which `haylen plugin package` writes for the web. The runtime preloads each one into the folder of the plugins, where the preload plugin of Emscripten compiles it while it downloads, and writes the list that `--plugins` names, so the player loads them as the desktop player loads the libraries of plugins. A runtime that links its plugins in loads no side module, and its player stops the start with a sentence that says so.
+class HaylenPluginLibraries {
+    static kFolder = "/haylen-plugins";
+    static kList = "/haylen-plugins/plugins.json";
+
+    static prepare(libraries) {
+        Module.preRun.push(() => {
+            FS.mkdirTree(HaylenPluginLibraries.kFolder);
+            const plugins = libraries.map((library) => HaylenPluginLibraries.preload(library));
+            FS.writeFile(HaylenPluginLibraries.kList, JSON.stringify({ plugins }));
+        });
+    }
+
+    // The preload holds the start of the app until the module downloaded and compiled.
+    static preload(library) {
+        const name = "libhaylen-plugin-" + library.id + ".so";
+        FS.createPreloadedFile(HaylenPluginLibraries.kFolder, name, library.url, true, false);
+        return { id: library.id, library: HaylenPluginLibraries.kFolder + "/" + name, entry: library.entry };
+    }
+}
+
 // The WebTransport sessions that the app opened through `haylen.net`, by the id that `BrowserWebTransports.cpp` gave them, which the runtime opens itself on the page as in the Worker mode, since browsers offer WebTransport to workers too. Each session opens two bidirectional streams once it is ready, in the order of `WebTransportConnection.Stream` of the plugin contract, the first for the messages that keep their order and the second for those that need not wait for them, and sends the rest as datagrams. Their events reach the app on its next frame.
 class HaylenWebTransports {
     static kStatsMilliseconds = 1000;
@@ -1796,7 +1817,7 @@ class HaylenRuntime {
         return bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     }
 
-    // A page that already holds the zipped package, such as a loader that downloaded it with a progress bar, hands its bytes over as `Module.haylen.packageData`, which become the file of the package without a copy, and a page can instead name a zipped package with `Module.haylen.packageUrl`, which downloads next to the module before the app starts. The runtime plays it instead of the bundled package. A page that sets `Module.haylen.development` runs the app in development, connected to the development server that `Module.haylen.developmentServer` names, if any, which a page outside development never connects to. The graphics API that `Module.haylen.graphicsApi` names, `webGpu` or `webGl2`, is the one the window tries first, and the list of strings `Module.haylen.arguments` holds the launch arguments of the app.
+    // A page that runs the dynamic runtime of the web SDK, such as a web editor, names the side modules of the engine parts of plugins in `Module.haylen.pluginLibraries`, which the player loads before the app starts. A page that already holds the zipped package, such as a loader that downloaded it with a progress bar, hands its bytes over as `Module.haylen.packageData`, which become the file of the package without a copy, and a page can instead name a zipped package with `Module.haylen.packageUrl`, which downloads next to the module before the app starts. The runtime plays it instead of the bundled package. A page that sets `Module.haylen.development` runs the app in development, connected to the development server that `Module.haylen.developmentServer` names, if any, which a page outside development never connects to. The graphics API that `Module.haylen.graphicsApi` names, `webGpu` or `webGl2`, is the one the window tries first, and the list of strings `Module.haylen.arguments` holds the launch arguments of the app.
     prepareLaunch() {
         const options = this.options;
         const launch = [];
@@ -1814,6 +1835,11 @@ class HaylenRuntime {
 
         if (this.development && options.developmentServer) {
             launch.push("--dev-server", options.developmentServer);
+        }
+
+        if (options.pluginLibraries && options.pluginLibraries.length > 0) {
+            launch.push("--plugins", HaylenPluginLibraries.kList);
+            HaylenPluginLibraries.prepare(options.pluginLibraries);
         }
 
         if (options.arguments && options.arguments.length > 0) {

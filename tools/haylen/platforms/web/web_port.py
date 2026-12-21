@@ -1,5 +1,6 @@
 import dataclasses
 import shutil
+from pathlib import Path
 
 from haylen.cmake.engine_sdk_tree import EngineSdkTree
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -11,6 +12,8 @@ from haylen.model.port_description import PortDescription
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
+from haylen.native.engine_part_symbols import EnginePartSymbols
+from haylen.platforms.web.web_exports import WebExports
 from haylen.platforms.web.web_platform import WebPlatform
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.build_tools import BuildTools
@@ -18,7 +21,7 @@ from haylen.toolchains.emscripten import Emscripten
 
 
 class WebPort(EnginePort):
-    """The engine port of the web, which compiles the engine with the pinned Emscripten in one build tree into the web SDK: the web player, which runs any package that the page hands it and draws through WebGPU or WebGL2, whichever starts first among the ones the page asks for, next to the processor of its audio output, the worker of its content store and the page side and the worker of the Worker mode, and the Emscripten CMake package that release runtimes and C++ apps link against."""
+    """The engine port of the web, which compiles the engine with the pinned Emscripten into the web SDK: the web player, which runs any package that the page hands it and draws through WebGPU or WebGL2, whichever starts first among the ones the page asks for, next to the processor of its audio output, the worker of its content store and the page side and the worker of the Worker mode, and the Emscripten CMake package that release runtimes and C++ apps link against. A second tree compiles the engine as position-independent code into the dynamic runtime, the player of a web editor, which loads the side modules of the prebuilt engine parts of plugins, with the list of the symbols that it exports to them."""
 
     NAME = "web"
     VERSION = Repository.engine_version()
@@ -53,9 +56,12 @@ class WebPort(EnginePort):
         for name in (*WebPlatform.PLAYER_FILES, *WebPort.PLAYER_PAGE):
             shutil.copy2(tree.folder / "bin" / "haylen" / name, player / name)
 
+        dynamic_player, exports = self.build_dynamic_runtime(installed, configuration)
         files = {
             "cmake": EngineSdkTree.package_folder(installed).relative_to(request.folder).as_posix(),
             "player": player.relative_to(request.folder).as_posix(),
+            "dynamicPlayer": dynamic_player.relative_to(request.folder).as_posix(),
+            "dynamicExports": exports.relative_to(request.folder).as_posix(),
             "platform": (installed / "share" / "haylen" / "platform" / "web").relative_to(request.folder).as_posix(),
             SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix(),
         }
@@ -64,11 +70,30 @@ class WebPort(EnginePort):
         added = SdkSlice.of(built, (WebPlatform.ARCHITECTURE,), EngineSdkTree.libraries(installed, request.folder), files)
         return folder.save(added, ())
 
-    def configure(self, tree: EngineSdkTree, configuration: str) -> None:
-        """Configures the web tree with the pinned Emscripten when it was never configured, its configure failed, or another Emscripten or the shader compiler of another pin configured it."""
+    def build_dynamic_runtime(self, installed: Path, configuration: str) -> tuple[Path, Path]:
+        """Builds the dynamic runtime into `player-dynamic` of the slice: the libraries of its tree first, whose symbols name what it exports to side modules, then the player that exports them, and copies the list of the exports into the slice, where the packaging of plugins checks the imports of their side modules."""
+        tree = EngineSdkTree(self.context, f"web-dynamic-{configuration.lower()}")
+        self.configure(tree, configuration, "-DHAYLEN_WEB_DYNAMIC_RUNTIME=ON")
+        tree.tree.build(["haylen-sdk"], configuration)
+
+        libraries = sorted((tree.folder / "haylen-sdk" / configuration).glob("*.a"))
+        symbols = [symbol for library in libraries for symbol in EnginePartSymbols.parse(self.context.process.capture([Emscripten.tool("llvm-nm"), "-P", "-g", library]))]
+        WebExports.write(tree.folder / WebExports.FILE, WebExports.of(symbols))
+        tree.tree.build(["haylen"], configuration)
+
+        player = installed / "player-dynamic"
+        player.mkdir()
+        for name in WebPlatform.PLAYER_FILES:
+            shutil.copy2(tree.folder / "bin" / "haylen" / name, player / name)
+        exports = installed / "share" / "haylen" / WebExports.FILE
+        shutil.copy2(tree.folder / WebExports.FILE, exports)
+        return player, exports
+
+    def configure(self, tree: EngineSdkTree, configuration: str, *options: str) -> None:
+        """Configures a web tree with the pinned Emscripten when it was never configured, its configure failed, or another Emscripten or the shader compiler of another pin configured it."""
         tree.tree.clear_for(None)
         if tree.is_current() and not Emscripten.is_stale(tree.folder):
             return
-        command = tree.command(configuration, "-G", "Ninja", "-DHAYLEN_BUILD_TOOLS=OFF")
+        command = tree.command(configuration, "-G", "Ninja", "-DHAYLEN_BUILD_TOOLS=OFF", *options)
         self.context.terminal.step(f"Configuring the engine of the web in `{Repository.shown(tree.folder)}`")
         tree.tree.configure_for_web(command)

@@ -61,9 +61,20 @@ else()
   set(HAYLEN_SYSTEM_API "posix")
 endif()
 
-# What the platform allows apps to do, which a port declares in `CAPABILITIES`: Mac Catalyst starts no process of its own, iPhones, iPads, TVs and Apple Vision Pro neither start processes nor write code into memory, and a page does none of the three.
+# The web SDK holds a second player, the dynamic runtime, which the precompiled runtime of a web editor runs and which loads the side modules of the engine parts of plugins through the dynamic linking of Emscripten. Its tree compiles every object of the engine and its dependencies as position-independent code, which a main module needs, while the runtimes of built apps link their plugins in and keep the static link.
+option(HAYLEN_WEB_DYNAMIC_RUNTIME "Build the dynamic runtime of the web SDK, which loads the side modules of plugins" OFF)
+if(HAYLEN_WEB_DYNAMIC_RUNTIME AND NOT EMSCRIPTEN)
+  message(FATAL_ERROR "The dynamic runtime is a runtime of the web, so only a tree of Emscripten builds it.")
+endif()
+
+# The engine port of the web writes the list of the symbols that the libraries of the tree take from the C and C++ libraries once they built, before it links the player, which exports each one that its link defines to the side modules.
+set(HAYLEN_WEB_DYNAMIC_EXPORTS "${CMAKE_BINARY_DIR}/haylen-dynamic-exports.txt")
+
+# What the platform allows apps to do, which a port declares in `CAPABILITIES`: Mac Catalyst starts no process of its own, iPhones, iPads, TVs and Apple Vision Pro neither start processes nor write code into memory, and a page does none of the three, except the dynamic runtime of the web, which loads the side modules of plugins.
 if(HAYLEN_PORT_PLATFORM)
   set(HAYLEN_CAPABILITIES ${HAYLEN_PORT_CAPABILITIES})
+elseif(HAYLEN_PLATFORM STREQUAL "web" AND HAYLEN_WEB_DYNAMIC_RUNTIME)
+  set(HAYLEN_CAPABILITIES dynamicLibraries)
 elseif(HAYLEN_PLATFORM STREQUAL "web")
   set(HAYLEN_CAPABILITIES "")
 elseif(HAYLEN_CATALYST)
@@ -91,6 +102,9 @@ set(HAYLEN_DESKTOP "${HAYLEN_DESKTOP}" CACHE INTERNAL "Whether the platform is a
 if(EMSCRIPTEN)
   add_compile_options(-fwasm-exceptions -sSUPPORT_LONGJMP=wasm -msimd128)
   add_link_options(-fwasm-exceptions -sSUPPORT_LONGJMP=wasm)
+endif()
+if(HAYLEN_WEB_DYNAMIC_RUNTIME)
+  add_compile_options(-fPIC)
 endif()
 
 # Every x64 target compiles with the SSE4.2 and POPCNT instructions of x86-64-v2, which libraries that pick their SIMD instructions when they compile use, such as Jolt Physics, so every object of a program holds the same code of the inline functions they share. The entry points of Windows and Linux check them before anything else runs, every Mac and the translation of Apple silicon run them and the x64 ABI of Android requires them. MSVC compiles the intrinsics of those instructions without a flag of its own.

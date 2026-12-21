@@ -4071,6 +4071,7 @@ class HaylenWorkerBridge {
             storageNamespace: options.storageNamespace,
             projectBudget: options.projectBudget,
             packageUrl: options.packageUrl ? new URL(options.packageUrl, document.baseURI).href : undefined,
+            pluginLibraries: options.pluginLibraries ? options.pluginLibraries.map((library) => ({ ...library, url: new URL(library.url, document.baseURI).href })) : undefined,
             packageData: options.packageData,
             wasmBinary: Module.wasmBinary,
             release: options.release ? { ...options.release, address: new URL(options.release.address, document.baseURI).href } : undefined,

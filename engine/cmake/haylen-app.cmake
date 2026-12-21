@@ -37,18 +37,25 @@ function(haylen_link_runtime_platform target scope)
     # Java finds the native sides of GameActivity and of the runtime through JNI entries that nothing in the library references, so every library that links the runtime takes the entry of GameActivity and `JNI_OnLoad`, whose file holds every JNI entry of the runtime.
     target_link_options(${target} INTERFACE "LINKER:-u,Java_com_google_androidgamesdk_GameActivity_initializeNativeCode" "LINKER:-u,JNI_OnLoad")
   elseif(HAYLEN_PLATFORM STREQUAL "web")
+    # The runtime exports the functions that its scripts call, which `platform/web/haylen-exports.txt` lists. The dynamic runtime of the web SDK is the main module of the side modules of plugins, which reach the engine through the tables of the plugin contract alone, so it also exports the functions of the C and C++ libraries that the engine links, which the list that the engine port writes into its tree names, as `docs/tools/build.md` describes.
+    set(exports "${HAYLEN_ENGINE_DIR}/platform/web/haylen-exports.txt")
+    if(HAYLEN_WEB_DYNAMIC_RUNTIME)
+      target_link_options(${target} INTERFACE -sMAIN_MODULE=2 "-sEXPORT_IF_DEFINED=@${HAYLEN_WEB_DYNAMIC_EXPORTS}")
+      set_property(TARGET ${target} APPEND PROPERTY INTERFACE_LINK_DEPENDS "${HAYLEN_WEB_DYNAMIC_EXPORTS}")
+    endif()
+
     target_link_options(${target} INTERFACE
       -sALLOW_MEMORY_GROWTH=1
       -sSTACK_SIZE=1048576
       -lidbfs.js
       "-sEXPORTED_RUNTIME_METHODS=[ccall,UTF8ToString,stringToNewUTF8,lengthBytesUTF8,stringToUTF8,HEAPU8,HEAPU32,HEAPF32,FS,IDBFS,addRunDependency,removeRunDependency]"
-      "-sEXPORTED_FUNCTIONS=[_main,_malloc,_free,_haylen_web_resolve,_haylen_web_emit,_haylen_web_open_link,_haylen_web_finish_screen,_haylen_web_restore_screen,_haylen_web_load_zip,_haylen_web_clear_files,_haylen_web_edit,_haylen_web_run_files,_haylen_web_console,_haylen_web_inspect,_haylen_web_dispose,_haylen_web_stop,_haylen_web_set_paused,_haylen_web_paused,_haylen_web_apply_changes,_haylen_web_editor_error,_haylen_web_visibility,_haylen_web_page_hidden,_haylen_web_network,_haylen_web_displays_changed,_haylen_web_theme,_haylen_web_languages,_haylen_web_accessibility,_haylen_web_accessibility_action,_haylen_web_battery,_haylen_web_time_zone,_haylen_web_text_edited,_haylen_web_text_action,_haylen_web_text_autofilled,_haylen_web_keyboard,_haylen_web_scroll,_haylen_web_socket_opened,_haylen_web_socket_received,_haylen_web_socket_closed,_haylen_web_socket_failed,_haylen_web_peer_signal,_haylen_web_peer_opened,_haylen_web_peer_received,_haylen_web_peer_measured,_haylen_web_peer_failed,_haylen_web_peer_closed,_haylen_web_transport_opened,_haylen_web_transport_received,_haylen_web_transport_measured,_haylen_web_transport_failed,_haylen_web_transport_closed,_haylen_web_audio_render,_haylen_web_open_video_stream,_haylen_web_push_video_frame,_haylen_web_open_audio_stream,_haylen_web_push_audio_frames,_haylen_web_stream_error,_varn_dataview_new,_varn_dataview_acquire,_varn_dataview_retain,_varn_dataview_release,_varn_dataview_data,_varn_dataview_size,_varn_dataview_id]"
+      "-sEXPORTED_FUNCTIONS=@${exports}"
       "--pre-js=${HAYLEN_VARN_DATAVIEW_SCRIPT}"
       "--pre-js=${HAYLEN_ENGINE_DIR}/platform/web/haylen-runtime.js"
       "--pre-js=${HAYLEN_ENGINE_DIR}/platform/web/haylen-page.js"
     )
-    # The scripts go into the script of every app that links the runtime, so a change to them links the app again even when no library changed. The engine side of the runtime comes before its page side, which reaches it as it loads.
-    set_property(TARGET ${target} APPEND PROPERTY INTERFACE_LINK_DEPENDS "${HAYLEN_VARN_DATAVIEW_SCRIPT}" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-runtime.js" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-page.js")
+    # The scripts and the list of exports go into the script of every app that links the runtime, so a change to them links the app again even when no library changed. The engine side of the runtime comes before its page side, which reaches it as it loads.
+    set_property(TARGET ${target} APPEND PROPERTY INTERFACE_LINK_DEPENDS "${exports}" "${HAYLEN_VARN_DATAVIEW_SCRIPT}" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-runtime.js" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-page.js")
   else()
     # The window services of X11 call Xlib, its shape extension and RandR, while SDL loads the libraries of X11 and Wayland when the app starts.
     find_package(X11 REQUIRED)

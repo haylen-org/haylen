@@ -22,6 +22,11 @@ class Emscripten:
         return Emscripten.ROOT / "upstream" / "emscripten" / ("emcmake.bat" if Host.system() == "windows" else "emcmake")
 
     @staticmethod
+    def emcc() -> Path:
+        """The compiler driver of Emscripten, which links the side modules of the engine parts of plugins."""
+        return Emscripten.ROOT / "upstream" / "emscripten" / ("emcc.bat" if Host.system() == "windows" else "emcc")
+
+    @staticmethod
     def tool(name: str) -> Path:
         """A tool of the LLVM of the SDK, such as `llvm-nm`."""
         return Emscripten.ROOT / "upstream" / "bin" / Host.executable(name)

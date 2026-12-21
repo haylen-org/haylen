@@ -1,0 +1,47 @@
+from collections.abc import Iterable
+from pathlib import Path
+
+from haylen.core.errors.build_error import BuildError
+from haylen.core.repository import Repository
+from haylen.native.engine_part_symbols import EnginePartSymbols
+
+
+class WebExports:
+    """The list of the symbols that the dynamic runtime of the web SDK exports to the side modules of the engine parts of plugins: every symbol that a static library of its tree needs and that no library of the tree defines, which is what the engine and its dependencies take from the C and C++ libraries of Emscripten. A prebuilt engine part reaches the engine through the tables of the plugin contract alone, so the C and C++ libraries are all that a side module imports from the runtime, and the link of the runtime exports each listed symbol that it defines. The list sits in the web SDK, where `haylen plugin package` checks the imports of every side module against it."""
+
+    FILE = "haylen-dynamic-exports.txt"
+    # The imports of a side module that the dynamic linker of Emscripten gives every module itself: its memory, its table, the bases of its data and functions, the stack pointer and the tags of C++ exceptions and of `longjmp`.
+    LINKER = frozenset({"memory", "__indirect_function_table", "__memory_base", "__table_base", "__stack_pointer", "__cpp_exception", "__c_longjmp"})
+
+    @staticmethod
+    def of(symbols: Iterable[EnginePartSymbols.Symbol]) -> tuple[str, ...]:
+        """The names that the libraries need and do not define, in order."""
+        needed = set()
+        defined = set()
+        for symbol in symbols:
+            if symbol.undefined:
+                needed.add(symbol.name)
+            else:
+                defined.add(symbol.name)
+        return tuple(sorted(needed - defined))
+
+    @staticmethod
+    def write(path: Path, names: Iterable[str]) -> None:
+        """Writes one name in each line, the form of the response files of the settings of Emscripten."""
+        path.write_text("".join(f"{name}\n" for name in names), encoding="utf-8")
+
+    @staticmethod
+    def read(path: Path) -> frozenset[str]:
+        if not path.is_file():
+            raise BuildError(f'The web SDK lacks the list of the exports of its dynamic runtime, `{Repository.shown(path)}`. Build the SDK again with "haylen sdk build --target web".')
+        return frozenset(line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+
+    @staticmethod
+    def check(title: str, file: Path, imports: Iterable[str], exports: frozenset[str]) -> None:
+        """Fails when a side module imports a symbol that the dynamic runtime does not export, naming each one."""
+        missing = sorted(set(imports) - exports - WebExports.LINKER)
+        if missing:
+            lines = "\n".join(f'  It needs "{name}", which the dynamic runtime of the web SDK does not export.' for name in missing)
+            raise BuildError(
+                f"The {title} `{Repository.shown(file)}` cannot ship as a prebuilt engine part, since the dynamic runtime offers only the functions of the C and C++ libraries that the engine links:\n{lines}"
+            )

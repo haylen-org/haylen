@@ -901,6 +901,7 @@ The preparation reads the slices of the target of every architecture and stops w
 | The player | Shared | The backend copies the shared library into `build/plugins/` of the product and lists it in `haylen-plugins.json`. |
 | Apple platforms | Static | The app links the static library of the slice of its target, which holds every architecture of the slice. |
 | Android, the web and Linux | Static | The CMake project of the app imports the static library of each architecture as the target `haylen-plugin-<id>`, which Android picks by `ANDROID_ABI`. |
+| A web editor | Shared | The page hands the dynamic runtime of the web SDK the side module of the slice in `Module.haylen.pluginLibraries`, and the runtime loads it before the app starts, as [loading the engine parts of plugins](build.md#loading-the-engine-parts-of-plugins) describes. |
 | Windows | Shared | The app links the import library of the DLL, and the DLL lies beside the executable with the native libraries. |
 
 Every binary joins an app whose other libraries the plugin never sees, so the command builds each one in a form that keeps its symbols to itself and checks it before it writes it. It refuses a static library that holds LLVM bitcode, which only the compiler that wrote it links, so an engine part builds without link-time optimization. It refuses a binary that needs a C++ name of the engine or of Varn, which changes with every build of the engine, or a function of the Lua C API, since a prebuilt part reaches the engine and Lua only through the plugin contract.
@@ -909,7 +910,7 @@ Every binary joins an app whose other libraries the plugin never sees, so the co
 | --- | --- |
 | Apple platforms | `ld -r` joins the objects of each architecture into one object that exports the entry alone, and `lipo` joins the architectures of the slice into one static library. |
 | Android and Linux | `ld.lld -r` of the toolchain joins the objects into one, and `llvm-objcopy` makes every symbol but the entry local. |
-| The web | A static library whose global symbols besides the entry all lie in the C++ namespace of the plugin, its id with underscores, such as `camera_scanner`, since no tool makes a symbol of a WebAssembly object local. |
+| The web | A static library whose global symbols besides the entry all lie in the C++ namespace of the plugin, its id with underscores, such as `camera_scanner`, since no tool makes a symbol of a WebAssembly object local. Next to it, a side module of the same sources compiled as position-independent code, `libhaylen-plugin-<id>.so`, which exports the entry alone and imports only the functions of the C and C++ libraries that the dynamic runtime of the web SDK exports, which the command checks against the list of the SDK. |
 | Windows and the player | A shared library that exports the entry alone, with the import library of a DLL, since the objects of Windows keep no local form of a global symbol. |
 
 ## Engine SDKs of each platform

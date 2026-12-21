@@ -1773,7 +1773,7 @@ The engine part that `plugin new` writes is the class `<Name>Engine` in the C++ 
 
 ### Prebuilt engine parts
 
-A closed plugin ships its engine part as binaries instead of its source. The command [`haylen plugin package`](../reference/commands.md#plugin-package) builds the part for each target with the SDK of the engine, checks that every binary keeps its symbols to itself and writes a copy of the plugin whose engine part names the binaries with `prebuilt`. Apps take that copy like any plugin. The binaries run only on the version of the plugin contract that built them, so each release of the engine needs binaries packaged with its SDK, as [prebuilt engine parts](../tools/distribution.md#prebuilt-engine-parts) describes.
+A closed plugin ships its engine part as binaries instead of its source. The command [`haylen plugin package`](../reference/commands.md#plugin-package) builds the part for each target with the SDK of the engine, checks that every binary keeps its symbols to itself and writes a copy of the plugin whose engine part names the binaries with `prebuilt`. Apps take that copy like any plugin, and a web editor loads its side module of the web in the dynamic runtime of the web SDK. The binaries run only on the version of the plugin contract that built them, so each release of the engine needs binaries packaged with its SDK, as [prebuilt engine parts](../tools/distribution.md#prebuilt-engine-parts) describes.
 
 ```sh
 haylen plugin package plugins/effects --target ios --target android --target web --output ../effects-release

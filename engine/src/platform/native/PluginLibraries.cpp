@@ -67,7 +67,7 @@ HaylenPluginEntry PluginLibraries::open(const Listed& plugin) {
     std::string failure;
     void* handle = LibraryLoader::load(plugin.library, failure);
     if (handle == nullptr) {
-        throw std::runtime_error(std::format("The library \"{}\" of the plugin \"{}\" did not load: {}. Build the app again with \"haylen app run\".", plugin.library.generic_string(), plugin.id, failure));
+        throw std::runtime_error(std::format("The library \"{}\" of the plugin \"{}\" did not load: {}. Build the app again with \"haylen app run\", or package the plugin again with \"haylen plugin package\" for this version of Haylen.", plugin.library.generic_string(), plugin.id, failure));
     }
 
     void* entry = LibraryLoader::lookup(handle, plugin.entry);
