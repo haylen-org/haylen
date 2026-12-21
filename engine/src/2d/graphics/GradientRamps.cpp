@@ -7,6 +7,8 @@
 #include <format>
 #include <stdexcept>
 
+#include "haylen/core/Fnv1a.hpp"
+
 namespace haylen::graphics2d {
 
 float GradientRamps::getRowCenter(int row) noexcept {
@@ -15,15 +17,15 @@ float GradientRamps::getRowCenter(int row) noexcept {
 
 // The ramp depends on the stops alone, since the kind, the angle, the center and the radius only place the ramp over the box.
 std::uint64_t GradientRamps::hashOf(const graphics::Gradient& gradient) noexcept {
-    std::uint64_t hash = 14695981039346656037ULL;
+    core::Fnv1a<std::uint64_t> hash;
     for (const graphics::Gradient::Stop& stop : gradient.getStops()) {
         const std::array<float, 5> values{stop.offset, stop.color.r, stop.color.g, stop.color.b, stop.color.a};
         for (const float value : values) {
-            hash = (hash ^ std::bit_cast<std::uint32_t>(value)) * 1099511628211ULL;
+            hash.mix(std::bit_cast<std::uint32_t>(value));
         }
     }
 
-    return hash;
+    return hash.getValue();
 }
 
 bool GradientRamps::holds(const Row& row, const graphics::Gradient& gradient) noexcept {

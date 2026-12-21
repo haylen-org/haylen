@@ -15,6 +15,7 @@
 #include "2d/physics/DebugDraw.hpp"
 #include "2d/physics/StepTasks.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/port/Contract.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -938,13 +939,7 @@ std::vector<Shape> World::pick(math::Vec2 point, float radius, const CollisionFi
 }
 
 std::uint64_t World::computeStateHash(std::span<const Body> bodies) const {
-    std::uint64_t hash = 14695981039346656037ULL;
-    // clang-format off
-    const auto mix = [&hash](float value) {
-        hash ^= std::bit_cast<std::uint32_t>(value);
-        hash *= 1099511628211ULL;
-    };
-    // clang-format on
+    core::Fnv1a<std::uint64_t> hash;
     for (const Body& body : bodies) {
         if (body.getWorld() != this || !body.isValid()) {
             throw std::invalid_argument("A state hash needs live bodies of this world.");
@@ -955,11 +950,11 @@ std::uint64_t World::computeStateHash(std::span<const Body> bodies) const {
         const b2Vec2 velocity = b2Body_GetLinearVelocity(id);
 
         for (const float value : {transform.p.x, transform.p.y, transform.q.c, transform.q.s, velocity.x, velocity.y, b2Body_GetAngularVelocity(id)}) {
-            mix(value);
+            hash.mix(std::bit_cast<std::uint32_t>(value));
         }
     }
 
-    return hash;
+    return hash.getValue();
 }
 
 void World::debugDraw(const debug::DebugDrawClient& target) const {
