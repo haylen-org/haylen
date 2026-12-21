@@ -8,10 +8,10 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 
 
 class LuaProviderWriter:
-    """Writes the providers of the Lua layer, through which the Lua part of a plugin gives a service of the contract from the table of its plugin file: for each service whose functions all run on the frame thread and take and return only values that Lua carries, a class `lua::<context>::Scripted<Service>` that derives from the provider of the service and from `lua::ScriptedProvider` and calls the method of the table with the name of each function, and the class `lua::ScriptedServices`, which makes the provider of a service by its name or tells why Lua cannot provide it."""
+    """Writes the providers of the Lua layer, through which the Lua part of a plugin gives a service of the contract from the table of its plugin file: for each service whose functions all run on the frame thread and take and return only values that Lua carries, a class `lua::<context>::Scripted<Service>` that derives from the provider of the service and from `lua::ScriptedProvider` and calls the method of the table with the name of each function, and the class `lua::ScriptedProviders`, which makes the provider of a service by its name or tells why Lua cannot provide it."""
 
     FOLDER = "haylen/lua"
-    INDEX = "haylen/lua/ScriptedServices.hpp"
+    INDEX = "haylen/lua/ScriptedProviders.hpp"
     # The kinds that Lua carries as one value that `lua::Stack` converts.
     STACK: ClassVar[frozenset[str]] = frozenset(
         {"bool", "i32", "u32", "i64", "u64", "f32", "f64", "string", "vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color", "handle", "owner", "enum"}
@@ -338,7 +338,7 @@ class LuaProviderWriter:
             "namespace haylen::lua {",
             "",
             "// The providers that the Lua part of a plugin gives for the services of the contract that its `plugin.json` declares, by the names of the services, and the reason that Lua cannot provide each other service.",
-            "class ScriptedServices final {",
+            "class ScriptedProviders final {",
             "  public:",
             "    // Makes the provider of a service, or null when Lua cannot provide it or the contract describes no service of the name.",
             "    [[nodiscard]] static std::unique_ptr<ScriptedProvider> create(std::string_view service) {",

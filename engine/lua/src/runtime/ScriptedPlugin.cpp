@@ -25,7 +25,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
-#include "haylen/lua/ScriptedServices.hpp"
+#include "haylen/lua/ScriptedProviders.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/platform/plugins/NativePlugin.hpp"
 #include "runtime/Owners.hpp"
@@ -36,9 +36,9 @@ namespace haylen::lua {
 // A service that the contract describes but whose functions Lua cannot run, or carry the values of, is refused with the reason, and a name that it does not describe with the way to name one.
 ScriptedPlugin::ScriptedPlugin(std::string plugin, std::string member, const std::vector<std::string>& declared) : pluginId(std::move(plugin)), memberId(std::move(member)) {
     for (const std::string& name : declared) {
-        std::unique_ptr<ScriptedProvider> provider = ScriptedServices::create(name);
+        std::unique_ptr<ScriptedProvider> provider = ScriptedProviders::create(name);
         if (provider == nullptr) {
-            const std::string_view refusal = ScriptedServices::findRefusal(name);
+            const std::string_view refusal = ScriptedProviders::findRefusal(name);
             const std::string reason = refusal.empty() ? std::string("The plugin contract describes no service of that name, so name a service of the engine, such as \"haylen.storage.Preferences\".") : std::string(refusal);
             throw std::invalid_argument(std::format("The plugin \"{}\" declares the service \"{}\" in \"parts.lua.provides\" of its \"plugin.json\". {}", pluginId, name, reason));
         }

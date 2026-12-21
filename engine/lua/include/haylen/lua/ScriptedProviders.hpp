@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a1b782f629204feeb548929ff442fd3494457e967b4d50f3e41d9dff9ffced79`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c65f08887218717646092189620eadeb3535dd26baeee8312648f2fd4bb5ebb7`.
 #pragma once
 
 #include <array>
@@ -33,7 +33,7 @@
 namespace haylen::lua {
 
 // The providers that the Lua part of a plugin gives for the services of the contract that its `plugin.json` declares, by the names of the services, and the reason that Lua cannot provide each other service.
-class ScriptedServices final {
+class ScriptedProviders final {
   public:
     // Makes the provider of a service, or null when Lua cannot provide it or the contract describes no service of the name.
     [[nodiscard]] static std::unique_ptr<ScriptedProvider> create(std::string_view service) {
