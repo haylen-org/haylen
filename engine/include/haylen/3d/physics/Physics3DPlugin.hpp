@@ -85,20 +85,23 @@ class Physics3DPlugin final : public core::Plugin {
         return categories;
     }
 
-    // Makes a world with the selected backend on the job system of the engine, which the plugin follows while it lives. Throws as `World` does.
+    // Makes a world with the selected backend, or with a backend of `getBackends`, on the job system of the engine, which the plugin follows while it lives. Throws as `World` does.
     [[nodiscard]] std::shared_ptr<World> createWorld(const WorldSettings& settings);
+    [[nodiscard]] std::shared_ptr<World> createWorld(const WorldSettings& settings, Backend& backend);
 
     // Makes a shape with the selected backend. Throws as `Backend::createShape` does.
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> createShape(const CollisionShape3D::Settings& settings) const;
 
-    // Makes a shape with the selected backend on the task pool, which suits meshes, hulls and heightfields, and hands the shape or the sentence of its failure to the completion on the frame thread.
+    // Makes a shape with the selected backend, or with a backend of `getBackends`, on the task pool, which suits meshes, hulls and heightfields, and hands the shape or the sentence of its failure to the completion on the frame thread.
     using ShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const CollisionShape3D>>)>;
     void createShapeAsync(CollisionShape3D::Settings settings, ShapeCompletion completion) const;
+    void createShapeAsync(CollisionShape3D::Settings settings, const Backend& backend, ShapeCompletion completion) const;
 
-    // Makes a template of soft bodies with the selected backend, at once or on the task pool, which suits a large cloth, and hands the template or the sentence of its failure to the completion on the frame thread. Throws as `Backend::createSoftBodyShape` does.
+    // Makes a template of soft bodies with the selected backend at once, or with the selected backend or a backend of `getBackends` on the task pool, which suits a large cloth, and hands the template or the sentence of its failure to the completion on the frame thread. Throws as `Backend::createSoftBodyShape` does.
     [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> createSoftBodyShape(const SoftBodyShape3D::Settings& settings) const;
     using SoftBodyShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const SoftBodyShape3D>>)>;
     void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const;
+    void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend& backend, SoftBodyShapeCompletion completion) const;
 
     // Attaches a tree of 3D nodes to a world, in place of the world it had, so the physics components of the tree, such as its vehicles, build in that world. The attachment ends with the tree, with the world or with `detachTree`.
     void attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<World>& world);

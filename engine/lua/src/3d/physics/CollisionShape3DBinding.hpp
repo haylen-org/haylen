@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/lua/Table.hpp"
 
@@ -41,7 +42,7 @@ class CollisionShape3DBinding final {
     // Returns the place in the file of the node table at index, a node of the glTF document at index 1.
     [[nodiscard]] static std::size_t readGltfNode(lua_State* L, int index);
     [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHull(lua_State* L, std::span<const std::string_view> extra);
-    [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readMesh(lua_State* L);
+    [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readMesh(lua_State* L, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHeightField(lua_State* L, std::span<const std::string_view> extra);
 
     // Returns the stack index of the options of a hull or a mesh, which follow the arguments of its form.
@@ -51,8 +52,8 @@ class CollisionShape3DBinding final {
     [[nodiscard]] static std::vector<float> readHeights(lua_State* L, int index);
     [[nodiscard]] static std::vector<std::uint32_t> readHoles(lua_State* L, int index, std::size_t samples);
 
-    // Makes the shape now and pushes it, or makes it on the task pool and pushes a promise of it, which the `owner` and the `cancel` of the options at index give up, under the name of the function.
-    static int make(lua_State* L, const haylen::physics3d::CollisionShape3D::Settings& settings);
+    // Makes the shape now with the backend and pushes it, or makes it on the task pool with the backend that the options at index name and pushes a promise of it, which the `owner` and the `cancel` of those options give up, under the name of the function.
+    static int make(lua_State* L, const haylen::physics3d::CollisionShape3D::Settings& settings, const haylen::physics3d::Backend& backend);
     static int makeAsync(lua_State* L, haylen::physics3d::CollisionShape3D::Settings settings, int options, std::string_view function);
 
     static int newSphere(lua_State* L);

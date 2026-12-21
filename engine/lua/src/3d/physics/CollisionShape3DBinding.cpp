@@ -46,10 +46,10 @@ template <typename Geometry> CollisionShape3D::Settings CollisionShape3DBinding:
     if (!lua_isnoneornil(L, options)) {
         luaL_checktype(L, options, LUA_TTABLE);
         if constexpr (requires { geometry.convexRadius; }) {
-            lua::Table::checkFields(L, options, {kRoundedFields, extra});
+            lua::Table::checkFields(L, options, {kRoundedFields, Physics3DBinding::kBackendFields, extra});
             lua::Table::readField(L, options, "convexRadius", geometry.convexRadius);
         } else {
-            lua::Table::checkFields(L, options, {kDensityFields, extra});
+            lua::Table::checkFields(L, options, {kDensityFields, Physics3DBinding::kBackendFields, extra});
         }
 
         lua::Table::readField(L, options, "density", settings.density);
@@ -59,17 +59,18 @@ template <typename Geometry> CollisionShape3D::Settings CollisionShape3DBinding:
     return settings;
 }
 
-int CollisionShape3DBinding::make(lua_State* L, const CollisionShape3D::Settings& settings) {
-    push(L, lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().createShape(settings));
+int CollisionShape3DBinding::make(lua_State* L, const CollisionShape3D::Settings& settings, const haylen::physics3d::Backend& backend) {
+    push(L, backend.createShape(settings));
     return 1;
 }
 
 // A shape that fails to build rejects the promise with the sentence that says why.
 int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings settings, int options, std::string_view function) {
+    const haylen::physics3d::Backend& backend = Physics3DBinding::readBackend(L, options);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getService<haylen::physics3d::Physics3DPlugin>().createShapeAsync(std::move(settings), [promise](haylen::core::JobSystem::Result<std::shared_ptr<const CollisionShape3D>> result) {
+    engine.getService<haylen::physics3d::Physics3DPlugin>().createShapeAsync(std::move(settings), backend, [promise](haylen::core::JobSystem::Result<std::shared_ptr<const CollisionShape3D>> result) {
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<const CollisionShape3D>& shape) { push(state, shape); });
     });
     // clang-format on
@@ -78,34 +79,40 @@ int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings 
     return 1;
 }
 
-// Makes a sphere with `newSphere(radius[, {density}])`.
+// Makes a sphere with `newSphere(radius[, {density, backend}])`.
 int CollisionShape3DBinding::newSphere(lua_State* L) {
-    return make(L, readSettings(L, 2, CollisionShape3D::Sphere{.radius = lua::Stack::read<float>(L, 1)}));
+    const CollisionShape3D::Settings settings = readSettings(L, 2, CollisionShape3D::Sphere{.radius = lua::Stack::read<float>(L, 1)});
+    return make(L, settings, Physics3DBinding::readBackend(L, 2));
 }
 
-// Makes a box with `newBox(size[, {density, convexRadius}])`, whose size is its full width, height and depth.
+// Makes a box with `newBox(size[, {density, convexRadius, backend}])`, whose size is its full width, height and depth.
 int CollisionShape3DBinding::newBox(lua_State* L) {
-    return make(L, readSettings(L, 2, CollisionShape3D::Box{.size = lua::Stack::read<haylen::math::Vec3>(L, 1)}));
+    const CollisionShape3D::Settings settings = readSettings(L, 2, CollisionShape3D::Box{.size = lua::Stack::read<haylen::math::Vec3>(L, 1)});
+    return make(L, settings, Physics3DBinding::readBackend(L, 2));
 }
 
-// Makes a capsule standing along `y` with `newCapsule(height, radius[, {density}])`.
+// Makes a capsule standing along `y` with `newCapsule(height, radius[, {density, backend}])`.
 int CollisionShape3DBinding::newCapsule(lua_State* L) {
-    return make(L, readSettings(L, 3, CollisionShape3D::Capsule{.height = lua::Stack::read<float>(L, 1), .radius = lua::Stack::read<float>(L, 2)}));
+    const CollisionShape3D::Settings settings = readSettings(L, 3, CollisionShape3D::Capsule{.height = lua::Stack::read<float>(L, 1), .radius = lua::Stack::read<float>(L, 2)});
+    return make(L, settings, Physics3DBinding::readBackend(L, 3));
 }
 
-// Makes a tapered capsule with `newTaperedCapsule(height, topRadius, bottomRadius[, {density}])`.
+// Makes a tapered capsule with `newTaperedCapsule(height, topRadius, bottomRadius[, {density, backend}])`.
 int CollisionShape3DBinding::newTaperedCapsule(lua_State* L) {
-    return make(L, readSettings(L, 4, CollisionShape3D::TaperedCapsule{.height = lua::Stack::read<float>(L, 1), .topRadius = lua::Stack::read<float>(L, 2), .bottomRadius = lua::Stack::read<float>(L, 3)}));
+    const CollisionShape3D::Settings settings = readSettings(L, 4, CollisionShape3D::TaperedCapsule{.height = lua::Stack::read<float>(L, 1), .topRadius = lua::Stack::read<float>(L, 2), .bottomRadius = lua::Stack::read<float>(L, 3)});
+    return make(L, settings, Physics3DBinding::readBackend(L, 4));
 }
 
-// Makes a cylinder standing along `y` with `newCylinder(height, radius[, {density, convexRadius}])`.
+// Makes a cylinder standing along `y` with `newCylinder(height, radius[, {density, convexRadius, backend}])`.
 int CollisionShape3DBinding::newCylinder(lua_State* L) {
-    return make(L, readSettings(L, 3, CollisionShape3D::Cylinder{.height = lua::Stack::read<float>(L, 1), .radius = lua::Stack::read<float>(L, 2)}));
+    const CollisionShape3D::Settings settings = readSettings(L, 3, CollisionShape3D::Cylinder{.height = lua::Stack::read<float>(L, 1), .radius = lua::Stack::read<float>(L, 2)});
+    return make(L, settings, Physics3DBinding::readBackend(L, 3));
 }
 
-// Makes a tapered cylinder with `newTaperedCylinder(height, topRadius, bottomRadius[, {density, convexRadius}])`.
+// Makes a tapered cylinder with `newTaperedCylinder(height, topRadius, bottomRadius[, {density, convexRadius, backend}])`.
 int CollisionShape3DBinding::newTaperedCylinder(lua_State* L) {
-    return make(L, readSettings(L, 4, CollisionShape3D::TaperedCylinder{.height = lua::Stack::read<float>(L, 1), .topRadius = lua::Stack::read<float>(L, 2), .bottomRadius = lua::Stack::read<float>(L, 3)}));
+    const CollisionShape3D::Settings settings = readSettings(L, 4, CollisionShape3D::TaperedCylinder{.height = lua::Stack::read<float>(L, 1), .topRadius = lua::Stack::read<float>(L, 2), .bottomRadius = lua::Stack::read<float>(L, 3)});
+    return make(L, settings, Physics3DBinding::readBackend(L, 4));
 }
 
 std::size_t CollisionShape3DBinding::readGltfNode(lua_State* L, int index) {
@@ -143,22 +150,29 @@ CollisionShape3D::Settings CollisionShape3DBinding::readHull(lua_State* L, std::
     return readSettings(L, options, std::move(hull), extra);
 }
 
-// Makes the hull of the points with `newConvexHull(points[, {density, convexRadius}])` or `newConvexHull(document, node[, {density, convexRadius}])`.
+// Makes the hull of the points with `newConvexHull(points[, {density, convexRadius, backend}])` or `newConvexHull(document, node[, {density, convexRadius, backend}])`.
 int CollisionShape3DBinding::newConvexHull(lua_State* L) {
-    return make(L, readHull(L, {}));
+    const CollisionShape3D::Settings settings = readHull(L, {});
+    return make(L, settings, Physics3DBinding::readBackend(L, findHullOptions(L)));
 }
 
 int CollisionShape3DBinding::newConvexHullAsync(lua_State* L) {
     return makeAsync(L, readHull(L, lua::Promise::kTieOptions), findHullOptions(L), "physics3d.newConvexHullAsync");
 }
 
-// The options of `newMeshAsync` follow a `MeshBvh` at index 2, and the node of a glTF document or the optional indices at index 3.
+// The options of `newMesh` and `newMeshAsync` follow a `MeshBvh` at index 2, and the node of a glTF document or the optional indices at index 3.
 int CollisionShape3DBinding::findMeshOptions(lua_State* L) {
     return lua::Userdata::test<lua::spatial3d::ScriptedMesh3D>(L, 1) != nullptr ? 2 : 3;
 }
 
-// Takes a `MeshBvh`, a glTF document and one of its nodes, or the positions and the optional indices that `newMeshBvh` takes, with no options, since a mesh has no mass.
-CollisionShape3D::Settings CollisionShape3DBinding::readMesh(lua_State* L) {
+// Takes a `MeshBvh`, a glTF document and one of its nodes, or the positions and the optional indices that `newMeshBvh` takes, followed by options without a density, since a mesh has no mass, where `extra` names the keys the options may hold besides the backend.
+CollisionShape3D::Settings CollisionShape3DBinding::readMesh(lua_State* L, std::span<const std::string_view> extra) {
+    const int options = findMeshOptions(L);
+    if (!lua_isnoneornil(L, options)) {
+        luaL_checktype(L, options, LUA_TTABLE);
+        lua::Table::checkFields(L, options, {Physics3DBinding::kBackendFields, extra});
+    }
+
     if (const lua::spatial3d::ScriptedMesh3D* scripted = lua::Userdata::test<lua::spatial3d::ScriptedMesh3D>(L, 1)) {
         return {.geometry = CollisionShape3D::Mesh::fromBvh(scripted->mesh)};
     }
@@ -173,16 +187,14 @@ CollisionShape3D::Settings CollisionShape3DBinding::readMesh(lua_State* L) {
     return {.geometry = std::move(mesh)};
 }
 
-// Makes a triangle mesh with `newMesh(positions[, indices])`, `newMesh(meshBvh)` or `newMesh(document, node)`.
+// Makes a triangle mesh with `newMesh(positions[, indices][, {backend}])`, `newMesh(meshBvh[, {backend}])` or `newMesh(document, node[, {backend}])`.
 int CollisionShape3DBinding::newMesh(lua_State* L) {
-    return make(L, readMesh(L));
+    const CollisionShape3D::Settings settings = readMesh(L, {});
+    return make(L, settings, Physics3DBinding::readBackend(L, findMeshOptions(L)));
 }
 
 int CollisionShape3DBinding::newMeshAsync(lua_State* L) {
-    const int options = findMeshOptions(L);
-    lua::Promise::checkOptions(L, options);
-
-    return makeAsync(L, readMesh(L), options, "physics3d.newMeshAsync");
+    return makeAsync(L, readMesh(L, lua::Promise::kTieOptions), findMeshOptions(L), "physics3d.newMeshAsync");
 }
 
 std::vector<float> CollisionShape3DBinding::readHeights(lua_State* L, int index) {
@@ -236,7 +248,7 @@ CollisionShape3D::Settings CollisionShape3DBinding::readHeightField(lua_State* L
     field.sampleCount = lua::Stack::read<int>(L, 2);
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kHeightFieldFields, extra});
+        lua::Table::checkFields(L, 3, {kHeightFieldFields, Physics3DBinding::kBackendFields, extra});
         lua::Table::readField(L, 3, "scale", field.scale);
         lua::Table::readField(L, 3, "offset", field.offset);
         if (lua_getfield(L, 3, "holes") != LUA_TNIL) {
@@ -249,25 +261,26 @@ CollisionShape3D::Settings CollisionShape3DBinding::readHeightField(lua_State* L
     return {.geometry = std::move(field)};
 }
 
-// Makes a terrain with `newHeightField(heights, sampleCount[, {scale, offset, holes}])`, whose heights fill `sampleCount` rows of `sampleCount` samples along `x`, from a float buffer or a list of numbers, and whose holes list the samples without collision.
+// Makes a terrain with `newHeightField(heights, sampleCount[, {scale, offset, holes, backend}])`, whose heights fill `sampleCount` rows of `sampleCount` samples along `x`, from a float buffer or a list of numbers, and whose holes list the samples without collision.
 int CollisionShape3DBinding::newHeightField(lua_State* L) {
-    return make(L, readHeightField(L, {}));
+    const CollisionShape3D::Settings settings = readHeightField(L, {});
+    return make(L, settings, Physics3DBinding::readBackend(L, 3));
 }
 
 int CollisionShape3DBinding::newHeightFieldAsync(lua_State* L) {
     return makeAsync(L, readHeightField(L, lua::Promise::kTieOptions), 3, "physics3d.newHeightFieldAsync");
 }
 
-// Makes the half space under a plane with `newPlane(normal, distance[, {halfExtent}])`, where `distance` is how far the plane lies from the origin along its normal.
+// Makes the half space under a plane with `newPlane(normal, distance[, {halfExtent, backend}])`, where `distance` is how far the plane lies from the origin along its normal.
 int CollisionShape3DBinding::newPlane(lua_State* L) {
     CollisionShape3D::Plane plane{.normal = lua::Stack::read<haylen::math::Vec3>(L, 1), .distance = lua::Stack::read<float>(L, 2)};
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kPlaneFields});
+        lua::Table::checkFields(L, 3, {kPlaneFields, Physics3DBinding::kBackendFields});
         lua::Table::readField(L, 3, "halfExtent", plane.halfExtent);
     }
 
-    return make(L, {.geometry = plane});
+    return make(L, {.geometry = plane}, Physics3DBinding::readBackend(L, 3));
 }
 
 std::vector<CollisionShape3D::Child> CollisionShape3DBinding::readChildren(lua_State* L, int index) {
@@ -293,24 +306,25 @@ std::vector<CollisionShape3D::Child> CollisionShape3DBinding::readChildren(lua_S
     return children;
 }
 
-// Makes a compound with `newCompound(children[, {mutable}])`, whose children are tables `{shape, position, rotation}`. A mutable compound gives each body that takes it a copy whose children the body changes.
+// Makes a compound with `newCompound(children[, {mutable, backend}])`, whose children are tables `{shape, position, rotation}`, with the backend that `backend` names, or else the backend of its first child, or else the selected backend. A mutable compound gives each body that takes it a copy whose children the body changes.
 int CollisionShape3DBinding::newCompound(lua_State* L) {
     std::vector<CollisionShape3D::Child> children = readChildren(L, 1);
     bool isMutable = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kCompoundFields});
+        lua::Table::checkFields(L, 2, {kCompoundFields, Physics3DBinding::kBackendFields});
         lua::Table::readField(L, 2, "mutable", isMutable);
     }
 
+    const haylen::physics3d::Backend& backend = children.empty() ? Physics3DBinding::readBackend(L, 2) : Physics3DBinding::readBackend(L, 2, Physics3DBinding::findBackend(L, children.front().shape->getBackendName()));
     if (isMutable) {
-        return make(L, {.geometry = CollisionShape3D::MutableCompound{.children = std::move(children)}});
+        return make(L, {.geometry = CollisionShape3D::MutableCompound{.children = std::move(children)}}, backend);
     }
 
-    return make(L, {.geometry = CollisionShape3D::StaticCompound{.children = std::move(children)}});
+    return make(L, {.geometry = CollisionShape3D::StaticCompound{.children = std::move(children)}}, backend);
 }
 
-// Scales a shape with `newScaled(shape, scale)`, whose scale is a `Vec3` or one number for every axis.
+// Scales a shape with `newScaled(shape, scale)`, whose scale is a `Vec3` or one number for every axis, with the backend of the shape.
 int CollisionShape3DBinding::newScaled(lua_State* L) {
     const std::shared_ptr<const CollisionShape3D>& shape = check(L, 1);
     haylen::math::Vec3 scale{};
@@ -321,12 +335,13 @@ int CollisionShape3DBinding::newScaled(lua_State* L) {
         scale = lua::Stack::read<haylen::math::Vec3>(L, 2);
     }
 
-    return make(L, {.geometry = CollisionShape3D::Scaled{.shape = shape, .scale = scale}});
+    return make(L, {.geometry = CollisionShape3D::Scaled{.shape = shape, .scale = scale}}, Physics3DBinding::findBackend(L, shape->getBackendName()));
 }
 
-// Moves the center of mass of a shape with `newOffsetCenterOfMass(shape, offset)`.
+// Moves the center of mass of a shape with `newOffsetCenterOfMass(shape, offset)`, with the backend of the shape.
 int CollisionShape3DBinding::newOffsetCenterOfMass(lua_State* L) {
-    return make(L, {.geometry = CollisionShape3D::OffsetCenterOfMass{.shape = check(L, 1), .offset = lua::Stack::read<haylen::math::Vec3>(L, 2)}});
+    const std::shared_ptr<const CollisionShape3D>& shape = check(L, 1);
+    return make(L, {.geometry = CollisionShape3D::OffsetCenterOfMass{.shape = shape, .offset = lua::Stack::read<haylen::math::Vec3>(L, 2)}}, Physics3DBinding::findBackend(L, shape->getBackendName()));
 }
 
 int CollisionShape3DBinding::getKind(lua_State* L) {

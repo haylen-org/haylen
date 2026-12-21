@@ -18,6 +18,10 @@ void BackendRegistry::add(std::unique_ptr<Backend> backend) {
 }
 
 void BackendRegistry::select(std::string_view name) {
+    selected = &get(name);
+}
+
+Backend& BackendRegistry::get(std::string_view name) const {
     const auto found = backends.find(name);
     if (found == backends.end()) {
         std::string names;
@@ -28,7 +32,7 @@ void BackendRegistry::select(std::string_view name) {
         throw std::invalid_argument(std::format("No 3D physics backend is named \"{}\". The registered backends are {}.", name, names));
     }
 
-    selected = found->second.get();
+    return *found->second;
 }
 
 Backend& BackendRegistry::getSelected() const {

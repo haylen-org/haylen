@@ -71,7 +71,11 @@ void Physics3DPlugin::stop(core::Engine&) {
 }
 
 std::shared_ptr<World> Physics3DPlugin::createWorld(const WorldSettings& settings) {
-    const std::shared_ptr<World> world = std::make_shared<World>(settings, backends.getSelected(), &running->getJobs());
+    return createWorld(settings, backends.getSelected());
+}
+
+std::shared_ptr<World> Physics3DPlugin::createWorld(const WorldSettings& settings, Backend& backend) {
+    const std::shared_ptr<World> world = std::make_shared<World>(settings, backend, &running->getJobs());
     worlds.add(world);
     return world;
 }
@@ -80,9 +84,12 @@ std::shared_ptr<const CollisionShape3D> Physics3DPlugin::createShape(const Colli
     return backends.getSelected().createShape(settings);
 }
 
-// The pools of the engine stop before its plugins, so the backend outlives every shape that builds on them.
 void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, ShapeCompletion completion) const {
-    const Backend& backend = backends.getSelected();
+    createShapeAsync(std::move(settings), backends.getSelected(), std::move(completion));
+}
+
+// The pools of the engine stop before its plugins, so the backend outlives every shape that builds on them.
+void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, const Backend& backend, ShapeCompletion completion) const {
     running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createShape(settings); }, std::move(completion));
 }
 
@@ -91,7 +98,10 @@ std::shared_ptr<const SoftBodyShape3D> Physics3DPlugin::createSoftBodyShape(cons
 }
 
 void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const {
-    const Backend& backend = backends.getSelected();
+    createSoftBodyShapeAsync(std::move(settings), backends.getSelected(), std::move(completion));
+}
+
+void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend& backend, SoftBodyShapeCompletion completion) const {
     running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createSoftBodyShape(settings); }, std::move(completion));
 }
 

@@ -419,6 +419,7 @@ TEST_F(BackendRegistryTest, SelectsTheFirstBackendUntilAnotherIsSelected) {
 
     registry.select("acme");
     EXPECT_EQ(registry.getSelected().getName(), "acme");
+    EXPECT_EQ(registry.get("jolt").getName(), "jolt");
     EXPECT_TRUE(registry.contains("jolt"));
 }
 
@@ -438,6 +439,8 @@ TEST_F(BackendRegistryTest, RefusesASecondBackendOfOneNameAndAnUnknownName) {
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "No 3D physics backend is named \"acme\". The registered backends are \"jolt\".");
     }
+
+    EXPECT_THROW(static_cast<void>(registry.get("acme")), std::invalid_argument);
 }
 
 // The world keeps the same contract with every backend: it checks the values before they reach the backend and reports what the backend found.

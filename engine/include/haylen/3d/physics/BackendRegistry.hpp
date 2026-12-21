@@ -18,6 +18,7 @@ class BackendRegistry final {
 
     // Throws `std::invalid_argument` with the names of the registered backends when none has the name.
     void select(std::string_view name);
+    [[nodiscard]] Backend& get(std::string_view name) const;
 
     // Throws `std::logic_error` when no backend is registered.
     [[nodiscard]] Backend& getSelected() const;

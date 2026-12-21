@@ -14,11 +14,12 @@
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "3d/navigation/GeometryBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
+#include "3d/physics/Physics3DBinding.hpp"
 #include "3d/terrain/TerrainSurface3DBinding.hpp"
 #include "3d/terrain/TerrainTiles3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
-#include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/terrain/TerrainScatter3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
@@ -347,10 +348,17 @@ int Terrain3DBinding::newChunkMesh(lua_State* L) {
     return 1;
 }
 
+// Makes the heightfield of the terrain with `newCollisionShape([{backend}])`, with the selected backend unless `backend` names another.
 int Terrain3DBinding::newCollisionShape(lua_State* L) {
     const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {lua::physics3d::Physics3DBinding::kBackendFields});
+    }
+
+    const haylen::physics3d::Backend& backend = lua::physics3d::Physics3DBinding::readBackend(L, 2);
     const haylen::physics3d::CollisionShape3D::Settings settings{.geometry = terrain.toHeightField()};
-    lua::physics3d::CollisionShape3DBinding::push(L, lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().createShape(settings));
+    lua::physics3d::CollisionShape3DBinding::push(L, backend.createShape(settings));
     return 1;
 }
 

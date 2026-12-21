@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "3d/physics/Boat3DBinding.hpp"
@@ -37,14 +38,14 @@
 
 namespace haylen::lua::physics3d {
 
-// Creates a world with `newWorld({gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, interpolate, enhancedInternalEdgeRemoval, owner})`, whose settings start from the `physics3d` section of `haylen.json`. The world ends with its owner.
+// Creates a world with `newWorld({gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, interpolate, enhancedInternalEdgeRemoval, backend, owner})`, whose settings start from the `physics3d` section of `haylen.json` and whose backend is the selected one unless `backend` names another. The world ends with its owner.
 int Physics3DBinding::newWorld(lua_State* L) {
     haylen::physics3d::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>();
     haylen::physics3d::WorldSettings settings = plugin.getDefaultSettings();
     int owner = 0;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {haylen::physics3d::WorldSettings::kKeys, kOwnerField});
+        lua::Table::checkFields(L, 1, {haylen::physics3d::WorldSettings::kKeys, kWorldFields});
         lua::Table::readField(L, 1, "gravity", settings.gravity);
         lua::Table::readField(L, 1, "collisionSteps", settings.collisionSteps);
         lua::Table::readField(L, 1, "velocitySteps", settings.velocitySteps);
@@ -70,11 +71,12 @@ int Physics3DBinding::newWorld(lua_State* L) {
         }
     }
 
+    haylen::physics3d::Backend& backend = readBackend(L, 1);
     if (owner == 0) {
         owner = lua::Owners::pushDefault(L);
     }
 
-    const std::shared_ptr<haylen::physics3d::World> world = plugin.createWorld(settings);
+    const std::shared_ptr<haylen::physics3d::World> world = plugin.createWorld(settings, backend);
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::physics3d::Physics3DPlugin::OwnedWorld>(world));
         lua_remove(L, owner);
@@ -90,6 +92,30 @@ void Physics3DBinding::pushBody(lua_State* L, int worldIndex, const haylen::phys
     lua::Userdata::emplace<ScriptedBody3D>(L, ScriptedBody3D{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, owner), .body = body});
     lua_pushvalue(L, owner);
     lua_setiuservalue(L, -2, 1);
+}
+
+haylen::physics3d::Backend& Physics3DBinding::findBackend(lua_State* L, std::string_view name) {
+    return lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().get(name);
+}
+
+haylen::physics3d::Backend& Physics3DBinding::readBackend(lua_State* L, int options, haylen::physics3d::Backend& fallback) {
+    if (!lua_istable(L, options)) {
+        return fallback;
+    }
+
+    if (lua_getfield(L, options, "backend") == LUA_TNIL) {
+        lua_pop(L, 1);
+        return fallback;
+    }
+
+    lua::Table::requireType(L, "backend", LUA_TSTRING);
+    const std::string name = lua_tostring(L, -1);
+    lua_pop(L, 1);
+    return findBackend(L, name);
+}
+
+haylen::physics3d::Backend& Physics3DBinding::readBackend(lua_State* L, int options) {
+    return readBackend(L, options, lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getSelected());
 }
 
 // Returns the bit of a category of `physics3d.categories` in `haylen.json` with `category(name)`.

@@ -250,7 +250,7 @@ A scaled shape reuses one shape at another size, and an offset center of mass mo
 local car = physics3d.newOffsetCenterOfMass(physics3d.newBox({1.8, 1.2, 4.2}), {0, -0.4, 0})
 ```
 
-A shape belongs to the backend that made it, the one that new worlds take, and only the worlds of that backend take it.
+A shape belongs to the backend that made it, and only the worlds of that backend take it. A shape takes the selected backend unless the option `backend` names another, and a scaled shape, an offset center of mass and a compound take the backend of the shapes they hold, as the [backends](#backends) explain.
 
 ## Bodies
 
@@ -957,6 +957,23 @@ void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {
     backends.add(std::make_unique<AcmeBackend>());
     backends.select("acme");
 }
+```
+
+Each world picks its backend when it is made, so one app runs some worlds on one backend and others on another, such as a world of a plugin backend for a large crowd next to the worlds of `jolt`. A world takes the selected backend unless Lua names another with the option `backend` of `physics3d.newWorld`, or C++ hands one of the registry to `Physics3DPlugin::createWorld`. Shapes belong to one backend, since each backend builds its own form of them, so the shapes of a world come from the same backend, through the option `backend` of the functions that make shapes in Lua, or through `Backend::createShape` in C++.
+
+```lua
+local physics3d = require('haylen.physics3d')
+
+local crowd = physics3d.newWorld({backend = 'acme'})
+local walker = physics3d.newCapsule(1.8, 0.3, {backend = 'acme'})
+crowd:addBody({type = 'kinematic', shape = walker})
+```
+
+```cpp
+haylen::physics3d::Physics3DPlugin& physics3d = engine.getService<haylen::physics3d::Physics3DPlugin>();
+haylen::physics3d::Backend& acme = physics3d.getBackends().get("acme");
+const std::shared_ptr<haylen::physics3d::World> crowd = physics3d.createWorld(physics3d.getDefaultSettings(), acme);
+const std::shared_ptr<const haylen::physics3d::CollisionShape3D> walker = acme.createShape({.geometry = haylen::physics3d::CollisionShape3D::Capsule{.height = 1.8F, .radius = 0.3F}});
 ```
 
 A backend implements `physics3d::Backend`, which makes a `physics3d::Simulation` for each world. The world checks every value before it reaches the simulation, keeps the settings, reports the limits and ends the simulation when the world ends, so code that uses a world behaves the same with every backend.

@@ -28,6 +28,28 @@ TEST(Physics3DLuaTest, MakesAndStepsWorldsInMeters) {
     EXPECT_EQ(fixture.lua("return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. world.bodyCount .. ' ' .. type(stats.stepMilliseconds) .. ' ' .. math.type(world:stateHash()) .. ' ' .. tostring(roomy.temporaryMemory > stats.temporaryMemory)"), "0 0 0 number integer true");
 }
 
+TEST(Physics3DLuaTest, MakesWorldsAndShapesWithTheBackendThatTheirOptionsName) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        world = physics3d.newWorld({backend = 'jolt'})
+        box = physics3d.newBox({1, 1, 1}, {backend = 'jolt'})
+        mesh = physics3d.newMesh({0, 0, 0, 1, 0, 0, 0, 0, 1}, nil, {backend = 'jolt'})
+        scaled = physics3d.newScaled(box, 2)
+        compound = physics3d.newCompound({{shape = box}})
+        cloth = physics3d.newCloth({backend = 'jolt'})
+        world:addBody({type = 'dynamic', shape = compound})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return table.concat({world.backend, box.backend, mesh.backend, scaled.backend, compound.backend, cloth.backend, world.bodyCount}, ' ')"), "jolt jolt jolt jolt jolt jolt 1");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newWorld, {backend = 'acme'}) return message:match('No 3D.*')"), "No 3D physics backend is named \"acme\". The registered backends are \"jolt\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newSphere, 1, {backend = 'acme'}) return message:match('No 3D.*')"), "No 3D physics backend is named \"acme\". The registered backends are \"jolt\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newSoftBox, {backend = 'acme'}) return message:match('No 3D.*')"), "No 3D physics backend is named \"acme\". The registered backends are \"jolt\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newBox, {1, 1, 1}, {backend = 1}) return tostring(message:find('string expected, got number', 1, true) ~= nil)"), "true");
+}
+
 TEST(Physics3DLuaTest, ChangesTheSettingsOfAWorldAndRefusesValuesOutOfRange) {
     test::LuaFixture fixture;
     // clang-format off

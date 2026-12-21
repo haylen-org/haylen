@@ -135,7 +135,7 @@ void SoftBody3DBinding::readSkinned(lua_State* L, int index, SoftBodyShape3D::Se
 // The vertices come from a float buffer of three numbers for each vertex or a list of `Vec3` values, and the faces, edges and tetrahedra from flat lists of vertices that take three, two and four each.
 SoftBodyShape3D::Settings SoftBody3DBinding::readMesh(lua_State* L, std::span<const std::string_view> extra) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kMeshFields, kTemplateFields, extra});
+    lua::Table::checkFields(L, 1, {kMeshFields, kTemplateFields, Physics3DBinding::kBackendFields, extra});
     SoftBodyShape3D::Settings settings;
     lua_getfield(L, 1, "vertices");
     const std::vector<float> positions = lua::spatial3d::MeshBvhBinding::readPositions(L, -1);
@@ -217,20 +217,21 @@ SoftBodyShape3D::Settings SoftBody3DBinding::readMesh(lua_State* L, std::span<co
     return settings;
 }
 
-int SoftBody3DBinding::make(lua_State* L, const SoftBodyShape3D::Settings& settings) {
-    pushShape(L, lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().createSoftBodyShape(settings));
+int SoftBody3DBinding::make(lua_State* L, const SoftBodyShape3D::Settings& settings, int options) {
+    const haylen::physics3d::Backend& backend = Physics3DBinding::readBackend(L, options);
+    pushShape(L, backend.createSoftBodyShape(settings));
     return 1;
 }
 
-// Makes a cloth with `newCloth([{width, height, columns, rows, pin, ...}])`.
+// Makes a cloth with `newCloth([{width, height, columns, rows, pin, backend, ...}])`.
 int SoftBody3DBinding::newCloth(lua_State* L) {
     SoftBodyShape3D::Cloth cloth;
     if (lua_isnoneornil(L, 1)) {
-        return make(L, SoftBodyShape3D::Settings::cloth(cloth));
+        return make(L, SoftBodyShape3D::Settings::cloth(cloth), 1);
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kClothFields, kTemplateFields});
+    lua::Table::checkFields(L, 1, {kClothFields, kTemplateFields, Physics3DBinding::kBackendFields});
     lua::Table::readField(L, 1, "width", cloth.width);
     lua::Table::readField(L, 1, "height", cloth.height);
     lua::Table::readField(L, 1, "columns", cloth.columns);
@@ -238,18 +239,18 @@ int SoftBody3DBinding::newCloth(lua_State* L) {
     lua::Table::readField(L, 1, "pin", cloth.pin);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::cloth(cloth);
     readTemplate(L, 1, settings);
-    return make(L, settings);
+    return make(L, settings, 1);
 }
 
-// Makes a rope with `newRope([{start, end, segments, pinStart, pinEnd, ...}])`.
+// Makes a rope with `newRope([{start, end, segments, pinStart, pinEnd, backend, ...}])`.
 int SoftBody3DBinding::newRope(lua_State* L) {
     SoftBodyShape3D::Rope rope;
     if (lua_isnoneornil(L, 1)) {
-        return make(L, SoftBodyShape3D::Settings::rope(rope));
+        return make(L, SoftBodyShape3D::Settings::rope(rope), 1);
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kRopeFields, kTemplateFields});
+    lua::Table::checkFields(L, 1, {kRopeFields, kTemplateFields, Physics3DBinding::kBackendFields});
     lua::Table::readField(L, 1, "start", rope.start);
     lua::Table::readField(L, 1, "end", rope.end);
     lua::Table::readField(L, 1, "segments", rope.segments);
@@ -257,54 +258,56 @@ int SoftBody3DBinding::newRope(lua_State* L) {
     lua::Table::readField(L, 1, "pinEnd", rope.pinEnd);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::rope(rope);
     readTemplate(L, 1, settings);
-    return make(L, settings);
+    return make(L, settings, 1);
 }
 
-// Makes a soft box with `newSoftBox([{size, resolution, ...}])`.
+// Makes a soft box with `newSoftBox([{size, resolution, backend, ...}])`.
 int SoftBody3DBinding::newSoftBox(lua_State* L) {
     SoftBodyShape3D::Box box;
     if (lua_isnoneornil(L, 1)) {
-        return make(L, SoftBodyShape3D::Settings::box(box));
+        return make(L, SoftBodyShape3D::Settings::box(box), 1);
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kBoxFields, kTemplateFields});
+    lua::Table::checkFields(L, 1, {kBoxFields, kTemplateFields, Physics3DBinding::kBackendFields});
     lua::Table::readField(L, 1, "size", box.size);
     lua::Table::readField(L, 1, "resolution", box.resolution);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::box(box);
     readTemplate(L, 1, settings);
-    return make(L, settings);
+    return make(L, settings, 1);
 }
 
-// Makes a balloon with `newSoftSphere([{radius, rings, segments, ...}])`.
+// Makes a balloon with `newSoftSphere([{radius, rings, segments, backend, ...}])`.
 int SoftBody3DBinding::newSoftSphere(lua_State* L) {
     SoftBodyShape3D::Sphere sphere;
     if (lua_isnoneornil(L, 1)) {
-        return make(L, SoftBodyShape3D::Settings::sphere(sphere));
+        return make(L, SoftBodyShape3D::Settings::sphere(sphere), 1);
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kSphereFields, kTemplateFields});
+    lua::Table::checkFields(L, 1, {kSphereFields, kTemplateFields, Physics3DBinding::kBackendFields});
     lua::Table::readField(L, 1, "radius", sphere.radius);
     lua::Table::readField(L, 1, "rings", sphere.rings);
     lua::Table::readField(L, 1, "segments", sphere.segments);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::sphere(sphere);
     readTemplate(L, 1, settings);
-    return make(L, settings);
+    return make(L, settings, 1);
 }
 
-// Makes a template of the mesh with `newSoftBodyShape({vertices, faces, edges, bendEdges, tetrahedra, pinned, inverseBinds, skinned, ...})`.
+// Makes a template of the mesh with `newSoftBodyShape({vertices, faces, edges, bendEdges, tetrahedra, pinned, inverseBinds, skinned, backend, ...})`.
 int SoftBody3DBinding::newSoftBodyShape(lua_State* L) {
-    return make(L, readMesh(L, {}));
+    const SoftBodyShape3D::Settings settings = readMesh(L, {});
+    return make(L, settings, 1);
 }
 
 // A template that fails to build rejects the promise with the sentence that says why.
 int SoftBody3DBinding::newSoftBodyShapeAsync(lua_State* L) {
     SoftBodyShape3D::Settings settings = readMesh(L, lua::Promise::kTieOptions);
+    const haylen::physics3d::Backend& backend = Physics3DBinding::readBackend(L, 1);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getService<haylen::physics3d::Physics3DPlugin>().createSoftBodyShapeAsync(std::move(settings), [promise](haylen::core::JobSystem::Result<std::shared_ptr<const SoftBodyShape3D>> result) {
+    engine.getService<haylen::physics3d::Physics3DPlugin>().createSoftBodyShapeAsync(std::move(settings), backend, [promise](haylen::core::JobSystem::Result<std::shared_ptr<const SoftBodyShape3D>> result) {
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<const SoftBodyShape3D>& shape) { pushShape(state, shape); });
     });
     // clang-format on

@@ -204,9 +204,9 @@ for _, chunk in ipairs(field:selectChunks({16, 8, 16})) do
 end
 ```
 
-### terrain:newCollisionShape()
+### terrain:newCollisionShape(options)
 
-Returns the heightfield [`CollisionShape3D`](physics3d.md#collisionshape3d) of the terrain, with its spacing, position and holes, for a static body.
+Returns the heightfield [`CollisionShape3D`](physics3d.md#collisionshape3d) of the terrain, with its spacing, position and holes, for a static body. The shape belongs to the selected backend of 3D physics unless the `backend` of the table `options`, which is optional, names another.
 
 ```lua
 local physics3d = require('haylen.physics3d')

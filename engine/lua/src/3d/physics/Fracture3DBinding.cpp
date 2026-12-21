@@ -8,11 +8,8 @@
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/physics/Physics3DPlugin.hpp"
-#include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
-#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -92,7 +89,7 @@ void Fracture3DBinding::pushBodies(lua_State* L, int worldIndex, const std::vect
     }
 }
 
-// Cuts a solid convex shape with `cutShape(shape, point[, {cuts, seed, minPieceSize}])` by planes through a point of its space.
+// Cuts a solid convex shape with `cutShape(shape, point[, {cuts, seed, minPieceSize}])` by planes through a point of its space, into pieces of the backend of the shape.
 int Fracture3DBinding::cutShape(lua_State* L) {
     const auto& shape = CollisionShape3DBinding::check(L, 1);
     const haylen::math::Vec3 point = lua::Stack::read<haylen::math::Vec3>(L, 2);
@@ -107,12 +104,12 @@ int Fracture3DBinding::cutShape(lua_State* L) {
         seed = readSeed(L, 3, seed);
     }
 
-    const haylen::physics3d::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getSelected();
+    const haylen::physics3d::Backend& backend = Physics3DBinding::findBackend(L, shape->getBackendName());
     pushPieces(L, Fracture3D::cut(backend, *shape, point, cuts, seed, minPieceSize));
     return 1;
 }
 
-// Splits a solid convex shape into Voronoi cells with `splitVoronoi(shape, count[, {seed, minPieceSize}])`.
+// Splits a solid convex shape into Voronoi cells of the backend of the shape with `splitVoronoi(shape, count[, {seed, minPieceSize}])`.
 int Fracture3DBinding::splitVoronoi(lua_State* L) {
     const auto& shape = CollisionShape3DBinding::check(L, 1);
     const lua_Integer count = luaL_checkinteger(L, 2);
@@ -126,16 +123,21 @@ int Fracture3DBinding::splitVoronoi(lua_State* L) {
         seed = readSeed(L, 3, seed);
     }
 
-    const haylen::physics3d::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getSelected();
+    const haylen::physics3d::Backend& backend = Physics3DBinding::findBackend(L, shape->getBackendName());
     pushPieces(L, Fracture3D::splitVoronoi(backend, *shape, static_cast<std::size_t>(count), seed, minPieceSize));
     return 1;
 }
 
-// Reads the pieces that `haylen app bake fracture` wrote for a node with `piecesFromGltf(document, node)`, where the node is a node table of the document.
+// Reads the pieces that `haylen app bake fracture` wrote for a node with `piecesFromGltf(document, node[, {backend}])`, where the node is a node table of the document, as shapes of the selected backend unless `backend` names another.
 int Fracture3DBinding::piecesFromGltf(lua_State* L) {
     const haylen::gltf::Document& document = lua::Userdata::check<haylen::gltf::Document>(L, 1);
     const std::size_t node = lua::gltf::GltfBinding::checkObject(L, 2, "nodes", document.nodes.size());
-    const haylen::physics3d::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getSelected();
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua::Table::checkFields(L, 3, {Physics3DBinding::kBackendFields});
+    }
+
+    const haylen::physics3d::Backend& backend = Physics3DBinding::readBackend(L, 3);
     pushPieces(L, Fracture3D::piecesFromGltf(backend, document, node));
     return 1;
 }

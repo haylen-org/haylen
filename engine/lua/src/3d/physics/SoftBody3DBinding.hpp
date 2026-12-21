@@ -71,7 +71,9 @@ class SoftBody3DBinding final {
     [[nodiscard]] static haylen::physics3d::SoftBodyShape3D::Settings readMesh(lua_State* L, std::span<const std::string_view> extra);
     static void readSkinned(lua_State* L, int index, haylen::physics3d::SoftBodyShape3D::Settings& settings);
     [[nodiscard]] static haylen::physics3d::SoftBody3D::Options readOptions(lua_State* L, int index);
-    static int make(lua_State* L, const haylen::physics3d::SoftBodyShape3D::Settings& settings);
+
+    // Makes the template with the backend that the options at the stack index name and pushes it.
+    static int make(lua_State* L, const haylen::physics3d::SoftBodyShape3D::Settings& settings, int options);
 
     static int newCloth(lua_State* L);
     static int newRope(lua_State* L);

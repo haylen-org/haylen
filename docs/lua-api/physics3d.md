@@ -30,7 +30,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.newCylinder(height, radius, options)`](#physics3dnewcylinderheight-radius-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newTaperedCylinder(height, topRadius, bottomRadius, options)`](#physics3dnewtaperedcylinderheight-topradius-bottomradius-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newConvexHull(points, options)`](#physics3dnewconvexhullpoints-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
-| [`physics3d.newMesh(positions, indices)`](#physics3dnewmeshpositions-indices) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newMesh(positions, indices, options)`](#physics3dnewmeshpositions-indices-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newHeightField(heights, sampleCount, options)`](#physics3dnewheightfieldheights-samplecount-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newPlane(normal, distance, options)`](#physics3dnewplanenormal-distance-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newCompound(children, options)`](#physics3dnewcompoundchildren-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
@@ -41,7 +41,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.newHeightFieldAsync(heights, sampleCount, options)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.cutShape(shape, point, options)`](#physics3dcutshapeshape-point-options) | A list of pieces | [Fracture3D](#fracture3d) |
 | [`physics3d.splitVoronoi(shape, count, options)`](#physics3dsplitvoronoishape-count-options) | A list of pieces | [Fracture3D](#fracture3d) |
-| [`physics3d.piecesFromGltf(document, node)`](#physics3dpiecesfromgltfdocument-node) | A list of pieces | [Fracture3D](#fracture3d) |
+| [`physics3d.piecesFromGltf(document, node, options)`](#physics3dpiecesfromgltfdocument-node-options) | A list of pieces | [Fracture3D](#fracture3d) |
 | [`physics3d.newCloth(options)`](#physics3dnewclothoptions) | A [`SoftBodyShape3D`](#softbodyshape3d) | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.newRope(options)`](#physics3dnewropeoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.newSoftBox(options)`](#physics3dnewsoftboxoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
@@ -80,6 +80,7 @@ Creates an empty world and returns it. Its settings start from the `physics3d` s
 | `threads` | integer | The workers of the engine, up to 4 | The threads that a step runs on, from 1 to 64, while enough bodies are awake. |
 | `interpolate` | boolean | `false` | Whether the world keeps the transforms of the last two steps of the bodies that move, so they draw smoothly between fixed steps. |
 | `enhancedInternalEdgeRemoval` | boolean | `false` | Whether new bodies slide smoothly over the edges inside meshes unless they set their own. |
+| `backend` | string | The selected backend | The name of the [backend](#backends-and-categories) that simulates the world, which takes only shapes of that backend. A name that no backend has raises `No 3D physics backend is named "<name>". The registered backends are "<names>".`. |
 | `owner` | table or userdata | The default owner | What the world belongs to. The world ends with its owner. |
 
 ```lua
@@ -955,9 +956,9 @@ local shards = physics3d.splitVoronoi(physics3d.newBox({1, 2, 0.1}), 12, {seed =
 fracture:add(pane, {energy = 20, pieces = shards})
 ```
 
-### physics3d.piecesFromGltf(document, node)
+### physics3d.piecesFromGltf(document, node, options)
 
-Returns the pieces of a node of a glTF `Document` that `haylen app bake fracture` wrote into the file, as convex hulls of their meshes. A file without pieces of the node raises `The glTF file "<file>" holds no pieces of the node <index>. Bake them with "haylen app bake fracture".`.
+Returns the pieces of a node of a glTF `Document` that `haylen app bake fracture` wrote into the file, as convex hulls of their meshes, made with the selected backend unless the `backend` of the table `options`, which is optional, names another. A file without pieces of the node raises `The glTF file "<file>" holds no pieces of the node <index>. Bake them with "haylen app bake fracture".`.
 
 ```lua
 local pieces = physics3d.piecesFromGltf(document, document.nodes[4])
@@ -1472,6 +1473,7 @@ Every maker takes these keys beside its own, and an unknown key raises `Unknown 
 | `volumeCompliance` | number | `0` | How much the tetrahedra give, which keep the volume of a solid. |
 | `tether` | string | `'none'`, `'geodesic'` for a pinned cloth, `'straight'` for a pinned rope | A tether keeps each vertex within its rest distance of the nearest pinned vertex, or of each pinned vertex that lies as far, `'straight'` in a line or `'geodesic'` along the edges, so a long cloth or rope never stretches under its own weight. A tether without a pinned vertex raises `A tether of a 3D soft body holds its vertices to its pinned vertices, so it needs a pinned vertex.`. |
 | `tetherStretch` | number | `1` | How much longer than at rest a tether lets a vertex go, 1 or more. |
+| `backend` | string | The selected backend | The name of the [backend](#backends-and-categories) that makes the template, which only the worlds of that backend take. |
 
 A negative compliance or a mass that is not above zero raises a sentence that names the value.
 
@@ -2351,7 +2353,9 @@ class OneWayPlatforms final : public haylen::physics3d::ContactListener3D {
 
 ## CollisionShape3D
 
-A `CollisionShape3D`, named `haylen.CollisionShape3D` in messages, is the collision shape of 3D bodies. The functions `physics3d.new...` make one with the backend that new worlds take. A shape never changes once it is made, so many bodies share one, and two values of the same shape compare equal with `==`. Round shapes stand along `y` around their middle. The [guide](../3d/physics.md#shapes) explains which shape suits which object.
+A `CollisionShape3D`, named `haylen.CollisionShape3D` in messages, is the collision shape of 3D bodies. The functions `physics3d.new...` make one. A shape never changes once it is made, so many bodies share one, and two values of the same shape compare equal with `==`. Round shapes stand along `y` around their middle. The [guide](../3d/physics.md#shapes) explains which shape suits which object.
+
+Every shape belongs to the [backend](#backends-and-categories) that made it, and only the worlds of that backend take it. The option `backend` names the backend of a shape, the selected one by default, and `physics3d.newScaled`, `physics3d.newOffsetCenterOfMass` and `physics3d.newCompound` take the backend of the shapes they hold, unless the option `backend` of a compound names it, such as for a mutable compound that starts empty.
 
 A shape with a volume takes a mass from its density, in kilograms per cubic meter, which is `1000` unless the option `density` says otherwise, the density of water. A mesh, a heightfield and a plane have no volume, so only static and kinematic bodies take them.
 
@@ -2361,6 +2365,7 @@ The convex radius rounds the edges of a box, a cylinder or a hull inside its siz
 | --- | --- | --- | --- | --- |
 | `density` | number | `1000` | Sphere, box, capsules, cylinders, hull | The density that gives the shape its mass. |
 | `convexRadius` | number | `0.05`, or half the smallest size of a thinner box or cylinder | Box, cylinders, hull | The radius that rounds the edges, the most one of a hull. |
+| `backend` | string | The selected backend, or that of the children of a compound | Every shape but a scaled one and an offset center of mass | The name of the backend that makes the shape. A name that no backend has raises `No 3D physics backend is named "<name>". The registered backends are "<names>".`. |
 
 An unknown option raises `Unknown option "<key>".`.
 
@@ -2427,15 +2432,15 @@ local document = gltf.read('models/rock.glb')
 local rock = physics3d.newConvexHull(document, document.nodes[1])
 ```
 
-### physics3d.newMesh(positions, indices)
+### physics3d.newMesh(positions, indices, options)
 
-Makes a triangle mesh from the positions and the optional indices that [`spatial3d.newMeshBvh`](spatial3d.md) takes, or from a `MeshBvh` itself with `physics3d.newMesh(meshBvh)`. The positions are a `FloatBuffer` of three numbers for each vertex or a list of `Vec3` values, and the indices name three vertices for each triangle, counted from 1. Without indices, the positions list every triangle in turn. The corners of a triangle run counter-clockwise on its front. Triangles without area are left out. A mesh is the shape of a level or a building that never moves.
+Makes a triangle mesh from the positions and the optional indices that [`spatial3d.newMeshBvh`](spatial3d.md) takes, or from a `MeshBvh` itself with `physics3d.newMesh(meshBvh, options)`. The table `options`, which is optional, takes only `backend`, since a mesh has no mass, and follows the indices, or `nil` in their place, such as `physics3d.newMesh(positions, nil, {backend = 'jolt'})`. The positions are a `FloatBuffer` of three numbers for each vertex or a list of `Vec3` values, and the indices name three vertices for each triangle, counted from 1. Without indices, the positions list every triangle in turn. The corners of a triangle run counter-clockwise on its front. Triangles without area are left out. A mesh is the shape of a level or a building that never moves.
 
 ```lua
 local ground = physics3d.newMesh({{-50, 0, -50}, {50, 0, -50}, {50, 0, 50}, {-50, 0, 50}}, {1, 3, 2, 1, 4, 3})
 ```
 
-With `physics3d.newMesh(document, node)`, the mesh takes the triangles, strips and fans of the mesh of a node of a glTF document as `physics3d.newConvexHull(document, node, options)` takes its positions. A mesh that draws no triangles, only points or lines, raises `The mesh of the node <index> of the glTF file "<file>" draws no triangles, so it makes no triangle mesh. Make a convex hull of it instead.`.
+With `physics3d.newMesh(document, node, options)`, the mesh takes the triangles, strips and fans of the mesh of a node of a glTF document as `physics3d.newConvexHull(document, node, options)` takes its positions. A mesh that draws no triangles, only points or lines, raises `The mesh of the node <index> of the glTF file "<file>" draws no triangles, so it makes no triangle mesh. Make a convex hull of it instead.`.
 
 ```lua
 local level = gltf.read('models/level.glb')
@@ -2451,6 +2456,7 @@ Makes a terrain of `sampleCount` rows of `sampleCount` heights, from a `FloatBuf
 | `scale` | Vec3 or `{x, y, z}` | `{1, 1, 1}` | The meters between samples along `x` and `z`, and the factor of the heights. Each part is above zero. |
 | `offset` | Vec3 or `{x, y, z}` | `{0, 0, 0}` | Where the first sample lies. |
 | `holes` | list of integers | none | The samples without collision, counted from 1, such as the mouth of a cave. |
+| `backend` | string | The selected backend | The name of the backend that makes the shape. |
 
 ```lua
 local heights = collections.newFloatBuffer(129 * 129)
@@ -2729,10 +2735,15 @@ These functions name the backends that simulate worlds and the collision categor
 
 ### physics3d.backends()
 
-Returns the names of the registered backends in alphabetical order, such as `{'jolt'}`. The built-in backend is `jolt`, and a C++ plugin may register and select another one, as the [guide](../3d/physics.md#backends) explains.
+Returns the names of the registered backends in alphabetical order, such as `{'jolt'}`. The built-in backend is `jolt`, and a C++ plugin may register and select another one, as the [guide](../3d/physics.md#backends) explains. A world and a shape take the selected backend unless the option `backend` names another, so one app simulates some worlds with one backend and others with another, each world with shapes of its own backend.
 
 ```lua
-print(table.concat(require('haylen.physics3d').backends(), ', ')) -- jolt
+local physics3d = require('haylen.physics3d')
+
+print(table.concat(physics3d.backends(), ', ')) -- acme, jolt
+local world = physics3d.newWorld({backend = 'acme'})
+local crate = physics3d.newBox({1, 1, 1}, {backend = 'acme'})
+world:addBody({shape = crate, position = {0, 2, 0}})
 ```
 
 ### physics3d.category(name)

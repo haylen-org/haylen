@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "3d/physics/ScriptedBody3D.hpp"
+#include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
@@ -53,11 +54,21 @@ class Physics3DBinding final {
   public:
     static void install(lua_State* L);
 
+    // The option that names the backend of a world, a shape or a template of soft bodies.
+    static constexpr std::array<std::string_view, 1> kBackendFields{"backend"};
+
     // Pushes a body of the Lua world object at `worldIndex`, which the body keeps alive and keeps its data in.
     static void pushBody(lua_State* L, int worldIndex, const haylen::physics3d::Body& body);
 
+    // Returns the registered backend of the name. Throws `std::invalid_argument` with the registered names when none has it.
+    [[nodiscard]] static haylen::physics3d::Backend& findBackend(lua_State* L, std::string_view name);
+
+    // Returns the backend that the `backend` of the options at the stack index names, or else `fallback`, which is the selected backend unless the call gives one.
+    [[nodiscard]] static haylen::physics3d::Backend& readBackend(lua_State* L, int options, haylen::physics3d::Backend& fallback);
+    [[nodiscard]] static haylen::physics3d::Backend& readBackend(lua_State* L, int options);
+
   private:
-    static constexpr std::array<std::string_view, 1> kOwnerField{"owner"};
+    static constexpr std::array<std::string_view, 2> kWorldFields{"owner", "backend"};
 
     static int newWorld(lua_State* L);
     static int getBackends(lua_State* L);
