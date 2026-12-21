@@ -14,7 +14,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `getShader`, their waves of water with `setWaves` and the boxes that keep their water out with `setWaterExclusions`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, captures them into images with `capture` and into panoramas with `capturePanorama`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, and offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `getShader`, their waves of water with `setWaves` and the boxes that keep their water out with `setWaterExclusions`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, captures them into images with `capture` and into panoramas with `capturePanorama`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -57,6 +57,10 @@ class Graphics3DBinding final {
 
     // Offers a tone mapping to the cameras of 3D views under a name with `addToneMapping(name, shader, {owner})`, which returns the connection that removes it. The tone mapping ends with its owner, and without one it takes the default owner.
     static int addToneMapping(lua_State* L);
+
+    // Adds a pass that every 3D view draws under a name with `addPass(name, {material, point, layers}, {owner})`, which draws the mesh instances whose layers share a bit with `layers` once more with `material`, at the `point` `'surfaces'` or `'overlay'`, and returns the connection that removes it. The pass ends with its owner, and without one it takes the default owner.
+    static int addPass(lua_State* L);
+    static constexpr std::array<std::string_view, 3> kPassFields{"material", "point", "layers"};
     [[nodiscard]] static int pushOwner(lua_State* L, int index);
     [[nodiscard]] static haylen::core::Lifetime getLifetime(lua_State* L, int owner);
     static void pushConnection(lua_State* L, int owner, haylen::core::Connection connection);

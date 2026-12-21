@@ -59,6 +59,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newScreenGlobalIllumination(options)`](#graphics3dnewscreenglobalilluminationoptions) | A new global illumination of the screen | [ScreenGlobalIllumination3D](#screenglobalillumination3d) |
 | [`graphics3d.tier()`](#graphics3dtier) | A string | [Effects](#effects) |
 | [`graphics3d.addEffect(name, effect, options)`](#graphics3daddeffectname-effect-options) | A `Connection` | [Effects](#effects) |
+| [`graphics3d.addPass(name, pass, options)`](#graphics3daddpassname-pass-options) | A `Connection` | [Passes](#passes) |
 | [`graphics3d.addToneMapping(name, shader, options)`](#graphics3daddtonemappingname-shader-options) | A `Connection` | [Tone mappings](#tone-mappings) |
 | [`graphics3d.addAntialiasing(name, antialiasing, options)`](#graphics3daddantialiasingname-antialiasing-options) | A `Connection` | [Antialiasing](#antialiasing) |
 | [`graphics3d.newTemporalAntialiasing(options)`](#graphics3dnewtemporalantialiasingoptions) | A new temporal antialiasing | [TemporalAntialiasing3D](#temporalantialiasing3d) |
@@ -2455,6 +2456,35 @@ local graphics3d = require('haylen.graphics3d')
 local soft = graphics3d.newAmbientOcclusion({radius = 1.5, intensity = 0.6})
 local connection = graphics3d.addEffect('softOcclusion', soft, {owner = self})
 camera.effects = {'softOcclusion'}
+```
+
+## Passes
+
+A pass draws the mesh instances whose `layers` share a bit with its layers once more with its material, at its point of the frame, as the [rendering guide](../3d/rendering.md#passes) explains.
+
+### graphics3d.addPass(name, pass, options)
+
+Adds the pass to every 3D view under the name and returns the `Connection` that removes it, while a blocked connection keeps the views from drawing it. The pass leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Field of the pass | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `material` | `Material3D` | required | The material that each submesh of the instances draws with. |
+| `point` | string | `'surfaces'` | Where the pass draws: `'surfaces'`, among the surfaces of the view in the queue that the alpha mode of its material picks, or `'overlay'`, over every surface of the view without a test of depth. |
+| `layers` | integer | required | The layers of the instances that the pass draws, as bits. |
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the pass ends with. |
+
+An empty name raises `A pass of 3D views needs a name.`, a `material` that is not a material raises `The option "material" of the pass "<name>" is not a material. Make materials with "graphics3d.newMaterial".`, no layer raises `The pass of 3D views "<name>" needs at least one layer of the mesh instances it draws.`, a name that a connected pass holds raises `Another pass of 3D views already has the name "<name>". Give the pass another name.`, and an unknown field or option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local shell = graphics3d.newMaterial({model = 'unlit', baseColor = m.color(1, 0.8, 0.2, 0.5), alphaMode = 'blend'})
+local connection = graphics3d.addPass('selection', {material = shell, layers = 8}, {owner = self})
+crate.layers = 1 | 8
 ```
 
 ## Tone mappings

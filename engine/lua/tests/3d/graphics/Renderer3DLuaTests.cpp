@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -279,6 +280,30 @@ TEST_F(Renderer3DLuaTest, RunsTheLightShaftsOfTheLightsThatAskForThem) {
     EXPECT_NE(lua("shafts.radius = 0").find("The radius of light shafts must be a finite share of the height of the view above 0."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newLightShafts({intensity = -1})").find("The intensity of light shafts must be a finite number of at least 0."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newLightShafts({decay = 1})").find("Unknown option \"decay\"."), std::string::npos);
+}
+
+// A pass draws the instances of its layers once more with its material until its owner ends, and its options take their checks.
+TEST_F(Renderer3DLuaTest, DrawsTheInstancesOfThePassesOfTheViews) {
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    const std::size_t plain = getStats().drawCalls;
+
+    // clang-format off
+    fixture.runLua(R"(
+        owner = {}
+        connection = graphics3d.addPass('shell', {material = graphics3d.newMaterial({overlay = true}), point = 'overlay', layers = 1}, {owner = owner})
+    )");
+    // clang-format on
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(getStats().drawCalls, plain + 1);
+    EXPECT_EQ(lua("return tostring(connection.connected)"), "true");
+
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(getStats().drawCalls, plain);
+    EXPECT_NE(lua("graphics3d.addPass('shell', {material = graphics3d.newMaterial(), layers = 1, depth = 2})").find("Unknown option \"depth\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addPass('shell', {material = graphics3d.newMaterial(), point = 'after', layers = 1})").find("after"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addPass('shell', {material = mesh, layers = 1})").find("The option \"material\" of the pass \"shell\" is not a material."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addPass('shell', {material = graphics3d.newMaterial()})").find("The pass of 3D views \"shell\" needs at least one layer of the mesh instances it draws."), std::string::npos);
 }
 
 // A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.

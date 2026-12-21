@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
@@ -201,6 +202,21 @@ class Renderer3D final : public graphics::FrameSource {
     // Adds a tone mapping that views take when their cameras name it, a shader compiled from a source that includes `haylen/output3d.glsl`, under a name that no connected tone mapping holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the cameras that name it from drawing. The renderer offers `agx`, `aces`, `reinhard`, `cineon`, `neutral` and `none` the same way. Throws `std::invalid_argument` for an empty name, a shader without the eight programs of a tone mapping, or a name that a connected tone mapping holds.
     core::Connection addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner = {});
 
+    // A pass of the views that draws the mesh instances whose layers share a bit with its layers once more, each submesh with its material in place of the material of the submesh, at its point of the frame: among the surfaces of the view, in the queue that the alpha mode of its material picks, as a shell, a coat or a second look does, or over every surface of the view without a test of depth, sorted from back to front, as a silhouette that shows through walls does. The draws of a pass take the mesh, the transform, the tint, the level of detail, the skin and the morphs of their instance, cast no shadow and take no outline and no mask of the post chain.
+    struct PassOptions {
+        enum class Point : std::uint8_t {
+            Surfaces,
+            Overlay,
+        };
+
+        Material3D material{};
+        Point point = Point::Surfaces;
+        std::uint32_t layers = 0;
+    };
+
+    // Adds a pass that every view draws, under a name that no connected pass holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from drawing it. Throws `std::invalid_argument` for an empty name, no material, no layer or a name that a connected pass holds.
+    core::Connection addPass(std::string name, PassOptions options, core::Lifetime owner = {});
+
     // The time of the frame in seconds, which the automatic exposure of the views moves by, and whether a view of the frame adapts its exposure or runs an effect whose images still change while the view holds still, which keeps an app that redraws on change drawing. The 3D plugin hands the renderer the real time of every frame.
     void setFrameSeconds(float seconds) noexcept;
     [[nodiscard]] bool isSettling() const noexcept;
@@ -255,6 +271,10 @@ class Renderer3D final : public graphics::FrameSource {
 } // namespace haylen::graphics3d
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::Renderer3D::PassOptions::Point> : EnumTable<haylen::graphics3d::Renderer3D::PassOptions::Point> {
+    static constexpr std::array<Entry, 2> kNames{{{"surfaces", Value::Surfaces}, {"overlay", Value::Overlay}}};
+};
 
 template <> struct EnumNames<haylen::graphics3d::Renderer3D::PanoramaLayout> : EnumTable<haylen::graphics3d::Renderer3D::PanoramaLayout> {
     static constexpr std::array<Entry, 2> kNames{{{"cube", Value::Cube}, {"equirectangular", Value::Equirectangular}}};

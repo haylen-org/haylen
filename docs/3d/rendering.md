@@ -1020,6 +1020,22 @@ A view draws its outlines in three steps. First the outlined instances draw a ma
 
 A view draws at most 16 different outlines in a frame, and a frame that asks for more fails with a sentence that says so, while every instance with the same color, width and hidden opacity shares one. A view whose world has no outline draws none of these passes and keeps none of their images. Outlines need the features `outlines` and `screenEffects` in [`graphics3d.features`](#features-of-3d), and a device that samples no depth image of a view draws no outline and warns once.
 
+## Passes
+
+A pass draws the mesh instances of some layers once more with a material of its own, so a plugin or an app adds a look to many objects without touching them, such as a shell around everything of the layer `selected`, a glow over the units of a team or a silhouette that shows the player through walls. The function [`graphics3d.addPass`](../lua-api/graphics3d.md#graphics3daddpassname-pass-options) adds a pass to every view under a name, with its `material`, the `layers` of the instances it draws and its `point` of the frame. At the point `surfaces` the pass draws among the surfaces of the view, in the queue that the alpha mode of its material picks, so an opaque material hides what lies behind it and a blended one draws sorted with the other blended surfaces. At the point `overlay` the pass draws over every surface of the view without a test of depth, sorted from back to front, as the overlay queue does.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local kSelected = 8
+local ghost = graphics3d.newMaterial({model = 'unlit', baseColor = m.color(0.3, 0.8, 1, 0.35), alphaMode = 'blend'})
+local connection = graphics3d.addPass('throughWalls', {material = ghost, point = 'overlay', layers = kSelected}, {owner = self})
+hero.layers = hero.layers | kSelected
+```
+
+Each submesh of an instance draws with the material of the pass in place of its own, with the mesh, the transform, the tint, the level of detail, the skin and the morphs of the instance. The draws of a pass cast no shadow and take no outline and no mask of the post chain, and the draws of a pass that share a mesh join in one draw as the draws of the instances do. A view takes the passes in the order of their names, and a blocked connection keeps every view from drawing its pass.
+
 ## Depth
 
 Each view has a depth image of its own, with the samples of its color. A view clears its depth and draws its opaque and masked surfaces with the depth test, so near surfaces hide far ones whatever order they were added in.

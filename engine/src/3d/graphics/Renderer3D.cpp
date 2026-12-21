@@ -93,7 +93,7 @@ struct Renderer3D::State {
         std::uint32_t place = 0;
     };
 
-    // A submesh of an instance that a view draws, with the key it sorts by and the slot of the handle of its instance, which keeps its place in the order of draws of equal keys for as long as the instance lives. A draw of a run of instances that share the submesh, its level of detail, the mesh and the material draws every one of them, whose records lie one after another in the stream of instances of the view from the first.
+    // A submesh of an instance that a view draws, with the key it sorts by, whose highest bits hold its queue, and the slot of the handle of its instance, which keeps its place in the order of draws of equal keys for as long as the instance lives. A draw of a run of instances that share the submesh, its level of detail, the mesh and the material draws every one of them, whose records lie one after another in the stream of instances of the view from the first. A draw of a pass of the views names the pass among those of its view counted from 1, and draws with the material of the pass.
     struct Draw {
         std::uint64_t key = 0;
         std::uint32_t place = 0;
@@ -102,6 +102,14 @@ struct Renderer3D::State {
         std::uint32_t order = 0;
         std::uint32_t copies = 1;
         std::uint32_t first = 0;
+        std::uint32_t pass = 0;
+    };
+
+    // A pass of the views that a view draws in its frame: its material, the layers of the instances it draws and whether it draws over every surface.
+    struct ViewPass {
+        Material3D material;
+        std::uint32_t layers = 0;
+        bool overlay = false;
     };
 
     // A mask of the effects of the post chain of a view: the layers and the stencil that its instances match, whether it draws through the projection of the frame with its jitter, as the effects of the scene see the view, the draws of the instances it covers, one instance each, and its images.
@@ -352,6 +360,7 @@ struct Renderer3D::State {
     using AntialiasingEntry = Registration<std::shared_ptr<Antialiasing3D>>;
     using PostEffectEntry = Registration<std::shared_ptr<PostEffect3D>>;
     using PickSourceEntry = Registration<const PickSource*>;
+    using PassEntry = Registration<PassOptions>;
 
     // The range of the indices of a submesh that a draw takes, inside the draw range of its mesh.
     struct IndexRange {
@@ -436,6 +445,7 @@ struct Renderer3D::State {
         bool weighted = false;
         bool transientDepth = false;
         std::vector<Draw> draws;
+        std::vector<ViewPass> passes;
 
         // The draws of the casters of depth and of the transparent casters of each cascade of the sun of the view, and the stream of the runs of its draws and of those casters.
         std::array<std::vector<Draw>, ShadowPlanner3D::kCascades> casters;
@@ -947,6 +957,10 @@ struct Renderer3D::State {
 
     [[nodiscard]] static Queue getQueue(const Material3D& material) noexcept;
     [[nodiscard]] static Queue getDrawQueue(const Material3D& material) noexcept;
+    [[nodiscard]] static Queue getDrawQueue(const Draw& draw) noexcept;
+
+    // The material that a draw of a view draws with: the material of its submesh, or the material of the pass that it draws for.
+    [[nodiscard]] static const Material3D& getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
 
     // The bits that pick the pipeline of a submesh: the variant of the program, whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
     [[nodiscard]] static std::uint32_t getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept;
@@ -1064,6 +1078,8 @@ struct Renderer3D::State {
 
     [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
     void cull(View& view) const;
+    void takePasses(View& view) const;
+    static void listDraw(View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material);
     void follow(View& view, const View& leader) const;
     [[nodiscard]] static const Camera3D& getSightCamera(const View& view) noexcept;
     [[nodiscard]] const Stream& getStream(const View& view) const noexcept;
@@ -1121,11 +1137,11 @@ struct Renderer3D::State {
     void drawPostMasks(View& view);
     [[nodiscard]] gpu::Device::Image mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
     [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, int samples);
-    [[nodiscard]] static bool isWeighted(const View& view, const Material3D& material) noexcept;
+    [[nodiscard]] static bool isWeighted(const View& view, const Material3D& material, Queue queue) noexcept;
     [[nodiscard]] bool canWeigh(int samples) const noexcept;
     void prepareTransparency(View& view);
     [[nodiscard]] gpu::Device::ColorAttachment getViewColor(const View& view, bool first, bool last, bool resolves) const;
-    [[nodiscard]] static DrawPass getDrawPass(const View& view, const Material3D& material) noexcept;
+    [[nodiscard]] static DrawPass getDrawPass(const View& view, const Material3D& material, Queue queue) noexcept;
     void layOverlays(const View& view, std::size_t overlays, bool clearsAdded);
     [[nodiscard]] static std::size_t findOverlays(const View& view);
     [[nodiscard]] static std::size_t findLastPass(const View& view, std::size_t first, std::size_t end, DrawPass pass);
@@ -1266,6 +1282,7 @@ struct Renderer3D::State {
     AntialiasingEntry::Registry antialiasings;
     PostEffectEntry::Registry postEffects;
     PickSourceEntry::Registry pickSources;
+    PassEntry::Registry passes;
     debug::Picking* picking = nullptr;
 
     // The captures in the order they were asked for, the number of the last tile that drew, and the owner of the reads of their tiles, which ends with the renderer.
@@ -1330,6 +1347,18 @@ Renderer3D::State::Queue Renderer3D::State::getQueue(const Material3D& material)
 
 Renderer3D::State::Queue Renderer3D::State::getDrawQueue(const Material3D& material) noexcept {
     return material.getOptions().overlay ? Queue::Overlay : getQueue(material);
+}
+
+Renderer3D::State::Queue Renderer3D::State::getDrawQueue(const Draw& draw) noexcept {
+    return static_cast<Queue>(draw.key >> 62U);
+}
+
+const Material3D& Renderer3D::State::getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept {
+    if (draw.pass != 0) {
+        return view.passes[draw.pass - 1].material;
+    }
+
+    return getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
 }
 
 // Textures reach the standard surface only from a mesh with texture coordinates, normals and the textures past the base color only a lit surface, and tangents only those textures. The textures past the base color read the base color texture too, a white one for a material without it. A surface that transmits in its view reads the shadows and the light of the screen of its view whatever they hold, and all its textures once it has one, so the programs of transmission stay few. A surface shader of its own takes every attribute that its mesh has, lit or unlit, since its hooks may read any of them, and tangents with normals.
@@ -2715,7 +2744,29 @@ void Renderer3D::State::antialias(View& view) {
     view.settling = view.settling || result.settling;
 }
 
-// Skips the hidden instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and sorts them.
+// A view takes the passes whose connections are not blocked, in the order of their names, and keeps their materials for its frame.
+void Renderer3D::State::takePasses(View& view) const {
+    view.passes.clear();
+    for (const auto& [name, entry] : passes) {
+        if (entry->isConnected() && !entry->isBlocked()) {
+            view.passes.push_back({.material = entry->value.material, .layers = entry->value.layers, .overlay = entry->value.point == PassOptions::Point::Overlay});
+        }
+    }
+}
+
+// Lists a draw of a view and gathers what its material asks of the view.
+void Renderer3D::State::listDraw(View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material) {
+    view.draws.push_back(draw);
+    view.digest = fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass);
+    foldSurface(view, mesh, material);
+    view.weightedDraws += isWeighted(view, material, getDrawQueue(draw)) ? 1U : 0U;
+    view.blendedDraws += getQueue(material) == Queue::Blend ? 1U : 0U;
+    view.transmissiveDraws += isTransmissive(material.getOptions()) ? 1U : 0U;
+    view.readsTime = view.readsTime || readsTime(material);
+    view.softDraws += isSoft(material) ? 1U : 0U;
+}
+
+// Skips the hidden instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and of the passes that draw them, and sorts them.
 void Renderer3D::State::cull(View& view) const {
     chooseLights(view);
     const bool shadowed = view.shadows.hasTiles();
@@ -2736,6 +2787,7 @@ void Renderer3D::State::cull(View& view) const {
     const bool perspective = projection.get(3, 3) == 0.0F;
     // The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level.
     const float scale = std::max(projection.get(0, 0), projection.get(1, 1));
+    takePasses(view);
     view.weightedDraws = 0;
     view.blendedDraws = 0;
     view.transmissiveDraws = 0;
@@ -2787,14 +2839,21 @@ void Renderer3D::State::cull(View& view) const {
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
             const Material3D& material = getMaterial(materials, submeshes[submesh].material);
             const std::uint64_t key = makeKey(getDrawQueue(material), getPipelineBits(mesh, material, shadowed, false), mesh, material, distance);
-            view.draws.push_back({.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place]});
-            view.digest = fold(fold(fold(view.digest, place), submesh), level);
-            foldSurface(view, mesh, material);
-            view.weightedDraws += isWeighted(view, material) ? 1U : 0U;
-            view.blendedDraws += getQueue(material) == Queue::Blend ? 1U : 0U;
-            view.transmissiveDraws += isTransmissive(material.getOptions()) ? 1U : 0U;
-            view.readsTime = view.readsTime || readsTime(material);
-            view.softDraws += isSoft(material) ? 1U : 0U;
+            listDraw(view, {.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place]}, mesh, material);
+        }
+
+        // The passes draw the submeshes again with their materials, in the queue of the material or over every surface.
+        for (std::uint32_t pass = 0; pass < view.passes.size(); ++pass) {
+            const ViewPass& taken = view.passes[pass];
+            if ((instances.layers[place] & taken.layers) == 0) {
+                continue;
+            }
+
+            const Queue queue = taken.overlay ? Queue::Overlay : getDrawQueue(taken.material);
+            const std::uint64_t key = makeKey(queue, getPipelineBits(mesh, taken.material, shadowed, false), mesh, taken.material, distance);
+            for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
+                listDraw(view, {.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place], .pass = pass + 1}, mesh, taken.material);
+            }
         }
     }
 
@@ -2855,6 +2914,7 @@ void Renderer3D::State::sortDraws(std::vector<Draw>& draws) {
 void Renderer3D::State::follow(View& view, const View& leader) const {
     planner.begin(view.shadows, view.camera);
     view.draws = leader.draws;
+    view.passes = leader.passes;
     view.instances = leader.instances;
     view.culled = leader.culled;
     view.distanceCulled = leader.distanceCulled;
@@ -2876,8 +2936,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.weightedDraws = 0;
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const Draw& draw : view.draws) {
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
-        view.weightedDraws += isWeighted(view, material) ? 1U : 0U;
+        view.weightedDraws += isWeighted(view, getDrawMaterial(view, instances, draw), getDrawQueue(draw)) ? 1U : 0U;
     }
 
     view.lightCandidates = leader.lightCandidates;
@@ -3002,8 +3061,12 @@ bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const Rend
         return false;
     }
 
+    if (draw.pass != run.pass) {
+        return false;
+    }
+
     const std::uint32_t slot = mesh.getSubmeshes(draw.level)[draw.submesh].material;
-    return getMaterial(instances.materials[draw.place], slot).getId() == getMaterial(instances.materials[run.place], slot).getId();
+    return draw.pass != 0 || getMaterial(instances.materials[draw.place], slot).getId() == getMaterial(instances.materials[run.place], slot).getId();
 }
 
 // A view takes the lights that can reach what it sees, at most `kMaxViewLights`: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
@@ -3854,8 +3917,8 @@ void Renderer3D::State::drawTargetDepth(const View& view) {
     float nearest = std::numeric_limits<float>::max();
     float farthest = 0.0F;
     for (const Draw& draw : view.draws) {
-        const Material3D& material = getMaterial(pass.instances.materials[draw.place], pass.instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
-        if (getDrawQueue(material) > Queue::Mask) {
+        const Material3D& material = getDrawMaterial(view, pass.instances, draw);
+        if (getDrawQueue(draw) > Queue::Mask) {
             break;
         }
 
@@ -4192,8 +4255,8 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uin
     const RenderWorld3D::Instances instances = view.world->getInstances();
     Applied applied;
     for (const Draw& draw : view.draws) {
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
-        if (getDrawQueue(material) > last) {
+        const Material3D& material = getDrawMaterial(view, instances, draw);
+        if (getDrawQueue(draw) > last) {
             break;
         }
 
@@ -4210,7 +4273,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = getMaterial(instances.materials[draw.place], submesh.material);
+    const Material3D& material = getDrawMaterial(view, instances, draw);
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
         return;
@@ -4272,6 +4335,10 @@ void Renderer3D::State::collectOutlines(View& view) {
     const Stream& stream = getStream(view);
     const math::Mat4 steady = view.steadyProjection * view.viewMatrix;
     for (const Draw& draw : view.draws) {
+        if (draw.pass != 0) {
+            continue;
+        }
+
         for (std::uint32_t member = 0; member < draw.copies; ++member) {
             const std::uint32_t place = draw.copies > 1 ? stream.runPlaces[draw.first + member] : draw.place;
             const std::optional<RenderWorld3D::Outline>& outline = instances.outlines[place];
@@ -4466,6 +4533,10 @@ void Renderer3D::State::collectPostMasks(View& view) {
         pass.jittered = jittered;
         pass.draws.clear();
         for (const Draw& draw : view.draws) {
+            if (draw.pass != 0) {
+                continue;
+            }
+
             for (std::uint32_t member = 0; member < draw.copies; ++member) {
                 const std::uint32_t place = draw.copies > 1 ? stream.runPlaces[draw.first + member] : draw.place;
                 const bool matches = (instances.layers[place] & pass.layers) != 0 && (!pass.stencil || instances.stencils[place] == *pass.stencil);
@@ -4741,22 +4812,22 @@ void Renderer3D::State::drawView(const View& view) {
     bool addedCleared = false;
     for (std::size_t index = 0; index < overlays; ++index) {
         const Draw& draw = view.draws[index];
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
+        const Material3D& material = getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
         const Queue queue = getQueue(material);
-        const Queue drawQueue = getDrawQueue(material);
+        const Queue drawQueue = getDrawQueue(draw);
         if (!skyDrawn && drawQueue >= Queue::Blend) {
             drawBackground(view);
             skyDrawn = true;
             applied = {};
         }
 
-        if (weighing && isWeighted(view, material)) {
+        if (weighing && isWeighted(view, material, drawQueue)) {
             continue;
         }
 
         // The blended surfaces draw in a pass of their own where the transmissive ones read the light behind them, which the pass of the view ends to copy, and where the view keeps the light that they add in the second color of its image.
-        const DrawPass pass = getDrawPass(view, material);
+        const DrawPass pass = getDrawPass(view, material, drawQueue);
         if (pass != current) {
             composer.endPass();
             if (view.transmits && current == DrawPass::View) {
@@ -4824,9 +4895,9 @@ void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool
     Applied overlaid;
     for (std::size_t index = overlays; index < view.draws.size(); ++index) {
         const Draw& draw = view.draws[index];
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
+        const Material3D& material = getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
-        const DrawPass pass = view.blendsAdded ? getDrawPass(view, material) : DrawPass::Light;
+        const DrawPass pass = view.blendsAdded ? getDrawPass(view, material, getDrawQueue(draw)) : DrawPass::Light;
         if (pass != current) {
             composer.endPass();
             beginBlendedPass(view, pass, false, index == lastPass, "haylen-blended3d-pass");
@@ -4844,21 +4915,13 @@ void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool
 
 // The place of the first overlay of a view that weighs, whose overlays draw after its weighted surfaces, past every draw of the other queues, which the order of the draws keeps before them.
 std::size_t Renderer3D::State::findOverlays(const View& view) {
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    for (std::size_t index = 0; index < view.draws.size(); ++index) {
-        const Draw& draw = view.draws[index];
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
-        if (getDrawQueue(material) == Queue::Overlay) {
-            return index;
-        }
-    }
-
-    return view.draws.size();
+    const auto found = std::ranges::find_if(view.draws, [](const Draw& draw) { return getDrawQueue(draw) == Queue::Overlay; });
+    return static_cast<std::size_t>(found - view.draws.begin());
 }
 
 // A draw of the blended queues draws in a pass of the blended surfaces in a view whose transmissive surfaces read the light behind them or that keeps the light that its blended surfaces add, into that light too unless an alpha mask cuts it.
-Renderer3D::State::DrawPass Renderer3D::State::getDrawPass(const View& view, const Material3D& material) noexcept {
-    if (!(view.transmits || view.blendsAdded) || getDrawQueue(material) < Queue::Blend) {
+Renderer3D::State::DrawPass Renderer3D::State::getDrawPass(const View& view, const Material3D& material, Queue queue) noexcept {
+    if (!(view.transmits || view.blendsAdded) || queue < Queue::Blend) {
         return DrawPass::View;
     }
 
@@ -4871,12 +4934,12 @@ std::size_t Renderer3D::State::findLastPass(const View& view, std::size_t first,
     std::size_t last = first;
     for (std::size_t index = first; index < end; ++index) {
         const Draw& draw = view.draws[index];
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
-        if (view.weightedDraws > 0 && isWeighted(view, material)) {
+        const Material3D& material = getDrawMaterial(view, instances, draw);
+        if (view.weightedDraws > 0 && isWeighted(view, material, getDrawQueue(draw))) {
             continue;
         }
 
-        const DrawPass drawn = getDrawPass(view, material);
+        const DrawPass drawn = getDrawPass(view, material, getDrawQueue(draw));
         if (drawn != pass) {
             last = index;
             pass = drawn;
@@ -4947,9 +5010,9 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& 
 }
 
 // A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth needs its place in the order and draws sorted in the pass of the view, as overlays do after the weighted surfaces.
-bool Renderer3D::State::isWeighted(const View& view, const Material3D& material) noexcept {
+bool Renderer3D::State::isWeighted(const View& view, const Material3D& material, Queue queue) noexcept {
     const Material3D::Options& options = material.getOptions();
-    return view.weighs && getQueue(material) == Queue::Blend && !options.overlay && !writesDepth(options) && !isTransmissive(options);
+    return view.weighs && getQueue(material) == Queue::Blend && queue != Queue::Overlay && !writesDepth(options) && !isTransmissive(options);
 }
 
 // Weighted transparency adds half floats with blending into images of the samples of the view, and the revealage multiplies bytes.
@@ -5026,8 +5089,8 @@ void Renderer3D::State::drawWeighted(const View& view) {
     gpu.applyScissor(pixels);
     Applied added;
     for (const Draw& draw : view.draws) {
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
-        if (isWeighted(view, material)) {
+        const Material3D& material = getDrawMaterial(view, instances, draw);
+        if (isWeighted(view, material, getDrawQueue(draw))) {
             const MeshState meshState{.faces = material.getOptions().doubleSided ? Faces::Both : Faces::Front, .writesDepth = false, .alpha = AlphaDraw::Weighted};
             drawSurface(view, draw, meshState, added);
         }
@@ -5042,8 +5105,8 @@ void Renderer3D::State::drawWeighted(const View& view) {
     gpu.applyScissor(pixels);
     Applied multiplied;
     for (const Draw& draw : view.draws) {
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
-        if (isWeighted(view, material)) {
+        const Material3D& material = getDrawMaterial(view, instances, draw);
+        if (isWeighted(view, material, getDrawQueue(draw))) {
             drawRevealage(view, draw, multiplied);
         }
     }
@@ -5057,7 +5120,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = getMaterial(instances.materials[draw.place], submesh.material);
+    const Material3D& material = getDrawMaterial(view, instances, draw);
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
         return;
@@ -5183,7 +5246,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = getMaterial(instances.materials[draw.place], submesh.material);
+    const Material3D& material = getDrawMaterial(view, instances, draw);
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
         return;
@@ -6549,6 +6612,22 @@ debug::Picking::Tag Renderer3D::getPickTag(const RenderWorld3D& world, MeshInsta
 
 MeshInstance3D Renderer3D::getPickInstance(const debug::Picking::Tag& tag) noexcept {
     return {.slot = static_cast<std::uint32_t>(tag.item & 0xFFFFFFFFU), .generation = static_cast<std::uint32_t>(tag.item >> 32U)};
+}
+
+core::Connection Renderer3D::addPass(std::string name, PassOptions options, core::Lifetime owner) {
+    if (name.empty()) {
+        throw std::invalid_argument("A pass of 3D views needs a name.");
+    }
+
+    if (!options.material.isValid()) {
+        throw std::invalid_argument(std::format("The pass of 3D views \"{}\" needs a material to draw with.", name));
+    }
+
+    if (options.layers == 0) {
+        throw std::invalid_argument(std::format("The pass of 3D views \"{}\" needs at least one layer of the mesh instances it draws.", name));
+    }
+
+    return State::connect<PassOptions>(state->passes, std::move(name), std::move(options), std::move(owner), "pass");
 }
 
 core::Connection Renderer3D::addPickSource(std::string name, const PickSource& source, core::Lifetime owner) {
