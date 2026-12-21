@@ -398,13 +398,13 @@ The engine builds common game objects on top of bodies and joints. Each helper r
 | [`physics2d.newRagdoll`](../lua-api/physics2d.md#physics2dnewragdollworld-options) | A human figure of eleven parts with the angle limits of real joints. | `PHY-007` |
 | [`physics2d.newVehicle`](../lua-api/physics2d.md#physics2dnewvehicleworld-options) | A car seen from the side, on two wheels with springy suspension. | `PHY-008` |
 | [`physics2d.newTopDownVehicle`](../lua-api/physics2d.md#physics2dnewtopdownvehicleworld-options) | A car seen from above, which grips, drifts and skids. | `PHY-028` |
-| [`physics2d.newMover`](../lua-api/physics2d.md#physics2dnewmoverworld-options) | A character that walks on slopes, steps up stairs and rides platforms. | `PHY-021`, `PHY-031` |
+| [`physics2d.newMover`](../lua-api/physics2d.md#physics2dnewmoverworld-options) | A character that walks on slopes, steps up stairs and rides platforms. | `PHY-021` |
 | [`physics2d.newGrabber`](../lua-api/physics2d.md#physics2dnewgrabberworld-options) | A hand that drags bodies with a mouse or a finger. | `PHY-027` |
 | [`physics2d.newForceField`](../lua-api/physics2d.md#physics2dnewforcefieldworld-options) | An area with wind, a magnet, a planet or water. | `PHY-048` to `PHY-051` |
 | [`physics2d.explode`](../lua-api/physics2d.md#physics2dexplodeworld-options) | A blast that pushes bodies away from a point. | `PHY-009` |
 | [`physics2d.newTerrain`](../lua-api/physics2d.md#physics2dnewterrainworld-options) | Ground that bombs and tools carve and fill. | `PHY-010` |
 | [`physics2d.fracture`](../lua-api/physics2d.md#physics2dfracturebody-options) | Pieces of a body that breaks where it was hit. | `PHY-011` |
-| [`physics2d.newFluid`](../lua-api/physics2d.md#physics2dnewfluidworld-options) | A liquid of particles where crates float or sink. | `PHY-012`, `PHY-059` |
+| [`physics2d.newFluid`](../lua-api/physics2d.md#physics2dnewfluidworld-options) | A liquid of particles where crates float or sink. | `PHY-012` |
 
 Shapes also have two built-in behaviors. A shape with a `oneWay` direction is a [one-way platform](../lua-api/physics2d.md#one-way-platforms). A shape with a `tangentSpeed` is a [conveyor belt](../lua-api/physics2d.md#conveyors) (`PHY-014`).
 
@@ -416,12 +416,12 @@ Physics games meet the same problems again and again. Each problem below names t
 | --- | --- | --- |
 | [Fast bodies pass through walls](#fast-bodies-pass-through-walls) | The world option `continuous`, the body options `bullet` and `continuousThreshold`, and `maxSpeed` | `PHY-019`, `PHY-067` |
 | [Bodies catch on the joints between tiles](#bodies-catch-on-the-joints-between-tiles) | Chains, and the merged collision of Tiled maps | `PHY-020`, `TLD-013` |
-| [Platforms to jump through and drop through](#platforms-to-jump-through-and-drop-through) | The shape option `oneWay` and `dropThrough` | `PHY-013`, `PHY-031` |
-| [Characters on slopes and steps](#characters-on-slopes-and-steps) | The mover of `physics2d.newMover` | `PHY-021`, `PHY-031` |
+| [Platforms to jump through and drop through](#platforms-to-jump-through-and-drop-through) | The shape option `oneWay` and `dropThrough` | `PHY-013` |
+| [Characters on slopes and steps](#characters-on-slopes-and-steps) | The mover of `physics2d.newMover` | `PHY-021` |
 | [Moving platforms that drop their loads](#moving-platforms-that-drop-their-loads) | `body:moveTo` on a kinematic body | `PHY-022` |
 | [Fast falls onto thin platforms](#fast-falls-onto-thin-platforms) | Continuous collision, `bullet` and `maxSpeed` | `PHY-019` |
 | [Joints that stretch or explode](#joints-that-stretch-or-explode) | Sub-steps, mass ratios, the length limit of ropes and break limits | `PHY-023`, `PHY-030` |
-| [Stacks that jitter and bodies that fly apart](#stacks-that-jitter-and-bodies-that-fly-apart) | Sub-steps, `contactHertz` and `contactPushSpeed` | `PHY-024`, `PHY-046` |
+| [Stacks that jitter and bodies that fly apart](#stacks-that-jitter-and-bodies-that-fly-apart) | Sub-steps, `contactHertz` and `contactPushSpeed` | `PHY-024` |
 | [Motion that stutters](#motion-that-stutters) | The world option `interpolate` | `PHY-025` |
 | [Small bounces and floods of hit events](#small-bounces-and-floods-of-hit-events) | `restitutionThreshold`, `hitThreshold` and the event switches | `PHY-026` |
 | [Dragging bodies with a mouse or a finger](#dragging-bodies-with-a-mouse-or-a-finger) | The grabber of `physics2d.newGrabber` | `PHY-027` |
@@ -429,11 +429,11 @@ Physics games meet the same problems again and again. Each problem below names t
 | [Vehicles that flip](#vehicles-that-flip) | `physics2d.newVehicle` and `physics2d.newTopDownVehicle` | `PHY-008`, `PHY-028` |
 | [Tall bodies that tip over](#tall-bodies-that-tip-over) | The body property `centerOfMass` | `PHY-029` |
 | [Bodies held on one line](#bodies-held-on-one-line) | The body options `lockX`, `lockY` and `lockRotation` | `PHY-067` |
-| [Balls that roll forever](#balls-that-roll-forever) | The shape option `rollingResistance` | `PHY-036`, `PHY-042`, `PHY-044` |
+| [Balls that roll forever](#balls-that-roll-forever) | The shape option `rollingResistance` | `PHY-036` |
 | [Wind, magnets, planets and water](#wind-magnets-planets-and-water) | Force fields | `PHY-048` to `PHY-051`, `PHY-067` |
 | [Aiming throws](#aiming-throws) | `world:predictPath` | `PHY-035` |
 | [Picking thin or small bodies](#picking-thin-or-small-bodies) | The `radius` of `world:pick` and the `pickRadius` of a grabber | `PHY-027` |
-| [Liquids](#liquids) | The fluid of `physics2d.newFluid` | `PHY-012`, `PHY-059` |
+| [Liquids](#liquids) | The fluid of `physics2d.newFluid` | `PHY-012` |
 
 ### Fast bodies pass through walls
 
@@ -705,7 +705,7 @@ elevator.lockY = true -- The elevator stops where it is.
 
 Friction stops a body that slides. A ball rolls without sliding, so on a flat floor it rolls on until something hits it. Rolling resistance slows round shapes that roll.
 
-A contact takes the larger `rollingResistance` of its two shapes. So grass that slows every ball sets it on the ground, and a heavy ball that rolls less sets it on the ball. A ball with a rolling resistance of 0.3 stops from 300 units per second within a few seconds. The cannon wheels of `PHY-036` roll with resistance. The tests `PHY-042` and `PHY-044` slow their balls with damping instead.
+A contact takes the larger `rollingResistance` of its two shapes. So grass that slows every ball sets it on the ground, and a heavy ball that rolls less sets it on the ball. A ball with a rolling resistance of 0.3 stops from 300 units per second within a few seconds. The cannon wheels of `PHY-036` roll with resistance.
 
 ```lua
 local physics2d = require('haylen.physics2d')

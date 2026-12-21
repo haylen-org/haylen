@@ -478,7 +478,7 @@ A handler or a route runs as a task, so it may `:await()`. A handler that fails 
 | HTTP and WebSocket server, `http.createServer` and `http.createApp` | Yes | Yes | Yes | No |
 | TCP and UDP, `socket` | Yes | Yes | Yes | No |
 
-The test project checks each row. The tests `NET-001` to `NET-007` run against public services. The tests `NET-008` to `NET-010` and `VRN-004` to `VRN-007` run against servers inside the app, so they need no internet.
+The test project checks each row. The tests `NET-001` to `NET-006` run against public services. The tests `NET-008` to `NET-010` and `VRN-004` to `VRN-007` run against servers inside the app, so they need no internet.
 
 ### The browser
 

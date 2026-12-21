@@ -16,7 +16,6 @@ return {
         {code = 'LIT-010', dimension = '2d', title = 'Unshaded and emissive', description = 'A night street with signs that keep their colors in the dark and windows and a neon sign that glow.', module = 'emission'},
         {code = 'LIT-011', dimension = '2d', title = 'Light masks and layers', description = 'Lights that reach only the draws whose mask and layer they select.', module = 'masks'},
         {code = 'LIT-012', dimension = '2d', title = 'Flicker', description = 'Wall torches and a campfire whose lights waver like flames, each with its own seed.', module = 'flicker'},
-        {code = 'LIT-013', dimension = '2d', title = 'Day and night', description = 'A day cycle written in Lua over a village: the sky, the ambient color, the sun and the moon, street lamps and lit windows.', module = 'day-night'},
         {code = 'LIT-014', dimension = '2d', title = 'Lit render targets', description = 'Lit canvases drawn into render targets and shown as screens.', module = 'render-targets'},
         {code = 'LIT-015', dimension = '2d', title = 'Many lights', description = 'Hundreds of moving lights with the renderer counters.', module = 'stress'},
     },

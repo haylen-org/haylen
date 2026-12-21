@@ -1,6 +1,6 @@
-"""Cuts the pictures of the Input tests out of the sheets painted for them.
+"""Cuts the pictures of the Input tests out of the sheet painted for them.
 
-The sheets are painted with the "codex" command line in the style of the README of the test project on flat magenta: `devices.png`, a near white gamepad and a near white keyboard with its mouse side by side, which the tests tint, and `platform.png`, a floating platform of grass and earth whose middle stretches. Run it from the repository with `uv run samples/tests/tools/input/pack-art.py <folder of the sheets>`. It keys out the magenta, crops every picture to what it shows with a margin of a few transparent pixels and scales it so its longer side has the size of its entry, in `content/input/<name>.png`.
+The sheets are painted with the "codex" command line in the style of the README of the test project on flat magenta: `devices.png`, a near white gamepad and a near white keyboard with its mouse side by side, which the tests tint. Run it from the repository with `uv run samples/tests/tools/input/pack-art.py <folder of the sheet>`. It keys out the magenta, crops every picture to what it shows with a margin of a few transparent pixels and scales it so its longer side has the size of its entry, in `content/input/<name>.png`.
 """
 
 import sys
@@ -15,12 +15,12 @@ class InputArt:
 
     CONTENT = Path(__file__).resolve().parents[2] / "content" / "input"
     # Each sheet with the pictures it holds in equal cells from the left, and the longer side each one is scaled to.
-    SHEETS = (("devices.png", (("gamepad", 384), ("keyboard", 384))), ("platform.png", (("platform", 768),)))
+    SHEETS = (("devices.png", (("gamepad", 384), ("keyboard", 384))),)
 
     @staticmethod
     def main() -> None:
         if len(sys.argv) != 2:
-            sys.exit('Name the folder of devices.png and platform.png, such as "uv run samples/tests/tools/input/pack-art.py sheets".')
+            sys.exit('Name the folder of devices.png, such as "uv run samples/tests/tools/input/pack-art.py sheets".')
         folder = Path(sys.argv[1])
         InputArt.CONTENT.mkdir(parents=True, exist_ok=True)
         for name, pictures in InputArt.SHEETS:
