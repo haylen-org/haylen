@@ -36,6 +36,7 @@
 namespace haylen::platform {
 class Accessibility;
 class Bridge;
+class BridgeHandlersService;
 class ConsoleRelay;
 class DevelopmentSession;
 class Displays;
@@ -47,6 +48,7 @@ class NativeOverlays;
 class Outputs;
 class PluginStreams;
 class ProvidedDisplays;
+class ScreenOpenersService;
 class Screens;
 class System;
 class SystemStateService;
@@ -429,7 +431,7 @@ class Engine final {
     // The launch reason of an engine that started for the window of the app.
     static constexpr std::string_view kWindowLaunchReason = "window";
 
-    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, and whether the mix may play through the audio device of the system where the platform provides no audio output.
+    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, and whether the mix may play through the audio device of the system where the platform provides no audio output.
     struct Setup {
         Kernel& kernel;
         platform::Window& window;
@@ -439,6 +441,8 @@ class Engine final {
         platform::NativeRepliesService& nativeReplies;
         platform::ConsoleRelay& console;
         platform::NativeApi& nativeApi;
+        platform::BridgeHandlersService& bridgeHandlers;
+        platform::ScreenOpenersService& screenOpeners;
         platform::NativeLibraries& nativeLibraries;
         platform::PluginStreams& pluginStreams;
         platform::ProvidedDisplays& providedDisplays;

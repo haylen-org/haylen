@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `965d306f8f59e07407b36cdc7dbe6e934b5df9c751fc23c214383f79c591c296`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3c242e2e779d846fd713180e2035a4b97c5b447838cf350ba7cab13b60b7634a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -222,6 +222,19 @@ typedef struct HaylenPlatformAudioPlaybackFormat {
 
 // The id of the type of `HaylenPlatformAudioPlaybackFormat`, the hash of `haylen.platform.AudioPlayback.Format`.
 static const uint64_t HAYLEN_PLATFORM_AUDIO_PLAYBACK_FORMAT_TYPE = 0xF7A4882B5FA64671ULL;
+
+// A frame of the stream in the pixel format of the stream.
+typedef struct HaylenPlatformVideoStreamFrame {
+    HaylenStruct header;
+    HaylenBytes pixels;
+    uint32_t width;
+    uint32_t height;
+    uint32_t stride;
+    double timestamp;
+} HaylenPlatformVideoStreamFrame;
+
+// The id of the type of `HaylenPlatformVideoStreamFrame`, the hash of `haylen.platform.VideoStream.Frame`.
+static const uint64_t HAYLEN_PLATFORM_VIDEO_STREAM_FRAME_TYPE = 0x3349AE067F80B63FULL;
 
 // What an element is to a screen reader.
 enum HaylenPlatformAccessibilityRole { HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_GROUP = 0, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT = 1, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_HEADING = 2, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_IMAGE = 3, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_BUTTON = 4, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_CHECK_BOX = 5, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SWITCH = 6, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_GROUP = 7, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_BUTTON = 8, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB_LIST = 9, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB = 10, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SLIDER = 11, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT_FIELD = 12, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_COMBO_BOX = 13, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PROGRESS_BAR = 14, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LIST = 15, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU = 16, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU_ITEM = 17, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SCROLL_AREA = 18, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LINK = 19, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_DIALOG = 20, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_ALERT = 21, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PLAY_AREA = 22 };
@@ -731,6 +744,39 @@ typedef struct HaylenPlatformNativeRepliesRestored {
 // The id of the type of `HaylenPlatformNativeRepliesRestored`, the hash of `haylen.platform.NativeReplies.Restored`.
 static const uint64_t HAYLEN_PLATFORM_NATIVE_REPLIES_RESTORED_TYPE = 0x5CEA6ACE6605C0E2ULL;
 
+// The pixel formats of video streams, four bytes per pixel.
+enum HaylenPlatformStreamsPixelFormat { HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_RGBA8 = 0, HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8 = 1 };
+
+// The sample formats of audio streams.
+enum HaylenPlatformStreamsSampleFormat { HAYLEN_PLATFORM_STREAMS_SAMPLE_FORMAT_FLOAT32 = 0, HAYLEN_PLATFORM_STREAMS_SAMPLE_FORMAT_INT16 = 1 };
+
+// The video stream to open.
+typedef struct HaylenPlatformStreamsVideoOptions {
+    HaylenStruct header;
+    HaylenString plugin;
+    HaylenString name;
+    uint32_t format;
+    uint32_t width;
+    uint32_t height;
+} HaylenPlatformStreamsVideoOptions;
+
+// The id of the type of `HaylenPlatformStreamsVideoOptions`, the hash of `haylen.platform.Streams.VideoOptions`.
+static const uint64_t HAYLEN_PLATFORM_STREAMS_VIDEO_OPTIONS_TYPE = 0x288DB58F8E27259BULL;
+
+// The audio stream to open.
+typedef struct HaylenPlatformStreamsAudioOptions {
+    HaylenStruct header;
+    HaylenString plugin;
+    HaylenString name;
+    uint32_t sampleRate;
+    uint32_t channels;
+    uint32_t format;
+    uint32_t capacity;
+} HaylenPlatformStreamsAudioOptions;
+
+// The id of the type of `HaylenPlatformStreamsAudioOptions`, the hash of `haylen.platform.Streams.AudioOptions`.
+static const uint64_t HAYLEN_PLATFORM_STREAMS_AUDIO_OPTIONS_TYPE = 0x6E75C2E0F52083B0ULL;
+
 // A mode that a display can run in for exclusive fullscreen, in pixels.
 typedef struct HaylenPlatformSystemDisplaysMode {
     HaylenStruct header;
@@ -1139,6 +1185,40 @@ typedef struct HaylenPlatformAudioPlaybackTable {
     void (*release)(void* self);
 } HaylenPlatformAudioPlaybackTable;
 
+// The handler of the calls of apps to one method, which a plugin adds to `haylen.platform.BridgeHandlers` and which answers each call exactly once through `resolve` of `haylen.platform.NativeReplies`, at once or later from any thread.
+typedef struct HaylenPlatformBridgeHandlerTable {
+    // Starts a call of the app, whose buffers and views stay valid until the function returns, so a handler that keeps a view takes its own reference through `haylen.platform.DataViews`.
+    HaylenResult (*call)(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error);
+    // Hears that the app gave a call up or that its timeout passed, so an answer that still comes is dropped.
+    void (*cancel)(void* self, uint64_t id);
+} HaylenPlatformBridgeHandlerTable;
+
+// The opener of one screen of a plugin, such as a paywall or a sign-in flow, which a plugin adds to `haylen.platform.ScreenOpeners` and which ends each screen exactly once through `finishScreen` of `haylen.platform.NativeReplies`, at once or later from any thread.
+typedef struct HaylenPlatformScreenOpenerTable {
+    // Opens the screen over the app, which the engine covered already, whose buffers and views stay valid until the function returns. The screen ends with its result or with a failure, such as `cancelled` when the person closed it.
+    HaylenResult (*open)(void* self, const HaylenPlatformScreensRequest* request, HaylenError* error);
+    // Hears that the app gave the screen up, so the opener closes it and still ends it, which uncovers the app.
+    void (*cancel)(void* self, uint64_t id);
+} HaylenPlatformScreenOpenerTable;
+
+// A video stream of a plugin, which the app draws through `videoStream` of the handle of the plugin and which keeps only the newest frame. It lives as long as the process, so the plugin keeps it for good.
+typedef struct HaylenPlatformVideoStreamTable {
+    // Copies a frame into the stream, which the app shows from its next frame. A frame of another size resizes the stream. Fails with `invalid` for a stride shorter than a row or pixels that end before the last row.
+    HaylenResult (*push)(void* self, const HaylenPlatformVideoStreamFrame* frame, HaylenError* error);
+} HaylenPlatformVideoStreamTable;
+
+// An audio stream of a plugin, which the app plays through `audioStream` of the handle of the plugin from a ring of samples. It lives as long as the process, so the plugin keeps it for good.
+typedef struct HaylenPlatformAudioStreamTable {
+    // Writes frames of samples, interleaved by channel in the sample format of the stream, and drops the frames that do not fit while the ring is full. One thread at a time pushes into a stream. Fails with `invalid` for bytes that hold no whole number of frames.
+    HaylenResult (*push)(void* self, HaylenBytes samples, uint64_t* result, HaylenError* error);
+} HaylenPlatformAudioStreamTable;
+
+// One cover of the app by native UI of a plugin, such as a share sheet or a dialog of the system, which lasts until it is released.
+typedef struct HaylenPlatformCoverTable {
+    // Ends the cover, which lets the app become active again once no other cover lasts, and lets the object go.
+    void (*release)(void* self);
+} HaylenPlatformCoverTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAccessibilityTable`.
 static const char HAYLEN_PLATFORM_ACCESSIBILITY_SERVICE[] = "haylen.platform.Accessibility";
 
@@ -1456,6 +1536,67 @@ typedef struct HaylenPlatformNativeRepliesTable {
     // Ends a screen that the platform kept across the end of the process, which the next app hears with the state it kept.
     HaylenResult (*restoreScreen)(void* self, const HaylenPlatformNativeRepliesRestored* restored, HaylenError* error);
 } HaylenPlatformNativeRepliesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformBridgeHandlersTable`.
+static const char HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE[] = "haylen.platform.BridgeHandlers";
+
+// The handlers of the calls of apps that plugins add in any language that calls C, such as the engine part of a plugin on a desktop, which answer before the native parts of the platform on every platform. A method holds one handler at a time.
+typedef struct HaylenPlatformBridgeHandlersTable {
+    // Answers the calls of the method with the handler until it is removed or its owner ends. Fails with `invalid` for an empty method or a method that another handler answers.
+    HaylenResult (*add)(void* self, HaylenString method, HaylenObject handler, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a handler.
+    HaylenResult (*remove)(void* self, HaylenHandle handler, HaylenError* error);
+} HaylenPlatformBridgeHandlersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformScreenOpenersTable`.
+static const char HAYLEN_PLATFORM_SCREEN_OPENERS_SERVICE[] = "haylen.platform.ScreenOpeners";
+
+// The openers of the screens of plugins that plugins add in any language that calls C, which open their screens before the screens of the platform on every platform. A screen of a plugin holds one opener at a time.
+typedef struct HaylenPlatformScreenOpenersTable {
+    // Opens the screen of the plugin with the opener until it is removed or its owner ends. Fails with `invalid` for an empty plugin or screen, or a screen that another opener opens.
+    HaylenResult (*add)(void* self, HaylenString plugin, HaylenString screen, HaylenObject opener, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an opener.
+    HaylenResult (*remove)(void* self, HaylenHandle opener, HaylenError* error);
+} HaylenPlatformScreenOpenersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformStreamsTable`.
+static const char HAYLEN_PLATFORM_STREAMS_SERVICE[] = "haylen.platform.Streams";
+
+// The video and audio streams of plugins, such as the frames of a camera or the samples of a microphone, which the app draws and plays by the id of the plugin and the name of the stream. A stream lives as long as the process, so it outlives the apps that restart under it. The plugin of the runtime provides it.
+typedef struct HaylenPlatformStreamsTable {
+    // Returns the video stream of the plugin with the name, which it opens the first time. Fails with `invalid` for an empty plugin or name, or a stream that is open with another format.
+    HaylenResult (*openVideo)(void* self, const HaylenPlatformStreamsVideoOptions* options, HaylenObject* result, HaylenError* error);
+    // Returns the audio stream of the plugin with the name, which it opens the first time. Fails with `invalid` for an empty plugin or name, a rate, channel count or capacity of 0 or more than the mixer takes, or a stream that is open with another format.
+    HaylenResult (*openAudio)(void* self, const HaylenPlatformStreamsAudioOptions* options, HaylenObject* result, HaylenError* error);
+} HaylenPlatformStreamsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformCoversTable`.
+static const char HAYLEN_PLATFORM_COVERS_SERVICE[] = "haylen.platform.Covers";
+
+// The covers of the app by native UI of plugins, such as a share sheet or a dialog of the system. While any cover lasts, the app is inactive, halted and muted. Covers belong to the process, so they outlive the apps that restart under them. The plugin of the runtime provides it.
+typedef struct HaylenPlatformCoversTable {
+    // Covers the app until the cover is released.
+    HaylenObject (*cover)(void* self);
+} HaylenPlatformCoversTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDataViewsTable`.
+static const char HAYLEN_PLATFORM_DATA_VIEWS_SERVICE[] = "haylen.platform.DataViews";
+
+// The data views that plugins in any language that calls C share with the app without a copy, which the calls of `haylen.platform.NativeCalls` carry and the JSON of answers and events names by their tokens. A view lives while a reference to it lasts. The plugin of the runtime provides it.
+typedef struct HaylenPlatformDataViewsTable {
+    // Allocates a view of zeroed bytes with one reference, which the caller releases.
+    HaylenResult (*allocate)(void* self, uint64_t size, varn_dataview** result, HaylenError* error);
+    // Takes another reference to a view, which the caller releases.
+    HaylenResult (*retain)(void* self, varn_dataview* view, HaylenError* error);
+    // Lets go of a reference to a view, which frees the view with its last reference.
+    HaylenResult (*release)(void* self, varn_dataview* view, HaylenError* error);
+    // Returns the bytes of a view, which stay valid while the caller holds a reference to it.
+    HaylenResult (*read)(void* self, varn_dataview* view, HaylenBytes* result, HaylenError* error);
+    // Copies bytes into a view at an offset. Fails with `invalid` for bytes that end past the end of the view.
+    HaylenResult (*write)(void* self, varn_dataview* view, uint64_t offset, HaylenBytes bytes, HaylenError* error);
+    // Returns the token that names a view in the JSON of an answer or an event. The token owns nothing, so the caller keeps the view alive until the call that carries the token returns.
+    HaylenResult (*getToken)(void* self, varn_dataview* view, HaylenString* result, HaylenError* error);
+} HaylenPlatformDataViewsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformSystemDisplaysTable`.
 static const char HAYLEN_PLATFORM_SYSTEM_DISPLAYS_SERVICE[] = "haylen.platform.SystemDisplays";

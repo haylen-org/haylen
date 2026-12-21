@@ -976,6 +976,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/VideoDecodersService.cpp
   src/platform/NativeCallsService.cpp
   src/platform/NativeRepliesService.cpp
+  src/platform/BridgeHandlersService.cpp
+  src/platform/ScreenOpenersService.cpp
+  src/platform/StreamsService.cpp
+  src/platform/CoversService.cpp
+  src/platform/DataViewsService.cpp
   src/platform/SafeAreaService.cpp
   src/platform/ScreensService.cpp
   src/platform/VideoStream.cpp

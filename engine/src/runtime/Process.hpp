@@ -21,10 +21,15 @@
 #include "haylen/platform/native/AppNativeLibraries.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
+#include "platform/BridgeHandlersService.hpp"
 #include "platform/ConsoleRelay.hpp"
+#include "platform/CoversService.hpp"
+#include "platform/DataViewsService.hpp"
 #include "platform/NativeOverlays.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/ProvidedDisplays.hpp"
+#include "platform/ScreenOpenersService.hpp"
+#include "platform/StreamsService.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/EmbeddingService.hpp"
 #include "runtime/EventQueueService.hpp"
@@ -147,6 +152,14 @@ class Process final {
         return nativeApi;
     }
 
+    // The handlers of the calls of apps and the openers of the screens of plugins that plugins add through the contract, which the plugin of the runtime provides as `haylen.platform.BridgeHandlers` and `haylen.platform.ScreenOpeners`.
+    [[nodiscard]] BridgeHandlersService& getBridgeHandlers() noexcept {
+        return bridgeHandlers;
+    }
+    [[nodiscard]] ScreenOpenersService& getScreenOpeners() noexcept {
+        return screenOpeners;
+    }
+
     // The native libraries that the app links in and those that its apps loaded, which stay loaded for the rest of the process.
     [[nodiscard]] NativeLibraries& getNativeLibraries() noexcept {
         return nativeLibraries;
@@ -234,7 +247,14 @@ class Process final {
     PluginStreams pluginStreams;
     ProvidedDisplays providedDisplays;
     NativeOverlays nativeOverlays{&NativeWindow::getScale};
+    StreamsService streams{pluginStreams};
+    CoversService covers{nativeOverlays};
+    DataViewsService dataViews;
     core::Kernel kernel;
+
+    // The registries end their entries through the owners of the kernel, so they go before the kernel, once its shutdown ended the owners.
+    BridgeHandlersService bridgeHandlers;
+    ScreenOpenersService screenOpeners;
     std::unique_ptr<core::Plugin> runtimePlugin;
     std::function<std::shared_ptr<io::Package>()> bundledPackage;
     std::function<std::unique_ptr<core::Application>()> applications;

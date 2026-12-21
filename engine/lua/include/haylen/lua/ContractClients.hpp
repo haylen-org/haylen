@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `18f1ffa60f3bafe443dc208a4517f6b802d80a69764f37911434ba62f87ddba4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e7084b4863cb4e5eb5ec7f904960185b80e10dc4f729e3b947db6ee64e7c3d22`.
 #pragma once
 
 #include <array>
@@ -64,7 +64,10 @@
 #include "haylen/lua/platform/AudioOutputClientBinding.hpp"
 #include "haylen/lua/platform/AudioPlaybackClientBinding.hpp"
 #include "haylen/lua/platform/AudioRouteClientBinding.hpp"
+#include "haylen/lua/platform/AudioStreamClientBinding.hpp"
 #include "haylen/lua/platform/BackgroundAudioClientBinding.hpp"
+#include "haylen/lua/platform/BridgeHandlerClientBinding.hpp"
+#include "haylen/lua/platform/BridgeHandlersClientBinding.hpp"
 #include "haylen/lua/platform/ClipboardClientBinding.hpp"
 #include "haylen/lua/platform/CrashReportsClientBinding.hpp"
 #include "haylen/lua/platform/DesktopClientBinding.hpp"
@@ -81,7 +84,10 @@
 #include "haylen/lua/platform/PeerConnectionClientBinding.hpp"
 #include "haylen/lua/platform/PeerConnectionsClientBinding.hpp"
 #include "haylen/lua/platform/SafeAreaClientBinding.hpp"
+#include "haylen/lua/platform/ScreenOpenerClientBinding.hpp"
+#include "haylen/lua/platform/ScreenOpenersClientBinding.hpp"
 #include "haylen/lua/platform/ScreensClientBinding.hpp"
+#include "haylen/lua/platform/StreamsClientBinding.hpp"
 #include "haylen/lua/platform/SystemClientBinding.hpp"
 #include "haylen/lua/platform/SystemDisplaysClientBinding.hpp"
 #include "haylen/lua/platform/SystemStateClientBinding.hpp"
@@ -89,6 +95,7 @@
 #include "haylen/lua/platform/UserDataClientBinding.hpp"
 #include "haylen/lua/platform/VideoDecoderClientBinding.hpp"
 #include "haylen/lua/platform/VideoDecodersClientBinding.hpp"
+#include "haylen/lua/platform/VideoStreamClientBinding.hpp"
 #include "haylen/lua/platform/WebSocketConnectionClientBinding.hpp"
 #include "haylen/lua/platform/WebSocketsClientBinding.hpp"
 #include "haylen/lua/platform/WebTransportConnectionClientBinding.hpp"
@@ -209,6 +216,9 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::NativeCallsClientBinding::kMetatable, haylen::lua::platform::NativeCallsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::ScreensClientBinding::kMetatable, haylen::lua::platform::ScreensClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeRepliesClientBinding::kMetatable, haylen::lua::platform::NativeRepliesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::BridgeHandlersClientBinding::kMetatable, haylen::lua::platform::BridgeHandlersClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::ScreenOpenersClientBinding::kMetatable, haylen::lua::platform::ScreenOpenersClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::StreamsClientBinding::kMetatable, haylen::lua::platform::StreamsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::SystemDisplaysClientBinding::kMetatable, haylen::lua::platform::SystemDisplaysClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::DeviceScreenClientBinding::kMetatable, haylen::lua::platform::DeviceScreenClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::DesktopClientBinding::kMetatable, haylen::lua::platform::DesktopClientBinding::getMethods());
@@ -226,6 +236,10 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::VideoDecoderClientBinding::kMetatable, haylen::lua::platform::VideoDecoderClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AudioMixClientBinding::kMetatable, haylen::lua::platform::AudioMixClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AudioPlaybackClientBinding::kMetatable, haylen::lua::platform::AudioPlaybackClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::BridgeHandlerClientBinding::kMetatable, haylen::lua::platform::BridgeHandlerClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::ScreenOpenerClientBinding::kMetatable, haylen::lua::platform::ScreenOpenerClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::VideoStreamClientBinding::kMetatable, haylen::lua::platform::VideoStreamClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::AudioStreamClientBinding::kMetatable, haylen::lua::platform::AudioStreamClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::ScenesClientBinding::kMetatable, haylen::lua::scenes::ScenesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::SceneTypesClientBinding::kMetatable, haylen::lua::scenes::SceneTypesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::SceneTypeClientBinding::kMetatable, haylen::lua::scenes::SceneTypeClientBinding::getMethods());
@@ -312,6 +326,12 @@ class ContractClients final {
         if (registry == "haylen.net.Authenticators") {
             return Contribution{.parameters = kNetAuthenticators, .owner = 2};
         }
+        if (registry == "haylen.platform.BridgeHandlers") {
+            return Contribution{.parameters = kPlatformBridgeHandlers, .owner = 2};
+        }
+        if (registry == "haylen.platform.ScreenOpeners") {
+            return Contribution{.parameters = kPlatformScreenOpeners, .owner = 3};
+        }
         if (registry == "haylen.scenes.SceneTypes") {
             return Contribution{.parameters = kScenesSceneTypes, .owner = 2};
         }
@@ -360,6 +380,8 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 3> kNetTransports{"name", "transport", "owner"};
     static constexpr std::array<std::string_view, 3> kNetMatchmakers{"name", "matchmaker", "owner"};
     static constexpr std::array<std::string_view, 3> kNetAuthenticators{"name", "authenticator", "owner"};
+    static constexpr std::array<std::string_view, 3> kPlatformBridgeHandlers{"method", "handler", "owner"};
+    static constexpr std::array<std::string_view, 4> kPlatformScreenOpeners{"plugin", "screen", "opener", "owner"};
     static constexpr std::array<std::string_view, 3> kScenesSceneTypes{"name", "type", "owner"};
     static constexpr std::array<std::string_view, 3> kStorageSettingsSections{"key", "section", "owner"};
     static constexpr std::array<std::string_view, 3> kTweensEasings{"name", "easing", "owner"};

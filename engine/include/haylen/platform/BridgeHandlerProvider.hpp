@@ -1,0 +1,64 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1c296420143a1f045434da22ce1855a7cd18410d8826f9790e8bc737278806c4`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/platform/BridgeHandlerClient.hpp"
+#include "haylen/platform/NativeCallsClient.hpp"
+
+namespace haylen::platform {
+
+// The base of an implementation of `haylen.platform.BridgeHandler`, whose object fills the table of the contract with the functions of the class.
+class BridgeHandlerProvider {
+  public:
+    virtual ~BridgeHandlerProvider() = default;
+
+    BridgeHandlerProvider(const BridgeHandlerProvider&) = delete;
+    BridgeHandlerProvider& operator=(const BridgeHandlerProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] BridgeHandlerClient getClient() noexcept {
+        return BridgeHandlerClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    virtual void call(const NativeCallsClient::Call& call) = 0;
+    virtual void cancel(std::uint64_t id) noexcept = 0;
+
+  protected:
+    BridgeHandlerProvider() = default;
+
+  private:
+    static HaylenResult callEntry(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BridgeHandlerClient::kName, "call", {{call == nullptr ? nullptr : &call->header, HAYLEN_PLATFORM_NATIVE_CALLS_CALL_TYPE, "haylen.platform.NativeCalls.Call"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(call->header.next, static_cast<BridgeHandlerProvider*>(self)->getKnownChains(), BridgeHandlerClient::kName, "call");
+            static_cast<BridgeHandlerProvider*>(self)->call(NativeCallsClient::Call::fromC(*call));
+        });
+        // clang-format on
+    }
+
+    static void cancelEntry(void* self, uint64_t id) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, BridgeHandlerClient::kName, "cancel", {}}, [&]() noexcept { static_cast<BridgeHandlerProvider*>(self)->cancel(id); });
+    }
+
+    [[nodiscard]] static const HaylenPlatformBridgeHandlerTable& getTable() noexcept {
+        static constexpr HaylenPlatformBridgeHandlerTable table{.call = &BridgeHandlerProvider::callEntry, .cancel = &BridgeHandlerProvider::cancelEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::platform

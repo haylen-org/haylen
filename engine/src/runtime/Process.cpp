@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/platform/SystemClient.hpp"
@@ -17,7 +18,7 @@ namespace haylen::platform {
 Process* Process::current = nullptr;
 
 // The runtime provides the services of its capabilities before the plugin joins the process, and the services that every platform provides are checked whole before the process starts.
-Process::Process(const Runtime& value) : bundledPackage(value.openBundledPackage), applications(value.createApplication), processPlugins(value.configureProcess), windowLaunchReason(value.windowLaunchReason) {
+Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().getClient()), screenOpeners(kernel.getLifetimes().getClient()), bundledPackage(value.openBundledPackage), applications(value.createApplication), processPlugins(value.configureProcess), windowLaunchReason(value.windowLaunchReason) {
     if (value.appPlugins) {
         const std::span<const core::AppPlugins::Entry> linked = value.appPlugins();
         appPlugins.assign(linked.begin(), linked.end());
@@ -35,6 +36,11 @@ Process::Process(const Runtime& value) : bundledPackage(value.openBundledPackage
     plugin->provide(systemState);
     plugin->provide(eventQueue);
     plugin->provide(nativeReplies);
+    plugin->provide(bridgeHandlers);
+    plugin->provide(screenOpeners);
+    plugin->provide(streams);
+    plugin->provide(covers);
+    plugin->provide(dataViews);
     value.provide(*plugin);
     checkRequired(*plugin);
     if (!bundledPackage) {

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 119 of the contract.
+The engine follows version 120 of the contract.
 
 ## The context content
 
@@ -2127,6 +2127,70 @@ What a playback plays, which the engine converts the mix to when it differs from
 | `periodFrames` | `u32` | The frames of one period, the most that the playback asks the mix for at once. |
 | `periods` | `u32` | The periods that the playback keeps ahead of the speakers. |
 
+### `haylen.platform.BridgeHandler`
+
+An interface. The handler of the calls of apps to one method, which a plugin adds to `haylen.platform.BridgeHandlers` and which answers each call exactly once through `resolve` of `haylen.platform.NativeReplies`, at once or later from any thread. The C++ layer calls it through `platform::BridgeHandlerClient` and implements it through `platform::BridgeHandlerProvider`.
+
+In Lua: the module `haylen.bridge` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `call(call: struct<NativeCalls.Call>)` | Nothing | `frame` | `failed`, `unsupported` | Starts a call of the app, whose buffers and views stay valid until the function returns, so a handler that keeps a view takes its own reference through `haylen.platform.DataViews`. |
+| `cancel(id: u64)` | Nothing | `frame` | None | Hears that the app gave a call up or that its timeout passed, so an answer that still comes is dropped. |
+
+### `haylen.platform.ScreenOpener`
+
+An interface. The opener of one screen of a plugin, such as a paywall or a sign-in flow, which a plugin adds to `haylen.platform.ScreenOpeners` and which ends each screen exactly once through `finishScreen` of `haylen.platform.NativeReplies`, at once or later from any thread. The C++ layer calls it through `platform::ScreenOpenerClient` and implements it through `platform::ScreenOpenerProvider`.
+
+In Lua: the module `haylen.bridge` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(request: struct<Screens.Request>)` | Nothing | `frame` | `failed`, `unsupported` | Opens the screen over the app, which the engine covered already, whose buffers and views stay valid until the function returns. The screen ends with its result or with a failure, such as `cancelled` when the person closed it. |
+| `cancel(id: u64)` | Nothing | `frame` | None | Hears that the app gave the screen up, so the opener closes it and still ends it, which uncovers the app. |
+
+### `haylen.platform.VideoStream`
+
+An interface. A video stream of a plugin, which the app draws through `videoStream` of the handle of the plugin and which keeps only the newest frame. It lives as long as the process, so the plugin keeps it for good. The C++ layer calls it through `platform::VideoStreamClient` and implements it through `platform::VideoStreamProvider`.
+
+In Lua: the module `haylen.bridge` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `push(frame: struct<Frame>)` | Nothing | `any` | `invalid`, `unsupported` | Copies a frame into the stream, which the app shows from its next frame. A frame of another size resizes the stream. Fails with `invalid` for a stride shorter than a row or pixels that end before the last row. |
+
+#### The struct `VideoStream.Frame` of platform
+
+A frame of the stream in the pixel format of the stream.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `pixels` | `bytes` | The pixels, whose rows start `stride` bytes apart. |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `stride` | `u32` | The bytes from the start of one row to the start of the next, at least four times the width. |
+| `timestamp` | `f64` | The time of the frame in seconds, on a clock of the plugin's choice. |
+
+### `haylen.platform.AudioStream`
+
+An interface. An audio stream of a plugin, which the app plays through `audioStream` of the handle of the plugin from a ring of samples. It lives as long as the process, so the plugin keeps it for good. The C++ layer calls it through `platform::AudioStreamClient` and implements it through `platform::AudioStreamProvider`.
+
+In Lua: the module `haylen.bridge` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `push(samples: bytes)` | `u64` | `any` | `invalid` | Writes frames of samples, interleaved by channel in the sample format of the stream, and drops the frames that do not fit while the ring is full. One thread at a time pushes into a stream. Fails with `invalid` for bytes that hold no whole number of frames. |
+
+### `haylen.platform.Cover`
+
+An interface. One cover of the app by native UI of a plugin, such as a share sheet or a dialog of the system, which lasts until it is released. The C++ layer calls it through `platform::CoverClient` and implements it through `platform::CoverProvider`.
+
+In Lua: Native UI of plugins covers the app, and scripts hear the cover as the app turns inactive through `haylen.events`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `release()` | Nothing | `any` | None | Ends the cover, which lets the app become active again once no other cover lasts, and lets the object go. |
+
 ### `haylen.platform.Accessibility`
 
 A singleton service. The screen reader of the platform, which reads the tree of accessible elements of the interface of the app and says its announcements. The engine hands the platform the elements that changed since the last update, each known by an id that stays the same while it lives, and the platform reports the actions of the reader to the engine. The C++ layer calls it through `platform::AccessibilityClient` and implements it through `platform::AccessibilityProvider`.
@@ -3218,6 +3282,107 @@ The end of a screen that the platform kept across the end of the process.
 | `ok` | `bool` | Whether the screen succeeded. |
 | `value` | `string` | The result or the failure as JSON text. |
 | `buffers` | `list<bytes>` | The byte buffers that the JSON refers to. |
+
+### `haylen.platform.BridgeHandlers`
+
+A registry service. The handlers of the calls of apps that plugins add in any language that calls C, such as the engine part of a plugin on a desktop, which answer before the native parts of the platform on every platform. A method holds one handler at a time. The C++ layer calls it through `platform::BridgeHandlersClient` and implements it through `platform::BridgeHandlersProvider`.
+
+In Lua: the module `haylen.bridge` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(method: string, handler: object<BridgeHandler>, owner: owner)` | `handle<BridgeHandler>` | `frame` | `invalid`, `stale` | Answers the calls of the method with the handler until it is removed or its owner ends. Fails with `invalid` for an empty method or a method that another handler answers. |
+| `remove(handler: handle<BridgeHandler>)` | Nothing | `frame` | `stale` | Removes a handler. |
+
+### `haylen.platform.ScreenOpeners`
+
+A registry service. The openers of the screens of plugins that plugins add in any language that calls C, which open their screens before the screens of the platform on every platform. A screen of a plugin holds one opener at a time. The C++ layer calls it through `platform::ScreenOpenersClient` and implements it through `platform::ScreenOpenersProvider`.
+
+In Lua: the module `haylen.bridge` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(plugin: string, screen: string, opener: object<ScreenOpener>, owner: owner)` | `handle<ScreenOpener>` | `frame` | `invalid`, `stale` | Opens the screen of the plugin with the opener until it is removed or its owner ends. Fails with `invalid` for an empty plugin or screen, or a screen that another opener opens. |
+| `remove(opener: handle<ScreenOpener>)` | Nothing | `frame` | `stale` | Removes an opener. |
+
+### `haylen.platform.Streams`
+
+A singleton service. The video and audio streams of plugins, such as the frames of a camera or the samples of a microphone, which the app draws and plays by the id of the plugin and the name of the stream. A stream lives as long as the process, so it outlives the apps that restart under it. The plugin of the runtime provides it. The C++ layer calls it through `platform::StreamsClient` and implements it through `platform::StreamsProvider`.
+
+In Lua: the module `haylen.bridge` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `openVideo(options: struct<VideoOptions>)` | `object<VideoStream>` | `any` | `invalid`, `unsupported` | Returns the video stream of the plugin with the name, which it opens the first time. Fails with `invalid` for an empty plugin or name, or a stream that is open with another format. |
+| `openAudio(options: struct<AudioOptions>)` | `object<AudioStream>` | `any` | `invalid`, `unsupported` | Returns the audio stream of the plugin with the name, which it opens the first time. Fails with `invalid` for an empty plugin or name, a rate, channel count or capacity of 0 or more than the mixer takes, or a stream that is open with another format. |
+
+#### The enum `Streams.PixelFormat` of platform
+
+The pixel formats of video streams, four bytes per pixel.
+
+| Value | Description |
+| --- | --- |
+| `rgba8` | Red, green, blue and alpha, one byte each. |
+| `bgra8` | Blue, green, red and alpha, one byte each. |
+
+#### The enum `Streams.SampleFormat` of platform
+
+The sample formats of audio streams.
+
+| Value | Description |
+| --- | --- |
+| `float32` | Floats of 32 bits from -1 to 1. |
+| `int16` | Signed integers of 16 bits. |
+
+#### The struct `Streams.VideoOptions` of platform
+
+The video stream to open.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `plugin` | `string` | The id of the plugin. |
+| `name` | `string` | The name of the stream in the plugin. |
+| `format` | `enum<PixelFormat>` | The pixel format of the frames. |
+| `width` | `u32` | The width until the first frame, or 0. |
+| `height` | `u32` | The height until the first frame, or 0. |
+
+#### The struct `Streams.AudioOptions` of platform
+
+The audio stream to open.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `plugin` | `string` | The id of the plugin. |
+| `name` | `string` | The name of the stream in the plugin. |
+| `sampleRate` | `u32` | The frames in each second. |
+| `channels` | `u32` | The channels of each frame. |
+| `format` | `enum<SampleFormat>` | The sample format. |
+| `capacity` | `u32` | The frames that the ring of samples holds. |
+
+### `haylen.platform.Covers`
+
+A singleton service. The covers of the app by native UI of plugins, such as a share sheet or a dialog of the system. While any cover lasts, the app is inactive, halted and muted. Covers belong to the process, so they outlive the apps that restart under them. The plugin of the runtime provides it. The C++ layer calls it through `platform::CoversClient` and implements it through `platform::CoversProvider`.
+
+In Lua: Native UI of plugins covers the app, and scripts hear the cover as the app turns inactive through `haylen.events`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `cover()` | `object<Cover>` | `any` | None | Covers the app until the cover is released. |
+
+### `haylen.platform.DataViews`
+
+A singleton service. The data views that plugins in any language that calls C share with the app without a copy, which the calls of `haylen.platform.NativeCalls` carry and the JSON of answers and events names by their tokens. A view lives while a reference to it lasts. The plugin of the runtime provides it. The C++ layer calls it through `platform::DataViewsClient` and implements it through `platform::DataViewsProvider`.
+
+In Lua: Scripts share the same views through the module `dataview`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `allocate(size: u64)` | `view` | `any` | `outOfMemory` | Allocates a view of zeroed bytes with one reference, which the caller releases. |
+| `retain(view: view)` | Nothing | `any` | `invalid` | Takes another reference to a view, which the caller releases. |
+| `release(view: view)` | Nothing | `any` | `invalid` | Lets go of a reference to a view, which frees the view with its last reference. |
+| `read(view: view)` | `bytes` | `any` | `invalid` | Returns the bytes of a view, which stay valid while the caller holds a reference to it. |
+| `write(view: view, offset: u64, bytes: bytes)` | Nothing | `any` | `invalid` | Copies bytes into a view at an offset. Fails with `invalid` for bytes that end past the end of the view. |
+| `getToken(view: view)` | `string` | `frame` | `invalid` | Returns the token that names a view in the JSON of an answer or an event. The token owns nothing, so the caller keeps the view alive until the call that carries the token returns. |
 
 ### `haylen.platform.SystemDisplays`
 

@@ -8,11 +8,12 @@
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "platform/ContractBuffers.hpp"
+#include "platform/ScreenOpenersService.hpp"
 #include "platform/ScreenRelay.hpp"
 
 namespace haylen::platform {
 
-Screens::Screens(ScreensClient platform, NativeApi& libraries, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), nativeApi(libraries), relay(screenRelay), bridge(channel), appState(std::move(state)) {}
+Screens::Screens(ScreensClient platform, ScreenOpenersService& openers, NativeApi& libraries, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), screenOpeners(openers), nativeApi(libraries), relay(screenRelay), bridge(channel), appState(std::move(state)) {}
 
 Screens::~Screens() {
     if (requested) {
@@ -95,7 +96,7 @@ void Screens::openWaiting() {
     pending.erase(found);
 }
 
-// Native libraries open the screens they registered, and the platform opens every other screen.
+// The openers that plugins add and native libraries open the screens they added, and the platform opens every other screen.
 void Screens::present() {
     if (!requested) {
         return;
@@ -104,7 +105,12 @@ void Screens::present() {
     const ScreenRequest request = std::move(*requested);
     requested.reset();
 
-    if (nativeApi.openScreen(request)) {
+    const std::string params = request.params.json.dump();
+    const std::string state = request.state.dump();
+    const std::vector<HaylenBytes> buffers = ContractBuffers::toC(request.params.buffers);
+    const std::vector<varn_dataview*> views = ContractBuffers::toC(request.params.views);
+    const ScreensClient::Request opened{.id = request.id, .plugin = request.plugin, .screen = request.screen, .params = params, .buffers = buffers, .views = views, .state = state, .opaque = request.opaque};
+    if (screenOpeners.open(opened) || nativeApi.openScreen(request)) {
         return;
     }
 
@@ -113,11 +119,7 @@ void Screens::present() {
         return;
     }
 
-    const std::string params = request.params.json.dump();
-    const std::string state = request.state.dump();
-    const std::vector<HaylenBytes> buffers = ContractBuffers::toC(request.params.buffers);
-    const std::vector<varn_dataview*> views = ContractBuffers::toC(request.params.views);
-    platformScreens.open({.id = request.id, .plugin = request.plugin, .screen = request.screen, .params = params, .buffers = buffers, .views = views, .state = state, .opaque = request.opaque});
+    platformScreens.open(opened);
 }
 
 bool Screens::cancel(std::uint64_t id) {
@@ -149,7 +151,11 @@ void Screens::giveUp(std::uint64_t id, const Pending& entry) {
 
     relay.abandon(id);
 
-    if (!nativeApi.cancelScreen(entry.plugin, entry.screen, id) && platformScreens.isPresent()) {
+    if (screenOpeners.cancel(entry.plugin, entry.screen, id) || nativeApi.cancelScreen(entry.plugin, entry.screen, id)) {
+        return;
+    }
+
+    if (platformScreens.isPresent()) {
         platformScreens.cancel(id);
     }
 }

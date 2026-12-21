@@ -376,6 +376,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/linux/WaylandInputRegionTests.cpp
   runtime/linux/VisualColorTests.cpp
   platform/NativeCallsTests.cpp
+  platform/NativePartServicesTests.cpp
   platform/SystemDisplaysTests.cpp
   platform/BackgroundHoldsServiceTests.cpp
   platform/ClipboardTests.cpp

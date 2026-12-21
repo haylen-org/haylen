@@ -1,0 +1,189 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/platform/BridgeHandlerProvider.hpp"
+#include "haylen/platform/BridgeHandlersClient.hpp"
+#include "haylen/platform/CoversClient.hpp"
+#include "haylen/platform/DataViewsClient.hpp"
+#include "haylen/platform/NativeRepliesClient.hpp"
+#include "haylen/platform/PluginStreams.hpp"
+#include "haylen/platform/ScreenOpenerProvider.hpp"
+#include "haylen/platform/ScreenOpenersClient.hpp"
+#include "haylen/platform/Screens.hpp"
+#include "haylen/platform/StreamsClient.hpp"
+#include "runtime/Process.hpp"
+#include "support/EngineFixture.hpp"
+#include "varn/dataview/DataView.h"
+#include "varn/dataview/DataViewJson.h"
+
+namespace haylen::platform {
+
+// The services through which plugins in any language that calls C answer the calls of apps, open their screens, push their streams, cover the app and share data views.
+class NativePartServicesTest : public ::testing::Test {
+  protected:
+    // Keeps the calls it receives and the calls that the app gave up, and answers through the native replies.
+    class Handler final : public BridgeHandlerProvider {
+      public:
+        void call(const NativeCallsClient::Call& call) override {
+            calls.push_back(call.id);
+        }
+
+        void cancel(std::uint64_t id) noexcept override {
+            cancelled.push_back(id);
+        }
+
+        std::vector<std::uint64_t> calls;
+        std::vector<std::uint64_t> cancelled;
+    };
+
+    class Opener final : public ScreenOpenerProvider {
+      public:
+        void open(const ScreensClient::Request& request) override {
+            opened.push_back(request.id);
+        }
+
+        void cancel(std::uint64_t id) noexcept override {
+            cancelled.push_back(id);
+        }
+
+        std::vector<std::uint64_t> opened;
+        std::vector<std::uint64_t> cancelled;
+    };
+
+    [[nodiscard]] static NativeRepliesClient getReplies(test::EngineFixture& fixture) {
+        return fixture.engine().getClient<NativeRepliesClient>();
+    }
+};
+
+// A handler of the contract answers before the native parts of the platform, and the call that the app gives up reaches it as a cancel.
+TEST_F(NativePartServicesTest, AnswersACallWithAHandlerOfTheContractBeforeThePlatform) {
+    test::EngineFixture fixture;
+    fixture.device().setNativePlugins({"camera"});
+    Handler handler;
+    const BridgeHandlersClient handlers = fixture.engine().getClient<BridgeHandlersClient>();
+    const HaylenHandle added = handlers.add("camera.scan", handler.getClient(), 0);
+    std::optional<Bridge::Result> result;
+
+    const std::uint64_t id = fixture.engine().getPlatform().call("camera.scan", {.json = core::Json::object()}, [&result](Bridge::Result value) { result = std::move(value); });
+    getReplies(fixture).resolve({.id = id, .ok = true, .value = R"({"code": "ABC"})"});
+    fixture.frames(1);
+
+    ASSERT_EQ(handler.calls, std::vector<std::uint64_t>{id});
+    EXPECT_TRUE(fixture.device().getPlatformCalls().empty());
+    ASSERT_TRUE(result);
+    ASSERT_TRUE(result->ok);
+    EXPECT_EQ(result->value.json.at("code"), "ABC");
+
+    const std::uint64_t given = fixture.engine().getPlatform().call("camera.scan", {.json = core::Json::object()}, {});
+    EXPECT_TRUE(fixture.engine().getPlatform().cancel(given));
+    EXPECT_EQ(handler.cancelled, std::vector<std::uint64_t>{given});
+    handlers.remove(added);
+}
+
+TEST_F(NativePartServicesTest, KeepsOneHandlerForEachMethodUntilItsOwnerEnds) {
+    test::EngineFixture fixture;
+    Handler first;
+    Handler second;
+    core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    const BridgeHandlersClient handlers = fixture.engine().getClient<BridgeHandlersClient>();
+    (void)handlers.add("maps.route", first.getClient(), owner);
+
+    try {
+        (void)handlers.add("maps.route", second.getClient(), 0);
+        FAIL() << "A second handler took a method that has one.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(error.what(), "The method \"maps.route\" has a handler already. Each method holds one handler.");
+    }
+
+    lifetimes.end(owner);
+    const HaylenHandle added = handlers.add("maps.route", second.getClient(), 0);
+    (void)fixture.engine().getPlatform().call("maps.route", {.json = core::Json::object()}, {});
+
+    EXPECT_TRUE(first.calls.empty());
+    EXPECT_EQ(second.calls.size(), 1U);
+    handlers.remove(added);
+}
+
+// An opener of the contract opens its screen before the platform, and the end that it sends through the native replies answers the screen.
+TEST_F(NativePartServicesTest, OpensAScreenWithAnOpenerOfTheContract) {
+    test::EngineFixture fixture;
+    Opener opener;
+    const ScreenOpenersClient openers = fixture.engine().getClient<ScreenOpenersClient>();
+    const HaylenHandle added = openers.add("shop", "paywall", opener.getClient(), 0);
+    std::optional<Bridge::Result> result;
+
+    (void)fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, [&result](Bridge::Result value) { result = std::move(value); });
+    fixture.frames(2);
+    ASSERT_EQ(opener.opened.size(), 1U);
+    getReplies(fixture).finishScreen({.id = opener.opened.front(), .ok = true, .value = R"({"bought": true})"});
+    fixture.frames(2);
+
+    ASSERT_TRUE(result);
+    ASSERT_TRUE(result->ok);
+    EXPECT_EQ(result->value.json.at("bought"), true);
+    openers.remove(added);
+}
+
+TEST_F(NativePartServicesTest, PushesTheFramesAndSamplesOfAPluginIntoItsStreams) {
+    test::EngineFixture fixture;
+    const StreamsClient streams = fixture.engine().getClient<StreamsClient>();
+    const VideoStreamClient video = streams.openVideo({.plugin = "camera", .name = "preview", .format = StreamsClient::PixelFormat::Rgba8});
+    const std::array<std::byte, 8> pixels{};
+    video.push({.pixels = pixels, .width = 2, .height = 1, .stride = 8});
+
+    const AudioStreamClient audio = streams.openAudio({.plugin = "microphone", .name = "input", .sampleRate = 48000, .channels = 2, .format = StreamsClient::SampleFormat::Float32, .capacity = 4});
+    const std::array<float, 12> samples{};
+    EXPECT_EQ(audio.push(std::as_bytes(std::span(samples))), 4U);
+
+    EXPECT_NE(Process::getCurrent().getPluginStreams().findVideo("camera", "preview"), nullptr);
+    EXPECT_NE(Process::getCurrent().getPluginStreams().findAudio("microphone", "input"), nullptr);
+    EXPECT_THROW(video.push({.pixels = pixels, .width = 2, .height = 2, .stride = 8}), core::ContractError);
+    EXPECT_THROW((void)audio.push(std::as_bytes(std::span(samples).first(3))), core::ContractError);
+    EXPECT_THROW((void)streams.openVideo({.plugin = "camera", .name = "preview", .format = StreamsClient::PixelFormat::Bgra8}), core::ContractError);
+}
+
+TEST_F(NativePartServicesTest, HaltsTheAppWhileACoverLasts) {
+    test::EngineFixture fixture;
+    const CoversClient covers = fixture.engine().getClient<CoversClient>();
+
+    const CoverClient cover = covers.cover();
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Inactive);
+
+    cover.release();
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Active);
+}
+
+// A view that a plugin allocates reaches the app through its token, which names the same memory.
+TEST_F(NativePartServicesTest, SharesTheMemoryOfAViewThroughItsToken) {
+    test::EngineFixture fixture;
+    const DataViewsClient views = fixture.engine().getClient<DataViewsClient>();
+    varn_dataview* view = views.allocate(4);
+    const std::array<std::byte, 2> written{std::byte{5}, std::byte{6}};
+    views.write(view, 2, written);
+
+    const core::Json token = core::Json::parse(views.getToken(view));
+    const std::vector<varn::dataview::DataView> shared = varn::dataview::DataViewJson::acquire(token);
+    ASSERT_EQ(shared.size(), 1U);
+    EXPECT_EQ(shared.front().data()[3], std::byte{6});
+    EXPECT_EQ(views.read(view).size(), 4U);
+    EXPECT_THROW(views.write(view, 3, written), core::ContractError);
+    views.release(view);
+}
+
+} // namespace haylen::platform

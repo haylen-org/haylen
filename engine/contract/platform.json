@@ -655,6 +655,116 @@
           "parameters": []
         }
       ]
+    },
+    {
+      "name": "BridgeHandler",
+      "documentation": "The handler of the calls of apps to one method, which a plugin adds to `haylen.platform.BridgeHandlers` and which answers each call exactly once through `resolve` of `haylen.platform.NativeReplies`, at once or later from any thread.",
+      "lua": {"module": "haylen.bridge"},
+      "functions": [
+        {
+          "name": "call",
+          "documentation": "Starts a call of the app, whose buffers and views stay valid until the function returns, so a handler that keeps a view takes its own reference through `haylen.platform.DataViews`.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "call", "type": "struct<NativeCalls.Call>", "documentation": "The call."}
+          ]
+        },
+        {
+          "name": "cancel",
+          "documentation": "Hears that the app gave a call up or that its timeout passed, so an answer that still comes is dropped.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "id", "type": "u64", "documentation": "The id of the call."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ScreenOpener",
+      "documentation": "The opener of one screen of a plugin, such as a paywall or a sign-in flow, which a plugin adds to `haylen.platform.ScreenOpeners` and which ends each screen exactly once through `finishScreen` of `haylen.platform.NativeReplies`, at once or later from any thread.",
+      "lua": {"module": "haylen.bridge"},
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens the screen over the app, which the engine covered already, whose buffers and views stay valid until the function returns. The screen ends with its result or with a failure, such as `cancelled` when the person closed it.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<Screens.Request>", "documentation": "The screen to open."}
+          ]
+        },
+        {
+          "name": "cancel",
+          "documentation": "Hears that the app gave the screen up, so the opener closes it and still ends it, which uncovers the app.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "id", "type": "u64", "documentation": "The id of the screen."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "VideoStream",
+      "documentation": "A video stream of a plugin, which the app draws through `videoStream` of the handle of the plugin and which keeps only the newest frame. It lives as long as the process, so the plugin keeps it for good.",
+      "lua": {"module": "haylen.bridge"},
+      "structs": [
+        {
+          "name": "Frame",
+          "documentation": "A frame of the stream in the pixel format of the stream.",
+          "fields": [
+            {"name": "pixels", "type": "bytes", "documentation": "The pixels, whose rows start `stride` bytes apart."},
+            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+            {"name": "stride", "type": "u32", "documentation": "The bytes from the start of one row to the start of the next, at least four times the width."},
+            {"name": "timestamp", "type": "f64", "documentation": "The time of the frame in seconds, on a clock of the plugin's choice."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "push",
+          "documentation": "Copies a frame into the stream, which the app shows from its next frame. A frame of another size resizes the stream. Fails with `invalid` for a stride shorter than a row or pixels that end before the last row.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "frame", "type": "struct<Frame>", "documentation": "The frame."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AudioStream",
+      "documentation": "An audio stream of a plugin, which the app plays through `audioStream` of the handle of the plugin from a ring of samples. It lives as long as the process, so the plugin keeps it for good.",
+      "lua": {"module": "haylen.bridge"},
+      "functions": [
+        {
+          "name": "push",
+          "documentation": "Writes frames of samples, interleaved by channel in the sample format of the stream, and drops the frames that do not fit while the ring is full. One thread at a time pushes into a stream. Fails with `invalid` for bytes that hold no whole number of frames.",
+          "thread": "any",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "samples", "type": "bytes", "documentation": "The samples."}
+          ],
+          "returns": {"type": "u64", "documentation": "How many frames fit."}
+        }
+      ]
+    },
+    {
+      "name": "Cover",
+      "documentation": "One cover of the app by native UI of a plugin, such as a share sheet or a dialog of the system, which lasts until it is released.",
+      "lua": {"reason": "Native UI of plugins covers the app, and scripts hear the cover as the app turns inactive through `haylen.events`."},
+      "functions": [
+        {
+          "name": "release",
+          "documentation": "Ends the cover, which lets the app become active again once no other cover lasts, and lets the object go.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
     }
   ],
   "services": [
@@ -2296,6 +2406,219 @@
           "parameters": [
             {"name": "restored", "type": "struct<Restored>", "documentation": "The end of the screen."}
           ]
+        }
+      ]
+    },
+    {
+      "name": "BridgeHandlers",
+      "kind": "registry",
+      "documentation": "The handlers of the calls of apps that plugins add in any language that calls C, such as the engine part of a plugin on a desktop, which answer before the native parts of the platform on every platform. A method holds one handler at a time.",
+      "lua": {"module": "haylen.bridge"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Answers the calls of the method with the handler until it is removed or its owner ends. Fails with `invalid` for an empty method or a method that another handler answers.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "method", "type": "string", "documentation": "The method, such as `camera.scan`."},
+            {"name": "handler", "type": "object<BridgeHandler>", "documentation": "The handler."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the handler, or 0 for a handler that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<BridgeHandler>", "documentation": "The handle of the handler, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a handler.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "handler", "type": "handle<BridgeHandler>", "documentation": "The handle of the handler."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ScreenOpeners",
+      "kind": "registry",
+      "documentation": "The openers of the screens of plugins that plugins add in any language that calls C, which open their screens before the screens of the platform on every platform. A screen of a plugin holds one opener at a time.",
+      "lua": {"module": "haylen.bridge"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Opens the screen of the plugin with the opener until it is removed or its owner ends. Fails with `invalid` for an empty plugin or screen, or a screen that another opener opens.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "plugin", "type": "string", "documentation": "The id of the plugin."},
+            {"name": "screen", "type": "string", "documentation": "The name of the screen in the plugin."},
+            {"name": "opener", "type": "object<ScreenOpener>", "documentation": "The opener."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the opener, or 0 for an opener that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<ScreenOpener>", "documentation": "The handle of the opener, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an opener.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "opener", "type": "handle<ScreenOpener>", "documentation": "The handle of the opener."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Streams",
+      "kind": "singleton",
+      "documentation": "The video and audio streams of plugins, such as the frames of a camera or the samples of a microphone, which the app draws and plays by the id of the plugin and the name of the stream. A stream lives as long as the process, so it outlives the apps that restart under it. The plugin of the runtime provides it.",
+      "lua": {"module": "haylen.bridge"},
+      "enums": [
+        {
+          "name": "PixelFormat",
+          "documentation": "The pixel formats of video streams, four bytes per pixel.",
+          "values": [
+            {"name": "rgba8", "documentation": "Red, green, blue and alpha, one byte each."},
+            {"name": "bgra8", "documentation": "Blue, green, red and alpha, one byte each."}
+          ]
+        },
+        {
+          "name": "SampleFormat",
+          "documentation": "The sample formats of audio streams.",
+          "values": [
+            {"name": "float32", "documentation": "Floats of 32 bits from -1 to 1."},
+            {"name": "int16", "documentation": "Signed integers of 16 bits."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "VideoOptions",
+          "documentation": "The video stream to open.",
+          "fields": [
+            {"name": "plugin", "type": "string", "documentation": "The id of the plugin."},
+            {"name": "name", "type": "string", "documentation": "The name of the stream in the plugin."},
+            {"name": "format", "type": "enum<PixelFormat>", "documentation": "The pixel format of the frames."},
+            {"name": "width", "type": "u32", "documentation": "The width until the first frame, or 0."},
+            {"name": "height", "type": "u32", "documentation": "The height until the first frame, or 0."}
+          ]
+        },
+        {
+          "name": "AudioOptions",
+          "documentation": "The audio stream to open.",
+          "fields": [
+            {"name": "plugin", "type": "string", "documentation": "The id of the plugin."},
+            {"name": "name", "type": "string", "documentation": "The name of the stream in the plugin."},
+            {"name": "sampleRate", "type": "u32", "documentation": "The frames in each second."},
+            {"name": "channels", "type": "u32", "documentation": "The channels of each frame."},
+            {"name": "format", "type": "enum<SampleFormat>", "documentation": "The sample format."},
+            {"name": "capacity", "type": "u32", "documentation": "The frames that the ring of samples holds."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "openVideo",
+          "documentation": "Returns the video stream of the plugin with the name, which it opens the first time. Fails with `invalid` for an empty plugin or name, or a stream that is open with another format.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<VideoOptions>", "documentation": "The stream to open."}
+          ],
+          "returns": {"type": "object<VideoStream>", "documentation": "The stream."}
+        },
+        {
+          "name": "openAudio",
+          "documentation": "Returns the audio stream of the plugin with the name, which it opens the first time. Fails with `invalid` for an empty plugin or name, a rate, channel count or capacity of 0 or more than the mixer takes, or a stream that is open with another format.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<AudioOptions>", "documentation": "The stream to open."}
+          ],
+          "returns": {"type": "object<AudioStream>", "documentation": "The stream."}
+        }
+      ]
+    },
+    {
+      "name": "Covers",
+      "kind": "singleton",
+      "documentation": "The covers of the app by native UI of plugins, such as a share sheet or a dialog of the system. While any cover lasts, the app is inactive, halted and muted. Covers belong to the process, so they outlive the apps that restart under them. The plugin of the runtime provides it.",
+      "lua": {"reason": "Native UI of plugins covers the app, and scripts hear the cover as the app turns inactive through `haylen.events`."},
+      "functions": [
+        {
+          "name": "cover",
+          "documentation": "Covers the app until the cover is released.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "object<Cover>", "documentation": "The cover, which its holder releases."}
+        }
+      ]
+    },
+    {
+      "name": "DataViews",
+      "kind": "singleton",
+      "documentation": "The data views that plugins in any language that calls C share with the app without a copy, which the calls of `haylen.platform.NativeCalls` carry and the JSON of answers and events names by their tokens. A view lives while a reference to it lasts. The plugin of the runtime provides it.",
+      "lua": {"reason": "Scripts share the same views through the module `dataview`."},
+      "functions": [
+        {
+          "name": "allocate",
+          "documentation": "Allocates a view of zeroed bytes with one reference, which the caller releases.",
+          "thread": "any",
+          "errors": ["outOfMemory"],
+          "parameters": [
+            {"name": "size", "type": "u64", "documentation": "The size in bytes."}
+          ],
+          "returns": {"type": "view", "documentation": "The view."}
+        },
+        {
+          "name": "retain",
+          "documentation": "Takes another reference to a view, which the caller releases.",
+          "thread": "any",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "view", "type": "view", "documentation": "The view."}
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a reference to a view, which frees the view with its last reference.",
+          "thread": "any",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "view", "type": "view", "documentation": "The view."}
+          ]
+        },
+        {
+          "name": "read",
+          "documentation": "Returns the bytes of a view, which stay valid while the caller holds a reference to it.",
+          "thread": "any",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "view", "type": "view", "documentation": "The view."}
+          ],
+          "returns": {"type": "bytes", "documentation": "The bytes."}
+        },
+        {
+          "name": "write",
+          "documentation": "Copies bytes into a view at an offset. Fails with `invalid` for bytes that end past the end of the view.",
+          "thread": "any",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "view", "type": "view", "documentation": "The view."},
+            {"name": "offset", "type": "u64", "documentation": "The offset in bytes."},
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes."}
+          ]
+        },
+        {
+          "name": "getToken",
+          "documentation": "Returns the token that names a view in the JSON of an answer or an event. The token owns nothing, so the caller keeps the view alive until the call that carries the token returns.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "view", "type": "view", "documentation": "The view."}
+          ],
+          "returns": {"type": "string", "documentation": "The JSON text of the token, which stays valid until the next call."}
         }
       ]
     },

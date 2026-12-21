@@ -1,0 +1,70 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `82256e983234bd9db081197d9f1cd7603d46e181955a5c3fe103fd79f87c2610`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/platform/AudioStreamClient.hpp"
+#include "haylen/platform/StreamsClient.hpp"
+#include "haylen/platform/VideoStreamClient.hpp"
+
+namespace haylen::platform {
+
+// The base of an implementation of `haylen.platform.Streams`, whose object fills the table of the contract with the functions of the class.
+class StreamsProvider {
+  public:
+    virtual ~StreamsProvider() = default;
+
+    StreamsProvider(const StreamsProvider&) = delete;
+    StreamsProvider& operator=(const StreamsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] StreamsClient getClient() noexcept {
+        return StreamsClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual VideoStreamClient openVideo(const StreamsClient::VideoOptions& options) = 0;
+    [[nodiscard]] virtual AudioStreamClient openAudio(const StreamsClient::AudioOptions& options) = 0;
+
+  protected:
+    StreamsProvider() = default;
+
+  private:
+    static HaylenResult openVideoEntry(void* self, const HaylenPlatformStreamsVideoOptions* options, HaylenObject* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, StreamsClient::kName, "openVideo", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_STREAMS_VIDEO_OPTIONS_TYPE, "haylen.platform.Streams.VideoOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<StreamsProvider*>(self)->getKnownChains(), StreamsClient::kName, "openVideo");
+            *result = static_cast<StreamsProvider*>(self)->openVideo(StreamsClient::VideoOptions::fromC(*options)).getObject();
+        });
+        // clang-format on
+    }
+
+    static HaylenResult openAudioEntry(void* self, const HaylenPlatformStreamsAudioOptions* options, HaylenObject* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, StreamsClient::kName, "openAudio", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_STREAMS_AUDIO_OPTIONS_TYPE, "haylen.platform.Streams.AudioOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<StreamsProvider*>(self)->getKnownChains(), StreamsClient::kName, "openAudio");
+            *result = static_cast<StreamsProvider*>(self)->openAudio(StreamsClient::AudioOptions::fromC(*options)).getObject();
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] static const HaylenPlatformStreamsTable& getTable() noexcept {
+        static constexpr HaylenPlatformStreamsTable table{.openVideo = &StreamsProvider::openVideoEntry, .openAudio = &StreamsProvider::openAudioEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::platform

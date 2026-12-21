@@ -26,12 +26,14 @@
 #include "haylen/platform/SystemStateClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
+#include "platform/BridgeHandlersService.hpp"
 #include "platform/ContractBuffers.hpp"
 #include "platform/ContractScreen.hpp"
 #include "platform/NativeOverlays.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/ProvidedDisplays.hpp"
 #include "platform/RuntimeServices.hpp"
+#include "platform/ScreenOpenersService.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "platform/SystemStateService.hpp"
 
@@ -56,7 +58,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.providedDisplays, state.events);
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, state.providedDisplays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(kernel), RuntimeServices::require<SystemStateClient>(kernel));
-    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.nativeApi, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
+    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.screenOpeners, state.nativeApi, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
 }
 
 EnginePlatform::~EnginePlatform() = default;
@@ -520,9 +522,12 @@ void EnginePlatform::reportToNativeParts(const NativeCallsClient& calls, const c
     calls.reportError(text);
 }
 
-// Handlers that native libraries register through the C interface answer before the handlers of the platform, and a platform without native parts of plugins answers every other call as it is made.
+// The handlers that plugins add through the contract and those that native libraries register through the C interface answer before the handlers of the platform, and a platform without native parts of plugins answers every other call as it is made.
 void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
-    if (state.nativeApi.dispatch(id, method, params, buffers)) {
+    const std::vector<HaylenBytes> callBuffers = ContractBuffers::toC(buffers);
+    const std::vector<varn_dataview*> callViews = ContractBuffers::toC(views);
+    const NativeCallsClient::Call call{.id = id, .method = method, .params = params, .buffers = callBuffers, .views = callViews};
+    if (state.bridgeHandlers.dispatch(call) || state.nativeApi.dispatch(id, method, params, buffers)) {
         return;
     }
 
@@ -531,13 +536,15 @@ void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, s
         return;
     }
 
-    const std::vector<HaylenBytes> callBuffers = ContractBuffers::toC(buffers);
-    const std::vector<varn_dataview*> callViews = ContractBuffers::toC(views);
-    nativeCalls.dispatch({.id = id, .method = method, .params = params, .buffers = callBuffers, .views = callViews});
+    nativeCalls.dispatch(call);
 }
 
 void EnginePlatform::cancelNative(std::uint64_t id, std::string_view method) {
-    if (!state.nativeApi.cancel(id, method) && nativeCalls.isPresent()) {
+    if (state.bridgeHandlers.cancel(id, method) || state.nativeApi.cancel(id, method)) {
+        return;
+    }
+
+    if (nativeCalls.isPresent()) {
         nativeCalls.cancel(id);
     }
 }
@@ -709,8 +716,15 @@ std::vector<NativePlugin> EnginePlatform::getNativePlugins() const {
     return all;
 }
 
+// A plugin of the app whose engine part joined the plugin set is native on every platform, besides the plugins whose native part the platform loaded.
 std::vector<std::string> EnginePlatform::getNativeParts() const {
     std::vector<std::string> ids = state.nativeApi.getPlugins();
+    for (const core::PluginScope::Member& member : state.plugins->getMembers()) {
+        if (state.config.plugins.contains(std::string(member.getId()))) {
+            ids.emplace_back(member.getId());
+        }
+    }
+
     if (nativeCalls.isPresent()) {
         for (const HaylenString id : nativeCalls.getPlugins().ids) {
             ids.emplace_back(core::ContractValues::fromC(id));
