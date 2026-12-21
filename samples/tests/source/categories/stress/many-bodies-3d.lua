@@ -1,10 +1,10 @@
--- Many 3D bodies: thousands of toy blocks, balls and pills poured into a wooden bin as a cloud of layers that drops onto the pile, every one a rigid body of 3D physics. Each frame one call reads the place and turn of every body into a float buffer and one call places every mesh instance from it, so no Lua runs for each body, the renderer sends the GPU only the toys that moved, and the pile draws as instances of three meshes. The panel pours and removes toys a thousand at a time and sets off blasts, and a tap blasts the pile where it lands, so the readout shows the bodies that are awake, the time of the step and the time of the hand-over.
-local collections = require('haylen.collections')
+-- Many 3D bodies: thousands of toy blocks, balls and pills poured into a wooden bin as a cloud of layers that drops onto the pile, every one a node of 3D nodes with a body component and a mesh component. The engine places the nodes of the awake bodies and the instances of the nodes that moved, so no Lua runs for each toy, a toy at rest costs nothing, and the pile draws as instances of three meshes. The panel pours and removes toys a thousand at a time and sets off blasts, and a tap blasts the pile where it lands, so the readout shows the bodies that are awake, the nodes that moved and the time of the step.
 local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
@@ -35,9 +35,6 @@ ManyBodies3D.blastRadius = 2.5
 ManyBodies3D.blastImpulse = 260
 ManyBodies3D.flashTime = 0.4
 
--- Faces whose normals meet within this angle share them, so balls and pills draw smooth while the edges of the blocks stay sharp.
-ManyBodies3D.smoothing = math.rad(46)
-
 -- The toys take the colors of the palette of the stage, and the floor of the world reaches as far as the plinth it lies on.
 ManyBodies3D.tints = Stage3D.paletteColors({'bad', 'accent', 'good', 'body', 'soft', 'wood'})
 ManyBodies3D.floorSize = 60
@@ -48,37 +45,27 @@ ManyBodies3D.actions = {
     {name = 'blast', type = 'button', bindings = {'key:b'}},
 }
 
-ManyBodies3D.code = [[
-local world = physics3d.newWorld({interpolate = true, maxBodyPairs = 131072, maxContactConstraints = 65536})
-local bodies, meshes = world:newBodyList(), view:newInstanceList()
-bodies:add(world:addBody({shape = block, position = spout, rotation = turn, friction = 0.5}))
-world:readTransforms(bodies, places, 1, true)  -- 7 floats for each body.
-view:writeTransforms(meshes, places)  -- 2,000 bodies in one call.
-print(world:stats().activeBodies, world:stats().stepMilliseconds)]]
-
 function ManyBodies3D:enter()
     local reach = ManyBodies3D.half + ManyBodies3D.wall
     self:look({bounds = m.box({-reach, 0, -reach}, {reach, ManyBodies3D.wallHeight, reach})})
     self.world = physics3d.newWorld({owner = self, interpolate = true, maxBodies = ManyBodies3D.maximum + 64, maxBodyPairs = 131072, maxContactConstraints = 65536})
     self:buildBin()
-    self.kinds = {}
-    for _, shape in ipairs({physics3d.newBox({0.34, 0.34, 0.34}), physics3d.newSphere(0.2), physics3d.newCapsule(0.52, 0.14)}) do
-        local mesh = graphics3d.newMesh({positions = shape:triangles(), generateNormals = ManyBodies3D.smoothing})
-        self.kinds[#self.kinds + 1] = {shape = shape, mesh = mesh, material = graphics3d.newMaterial({roughness = 0.5})}
-    end
+    self.tree = nodes3d.newTree()
+    physics3d.attachTree(self.tree, self.world)
+    graphics3d.attachTree(self.tree, self:renderWorld())
+    self:makeKinds()
     self.flash = self:renderWorld():add({mesh = shapes.sphere(1), materials = {graphics3d.newMaterial({model = 'unlit', alphaMode = 'blend', baseColor = m.color(Stage3D.palette.accent.color)})}, castsShadows = false, visible = false})
 
     self.random = m.random(31)
-    self.bodies, self.meshes = self.world:newBodyList(), self:renderWorld():newInstanceList()
-    self.places = collections.newFloatBuffer(7 * ManyBodies3D.maximum)
+    self.toys = {}
     self:pour(ManyBodies3D.start)
 
     self.readout = Readout(self, {
         {id = 'bodies', label = 'Bodies'},
         {id = 'awake', label = 'Awake bodies'},
+        {id = 'moved', label = 'Nodes that moved'},
         {id = 'stepTime', label = 'Physics step'},
         {id = 'threads', label = 'Threads of the step'},
-        {id = 'handOverTime', label = 'Hand-over in Lua'},
     })
     self:frame({
         hint = 'Plus and minus or the north and west buttons pour and remove toys, and B sets off a blast in the pile. Toys that rest fall asleep and cost the step almost nothing until a blast wakes them.',
@@ -100,12 +87,18 @@ function ManyBodies3D:enter()
     end
 end
 
+-- The toys end with the test, with their bodies and instances, before the world and the view they are in.
+function ManyBodies3D:exit()
+    self.tree:clear()
+    ManyBodies3D.super.exit(self)
+end
+
 -- The steps of the tour of the automatic run: pouring, blasts, the most toys, removing toys and an empty bin.
 function ManyBodies3D:tourSteps()
     local function step(change, text)
         return function()
             change()
-            return string.format('%s, %s toys', text, Readout.count(#self.bodies))
+            return string.format('%s, %s toys', text, Readout.count(#self.toys))
         end
     end
     return {
@@ -118,6 +111,27 @@ function ManyBodies3D:tourSteps()
         step(function() self:remove(3 * ManyBodies3D.step) end, 'removing'),
         step(function() self:remove(ManyBodies3D.maximum) end, 'an empty bin'),
         step(function() self:pour(ManyBodies3D.step) end, 'pouring again'),
+    }
+end
+
+-- The three kinds of toy, a block, a ball and a pill, each a body component and a mesh of the same size.
+function ManyBodies3D:makeKinds()
+    local primitives = graphics3d.primitives
+    local block, ball, pill = 0.34, 0.2, {radius = 0.14, height = 0.52}
+    self.plastic = graphics3d.newMaterial({roughness = 0.5})
+    self.kinds = {
+        {
+            body = {shape = 'box', size = m.vec3(block, block, block), friction = 0.5},
+            mesh = graphics3d.newMesh(primitives.box({size = m.vec3(block, block, block)})),
+        },
+        {
+            body = {shape = 'sphere', size = m.vec3(ball * 2, ball * 2, ball * 2), friction = 0.5},
+            mesh = graphics3d.newMesh(primitives.sphere({radius = ball})),
+        },
+        {
+            body = {shape = 'capsule', size = m.vec3(pill.radius * 2, pill.height, pill.radius * 2), friction = 0.5},
+            mesh = graphics3d.newMesh(primitives.capsule(pill)),
+        },
     }
 end
 
@@ -138,42 +152,43 @@ function ManyBodies3D:buildBin()
     end
 end
 
--- Lays out up to `count` toys in layers over the pile, each of a random kind, turn, spin and tint, which drop onto it together.
+-- Lays out up to `count` toys in layers over the pile, each a node of a random kind, turn and tint with a body and a mesh, which drop onto it together.
 function ManyBodies3D:pour(count)
-    local random, view = self.random, self:renderWorld()
+    local random, toys, tints = self.random, self.toys, ManyBodies3D.tints
     local rows, spacing = ManyBodies3D.rows, ManyBodies3D.spacing
     local bottom = self:pileTop() + ManyBodies3D.dropHeight
-    local first = #self.bodies + 1
-    for index = first, math.min(ManyBodies3D.maximum, #self.bodies + count) do
+    local first = #toys + 1
+    for index = first, math.min(ManyBodies3D.maximum, #toys + count) do
         local place = index - first
         local layer, cell = place // (rows * rows), place % (rows * rows)
         local x = (cell % rows - (rows - 1) / 2) * spacing + random:range(-0.04, 0.04)
         local z = (cell // rows - (rows - 1) / 2) * spacing + random:range(-0.04, 0.04)
         local kind = self.kinds[random:integer(1, #self.kinds)]
         local rotation = m.fromAxisAngle(random:onSphere(1), random:range(0, math.pi * 2))
-        self.bodies:add(self.world:addBody({shape = kind.shape, position = {x, bottom + layer * spacing, z}, rotation = rotation, angularVelocity = random:inSphere(2), friction = 0.5}))
-        self.meshes:add(view:add({mesh = kind.mesh, materials = {kind.material}, tint = ManyBodies3D.tints[random:integer(1, #ManyBodies3D.tints)]}))
+        local toy = self.tree:add({position = m.vec3(x, bottom + layer * spacing, z), rotation = rotation})
+        toy:addComponent('body', kind.body)
+        local mesh = toy:addComponent('mesh', {tint = tints[random:integer(1, #tints)]})
+        graphics3d.setMesh(mesh, kind.mesh, {self.plastic})
+        toys[index] = toy
     end
     self:showCode()
 end
 
--- The height of the highest toy as of the last hand-over, or the floor of the bin.
+-- The height of the highest toy, or the floor of the bin.
 function ManyBodies3D:pileTop()
-    local top, places = 0, self.places
-    for index = 1, self.shown or 0 do
-        top = math.max(top, places[(index - 1) * 7 + 2])
+    local top = 0
+    for _, toy in ipairs(self.toys) do
+        top = math.max(top, toy.y)
     end
     return top
 end
 
--- Removes the toys added last.
+-- Removes the toys added last, whose bodies and instances go with their nodes.
 function ManyBodies3D:remove(count)
-    local view = self:renderWorld()
-    for _ = 1, math.min(count, #self.bodies) do
-        self.bodies:remove():destroy()
-        view:remove(self.meshes:remove())
+    local toys = self.toys
+    for _ = 1, math.min(count, #toys) do
+        table.remove(toys):destroy()
     end
-    self.shown = math.min(self.shown or 0, #self.bodies)
     self:showCode()
 end
 
@@ -186,11 +201,12 @@ end
 
 -- A blast at a random toy of the pile, for the keyboard, gamepads and remotes.
 function ManyBodies3D:blastPile()
-    if #self.bodies == 0 then
+    local toys = self.toys
+    if #toys == 0 then
         self:blastAt(m.vec3(0, 0.5, 0))
         return
     end
-    self:blastAt(self.bodies[self.random:integer(1, #self.bodies)].position)
+    self:blastAt(toys[self.random:integer(1, #toys)].position)
 end
 
 -- A tap or the action button sets off a blast where the ray first meets a toy, a wall or the ground.
@@ -199,16 +215,6 @@ function ManyBodies3D:act(ray)
     if hit then
         self:blastAt(hit.point)
     end
-end
-
--- Reads every body into the float buffer in one call and places every mesh instance from it in one call, which takes the toys at rest as no change.
-function ManyBodies3D:handOver()
-    self.shown = #self.bodies
-    if self.shown == 0 then
-        return
-    end
-    self.world:readTransforms(self.bodies, self.places, 1, true)
-    self:renderWorld():writeTransforms(self.meshes, self.places)
 end
 
 -- The flash of a blast grows and fades.
@@ -232,12 +238,12 @@ end
 -- The card follows the count of toys on screen.
 function ManyBodies3D:showCode()
     local lines = {
-        'local world = physics3d.newWorld({interpolate = true, maxBodyPairs = 131072, maxContactConstraints = 65536})',
-        'local bodies, meshes = world:newBodyList(), view:newInstanceList()',
-        'bodies:add(world:addBody({shape = block, position = spout, rotation = turn, friction = 0.5}))',
-        'world:readTransforms(bodies, places, 1, true)  -- 7 floats for each body.',
-        string.format('view:writeTransforms(meshes, places)  -- %s bodies in one call.', Readout.count(#self.bodies)),
-        'print(world:stats().activeBodies, world:stats().stepMilliseconds)',
+        'local world = physics3d.newWorld({interpolate = true, maxBodyPairs = 131072})',
+        'physics3d.attachTree(tree, world)',
+        'graphics3d.attachTree(tree, view)',
+        'local toy = tree:add({position = spout, rotation = turn})',
+        "toy:addComponent('body', {shape = 'capsule', size = m.vec3(0.28, 0.52, 0.28), friction = 0.5})",
+        string.format("graphics3d.setMesh(toy:addComponent('mesh', {tint = red}), pill, {plastic})  -- %s toys.", Readout.count(#self.toys)),
     }
     self:setCode(table.concat(lines, '\n'))
 end
@@ -259,23 +265,19 @@ function ManyBodies3D:update(dt)
     if input.pressed('blast') then
         self:blastPile()
     end
-
-    debugging.beginScope('handOver')
-    self:handOver()
-    debugging.endScope()
     self:showFlash(dt)
 
     if self.readout:update(dt) then
         local stats = self.world:stats()
         local step = Readout.scope('physicsStep')
         local readout = self.readout
-        readout:show('bodies', Readout.count(#self.bodies))
+        readout:show('bodies', Readout.count(#self.toys))
         readout:show('awake', Readout.count(stats.activeBodies))
+        readout:show('moved', Readout.count(self.tree.updatedCount))
         readout:show('stepTime', Readout.milliseconds(step))
         readout:show('threads', tostring(stats.stepThreads))
-        readout:show('handOverTime', Readout.milliseconds(Readout.scope('handOver')))
         local threads = stats.stepThreads == 1 and '1 thread' or string.format('%d threads', stats.stepThreads)
-        self:status(string.format('%s toys, %s of them awake, stepped in %.2f ms on %s, at %.0f frames per second.', Readout.count(#self.bodies), Readout.count(stats.activeBodies), step, threads, readout.stats.frame.fps))
+        self:status(string.format('%s toys, %s of them awake, stepped in %.2f ms on %s, at %.0f frames per second.', Readout.count(#self.toys), Readout.count(stats.activeBodies), step, threads, readout.stats.frame.fps))
     end
 end
 

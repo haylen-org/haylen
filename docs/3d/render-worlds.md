@@ -250,7 +250,7 @@ end
 world:setTransforms(rocks, buffer)
 ```
 
-Bodies of [3D physics](physics.md) and [3D nodes](nodes.md) hand over their transforms as 7 floats each, the position and the rotation, which `world:writeTransforms` reads as they are. Each instance keeps its scale, the one of the last matrix it took, so a crate mesh made at one size and scaled up stays scaled, and the option `scale` places the bodies of a world built at another scale than meters, moving and sizing every instance by the same factor. So one call reads every body into a buffer, one call places every instance from it, and no Lua runs for each body. The bodies at rest hold their transforms, so they cost the GPU nothing, as the `STR-008` test of the test project shows with thousands of toys in a bin.
+Bodies of [3D physics](physics.md) and [3D nodes](nodes.md) hand over their transforms as 7 floats each, the position and the rotation, which `world:writeTransforms` reads as they are. Each instance keeps its scale, the one of the last matrix it took, so a crate mesh made at one size and scaled up stays scaled, and the option `scale` places the bodies of a world built at another scale than meters, moving and sizing every instance by the same factor. So one call reads every body into a buffer, one call places every instance from it, and no Lua runs for each body. The bodies at rest hold their transforms, so they cost the GPU nothing. A scene of nodes hands over nothing at all through the [mesh component](#meshes-of-nodes), as the `STR-008` test of the test project shows with thousands of toys in a bin.
 
 ```lua
 local collections = require('haylen.collections')
