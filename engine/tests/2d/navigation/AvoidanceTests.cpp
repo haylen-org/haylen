@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "haylen/2d/navigation/Avoidance2D.hpp"
-#include "haylen/2d/navigation/SteeringAgent2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "support/EngineFixture.hpp"
@@ -161,37 +160,6 @@ TEST_F(CrowdTest, FlocksAndManagesAgents) {
     EXPECT_THROW((void)crowd.addAgent({.radius = -1.0F}), std::invalid_argument);
     EXPECT_THROW(crowd.addObstacle(std::vector<math::Vec2>{{0.0F, 0.0F}}), std::invalid_argument);
     EXPECT_THROW(crowd.step(0.0F), std::invalid_argument);
-}
-
-TEST(SteeringTest, AlignsCoheresAndAvoidsObstacles) {
-    const navigation2d::SteeringAgent2D agent{.position = {0.0F, 0.0F}, .velocity = {10.0F, 0.0F}, .maxSpeed = 100.0F, .maxForce = 50.0F};
-    const std::vector<math::Vec2> headings{{0.0F, 30.0F}, {0.0F, 10.0F}};
-    EXPECT_EQ(agent.alignment(headings), math::Vec2(-10.0F, 100.0F));
-    EXPECT_EQ(agent.alignment({}), math::Vec2());
-    const std::vector<math::Vec2> flock{{20.0F, 0.0F}, {40.0F, 0.0F}};
-    EXPECT_EQ(agent.cohesion(flock), math::Vec2(90.0F, 0.0F));
-    EXPECT_EQ(agent.cohesion({}), math::Vec2());
-
-    // A rock slightly left of the path pushes the agent to the other side, harder when it is closer.
-    const std::vector<math::Circle2D> rocks{{{50.0F, -5.0F}, 10.0F}, {{200.0F, 0.0F}, 10.0F}};
-    const math::Vec2 swerve = agent.avoid(rocks, 100.0F);
-    EXPECT_EQ(swerve.x, 0.0F);
-    EXPECT_GT(swerve.y, 0.0F);
-    EXPECT_GT(swerve.y, agent.avoid(std::vector<math::Circle2D>{{{80.0F, -5.0F}, 10.0F}}, 100.0F).y);
-    EXPECT_EQ(agent.avoid(rocks, 20.0F), math::Vec2());
-    const navigation2d::SteeringAgent2D resting{.position = {}, .velocity = {}, .maxSpeed = 100.0F, .maxForce = 50.0F};
-    EXPECT_EQ(resting.avoid(rocks, 100.0F), math::Vec2());
-    EXPECT_NE(agent.avoid(std::vector<math::Circle2D>{{{50.0F, 0.0F}, 10.0F}}, 100.0F), math::Vec2());
-}
-
-// An agent on its target or on its threat has no direction to steer along, so it wants to stop, while a position that is not a number raises the error of the vector.
-TEST(SteeringTest, StopsWhereNoDirectionLeadsAndRefusesPositionsThatAreNotNumbers) {
-    const navigation2d::SteeringAgent2D agent{.position = {10.0F, 20.0F}, .velocity = {3.0F, -4.0F}, .maxSpeed = 100.0F, .maxForce = 50.0F};
-    EXPECT_EQ(agent.seek({10.0F, 20.0F}), math::Vec2(-3.0F, 4.0F));
-    EXPECT_EQ(agent.flee({10.0F, 20.0F}), math::Vec2(-3.0F, 4.0F));
-    EXPECT_EQ(agent.seek({110.0F, 20.0F}), math::Vec2(97.0F, 4.0F));
-    EXPECT_THROW(static_cast<void>(agent.seek({std::nanf(""), 0.0F})), std::invalid_argument);
-    EXPECT_EQ(agent.cohesion(std::vector<math::Vec2>{{10.0F, 20.0F}}), math::Vec2(-3.0F, 4.0F));
 }
 
 // Every edge of an obstacle needs a direction, and an agent right at the center of its flock or right on the corner of an obstacle still steps.

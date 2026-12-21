@@ -84,4 +84,27 @@ TEST(MathTest, ExponentialReachesInfinityAndZeroAtTheEndsOfTheFloats) {
     EXPECT_TRUE(std::isnan(Math::exp(std::numeric_limits<float>::quiet_NaN())));
 }
 
+TEST(MathTest, ScalarHelpers) {
+    EXPECT_FLOAT_EQ(Math::lerp(0.0F, 10.0F, 0.25F), 2.5F);
+    EXPECT_FLOAT_EQ(Math::inverseLerp(0.0F, 10.0F, 2.5F), 0.25F);
+    EXPECT_FLOAT_EQ(Math::inverseLerp(5.0F, 5.0F, 7.0F), 0.0F);
+    EXPECT_FLOAT_EQ(Math::remap(5.0F, 0.0F, 10.0F, 100.0F, 200.0F), 150.0F);
+    EXPECT_FLOAT_EQ(Math::saturate(2.0F), 1.0F);
+    EXPECT_FLOAT_EQ(Math::smoothstep(0.0F, 1.0F, 0.5F), 0.5F);
+    EXPECT_FLOAT_EQ(Math::smoothstep(2.0F, 2.0F, 1.0F), 0.0F);
+    EXPECT_FLOAT_EQ(Math::smoothstep(2.0F, 2.0F, 2.0F), 1.0F);
+    EXPECT_FLOAT_EQ(Math::moveToward(0.0F, 10.0F, 3.0F), 3.0F);
+    EXPECT_FLOAT_EQ(Math::moveToward(10.0F, 0.0F, 3.0F), 7.0F);
+    EXPECT_FLOAT_EQ(Math::moveToward(1.0F, 2.0F, 5.0F), 2.0F);
+    EXPECT_FLOAT_EQ(Math::sign(-3.0F), -1.0F);
+    EXPECT_FLOAT_EQ(Math::sign(0.0F), 0.0F);
+    EXPECT_FLOAT_EQ(Math::sign(2.0F), 1.0F);
+    EXPECT_FLOAT_EQ(Math::degrees(Math::radians(90.0F)), 90.0F);
+    EXPECT_TRUE(Math::approximately(1.0F, 1.0F + 1e-7F));
+    EXPECT_FALSE(Math::approximately(1.0F, 1.1F));
+    EXPECT_NEAR(Math::wrapAngle(Math::kPi * 3.0F), -Math::kPi, 1e-5F);
+    EXPECT_NEAR(Math::wrapAngle(-Math::kPi * 0.5F), -Math::kPi * 0.5F, 1e-5F);
+    EXPECT_NEAR(Math::dampFactor(10.0F, 0.1F), 1.0F - std::exp(-1.0F), 1e-6F);
+}
+
 } // namespace haylen::math

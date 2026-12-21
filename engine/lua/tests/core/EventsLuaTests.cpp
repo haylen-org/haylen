@@ -22,80 +22,6 @@
 
 namespace haylen::lua::core {
 
-TEST(SignalLuaTest, ConnectsWithPriorityOnceOwnersAndDeferral) {
-    test::LuaFixture fixture;
-    // clang-format off
-    fixture.runLua(R"(
-        signal = require('haylen.signal')
-        hit = signal.newSignal('hit')
-        calls = {}
-        local function record(name) return function(...) calls[#calls + 1] = name .. ':' .. table.concat({...}, '/') end end
-        hit:connect(record('normal'))
-        hit:connect(record('first'), {priority = 5})
-        hit:connect(record('once'), {once = true})
-        later = hit:connect(record('later'), {deferred = true})
-        owner = {}
-        hit:connect(record('owned'), {owner = owner})
-        hit:emit(1, 2)
-    )");
-    // clang-format on
-    EXPECT_EQ(fixture.lua("return table.concat(calls, ' ')"), "first:1/2 normal:1/2 once:1/2 owned:1/2");
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return calls[#calls] .. ' ' .. hit.size .. ' ' .. hit.emissionCount .. ' ' .. hit.name"), "later:1/2 4 1 hit");
-
-    fixture.runLua("calls = {} owner = nil collectgarbage() collectgarbage() later.blocked = true hit:emit(3)");
-    EXPECT_EQ(fixture.lua("return table.concat(calls, ' ') .. ' ' .. tostring(later.blocked)"), "first:3 normal:3 true");
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return hit.size"), "3");
-
-    fixture.runLua("calls = {} hit.blocked = true hit:emit(4) hit.blocked = false later.blocked = false later:disconnect() hit:emit(5)");
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return table.concat(calls, ' ') .. ' ' .. tostring(hit.blocked)"), "first:5 normal:5 false");
-    EXPECT_EQ(fixture.lua("local list = signal.list() return #list .. ' ' .. list[1].name .. ' ' .. list[1].listeners .. ' ' .. list[1].emissions .. ' ' .. list[1].stale"), "1 hit 2 4 0");
-    EXPECT_NE(fixture.lua("hit:connect(function() end, {weak = true})").find("Unknown option \"weak\""), std::string::npos);
-    EXPECT_NE(fixture.lua("hit:connect(function() end, {owner = 5})").find("An owner must be a table or a userdata"), std::string::npos);
-
-    // A deferred once listener runs its one call at the end of the frame.
-    fixture.runLua("calls = {} hit:connect(function(value) calls[#calls + 1] = 'deferred once:' .. value end, {once = true, deferred = true}) hit:emit(6) hit:emit(7)");
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return table.concat(calls, ' ')"), "first:6 normal:6 first:7 normal:7 deferred once:6");
-
-    // A deferred listener that disconnects, or whose owner is collected, before the end of the frame misses the call queued for it.
-    // clang-format off
-    fixture.runLua(R"(
-        calls = {}
-        local dropped = hit:connect(function() calls[#calls + 1] = 'dropped' end, {deferred = true})
-        local owner = {}
-        hit:connect(function() calls[#calls + 1] = 'collected' end, {deferred = true, owner = owner})
-        hit:emit(8)
-        dropped:disconnect()
-        owner = nil
-        collectgarbage()
-        collectgarbage()
-    )");
-    // clang-format on
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return table.concat(calls, ' ')"), "first:8 normal:8");
-}
-
-// The values of a deferred call reach the listener on a stack that grows for them, however many the emit passed, also when a coroutine emitted them and the stack of the main thread is small.
-TEST(SignalLuaTest, DeliversADeferredCallWithManyValues) {
-    test::LuaFixture fixture;
-    // clang-format off
-    fixture.runLua(R"(
-        local burst = require('haylen.signal').new('burst')
-        burst:connect(function(...) received = select('#', ...) .. ' ' .. select(-1, ...) end, {deferred = true})
-        local values = {}
-        for index = 1, 100000 do
-            values[index] = index
-        end
-        coroutine.wrap(function() burst:emit(table.unpack(values)) end)()
-    )");
-    // clang-format on
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return received"), "100000 100000");
-}
-
 TEST(EventsLuaTest, PublishesAndSubscribesByName) {
     test::LuaFixture fixture;
     // clang-format off
@@ -289,26 +215,6 @@ TEST(EventsLuaTest, OwnerFunctionsDoNotKeepTheirOwnerAlive) {
     EXPECT_EQ(fixture.lua("for _, topic in ipairs(require('haylen.events').topics()) do if topic.name == 'turn' then return tostring(next(tracker)) .. ' ' .. topic.listeners end end"), "nil 0");
 }
 
-TEST(SignalLuaTest, ListenersDoNotKeepTheirSignalAlive) {
-    test::LuaFixture fixture;
-    // clang-format off
-    fixture.runLua(R"(
-        signal = require('haylen.signal')
-        tracker = setmetatable({}, {__mode = 'k'})
-        do
-            local button = {pressed = signal.newSignal()}
-            tracker[button.pressed] = true
-            button.pressed:connect(function() button.presses = (button.presses or 0) + 1 end)
-            button.pressed:emit()
-            presses = button.presses
-        end
-        collectgarbage() collectgarbage()
-    )");
-    // clang-format on
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return tostring(next(tracker)) .. ' ' .. presses"), "nil 1");
-}
-
 TEST(EventsLuaTest, ListenersOfACollectedOwnerCountAsStaleUntilRemoved) {
     test::LuaFixture fixture;
     // clang-format off
@@ -339,93 +245,6 @@ TEST(EventsLuaTest, ListenersOfACollectedOwnerCountAsStaleUntilRemoved) {
     EXPECT_EQ(fixture.lua("return counts()"), "0 0 1 1");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return counts()"), "0 0 0 0");
-}
-
-TEST(CoreLuaTest, PausesAndConfiguresTheLifecycle) {
-    test::LuaFixture fixture;
-    // clang-format off
-    fixture.runLua(R"(
-        haylen = require('haylen')
-        scene = require('haylen.scene')
-        timer = require('haylen.timer')
-        counts = {game = 0, menu = 0, timer = 0, menuTimer = 0, realTimer = 0}
-        game = {update = function() counts.game = counts.game + 1 end}
-        menu = {processMode = 'whenPaused', transparent = true, update = function() counts.menu = counts.menu + 1 end}
-        timer.every(0.1, function() counts.timer = counts.timer + 1 end)
-        timer.every(0.1, function() counts.menuTimer = counts.menuTimer + 1 end, {owner = menu})
-        timer.every(0.1, function() counts.realTimer = counts.realTimer + 1 end, {processMode = 'always', unscaled = true})
-        scene.push(game)
-        scene.push(menu)
-        haylen.setTimeScale(0)
-        haylen.setPaused(true)
-    )");
-    // clang-format on
-    fixture.frames(5, 0.1);
-    EXPECT_EQ(fixture.lua("return counts.game .. ' ' .. counts.menu .. ' ' .. counts.timer .. ' ' .. counts.menuTimer .. ' ' .. counts.realTimer"), "0 5 0 0 5");
-    fixture.runLua("haylen.setTimeScale(1)");
-    fixture.frames(5, 0.1);
-    EXPECT_EQ(fixture.lua("return counts.menu .. ' ' .. counts.timer .. ' ' .. counts.menuTimer"), "10 0 5");
-
-    EXPECT_EQ(fixture.lua("local l = haylen.lifecycle() return l.halt .. ' ' .. tostring(l.muteOnFocusLoss)"), "background false");
-    fixture.runLua("haylen.setLifecycle({halt = 'inactive'})");
-    EXPECT_EQ(fixture.engine().getLifecycle().halt, haylen::core::AppConfig::Lifecycle::Halt::Inactive);
-    EXPECT_EQ(fixture.lua("return haylen.config.lifecycle.halt"), "background");
-    EXPECT_NE(fixture.lua("haylen.setLifecycle({halt = 'sometimes'})").find("error: "), std::string::npos);
-    EXPECT_NE(fixture.lua("haylen.setLifecycle({pauseOnSleep = true})").find("Unknown option \"pauseOnSleep\""), std::string::npos);
-    EXPECT_NE(fixture.lua("scene.push({processMode = 'sometimes'})").find("error: "), std::string::npos);
-    EXPECT_NE(fixture.lua("timer.after(1, function() end, {count = 2})").find("Unknown option \"count\""), std::string::npos);
-}
-
-TEST(CoreLuaTest, TimersAndTweensFollowTheModeOfTheirOwner) {
-    test::LuaFixture fixture;
-    // clang-format off
-    fixture.runLua(R"(
-        haylen = require('haylen')
-        scene = require('haylen.scene')
-        timer = require('haylen.timer')
-        tween = require('haylen.tween')
-        counts = {scene = 0, table = 0}
-        level = {}
-        music = {processMode = 'whenPaused'}
-        box = {v = 0}
-        scene.push(level)
-        timer.every(0.1, function() counts.scene = counts.scene + 1 end, {owner = level})
-        timer.every(0.1, function() counts.table = counts.table + 1 end, {owner = music})
-        tween.to(box, 100, {v = 100}, {owner = level})
-        haylen.setPaused(true)
-    )");
-    // clang-format on
-    fixture.frames(5, 0.1);
-    EXPECT_EQ(fixture.lua("return counts.scene .. ' ' .. counts.table .. ' ' .. box.v"), "0 5 0");
-
-    fixture.runLua("level.processMode = 'always' music.processMode = 'pausable'");
-    fixture.frames(5, 0.1);
-    EXPECT_EQ(fixture.lua("return counts.scene .. ' ' .. counts.table .. ' ' .. tostring(box.v > 0)"), "5 5 true");
-
-    fixture.runLua("level.processMode = nil moved = box.v");
-    fixture.frames(5, 0.1);
-    EXPECT_EQ(fixture.lua("return counts.scene .. ' ' .. tostring(box.v == moved)"), "5 true");
-}
-
-// An owner gives its mode once per frame to everything it owns, however much that is.
-TEST(CoreLuaTest, OwnersGiveTheirModeOncePerFrame) {
-    test::LuaFixture fixture;
-    // clang-format off
-    fixture.runLua(R"(
-        timer = require('haylen.timer')
-        tween = require('haylen.tween')
-        reads = 0
-        owner = setmetatable({}, {__index = function(_, key) if key == 'processMode' then reads = reads + 1 end end})
-        for index = 1, 20 do
-            timer.every(0.01, function() end, {owner = owner})
-            tween.to({x = 0}, 100, {x = 1}, {owner = owner})
-        end
-    )");
-    // clang-format on
-    fixture.frames(1);
-    fixture.runLua("reads = 0");
-    fixture.frames(3);
-    EXPECT_EQ(fixture.lua("return reads"), "3");
 }
 
 TEST(AutoloadTest, LoadsModulesBeforeMainAndRunsTheirCallbacks) {

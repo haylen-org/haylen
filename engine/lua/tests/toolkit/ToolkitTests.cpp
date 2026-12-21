@@ -641,7 +641,7 @@ TEST(EnvironmentTest, RejectsStatesWithoutAnEngine) {
     lua_close(L);
 }
 
-TEST(ReferenceTest, KeepsValuesAliveAndReleasesThem) {
+TEST(ReferenceLifetimeTest, KeepsValuesAliveAndReleasesThem) {
     test::LuaFixture fixture;
     lua_State* L = fixture.lua();
 

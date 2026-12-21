@@ -172,7 +172,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   input/GestureTests.cpp
   input/InputLuaTests.cpp
   input/InputRecordingLuaTests.cpp
-  input/InputTests.cpp
   io/IoTests.cpp
   localization/FormatTests.cpp
   localization/LocalizationTests.cpp
@@ -217,7 +216,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   platform/StreamTests.cpp
   platform/SystemTests.cpp
   platform/WindowLuaTests.cpp
-  platform/WindowTests.cpp
   runtime/ConfigTests.cpp
   runtime/ScriptedPluginTests.cpp
   runtime/YieldTests.cpp

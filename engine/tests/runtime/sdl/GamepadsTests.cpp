@@ -27,7 +27,7 @@
 namespace haylen::platform::sdl {
 
 // SDL starts its gamepad subsystem without a window, and its virtual controllers stand in for real ones, with the vendor and product of a real controller where the labels matter. A session hands the controllers to a running engine, the way the runtime polls them for every frame.
-class GamepadsTest : public ::testing::Test {
+class SdlGamepadsTest : public ::testing::Test {
   protected:
     struct Motors {
         Uint16 low = 0;
@@ -57,13 +57,13 @@ class GamepadsTest : public ::testing::Test {
         desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
         desc.name = name;
         desc.userdata = motors;
-        desc.Rumble = &GamepadsTest::rumble;
+        desc.Rumble = &SdlGamepadsTest::rumble;
         if (sensors) {
             desc.nsensors = static_cast<Uint16>(kSensors.size());
             desc.sensors = kSensors.data();
             desc.ntouchpads = 1;
             desc.touchpads = &kTouchpad;
-            desc.SetSensorsEnabled = &GamepadsTest::enableSensors;
+            desc.SetSensorsEnabled = &SdlGamepadsTest::enableSensors;
         }
 
         SDL_Joystick* joystick = SDL_OpenJoystick(SDL_AttachVirtualJoystick(&desc));
@@ -130,7 +130,7 @@ class GamepadsTest : public ::testing::Test {
     std::vector<SDL_Joystick*> joysticks;
 };
 
-TEST_F(GamepadsTest, KeepsEveryControllerInItsSlotWhileItStaysConnected) {
+TEST_F(SdlGamepadsTest, KeepsEveryControllerInItsSlotWhileItStaysConnected) {
     SDL_Joystick* first = attach("First Controller", 0x045E, 0x0B12);
     attach("Second Controller", 0x054C, 0x09CC);
     pump();
@@ -155,7 +155,7 @@ TEST_F(GamepadsTest, KeepsEveryControllerInItsSlotWhileItStaysConnected) {
 }
 
 // The page reads the labels from the maker of each controller in both of its modes, so a controller of a maker that the table does not know stays unknown where the database of SDL would name letters.
-TEST_F(GamepadsTest, LabelsTheFaceButtonsByTheMakerOfTheControllerOnThePage) {
+TEST_F(SdlGamepadsTest, LabelsTheFaceButtonsByTheMakerOfTheControllerOnThePage) {
     Gamepads byVendor(true);
     attach("Known Controller", 0x057E, 0x2009);
     attach("Other Controller", 0x1234, 0x5678);
@@ -174,7 +174,7 @@ TEST_F(GamepadsTest, LabelsTheFaceButtonsByTheMakerOfTheControllerOnThePage) {
     EXPECT_EQ(states[1].labels, input::GamepadLabels::Letters);
 }
 
-TEST_F(GamepadsTest, ReadsTheButtonsTheSticksAndTheTriggersOfAController) {
+TEST_F(SdlGamepadsTest, ReadsTheButtonsTheSticksAndTheTriggersOfAController) {
     SDL_Joystick* joystick = attach("Controller", 0x045E, 0x0B12);
     pump();
     ASSERT_TRUE(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true));
@@ -194,7 +194,7 @@ TEST_F(GamepadsTest, ReadsTheButtonsTheSticksAndTheTriggersOfAController) {
     EXPECT_FLOAT_EQ(state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftTrigger)], 0.0F);
 }
 
-TEST_F(GamepadsTest, RumblesTheMotorsOfTheControllerInTheSlot) {
+TEST_F(SdlGamepadsTest, RumblesTheMotorsOfTheControllerInTheSlot) {
     attach("Controller", 0x045E, 0x0B12, &controllerMotors[0]);
     pump();
 
@@ -212,7 +212,7 @@ TEST_F(GamepadsTest, RumblesTheMotorsOfTheControllerInTheSlot) {
 }
 
 // The sensors of a controller stay off until the app runs them, read with y out of the face of the controller as z of a face that lies flat, and the fingers on its touchpad go with the controller.
-TEST_F(GamepadsTest, ReadsTheSensorsAndTheTouchpadOfAControllerThatHasThem) {
+TEST_F(SdlGamepadsTest, ReadsTheSensorsAndTheTouchpadOfAControllerThatHasThem) {
     SDL_Joystick* joystick = attach("Motion Controller", 0x054C, 0x0CE6, nullptr, true);
     pump();
     const std::array<float, 3> gravity{0.5F, 9.8F, -1.0F};
@@ -246,7 +246,7 @@ TEST_F(GamepadsTest, ReadsTheSensorsAndTheTouchpadOfAControllerThatHasThem) {
 }
 
 // Four players connect, play, leave and come back in the middle of a session, and every controller keeps its index, its events and the map of its player.
-TEST_F(GamepadsTest, KeepsFourPlayersApartWhileTheirControllersComeAndGo) {
+TEST_F(SdlGamepadsTest, KeepsFourPlayersApartWhileTheirControllersComeAndGo) {
     std::vector<std::string> log;
     const test::EventLog events(session.engine(), log, {"gamepadConnected", "gamepadDisconnected"});
 
@@ -304,7 +304,7 @@ TEST_F(GamepadsTest, KeepsFourPlayersApartWhileTheirControllersComeAndGo) {
 }
 
 // The rumble that the app asks of a player reaches the motors of that controller alone, and the sensors of each controller read its own motion.
-TEST_F(GamepadsTest, RumblesAndReadsTheMotionOfEachControllerOnItsOwn) {
+TEST_F(SdlGamepadsTest, RumblesAndReadsTheMotionOfEachControllerOnItsOwn) {
     std::array<SDL_Joystick*, 4> pads{};
     for (std::size_t index = 0; index < pads.size(); ++index) {
         pads[index] = attach(("Player " + std::to_string(index + 1)).c_str(), 0x054C, 0x0CE6, &controllerMotors[index], true);

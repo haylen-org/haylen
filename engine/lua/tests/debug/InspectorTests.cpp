@@ -18,7 +18,7 @@
 
 namespace haylen::lua::debug {
 
-class InspectorTest : public ::testing::Test {
+class ScriptInspectorTest : public ::testing::Test {
   protected:
     struct Gauge {
         static void describe(haylen::core::TypeBuilder<Gauge>& type) {
@@ -55,7 +55,7 @@ class InspectorTest : public ::testing::Test {
     test::LuaFixture fixture;
 };
 
-TEST_F(InspectorTest, ListsTheRootsTablesAndThePropertiesOfBoundObjects) {
+TEST_F(ScriptInspectorTest, ListsTheRootsTablesAndThePropertiesOfBoundObjects) {
     EXPECT_TRUE(fixture.lua("return describe()").starts_with("watched:table:2 values:open scenes:table:Empty:open autoloads:table:Empty:open globals:table:")) << fixture.lua("return describe()");
     EXPECT_TRUE(fixture.lua("return describe()").ends_with(" selected:nil:nil objects:objects:Empty:open")) << fixture.lua("return describe()");
     fixture.runLua("require('haylen.scene').push({name = 'play', score = 3})");
@@ -72,7 +72,7 @@ TEST_F(InspectorTest, ListsTheRootsTablesAndThePropertiesOfBoundObjects) {
 }
 
 // A description reaches the editor as JSON, so it keeps whole characters of a long text and replaces the bytes of a string that are not UTF-8.
-TEST_F(InspectorTest, DescribesEveryTextAsWholeCharacters) {
+TEST_F(ScriptInspectorTest, DescribesEveryTextAsWholeCharacters) {
     fixture.runLua("debugging.watch('texts', {long = string.rep('\\u{E9}', 100), broken = 'a\\xFFb', ['\\xFE'] = 1})");
     const std::vector<std::string> path = haylen::debug::Inspector::splitPath("watched.texts");
     haylen::debug::Inspector::Listing listing;
@@ -87,7 +87,7 @@ TEST_F(InspectorTest, DescribesEveryTextAsWholeCharacters) {
     }
 }
 
-TEST_F(InspectorTest, EditsValuesThroughTheirSettersWithTheirChecks) {
+TEST_F(ScriptInspectorTest, EditsValuesThroughTheirSettersWithTheirChecks) {
     EXPECT_EQ(fixture.lua("return run('set watched.player.speed 300') .. ' ' .. player.speed .. ' ' .. math.type(player.speed)"), "true Set \"watched.player.speed\". 300 integer");
     EXPECT_EQ(fixture.lua("run('set watched.player.name Brave Hero') run('set watched.player.alive false') run('set watched.player.items.2 lamp') return player.name .. ' ' .. tostring(player.alive) .. ' ' .. player.items[2]"), "Brave Hero false lamp");
     EXPECT_EQ(fixture.lua("return run('set watched.player.speed fast')"), "false The value at \"watched.player.speed\" is a number, and \"fast\" is not one.");
@@ -100,7 +100,7 @@ TEST_F(InspectorTest, EditsValuesThroughTheirSettersWithTheirChecks) {
 }
 
 // The root `objects` lists the native objects that C++ watches, so a script inspects them as the inspector window does.
-TEST_F(InspectorTest, ListsTheNativeObjectsThatCppWatches) {
+TEST_F(ScriptInspectorTest, ListsTheNativeObjectsThatCppWatches) {
     Gauge gauge;
     fixture.engine().getTypes().add<Gauge>();
     fixture.engine().getService<haylen::debug::DebugPlugin>().watch("gauge", gauge, gauge.lifetime.getLifetime());
@@ -110,7 +110,7 @@ TEST_F(InspectorTest, ListsTheNativeObjectsThatCppWatches) {
     EXPECT_DOUBLE_EQ(gauge.level, 0.75);
 }
 
-TEST_F(InspectorTest, HoldsWatchedValuesWeaklyAndStaysOffOutsideDevelopment) {
+TEST_F(ScriptInspectorTest, HoldsWatchedValuesWeaklyAndStaysOffOutsideDevelopment) {
     fixture.runLua("debugging.watch('scratch', {1, 2, 3}) collectgarbage() collectgarbage()");
     EXPECT_EQ(fixture.lua("return describe('watched')").find("scratch"), std::string::npos);
     fixture.runLua("debugging.unwatch('camera')");
@@ -119,7 +119,7 @@ TEST_F(InspectorTest, HoldsWatchedValuesWeaklyAndStaysOffOutsideDevelopment) {
     EXPECT_FALSE(fixture.engine().getService<haylen::debug::DebugPlugin>().isInspectorVisible());
 }
 
-TEST(InspectorLuaTest, ShowsTheWindowInDevelopmentWithItsKey) {
+TEST(InspectorKeyTest, ShowsTheWindowInDevelopmentWithItsKey) {
     test::LuaFixture fixture({}, nullptr, {.development = true});
     haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     fixture.runLua("player = {speed = 1} require('haylen.debug').watch('player', player) require('haylen.debug').setInspectorVisible(true)");
