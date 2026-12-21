@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-#The engine and its dependencies use no C++ modules, so their sources compile without the module scan, which would preprocess each of them once more.
+# The engine and its dependencies use no C++ modules, so their sources compile without the module scan, which would preprocess each of them once more.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 set(HAYLEN_ENGINE_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL "Haylen engine source directory.")
@@ -43,7 +43,7 @@ else()
 endif()
 option(HAYLEN_WARNINGS_AS_ERRORS "Fail the build of the targets of the engine on any compiler warning. The variable HAYLEN_WARNINGS_AS_ERRORS of the environment names it for every build tree." ${haylen_warnings_as_errors})
 
-#The file and line of each instruction are what stack traces, sanitizer reports and crash reports read, in objects about a third of the size of those that describe the code fully for a debugger.Continuous integration builds its Debug trees with them for its compiler caches, and every Release build keeps them, so the symbol files of a release app resolve the frames of the engine and its dependencies, while the binaries that ship are stripped.MSVC has no format with lines alone, so its Release objects carry the full debug information that the PDB of an app needs, and its Debug objects carry none with `LINES`.
+# The file and line of each instruction are what stack traces, sanitizer reports and crash reports read, in objects about a third of the size of those that describe the code fully for a debugger. Continuous integration builds its Debug trees with them for its compiler caches, and every Release build keeps them, so the symbol files of a release app resolve the frames of the engine and its dependencies, while the binaries that ship are stripped. MSVC has no format with lines alone, so its Release objects carry the full debug information that the PDB of an app needs, and its Debug objects carry none with `LINES`.
 if(NOT HAYLEN_DEBUG_INFO MATCHES "^(FULL|LINES)$")
   message(FATAL_ERROR "The option \"HAYLEN_DEBUG_INFO\" is \"FULL\" or \"LINES\", not \"${HAYLEN_DEBUG_INFO}\".")
 endif()
@@ -52,7 +52,7 @@ if(HAYLEN_DEBUG_INFO STREQUAL "LINES")
 else()
   set(haylen_line_configurations "Release")
 endif()
-#MSVC writes the debug information into each object instead of one PDB that every compile of a target shares, so parallel compiles never wait for that file and compiler caches keep the objects.
+# MSVC writes the debug information into each object instead of one PDB that every compile of a target shares, so parallel compiles never wait for that file and compiler caches keep the objects.
 if(MSVC AND HAYLEN_DEBUG_INFO STREQUAL "LINES")
   set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Release>:Embedded>")
 elseif(MSVC)
@@ -1126,21 +1126,21 @@ set(HAYLEN_ENGINE_SOURCES
   src/viewport/ViewportService.cpp
 )
 
-#The folder of the executable comes from the system interface of the build, and a system without one tells none.
+# The folder of the executable comes from the system interface of the build, and a system without one tells none.
 if(HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/${HAYLEN_SYSTEM_API}/ExecutableFolder.cpp)
 else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/unavailable/ExecutableFolder.cpp)
 endif()
 
-#Native libraries load at run time through the dynamic linker of the system where the platform allows `dynamicLibraries`, and only the libraries linked into the app load elsewhere.
+# Native libraries load at run time through the dynamic linker of the system where the platform allows `dynamicLibraries`, and only the libraries linked into the app load elsewhere.
 if("dynamicLibraries" IN_LIST HAYLEN_CAPABILITIES AND HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/${HAYLEN_SYSTEM_API}/LibraryLoader.cpp)
 else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/native/unavailable/LibraryLoader.cpp)
 endif()
 
-#Native callbacks are the closures of libffi, which Varn builds with its driver `LIBFFI`, and which a port writes into memory only where it allows `executableMemory`, while the platforms of the engine without that capability take the closures that libffi makes from trampolines it ships.A platform without them makes no callback.
+# Native callbacks are the closures of libffi, which Varn builds with its driver `LIBFFI`, and which a port writes into memory only where it allows `executableMemory`, while the platforms of the engine without that capability take the closures that libffi makes from trampolines it ships. A platform without them makes no callback.
 if(VARN_FFI_DRIVER STREQUAL "LIBFFI" AND (NOT HAYLEN_PORT_PLATFORM OR "executableMemory" IN_LIST HAYLEN_CAPABILITIES))
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/native/libffi/NativeCallback.cpp)
   set(HAYLEN_NATIVE_CALLBACKS_LIBFFI ON)
@@ -1148,14 +1148,14 @@ else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/native/unavailable/NativeCallback.cpp)
 endif()
 
-#The files of the content store and the local time reach the C library of the system of the build, which the browser gives the interfaces of POSIX for, and the builds of Windows convert the UTF - 16 text of its APIs.
+# The files of the content store and the local time reach the C library of the system of the build, which the browser gives the interfaces of POSIX for, and the builds of Windows convert the UTF-16 text of its APIs.
 if(HAYLEN_SYSTEM_API STREQUAL "windows")
   list(APPEND HAYLEN_ENGINE_SOURCES src/content/windows/StoreFile.cpp src/core/windows/WideText.cpp src/localization/windows/LocalTime.cpp)
 else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/content/posix/StoreFile.cpp src/localization/posix/LocalTime.cpp)
 endif()
 
-#The browser build plays audio through the page.
+# The browser build plays audio through the page.
 if(EMSCRIPTEN)
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/web/BrowserAudioOutput.cpp)
 endif()
@@ -1163,7 +1163,7 @@ endif()
 set(HAYLEN_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/include")
 configure_file("${CMAKE_CURRENT_LIST_DIR}/include/haylen/core/Version.hpp.in" "${HAYLEN_GENERATED_INCLUDE_DIR}/haylen/core/Version.hpp" @ONLY)
 
-#The contract of ports answers what the platform of the build allows from the capabilities and the threads that `haylen - platform.cmake` decided.
+# The contract of ports answers what the platform of the build allows from the capabilities and the threads that `haylen-platform.cmake` decided.
 foreach(capability IN ITEMS DYNAMIC_LIBRARIES:dynamicLibraries EXECUTABLE_MEMORY:executableMemory PROCESSES:processes)
   string(REPLACE ":" ";" capability "${capability}")
   list(GET capability 0 capability_variable)
@@ -1185,18 +1185,18 @@ list(APPEND HAYLEN_ENGINE_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/generated/src/por
 add_library(haylen-engine STATIC ${HAYLEN_ENGINE_SOURCES})
 add_library(haylen::engine ALIAS haylen-engine)
 
-#Public headers use C++ 20, so projects that link the engine compile with it too.
+# Public headers use C++20, so projects that link the engine compile with it too.
 target_compile_features(haylen-engine PUBLIC cxx_std_20)
-#Apps live in folders of their own, so the exception and `longjmp` support and the SIMD instructions of the browser build travel with the engine target instead of the engine folder.
+# Apps live in folders of their own, so the exception and `longjmp` support and the SIMD instructions of the browser build travel with the engine target instead of the engine folder.
 if(EMSCRIPTEN)
   target_compile_options(haylen-engine INTERFACE -fwasm-exceptions -sSUPPORT_LONGJMP=wasm -msimd128)
   target_link_options(haylen-engine INTERFACE -fwasm-exceptions -sSUPPORT_LONGJMP=wasm)
 endif()
-#App code compiles with the x64 instructions of the engine too, so the inline functions it shares with the engine keep one code.
+# App code compiles with the x64 instructions of the engine too, so the inline functions it shares with the engine keep one code.
 if(HAYLEN_X64_INSTRUCTIONS)
   target_compile_options(haylen-engine INTERFACE ${HAYLEN_X64_INSTRUCTIONS})
 endif()
-#App code compiles without fused operations too, so the inline functions of the math it shares with the engine keep the rounding of the engine.
+# App code compiles without fused operations too, so the inline functions of the math it shares with the engine keep the rounding of the engine.
 if(HAYLEN_FLOAT_OPTIONS)
   target_compile_options(haylen-engine INTERFACE ${HAYLEN_FLOAT_OPTIONS})
 endif()
@@ -1210,20 +1210,20 @@ target_link_libraries(haylen-engine
   PRIVATE box2d::box2d Jolt Clipper2 haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
 )
 
-#The native callbacks of the engine are closures of the libffi that Varn builds.
+# The native callbacks of the engine are closures of the libffi that Varn builds.
 if(HAYLEN_NATIVE_CALLBACKS_LIBFFI)
   target_link_libraries(haylen-engine PRIVATE varn-ffi-vendor)
 endif()
 
-#Native libraries load through the dynamic linker, which Linux keeps in its own library.
+# Native libraries load through the dynamic linker, which Linux keeps in its own library.
 target_link_libraries(haylen-engine PRIVATE ${CMAKE_DL_LIBS})
 
-#Apple platforms reach Foundation through Objective - C.
+# Apple platforms reach Foundation through Objective-C.
 if(APPLE)
   target_link_libraries(haylen-engine PRIVATE "-framework Foundation")
 endif()
 
-#The shader packages of 2D, in the folder `2d`, and the filters of the composition of the frame, which every renderer shares, are embedded in the engine, since every app draws through them, and every source declares the variants it compiles with.
+# The shader packages of 2D, in the folder `2d`, and the filters of the composition of the frame, which every renderer shares, are embedded in the engine, since every app draws through them, and every source declares the variants it compiles with.
 set(shader_dir "${CMAKE_CURRENT_LIST_DIR}/shaders")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/sprite.glsl" SYMBOL getSpriteShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/text.glsl" SYMBOL getTextShader)
@@ -1240,7 +1240,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL ge
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/effect.glsl" SYMBOL getEffectShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/light.glsl" SYMBOL getLightShader)
 
-#The shader packages of 3D are files that the SDK installs, of which every app carries the variants that the features of 3D it declares need.
+# The shader packages of 3D are files that the SDK installs, of which every app carries the variants that the features of 3D it declares need.
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
 foreach(surface terrain3d water3d foliage3d impostor3d particle3d trail3d)
@@ -1288,22 +1288,22 @@ haylen_enable_coverage(haylen-engine)
 
 haylen_add_gpu_library()
 
-#Every program that links the engine on Linux links with lld, the linker of Linux builds, which reads the intermediate code of a Release SDK, also in a project that adds the engine or finds its SDK.
+# Every program that links the engine on Linux links with lld, the linker of Linux builds, which reads the intermediate code of a Release SDK, also in a project that adds the engine or finds its SDK.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_options(haylen-engine INTERFACE -fuse-ld=lld)
 endif()
 
-#MSVC links the intermediate code of a Release build only when the link asks for it, so every program that links the engine asks, whatever its own configuration, which a Debug app that links the prebuilt SDK has.
+# MSVC links the intermediate code of a Release build only when the link asks for it, so every program that links the engine asks, whatever its own configuration, which a Debug app that links the prebuilt SDK has.
 if(HAYLEN_LINK_TIME_OPTIMIZATION AND CMAKE_BUILD_TYPE STREQUAL "Release")
   if(MSVC)
     target_link_options(haylen-engine INTERFACE /LTCG /INCREMENTAL:NO)
   elseif(ANDROID AND ANDROID_PLATFORM_LEVEL LESS 29)
-#Android before API 29 keeps thread - local variables in emulated storage, which the compile uses, so the code that the link generates from the intermediate code uses it too.
+    # Android before API 29 keeps thread-local variables in emulated storage, which the compile uses, so the code that the link generates from the intermediate code uses it too.
     target_link_options(haylen-engine INTERFACE "LINKER:-plugin-opt=-emulated-tls")
   endif()
 endif()
 
-#The writing side of the content format, which builds, seals and signs releases on the machines that make them with the modules that a module compiler of the scripts compiles : the content tool, the tests and the benchmarks link it, while apps link only the reading side of the engine, so it builds only for them.
+# The writing side of the content format, which builds, seals and signs releases on the machines that make them with the modules that a module compiler of the scripts compiles: the content tool, the tests and the benchmarks link it, while apps link only the reading side of the engine, so it builds only for them.
 add_library(haylen-content-writer STATIC EXCLUDE_FROM_ALL
   src/content/ContentBuilder.cpp
   src/content/crypto/SigningKey.cpp
@@ -1323,7 +1323,7 @@ target_link_libraries(haylen-content-writer PUBLIC haylen-engine PRIVATE haylen-
 haylen_enable_warnings(haylen-content-writer)
 haylen_enable_coverage(haylen-content-writer)
 
-#Portable pieces of the runtime, which the tests link without an app entry point : the process, the player with its service window and launch stack, which every runtime plays apps through, the headless runtime of the tests included, and the services of the platform.The readers of the platform folders compile everywhere, so every host tests them.
+# Portable pieces of the runtime, which the tests link without an app entry point: the process, the player with its service window and launch stack, which every runtime plays apps through, the headless runtime of the tests included, and the services of the platform. The readers of the platform folders compile everywhere, so every host tests them.
 add_library(haylen-platform STATIC
   src/platform/EmbeddingService.cpp
   src/platform/EventQueueService.cpp
@@ -1376,8 +1376,8 @@ add_library(haylen-platform STATIC
   src/platform/worker/Keys.cpp
 )
 add_library(haylen::platform ALIAS haylen-platform)
-#Apps see only the public API, so the private headers stay private to the engine libraries.
-#The handlers of native crashes are the signals of POSIX and the unhandled exceptions of Windows, while a browser catches no native crash for a page, so its runtime provides no crash reports.
+# Apps see only the public API, so the private headers stay private to the engine libraries.
+# The handlers of native crashes are the signals of POSIX and the unhandled exceptions of Windows, while a browser catches no native crash for a page, so its runtime provides no crash reports.
 if(HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
   target_sources(haylen-platform PRIVATE src/platform/CrashGuard.cpp src/platform/CrashReportsService.cpp)
 endif()
@@ -1391,9 +1391,9 @@ target_link_libraries(haylen-platform PUBLIC haylen-engine haylen-gpu)
 haylen_enable_warnings(haylen-platform)
 haylen_enable_coverage(haylen-platform)
 
-#The runtime turns the engine into an app : the services of the platform and the platform layer that opens the window, runs the frames, reads the input and holds the entry point, which play apps through the player of `haylen - platform`, while the GPU devices of `haylen - gpu` draw the frames.It is an object library so entry points always reach the final binary.
+# The runtime turns the engine into an app: the services of the platform and the platform layer that opens the window, runs the frames, reads the input and holds the entry point, which play apps through the player of `haylen-platform`, while the GPU devices of `haylen-gpu` draw the frames. It is an object library so entry points always reach the final binary.
 set(HAYLEN_RUNTIME_SOURCES)
-#A port brings the platform layer and the services of its platform, which reach the engine through the public API of `haylen / port`.
+# A port brings the platform layer and the services of its platform, which reach the engine through the public API of `haylen/port`.
 if(HAYLEN_PORT_PLATFORM)
   list(APPEND HAYLEN_RUNTIME_SOURCES src/port/CheckingDevice.cpp src/port/Process.cpp ${HAYLEN_PORT_RUNTIME_SOURCES})
 elseif(APPLE)
@@ -1467,11 +1467,11 @@ elseif(APPLE)
     src/platform/apple/HaylenThemeView.mm
     src/platform/apple/HaylenVideoStream.mm
   )
-#Apple TV has no pasteboard, so its apps keep the clipboard of SDL inside the app.
+  # Apple TV has no pasteboard, so its apps keep the clipboard of SDL inside the app.
   if(NOT HAYLEN_PLATFORM STREQUAL "tvos")
     list(APPEND HAYLEN_APPLE_SOURCES src/platform/apple/ApplePasteboard.mm)
   endif()
-#UIKit apps read their controllers through GameController, while SDL reads the controllers of macOS.
+  # UIKit apps read their controllers through GameController, while SDL reads the controllers of macOS.
   if(NOT HAYLEN_PLATFORM STREQUAL "macos")
     list(APPEND HAYLEN_APPLE_SOURCES src/platform/apple/AppleGamepads.mm src/platform/apple/AppleRemote.mm)
   endif()
@@ -1481,31 +1481,31 @@ elseif(WIN32)
   list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/windows/WindowsAccessibility.cpp src/platform/windows/WindowsAccessibilityElement.cpp src/platform/windows/WindowsAccessibilityRoot.cpp src/platform/windows/WindowsAccessibilitySettings.cpp src/platform/windows/WindowsAccessibilityTextRange.cpp src/platform/windows/WindowsAccessibilityTree.cpp src/platform/windows/WindowsBattery.cpp src/platform/windows/WindowsDesktop.cpp src/platform/windows/WindowsFonts.cpp src/platform/windows/WindowsFontText.cpp src/platform/windows/WindowsLanguages.cpp src/platform/windows/WindowsLinks.cpp src/platform/windows/WindowsMain.cpp src/platform/windows/WindowsMemory.cpp src/platform/windows/WindowsMessages.cpp src/platform/windows/WindowsNetwork.cpp src/platform/windows/WindowsPowerSaving.cpp src/platform/windows/WindowsServices.cpp src/platform/windows/WindowsSettings.cpp src/platform/windows/WindowsSystem.cpp src/platform/windows/WindowsTheme.cpp src/platform/windows/WindowsTimeZone.cpp src/platform/windows/WindowsPackageStream.cpp src/platform/windows/WindowsVideoDecoder.cpp)
 elseif(ANDROID)
   list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/android/AndroidActivity.cpp src/platform/android/AndroidAssetPackage.cpp src/platform/android/AndroidAssetReader.cpp src/platform/android/AndroidBackgroundAudio.cpp src/platform/android/AndroidBackgroundTime.cpp src/platform/android/AndroidContext.cpp src/platform/android/AndroidDisplays.cpp src/platform/android/AndroidEglContext.cpp src/platform/android/AndroidFonts.cpp src/platform/android/AndroidGamepads.cpp src/platform/android/AndroidGraphics.cpp src/platform/android/AndroidInputEvents.cpp src/platform/android/AndroidJniExports.cpp src/platform/android/AndroidKeys.cpp src/platform/android/AndroidMessageQueue.cpp src/platform/android/AndroidMouseWheel.cpp src/platform/android/AndroidNetwork.cpp src/platform/android/AndroidOutputs.cpp src/platform/android/AndroidPluginDisplays.cpp src/platform/android/AndroidRuntime.cpp src/platform/android/AndroidServices.cpp src/platform/android/AndroidStreams.cpp src/platform/android/AndroidTextInput.cpp src/platform/android/AndroidTurnScreen.cpp src/platform/android/AndroidVideoDecoder.cpp src/platform/android/AndroidWindow.cpp src/platform/android/AndroidWindowService.cpp src/platform/android/JavaBridge.cpp)
-#The video decoder references the functions of Android 9 that it needs weakly, so the runtime links `mediandk` and runs on older versions, which decode no video.
+  # The video decoder references the functions of Android 9 that it needs weakly, so the runtime links `mediandk` and runs on older versions, which decode no video.
   set_source_files_properties(src/platform/android/AndroidVideoDecoder.cpp PROPERTIES COMPILE_DEFINITIONS "__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__")
 elseif(EMSCRIPTEN)
-#The web runs on the page through the platform layer of SDL, or in a dedicated worker through the worker layer, which `platform::WebMain` picks as the page asks.
+  # The web runs on the page through the platform layer of SDL, or in a dedicated worker through the worker layer, which `platform::WebMain` picks as the page asks.
   list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/web/BrowserWebSockets.cpp src/platform/web/WebDisplays.cpp src/platform/web/WebGlContextLoss.cpp src/platform/web/WebMain.cpp src/platform/web/WebOutputs.cpp src/platform/web/WebPage.cpp src/platform/web/WebServices.cpp src/platform/web/WebStoreFiles.cpp src/platform/web/WebTextInput.cpp src/platform/web/WebVideoDecoder.cpp src/platform/worker/GlContext.cpp src/platform/worker/Runtime.cpp src/platform/worker/Window.cpp src/platform/worker/WindowService.cpp)
 else()
   list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/linux/LinuxAccessibility.cpp src/platform/linux/LinuxAccessibilitySettings.cpp src/platform/linux/LinuxBattery.cpp src/platform/linux/X11Desktop.cpp src/platform/linux/LinuxFonts.cpp src/platform/linux/LinuxGlib.cpp src/platform/linux/LinuxLanguages.cpp src/platform/linux/LinuxLinks.cpp src/platform/linux/LinuxMain.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxNetwork.cpp src/platform/linux/LinuxPowerSaving.cpp src/platform/linux/LinuxServices.cpp src/platform/linux/LinuxSessionBus.cpp src/platform/linux/LinuxSignal.cpp src/platform/linux/LinuxSystem.cpp src/platform/linux/LinuxTheme.cpp src/platform/linux/LinuxTimeZone.cpp src/platform/linux/LinuxToldElements.cpp)
 endif()
 
-#Every platform but Android runs apps through the platform layer of SDL, which the web replaces with the worker layer in a dedicated worker.The application delegate of macOS is the runtime's own, so SDL leaves the menus, the quit requests and the events of plugins to it, the scene delegate of UIKit derives from the one of SDL, which runs the app in its scene, and the view controller of the window answers UIKit with the status bar of the app.
+# Every platform but Android runs apps through the platform layer of SDL, which the web replaces with the worker layer in a dedicated worker. The application delegate of macOS is the runtime's own, so SDL leaves the menus, the quit requests and the events of plugins to it, the scene delegate of UIKit derives from the one of SDL, which runs the app in its scene, and the view controller of the window answers UIKit with the status bar of the app.
 if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
   list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Events.cpp src/platform/sdl/FullscreenRequest.cpp src/platform/sdl/GlContext.cpp src/platform/sdl/Hints.cpp src/platform/sdl/Keys.cpp src/platform/sdl/OutputPlacement.cpp src/platform/sdl/OutputWindows.cpp src/platform/sdl/PostedEvents.cpp src/platform/sdl/Runtime.cpp src/platform/sdl/Window.cpp src/platform/sdl/WindowService.cpp)
-#Windows and Linux type through the text events of SDL, while the other platforms edit text in a native field of their own.
+  # Windows and Linux type through the text events of SDL, while the other platforms edit text in a native field of their own.
   if(HAYLEN_PLATFORM MATCHES "^(windows|linux)$")
     list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/TextInput.cpp)
   endif()
-#Linux picks the desktop of X11 or of Wayland as SDL chose the window system, reads the displays of a Wayland session through SDL and paces the frames of its window by the frame callbacks of its surface, through the library of Wayland that SDL loads.
+  # Linux picks the desktop of X11 or of Wayland as SDL chose the window system, reads the displays of a Wayland session through SDL and paces the frames of its window by the frame callbacks of its surface, through the library of Wayland that SDL loads.
   if(HAYLEN_PLATFORM STREQUAL "linux")
     list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/linux/LinuxDesktop.cpp src/platform/sdl/linux/LinuxDisplays.cpp src/platform/sdl/linux/WaylandDesktop.cpp src/platform/sdl/linux/WaylandDisplays.cpp src/platform/sdl/linux/WaylandFramePacer.cpp)
   endif()
-#UIKit apps read their controllers through `platform::AppleGamepads`, and the other platforms through the gamepads of SDL.
+  # UIKit apps read their controllers through `platform::AppleGamepads`, and the other platforms through the gamepads of SDL.
   if(NOT HAYLEN_PLATFORM MATCHES "^(ios|tvos)$")
     list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Gamepads.cpp)
   endif()
-#The desktops and Apple platforms keep the clipboard of SDL, while a page keeps the clipboard of the browser.
+  # The desktops and Apple platforms keep the clipboard of SDL, while a page keeps the clipboard of the browser.
   if(NOT EMSCRIPTEN)
     list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Clipboard.cpp)
   endif()
@@ -1525,11 +1525,11 @@ if(HAYLEN_PORT_PLATFORM)
 elseif(NOT ANDROID)
   target_link_libraries(haylen-runtime PRIVATE SDL3::SDL3-static)
 endif()
-#The web host gives the mixer the audio output of the page, a backend of miniaudio.
+# The web host gives the mixer the audio output of the page, a backend of miniaudio.
 if(EMSCRIPTEN)
   target_link_libraries(haylen-runtime PRIVATE haylen-miniaudio)
 endif()
-#The Android host is GameActivity, whose static library holds the native side of the activity, its context of OpenGL ES comes from EGL, and its video decoder resamples the sound of codecs whose rate differs from their track with miniaudio.
+# The Android host is GameActivity, whose static library holds the native side of the activity, its context of OpenGL ES comes from EGL, and its video decoder resamples the sound of codecs whose rate differs from their track with miniaudio.
 if(ANDROID)
   target_link_libraries(haylen-runtime PRIVATE haylen-game-activity haylen-miniaudio EGL android log)
 endif()
@@ -1540,14 +1540,14 @@ endif()
 
 add_subdirectory(lua)
 
-#A port installs the SDK of its platform only when its `haylen_port` says that it builds one.
+# A port installs the SDK of its platform only when its `haylen_port` says that it builds one.
 if(HAYLEN_BUILD_SDK AND HAYLEN_PORT_PLATFORM AND NOT HAYLEN_PORT_SDK)
   message(FATAL_ERROR "The port of \"${HAYLEN_PORT_DIR}\" builds no SDK, since its \"haylen_port\" does not pass \"SDK ON\", so \"HAYLEN_BUILD_SDK\" stays off.")
 elseif(HAYLEN_BUILD_SDK)
   include(haylen-install)
 endif()
 
-#The headless runtime plays apps through the player on a device without a screen, whose window draws through the null GPU device, which checks every call of the engine against the contract of the device and draws nothing, and the GPU tests of the platforms that build them alone run the engine on it with a real device.
+# The headless runtime plays apps through the player on a device without a screen, whose window draws through the null GPU device, which checks every call of the engine against the contract of the device and draws nothing, and the GPU tests of the platforms that build them alone run the engine on it with a real device.
 if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS))
   add_library(haylen-headless-runtime OBJECT
     src/platform/headless/HeadlessDevice.cpp
@@ -1559,18 +1559,18 @@ if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS))
   haylen_enable_warnings(haylen-headless-runtime)
 endif()
 
-#The player runs any package : a folder or zip from the command line on desktop, or what the page loads through Module.haylen on the web.Every Android app links its own library, `haylen - app`, through `haylen_add_app`.
+# The player runs any package: a folder or zip from the command line on desktop, or what the page loads through Module.haylen on the web. Every Android app links its own library, `haylen-app`, through `haylen_add_app`.
 if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM))
-#The players of the SDK link no plugin of an app and load the libraries of the plugins that "--plugins" names.
+  # The players of the SDK link no plugin of an app and load the libraries of the plugins that "--plugins" names.
   add_executable(haylen src/core/AppPlugins.cpp)
   target_link_libraries(haylen PRIVATE haylen::runtime haylen::player)
-#The desktop player sits in `bin` next to the headless player, as in the SDK, so both find the shader packages of 3D in `share` next to it, while the web player keeps its page and its files in a folder of their own.The generator expression keeps multi - config generators such as Xcode and Visual Studio from adding a folder per configuration.
+  # The desktop player sits in `bin` next to the headless player, as in the SDK, so both find the shader packages of 3D in `share` next to it, while the web player keeps its page and its files in a folder of their own. The generator expression keeps multi-config generators such as Xcode and Visual Studio from adding a folder per configuration.
   if(EMSCRIPTEN)
     set_target_properties(haylen PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/haylen/$<0:>")
   else()
     set_target_properties(haylen PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   endif()
-#The runtime of a port holds the entry point of its platform, while the Apple player starts from a main function of its own.
+  # The runtime of a port holds the entry point of its platform, while the Apple player starts from a main function of its own.
   if(APPLE AND NOT HAYLEN_PORT_PLATFORM)
     target_sources(haylen PRIVATE src/platform/apple/AppleProgram.cpp)
   elseif(WIN32 AND NOT HAYLEN_PORT_PLATFORM)
@@ -1579,13 +1579,13 @@ if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM
   elseif(EMSCRIPTEN)
     haylen_setup_web_page(haylen "")
   elseif(NOT HAYLEN_PORT_PLATFORM)
-#Linux apps keep their native libraries in lib next to the player, where the libraries also find the ones they depend on.
+    # Linux apps keep their native libraries in lib next to the player, where the libraries also find the ones they depend on.
     set_target_properties(haylen PROPERTIES BUILD_RPATH "$ORIGIN;$ORIGIN/lib")
     target_link_options(haylen PRIVATE "LINKER:--enable-new-dtags")
   endif()
 endif()
 
-#The tree of every Android ABI writes the system libraries that the engine needs, which the engine port of the tooling copies into the SDK and checks the library of each app against.
+# The tree of every Android ABI writes the system libraries that the engine needs, which the engine port of the tooling copies into the SDK and checks the library of each app against.
 if(ANDROID)
   set(libraries_json "[]")
   foreach(library IN LISTS HAYLEN_ANDROID_LIBRARIES)
@@ -1595,7 +1595,7 @@ if(ANDROID)
   file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/haylen-android.json" CONTENT "{\"libraries\": ${libraries_json}}\n" @ONLY)
 endif()
 
-#The headless player runs a package without a window, GPU or audio device on the headless platform that the engine tests play on, with the application that `core::Application::create` of the program makes, which suits automatic runs of apps in continuous integration.The `haylen - headless` program runs any package with the app of the Lua player, such as the test project, and a C++ app that adds the engine from its sources links the headless player next to its own sources.The player is a static library with the headless platform, whose `main` the link of a program takes from it, as the program defines none of its own.
+# The headless player runs a package without a window, GPU or audio device on the headless platform that the engine tests play on, with the application that `core::Application::create` of the program makes, which suits automatic runs of apps in continuous integration. The `haylen-headless` program runs any package with the app of the Lua player, such as the test project, and a C++ app that adds the engine from its sources links the headless player next to its own sources. The player is a static library with the headless platform, whose `main` the link of a program takes from it, as the program defines none of its own.
 if(HAYLEN_DESKTOP)
   add_library(haylen-headless-player STATIC src/platform/headless/HeadlessMain.cpp src/platform/headless/HeadlessPlayer.cpp)
   add_library(haylen::headless-player ALIAS haylen-headless-player)
@@ -1610,25 +1610,25 @@ if(HAYLEN_BUILD_PLAYER AND HAYLEN_DESKTOP)
   haylen_enable_warnings(haylen-headless)
 endif()
 
-#Each slice of the Apple SDK merges the engine, its dependencies and the runtime into the library of `Haylen.xcframework`, and the Lua layer with the Lua player into the library of `HaylenLua.xcframework`.
+# Each slice of the Apple SDK merges the engine, its dependencies and the runtime into the library of `Haylen.xcframework`, and the Lua layer with the Lua player into the library of `HaylenLua.xcframework`.
 if(HAYLEN_BUILD_FRAMEWORK)
   include(haylen-framework)
 endif()
 
-#The sprite benchmark runs on the real GPU of the desktop, so it is an app like any other.
+# The sprite benchmark runs on the real GPU of the desktop, so it is an app like any other.
 if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   haylen_add_app(haylen-sprite-benchmark CPP
     SOURCES bench/SpriteBenchmark.cpp
     CONTENT "${CMAKE_CURRENT_LIST_DIR}/bench/sprite-benchmark"
   )
 
-#The benchmarks that run an engine play their app through the player of a process of their own on the headless device, as the headless player does.
+  # The benchmarks that run an engine play their app through the player of a process of their own on the headless device, as the headless player does.
   add_library(haylen-benchmark-app STATIC bench/support/BenchmarkApp.cpp)
   target_include_directories(haylen-benchmark-app PUBLIC "${CMAKE_CURRENT_LIST_DIR}/bench" "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-benchmark-app PUBLIC haylen::engine haylen-platform)
   haylen_enable_warnings(haylen-benchmark-app)
 
-#The benchmarks of the renderer take `--graphics - api` to draw their frames offscreen through a device of the build instead of the null GPU device of the headless platform, with the offscreen contexts of OpenGL that the GPU tests draw through.
+  # The benchmarks of the renderer take `--graphics-api` to draw their frames offscreen through a device of the build instead of the null GPU device of the headless platform, with the offscreen contexts of OpenGL that the GPU tests draw through.
   add_library(haylen-benchmark-gpu STATIC
     bench/support/BenchmarkGpu.cpp
     bench/support/OffscreenSwapchain.cpp
@@ -1639,99 +1639,99 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   target_link_libraries(haylen-benchmark-gpu PUBLIC haylen::engine haylen::gpu ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
   haylen_enable_warnings(haylen-benchmark-gpu)
 
-#The procedural benchmark times the heavy generation, geometry and destruction algorithms on the CPU, so it is a plain executable on the headless platform.
+  # The procedural benchmark times the heavy generation, geometry and destruction algorithms on the CPU, so it is a plain executable on the headless platform.
   add_executable(haylen-procedural-benchmark bench/ProceduralBenchmark.cpp)
   target_link_libraries(haylen-procedural-benchmark PRIVATE haylen::headless)
   set_target_properties(haylen-procedural-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-procedural-benchmark)
 
-#The model benchmark times each step of reading a large glTF file on the CPU, with the pass of the rules of its data on its own.
+  # The model benchmark times each step of reading a large glTF file on the CPU, with the pass of the rules of its data on its own.
   add_executable(haylen-model-benchmark bench/ModelBenchmark.cpp)
   target_link_libraries(haylen-model-benchmark PRIVATE haylen::engine)
   set_target_properties(haylen-model-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-model-benchmark)
 
-#The 3D animation benchmark times clips, poses, crowds of characters and skinning on the CPU.
+  # The 3D animation benchmark times clips, poses, crowds of characters and skinning on the CPU.
   add_executable(haylen-animation3d-benchmark bench/Animation3DBenchmark.cpp)
   target_link_libraries(haylen-animation3d-benchmark PRIVATE haylen::engine)
   set_target_properties(haylen-animation3d-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-animation3d-benchmark)
 
-#The terrain benchmark times the chunks of a large terrain, the meshes of its chunks, brushes, queries, rays and scattering on the CPU.
+  # The terrain benchmark times the chunks of a large terrain, the meshes of its chunks, brushes, queries, rays and scattering on the CPU.
   add_executable(haylen-terrain-benchmark bench/TerrainBenchmark.cpp)
   target_link_libraries(haylen-terrain-benchmark PRIVATE haylen::engine)
   set_target_properties(haylen-terrain-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-terrain-benchmark)
 
-#The text benchmark times documents, undo history, highlighting, search and the line heights of views on the CPU.
+  # The text benchmark times documents, undo history, highlighting, search and the line heights of views on the CPU.
   add_executable(haylen-text-benchmark bench/TextBenchmark.cpp)
   target_link_libraries(haylen-text-benchmark PRIVATE haylen::engine)
   set_target_properties(haylen-text-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-text-benchmark)
 
-#The algorithm benchmark times path finding, crowds, spatial queries, ray casts and batch math on the CPU, so it is a plain executable too.The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless platform satisfies.
+  # The algorithm benchmark times path finding, crowds, spatial queries, ray casts and batch math on the CPU, so it is a plain executable too. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless platform satisfies.
   add_executable(haylen-algorithm-benchmark bench/AlgorithmBenchmark.cpp)
   target_link_libraries(haylen-algorithm-benchmark PRIVATE haylen::engine haylen::headless)
   set_target_properties(haylen-algorithm-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-algorithm-benchmark)
 
-#The physics benchmark times the steps, fluids, queries, transform sync, debug drawing and Lua events of physics worlds on the CPU, inside an engine on the headless platform.
+  # The physics benchmark times the steps, fluids, queries, transform sync, debug drawing and Lua events of physics worlds on the CPU, inside an engine on the headless platform.
   add_executable(haylen-physics-benchmark bench/PhysicsBenchmark.cpp)
   target_include_directories(haylen-physics-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-physics-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-physics-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-physics-benchmark)
 
-#The UI benchmark flings collections of a hundred thousand items on the headless platform, which times what the frame thread spends on long lists and counts their binds and cells.
+  # The UI benchmark flings collections of a hundred thousand items on the headless platform, which times what the frame thread spends on long lists and counts their binds and cells.
   add_executable(haylen-ui-benchmark bench/UiBenchmark.cpp)
   target_include_directories(haylen-ui-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-ui-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-ui-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-ui-benchmark)
 
-#The render benchmark times whole frames of sprites, shapes, text, rich text and interface components on the headless platform, with the draw calls, uploads and allocations of each frame.
+  # The render benchmark times whole frames of sprites, shapes, text, rich text and interface components on the headless platform, with the draw calls, uploads and allocations of each frame.
   add_executable(haylen-render-benchmark bench/RenderBenchmark.cpp)
   target_include_directories(haylen-render-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-render-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-render-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-render-benchmark)
 
-#The particle benchmark times the simulation and the drawing of emitters on the CPU, inside an engine on the headless platform.
+  # The particle benchmark times the simulation and the drawing of emitters on the CPU, inside an engine on the headless platform.
   add_executable(haylen-particle-benchmark bench/ParticleBenchmark.cpp)
   target_include_directories(haylen-particle-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-particle-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-particle-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-particle-benchmark)
 
-#The node benchmark times the update and the draw of large node trees on the CPU, inside an engine on the headless platform.
+  # The node benchmark times the update and the draw of large node trees on the CPU, inside an engine on the headless platform.
   add_executable(haylen-node-benchmark bench/NodeBenchmark.cpp)
   target_include_directories(haylen-node-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-node-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-node-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-node-benchmark)
 
-#The animation benchmark times animated batches and crowds animated from Lua on the CPU, inside an engine on the headless platform.
+  # The animation benchmark times animated batches and crowds animated from Lua on the CPU, inside an engine on the headless platform.
   add_executable(haylen-animation-benchmark bench/AnimationBenchmark.cpp)
   target_include_directories(haylen-animation-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-animation-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-animation-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-animation-benchmark)
 
-#The Lua benchmark runs the sprite package in bench / lua - benchmark on the headless platform, which times what Lua costs to update and draw many sprites through tables and through float buffers.
+  # The Lua benchmark runs the sprite package in bench/lua-benchmark on the headless platform, which times what Lua costs to update and draw many sprites through tables and through float buffers.
   add_executable(haylen-lua-benchmark bench/LuaBenchmark.cpp)
   target_include_directories(haylen-lua-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-lua-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app)
   set_target_properties(haylen-lua-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-lua-benchmark)
 
-#The core benchmark times the frame loop, events, owners, timers, tweens, jobs and asset loading on the headless platform.
+  # The core benchmark times the frame loop, events, owners, timers, tweens, jobs and asset loading on the headless platform.
   add_executable(haylen-core-benchmark bench/CoreBenchmark.cpp)
   target_include_directories(haylen-core-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-core-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app)
   set_target_properties(haylen-core-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-core-benchmark)
 
-#The content benchmark times building, opening and reading a protected release, catalog lookups, the planning of update ranges and the local store, with the largest allocation of each.
+  # The content benchmark times building, opening and reading a protected release, catalog lookups, the planning of update ranges and the local store, with the largest allocation of each.
   add_executable(haylen-content-benchmark bench/ContentBenchmark.cpp)
   target_include_directories(haylen-content-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src" "${CMAKE_CURRENT_LIST_DIR}/lua/src")
   target_link_libraries(haylen-content-benchmark PRIVATE haylen-content-writer haylen::lua haylen::headless)
@@ -1749,7 +1749,7 @@ if(HAYLEN_BUILD_TESTS AND HAYLEN_DESKTOP)
   add_subdirectory(lua/tests)
 elseif(HAYLEN_BUILD_TESTS AND HAYLEN_GPU_TESTS_ALONE)
   include("${CMAKE_CURRENT_LIST_DIR}/tests/gpu/gpu-tests.cmake")
-#The instrumented tests of the Android library `haylen` load the runtime with the Lua player from a library of their own, whose native methods and tree of accessibility they reach as the library of an app holds them.
+  # The instrumented tests of the Android library `haylen` load the runtime with the Lua player from a library of their own, whose native methods and tree of accessibility they reach as the library of an app holds them.
   if(ANDROID)
     add_library(haylen-android-tests SHARED src/core/AppPlugins.cpp)
     target_link_libraries(haylen-android-tests PRIVATE haylen::runtime haylen::player)
