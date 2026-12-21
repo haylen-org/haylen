@@ -256,7 +256,7 @@ scene.push({
 
 ## Animators on nodes
 
-An animator is a [component](nodes.md#components) of a 3D node, of the type `animator`, that plays clips on the node and what lies under it. The node trees run every animator of a tree in one call, in the update phase of the frame, so an app with many animated objects writes no update code for them.
+An animator is a [component](nodes.md#components) of a 3D node, of the type `animator3d`, that plays clips on the node and what lies under it. The node trees run every animator of a tree in one call, in the update phase of the frame, so an app with many animated objects writes no update code for them.
 
 - The animator holds the clips that the app gives it with `addClip`, and plays one of them by its name, the property `clip`. A name whose clip the animator lacks waits until a clip of that name joins it.
 - The properties `time`, `speed`, `loop` and `paused` work as those of a [player](#players). While no clip plays, they set how the next clip starts.
@@ -278,7 +278,7 @@ local scene = require('haylen.scene')
 local document = gltf.read('models/door.glb')
 local tree = nodes3d.newTree()
 local door = tree:add({name = 'Door', children = {{name = 'Hinge'}}})
-local animator = animation3d.animator(door:addComponent('animator', {clip = 'open', loop = 'once'}))
+local animator = animation3d.animator(door:addComponent('animator3d', {clip = 'open', loop = 'once'}))
 for _, clip in ipairs(animation3d.clipsFromGltf(document)) do
     animator:addClip(clip)
 end
@@ -341,7 +341,7 @@ C++ joins an animator through `core::StatePart<animation3d::Animator3D>`, which 
 
 ## Nodes that follow a bone
 
-A bone attachment is a component of the type `boneAttachment` that places its node at a bone of a pose, so a sword follows a hand or a hat follows a head. In the late phase of the frame, after every animator moved, it finds the nearest animator above its node and places the node where the bone of the pose of that animator stands, moved and turned by its offset in the space of the bone. The node may lie anywhere under the animator, since the attachment works through the space of its parent.
+A bone attachment is a component of the type `boneAttachment3d` that places its node at a bone of a pose, so a sword follows a hand or a hat follows a head. In the late phase of the frame, after every animator moved, it finds the nearest animator above its node and places the node where the bone of the pose of that animator stands, moved and turned by its offset in the space of the bone. The node may lie anywhere under the animator, since the attachment works through the space of its parent.
 
 | Property | Kind | Default | Meaning |
 | --- | --- | --- | --- |
@@ -362,15 +362,15 @@ local nodes3d = require('haylen.nodes3d')
 local document = gltf.read('models/knight.glb')
 local tree = nodes3d.newTree()
 local knight = tree:add({name = 'Knight', children = {{name = 'Sword'}}})
-local animator = animation3d.animator(knight:addComponent('animator', {clip = 'walk'}))
+local animator = animation3d.animator(knight:addComponent('animator3d', {clip = 'walk'}))
 animator.skeleton = animation3d.skeletonFromGltf(document, document.skins[1])
 animator:addClip(animation3d.clipFromGltf(document, document.animations[1]))
-knight:find('Sword'):addComponent('boneAttachment', {bone = 'RightHand', offsetPosition = m.vec3(0, 0.1, 0)})
+knight:find('Sword'):addComponent('boneAttachment3d', {bone = 'RightHand', offsetPosition = m.vec3(0, 0.1, 0)})
 
 for index = 1, 20 do
     local copy = knight:clone()
     copy.x = index * 2
-    animation3d.animator(copy:component('animator')).time = index * 0.05
+    animation3d.animator(copy:component('animator3d')).time = index * 0.05
 end
 ```
 

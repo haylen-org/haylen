@@ -23,7 +23,7 @@
 
 namespace haylen::physics3d {
 
-// Builds bodies from the `body` components of 3D nodes on a ground of a world that the tree is attached to, and checks that their nodes follow them.
+// Builds bodies from the `body3d` components of 3D nodes on a ground of a world that the tree is attached to, and checks that their nodes follow them.
 class BodyComponent3DTest : public ::testing::Test {
   protected:
     static constexpr double kStep = 1.0 / 60.0;

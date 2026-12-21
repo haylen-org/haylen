@@ -173,7 +173,7 @@ TEST_F(Animator3DTest, SavesTheNameOfItsClipAndTheWayItPlays) {
     animator.addClip(rise());
     animator.setTime(0.25F);
     const core::Json saved = tree->getComponents().save(door);
-    EXPECT_EQ(saved, (core::Json{{"animator", {{"clip", "open"}, {"time", 0.25F}, {"speed", 0.5F}, {"loop", "pingPong"}, {"paused", false}}}}));
+    EXPECT_EQ(saved, (core::Json{{"animator3d", {{"clip", "open"}, {"time", 0.25F}, {"speed", 0.5F}, {"loop", "pingPong"}, {"paused", false}}}}));
 
     // A loaded animator gets its clips from the app again and starts at the saved time.
     const nodes3d::Node3D copy = tree->add({.name = "Copy"});

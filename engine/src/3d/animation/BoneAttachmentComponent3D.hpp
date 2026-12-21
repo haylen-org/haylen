@@ -21,7 +21,7 @@
 
 namespace haylen::animation3d {
 
-// The `boneAttachment` component type of 3D nodes. In the late phase, after the animators moved their poses, each attachment places its node where a bone of the pose of the nearest animator above it stands, moved and turned by its offset in the space of the bone, so a sword follows a hand or a hat follows a head.
+// The `boneAttachment3d` component type of 3D nodes. In the late phase, after the animators moved their poses, each attachment places its node where a bone of the pose of the nearest animator above it stands, moved and turned by its offset in the space of the bone, so a sword follows a hand or a hat follows a head.
 class BoneAttachmentComponent3D final : public nodes::ComponentType {
   public:
     // One attachment, which is the values of its component: the bone it follows by name and its offset in the space of the bone, with the bone it found in the last skeleton it followed, and whether it already told that it finds no bone.
@@ -69,7 +69,7 @@ class BoneAttachmentComponent3D final : public nodes::ComponentType {
     BoneAttachmentComponent3D(core::TypeRegistry& types, std::shared_ptr<const AnimatorComponent3D> animatorType);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
-        return "boneAttachment";
+        return "boneAttachment3d";
     }
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return kPhases;

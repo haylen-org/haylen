@@ -272,7 +272,7 @@ end
 
 ## Meshes of nodes
 
-A scene built of 3D nodes shows a mesh at a node with the `mesh` component instead of code that copies the transform of every node to its instance each frame. `graphics3d.attachTree(tree, world)` gives the tree its render world, and `graphics3d.setMesh(component, mesh, materials)` gives a component the mesh and the materials it shows. Before each frame draws, the engine adds the instances that wait and places only the instances of the nodes whose world transform or visibility changed, so a scene of thousands of still meshes costs nothing to keep in place, and a frame of still nodes allocates nothing. The instance shows while its component is `visible` and its node is visible in the hierarchy, and it goes with its node, its component or the attachment of its tree. With the [`body` component of 3D physics](physics.md#bodies-made-of-nodes) on the same node, a crate falls and its mesh follows without a line of code each frame:
+A scene built of 3D nodes shows a mesh at a node with the `mesh3d` component instead of code that copies the transform of every node to its instance each frame. `graphics3d.attachTree(tree, world)` gives the tree its render world, and `graphics3d.setMesh(component, mesh, materials)` gives a component the mesh and the materials it shows. Before each frame draws, the engine adds the instances that wait and places only the instances of the nodes whose world transform or visibility changed, so a scene of thousands of still meshes costs nothing to keep in place, and a frame of still nodes allocates nothing. The instance shows while its component is `visible` and its node is visible in the hierarchy, and it goes with its node, its component or the attachment of its tree. With the [`body3d` component of 3D physics](physics.md#bodies-made-of-nodes) on the same node, a crate falls and its mesh follows without a line of code each frame:
 
 ```lua
 local world = graphics3d.newRenderWorld()
@@ -282,8 +282,8 @@ local tree = nodes3d.newTree()
 graphics3d.attachTree(tree, world)
 physics3d.attachTree(tree, physicsWorld)
 local crate = tree:add({position = m.vec3(0, 3, 0)})
-crate:addComponent('body', {size = m.vec3(1, 1, 1)})
-graphics3d.setMesh(crate:addComponent('mesh'), graphics3d.newMesh(graphics3d.primitives.box()), {wood})
+crate:addComponent('body3d', {size = m.vec3(1, 1, 1)})
+graphics3d.setMesh(crate:addComponent('mesh3d'), graphics3d.newMesh(graphics3d.primitives.box()), {wood})
 ```
 
 In C++, `Graphics3DPlugin::attachTree` attaches a tree, `Graphics3DPlugin::getMeshType` names the component type and `Graphics3DPlugin::setMesh` gives a component its mesh.

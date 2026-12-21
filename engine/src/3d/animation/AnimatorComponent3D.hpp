@@ -27,7 +27,7 @@
 
 namespace haylen::animation3d {
 
-// The `animator` component type of 3D nodes. Each animator holds the clips that the app gives it, plays one of them by name in the update phase, writes the tracks of the bones of its skeleton into its pose and the tracks of the nodes of its subtree into those nodes, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase.
+// The `animator3d` component type of 3D nodes. Each animator holds the clips that the app gives it, plays one of them by name in the update phase, writes the tracks of the bones of its skeleton into its pose and the tracks of the nodes of its subtree into those nodes, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase.
 class AnimatorComponent3D final : public nodes::ComponentType {
   public:
     // The listeners of one animator, which outlive it while an event for them waits, and which hear nothing once it is gone.
@@ -208,7 +208,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     [[nodiscard]] static Target find(const nodes::Component& component);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
-        return "animator";
+        return "animator3d";
     }
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return kPhases;

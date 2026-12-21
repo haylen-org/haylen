@@ -46,7 +46,7 @@ void VehicleWheelComponent3D::Pool::remove(std::size_t index) {
 
 void VehicleWheelComponent3D::Pool::apply(std::size_t index) {
     const Wheel& wheel = wheels[index];
-    constexpr std::string_view kComponent = "vehicleWheel";
+    constexpr std::string_view kComponent = "vehicleWheel3d";
     ComponentValues3D::requireFinite(kComponent, "radius", wheel.radius);
     ComponentValues3D::requireFinite(kComponent, "width", wheel.width);
     ComponentValues3D::requireFinite(kComponent, "suspensionMinLength", wheel.suspensionMinLength);

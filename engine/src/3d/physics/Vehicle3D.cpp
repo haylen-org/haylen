@@ -13,7 +13,7 @@ namespace haylen::physics3d {
 
 Vehicle3D::Vehicle3D(nodes::Component vehicle) : component(std::move(vehicle)) {
     if (dynamic_cast<const VehicleComponent3D*>(component.getType().get()) == nullptr) {
-        throw std::invalid_argument("A vehicle handle needs a component of the type \"vehicle\".");
+        throw std::invalid_argument("A vehicle handle needs a component of the type \"vehicle3d\".");
     }
 }
 

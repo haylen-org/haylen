@@ -110,7 +110,7 @@ function ViewInInterface:show(id)
     self.model = Model(document, {world = self.world})
     for index, clip in ipairs(animation3d.clipsFromGltf(document)) do
         local node = self.model:node(document.animations[index].channels[1].node)
-        local animator = animation3d.animator(node:addComponent('animator', {clip = clip.name}))
+        local animator = animation3d.animator(node:addComponent('animator3d', {clip = clip.name}))
         animator:addClip(clip)
     end
 end

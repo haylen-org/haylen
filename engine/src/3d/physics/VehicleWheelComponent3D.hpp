@@ -20,7 +20,7 @@
 
 namespace haylen::physics3d {
 
-// The `vehicleWheel` component type of 3D nodes: a wheel of the vehicle of the parent of its node. Its node stays where the suspension of the wheel starts, in the space of the chassis, and the vehicle turns, steers and lowers the children of the node, the model of the wheel, as the wheel rides. The wheel itself runs in no phase, since its vehicle reads it.
+// The `vehicleWheel3d` component type of 3D nodes: a wheel of the vehicle of the parent of its node. Its node stays where the suspension of the wheel starts, in the space of the chassis, and the vehicle turns, steers and lowers the children of the node, the model of the wheel, as the wheel rides. The wheel itself runs in no phase, since its vehicle reads it.
 class VehicleWheelComponent3D final : public nodes::ComponentType {
   public:
     // The track that a wheel of a tracked vehicle runs in, or none for a wheel of a car or a motorcycle.
@@ -86,7 +86,7 @@ class VehicleWheelComponent3D final : public nodes::ComponentType {
     explicit VehicleWheelComponent3D(core::TypeRegistry& types);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
-        return "vehicleWheel";
+        return "vehicleWheel3d";
     }
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return {};

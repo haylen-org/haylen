@@ -124,7 +124,7 @@ function Attachments:enter()
     self.skeleton = animation3d.newSkeleton(Attachments.skeletonBones())
 
     self.puppet = self.tree:add({name = 'Puppet'})
-    self.animator = animation3d.animator(self.puppet:addComponent('animator', {clip = 'march'}))
+    self.animator = animation3d.animator(self.puppet:addComponent('animator3d', {clip = 'march'}))
     self.animator.skeleton = self.skeleton
     for name, turns in pairs(Attachments.clipTurns) do
         self.animator:addClip(Attachments.clipOf(name, turns))
@@ -139,12 +139,12 @@ function Attachments:enter()
     self.meshes = NodeMeshes(world)
     for _, limb in ipairs(Attachments.limbs) do
         local node = self.puppet:add({name = 'Limb' .. limb.bone})
-        node:addComponent('boneAttachment', {bone = limb.bone})
+        node:addComponent('boneAttachment3d', {bone = limb.bone})
         self.meshes:add(node, self:limbMesh(limb), parts.material(limb.color), self:limbPlace(limb))
     end
 
     self.flag = self.puppet:add({name = 'Flag'})
-    self.holder = self.flag:addComponent('boneAttachment', {bone = self.bone})
+    self.holder = self.flag:addComponent('boneAttachment3d', {bone = self.bone})
     self:applyOffset()
     self.meshes:add(self.flag, parts.cylinder(), parts.material('ink'), Attachments.pole)
     self.meshes:add(self.flag, shapes.box(1), parts.material('sun', {doubleSided = true}), Attachments.cloth)
@@ -274,10 +274,10 @@ end
 -- The calls that set up the puppet and its flag, with the values of the controls.
 function Attachments:source()
     local lines = {
-        "local animator = animation3d.animator(puppet:addComponent('animator', {clip = 'march'}))",
+        "local animator = animation3d.animator(puppet:addComponent('animator3d', {clip = 'march'}))",
         'animator.skeleton = animation3d.newSkeleton(bones)  -- 16 bones, parents first.',
-        "limb:addComponent('boneAttachment', {bone = 'ThighL'})  -- One for each limb.",
-        string.format("local holder = flag:addComponent('boneAttachment', {bone = '%s'})", self.bone),
+        "limb:addComponent('boneAttachment3d', {bone = 'ThighL'})  -- One for each limb.",
+        string.format("local holder = flag:addComponent('boneAttachment3d', {bone = '%s'})", self.bone),
         string.format("local grip = grips.%s  -- Where the bone holds the pole of the flag.", self.bone),
         string.format('local tilt = grip.rotation * m.fromAxisAngle(m.vec3(1, 0, 0), math.rad(%d))', self.turn),
         string.format("holder:set('offsetPosition', grip.position + tilt:rotate(m.vec3(0, %.2f, 0)))", self.lift),

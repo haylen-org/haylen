@@ -94,7 +94,7 @@ TEST_F(Picking3DTest, SelectsANodeAndMovesItInTheSpaceOfItsParent) {
     getFixture().runLua(R"(
         parent = tree:add({scale = m.vec3(2, 2, 2)})
         child = parent:add({})
-        graphics3d.setMesh(child:addComponent('mesh'), triangle, {material})
+        graphics3d.setMesh(child:addComponent('mesh3d'), triangle, {material})
     )");
     // clang-format on
     frames(2);

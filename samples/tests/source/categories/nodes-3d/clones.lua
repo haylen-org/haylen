@@ -137,7 +137,7 @@ function Clones:makePrefab()
         values[#values + 1], values[#values + 2], values[#values + 3], values[#values + 4] = rotation.x, rotation.y, rotation.z, rotation.w
     end
     local swing = animation3d.newClip({name = 'swing', tracks = {animation3d.newTrack({target = 'Lantern', property = 'rotation', type = 'quat', times = times, values = values})}})
-    animation3d.animator(prefab:addComponent('animator', {clip = 'swing'})):addClip(swing)
+    animation3d.animator(prefab:addComponent('animator3d', {clip = 'swing'})):addClip(swing)
     return prefab
 end
 
@@ -156,7 +156,7 @@ function Clones:cloneAt(point)
     node.data.number = #self.copies + 1
     node:on('destroyed', function() self.gone = self.gone + 1 end, {owner = self})
     self.meshes:copy(source, node)
-    local swing = animation3d.animator(node:component('animator')).time
+    local swing = animation3d.animator(node:component('animator3d')).time
     local copy = {node = node, from = fromLast and string.format('#%d at %.2f s', last.node.data.number, swing) or 'the prefab'}
     copy.label = self:label({node = node, text = '', box = Clones.postBox, side = 'above', scaleDistance = 7})
     self.copies[#self.copies + 1] = copy
@@ -166,13 +166,13 @@ end
 -- A clone copies the data as a new table, and the animator of a copy of a copy goes on from the time of the copy.
 function Clones:checkClone()
     local first = self.copies[1] and self.copies[1].node
-    if self.checked or not (first and first.valid) or animation3d.animator(first:component('animator')).time < 0.3 then
+    if self.checked or not (first and first.valid) or animation3d.animator(first:component('animator3d')).time < 0.3 then
         return
     end
     self.checked = true
     local fromFirst = first:clone({parent = false})
-    local original = animation3d.animator(first:component('animator'))
-    local copied = animation3d.animator(fromFirst:component('animator'))
+    local original = animation3d.animator(first:component('animator3d'))
+    local copied = animation3d.animator(fromFirst:component('animator3d'))
     fromFirst.data.number = 99
     local ok = first.data.number == 1 and self.prefab.data.number == 0 and copied.clip == 'swing' and copied.time == original.time and fromFirst:hasTag('lantern')
     self.results:set('clone', ok and 'pass' or 'fail', 'A clone copies tags, data and components', string.format('The copy of the copy holds the tag lantern, the clip %s at %.2f s like its source, and its own data, %d against %d.', copied.clip or 'none', copied.time, fromFirst.data.number, first.data.number))
@@ -238,7 +238,7 @@ function Clones:source()
     local parent = self.parent == 'street' and 'street' or 'false'
     local lines = {
         "local prefab = tree:add({name = 'LanternPost', enabled = false, tags = {'lantern'}, data = {number = 0}, children = {arm}})",
-        "animation3d.animator(prefab:addComponent('animator', {clip = 'swing'})):addClip(swing)",
+        "animation3d.animator(prefab:addComponent('animator3d', {clip = 'swing'})):addClip(swing)",
         string.format('local copy = %s:clone({parent = %s})', source, parent),
         string.format('copy.enabled, copy.worldPosition, copy.data.number = true, tap, %d', #self.copies + 1),
         "street:on('childAdded', function(child) joined = joined + 1 end, {owner = self})",

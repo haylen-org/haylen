@@ -85,7 +85,7 @@ void BodyComponent3D::Pool::remove(std::size_t index) {
 void BodyComponent3D::Pool::apply(std::size_t index) {
     Entry& entry = entries[index];
     const Settings& settings = entry.settings;
-    constexpr std::string_view kComponent = "body";
+    constexpr std::string_view kComponent = "body3d";
     ComponentValues3D::requireFinite(kComponent, "size", settings.size);
     if (settings.mass) {
         ComponentValues3D::requireFinite(kComponent, "mass", *settings.mass);
@@ -96,7 +96,7 @@ void BodyComponent3D::Pool::apply(std::size_t index) {
     ComponentValues3D::requireFinite(kComponent, "angularDamping", settings.angularDamping);
     ComponentValues3D::requireFinite(kComponent, "gravityScale", settings.gravityScale);
     if (settings.type == Body::Type::Static && settings.sync != Sync::Type) {
-        throw std::invalid_argument("The property \"sync\" of the \"body\" component of a static body must be \"type\", since a static body never moves.");
+        throw std::invalid_argument("The property \"sync\" of the \"body3d\" component of a static body must be \"type\", since a static body never moves.");
     }
     if (!entry.pending) {
         entry.pending = true;

@@ -26,7 +26,7 @@
 
 namespace haylen::graphics3d {
 
-// The `mesh` component type of 3D nodes: an instance of a mesh with its materials in the render world that the tree is attached to, at the world transform of its node. The type runs in no phase of the nodes: before each frame draws, `sync` places only the instances of the nodes whose world state changed since, so a tree at rest costs nothing however many meshes it holds. It places its instances for the pick of the debug tools as the transforms of their nodes, which the app edits.
+// The `mesh3d` component type of 3D nodes: an instance of a mesh with its materials in the render world that the tree is attached to, at the world transform of its node. The type runs in no phase of the nodes: before each frame draws, `sync` places only the instances of the nodes whose world state changed since, so a tree at rest costs nothing however many meshes it holds. It places its instances for the pick of the debug tools as the transforms of their nodes, which the app edits.
 class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::PickSource {
   public:
     // The values of an instance that a component sets, with the meanings of `RenderWorld3D::InstanceOptions`. An instance shows while its component is visible and its node is visible in the hierarchy.
@@ -141,7 +141,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     static void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
-        return "mesh";
+        return "mesh3d";
     }
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return {};

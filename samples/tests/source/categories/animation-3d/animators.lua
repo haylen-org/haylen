@@ -60,7 +60,7 @@ function Animators:enter()
         local parent = parentPath == '' and robot or robot:find(parentPath)
         parent:add({name = name, position = m.vec3(part.place[1], part.place[2], part.place[3])})
     end
-    local animator = animation3d.animator(robot:addComponent('animator', {clip = 'wave'}))
+    local animator = animation3d.animator(robot:addComponent('animator3d', {clip = 'wave'}))
     for _, clip in ipairs(self.clips) do
         animator:addClip(clip)
     end
@@ -155,7 +155,7 @@ end
 -- Gives a robot of the tree its meshes, its bulb light and its listeners, and keeps it in the list.
 function Animators:adopt(root)
     local world = self:renderWorld()
-    local robot = {root = root, animator = animation3d.animator(root:component('animator')), flash = 0}
+    local robot = {root = root, animator = animation3d.animator(root:component('animator3d')), flash = 0}
     for path, looks in pairs(self.looks) do
         local node = path == '' and root or root:find(path)
         for _, look in ipairs(looks) do
@@ -235,7 +235,7 @@ function Animators:source()
     local animator = self.selected and self.selected.animator
     local clip = animator and animator.clip
     local lines = {
-        string.format("local animator = animation3d.animator(robot:addComponent('animator', {clip = %s}))", clip and ("'" .. clip .. "'") or 'nil'),
+        string.format("local animator = animation3d.animator(robot:addComponent('animator3d', {clip = %s}))", clip and ("'" .. clip .. "'") or 'nil'),
         'animator:addClip(wave)  -- And nod and spin, each a clip of rotation tracks by node name.',
         string.format("animator.speed, animator.loop, animator.paused = %.2f, '%s', %s", animator and animator.speed or 1, animator and animator.loop or 'loop', tostring(animator and animator.paused or false)),
         "animator:on('event', function(event) flash(robot) end, {owner = self})",

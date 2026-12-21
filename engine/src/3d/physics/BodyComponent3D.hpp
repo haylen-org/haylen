@@ -26,7 +26,7 @@ namespace haylen::physics3d {
 
 class World;
 
-// The `body` component type of 3D nodes: a rigid body that builds in the world of its tree at the place of its node. By default a dynamic body moves its node, a kinematic body follows its node and a static body stays where it was built, and the sync of a body turns either of the first two the other way. The pool places only the nodes of the bodies that the world reports awake, so a tree at rest costs nothing however many bodies it holds. It runs in the late phase, after the scenes stepped their worlds.
+// The `body3d` component type of 3D nodes: a rigid body that builds in the world of its tree at the place of its node. By default a dynamic body moves its node, a kinematic body follows its node and a static body stays where it was built, and the sync of a body turns either of the first two the other way. The pool places only the nodes of the bodies that the world reports awake, so a tree at rest costs nothing however many bodies it holds. It runs in the late phase, after the scenes stepped their worlds.
 class BodyComponent3D final : public nodes::ComponentType {
   public:
     // The shape of the body, whose measures `size` gives.
@@ -143,7 +143,7 @@ class BodyComponent3D final : public nodes::ComponentType {
     }
 
     [[nodiscard]] std::string_view getName() const noexcept override {
-        return "body";
+        return "body3d";
     }
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return kPhases;

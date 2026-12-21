@@ -148,7 +148,7 @@ std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getMeshType() cons
 
 void Graphics3DPlugin::setMesh(const nodes::Component& component, Mesh3D value, std::vector<Material3D> materials) const {
     if (component.getType() != mesh) {
-        throw std::invalid_argument("A mesh of a node needs a component of the type \"mesh\".");
+        throw std::invalid_argument("A mesh of a node needs a component of the type \"mesh3d\".");
     }
 
     MeshComponent3D::setMesh(component, std::move(value), std::move(materials));

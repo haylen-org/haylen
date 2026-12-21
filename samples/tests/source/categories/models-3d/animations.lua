@@ -30,7 +30,7 @@ Animations.room = m.box3d({-0.25, -0.25, -0.25}, {0.25, 0.25, 0.25})
 
 Animations.code = [[
 local clips = animation3d.clipsFromGltf(document)
-local component = sails:addComponent('animator', {clip = 'Spin'})
+local component = sails:addComponent('animator3d', {clip = 'Spin'})
 local animator = animation3d.animator(component)
 animator:addClip(clips[1])
 animator.speed = 1.00
@@ -47,7 +47,7 @@ function Animations:enter()
     for index, clip in ipairs(animation3d.clipsFromGltf(self.document)) do
         local source = self.document.animations[index]
         local node = self.model:node(source.channels[1].node)
-        local animator = animation3d.animator(node:addComponent('animator', {clip = clip.name}))
+        local animator = animation3d.animator(node:addComponent('animator3d', {clip = clip.name}))
         animator:addClip(clip)
         local interpolation = source.samplers[1].interpolation
         local room = Animations.rooms[node.name] or Animations.room
@@ -96,7 +96,7 @@ function Animations:showCode()
     local animator = entry.animator
     local text = table.concat({
         'local clips = animation3d.clipsFromGltf(document)',
-        string.format("local component = %s:addComponent('animator', {clip = '%s'})", entry.node.name:lower(), entry.clip.name),
+        string.format("local component = %s:addComponent('animator3d', {clip = '%s'})", entry.node.name:lower(), entry.clip.name),
         'local animator = animation3d.animator(component)',
         string.format('animator:addClip(clips[%d]) -- %.2f seconds, %s keys', entry.index, entry.clip.duration, entry.interpolation),
         string.format('animator.speed, animator.paused = %.2f, %s', animator.speed, tostring(animator.paused)),

@@ -146,7 +146,7 @@ std::shared_ptr<const nodes::ComponentType> Physics3DPlugin::getBodyType() const
 
 std::optional<Body> Physics3DPlugin::findBody(const nodes::Component& component) const {
     if (component.getType() != body) {
-        throw std::invalid_argument("A body of a node needs a component of the type \"body\".");
+        throw std::invalid_argument("A body of a node needs a component of the type \"body3d\".");
     }
 
     return BodyComponent3D::findBody(component);

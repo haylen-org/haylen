@@ -20,7 +20,7 @@
 
 namespace haylen::graphics3d {
 
-// Shows the `mesh` components of a tree of 3D nodes in the render world the tree is attached to, as the frames of the engine draw.
+// Shows the `mesh3d` components of a tree of 3D nodes in the render world the tree is attached to, as the frames of the engine draw.
 class MeshComponent3DTest : public ::testing::Test {
   protected:
     void SetUp() override {

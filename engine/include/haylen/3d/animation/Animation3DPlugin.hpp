@@ -23,7 +23,7 @@ class ScriptNodes3D;
 
 namespace haylen::animation3d {
 
-// Adds the component types of 3D animation to the registry of the nodes plugin as it starts, after that plugin: the `animator`, which plays clips on a pose and on the nodes of its subtree, and the `boneAttachment`, which places its node at a bone of the pose of the nearest animator above it. Before the update of the nodes plugin, in the stage `haylen.stage.preUpdate`, it weighs the layers of the animators by their script nodes, and its update, which follows the update of the nodes plugin, runs the listeners of the events that the animators passed in that phase. It follows the clip players and pose batches that the app creates and updates itself, so an app that redraws on change draws while one of them moves, as the nodes plugin does for its animators.
+// Adds the component types of 3D animation to the registry of the nodes plugin as it starts, after that plugin: the `animator3d`, which plays clips on a pose and on the nodes of its subtree, and the `boneAttachment3d`, which places its node at a bone of the pose of the nearest animator above it. Before the update of the nodes plugin, in the stage `haylen.stage.preUpdate`, it weighs the layers of the animators by their script nodes, and its update, which follows the update of the nodes plugin, runs the listeners of the events that the animators passed in that phase. It follows the clip players and pose batches that the app creates and updates itself, so an app that redraws on change draws while one of them moves, as the nodes plugin does for its animators.
 class Animation3DPlugin final : public core::Plugin {
   public:
     Animation3DPlugin();
@@ -48,7 +48,7 @@ class Animation3DPlugin final : public core::Plugin {
     void track(const std::shared_ptr<ClipPlayer3D>& player);
     void track(const std::shared_ptr<PoseBatch3D>& batch);
 
-    // The type of the `animator` component, which `Animator3D` handles.
+    // The type of the `animator3d` component, which `Animator3D` handles.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getAnimatorType() const noexcept;
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBoneAttachmentType() const noexcept;
 

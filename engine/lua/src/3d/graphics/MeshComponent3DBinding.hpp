@@ -4,7 +4,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Adds the functions of `haylen.graphics3d` that show the `mesh` components of 3D nodes: `attachTree` and `detachTree`, which give a tree its render world, and `setMesh`, which gives a component its mesh and materials.
+// Adds the functions of `haylen.graphics3d` that show the `mesh3d` components of 3D nodes: `attachTree` and `detachTree`, which give a tree its render world, and `setMesh`, which gives a component its mesh and materials.
 class MeshComponent3DBinding final {
   public:
     static int attachTree(lua_State* L);

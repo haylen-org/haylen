@@ -220,7 +220,7 @@ TEST_F(RedrawTest, AnimatorOf3DThatPlaysKeepsDrawing) {
         local walk = animation3d.newClip({name = 'walk', tracks = {animation3d.newTrack({target = 'Hips', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 0, 0, 1, 0}})}})
         tree = require('haylen.nodes3d').newTree()
         local character = tree:add({name = 'Character', children = {{name = 'Hips'}}})
-        animator = animation3d.animator(character:addComponent('animator', {clip = 'walk'}))
+        animator = animation3d.animator(character:addComponent('animator3d', {clip = 'walk'}))
         animator:addClip(walk)
     )");
     // clang-format on

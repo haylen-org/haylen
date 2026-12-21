@@ -123,7 +123,7 @@ end
 
 -- Adds the animator component from the properties of the controls, and gives it its clip.
 function Components:attach()
-    self.component = self.mill:addComponent('animator', self.properties)
+    self.component = self.mill:addComponent('animator3d', self.properties)
     animation3d.animator(self.component):addClip(self.spin)
 end
 
@@ -170,7 +170,7 @@ function Components:setAttached(attached)
     if attached then
         self:attach()
     else
-        self.mill:removeComponent('animator')
+        self.mill:removeComponent('animator3d')
         self.component = nil
     end
     self:setCode(self:source())
@@ -198,7 +198,7 @@ function Components:saveAndLoad()
         component:remove()
     end
     self.copy:loadComponents(self.saved)
-    local animator = self.copy:component('animator')
+    local animator = self.copy:component('animator3d')
     if animator then
         animation3d.animator(animator):addClip(self.spin)
     end
@@ -209,7 +209,7 @@ end
 -- The copy holds the components of the save with the same properties.
 function Components:checkSave()
     local original = self.saved.animator
-    local copied = self.copy:component('animator')
+    local copied = self.copy:component('animator3d')
     local same = original == nil and copied == nil or (original and copied and copied:get('speed') == original.speed and copied:get('loop') == original.loop)
     self.results:set('save', same and 'pass' or 'fail', 'A save of the components builds the same components on another node', string.format('The save holds %s, and the copy holds %d %s.', Components.describeSave(self.saved), #self.copy:components(), #self.copy:components() == 1 and 'component' or 'components'))
 end
@@ -245,7 +245,7 @@ end
 
 -- Whether the animator of a windmill moved since the last look, which tells a windmill that turns from one that rests.
 function Components:turning(node)
-    local component = node:component('animator')
+    local component = node:component('animator3d')
     if not component then
         return false
     end
@@ -258,7 +258,7 @@ end
 -- The label under a windmill: its name, the process mode of its tree, its components with their properties and whether it turns.
 function Components:labelText(node, tree)
     local lines = {string.format('[b]%s[/b]  tree mode %s', node.name, tree.processMode)}
-    local component = node:component('animator')
+    local component = node:component('animator3d')
     if component then
         lines[#lines + 1] = string.format("[color=%s]animator[/color]  '%s', speed %.2f, %s", Components.componentColor, component:get('clip'), component:get('speed'), component:get('loop'))
         lines[#lines + 1] = string.format('%s  time %.2f s', self:turning(node) and string.format('[color=%s][b]Turning[/b][/color]', Components.turningColor) or string.format('[color=%s][b]Resting[/b][/color]', Components.restingColor), component:get('time'))
@@ -289,13 +289,13 @@ end
 -- The calls that add, set, save and load the component and set the process modes, with the values of the controls.
 function Components:source()
     local lines = {
-        string.format("local animator = mill:addComponent('animator', {clip = 'spin', speed = %.2f, loop = '%s'})", self.properties.speed, self.properties.loop),
+        string.format("local animator = mill:addComponent('animator3d', {clip = 'spin', speed = %.2f, loop = '%s'})", self.properties.speed, self.properties.loop),
         string.format("animator:set('speed', %.2f)", self.properties.speed),
         'local saved = mill:saveComponents()',
         'copy:loadComponents(saved)',
         string.format("millTree.processMode, copyTree.processMode = '%s', '%s'", self.millTree.processMode, self.copyTree.processMode),
         string.format('haylen.setPaused(%s)', tostring(haylen.paused())),
-        "mill:removeComponent('animator')",
+        "mill:removeComponent('animator3d')",
     }
     return table.concat(lines, '\n')
 end

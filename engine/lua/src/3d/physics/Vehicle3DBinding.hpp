@@ -17,7 +17,7 @@ template <> struct Type<haylen::physics3d::Vehicle3D> {
 
 namespace haylen::lua::physics3d {
 
-// Installs the `Vehicle3D` class of `haylen.physics3d`, the handle of the `vehicle` component of a 3D node, the function that finds the body of a `body` component, and the functions that attach the trees of 3D nodes to worlds, whose physics components build in them.
+// Installs the `Vehicle3D` class of `haylen.physics3d`, the handle of the `vehicle3d` component of a 3D node, the function that finds the body of a `body3d` component, and the functions that attach the trees of 3D nodes to worlds, whose physics components build in them.
 class Vehicle3DBinding final {
   public:
     static void install(lua_State* L);

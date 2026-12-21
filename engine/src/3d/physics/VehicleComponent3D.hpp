@@ -34,7 +34,7 @@ namespace haylen::physics3d {
 
 class World;
 
-// The `vehicle` component type of 3D nodes: a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel` are its wheels, which builds in the world of its tree. It runs in the late phase, after the scenes stepped their worlds, where it builds what changed and places its nodes.
+// The `vehicle3d` component type of 3D nodes: a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel3d` are its wheels, which builds in the world of its tree. It runs in the late phase, after the scenes stepped their worlds, where it builds what changed and places its nodes.
 class VehicleComponent3D final : public nodes::ComponentType {
   public:
     // How the vehicle drives: on wheels, as a car or a motorcycle, or on tracks.
@@ -155,7 +155,7 @@ class VehicleComponent3D final : public nodes::ComponentType {
     }
 
     [[nodiscard]] std::string_view getName() const noexcept override {
-        return "vehicle";
+        return "vehicle3d";
     }
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return kPhases;

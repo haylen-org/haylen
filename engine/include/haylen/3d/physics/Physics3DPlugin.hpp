@@ -40,7 +40,7 @@ class VehicleWheelComponent3D;
 
 namespace haylen::physics3d {
 
-// Holds the backends of 3D physics, with the built-in `jolt` registered as the selected one, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `body`, `vehicle` and `vehicleWheel` component types of 3D nodes, which build in the world that their tree is attached to with `attachTree`. It draws the bodies and joints of every world it made for the `physics3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
+// Holds the backends of 3D physics, with the built-in `jolt` registered as the selected one, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `body3d`, `vehicle3d` and `vehicleWheel3d` component types of 3D nodes, which build in the world that their tree is attached to with `attachTree`. It draws the bodies and joints of every world it made for the `physics3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
 class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     // The world of an owner, which ends with its owner, such as the scene that made it. Blocking it changes nothing, since the app decides when a world steps.
@@ -118,11 +118,11 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     // The world that the tree is attached to while it lives, or null.
     [[nodiscard]] std::shared_ptr<World> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
 
-    // The `vehicle` component type, whose handle is `Vehicle3D`, and the `vehicleWheel` type of its wheels.
+    // The `vehicle3d` component type, whose handle is `Vehicle3D`, and the `vehicleWheel3d` type of its wheels.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getVehicleType() const noexcept;
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getVehicleWheelType() const noexcept;
 
-    // The `body` component type, a rigid body whose dynamic body moves its node, and the body that a component of it built, or nothing while it waits for a world or for its node to turn on. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
+    // The `body3d` component type, a rigid body whose dynamic body moves its node, and the body that a component of it built, or nothing while it waits for a world or for its node to turn on. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBodyType() const noexcept;
     [[nodiscard]] std::optional<Body> findBody(const nodes::Component& component) const;
 

@@ -374,13 +374,13 @@ engine.getService<haylen::debug::DebugPlugin>().watch("door", door, lifetime.get
 
 ### Bodies made of nodes
 
-A scene of 3D nodes gives a node a body with the `body` component instead of code that copies the place of every body to its model each frame. The component builds a rigid body of a box, a sphere, a capsule or a cylinder at the place of its node in the world that the tree is attached to with `physics3d.attachTree(tree, world)`. A dynamic body moves its node after every update of the scene, a kinematic body follows its node, so the app moves a platform by moving its node, and a static body stays where it was built. The property `sync` turns that around for a body that needs the other way: `body` makes the node follow the body, such as a kinematic cart that the app drives through its velocity, and `node` makes the body follow the node through its velocities, such as a dynamic crate that a hand holds and that still pushes what it meets. The engine places only the nodes of the bodies that the world reports awake, and once more the node of a body that just fell asleep, so a scene of ten thousand crates at rest costs nothing to keep in place and a frame at rest allocates nothing. A change of a property builds the body again at the place of its node, and `physics3d.body(component)` hands out the body that the component built, or `nil` while it waits for a world:
+A scene of 3D nodes gives a node a body with the `body3d` component instead of code that copies the place of every body to its model each frame. The component builds a rigid body of a box, a sphere, a capsule or a cylinder at the place of its node in the world that the tree is attached to with `physics3d.attachTree(tree, world)`. A dynamic body moves its node after every update of the scene, a kinematic body follows its node, so the app moves a platform by moving its node, and a static body stays where it was built. The property `sync` turns that around for a body that needs the other way: `body` makes the node follow the body, such as a kinematic cart that the app drives through its velocity, and `node` makes the body follow the node through its velocities, such as a dynamic crate that a hand holds and that still pushes what it meets. The engine places only the nodes of the bodies that the world reports awake, and once more the node of a body that just fell asleep, so a scene of ten thousand crates at rest costs nothing to keep in place and a frame at rest allocates nothing. A change of a property builds the body again at the place of its node, and `physics3d.body(component)` hands out the body that the component built, or `nil` while it waits for a world:
 
 ```lua
 local tree = nodes3d.newTree()
 physics3d.attachTree(tree, world)
 local crate = tree:add({name = 'crate', position = m.vec3(0, 3, 0), children = {{name = 'model'}}})
-local component = crate:addComponent('body', {shape = 'box', size = m.vec3(1, 1, 1), mass = 20})
+local component = crate:addComponent('body3d', {shape = 'box', size = m.vec3(1, 1, 1), mass = 20})
 
 function scene:fixedUpdate(seconds)
     world:step(seconds)
@@ -597,7 +597,7 @@ A drift car takes the same curves on every wheel, or rear tires that grip less, 
 
 ### Vehicles made of nodes
 
-A car of a scene is often a tree of 3D nodes: a node for the body with the model of the chassis, and a node at each wheel with the model of the tire. The `vehicle` component turns such a tree into a vehicle without code that copies poses. Its node is the chassis, and each child node with a `vehicleWheel` component is a wheel, placed where the suspension holds it. The component builds the vehicle in the world that the tree is attached to with `physics3d.attachTree(tree, world)`, and after every update of the scene it moves its node to the chassis and turns the children of each wheel node, the models, as the wheel spins, steers and rides its suspension. So the wheel nodes keep their places, and a tree that is saved and loaded again builds the same vehicle.
+A car of a scene is often a tree of 3D nodes: a node for the body with the model of the chassis, and a node at each wheel with the model of the tire. The `vehicle3d` component turns such a tree into a vehicle without code that copies poses. Its node is the chassis, and each child node with a `vehicleWheel3d` component is a wheel, placed where the suspension holds it. The component builds the vehicle in the world that the tree is attached to with `physics3d.attachTree(tree, world)`, and after every update of the scene it moves its node to the chassis and turns the children of each wheel node, the models, as the wheel spins, steers and rides its suspension. So the wheel nodes keep their places, and a tree that is saved and loaded again builds the same vehicle.
 
 The component reads its wheels from its children. Two wheels at the same distance along the length of the chassis are an axle, the left one at the lower `x`. A driven axle gets a differential, a lone driven wheel, such as the rear wheel of a motorcycle, gets one of its own, and the engine splits its torque evenly among them. Each axle gets an anti-roll bar of `antiRollStiffness`. A wheel takes the friction curves of its tire in `longitudinalFriction` and `lateralFriction`, as the [tires](#tires) of a `WheeledVehicle3D` do, and grips as a road tire without them. A vehicle whose `drive` is `'tracks'` runs on two tracks instead: each wheel names its `track`, `'left'` or `'right'`, and the driven wheel of each track, and takes the frictions of its track in `trackLongitudinalFriction` and `trackLateralFriction`. A change of a property, a wheel added or removed, or another world builds the vehicle again, and a rebuild in the same world keeps the chassis where it is and moving as fast as it was.
 
@@ -611,12 +611,12 @@ local tree = nodes3d.newTree()
 physics3d.attachTree(tree, world)
 
 local car = tree:add({name = 'car', position = m.vec3(0, 1, 0)})
-local chassis = car:addComponent('vehicle', {size = m.vec3(1.8, 0.6, 4), mass = 1300})
+local chassis = car:addComponent('vehicle3d', {size = m.vec3(1.8, 0.6, 4), mass = 1300})
 local rearTire = {{0, 0}, {0.05, 1.4}, {0.35, 1.2}}
 for index, place in ipairs({{-0.9, -1.4, true}, {0.9, -1.4, true}, {-0.9, 1.4, false}, {0.9, 1.4, false}}) do
     local front = place[3]
     local wheel = car:add({name = 'wheel' .. index, position = m.vec3(place[1], -0.3, place[2])})
-    wheel:addComponent('vehicleWheel', {radius = 0.4, driven = not front, maxSteerAngle = front and 0.5 or 0, lateralFriction = not front and rearTire or nil})
+    wheel:addComponent('vehicleWheel3d', {radius = 0.4, driven = not front, maxSteerAngle = front and 0.5 or 0, lateralFriction = not front and rearTire or nil})
 end
 local vehicle = physics3d.vehicle(chassis)
 

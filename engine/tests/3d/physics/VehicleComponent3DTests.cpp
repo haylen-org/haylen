@@ -231,16 +231,16 @@ TEST_F(VehicleComponent3DTest, HandsTheFrictionOfItsTracksToTheTankItBuilds) {
 
 TEST_F(VehicleComponent3DTest, RefusesPropertiesAndInputsWithSentencesThatNameThem) {
     const nodes3d::Node3D car = tree->add({.name = "car"});
-    EXPECT_EQ(refusal(car, {{"drive", "boat"}}), "The property \"drive\" of the \"vehicle\" component takes the name of one of its values.");
-    EXPECT_EQ(refusal(car, {{"size", {1.0F, 2.0F}}}), "The property \"size\" of the \"vehicle\" component takes an array of 3 numbers.");
-    EXPECT_EQ(refusal(car, {{"gearbox", "sequential"}}), "The property \"gearbox\" of the \"vehicle\" component takes the name of one of its values.");
-    EXPECT_EQ(refusal(car, {{"wings", 2}}), "The \"vehicle\" component has no option \"wings\".");
+    EXPECT_EQ(refusal(car, {{"drive", "boat"}}), "The property \"drive\" of the \"vehicle3d\" component takes the name of one of its values.");
+    EXPECT_EQ(refusal(car, {{"size", {1.0F, 2.0F}}}), "The property \"size\" of the \"vehicle3d\" component takes an array of 3 numbers.");
+    EXPECT_EQ(refusal(car, {{"gearbox", "sequential"}}), "The property \"gearbox\" of the \"vehicle3d\" component takes the name of one of its values.");
+    EXPECT_EQ(refusal(car, {{"wings", 2}}), "The \"vehicle3d\" component has no option \"wings\".");
     EXPECT_THROW(car.add({.name = "wheel"}).addComponent(physics().getVehicleWheelType(), {{"track", "middle"}}), std::invalid_argument);
     try {
         car.add({.name = "slick"}).addComponent(physics().getVehicleWheelType(), {{"lateralFriction", "grippy"}});
         ADD_FAILURE() << "A friction of text was taken.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string(error.what()), "The property \"lateralFriction\" of the \"vehicleWheel\" component takes an array.");
+        EXPECT_EQ(std::string(error.what()), "The property \"lateralFriction\" of the \"vehicleWheel3d\" component takes an array.");
     }
     EXPECT_THROW(Vehicle3D(car.add({.name = "plain"}).addComponent(physics().getVehicleWheelType())), std::invalid_argument);
 

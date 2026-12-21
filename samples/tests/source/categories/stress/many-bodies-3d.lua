@@ -166,8 +166,8 @@ function ManyBodies3D:pour(count)
         local kind = self.kinds[random:integer(1, #self.kinds)]
         local rotation = m.fromAxisAngle(random:onSphere(1), random:range(0, math.pi * 2))
         local toy = self.tree:add({position = m.vec3(x, bottom + layer * spacing, z), rotation = rotation})
-        toy:addComponent('body', kind.body)
-        local mesh = toy:addComponent('mesh', {tint = tints[random:integer(1, #tints)]})
+        toy:addComponent('body3d', kind.body)
+        local mesh = toy:addComponent('mesh3d', {tint = tints[random:integer(1, #tints)]})
         graphics3d.setMesh(mesh, kind.mesh, {self.plastic})
         toys[index] = toy
     end
@@ -242,8 +242,8 @@ function ManyBodies3D:showCode()
         'physics3d.attachTree(tree, world)',
         'graphics3d.attachTree(tree, view)',
         'local toy = tree:add({position = spout, rotation = turn})',
-        "toy:addComponent('body', {shape = 'capsule', size = m.vec3(0.28, 0.52, 0.28), friction = 0.5})",
-        string.format("graphics3d.setMesh(toy:addComponent('mesh', {tint = red}), pill, {plastic})  -- %s toys.", Readout.count(#self.toys)),
+        "toy:addComponent('body3d', {shape = 'capsule', size = m.vec3(0.28, 0.52, 0.28), friction = 0.5})",
+        string.format("graphics3d.setMesh(toy:addComponent('mesh3d', {tint = red}), pill, {plastic})  -- %s toys.", Readout.count(#self.toys)),
     }
     self:setCode(table.concat(lines, '\n'))
 end

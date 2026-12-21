@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics3d {
 
-// Runs the `body`, `vehicle` and `vehicleWheel` components of 3D nodes, the `Vehicle3D` handle and the body of a `body` component from Lua on the headless engine.
+// Runs the `body3d`, `vehicle3d` and `vehicleWheel3d` components of 3D nodes, the `Vehicle3D` handle and the body of a `body3d` component from Lua on the headless engine.
 class VehicleComponentLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -42,12 +42,12 @@ TEST_F(VehicleComponentLuaTest, DrivesAndTurnsACarOfNodes) {
     // clang-format off
     fixture.runLua(R"(
         car = tree:add({name = 'car', position = m.vec3(0, 1, 0)})
-        component = car:addComponent('vehicle', {size = m.vec3(1.8, 0.6, 4), gearbox = 'automatic'})
+        component = car:addComponent('vehicle3d', {size = m.vec3(1.8, 0.6, 4), gearbox = 'automatic'})
         rearTire = {{0, 0}, {0.05, 1.4}, {0.35, 1.2}}
         for index, place in ipairs({{-0.9, -1.4, true}, {0.9, -1.4, true}, {-0.9, 1.4, false}, {0.9, 1.4, false}}) do
             local front = place[3]
             local wheel = car:add({name = 'wheel' .. index, position = m.vec3(place[1], -0.3, place[2]), children = {{name = 'tire'}}})
-            wheel:addComponent('vehicleWheel', {radius = 0.4, driven = not front, maxSteerAngle = front and 0.5 or 0, lateralFriction = not front and rearTire or nil})
+            wheel:addComponent('vehicleWheel3d', {radius = 0.4, driven = not front, maxSteerAngle = front and 0.5 or 0, lateralFriction = not front and rearTire or nil})
         end
         vehicle = physics3d.vehicle(component)
     )");
@@ -65,7 +65,7 @@ TEST_F(VehicleComponentLuaTest, DrivesAndTurnsACarOfNodes) {
     drive(60);
     EXPECT_EQ(lua("local facing = car.worldRotation:rotate(m.vec3(0, 0, -1)) return string.format('%s %s %.0f', tostring(facing.x > heading.x + 0.2), tostring(math.abs(car:find('wheel1/tire').rotation.y) > 0.05), vehicle.right)"), "true true 1");
     EXPECT_EQ(lua("return string.format('%s %s', tostring(car.worldRotation:rotate(m.vec3(0, 1, 0)).y > 0.9), tostring(component:get('gearbox')))"), "true automatic");
-    EXPECT_EQ(lua("local rear = car:find('wheel3'):component('vehicleWheel'):get('lateralFriction') return string.format('%d %.1f %d', #rear, rear[2].y, #car:find('wheel1'):component('vehicleWheel'):get('lateralFriction'))"), "3 1.4 3");
+    EXPECT_EQ(lua("local rear = car:find('wheel3'):component('vehicleWheel3d'):get('lateralFriction') return string.format('%d %.1f %d', #rear, rear[2].y, #car:find('wheel1'):component('vehicleWheel3d'):get('lateralFriction'))"), "3 1.4 3");
 }
 
 // A handle refuses inputs outside their ranges, names the world it lacks, and stops once its component goes away.
@@ -73,20 +73,20 @@ TEST_F(VehicleComponentLuaTest, RefusesWithSentences) {
     // clang-format off
     fixture.runLua(R"(
         lonely = nodes3d.newTree():add({name = 'cart'})
-        loose = physics3d.vehicle(lonely:addComponent('vehicle'))
+        loose = physics3d.vehicle(lonely:addComponent('vehicle3d'))
         car = tree:add({name = 'car'})
-        component = car:addComponent('vehicle')
+        component = car:addComponent('vehicle3d')
         vehicle = physics3d.vehicle(component)
     )");
     // clang-format on
 
     EXPECT_NE(lua("vehicle.brake = 2").find("The \"forward\" and \"right\" inputs of a 3D vehicle go from -1 to 1, and its \"brake\" and \"handBrake\" from 0 to 1."), std::string::npos);
-    EXPECT_NE(lua("car:addComponent('vehicleWheel', {spokes = 3})").find("The \"vehicleWheel\" component has no property \"spokes\"."), std::string::npos);
-    EXPECT_NE(lua("car:addComponent('vehicleWheel', {lateralFriction = 'grippy'})").find("The property \"lateralFriction\" of the \"vehicleWheel\" component takes an array."), std::string::npos);
-    EXPECT_NE(lua("component:set('drive', 'legs')").find("The property \"drive\" of the \"vehicle\" component takes the name of one of its values."), std::string::npos);
+    EXPECT_NE(lua("car:addComponent('vehicleWheel3d', {spokes = 3})").find("The \"vehicleWheel3d\" component has no property \"spokes\"."), std::string::npos);
+    EXPECT_NE(lua("car:addComponent('vehicleWheel3d', {lateralFriction = 'grippy'})").find("The property \"lateralFriction\" of the \"vehicleWheel3d\" component takes an array."), std::string::npos);
+    EXPECT_NE(lua("component:set('drive', 'legs')").find("The property \"drive\" of the \"vehicle3d\" component takes the name of one of its values."), std::string::npos);
     EXPECT_NE(lua("loose.gear = 2").find("The vehicle has not built yet, so it has no gearbox."), std::string::npos);
-    EXPECT_NE(lua("physics3d.vehicle(car:addComponent('animator'))").find("A vehicle handle needs a component of the type \"vehicle\"."), std::string::npos);
-    EXPECT_EQ(lua("car:removeComponent('vehicle') return tostring(vehicle.valid)"), "false");
+    EXPECT_NE(lua("physics3d.vehicle(car:addComponent('animator3d'))").find("A vehicle handle needs a component of the type \"vehicle3d\"."), std::string::npos);
+    EXPECT_EQ(lua("car:removeComponent('vehicle3d') return tostring(vehicle.valid)"), "false");
 }
 
 // A crate of nodes falls onto the floor with its node, its body answers through `physics3d.body` once it built, and its sync takes the names of its directions.
@@ -94,16 +94,16 @@ TEST_F(VehicleComponentLuaTest, DropsACrateOfNodes) {
     // clang-format off
     fixture.runLua(R"(
         crate = tree:add({name = 'crate', position = m.vec3(0, 3, 0)})
-        component = crate:addComponent('body', {shape = 'box', size = m.vec3(1, 1, 1), mass = 20})
+        component = crate:addComponent('body3d', {shape = 'box', size = m.vec3(1, 1, 1), mass = 20})
         before = tostring(physics3d.body(component))
     )");
     // clang-format on
 
     drive(150);
     EXPECT_EQ(lua("local body = physics3d.body(component) return string.format('%s %.1f %.0f %s %s', before, crate.worldPosition.y, body.mass, body.type, component:get('shape'))"), "nil 0.5 20 dynamic box");
-    EXPECT_NE(lua("tree:add({}):addComponent('body', {shape = 'cone'})").find("shape"), std::string::npos);
-    EXPECT_EQ(lua("return component:get('sync') .. ' ' .. tree:add({}):addComponent('body', {type = 'kinematic', sync = 'body'}):get('sync')"), "type body");
-    EXPECT_NE(lua("tree:add({}):addComponent('body', {sync = 'both'})").find("sync"), std::string::npos);
+    EXPECT_NE(lua("tree:add({}):addComponent('body3d', {shape = 'cone'})").find("shape"), std::string::npos);
+    EXPECT_EQ(lua("return component:get('sync') .. ' ' .. tree:add({}):addComponent('body3d', {type = 'kinematic', sync = 'body'}):get('sync')"), "type body");
+    EXPECT_NE(lua("tree:add({}):addComponent('body3d', {sync = 'both'})").find("sync"), std::string::npos);
 }
 
 } // namespace haylen::lua::physics3d

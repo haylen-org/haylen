@@ -33,7 +33,7 @@ The field [`animation3d.faceExpressions`](#animation3dfaceexpressions) lists the
 
 ### The boneAttachment component
 
-A component of the type `boneAttachment` of [`haylen.nodes3d`](nodes3d.md) places its node at a bone of the pose of the nearest [`Animator3D`](#animator3d) above it, in the late phase of each frame, as the [3D animation guide](../3d/animation.md#nodes-that-follow-a-bone) explains. It works through `node:addComponent('boneAttachment', properties)` and the members of `Component3D`, with these properties:
+A component of the type `boneAttachment3d` of [`haylen.nodes3d`](nodes3d.md) places its node at a bone of the pose of the nearest [`Animator3D`](#animator3d) above it, in the late phase of each frame, as the [3D animation guide](../3d/animation.md#nodes-that-follow-a-bone) explains. It works through `node:addComponent('boneAttachment3d', properties)` and the members of `Component3D`, with these properties:
 
 | Property | Kind | Default | Meaning |
 | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ A component of the type `boneAttachment` of [`haylen.nodes3d`](nodes3d.md) place
 | `offsetPosition` | vec3 | `{0, 0, 0}` | The offset in meters in the space of the bone. |
 | `offsetRotation` | quat | no turn | The turn from the bone. A rotation without a length raises `The bone attachment property "offsetRotation" takes a rotation with a length.`. |
 
-Another property raises `The "boneAttachment" component has no property "<name>".`. An attachment without its bone stays where it is and logs `The bone attachment of "<path>" finds no animator above it whose skeleton holds the bone "<bone>", so it stays where it is.` once.
+Another property raises `The "boneAttachment3d" component has no property "<name>".`. An attachment without its bone stays where it is and logs `The bone attachment of "<path>" finds no animator above it whose skeleton holds the bone "<bone>", so it stays where it is.` once.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -50,9 +50,9 @@ local nodes3d = require('haylen.nodes3d')
 
 local tree = nodes3d.newTree()
 local robot = tree:add({name = 'Robot', children = {{name = 'Lamp'}}})
-local animator = animation3d.animator(robot:addComponent('animator'))
+local animator = animation3d.animator(robot:addComponent('animator3d'))
 animator.skeleton = animation3d.newSkeleton({{name = 'Body'}, {name = 'Head', parent = 1, position = m.vec3(0, 1.6, 0)}})
-robot:find('Lamp'):addComponent('boneAttachment', {bone = 'Head', offsetPosition = m.vec3(0, 0.3, 0)})
+robot:find('Lamp'):addComponent('boneAttachment3d', {bone = 'Head', offsetPosition = m.vec3(0, 0.3, 0)})
 ```
 
 ### Enum names
@@ -352,7 +352,7 @@ scene.push({
 
 ## Animator3D
 
-An `Animator3D` is the handle of the `animator` component of a 3D node, which plays one of its clips by name in the update phase of the node trees. The tracks of the `position`, `rotation` and `scale` of bones of its skeleton move its pose, over the rest pose of the bones that no clip moves, then its layers go over the pose in order, and the tracks of nodes of its subtree, its own node included, move those nodes, found by their names when the clip starts. The [3D animation guide](../3d/animation.md#animators-on-nodes) explains how it works with the tree. Two handles of one animator compare equal with `==`. An animator joins [`haylen.snapshots`](snapshots.md) as a part with `snapshots.add(name, animator)`, which the [guide](../3d/animation.md#rolling-an-animator-back) explains. Once its component is removed, `valid` is `false` and every other member raises `The node "<path>" holds no "animator" component.`.
+An `Animator3D` is the handle of the `animator3d` component of a 3D node, which plays one of its clips by name in the update phase of the node trees. The tracks of the `position`, `rotation` and `scale` of bones of its skeleton move its pose, over the rest pose of the bones that no clip moves, then its layers go over the pose in order, and the tracks of nodes of its subtree, its own node included, move those nodes, found by their names when the clip starts. The [3D animation guide](../3d/animation.md#animators-on-nodes) explains how it works with the tree. Two handles of one animator compare equal with `==`. An animator joins [`haylen.snapshots`](snapshots.md) as a part with `snapshots.add(name, animator)`, which the [guide](../3d/animation.md#rolling-an-animator-back) explains. Once its component is removed, `valid` is `false` and every other member raises `The node "<path>" holds no "animator3d" component.`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -362,7 +362,7 @@ An `Animator3D` is the handle of the `animator` component of a 3D node, which pl
 | `time` | number | read and write | The time in the clip, as `ClipPlayer3D` has it, or the time the next clip starts at while none plays. |
 | `speed` | number | read and write | How fast it plays, negative to play backward. |
 | `paused` | boolean | read and write | Whether the time stands still, for the clip, the clips of the layers and their fades. |
-| `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. Another name raises `The property "loop" of the "animator" component takes the name of one of its values.` when set through the component. |
+| `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. Another name raises `The property "loop" of the "animator3d" component takes the name of one of its values.` when set through the component. |
 | `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
 | `skeleton` | Skeleton3D or nil | read and write | The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest, and nil takes the pose away. |
 | `clips` | list of Clip3D | read | The clips of the animator, in the order they joined it. |
@@ -370,7 +370,7 @@ An `Animator3D` is the handle of the `animator` component of a 3D node, which pl
 
 ### animation3d.animator(component)
 
-Returns the [`Animator3D`](#animator3d) handle of a `Component` of the type `animator` of [`haylen.nodes3d`](nodes3d.md), which `node:addComponent('animator', properties)` adds. Its properties are `clip` (default `''`, no clip), `time` (default `0`), `speed` (default `1`), `loop` (default `'loop'`) and `paused` (default `false`), and another property raises `The "animator" component has no property "<name>".`. A `clip` that the animator lacks waits until a clip of that name joins it. A component of another type raises `An animator handle needs an "animator" component.`.
+Returns the [`Animator3D`](#animator3d) handle of a `Component` of the type `animator3d` of [`haylen.nodes3d`](nodes3d.md), which `node:addComponent('animator3d', properties)` adds. Its properties are `clip` (default `''`, no clip), `time` (default `0`), `speed` (default `1`), `loop` (default `'loop'`) and `paused` (default `false`), and another property raises `The "animator3d" component has no property "<name>".`. A `clip` that the animator lacks waits until a clip of that name joins it. A component of another type raises `An animator handle needs an "animator3d" component.`.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -378,7 +378,7 @@ local nodes3d = require('haylen.nodes3d')
 
 local tree = nodes3d.newTree()
 local door = tree:add({name = 'Door', children = {{name = 'Hinge'}}})
-local animator = animation3d.animator(door:addComponent('animator', {clip = 'open', speed = 2}))
+local animator = animation3d.animator(door:addComponent('animator3d', {clip = 'open', speed = 2}))
 ```
 
 ### animator:addClip(clip)
@@ -470,7 +470,7 @@ local document = gltf.read('models/robot.glb')
 local skeleton = animation3d.skeletonFromGltf(document, document.skins[1])
 local tree = nodes3d.newTree()
 local robot = tree:add({name = 'Robot'})
-local animator = animation3d.animator(robot:addComponent('animator', {clip = 'wave', loop = 'once'}))
+local animator = animation3d.animator(robot:addComponent('animator3d', {clip = 'wave', loop = 'once'}))
 animator.skeleton = skeleton
 for _, clip in ipairs(animation3d.clipsFromGltf(document)) do
     animator:addClip(clip)

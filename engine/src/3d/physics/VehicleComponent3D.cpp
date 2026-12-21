@@ -70,7 +70,7 @@ void VehicleComponent3D::Pool::remove(std::size_t index) {
 void VehicleComponent3D::Pool::apply(std::size_t index) {
     Vehicle& vehicle = *vehicles[index];
     const Settings& settings = vehicle.settings;
-    constexpr std::string_view kComponent = "vehicle";
+    constexpr std::string_view kComponent = "vehicle3d";
     ComponentValues3D::requireFinite(kComponent, "size", settings.size);
     ComponentValues3D::requireFinite(kComponent, "mass", settings.mass);
     ComponentValues3D::requireFinite(kComponent, "centerOfMass", settings.centerOfMass);

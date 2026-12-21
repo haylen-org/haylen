@@ -25,7 +25,7 @@ template <> struct Type<haylen::animation3d::Animator3D> {
 
 namespace haylen::lua::animation3d {
 
-// Installs the `Animator3D` class of `haylen.animation3d`, the handle of the `animator` component of a 3D node: its clips, the clip it plays by name with its time, speed and loop mode, its layers with their weights and fades, the script nodes that weigh its layers from a Lua function, its skeleton with the model matrices of its pose, the values of its tracks, and listeners with owners for its events.
+// Installs the `Animator3D` class of `haylen.animation3d`, the handle of the `animator3d` component of a 3D node: its clips, the clip it plays by name with its time, speed and loop mode, its layers with their weights and fades, the script nodes that weigh its layers from a Lua function, its skeleton with the model matrices of its pose, the values of its tracks, and listeners with owners for its events.
 class Animator3DBinding final {
   public:
     static void install(lua_State* L);

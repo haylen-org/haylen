@@ -9,7 +9,7 @@
 
 namespace haylen::lua::animation3d {
 
-// Runs the `animator` component of 3D nodes and its `Animator3D` handle from Lua on the headless engine.
+// Runs the `animator3d` component of 3D nodes and its `Animator3D` handle from Lua on the headless engine.
 class Animator3DLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -29,7 +29,7 @@ class Animator3DLuaTest : public ::testing::Test {
             arm = animation3d.newSkeleton({{name = 'Root'}, {name = 'Hand', parent = 1}})
             tree = nodes3d.newTree()
             character = tree:add({name = 'Character', children = {{name = 'Hips'}}})
-            component = character:addComponent('animator', {clip = 'walk', loop = 'once'})
+            component = character:addComponent('animator3d', {clip = 'walk', loop = 'once'})
             animator = animation3d.animator(component)
         )");
         // clang-format on
@@ -168,15 +168,15 @@ TEST_F(Animator3DLuaTest, BlendsLayersByTheWeightsOfScriptNodes) {
 TEST_F(Animator3DLuaTest, ClonesAndRefuses) {
     fixture.runLua("animator:addClip(walk)");
     fixture.frames(15);
-    EXPECT_EQ(lua("local copy = animation3d.animator(character:clone():component('animator')) return string.format('%.2f %d %s', copy.time, #copy.clips, tostring(copy == animator))"), "0.25 1 false");
+    EXPECT_EQ(lua("local copy = animation3d.animator(character:clone():component('animator3d')) return string.format('%.2f %d %s', copy.time, #copy.clips, tostring(copy == animator))"), "0.25 1 false");
 
     EXPECT_NE(lua("animator.clip = 'run'").find("holds no clip named \"run\". Add the clip to the animator first."), std::string::npos);
     EXPECT_NE(lua("animator:addClip(walk)").find("holds a clip named \"walk\" already."), std::string::npos);
     EXPECT_NE(lua("animator:modelMatrix('Hand')").find("The animator has no skeleton, so it has no pose."), std::string::npos);
-    EXPECT_NE(lua("character:find('Hips'):addComponent('animator', {volume = 1})").find("The \"animator\" component has no property \"volume\"."), std::string::npos);
-    EXPECT_NE(lua("component:set('loop', 'twice')").find("The property \"loop\" of the \"animator\" component takes the name of one of its values."), std::string::npos);
+    EXPECT_NE(lua("character:find('Hips'):addComponent('animator3d', {volume = 1})").find("The \"animator3d\" component has no property \"volume\"."), std::string::npos);
+    EXPECT_NE(lua("component:set('loop', 'twice')").find("The property \"loop\" of the \"animator3d\" component takes the name of one of its values."), std::string::npos);
     EXPECT_EQ(lua("component:remove() return tostring(animator.valid)"), "false");
-    EXPECT_NE(lua("return animator.time").find("holds no \"animator\" component."), std::string::npos);
+    EXPECT_NE(lua("return animator.time").find("holds no \"animator3d\" component."), std::string::npos);
 }
 
 } // namespace haylen::lua::animation3d

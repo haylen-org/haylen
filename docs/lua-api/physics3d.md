@@ -55,21 +55,21 @@ Every distance and position is in meters, every speed in meters per second, ever
 
 ### The body component
 
-The `body` component of a [3D node](nodes.md#component) builds a rigid body at the place of its node in the world that its tree is attached to with [`physics3d.attachTree`](#physics3dattachtreetree-world). A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built, unless the property `sync` chooses the other way. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
+The `body3d` component of a [3D node](nodes.md#component) builds a rigid body at the place of its node in the world that its tree is attached to with [`physics3d.attachTree`](#physics3dattachtreetree-world). A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built, unless the property `sync` chooses the other way. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
 
 ```lua
 local tree = nodes3d.newTree()
 physics3d.attachTree(tree, world)
-local ball = tree:add({position = m.vec3(0, 4, 0)}):addComponent('body', {shape = 'sphere', size = m.vec3(0.5, 0.5, 0.5), restitution = 0.6})
+local ball = tree:add({position = m.vec3(0, 4, 0)}):addComponent('body3d', {shape = 'sphere', size = m.vec3(0.5, 0.5, 0.5), restitution = 0.6})
 ```
 
 #### physics3d.body(component)
 
-Returns the [`Body3D`](#body3d) that a [`Component`](nodes.md#component) of the type `body` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a node needs a component of the type "body".`.
+Returns the [`Body3D`](#body3d) that a [`Component`](nodes.md#component) of the type `body3d` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a node needs a component of the type "body3d".`.
 
 #### Body component properties
 
-The properties of the `body` component, which `node:addComponent('body', options)` takes and `component:set` changes.
+The properties of the `body3d` component, which `node:addComponent('body3d', options)` takes and `component:set` changes.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ The properties of the `body` component, which `node:addComponent('body', options
 | `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
 | `sync` | string | `'type'` | Which follows the other: `'type'` lets the type decide, `'body'` makes the node follow the body, and `'node'` makes the body move to its node through its velocities over each frame. A static body keeps `'type'`. |
 
-Another key raises `The "body" component has no property "<key>".`, a number that is not finite raises a sentence such as `The property "friction" of the "body" component takes a finite number.`, a static body with another sync raises `The property "sync" of the "body" component of a static body must be "type", since a static body never moves.`, and a body that does not build, such as one of a size that is not positive, raises `The body of the node "<path>" does not build.` with the reason in the update that builds it.
+Another key raises `The "body3d" component has no property "<key>".`, a number that is not finite raises a sentence such as `The property "friction" of the "body3d" component takes a finite number.`, a static body with another sync raises `The property "sync" of the "body3d" component of a static body must be "type", since a static body never moves.`, and a body that does not build, such as one of a size that is not positive, raises `The body of the node "<path>" does not build.` with the reason in the update that builds it.
 
 ### Contacts and events
 
@@ -1524,15 +1524,15 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 
 ## Vehicle3D
 
-A `Vehicle3D`, named `haylen.Vehicle3D` in messages, is the handle of the `vehicle` component of a [3D node](nodes.md#component), a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel` component are its wheels. The component builds a [`WheeledVehicle3D`](#wheeledvehicle3d) or a [`TrackedVehicle3D`](#trackedvehicle3d) in the world that its tree is attached to, and after every update of the scene it moves its node to the chassis and poses the children of its wheel nodes, as the [guide](../3d/physics.md#vehicles-made-of-nodes) explains. Two handles compare equal with `==` when they name the same component.
+A `Vehicle3D`, named `haylen.Vehicle3D` in messages, is the handle of the `vehicle3d` component of a [3D node](nodes.md#component), a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel3d` component are its wheels. The component builds a [`WheeledVehicle3D`](#wheeledvehicle3d) or a [`TrackedVehicle3D`](#trackedvehicle3d) in the world that its tree is attached to, and after every update of the scene it moves its node to the chassis and poses the children of its wheel nodes, as the [guide](../3d/physics.md#vehicles-made-of-nodes) explains. Two handles compare equal with `==` when they name the same component.
 
 ```lua
 local tree = nodes3d.newTree()
 physics3d.attachTree(tree, world)
 local bike = tree:add({name = 'bike', position = m.vec3(0, 1, 0)})
-local frame = bike:addComponent('vehicle', {size = m.vec3(0.3, 0.5, 1.6), mass = 220, lean = true})
-bike:add({name = 'front', position = m.vec3(0, -0.3, -0.7)}):addComponent('vehicleWheel', {radius = 0.33, maxSteerAngle = 0.4})
-bike:add({name = 'rear', position = m.vec3(0, -0.3, 0.7)}):addComponent('vehicleWheel', {radius = 0.33, driven = true})
+local frame = bike:addComponent('vehicle3d', {size = m.vec3(0.3, 0.5, 1.6), mass = 220, lean = true})
+bike:add({name = 'front', position = m.vec3(0, -0.3, -0.7)}):addComponent('vehicleWheel3d', {radius = 0.33, maxSteerAngle = 0.4})
+bike:add({name = 'rear', position = m.vec3(0, -0.3, 0.7)}):addComponent('vehicleWheel3d', {radius = 0.33, driven = true})
 local ride = physics3d.vehicle(frame)
 ride.forward = 0.5
 ```
@@ -1547,11 +1547,11 @@ Ends the attachment of `tree`, whose vehicles let their chassis go at the next u
 
 ### physics3d.vehicle(component)
 
-Returns the `Vehicle3D` of a [`Component`](nodes.md#component) of the type `vehicle`. A component of another type raises `A vehicle handle needs a component of the type "vehicle".`.
+Returns the `Vehicle3D` of a [`Component`](nodes.md#component) of the type `vehicle3d`. A component of another type raises `A vehicle handle needs a component of the type "vehicle3d".`.
 
 ### The vehicle component
 
-The properties of the `vehicle` component, which `node:addComponent('vehicle', options)` takes and `component:set` changes. A change builds the vehicle again in the next update.
+The properties of the `vehicle3d` component, which `node:addComponent('vehicle3d', options)` takes and `component:set` changes. A change builds the vehicle again in the next update.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1566,11 +1566,11 @@ The properties of the `vehicle` component, which `node:addComponent('vehicle', o
 | `steeringSpeed` | number | `1.5` | How fast the steered wheels turn toward the steering, in radians per second. |
 | `maxPitchRollAngle` | number | `math.pi` | How far the chassis pitches or rolls before the vehicle holds it, in radians. |
 
-A value of another kind raises a sentence that names the property and what it takes, such as `The property "drive" of the "vehicle" component takes the name of one of its values.`, and another key raises `The "vehicle" component has no property "<key>".`. A vehicle that does not build, such as one on tracks whose wheels name no track, raises `The vehicle of the node "<path>" does not build.` with the reason in the update that builds it.
+A value of another kind raises a sentence that names the property and what it takes, such as `The property "drive" of the "vehicle3d" component takes the name of one of its values.`, and another key raises `The "vehicle3d" component has no property "<key>".`. A vehicle that does not build, such as one on tracks whose wheels name no track, raises `The vehicle of the node "<path>" does not build.` with the reason in the update that builds it.
 
-### The vehicleWheel component
+### The vehicleWheel3d component
 
-The properties of the `vehicleWheel` component of a child of a vehicle node. The wheel hangs from the place of its node, and its suspension reaches down from there.
+The properties of the `vehicleWheel3d` component of a child of a vehicle node. The wheel hangs from the place of its node, and its suspension reaches down from there.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1584,7 +1584,7 @@ The properties of the `vehicleWheel` component of a child of a vehicle node. The
 | `driven` | boolean | `false` | Whether the engine turns the wheel. A vehicle on tracks needs one driven wheel on each track. |
 | `track` | string | `'none'` | The track of the wheel of a vehicle on tracks, `'left'` or `'right'`. |
 
-Another key raises `The "vehicleWheel" component has no property "<key>".`, a value of another kind raises a sentence that names the property and what it takes, such as `The property "lateralFriction" of the "vehicleWheel" component takes an array.`, and a number that is not finite raises a sentence such as `The property "radius" of the "vehicleWheel" component takes a finite number.`.
+Another key raises `The "vehicleWheel3d" component has no property "<key>".`, a value of another kind raises a sentence that names the property and what it takes, such as `The property "lateralFriction" of the "vehicleWheel3d" component takes an array.`, and a number that is not finite raises a sentence such as `The property "radius" of the "vehicleWheel3d" component takes a finite number.`.
 
 ### Vehicle3D properties
 
@@ -2941,14 +2941,14 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The tracks of a 3D tracked vehicle need an "inertia" and a "differentialRatio" above zero and an "angularDamping" and a "maxBrakeTorque" of zero or more.` | Raised by `world:addTrackedVehicle`, as its section explains. |
 | `The "longitudinalFriction" and "lateralFriction" of the wheels of a 3D tracked vehicle must be finite numbers of zero or more.` | Raised by `world:addTrackedVehicle`, as its section explains. |
 | `The "forward" input of a 3D tracked vehicle goes from -1 to 1, its "leftRatio" and "rightRatio" from -1 to 1 without 0, and its "brake" from 0 to 1.` | Raised by [TrackedVehicle3D properties](#trackedvehicle3d-properties), as its section explains. |
-| `A vehicle handle needs a component of the type "vehicle".` | Raised by `physics3d.vehicle`, as its section explains. |
-| `The "vehicle" component has no property "<key>".` | Raised by [The vehicle component](#the-vehicle-component), as its section explains. |
+| `A vehicle handle needs a component of the type "vehicle3d".` | Raised by `physics3d.vehicle`, as its section explains. |
+| `The "vehicle3d" component has no property "<key>".` | Raised by [The vehicle component](#the-vehicle-component), as its section explains. |
 | `The vehicle of the node "<path>" does not build.` | Raised by [The vehicle component](#the-vehicle-component), as its section explains. |
-| `The "vehicleWheel" component has no property "<key>".` | Raised by [The vehicleWheel component](#the-vehiclewheel-component), as its section explains. |
+| `The "vehicleWheel3d" component has no property "<key>".` | Raised by [The vehicleWheel3d component](#the-vehiclewheel3d-component), as its section explains. |
 | `The vehicle has not built yet, so it has no gearbox. Attach its tree to a world with "physics3d.attachTree" first.` | Raised by [Vehicle3D properties](#vehicle3d-properties), as its section explains. |
 | `The vehicle has no world. Attach its tree to a world with "physics3d.attachTree" first.` | Raised by [Vehicle3D properties](#vehicle3d-properties), as its section explains. |
-| `A body of a node needs a component of the type "body".` | Raised by `physics3d.body`, as its section explains. |
-| `The "body" component has no property "<key>".` | Raised by [Body component properties](#body-component-properties), as its section explains. |
+| `A body of a node needs a component of the type "body3d".` | Raised by `physics3d.body`, as its section explains. |
+| `The "body3d" component has no property "<key>".` | Raised by [Body component properties](#body-component-properties), as its section explains. |
 | `The body of the node "<path>" does not build.` | Raised by [Body component properties](#body-component-properties), as its section explains. |
 | `The 3D boat was destroyed.` | Raised by [Boat3D](#boat3d), as its section explains. |
 | `A 3D boat needs the options "body", the dynamic body of its hull, and "water", a force field of the kind "buoyancy" that it floats on.` | Raised by `world:addBoat`, as its section explains. |
