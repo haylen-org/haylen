@@ -49,7 +49,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target
     throw std::runtime_error(std::format("Direct3D 11 runs on no GPU of this machine.{}", reasons.empty() ? " Windows lists no GPU." : reasons));
 }
 
-Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), extendedRangeAsked(options.extendedRange) {
+Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), extendedRangeAsked(options.extendedRange), displayP3Asked(options.displayP3) {
     createDevice(options.validation);
     extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *device.Get());
     capture = FrameCapture(renderdoc::Capturer::find(device.Get()), renderdoc::Capturer::kMissing);
@@ -1707,6 +1707,19 @@ gpu::Device::DynamicRange Device::getDynamicRange() const {
     }
 
     return {.missing = "The driver of the GPU shows no swapchain of half floats in linear light, which Windows needs for extended range, so the windows of the Direct3D 11 device show standard range."};
+}
+
+// Windows shows colors beyond sRGB only from swapchains of linear light, whose colors of sRGB below 0 and above 1 hold the colors of Display P3, so a window of standard range shows sRGB.
+gpu::Device::Gamut Device::getGamut() const {
+    if (!displayP3Asked) {
+        return {};
+    }
+
+    if (extendedRange) {
+        return {.displayP3 = true};
+    }
+
+    return {.missing = "Windows shows the colors of Display P3 only through a swapchain of extended range, so a window of standard range of the Direct3D 11 device shows the colors of sRGB. Set \"window.dynamicRange\" to \"extended\" in \"haylen.json\" for them."};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

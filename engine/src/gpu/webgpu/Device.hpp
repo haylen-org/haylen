@@ -49,7 +49,7 @@ class Device final : public gpu::Device {
     // Requests the adapter and the device that the options ask for, which the browser hands over in a later turn of the event loop, and returns whether `create` can run now.
     [[nodiscard]] static bool prepare(const DeviceOptions& options);
 
-    Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface, bool extended);
+    Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface, bool extended, bool wideGamut);
     ~Device() override;
 
     [[nodiscard]] Language getLanguage() const noexcept override;
@@ -125,6 +125,7 @@ class Device final : public gpu::Device {
 
     [[nodiscard]] CaptureSupport getCaptureSupport() const override;
     [[nodiscard]] DynamicRange getDynamicRange() const override;
+    [[nodiscard]] Gamut getGamut() const override;
     void beginCapture(const std::filesystem::path& path) override;
     [[nodiscard]] std::filesystem::path endCapture() override;
 
@@ -308,6 +309,7 @@ class Device final : public gpu::Device {
     std::vector<std::unique_ptr<Swapchain>> surfaces;
     // The format of every canvas, half floats for a device of extended range and otherwise the one that the browser prefers for the whole page, and the samples of the canvas of the window, which every canvas draws with.
     const bool extendedRange;
+    const bool displayP3;
     const PixelFormat swapchainFormat;
     int swapchainSamples = 1;
     UploadRing uniformRing;

@@ -180,6 +180,7 @@ std::unique_ptr<gpu::Device> Device::createGpuDevice(const std::optional<gpu::Su
 
     auto device = std::make_unique<gpu::NullDevice>();
     device->setExtendedRange(options.extendedRange);
+    device->setDisplayP3(options.displayP3);
     device->detachSurface();
     if (surface) {
         device->attachSurface(*surface);

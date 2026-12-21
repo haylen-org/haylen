@@ -35,6 +35,7 @@
 #include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::core {
@@ -230,6 +231,9 @@ class Renderer3D final : public graphics::FrameSource {
 
     // The brightest light that the screen shows as a multiple of the white of standard content, which the tone mappings of the views on the screen map their light to, while views of render targets and captures keep the standard range. The 3D plugin hands the renderer the headroom of the display of the window in every frame for a GPU device of extended range, and 1 otherwise. Throws `std::invalid_argument` for a number below 1.
     void setScreenHeadroom(float value);
+
+    // The colors that the screen shows, whose gamut the views on the screen with a camera of sRGB output fit their light into: sRGB, or Display P3 for a window whose swapchain shows it, as `gpu::Device::getGamut` tells, where those views write the colors beyond sRGB as colors of sRGB whose curve continues below 0, which the image of the screen keeps until the frame composer takes it to the swapchain. The 3D plugin hands the renderer the colors of the window as it starts. Throws `std::invalid_argument` for linear colors, which no screen shows.
+    void setScreenColorSpace(graphics::Texture::ColorSpace value);
 
     [[nodiscard]] std::uint32_t getLightBudget() const noexcept;
 

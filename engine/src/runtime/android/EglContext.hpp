@@ -3,7 +3,9 @@
 #include <EGL/egl.h>
 #include <android/native_window.h>
 
+#include <array>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "haylen/gpu/GlContext.hpp"
@@ -23,6 +25,7 @@ class EglContext final : public gpu::GlContext {
     void swapBuffers() override;
     void setSwapInterval(int value) override;
     [[nodiscard]] void* getProcAddress(const char* name) override;
+    [[nodiscard]] std::string showDisplayP3() override;
 
     // Draws into the window from now on, which it may already do. Throws `std::runtime_error` when EGL cannot make a surface of it.
     void attachWindow(ANativeWindow& window);
@@ -51,12 +54,14 @@ class EglContext final : public gpu::GlContext {
     [[nodiscard]] bool isExact(EGLConfig candidate, EGLint samples) const;
     [[nodiscard]] EGLint readAttribute(EGLConfig candidate, EGLint attribute) const;
     [[nodiscard]] bool hasExtension(const char* name) const;
+    [[nodiscard]] std::array<EGLint, 3> getSurfaceAttributes() const noexcept;
 
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLConfig config = nullptr;
     EGLContext context = EGL_NO_CONTEXT;
     EGLSurface surface = EGL_NO_SURFACE;
     ANativeWindow* attached = nullptr;
+    bool displayP3 = false;
     bool lost = false;
 };
 

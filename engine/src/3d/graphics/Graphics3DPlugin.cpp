@@ -18,6 +18,7 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -54,6 +55,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     composer.addSource(*renderer);
     renderer->setDrawings(debug::DrawingsClient(drawingsObject));
     extendedRange = engine.getGraphics().getGpu().getDynamicRange().extended;
+    renderer->setScreenColorSpace(engine.getGraphics().getGpu().getGamut().displayP3 ? graphics::Texture::ColorSpace::DisplayP3 : graphics::Texture::ColorSpace::Srgb);
 
     // The transitions of 3D read the depth of the scenes in the format of 3D views, where the device samples it.
     const gpu::Device::PixelFormat format = renderer->getDepthFormat();

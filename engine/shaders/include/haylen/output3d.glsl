@@ -12,7 +12,7 @@
 @end
 
 @block haylen_output3d_fragment
-// The settings: the lines that the view covers in the first number, 0 for all of them, 1 for columns and 2 for rows, the parity of those lines in the second, 1 in the third when the camera grades its colors, and in the fourth 1 when the output writes the linear colors of the display for the effects of the display in place of the encoded colors of the output, or 2 when it writes the added light alone in those colors. The area is the rectangle that the view covers, in pixels of the destination from its top-left corner. The grading takes the light through the rows of its matrix of white balance, hue and saturation, then its contrast, in the fourth number of the first row, around middle gray, and after the curve takes the colors through the brightness, in the fourth number of the second row, the lift, the inverse of the gamma and the gain. The fourth number of the third row is the white point of the curve of Reinhard, and the look of AgX is its slope, its power and, in the fourth number of the slope, its saturation, with 1 in the fourth number of the power for a look other than the base. The fourth number of `lut` is 1 for a view of 8 bits, whose image holds its light compressed. The rows of `to_output` take light from the primaries of sRGB to those of the output and the rows of `from_output` back, `output_space` holds the weights of the luminance of the output and 1 in its fourth number when the output encodes its colors with the curve of sRGB, `tone_settings` holds the four numbers of the camera that a tone mapping reads as it likes, and `display` holds the peak of the display in its first number.
+// The settings: the lines that the view covers in the first number, 0 for all of them, 1 for columns and 2 for rows, the parity of those lines in the second, 1 in the third when the camera grades its colors, and in the fourth 1 when the output writes the linear colors of the display for the effects of the display in place of the encoded colors of the output, or 2 when it writes the added light alone in those colors. The area is the rectangle that the view covers, in pixels of the destination from its top-left corner. The grading takes the light through the rows of its matrix of white balance, hue and saturation, then its contrast, in the fourth number of the first row, around middle gray, and after the curve takes the colors through the brightness, in the fourth number of the second row, the lift, the inverse of the gamma and the gain. The fourth number of the third row is the white point of the curve of Reinhard, and the look of AgX is its slope, its power and, in the fourth number of the slope, its saturation, with 1 in the fourth number of the power for a look other than the base. The fourth number of `lut` is 1 for a view of 8 bits, whose image holds its light compressed. The rows of `to_output` take light from the primaries of sRGB to those of the output and the rows of `from_output` back, `output_space` holds the weights of the luminance of the output and in its fourth number 1 when the output encodes its colors with the curve of sRGB, or 2 when it writes the colors of a screen of Display P3 in the primaries of sRGB, whose curve continues below 0 for the colors beyond sRGB, `tone_settings` holds the four numbers of the camera that a tone mapping reads as it likes, and `display` holds the peak of the display in its first number.
 layout(binding=0) uniform output3d_params {
     vec4 settings;
     vec4 area;
@@ -58,6 +58,7 @@ out vec4 frag_color;
 @include_block haylen_tone3d
 
 @include_block haylen_encode3d
+@include_block haylen_wide3d
 @include_block haylen_srgb3d
 @include_block haylen_lines3d
 
@@ -106,6 +107,12 @@ vec3 haylen_output_light(vec3 straight, float exposure) {
         vec3 table = texture(sampler3D(lut_texture, lut_sampler), standard * lut.x + lut.y).rgb;
         encoded = clamp(mix(standard, table, lut.z) + (encoded - standard), 0.0, top);
 #endif
+    }
+
+    // A view on a screen of Display P3 fits its light into that gamut and hands it back in the primaries of sRGB, with channels below 0 for the colors beyond sRGB.
+    if (output_space.a > 1.5) {
+        vec3 light = haylen_from_output(haylen_decode_srgb(encoded));
+        return settings.w > 0.5 ? light : haylen_encode_extended(light);
     }
 
     return settings.w > 0.5 && encodes ? haylen_decode_srgb(encoded) : encoded;

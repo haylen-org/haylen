@@ -58,6 +58,9 @@ class Device final : public gpu::Device {
         // Asks for swapchains of half floats in the extended sRGB color space, where the loader and the surface offer them.
         bool extendedRange = false;
 
+        // Asks for swapchains of eight bits a channel in the color space of Display P3 for a device of standard range, where the loader and the surface offer them.
+        bool displayP3 = false;
+
         // Draws with dynamic rendering where the GPU has it. Turned off, the device records render passes on every GPU, which tests use to run that path where dynamic rendering exists.
         bool dynamicRendering = true;
     };
@@ -138,6 +141,7 @@ class Device final : public gpu::Device {
 
     [[nodiscard]] CaptureSupport getCaptureSupport() const override;
     [[nodiscard]] DynamicRange getDynamicRange() const override;
+    [[nodiscard]] Gamut getGamut() const override;
     void beginCapture(const std::filesystem::path& path) override;
     [[nodiscard]] std::filesystem::path endCapture() override;
 
@@ -382,6 +386,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] const Swapchain* findTargetSwapchain() const noexcept;
     // The color format of the swapchains that exist, or `VK_FORMAT_UNDEFINED` while none does.
     [[nodiscard]] VkFormat getDrawnFormat() const noexcept;
+    [[nodiscard]] VkColorSpaceKHR chooseColorSpace() const noexcept;
     void updateSwapchainTarget();
     [[nodiscard]] bool acquireSwapchainImage(SurfaceChain& chain);
 
@@ -444,8 +449,9 @@ class Device final : public gpu::Device {
     PFN_vkCmdEndRendering endRenderingCommand = nullptr;
     bool dynamicRendering = false;
     bool labels = false;
-    // The color space that the swapchains ask for, extended sRGB for a device of extended range whose loader offers it.
+    // The color space that the swapchains ask for, extended sRGB for a device of extended range and Display P3 for one of standard range that asks for it, where the loader offers them.
     bool extendedRange = false;
+    bool displayP3 = false;
     VkColorSpaceKHR colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
     // Whether a pass that keeps the depth of a format without stencil also stores it and keeps the stencil, which the driver issues ask of a driver that reads such depth as cleared otherwise.
     bool storeKeptDepth = false;

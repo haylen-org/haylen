@@ -16,8 +16,8 @@ class Swapchain final {
   public:
     static constexpr Device::PixelFormat kDepthFormat = Device::PixelFormat::Depth24Stencil8;
 
-    // The canvas of the surface draws in the format and with the samples of the swapchain pipelines of the device. A canvas of half floats asks the browser for the extended tone mapping, which shows the light above the white of standard content on a display of high dynamic range, and configures itself at once, so the device knows whether the browser took it.
-    Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& target, Device::PixelFormat canvasFormat, int samples);
+    // The canvas of the surface draws in the format and with the samples of the swapchain pipelines of the device. A canvas of half floats asks the browser for the extended tone mapping, which shows the light above the white of standard content on a display of high dynamic range, a canvas of eight bits that asks for Display P3 asks the browser for that color space, and the canvas configures itself at once, so the device knows whether the browser took them.
+    Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& target, Device::PixelFormat canvasFormat, int samples, bool displayP3);
     Swapchain(const Swapchain&) = delete;
     Swapchain& operator=(const Swapchain&) = delete;
     ~Swapchain();
@@ -51,6 +51,11 @@ class Swapchain final {
         return extended;
     }
 
+    // Whether the browser shows the canvas of eight bits in the colors of Display P3, which it tells once the canvas is configured.
+    [[nodiscard]] bool showsDisplayP3() const noexcept {
+        return shownP3;
+    }
+
     // The size of the drawable that the attachments of the frame have, which a new size of the surface changes only from the next frame.
     [[nodiscard]] int getWidth() const noexcept;
     [[nodiscard]] int getHeight() const noexcept;
@@ -72,6 +77,8 @@ class Swapchain final {
     bool configured = false;
     bool stale = true;
     bool extended = false;
+    bool askedP3 = false;
+    bool shownP3 = false;
     WGPUTexture frameTexture = nullptr;
     WGPUTextureView frameView = nullptr;
     WGPUTexture multisampled = nullptr;

@@ -40,7 +40,7 @@ EglContext::EglContext(int sampleCount, bool validation) : display(eglGetDisplay
 // A window surface of EGL on another window, which the context of the activity draws into while it is current on it.
 class EglContext::Drawable final : public gpu::GlContext {
   public:
-    Drawable(EGLDisplay owner, EGLConfig windowConfig, EGLContext shared, ANativeWindow& window) : display(owner), context(shared), surface(eglCreateWindowSurface(owner, windowConfig, &window, nullptr)) {
+    Drawable(EGLDisplay owner, EGLConfig windowConfig, EGLContext shared, ANativeWindow& window, const EGLint* attributes) : display(owner), context(shared), surface(eglCreateWindowSurface(owner, windowConfig, &window, attributes)) {
         if (surface == EGL_NO_SURFACE) {
             throw std::runtime_error("EGL could not make a surface of the window of the output.");
         }
@@ -117,7 +117,8 @@ void EglContext::attachWindow(ANativeWindow& window) {
     }
 
     releaseWindow();
-    surface = eglCreateWindowSurface(display, config, &window, nullptr);
+    const std::array<EGLint, 3> attributes = getSurfaceAttributes();
+    surface = eglCreateWindowSurface(display, config, &window, attributes.data());
     if (surface == EGL_NO_SURFACE) {
         throw std::runtime_error("EGL could not make a surface of the window of the activity.");
     }
@@ -127,7 +128,32 @@ void EglContext::attachWindow(ANativeWindow& window) {
 }
 
 std::unique_ptr<gpu::GlContext> EglContext::makeDrawable(ANativeWindow& window) const {
-    return std::make_unique<Drawable>(display, config, context, window);
+    const std::array<EGLint, 3> attributes = getSurfaceAttributes();
+    return std::make_unique<Drawable>(display, config, context, window, attributes.data());
+}
+
+// The surfaces of Display P3 take the values that the device writes as encoded colors of that space, which the passthrough color space of EGL leaves as they are, and the window that the context draws into takes a new surface of that space at once.
+std::string EglContext::showDisplayP3() {
+    if (!hasExtension("EGL_KHR_gl_colorspace") || !hasExtension("EGL_EXT_gl_colorspace_display_p3_passthrough")) {
+        return "The EGL of this device makes no surface of Display P3, so the windows of OpenGL ES show the colors of sRGB.";
+    }
+
+    displayP3 = true;
+    if (attached != nullptr) {
+        ANativeWindow& window = *attached;
+        releaseWindow();
+        attachWindow(window);
+    }
+
+    return {};
+}
+
+std::array<EGLint, 3> EglContext::getSurfaceAttributes() const noexcept {
+    if (displayP3) {
+        return {EGL_GL_COLORSPACE_KHR, EGL_GL_COLORSPACE_DISPLAY_P3_PASSTHROUGH_EXT, EGL_NONE};
+    }
+
+    return {EGL_NONE, EGL_NONE, EGL_NONE};
 }
 
 // The context stays current on no surface, which EGL_KHR_surfaceless_context of every device with OpenGL ES 3 allows.

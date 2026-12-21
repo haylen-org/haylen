@@ -2,6 +2,8 @@
 
 #include <emscripten/html5_webgl.h>
 
+#include <string>
+
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/gpu/GlContext.hpp"
 
@@ -25,6 +27,7 @@ class GlContext final : public gpu::GlContext {
     [[nodiscard]] bool isLost() const;
     [[nodiscard]] int getLossCount() const noexcept override;
     void restore();
+    [[nodiscard]] std::string showDisplayP3() override;
 
   private:
     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context = 0;

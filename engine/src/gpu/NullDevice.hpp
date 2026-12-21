@@ -201,9 +201,11 @@ class NullDevice final : public Device {
 
     [[nodiscard]] CaptureSupport getCaptureSupport() const override;
     [[nodiscard]] DynamicRange getDynamicRange() const override;
+    [[nodiscard]] Gamut getGamut() const override;
 
-    // Takes the range of `DeviceOptions::extendedRange` that the factory of the device read, which any null device makes.
+    // Takes the range of `DeviceOptions::extendedRange` and the colors of `DeviceOptions::displayP3` that the factory of the device read, which any null device makes.
     void setExtendedRange(bool value) noexcept;
+    void setDisplayP3(bool value) noexcept;
     void beginCapture(const std::filesystem::path& path) override;
     [[nodiscard]] std::filesystem::path endCapture() override;
 
@@ -386,6 +388,7 @@ class NullDevice final : public Device {
     // The samples of the window, which the surfaces beyond it draw with too.
     int surfaceSamples = 1;
     bool extendedRange = false;
+    bool displayP3 = false;
     std::unordered_map<int, Surface> addedSurfaces;
     int nextSurface = 1;
 

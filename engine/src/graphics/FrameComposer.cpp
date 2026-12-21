@@ -57,15 +57,20 @@ struct FrameComposer::State {
     static constexpr int kTurnBlock = 1;
     static constexpr int kSourceImage = 0;
 
-    // The filter program copies an image when the first of its settings is 2.
+    // The filter program copies an image when the first of its settings is 2, and takes its colors to encoded colors of Display P3 when the second is 1.
     static constexpr float kCopyMode = 2.0F;
+    static constexpr float kToDisplayP3 = 1.0F;
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
-    State(Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers) {}
+    State(Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange) {}
 
     Device& device;
     core::JobSystem& jobs;
+    // The range and the colors of the swapchains, which the device settles when it is made. The screen of a swapchain of Display P3 draws in the colors of sRGB into an image of half floats, which keeps the colors beyond sRGB below 0 and above 1, and a swapchain of standard range takes them as encoded colors of Display P3 as the image reaches it.
+    bool extendedRange = false;
+    bool displayP3 = false;
+    bool convertsToDisplayP3 = false;
     std::vector<FrameSource*> sources;
     ScreenCanvas* screenCanvas = nullptr;
     Viewport viewport;
@@ -343,19 +348,20 @@ void FrameComposer::renderCapture(std::size_t index) {
     endPass();
 }
 
-// The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, and a transparent window holds premultiplied colors. A screen whose entries read what lies under them draws into its image first, and the swapchain pass copies that image, then the image of a frame read back covers the visible area.
+// The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, and a transparent window holds premultiplied colors. A screen whose entries read what lies under them, or whose swapchain takes encoded colors of Display P3, draws into its image first, and the swapchain pass copies that image, then the image of a frame read back covers the visible area.
 void FrameComposer::renderScreen(bool transparent) {
     State& current = *state;
     const math::Color clear = transparent ? current.clearColor.getPremultiplied() : current.clearColor.withAlpha(1.0F);
-    const bool imaged = std::ranges::any_of(current.sources, [](const FrameSource* source) { return source->readsScreen(); });
+    const bool reads = std::ranges::any_of(current.sources, [](const FrameSource* source) { return source->readsScreen(); });
+    const bool imaged = reads || current.convertsToDisplayP3;
     if (imaged) {
         const math::Vec2 size = current.viewport.getFramebufferSize();
         const int width = std::max(1, static_cast<int>(std::lround(size.x)));
         const int height = std::max(1, static_cast<int>(std::lround(size.y)));
         if (!current.screenImage.isValid() || current.screenImage.getWidth() != width || current.screenImage.getHeight() != height) {
-            // The image of a screen of extended range holds half floats, so the light above the white of standard content reaches the swapchain.
-            const bool extended = current.device.getGpu().getDynamicRange().extended;
-            const gpu::Device::PixelFormat format = extended ? gpu::Device::PixelFormat::Rgba16Float : gpu::Device::PixelFormat::Rgba8;
+            // The image of a screen of extended range or of Display P3 holds half floats, so the light above the white of standard content and the colors beyond sRGB reach the swapchain.
+            const bool floats = current.extendedRange || current.displayP3;
+            const gpu::Device::PixelFormat format = floats ? gpu::Device::PixelFormat::Rgba16Float : gpu::Device::PixelFormat::Rgba8;
             current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}});
         }
 
@@ -439,7 +445,7 @@ void FrameComposer::beginImagePass(const RenderTarget& image, math::Color clear)
     ++state->stats.passes;
 }
 
-// Copies the whole image into an area of the open pass with the copy of the filter program, replacing what lies there or over it with colors premultiplied by their alpha.
+// Copies the whole image into an area of the open pass with the copy of the filter program, replacing what lies there or over it with colors premultiplied by their alpha, which a swapchain of Display P3 and standard range takes as encoded colors of that space.
 void FrameComposer::copy(const RenderTarget& image, const math::Rect2D& area, const FramePass& pass, bool over, Texture::Filter filter) {
     State& current = *state;
     gpu::Device& gpu = current.device.getGpu();
@@ -454,7 +460,8 @@ void FrameComposer::copy(const RenderTarget& image, const math::Rect2D& area, co
 
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(State::kIdentity, gpu.getPassTurns());
     const State::TurnParams turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
-    const State::CopyParams params{.settings = {State::kCopyMode, 0.0F, 0.0F, 0.0F}};
+    const bool converts = current.convertsToDisplayP3 && pass.kind == FramePass::Kind::Swapchain;
+    const State::CopyParams params{.settings = {State::kCopyMode, converts ? State::kToDisplayP3 : 0.0F, 0.0F, 0.0F}};
     gpu.applyUniforms(State::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(State::kCopyBlock, std::as_bytes(std::span(&params, 1)));
     gpu.draw(0, 3, 1);

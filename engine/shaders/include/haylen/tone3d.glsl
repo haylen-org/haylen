@@ -34,6 +34,19 @@ vec3 haylen_encode_srgb(vec3 linear) {
 }
 @end
 
+// The colors of a view on a screen of Display P3, which the screen keeps as colors of sRGB whose curve continues below 0 for the colors beyond sRGB, which a program pastes in with `@include_block haylen_wide3d` after `haylen_encode3d`. The curve encodes the size of each value and keeps its sign, and the clamp keeps linear colors of sRGB within the gamut of Display P3 up to a peak. The columns of each matrix are the primaries of one space seen in the other.
+@block haylen_wide3d
+vec3 haylen_encode_extended(vec3 linear) {
+    return sign(linear) * haylen_encode_srgb(abs(linear));
+}
+
+vec3 haylen_clamp_display_p3(vec3 linear, float peak) {
+    mat3 to_display_p3 = mat3(0.8224620, 0.0331942, 0.0170826, 0.1775379, 0.9668059, 0.0723974, 0.0, 0.0, 0.9105199);
+    mat3 to_srgb = mat3(1.2249401, -0.0420569, -0.0196375, -0.2249400, 1.0420568, -0.0786360, 0.0, 0.0, 1.0982736);
+    return to_srgb * clamp(to_display_p3 * linear, 0.0, peak);
+}
+@end
+
 // The lines of the display that an eye of a stereo view leaves to the other eye, which a program pastes in with `@include_block haylen_lines3d`. The first number of `lines` is 0 for a view that covers every line, 1 for one that covers alternate columns and 2 for alternate rows, its second number is the parity of the lines it covers, and `area` is the rectangle of the view in pixels of the destination from its top-left corner, whose coordinates give the lines in the turn of the display.
 @block haylen_lines3d
 bool haylen_skips_line(vec2 lines, vec4 area, vec2 uv) {

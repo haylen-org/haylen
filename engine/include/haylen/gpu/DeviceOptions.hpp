@@ -15,6 +15,9 @@ struct DeviceOptions {
 
     // Whether the swapchains of the device hold extended range, whose pixels are half floats of `Rgba16Float` that hold the colors of sRGB with its curve continued past 1, where 1 is the white of standard content, so everything drawn in standard range looks the same and a display of high dynamic range shows the light above that white. A device that makes no swapchain of extended range on its system makes standard ones, as `Device::getDynamicRange` tells.
     bool extendedRange = false;
+
+    // Whether the swapchains of the device show the colors of Display P3, whose red and green reach further than those of sRGB, with the curve of sRGB. A swapchain of standard range then takes encoded colors of Display P3, and one of extended range already holds them as colors of sRGB below 0 and above 1. A device whose system shows no Display P3 makes swapchains of sRGB, as `Device::getGamut` tells.
+    bool displayP3 = false;
 };
 
 } // namespace haylen::gpu

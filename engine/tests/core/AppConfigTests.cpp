@@ -253,6 +253,14 @@ TEST_F(AppConfigTest, ReadsTheDynamicRangeOfTheWindow) {
     EXPECT_EQ(config.toJson().at("window").at("dynamicRange"), "extended");
 }
 
+// An app asks for a window of Display P3, and its window shows the colors of sRGB otherwise.
+TEST_F(AppConfigTest, ReadsTheColorSpaceOfTheWindow) {
+    EXPECT_EQ(AppConfig::fromJson(Json::object()).window.colorSpace, platform::Window::ColorSpace::Srgb);
+    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"window": {"colorSpace": "displayP3"}})"));
+    EXPECT_EQ(config.window.colorSpace, platform::Window::ColorSpace::DisplayP3);
+    EXPECT_EQ(config.toJson().at("window").at("colorSpace"), "displayP3");
+}
+
 // The window tries the graphics APIs of the list first, each named once, and an empty list leaves the order of the platform.
 TEST_F(AppConfigTest, ReadsTheGraphicsApisTheWindowTriesFirst) {
     EXPECT_TRUE(AppConfig::fromJson(Json::object()).window.graphicsApis.empty());

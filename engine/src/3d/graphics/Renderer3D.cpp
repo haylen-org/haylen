@@ -615,8 +615,9 @@ struct Renderer3D::State {
         std::size_t debugFirst = 0;
         bool debugTests = false;
         bool onScreen = false;
-        // The brightest light that the output of the view reaches, the headroom of the screen for a view on the screen and 1 for every other destination.
+        // The brightest light that the output of the view reaches, the headroom of the screen for a view on the screen and 1 for every other destination, and whether the view fits its light into the gamut of a screen of Display P3 and writes it as colors of sRGB that continue below 0.
         float peak = 1.0F;
+        bool wideGamut = false;
         std::vector<Draw> outlineDraws;
         std::vector<float> outlineStyles;
 
@@ -1292,6 +1293,7 @@ struct Renderer3D::State {
     bool reducedMotion = false;
     float pixelsPerPoint = 1.0F;
     float screenHeadroom = 1.0F;
+    graphics::Texture::ColorSpace screenColorSpace = graphics::Texture::ColorSpace::Srgb;
     std::optional<graphics::Shader> outlineShader;
 
     // The drawers of the debug drawings of the views, the drawings of the debug plugin that they join, the drawing of the view that the drawings fill, the lines of the views of the frame with their shader, and whether the log told that lines draw over every surface or that a view left lines out.
@@ -5692,6 +5694,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.capture = sight.capture;
     view.onScreen = sight.capture == 0 && composer.getCurrentDestination() == 0;
     view.peak = view.onScreen ? screenHeadroom : 1.0F;
+    view.wideGamut = view.onScreen && screenColorSpace == graphics::Texture::ColorSpace::DisplayP3 && camera.outputColorSpace == graphics::Texture::ColorSpace::Srgb;
     const std::array<float, 16>& rows = sight.viewMatrix.values;
     view.debug->begin({rows[0], rows[4], rows[8]}, {rows[1], rows[5], rows[9]});
     view.tileFrame = sight.tileFrame;
@@ -5990,7 +5993,7 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     block.lookSlope = {look.slope.x, look.slope.y, look.slope.z, look.saturation};
     block.lookPower = {look.power.x, look.power.y, look.power.z, camera.post.agxLook == Camera3D::AgxLook::Base ? 0.0F : 1.0F};
     block.lut[3] = view.compresses ? 1.0F : 0.0F;
-    const OutputSpace space = getOutputSpace(camera.outputColorSpace);
+    const OutputSpace space = getOutputSpace(view.wideGamut ? graphics::Texture::ColorSpace::DisplayP3 : camera.outputColorSpace);
     for (std::size_t row = 0; row < 3; ++row) {
         const math::Vec3 to = space.toOutput.getRow(row);
         const math::Vec3 from = space.fromOutput.getRow(row);
@@ -5999,9 +6002,10 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     }
 
     const bool encodes = camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
-    block.outputSpace = {space.luminance.x, space.luminance.y, space.luminance.z, encodes ? 1.0F : 0.0F};
+    const float encoding = view.wideGamut ? 2.0F : 1.0F;
+    block.outputSpace = {space.luminance.x, space.luminance.y, space.luminance.z, encodes ? encoding : 0.0F};
     block.toneSettings = {camera.post.toneSettings.x, camera.post.toneSettings.y, camera.post.toneSettings.z, camera.post.toneSettings.w};
-    block.display = {view.peak, 0.0F, 0.0F, 0.0F};
+    block.display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F};
     if (!graded) {
         return block;
     }
@@ -6978,6 +6982,14 @@ void Renderer3D::setScreenHeadroom(float value) {
     state->screenHeadroom = value;
 }
 
+void Renderer3D::setScreenColorSpace(graphics::Texture::ColorSpace value) {
+    if (value == graphics::Texture::ColorSpace::Linear) {
+        throw std::invalid_argument("The screen that the 3D renderer draws its views onto shows the colors of sRGB or of Display P3, never linear colors.");
+    }
+
+    state->screenColorSpace = value;
+}
+
 void Renderer3D::setPixelsPerPoint(float value) {
     if (!std::isfinite(value) || value <= 0.0F) {
         throw std::invalid_argument("The pixels in a point of the screen that the 3D renderer draws outlines with must be a number above 0.");
@@ -7043,7 +7055,7 @@ void Renderer3D::State::presentColors(const View& view, const graphics::FramePas
     }
 
     gpu.applyBindings(bindings);
-    const PresentBlock present{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), encodes ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}, .display = {view.peak, 0.0F, 0.0F, 0.0F}};
+    const PresentBlock present{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), encodes ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F}};
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&present, 1)));
     gpu.draw(0, 3, 1);

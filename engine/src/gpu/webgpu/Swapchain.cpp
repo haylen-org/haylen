@@ -22,11 +22,18 @@ EM_JS(int, haylen_js_shows_extended_canvas, (WGPUSurface surface), {
     const configuration = typeof context.getConfiguration === "function" ? context.getConfiguration() : null;
     return configuration && configuration.toneMapping && configuration.toneMapping.mode === "extended" ? 1 : 0;
 });
+
+// The configuration that the canvas reports holds the color space of Display P3 only where the browser takes it.
+EM_JS(int, haylen_js_shows_display_p3_canvas, (WGPUSurface surface), {
+    const context = WebGPU.getJsObject(surface);
+    const configuration = typeof context.getConfiguration === "function" ? context.getConfiguration() : null;
+    return configuration && configuration.colorSpace === "display-p3" ? 1 : 0;
+});
 // clang-format on
 
 namespace haylen::gpu::webgpu {
 
-Swapchain::Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& target, Device::PixelFormat canvasFormat, int samples) : device(owner), canvas(target.canvas), format(canvasFormat), sampleCount(samples), size(target.size) {
+Swapchain::Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& target, Device::PixelFormat canvasFormat, int samples, bool displayP3) : device(owner), canvas(target.canvas), format(canvasFormat), sampleCount(samples), size(target.size), askedP3(displayP3) {
     if (target.kind != Surface::Kind::WebCanvas) {
         throw std::runtime_error("The WebGPU device draws only into the canvas of a page.");
     }
@@ -118,11 +125,16 @@ void Swapchain::configure() {
         management.colorSpace = WGPUPredefinedColorSpace_SRGB;
         management.toneMappingMode = WGPUToneMappingMode_Extended;
         configuration.nextInChain = &management.chain;
+    } else if (askedP3) {
+        management.colorSpace = WGPUPredefinedColorSpace_DisplayP3;
+        management.toneMappingMode = WGPUToneMappingMode_Standard;
+        configuration.nextInChain = &management.chain;
     }
 
     wgpuSurfaceConfigure(surface, &configuration);
     configured = true;
     extended = format == Device::PixelFormat::Rgba16Float && haylen_js_shows_extended_canvas(surface) == 1;
+    shownP3 = askedP3 && format != Device::PixelFormat::Rgba16Float && haylen_js_shows_display_p3_canvas(surface) == 1;
 
     depth = makeAttachment(Conversions::toTextureFormat(kDepthFormat), "haylen-swapchain-depth");
     depthView = wgpuTextureCreateView(depth, nullptr);

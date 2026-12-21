@@ -33,7 +33,13 @@ std::unique_ptr<gpu::Device> Device::create(Api flavour, const std::optional<Sur
         throw std::runtime_error("The OpenGL device draws through an OpenGL context, and the platform gave it no surface with one.");
     }
 
-    return std::make_unique<Device>(flavour, *surface, options.validation);
+    auto device = std::make_unique<Device>(flavour, *surface, options.validation);
+    if (options.displayP3) {
+        device->displayP3Asked = true;
+        device->displayP3Missing = surface->gl->showDisplayP3();
+    }
+
+    return device;
 }
 
 std::shared_ptr<Context> Device::makeContext(Api flavour, const Surface& surface) {
@@ -1876,6 +1882,15 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 
 gpu::Device::DynamicRange Device::getDynamicRange() const {
     return {.missing = "OpenGL, OpenGL ES and WebGL2 offer no swapchain of extended range that every driver takes, so their windows show standard range."};
+}
+
+// The context of the window tells whether its platform shows its drawables in the colors of Display P3, which the drawables beyond the window share.
+gpu::Device::Gamut Device::getGamut() const {
+    if (!displayP3Asked) {
+        return {};
+    }
+
+    return {.displayP3 = displayP3Missing.empty(), .missing = displayP3Missing};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

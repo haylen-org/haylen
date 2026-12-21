@@ -127,6 +127,7 @@ class Device final : public gpu::Device {
 
     [[nodiscard]] CaptureSupport getCaptureSupport() const override;
     [[nodiscard]] DynamicRange getDynamicRange() const override;
+    [[nodiscard]] Gamut getGamut() const override;
     void beginCapture(const std::filesystem::path& path) override;
     [[nodiscard]] std::filesystem::path endCapture() override;
 
@@ -259,6 +260,9 @@ class Device final : public gpu::Device {
     // The shader language of the programs, which reads storage buffers on a context whose stages read enough of them.
     Language language = Language::Glsl300es;
     GlContext* surfaceContext = nullptr;
+    // Whether the options asked for the colors of Display P3, and the sentence of the context of the window that says why it does not show them, empty where it does.
+    bool displayP3Asked = false;
+    std::string displayP3Missing;
     Surface::Size surfaceSize;
     std::optional<Surface::Size> nextSurfaceSize;
     int surfaceSamples = 1;

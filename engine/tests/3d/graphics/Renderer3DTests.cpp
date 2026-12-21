@@ -1366,6 +1366,53 @@ TEST(Renderer3DDeviceTest, MapsTheLightOfViewsOnTheScreenToTheHeadroomOfTheDispl
     EXPECT_THROW(renderer.setScreenHeadroom(0.5F), std::invalid_argument);
 }
 
+// A device of Display P3 has the views on the screen fit their light into that gamut and write it as colors of sRGB that continue below 0, which the output of each view reads from the encoding of its output space and the gamut of its display, and the renderer refuses a screen of linear colors.
+TEST(Renderer3DDeviceTest, FitsTheLightOfViewsOnTheScreenIntoTheGamutOfDisplayP3) {
+    // clang-format off
+    const auto makeDevice = [] {
+        auto device = std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, gpu::NullDevice::getDefaultCapabilities());
+        device->setDisplayP3(true);
+        return device;
+    };
+    // clang-format on
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data), .materials = {Material3D::create()}}));
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 10.0F};
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
+        engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+    }));
+    // clang-format on
+    auto& device = dynamic_cast<gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
+    device.setRecordingDraws(true);
+    fixture.frames(3);
+
+    // The block of the output holds twenty rows of four floats: the encoding is the last float of its eighteenth row and the gamut the second float of its last row.
+    constexpr std::size_t kOutputFloats = 80;
+    constexpr std::size_t kEncoding = 71;
+    constexpr std::size_t kGamut = 77;
+    std::vector<std::pair<float, float>> outputs;
+    for (const gpu::NullDevice::DrawRecord& draw : device.getLastDraws()) {
+        for (const auto& [slot, bytes] : draw.uniforms) {
+            if (bytes.size() == kOutputFloats * sizeof(float)) {
+                std::pair<float, float> read{};
+                std::memcpy(&read.first, bytes.data() + kEncoding * sizeof(float), sizeof(float));
+                std::memcpy(&read.second, bytes.data() + kGamut * sizeof(float), sizeof(float));
+                outputs.push_back(read);
+            }
+        }
+    }
+
+    EXPECT_EQ(outputs, (std::vector<std::pair<float, float>>{{2.0F, 1.0F}}));
+    Renderer3D& renderer = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
+    EXPECT_THROW(renderer.setScreenColorSpace(graphics::Texture::ColorSpace::Linear), std::invalid_argument);
+}
+
 // A device that filters no image of half floats draws the shadows of the variance filters with the percentage-closer filter and says so in the log once.
 TEST(Renderer3DDeviceTest, FiltersMomentsWithPcfWhereTheDeviceFiltersNoHalfFloats) {
     // clang-format off

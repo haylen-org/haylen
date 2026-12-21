@@ -155,7 +155,7 @@ struct Device::Native {
     // The number of the first frame, since the count of the frames that the GPU finished is 0 before any.
     static constexpr std::uint64_t kFirstFrame = 1;
 
-    Native(id<MTLDevice> metal, int swapchainSamples, bool extendedRange, bool debug);
+    Native(id<MTLDevice> metal, int swapchainSamples, bool extendedRange, bool displayP3, bool debug);
 
     [[nodiscard]] static Capabilities describe(id<MTLDevice> metal);
     [[nodiscard]] static bool hasTileMemory(id<MTLDevice> metal);
@@ -249,7 +249,7 @@ struct Device::Native {
     FrameCapture capture;
 };
 
-Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool extendedRange, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal), extendedRange), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing) {
+Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool extendedRange, bool displayP3, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal), extendedRange, displayP3), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing) {
 #if !TARGET_OS_SIMULATOR
     if ([metal supportsFamily:MTLGPUFamilyApple1]) {
         uniformAlignment = 16;
@@ -643,7 +643,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
         throw std::runtime_error(std::format("The GPU \"{}\" cannot draw the window with {} samples.", metal.name.UTF8String, samples));
     }
 
-    std::unique_ptr<Device> device(new Device(std::make_unique<Native>(metal, samples, options.extendedRange, options.validation)));
+    std::unique_ptr<Device> device(new Device(std::make_unique<Native>(metal, samples, options.extendedRange, options.displayP3, options.validation)));
     if (surface) {
         device->attachSurface(*surface);
     }
@@ -1800,7 +1800,7 @@ void Device::attachSurface(const Surface& surface) {
 
 int Device::addSurface(const Surface& surface) {
     native->rules.requireNoPass();
-    auto chain = std::make_unique<Swapchain>(native->device, native->retired, native->frameNumber, native->swapchain.getSampleCount(), native->swapchain.isMemoryless(), native->swapchain.isExtended());
+    auto chain = std::make_unique<Swapchain>(native->device, native->retired, native->frameNumber, native->swapchain.getSampleCount(), native->swapchain.isMemoryless(), native->swapchain.isExtended(), native->swapchain.showsDisplayP3());
     chain->attach(surface);
     const auto free = std::ranges::find_if(native->surfaces, [](const std::unique_ptr<Swapchain>& slot) { return slot == nullptr; });
     if (free != native->surfaces.end()) {
@@ -1860,6 +1860,10 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 
 gpu::Device::DynamicRange Device::getDynamicRange() const {
     return {.extended = native->swapchain.isExtended()};
+}
+
+gpu::Device::Gamut Device::getGamut() const {
+    return {.displayP3 = native->swapchain.showsDisplayP3()};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

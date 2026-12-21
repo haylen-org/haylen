@@ -244,6 +244,10 @@ gpu::Device::DynamicRange OffscreenSwapchain::getDynamicRange() const {
     return device->getDynamicRange();
 }
 
+gpu::Device::Gamut OffscreenSwapchain::getGamut() const {
+    return device->getGamut();
+}
+
 void OffscreenSwapchain::beginCapture(const std::filesystem::path& path) {
     device->beginCapture(path);
 }

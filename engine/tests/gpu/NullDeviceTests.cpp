@@ -672,6 +672,15 @@ TEST_F(NullDeviceTest, TakesTheRangeThatItsOptionsAskFor) {
     EXPECT_TRUE(device.getDynamicRange().missing.empty());
 }
 
+// The swapchains show the colors of Display P3 that the options of the device ask for, which the null device shows nowhere and so always makes.
+TEST_F(NullDeviceTest, TakesTheColorsThatItsOptionsAskFor) {
+    NullDevice device;
+    EXPECT_FALSE(device.getGamut().displayP3);
+    device.setDisplayP3(true);
+    EXPECT_TRUE(device.getGamut().displayP3);
+    EXPECT_TRUE(device.getGamut().missing.empty());
+}
+
 // The surface goes and comes back in turn between frames, a minimized window resizes it to no pixels, and a window shows its drawable at its size or larger, as when the app caps its pixel density.
 TEST_F(NullDeviceTest, TakesTheSurfaceInTurnBetweenFrames) {
     NullDevice device;

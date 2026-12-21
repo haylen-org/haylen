@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL_video.h>
 
+#include <string>
+
 #include "haylen/gpu/GlContext.hpp"
 
 namespace haylen::platform::sdl {
@@ -26,6 +28,7 @@ class GlContext final : public gpu::GlContext {
     [[nodiscard]] bool isLost() const;
     [[nodiscard]] int getLossCount() const noexcept override;
     void restore();
+    [[nodiscard]] std::string showDisplayP3() override;
 #endif
 
   private:

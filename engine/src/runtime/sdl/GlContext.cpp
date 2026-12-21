@@ -12,6 +12,7 @@
 #include "haylen/core/Log.hpp"
 
 #if defined(__EMSCRIPTEN__)
+#include "runtime/web/GlColorSpace.hpp"
 #include "runtime/web/GlContextLoss.hpp"
 #endif
 
@@ -66,6 +67,10 @@ int GlContext::getLossCount() const noexcept {
 
 void GlContext::restore() {
     platform::web::GlContextLoss::restore(reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context));
+}
+
+std::string GlContext::showDisplayP3() {
+    return platform::web::GlColorSpace::showDisplayP3(reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context));
 }
 #endif
 

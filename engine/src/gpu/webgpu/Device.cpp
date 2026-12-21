@@ -23,14 +23,14 @@ std::uintptr_t Device::countedGeneration = 0;
 std::uint64_t Device::finishedFrames = 0;
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions& options) {
-    return std::make_unique<Device>(Connection::take(), surface, options.extendedRange);
+    return std::make_unique<Device>(Connection::take(), surface, options.extendedRange, options.displayP3);
 }
 
 bool Device::prepare(const DeviceOptions& options) {
     return Connection::request(options) != Connection::Status::Pending;
 }
 
-Device::Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface, bool extended) : connection(std::move(owned)), device(connection->getDevice()), queue(connection->getQueue()), capabilities(describeCapabilities(*connection)), extendedRange(extended), swapchainFormat(extended ? PixelFormat::Rgba16Float : Swapchain::getPreferredFormat()), uniformRing(device, WGPUBufferUsage_Uniform, connection->getLimits().minUniformBufferOffsetAlignment, "haylen-uniforms"), uploads(device, WGPUBufferUsage_CopySrc, kCopyAlignment, "haylen-uploads"), mipmaps(device, connection->getLimits().minUniformBufferOffsetAlignment) {
+Device::Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface, bool extended, bool wideGamut) : connection(std::move(owned)), device(connection->getDevice()), queue(connection->getQueue()), capabilities(describeCapabilities(*connection)), extendedRange(extended), displayP3(wideGamut), swapchainFormat(extended ? PixelFormat::Rgba16Float : Swapchain::getPreferredFormat()), uniformRing(device, WGPUBufferUsage_Uniform, connection->getLimits().minUniformBufferOffsetAlignment, "haylen-uniforms"), uploads(device, WGPUBufferUsage_CopySrc, kCopyAlignment, "haylen-uploads"), mipmaps(device, connection->getLimits().minUniformBufferOffsetAlignment) {
     if (connection->hasFeature(WGPUFeatureName_TimestampQuery)) {
         timer = std::make_unique<GpuTimer>(device);
     }
@@ -1492,7 +1492,7 @@ void Device::detachSurface() {
 // A window that comes back with another sample count gives it to the swapchain pipelines and to the canvases beyond it, which draw through those pipelines.
 void Device::attachSurface(const Surface& surface) {
     rules.requireNoPass();
-    swapchain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, surface.sampleCount);
+    swapchain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, surface.sampleCount, displayP3);
     if (swapchain->getSampleCount() == swapchainSamples) {
         return;
     }
@@ -1510,7 +1510,7 @@ void Device::attachSurface(const Surface& surface) {
 // Another canvas draws through the swapchain pipelines, in the format that the browser prefers for every canvas and with the samples of the canvas of the window.
 int Device::addSurface(const Surface& surface) {
     rules.requireNoPass();
-    auto chain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, swapchainSamples);
+    auto chain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, swapchainSamples, displayP3);
 
     const auto free = std::ranges::find_if(surfaces, [](const std::unique_ptr<Swapchain>& slot) { return slot == nullptr; });
     if (free != surfaces.end()) {
@@ -1595,6 +1595,23 @@ gpu::Device::DynamicRange Device::getDynamicRange() const {
     }
 
     return {.missing = "This browser shows the canvas of the WebGPU device in standard range, since it takes no extended tone mapping of canvases."};
+}
+
+// A canvas of extended sRGB holds the colors of Display P3 below 0 and above 1, so a device of extended range shows them through a canvas of either kind that the browser took.
+gpu::Device::Gamut Device::getGamut() const {
+    if (!displayP3) {
+        return {};
+    }
+
+    if (swapchain && (swapchain->isExtended() || swapchain->showsDisplayP3())) {
+        return {.displayP3 = true};
+    }
+
+    if (extendedRange) {
+        return {.missing = "This browser shows the canvas of the WebGPU device in standard range, whose colors of sRGB hold no colors of Display P3."};
+    }
+
+    return {.missing = "This browser shows the canvas of the WebGPU device in the colors of sRGB, since it takes no canvas of Display P3."};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

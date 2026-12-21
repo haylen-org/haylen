@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <vector>
@@ -67,8 +68,9 @@ class Swapchain final {
         return acquired[frame];
     }
 
-    // The color format of the images, the one that the other swapchains of the device take where the surface offers it, and otherwise eight bits a channel without the conversion of sRGB formats, since the engine blends in the values it stores. A swapchain of extended sRGB takes half floats in that space where the surface offers them, and the standard format otherwise.
+    // The color format of the images, the one that the other swapchains of the device take where the surface offers it, and otherwise eight bits a channel without the conversion of sRGB formats, since the engine blends in the values it stores. A swapchain of extended sRGB takes half floats in that space, and one of Display P3 eight bits a channel in that space, where the surface offers them, and the standard format otherwise.
     [[nodiscard]] static VkSurfaceFormatKHR chooseFormat(std::span<const VkSurfaceFormatKHR> formats, VkFormat drawn, VkColorSpaceKHR space) noexcept;
+    [[nodiscard]] static std::optional<VkSurfaceFormatKHR> findFormat(std::span<const VkSurfaceFormatKHR> formats, std::initializer_list<VkFormat> preferred, VkColorSpaceKHR space) noexcept;
 
     // The present mode of the frames, which is FIFO with vertical sync and where the surface offers no other.
     [[nodiscard]] static VkPresentModeKHR choosePresentMode(std::span<const VkPresentModeKHR> modes, bool vsync) noexcept;

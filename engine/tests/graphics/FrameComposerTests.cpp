@@ -123,6 +123,23 @@ TEST_F(FrameComposerTest, DrawsTheScreenIntoAnImageWhileAnEntryReadsWhatLiesUnde
     EXPECT_EQ(composer.getStats().drawCalls, 1U);
 }
 
+// A swapchain of standard range that shows Display P3 takes encoded colors of that space, so the screen draws its colors of sRGB into an image, and the copy into the swapchain converts them.
+TEST_F(FrameComposerTest, DrawsTheScreenOfASwapchainOfDisplayP3IntoAnImage) {
+    getGpu().setDisplayP3(true);
+    FrameComposer wide{fixture.engine().getGraphics(), fixture.engine().getJobs()};
+    wide.addSource(first);
+    wide.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
+    static_cast<void>(wide.addEntry(first, 0, 0));
+    log.clear();
+    wide.endFrame(false);
+
+    EXPECT_EQ(log[3], "first composite 0 image");
+    ASSERT_EQ(getGpu().getLastFrame().passes.size(), 2U);
+    EXPECT_FALSE(getGpu().getLastFrame().passes[0].swapchain);
+    EXPECT_TRUE(getGpu().getLastFrame().passes[1].swapchain);
+    EXPECT_EQ(getGpu().getLastFrame().passes[1].draws, 1);
+}
+
 TEST_F(FrameComposerTest, EndsAFailedFrameAndLetsEverySourceDropIt) {
     composer.addSource(first);
     composer.addSource(second);

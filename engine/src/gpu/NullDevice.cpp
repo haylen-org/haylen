@@ -601,9 +601,17 @@ void NullDevice::setExtendedRange(bool value) noexcept {
     extendedRange = value;
 }
 
-// The null device makes the swapchain of any range, since it shows nothing.
+void NullDevice::setDisplayP3(bool value) noexcept {
+    displayP3 = value;
+}
+
+// The null device makes the swapchain of any range and any colors, since it shows nothing.
 Device::DynamicRange NullDevice::getDynamicRange() const {
     return {.extended = extendedRange};
+}
+
+Device::Gamut NullDevice::getGamut() const {
+    return {.displayP3 = displayP3};
 }
 
 void NullDevice::trim() {

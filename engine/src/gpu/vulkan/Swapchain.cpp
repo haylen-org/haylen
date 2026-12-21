@@ -57,27 +57,35 @@ Swapchain::~Swapchain() {
 
 VkSurfaceFormatKHR Swapchain::chooseFormat(std::span<const VkSurfaceFormatKHR> formats, VkFormat drawn, VkColorSpaceKHR space) noexcept {
     if (space == VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT) {
-        for (const VkFormat preferred : {drawn, VK_FORMAT_R16G16B16A16_SFLOAT}) {
-            const auto found = std::ranges::find_if(formats, [preferred](const VkSurfaceFormatKHR& offered) { return offered.format == preferred && offered.colorSpace == VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT; });
-            if (preferred != VK_FORMAT_UNDEFINED && found != formats.end()) {
-                return *found;
-            }
+        if (const std::optional<VkSurfaceFormatKHR> found = findFormat(formats, {drawn, VK_FORMAT_R16G16B16A16_SFLOAT}, space)) {
+            return *found;
         }
     }
 
-    for (const VkFormat preferred : {drawn, VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM}) {
-        if (preferred == VK_FORMAT_UNDEFINED) {
+    if (space == VK_COLOR_SPACE_DISPLAY_P3_NONLINEAR_EXT) {
+        if (const std::optional<VkSurfaceFormatKHR> found = findFormat(formats, {drawn, VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM}, space)) {
+            return *found;
+        }
+    }
+
+    const std::optional<VkSurfaceFormatKHR> standard = findFormat(formats, {drawn, VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM}, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR);
+    return standard ? *standard : formats.front();
+}
+
+// The first format of the list that the surface offers in the color space, where an undefined format of the list stands for none.
+std::optional<VkSurfaceFormatKHR> Swapchain::findFormat(std::span<const VkSurfaceFormatKHR> formats, std::initializer_list<VkFormat> preferred, VkColorSpaceKHR space) noexcept {
+    for (const VkFormat format : preferred) {
+        if (format == VK_FORMAT_UNDEFINED) {
             continue;
         }
 
-        for (const VkSurfaceFormatKHR& offered : formats) {
-            if (offered.format == preferred && offered.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
-                return offered;
-            }
+        const auto found = std::ranges::find_if(formats, [format, space](const VkSurfaceFormatKHR& offered) { return offered.format == format && offered.colorSpace == space; });
+        if (found != formats.end()) {
+            return *found;
         }
     }
 
-    return formats.front();
+    return std::nullopt;
 }
 
 // Without vsync the frames replace the waiting one without tearing where the surface allows it, and reach the screen at once otherwise. FIFO is the one mode that every surface offers, so a surface with neither shows the frames at the pace of the display.

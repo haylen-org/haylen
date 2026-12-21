@@ -127,6 +127,7 @@ class Device final : public gpu::Device {
 
     [[nodiscard]] CaptureSupport getCaptureSupport() const override;
     [[nodiscard]] DynamicRange getDynamicRange() const override;
+    [[nodiscard]] Gamut getGamut() const override;
     void beginCapture(const std::filesystem::path& path) override;
     [[nodiscard]] std::filesystem::path endCapture() override;
 
@@ -343,6 +344,8 @@ class Device final : public gpu::Device {
     // Whether the options asked for extended range, and whether the swapchains hold it, which the device settles when it is made from what the driver shows, with the format that their passes draw into and the shaders and constants of the pass that shows what they drew.
     bool extendedRangeAsked = false;
     bool extendedRange = false;
+    // Whether the options asked for the colors of Display P3, which only the swapchains of extended range show.
+    bool displayP3Asked = false;
     DXGI_FORMAT swapchainColor = direct3d::Formats::kSwapchainColor;
     Microsoft::WRL::ComPtr<ID3D11VertexShader> extendedVertex;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> extendedFragment;

@@ -803,6 +803,12 @@ class Device {
         std::string missing{};
     };
 
+    // The colors of the swapchains of the device: whether they show the colors of Display P3 that `DeviceOptions::displayP3` asked for when the device was made, and the sentence that says why the device makes no swapchain of Display P3 on this system, empty where it makes one. A swapchain of standard range that shows Display P3 takes encoded colors of Display P3, so whatever draws into it converts the colors of sRGB first, while a swapchain of extended range holds the colors of Display P3 as colors of sRGB below 0 and above 1 and takes them as they are.
+    struct Gamut {
+        bool displayP3 = false;
+        std::string missing{};
+    };
+
     // The layout of the pixels that the copy of a render target hands over, whatever the format of the image: four bytes a pixel, which clamp each channel to the range from 0 to 1, or four floats of 32 bits a pixel in the byte order of the machine, which keep each channel as the format stores it, above 1, below 0, infinite or not a number. Both give red, green, blue and alpha in that order, and a channel the format lacks reads as a sampler reads it, zero for color and one for alpha.
     enum class ReadbackLayout : std::uint8_t {
         Rgba8,
@@ -932,6 +938,7 @@ class Device {
     [[nodiscard]] virtual CaptureSupport getCaptureSupport() const = 0;
 
     [[nodiscard]] virtual DynamicRange getDynamicRange() const = 0;
+    [[nodiscard]] virtual Gamut getGamut() const = 0;
 
     // Starts recording every command of the device into a capture of its capture tool, between frames, at a path without its extension, which the tool adds. Throws `std::logic_error` without a capture tool or while a capture records, and `std::runtime_error` when the tool refuses to start.
     virtual void beginCapture(const std::filesystem::path& path) = 0;

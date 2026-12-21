@@ -87,6 +87,12 @@ class Window {
         Extended,
     };
 
+    // The colors that the window shows: the colors of sRGB, which every display shows, or the wider red and green of Display P3, with the same curve, where the GPU device makes a swapchain of Display P3, as `gpu::Device::getGamut` tells.
+    enum class ColorSpace : std::uint8_t {
+        Srgb,
+        DisplayP3,
+    };
+
     // Where and how the window goes fullscreen, as `enterFullscreen` describes. A mode with a refresh rate of 0 runs at the highest rate of its size.
     struct Fullscreen {
         std::string display;
@@ -239,6 +245,10 @@ template <> struct EnumNames<haylen::platform::Window::Redraw> : EnumTable<hayle
 
 template <> struct EnumNames<haylen::platform::Window::DynamicRange> : EnumTable<haylen::platform::Window::DynamicRange> {
     static constexpr std::array<Entry, 2> kNames{{{"standard", Value::Standard}, {"extended", Value::Extended}}};
+};
+
+template <> struct EnumNames<haylen::platform::Window::ColorSpace> : EnumTable<haylen::platform::Window::ColorSpace> {
+    static constexpr std::array<Entry, 2> kNames{{{"srgb", Value::Srgb}, {"displayP3", Value::DisplayP3}}};
 };
 
 template <> struct EnumNames<haylen::platform::Window::Cursor> : EnumTable<haylen::platform::Window::Cursor> {

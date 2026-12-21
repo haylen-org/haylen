@@ -450,6 +450,8 @@ A C++ plugin adds a shader the same way through `Renderer3D::addToneMapping`, so
 
 The `outputColorSpace` of a camera names the colors that its view writes into its destination. `'srgb'`, the default, writes the colors of sRGB, which the window of an app shows. `'displayP3'` writes the colors of Display P3, with its wider red and green and the same curve, for a render target that a screen of Display P3 shows or that the app saves as an image of that space, so the colors of textures of Display P3 that sRGB cannot show keep their saturation there. `'linear'` writes linear colors without the curve, for a render target of floats that later passes read as light, and with the tone mapping `'none'` it keeps the light above 1, so the target holds the high dynamic range of the view. Each color of the view comes into the gamut of the output with its hue kept before the curve, toward the gray of the same luminance, so a color that the output cannot show loses only the saturation that it lacks.
 
+A view on the screen keeps `'srgb'`, since the window and the 2D canvases over it hold the colors of sRGB. On a window of Display P3, which `window.colorSpace` of `haylen.json` asks for and the [RHI guide](../graphics/rhi.md#display-p3) describes, the renderer fits the light of such a view into the wider gamut of Display P3 instead and writes it as extended sRGB, whose channels go below 0 and above 1 for the colors outside sRGB, and the window shows those colors.
+
 ```lua
 local graphics = require('haylen.graphics')
 local graphics3d = require('haylen.graphics3d')

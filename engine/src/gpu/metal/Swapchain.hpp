@@ -24,7 +24,7 @@ class Swapchain final {
     static constexpr NSUInteger kDrawables = 2;
 
     // The objects that the swapchain lets go of wait in the retire queue of the device for the frame that the device records, which `frame` names.
-    Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory, bool extendedRange);
+    Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory, bool extendedRange, bool displayP3);
 
     // The frames in flight may still draw the drawable and the attachments, which then wait for them in the retire queue.
     ~Swapchain();
@@ -42,6 +42,10 @@ class Swapchain final {
 
     [[nodiscard]] bool isExtended() const noexcept {
         return extended;
+    }
+
+    [[nodiscard]] bool showsDisplayP3() const noexcept {
+        return wideGamut;
     }
 
     [[nodiscard]] MTLPixelFormat getColorFormat() const noexcept {
@@ -113,6 +117,7 @@ class Swapchain final {
     int sampleCount = 1;
     bool memoryless = false;
     bool extended = false;
+    bool wideGamut = false;
 };
 
 } // namespace haylen::gpu::metal

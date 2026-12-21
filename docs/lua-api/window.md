@@ -649,6 +649,21 @@ if range == 'standard' and missing then
 end
 ```
 
+### Color space
+
+#### window.colorSpace()
+
+Returns the colors that the window shows, `'srgb'` or `'displayP3'`, and `nil` or the sentence that says why the GPU device shows no Display P3 on this system. The key `window.colorSpace` of `haylen.json` asks for Display P3 before the app starts, since the GPU device settles it when it is made. A window of Display P3 shows the wider red and green of a display of that space in the colors of 3D scenes, while the canvases of 2D and the UI look the same as in a window of sRGB. The [RHI guide](../graphics/rhi.md#display-p3) lists the GPU devices that make it.
+
+```lua
+local window = require('haylen.window')
+
+local space, missing = window.colorSpace()
+if space == 'srgb' and missing then
+    print('Colors of sRGB:', missing)
+end
+```
+
 ### Folds and dual screens
 
 Foldable phones and tablets fold their screen along a line, and dual-screen devices join two screens with a hinge. The window reports that fold, the posture the device is held in and the segments of the window on each side of the fold. An app uses them to lay its content out around the fold. It may put a map on one side and its controls on the other, or a game on the top half and its buttons on the bottom half of a tabletop. Positions are in design units, like [`viewport.safeRect`](viewport.md#viewportsaferect). The event `windowFoldChanged` announces every change, such as when the device folds, unfolds or turns, or the window moves across the hinge.

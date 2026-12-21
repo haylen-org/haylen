@@ -235,6 +235,17 @@ TEST(WindowLuaTest, ShowsTheDynamicRangeThatHaylenJsonAsksFor) {
     EXPECT_EQ(standard.lua("local range, missing = window.dynamicRange() return range .. ' ' .. tostring(missing)"), "standard nil");
 }
 
+// The GPU device makes the swapchains of the colors that haylen.json asks for, which a script reads, and a window of sRGB gives no reason where the app asked for no other colors.
+TEST(WindowLuaTest, ShowsTheColorSpaceThatHaylenJsonAsksFor) {
+    test::LuaFixture wide({{"haylen.json", R"({"window": {"colorSpace": "displayP3"}})"}});
+    wide.runLua("window = require('haylen.window')");
+    EXPECT_EQ(wide.lua("local space, missing = window.colorSpace() return space .. ' ' .. tostring(missing)"), "displayP3 nil");
+
+    test::LuaFixture standard;
+    standard.runLua("window = require('haylen.window')");
+    EXPECT_EQ(standard.lua("local space, missing = window.colorSpace() return space .. ' ' .. tostring(missing)"), "srgb nil");
+}
+
 // The system gestures start as haylen.json asks, a script changes them later, and a restarted app starts again with the value of haylen.json.
 TEST(WindowLuaTest, AppliesTheSystemGesturesTheAppAsksFor) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"systemGestures": "autoHideIndicator"}})"}});

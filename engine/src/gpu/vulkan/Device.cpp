@@ -33,7 +33,7 @@
 namespace haylen::gpu::vulkan {
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions& options) {
-    return std::make_unique<Device>(surface, Settings{.validation = options.validation, .software = options.software, .lowPower = options.lowPower, .extendedRange = options.extendedRange});
+    return std::make_unique<Device>(surface, Settings{.validation = options.validation, .software = options.software, .lowPower = options.lowPower, .extendedRange = options.extendedRange, .displayP3 = options.displayP3});
 }
 
 Device::Device(const std::optional<Surface>& surface, const Settings& settings) : instance(std::make_unique<Instance>(settings.validation)), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, Context::Preference{.software = settings.software, .lowPower = settings.lowPower})), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), stagingMemory(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "haylen-staging"), uniformMemory(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "haylen-uniforms"), staging(stagingMemory, kStagingChunkSize, kFramesInFlight), uniforms(uniformMemory, kUniformChunkSize, kFramesInFlight), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
@@ -53,7 +53,8 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
         readDriverIssues();
         swapchainTarget.depth = context->getDepthStencilFormat();
         extendedRange = settings.extendedRange;
-        colorSpace = extendedRange && instance->hasSwapchainColorSpaces() ? VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT : VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+        displayP3 = settings.displayP3;
+        colorSpace = chooseColorSpace();
 
         if (surface) {
             SurfaceChain& window = *chains.front();
@@ -2570,6 +2571,42 @@ gpu::Device::DynamicRange Device::getDynamicRange() const {
     }
 
     return {.missing = "The Vulkan driver offers the window no swapchain of half floats in the extended sRGB color space, so it shows standard range."};
+}
+
+// A swapchain of extended sRGB holds the colors of Display P3 below 0 and above 1, so a device of extended range shows them through the window of either space that the window took.
+gpu::Device::Gamut Device::getGamut() const {
+    if (!displayP3) {
+        return {};
+    }
+
+    const std::unique_ptr<Swapchain>& window = chains.front()->swapchain;
+    const VkColorSpaceKHR shown = window ? window->getColorSpace() : colorSpace;
+    if (shown == VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT || shown == VK_COLOR_SPACE_DISPLAY_P3_NONLINEAR_EXT) {
+        return {.displayP3 = true};
+    }
+
+    if (!instance->hasSwapchainColorSpaces()) {
+        return {.missing = "The Vulkan loader of this system offers no color space of swapchains beyond standard sRGB, so the windows of the Vulkan device show the colors of sRGB."};
+    }
+
+    if (extendedRange) {
+        return {.missing = "The Vulkan driver offers the window no swapchain of extended range, whose extended sRGB holds the colors of Display P3, so it shows the colors of sRGB."};
+    }
+
+    return {.missing = "The Vulkan driver offers the window no swapchain in the color space of Display P3, so it shows the colors of sRGB."};
+}
+
+// The color space that the swapchains ask for, which needs the extension of the color spaces of swapchains beyond standard sRGB.
+VkColorSpaceKHR Device::chooseColorSpace() const noexcept {
+    if (!instance->hasSwapchainColorSpaces()) {
+        return VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+    }
+
+    if (extendedRange) {
+        return VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT;
+    }
+
+    return displayP3 ? VK_COLOR_SPACE_DISPLAY_P3_NONLINEAR_EXT : VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {
