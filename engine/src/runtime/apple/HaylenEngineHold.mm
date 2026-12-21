@@ -39,11 +39,11 @@ using haylen::platform::Player;
 }
 
 - (void)dealloc {
-    [self end];
+    [self releaseHold];
 }
 
 // The engine reads the end of the hold at its next frame.
-- (void)end {
+- (void)releaseHold {
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
         const std::scoped_lock lock(mutex);

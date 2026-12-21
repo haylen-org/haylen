@@ -1589,8 +1589,10 @@ elseif(APPLE)
     src/runtime/apple/HaylenAccessibilityElement.mm
     src/runtime/apple/HaylenAccessibilityView.mm
     src/runtime/apple/HaylenAudioStream.mm
+    src/platform/apple/HaylenAudioStreamOptions.mm
     src/runtime/apple/HaylenBackgroundTask.mm
     src/platform/apple/HaylenBridge.mm
+    src/runtime/apple/HaylenConnection.mm
     src/runtime/apple/HaylenDisplay.mm
     src/runtime/apple/HaylenDisplaySceneDelegate.mm
     src/runtime/apple/HaylenDisplayView.mm
@@ -1615,6 +1617,7 @@ elseif(APPLE)
     src/runtime/apple/HaylenVideoLoader.mm
     src/runtime/apple/HaylenThemeView.mm
     src/runtime/apple/HaylenVideoStream.mm
+    src/platform/apple/HaylenVideoStreamOptions.mm
   )
   # Apple TV has no pasteboard, so its apps keep the clipboard of SDL inside the app.
   if(NOT HAYLEN_PLATFORM STREQUAL "tvos")

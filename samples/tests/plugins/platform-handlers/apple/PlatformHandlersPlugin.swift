@@ -14,22 +14,22 @@ final class PlatformHandlersPlugin: NSObject, HaylenPlugin {
 
     struct Nothing: Codable {}
 
-    func load(with context: HaylenPluginContext) {
-        context.register("greet") { (params: Greeting) async throws -> Answer in
+    func start(with context: HaylenPluginContext) {
+        context.addHandler("greet") { (params: Greeting) async throws -> Answer in
             try await Task.sleep(nanoseconds: 50_000_000)
             return Answer(greeting: "Hello, \(params.name)", language: "Swift")
         }
-        context.register("refuse") { (_: Nothing) async throws -> Nothing in
+        context.addHandler("refuse") { (_: Nothing) async throws -> Nothing in
             throw HaylenFailure("Swift refused on purpose.", code: "refused", data: ["reason": "requested"])
         }
-        context.register("explode") { (_: Nothing) async throws -> Nothing in
+        context.addHandler("explode") { (_: Nothing) async throws -> Nothing in
             throw CocoaError(.featureUnsupported)
         }
-        context.register("slow") { (_: Nothing) async throws -> Nothing in
+        context.addHandler("slow") { (_: Nothing) async throws -> Nothing in
             do {
                 try await Task.sleep(nanoseconds: 60_000_000_000)
             } catch {
-                context.emit("cancelled", payload: ["language": "Swift"])
+                context.emit("cancelled", payload: ["language": "Swift"], options: [])
                 throw error
             }
             return Nothing()

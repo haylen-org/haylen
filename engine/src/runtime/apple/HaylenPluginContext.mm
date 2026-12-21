@@ -13,6 +13,7 @@
 #include "runtime/Process.hpp"
 #import "runtime/apple/Bridge.hpp"
 #import "runtime/apple/HaylenAudioStream+Runtime.h"
+#import "runtime/apple/HaylenConnection+Runtime.h"
 #import "runtime/apple/HaylenOverlay+Runtime.h"
 #import "runtime/apple/HaylenRequirements+Runtime.h"
 #import "runtime/apple/HaylenVideoStream+Runtime.h"
@@ -68,31 +69,32 @@ using haylen::platform::VideoStream;
 }
 #endif
 
-- (void)registerHandler:(NSString*)method handler:(HaylenHandler)handler {
-    [HaylenBridge registerHandler:[self qualify:method] handler:handler];
+// The blocks take the names and the kept handler outside the guard, since a block made inside a lambda would keep the references of the lambda, which are gone once the method returns.
+- (HaylenConnection*)addHandler:(NSString*)method handler:(HaylenHandler)handler {
+    NSString* name = [self qualify:method];
+    HaylenHandler kept = BoundaryGuard::run(__func__, nil, [&] { return haylen::platform::apple::Bridge::setHandler(name, handler); });
+    return [[HaylenConnection alloc] initWithAction:^{ haylen::platform::apple::Bridge::removeHandler(name, kept); }];
 }
 
-- (void)registerCancellableHandler:(NSString*)method handler:(HaylenCancellableHandler)handler {
-    [HaylenBridge registerCancellableHandler:[self qualify:method] handler:handler];
+- (HaylenConnection*)addScreen:(NSString*)name opener:(HaylenScreenOpener)opener {
+    NSString* key = [self qualify:name];
+    HaylenScreenOpener kept = BoundaryGuard::run(__func__, nil, [&] { return Process::getCurrent().getCapabilities().get<haylen::platform::apple::Screens>().addOpener(key, opener); });
+    return [[HaylenConnection alloc] initWithAction:^{ Process::getCurrent().getCapabilities().get<haylen::platform::apple::Screens>().removeOpener(key, kept); }];
 }
 
-- (void)registerScreen:(NSString*)name handler:(HaylenScreenHandler)handler {
-    BoundaryGuard::run(__func__, [&] { Process::getCurrent().getCapabilities().get<haylen::platform::apple::Screens>().addHandler([self qualify:name], handler); });
-}
-
-- (HaylenVideoStream*)openVideoStream:(NSString*)name width:(NSInteger)width height:(NSInteger)height format:(HaylenVideoStreamFormat)format {
+- (HaylenVideoStream*)openVideoStream:(NSString*)name options:(HaylenVideoStreamOptions*)options {
     // clang-format off
     return BoundaryGuard::run(__func__, nil, [&]() -> HaylenVideoStream* {
-        if (format != HaylenVideoStreamFormatRGBA8 && format != HaylenVideoStreamFormatBGRA8) {
+        if (options.format != HaylenVideoStreamFormatRGBA8 && options.format != HaylenVideoStreamFormatBGRA8) {
             throw std::invalid_argument("A video stream takes the format \"HaylenVideoStreamFormatRGBA8\" or \"HaylenVideoStreamFormatBGRA8\".");
         }
 
-        if (!std::in_range<int>(width) || !std::in_range<int>(height)) {
+        if (!std::in_range<int>(options.width) || !std::in_range<int>(options.height)) {
             throw std::invalid_argument("The width and the height of a video stream fit a 32-bit integer.");
         }
 
-        const VideoStream::Format pixels = format == HaylenVideoStreamFormatRGBA8 ? VideoStream::Format::Rgba8 : VideoStream::Format::Bgra8;
-        return [[HaylenVideoStream alloc] initWithStream:Process::getCurrent().getPluginStreams().openVideo(self.identifier.UTF8String, name.UTF8String, pixels, static_cast<int>(width), static_cast<int>(height))];
+        const VideoStream::Format pixels = options.format == HaylenVideoStreamFormatRGBA8 ? VideoStream::Format::Rgba8 : VideoStream::Format::Bgra8;
+        return [[HaylenVideoStream alloc] initWithStream:Process::getCurrent().getPluginStreams().openVideo(self.identifier.UTF8String, name.UTF8String, pixels, static_cast<int>(options.width), static_cast<int>(options.height))];
     });
     // clang-format on
 }
@@ -120,33 +122,27 @@ using haylen::platform::VideoStream;
 }
 #endif
 
-- (HaylenAudioStream*)openAudioStream:(NSString*)name sampleRate:(NSInteger)sampleRate channels:(NSInteger)channels format:(HaylenAudioStreamFormat)format capacity:(NSInteger)capacity {
+- (HaylenAudioStream*)openAudioStream:(NSString*)name options:(HaylenAudioStreamOptions*)options {
     // clang-format off
     return BoundaryGuard::run(__func__, nil, [&]() -> HaylenAudioStream* {
-        if (format != HaylenAudioStreamFormatFloat32 && format != HaylenAudioStreamFormatInt16) {
+        if (options.format != HaylenAudioStreamFormatFloat32 && options.format != HaylenAudioStreamFormatInt16) {
             throw std::invalid_argument("An audio stream takes the format \"HaylenAudioStreamFormatFloat32\" or \"HaylenAudioStreamFormatInt16\".");
         }
 
-        if (sampleRate < 1 || channels < 1 || capacity < 1 || !std::in_range<std::uint32_t>(sampleRate) || !std::in_range<std::uint32_t>(channels)) {
+        if (options.sampleRate < 1 || options.channels < 1 || options.capacity < 1 || !std::in_range<std::uint32_t>(options.sampleRate) || !std::in_range<std::uint32_t>(options.channels)) {
             throw std::invalid_argument("An audio stream needs a sample rate, channels and room for at least one frame.");
         }
 
-        const AudioStream::Format samples = format == HaylenAudioStreamFormatFloat32 ? AudioStream::Format::Float32 : AudioStream::Format::Int16;
-        return [[HaylenAudioStream alloc] initWithStream:Process::getCurrent().getPluginStreams().openAudio(self.identifier.UTF8String, name.UTF8String, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint32_t>(channels), samples, static_cast<std::size_t>(capacity))];
+        const AudioStream::Format samples = options.format == HaylenAudioStreamFormatFloat32 ? AudioStream::Format::Float32 : AudioStream::Format::Int16;
+        return [[HaylenAudioStream alloc] initWithStream:Process::getCurrent().getPluginStreams().openAudio(self.identifier.UTF8String, name.UTF8String, static_cast<std::uint32_t>(options.sampleRate), static_cast<std::uint32_t>(options.channels), samples, static_cast<std::size_t>(options.capacity))];
     });
     // clang-format on
 }
 
-- (void)emit:(NSString*)event payload:(id)payload {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::emit([self qualify : event], payload, {}); });
-}
-
-- (void)emitRetained:(NSString*)event payload:(id)payload {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::emit([self qualify : event], payload, { .retain = true }); });
-}
-
-- (void)emit:(NSString*)event payload:(id)payload retain:(BOOL)retain batched:(BOOL)batched {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::emit([self qualify : event], payload, { .retain = retain == YES, .batched = batched == YES }); });
+- (void)emit:(NSString*)event payload:(id)payload options:(HaylenEmitOptions)options {
+    const haylen::platform::Bridge::EmitOptions emitted{.retain = (options & HaylenEmitOptionRetain) != 0, .batched = (options & HaylenEmitOptionBatched) != 0};
+    NSString* name = [self qualify:event];
+    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::emit(name, payload, emitted); });
 }
 
 - (void)coverApp {

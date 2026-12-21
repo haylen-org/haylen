@@ -19,22 +19,33 @@ namespace haylen::platform::apple {
 NSString* const Screens::kWindowActivity = @"dev.haylen.screen";
 #endif
 
-void Screens::addHandler(NSString* key, HaylenScreenHandler handler) {
-    @synchronized(handlers) {
-        handlers[key] = [handler copy];
+HaylenScreenOpener Screens::addOpener(NSString* key, HaylenScreenOpener opener) {
+    HaylenScreenOpener kept = [opener copy];
+    @synchronized(openers) {
+        openers[key] = kept;
+    }
+
+    return kept;
+}
+
+void Screens::removeOpener(NSString* key, HaylenScreenOpener opener) {
+    @synchronized(openers) {
+        if (openers[key] == opener) {
+            [openers removeObjectForKey:key];
+        }
     }
 }
 
-// The handler runs on the main queue after the frame that covered the app, like the handlers of calls, and not at all for a screen that the app gave up before.
+// The opener runs on the main queue after the frame that covered the app, like the handlers of calls, and not at all for a screen that the app gave up before.
 void Screens::open(const ScreenRequest& request) {
     NSString* key = @((request.plugin + "." + request.screen).c_str());
-    HaylenScreenHandler handler = nil;
-    @synchronized(handlers) {
-        handler = handlers[key];
+    HaylenScreenOpener opener = nil;
+    @synchronized(openers) {
+        opener = openers[key];
     }
 
-    if (handler == nil) {
-        Process::getCurrent().getNativeReplies().getScreenRelay().finish(request.id, false, core::Json{{"message", "No screen is registered for \"" + request.plugin + "." + request.screen + "\"."}, {"code", "noHandler"}}.dump());
+    if (opener == nil) {
+        Process::getCurrent().getNativeReplies().getScreenRelay().finish(request.id, false, core::Json{{"message", "No plugin added the screen \"" + request.plugin + "." + request.screen + "\"."}, {"code", "noHandler"}}.dump());
         return;
     }
 #if TARGET_OS_OSX
@@ -52,7 +63,7 @@ void Screens::open(const ScreenRequest& request) {
     id params = Bridge::decode(request.params.json.dump(), request.params.buffers);
     dispatch_async(dispatch_get_main_queue(), ^{
       if (!screen.ended) {
-          handler(params != nil ? params : @{}, screen);
+          opener(params != nil ? params : @{}, screen);
       }
     });
 }

@@ -165,7 +165,7 @@ final class RidesCarNavigator: NSObject, CPMapTemplateDelegate {
 
     // The car zooms the map of its instrument cluster by itself, such as with a control on the wheel.
     func zoomCluster(_ direction: String) {
-        context?.emit("clusterZoom", payload: ["direction": direction])
+        context?.emit("clusterZoom", payload: ["direction": direction], options: [])
     }
 
     // Takes the images of the buttons, a PNG file for each name and style that the app rendered at the scale of the car display, and joins the two styles of each name, so CarPlay picks the one of the day or the night of the car.
@@ -237,19 +237,19 @@ final class RidesCarNavigator: NSObject, CPMapTemplateDelegate {
         mapTemplate.hideTripPreviews()
         previews = []
         updateButtons()
-        context?.emit("preview", payload: [:])
-        context?.emit("tripStarted", payload: ["trip": id])
+        context?.emit("preview", payload: [:], options: [])
+        context?.emit("tripStarted", payload: ["trip": id], options: [])
     }
 
     func mapTemplate(_ mapTemplate: CPMapTemplate, selectedPreviewFor trip: CPTrip, using routeChoice: CPRouteChoice) {
         if let id = trip.userInfo as? Int {
-            context?.emit("preview", payload: ["trip": id])
+            context?.emit("preview", payload: ["trip": id], options: [])
         }
     }
 
     func mapTemplateDidCancelNavigation(_ mapTemplate: CPMapTemplate) {
         clearGuidance()
-        context?.emit("guidanceEnded", payload: [:])
+        context?.emit("guidanceEnded", payload: [:], options: [])
     }
 
     func mapTemplateDidShowPanningInterface(_ mapTemplate: CPMapTemplate) {
@@ -260,7 +260,7 @@ final class RidesCarNavigator: NSObject, CPMapTemplateDelegate {
     func mapTemplateDidDismissPanningInterface(_ mapTemplate: CPMapTemplate) {
         panning = false
         updateButtons()
-        context?.emit("recenter", payload: [:])
+        context?.emit("recenter", payload: [:], options: [])
     }
 
     // A pan of the map reaches the app as the scroll of the car display, in the points that the finger moved since the last update.
@@ -376,8 +376,8 @@ final class RidesCarNavigator: NSObject, CPMapTemplateDelegate {
         }
         mapTemplate.leadingNavigationBarButtons = leading
         mapTemplate.trailingNavigationBarButtons = trailing
-        mapTemplate.mapButtons = mapButton("zoomIn") { [weak self] in self?.context?.emit("zoom", payload: ["direction": "in"]) }
-            + mapButton("zoomOut") { [weak self] in self?.context?.emit("zoom", payload: ["direction": "out"]) }
+        mapTemplate.mapButtons = mapButton("zoomIn") { [weak self] in self?.context?.emit("zoom", payload: ["direction": "in"], options: []) }
+            + mapButton("zoomOut") { [weak self] in self?.context?.emit("zoom", payload: ["direction": "out"], options: []) }
             + mapButton("pan") { [weak self] in self?.mapTemplate?.showPanningInterface(animated: true) }
     }
 
@@ -455,7 +455,7 @@ final class RidesCarNavigator: NSObject, CPMapTemplateDelegate {
         }
         updateButtons()
         if let trip = selected?.userInfo as? Int {
-            context?.emit("preview", payload: ["trip": trip])
+            context?.emit("preview", payload: ["trip": trip], options: [])
         }
     }
 
@@ -463,13 +463,13 @@ final class RidesCarNavigator: NSObject, CPMapTemplateDelegate {
         mapTemplate?.hideTripPreviews()
         previews = []
         updateButtons()
-        context?.emit("preview", payload: [:])
+        context?.emit("preview", payload: [:], options: [])
     }
 
     private func endByDriver() {
         session?.cancelTrip()
         clearGuidance()
-        context?.emit("guidanceEnded", payload: [:])
+        context?.emit("guidanceEnded", payload: [:], options: [])
     }
 
     private func makeTrip(_ trip: Trip) -> CPTrip {

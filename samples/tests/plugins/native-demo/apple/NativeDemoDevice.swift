@@ -109,12 +109,12 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
     }
 
     private func registerCamera() {
-        context.register("startCamera") { [unowned self] (params: Facing) async throws -> CameraStarted in
+        context.addHandler("startCamera") { [unowned self] (params: Facing) async throws -> CameraStarted in
             #if os(tvOS)
             throw HaylenFailure("Apple TV has no camera.", code: "unsupported")
             #else
             try await self.access.requireCapture(.video)
-            guard let stream = self.context.openVideoStream("camera", width: NativeDemoCamera.width, height: NativeDemoCamera.height, format: .BGRA8) else {
+            guard let stream = self.context.openVideoStream("camera", options: HaylenVideoStream.Options(format: .BGRA8, width: NativeDemoCamera.width, height: NativeDemoCamera.height)) else {
                 throw HaylenFailure("The video stream \"camera\" did not open.", code: "streamFailed")
             }
             self.camera?.stop()
@@ -124,7 +124,7 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
             #endif
         }
 
-        context.register("stopCamera") { [unowned self] (_: Empty) async throws -> Empty in
+        context.addHandler("stopCamera") { [unowned self] (_: Empty) async throws -> Empty in
             #if !os(tvOS)
             self.camera?.stop()
             self.camera = nil
@@ -133,25 +133,27 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
         }
 
         // The JPEG bytes cross as `Data` in the dictionary of the reply, since the helpers for Codable values carry JSON alone.
-        context.registerHandler("takePhoto") { [unowned self] _, reply in
+        context.addHandler("takePhoto") { [unowned self] _, reply in
             #if os(tvOS)
             reply(false, ["message": "Apple TV has no camera.", "code": "unsupported"])
             #else
             guard let camera = self.camera else {
                 reply(false, ["message": "The camera is off. Call \"startCamera\" first.", "code": "cameraOff"])
-                return
+                return nil
             }
             guard let photo = camera.photo() else {
                 reply(false, ["message": "The camera has no frame yet.", "code": "noFrame"])
-                return
+                return nil
             }
             reply(true, ["jpeg": photo.jpeg, "width": photo.width, "height": photo.height, "language": Self.language])
             #endif
+
+            return nil
         }
     }
 
     private func registerMicrophone() {
-        context.register("startMicrophone") { [unowned self] (_: Empty) async throws -> MicrophoneStarted in
+        context.addHandler("startMicrophone") { [unowned self] (_: Empty) async throws -> MicrophoneStarted in
             #if os(tvOS)
             throw HaylenFailure("Apple TV gives apps no microphone.", code: "unsupported")
             #else
@@ -159,14 +161,14 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
             self.microphone?.stop()
             let context = self.context
             let microphone = try NativeDemoMicrophone(context: context) { level in
-                context.emit("microphoneLevel", payload: ["level": level, "language": Self.language])
+                context.emit("microphoneLevel", payload: ["level": level, "language": Self.language], options: [])
             }
             self.microphone = microphone
             return MicrophoneStarted(sampleRate: microphone.sampleRate, channels: 1, language: Self.language)
             #endif
         }
 
-        context.register("stopMicrophone") { [unowned self] (_: Empty) async throws -> Empty in
+        context.addHandler("stopMicrophone") { [unowned self] (_: Empty) async throws -> Empty in
             #if !os(tvOS)
             self.microphone?.stop()
             self.microphone = nil
@@ -177,7 +179,7 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
 
     // The location asks the person for the location while the app is in use, then asks for one fix of Core Location.
     private func registerLocation() {
-        context.register("location") { [unowned self] (_: Empty) async throws -> Place in
+        context.addHandler("location") { [unowned self] (_: Empty) async throws -> Place in
             try await self.access.requireLocation()
             let location = try await withCheckedThrowingContinuation { continuation in
                 self.located.append(continuation)
@@ -186,7 +188,7 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
             return Place(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, accuracy: location.horizontalAccuracy, language: Self.language)
         }
 
-        context.register("showMap") { [unowned self] (params: MapRequest) async throws -> MapShown in
+        context.addHandler("showMap") { [unowned self] (params: MapRequest) async throws -> MapShown in
             guard let anchor = ["top": HaylenPlacement.Anchor.top, "bottom": .bottom][params.anchor] else {
                 throw HaylenFailure("The anchor of the map is \"top\" or \"bottom\", not \"\(params.anchor)\".", code: "invalidAnchor")
             }
@@ -206,7 +208,7 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
             return MapShown(anchor: params.anchor, latitude: params.latitude, longitude: params.longitude, drawnWith: "MapKit", language: Self.language)
         }
 
-        context.register("removeMap") { [unowned self] (_: Empty) async throws -> Empty in
+        context.addHandler("removeMap") { [unowned self] (_: Empty) async throws -> Empty in
             self.map?.remove()
             self.map = nil
             return Empty()
@@ -214,7 +216,7 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
     }
 
     private func registerSharing() {
-        context.register("share") { [unowned self] (params: Share) async throws -> Shared in
+        context.addHandler("share") { [unowned self] (params: Share) async throws -> Shared in
             let items: [Any] = [params.text] + (params.url.flatMap { URL(string: $0) }.map { [$0] } ?? [])
             #if os(tvOS)
             throw HaylenFailure("Apple TV has no share sheet.", code: "unsupported")
@@ -246,7 +248,7 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
         }
 
         // The settings of the app, the maps of the system at a place and a new message of the mail app open through their links.
-        context.register("openApp") { (params: OpenApp) async throws -> Opened in
+        context.addHandler("openApp") { (params: OpenApp) async throws -> Opened in
             #if os(macOS)
             let links = ["settings": "x-apple.systempreferences:", "maps": "maps://?ll=-22.9519,-43.2105", "mail": "mailto:demo@example.com?subject=Native%20Demo"]
             #else

@@ -13,7 +13,7 @@ final class MusicCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDelega
 
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene, didDisconnectInterfaceController interfaceController: CPInterfaceController) {
         MusicCarLibrary.shared.disconnect()
-        hold?.end()
+        hold?.release()
         hold = nil
     }
 }

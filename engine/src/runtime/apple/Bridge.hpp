@@ -1,6 +1,6 @@
 #pragma once
 
-#import "haylen/platform/apple/HaylenBridge.h"
+#import "haylen/platform/apple/HaylenHandler.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -15,11 +15,15 @@
 
 namespace haylen::platform::apple {
 
-// Native side of the platform bridge on Apple platforms: the HaylenBridge handlers and the JSON that crosses between them and the engine, with NSData for every byte buffer and VarnDataView for every data view in both directions. Handlers may be registered at any time, even before the app starts.
+// Native side of the platform bridge on Apple platforms: the handlers of the plugins and the JSON that crosses between them and the engine, with NSData for every byte buffer and VarnDataView for every data view in both directions. Handlers may be registered at any time, even before the app starts.
 class Bridge final {
   public:
-    static void setHandler(NSString* method, HaylenCancellableHandler handler);
+    // Returns the copy of the handler that the bridge keeps, which names it to `removeHandler`.
+    static HaylenHandler setHandler(NSString* method, HaylenHandler handler);
     static void removeHandler(NSString* method);
+
+    // Removes the handler of the method while it is the one that `setHandler` kept, so a later handler of the method stays.
+    static void removeHandler(NSString* method, HaylenHandler handler);
     static void clearHandlers();
 
     // Runs the handler of a call on the main queue with its parameters, in which NSData values stand for the buffers, or fails the call when no handler is registered.
@@ -55,7 +59,7 @@ class Bridge final {
     static void answer(std::uint64_t call, NSString* method, BOOL ok, id result);
 
     // Native code registers its handlers before the process starts, from the main function of the app before it calls `haylen_main`, so the handlers live as long as the program.
-    static NSMutableDictionary<NSString*, HaylenCancellableHandler>* const handlers;
+    static NSMutableDictionary<NSString*, HaylenHandler>* const handlers;
 
     // The calls that wait for their answer, each with the cancel block its handler returned or NSNull.
     static NSMutableDictionary<NSNumber*, id>* const calls;

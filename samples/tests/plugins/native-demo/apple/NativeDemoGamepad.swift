@@ -23,11 +23,11 @@ final class NativeDemoGamepad {
     #endif
 
     func register(_ context: HaylenPluginContext, language: String) {
-        context.register("showVirtualController") { [unowned self] (_: NativeDemoPlugin.Empty) async throws -> Shown in
+        context.addHandler("showVirtualController") { [unowned self] (_: NativeDemoPlugin.Empty) async throws -> Shown in
             try await self.show(context, language: language)
         }
 
-        context.register("hideVirtualController") { [unowned self] (_: NativeDemoPlugin.Empty) async throws -> NativeDemoPlugin.Empty in
+        context.addHandler("hideVirtualController") { [unowned self] (_: NativeDemoPlugin.Empty) async throws -> NativeDemoPlugin.Empty in
             self.hide()
             return NativeDemoPlugin.Empty()
         }

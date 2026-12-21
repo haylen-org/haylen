@@ -530,7 +530,7 @@ A plugin that produces video or audio without pause, such as a camera, a video d
 | Native library, C | `openVideoStream(plugin, name, format, width, height)` and `pushVideoFrame(stream, pixels, width, height, stride, timestamp)` of `HaylenNativeApi`. | `openAudioStream(plugin, name, sampleRate, channels, format, capacityFrames)` and `pushAudioFrames(stream, samples, frames)`. |
 | Web | `context.videoStream(name)`, whose `push(source, timestamp)` takes an `ImageBitmap`, a `VideoFrame`, a `<video>`, an `<img>` or a `<canvas>`. The engine side draws the source into a canvas of its size and copies its RGBA pixels into wasm memory, and in the Worker mode the page transfers a `VideoFrame` of the source to the worker, which draws it there, so the page never reads pixels back. The timestamp defaults to the one of a `VideoFrame`, the current time of a video or the time of the push. | `context.audioStream(name, {sampleRate, channels, capacity})`, whose `push(samples)` copies an interleaved `Float32Array` into the ring and returns how many frames fit. The capacity defaults to one second of frames. |
 | C++, inside the engine | `engine.getService<platform::PlatformPlugin>().getStreams().openVideo(plugin, name, format, width, height)` and `VideoStream::push(pixels, width, height, stride, timestamp)`. The function `VideoStream::getExternalTexture` returns the `graphics::ExternalTexture` that the stream feeds. | `getStreams().openAudio(plugin, name, sampleRate, channels, format, capacityFrames)` and `AudioStream::push(samples)`, with a span of floats or 16-bit integers. |
-| Apple, Objective-C and Swift | `openVideoStream:width:height:format:` of the context, `openVideoStream(_:width:height:format:)` in Swift, returns a `HaylenVideoStream`. Its `pushPixels:width:height:stride:timestamp:` takes a pointer. Its `pushPixelBuffer:timestamp:`, `push(_:timestamp:)` in Swift, takes a `CVPixelBuffer` of `kCVPixelFormatType_32BGRA` or `kCVPixelFormatType_32RGBA`, such as a frame of the camera. | `openAudioStream:sampleRate:channels:format:capacity:`, `openAudioStream(_:sampleRate:channels:format:capacity:)` in Swift, returns a `HaylenAudioStream`. Its `pushSamples:frames:`, `push(_:frames:)` in Swift, writes interleaved floats or 16-bit integers and returns how many frames fit. |
+| Apple, Objective-C and Swift | `openVideoStream:options:` of the context, `openVideoStream(_:options:)` in Swift, with a `HaylenVideoStreamOptions` of the format and the first size, `HaylenVideoStream.Options(format: .BGRA8)` in Swift, returns a `HaylenVideoStream`. Its `pushPixels:width:height:stride:timestamp:` takes a pointer. Its `pushPixelBuffer:timestamp:`, `push(_:timestamp:)` in Swift, takes a `CVPixelBuffer` of `kCVPixelFormatType_32BGRA` or `kCVPixelFormatType_32RGBA`, such as a frame of the camera. | `openAudioStream:options:`, `openAudioStream(_:options:)` in Swift, with a `HaylenAudioStreamOptions` of the sample rate, the channels, the format and the capacity, returns a `HaylenAudioStream`. Its `pushSamples:frames:`, `push(_:frames:)` in Swift, writes interleaved floats or 16-bit integers and returns how many frames fit. |
 | Android | `openVideoStream(name, width, height, format)` of the context returns a `HaylenVideoStream` with the format `HaylenVideoStream.Format.RGBA8` or `BGRA8`. Its `push(pixels, width, height, stride, timestamp)` takes a `ByteBuffer`, a direct one without a copy in Java. Its `push(bitmap, timestamp)` takes a `Bitmap` of `Bitmap.Config.ARGB_8888`, which Android keeps as RGBA bytes, for a stream of the format `RGBA8`, and locks its pixels instead of copying them in Java. | `openAudioStream(name, sampleRate, channels, format, capacity)` of the context returns a `HaylenAudioStream` with the format `HaylenAudioStream.Format.FLOAT32` or `INT16`. Its `push(samples, frames)` writes the first `frames` interleaved frames of a `float[]` or a `short[]`, without a copy in Java, and returns how many frames fit. |
 
 Opening a stream again returns the same stream, whose handle stays valid for good. Opening it with another format fails. The web page has one thread, so its pushes and the mixing of its voices take turns on the thread of the page. On Android a stream opens only once the first activity loaded the engine library. So a plugin opens its streams when the app asks for them, not in `onLoad`. The methods of the Android streams throw an `IllegalArgumentException` for arguments they cannot take, and an `IllegalStateException` for samples of the other format or for a bitmap pushed into a stream of the format `BGRA8`.
@@ -750,7 +750,7 @@ The confirm screen of the [demo plugin](#screens) opens each of these windows.
 
 ### Apple screens
 
-The method `registerScreen:handler:` of the context of a plugin class, `registerScreen(_:handler:)` in Swift, registers the screen `<id>.<name>`. The runtime calls the handler on the main queue once the engine covered the app. It passes the parameters, where bytes arrive as `NSData` values, and a `HaylenScreen`, through which the handler shows its UI and which it ends. A name that no plugin registered fails with the code `noHandler`. A screen that finds no window of the app to show over fails with the code `notActive`.
+The method `addScreen:opener:` of the context of a plugin class, `addScreen(_:opener:)` in Swift, adds the screen `<id>.<name>` until the `HaylenConnection` it returns disconnects. The runtime calls the opener on the main queue once the engine covered the app. It passes the parameters, where bytes arrive as `NSData` values, and a `HaylenScreen`, through which the opener shows its UI and which it ends. A name that no plugin added fails with the code `noHandler`. A screen that finds no window of the app to show over fails with the code `notActive`.
 
 | Member | Meaning |
 | --- | --- |
@@ -771,7 +771,7 @@ The app draws in one window. So on Mac Catalyst and iPad the windows of screens 
 
 ```swift
 // A paywall of an SDK in a controller that reports the purchase, which ends the screen and dismisses the controller.
-context.registerScreen("offer") { (params: Offer, screen: HaylenScreen) in
+context.addScreen("offer") { (params: Offer, screen: HaylenScreen) in
     let controller = PaywallController(offering: params.offering) { purchase in
         try? screen.finish(encoding: purchase)
     }
@@ -949,20 +949,21 @@ The field `context.requirements` of an Apple plugin is its `HaylenRequirements`,
 An app that leaves a requirement out on purpose, or needs one that its plugins do not give, adds it through the `infoPlist` and `entitlements` keys of the section of its platform in `haylen.json`. Swift plugins check with the helper `context.require`, which throws the failure as a `HaylenFailure`:
 
 ```swift
-context.register("pick") { (_: Empty) async throws -> Contact in
+context.addHandler("pick") { (_: Empty) async throws -> Contact in
     try context.require(.usageDescription("NSContactsUsageDescription"))
     return try await picker.pick()
 }
 ```
 
 ```objc
-[context registerHandler:@"pick" handler:^(id params, HaylenReply reply) {
+[context addHandler:@"pick" handler:^HaylenCancel(id params, HaylenReply reply) {
     NSError* error = nil;
     if (![context.requirements require:@[ [HaylenRequirement usageDescription:@"NSContactsUsageDescription"] ] error:&error]) {
         reply(NO, error.userInfo);
-        return;
+        return nil;
     }
     [picker pickWithReply:reply];
+    return nil;
 }];
 ```
 
@@ -1050,7 +1051,7 @@ The Apple part of a plugin is Swift or Objective-C in the folder or file that `s
 
 ### The Apple plugin class
 
-The `class` of the `apple` part names a class that conforms to the protocol `HaylenPlugin`. While the app launches, the runtime reads `haylen-plugins.json` at the root of the resources of the app, which the Apple backend writes with the plugins that bring a class or a scene for the platform, in [load order](#load-order). The list sits outside the package, so the runtime reads it without opening a protected release, and an executable that CMake builds, such as the desktop player, carries none and loads no plugin class. That happens inside `application:willFinishLaunchingWithOptions:` on iOS, tvOS and Mac Catalyst, and inside `applicationWillFinishLaunching:` on macOS. The runtime creates the class that the list names for each plugin, once, with `init`. It calls `loadWithContext:`, `load(with:)` in Swift, with the context and the parameters of the plugin, so SDKs set up before launching ends. A Swift class names its Objective-C class with `@objc(Name)`, the name that `class` repeats. The runtime reports the ids it loaded, which `handle.native` and `bridge.plugins()` show in Lua.
+The `class` of the `apple` part names a class that conforms to the protocol `HaylenPlugin`. While the app launches, the runtime reads `haylen-plugins.json` at the root of the resources of the app, which the Apple backend writes with the plugins that bring a class or a scene for the platform, in [load order](#load-order). The list sits outside the package, so the runtime reads it without opening a protected release, and an executable that CMake builds, such as the desktop player, carries none and loads no plugin class. That happens inside `application:willFinishLaunchingWithOptions:` on iOS, tvOS and Mac Catalyst, and inside `applicationWillFinishLaunching:` on macOS. The runtime creates the class that the list names for each plugin, once, with `init`. It calls `startWithContext:`, `start(with:)` in Swift, with the context and the parameters of the plugin, so SDKs set up before launching ends. When the system tells the app that it terminates, the runtime calls the optional `stop` of every plugin in the reverse order. The system ends an app in the background without telling it, so `stop` runs only when the app terminates in the foreground or on macOS. A Swift class names its Objective-C class with `@objc(Name)`, the name that `class` repeats. The runtime reports the ids it loaded, which `handle.native` and `bridge.plugins()` show in Lua.
 
 - A plugin without a class for the destination, such as a plugin whose `apple` part lists `ios` alone on Mac Catalyst, is left out of the list, and runs without a native class there.
 - A class that the app lacks is logged as an error. The error names the class and the plugin, and says that the `sources` of the Apple part do not define it, or that a Swift class of them names itself without `@objc`. A class that does not conform to `HaylenPlugin` is logged as an error too. The plugin then runs without its native part.
@@ -1071,9 +1072,9 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
         let completed: Bool
     }
 
-    func load(with context: HaylenPluginContext) {
+    func start(with context: HaylenPluginContext) {
         // Answers share-sheet.share once the person closes the sheet, which covers the app while it shows.
-        context.register("share") { (params: Share) async throws -> Shared in
+        context.addHandler("share") { (params: Share) async throws -> Shared in
             guard let presenter = context.viewController else {
                 throw HaylenFailure("The app has no window yet.", code: "noWindow")
             }
@@ -1103,12 +1104,12 @@ The same plugin in Objective-C:
 
 @implementation ShareSheetPlugin
 
-- (void)loadWithContext:(HaylenPluginContext*)context {
-    [context registerHandler:@"share" handler:^(id params, HaylenReply reply) {
+- (void)startWithContext:(HaylenPluginContext*)context {
+    [context addHandler:@"share" handler:^HaylenCancel(id params, HaylenReply reply) {
         UIViewController* presenter = context.viewController;
         if (presenter == nil) {
             reply(NO, @{@"message" : @"The app has no window yet.", @"code" : @"noWindow"});
-            return;
+            return nil;
         }
         UIActivityViewController* sheet = [[UIActivityViewController alloc] initWithActivityItems:@[ params[@"text"] ] applicationActivities:nil];
         sheet.popoverPresentationController.sourceView = presenter.view;
@@ -1118,6 +1119,7 @@ The same plugin in Objective-C:
             reply(YES, @{@"completed" : @(completed)});
         };
         [presenter presentViewController:sheet animated:YES completion:nil];
+        return nil;
     }];
 }
 
@@ -1126,22 +1128,22 @@ The same plugin in Objective-C:
 
 ### The Apple context
 
-`HaylenPluginContext` is the part of the runtime that a plugin sees. Registering, emitting, covering, checking requirements and opening streams work from any thread, so the context is `Sendable` in Swift. Handlers run on the main queue, which Swift sees as the main actor. The window, the view controller and the overlay belong to the main thread, which Swift enforces with the main actor.
+`HaylenPluginContext` is the part of the runtime that a plugin sees. Adding handlers and screens, emitting, covering, checking requirements and opening streams work from any thread, so the context is `Sendable` in Swift. Handlers run on the main queue, which Swift sees as the main actor. The window, the view controller and the overlay belong to the main thread, which Swift enforces with the main actor.
 
 | Member | Meaning |
 | --- | --- |
-| `identifier` | The id of the plugin. |
+| `identifier`, `id` in Swift | The id of the plugin. |
 | `parameters` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as an `NSDictionary`. These are the same values as `handle.parameters` in Lua. |
-| `registerHandler:handler:`, `registerCancellableHandler:handler:` | Answer `<id>.<method>`, like the handlers of `HaylenBridge` in the [platform bridge guide](platform-bridge.md#apple-platforms). |
-| `registerScreen:handler:` | Opens the screen `<id>.<name>`, as [Apple screens](#apple-screens) describes. |
-| `openVideoStream:width:height:format:`, `openAudioStream:sampleRate:channels:format:capacity:` | Open the video or audio [stream](#streams) of a name, or return the one that is open. They return `nil` and log why for arguments that the stream cannot take. |
-| `emit:payload:`, `emitRetained:payload:`, `emit:payload:retain:batched:` | Send the event `<id>.<event>`. The form `emitRetained:payload:` sends it retained, and `emit:payload:retain:batched:` sends it retained, batched or both. A payload is `nil` or any value that `NSJSONSerialization` accepts, with `NSData` values that cross as bytes. |
+| `addHandler:handler:`, `addHandler(_:handler:)` in Swift | Answers `<id>.<method>` with a `HaylenHandler` on the main queue, which replies once and returns the block that stops the work of a call that the app gives up, or `nil`, as the [platform bridge guide](platform-bridge.md#apple-platforms) describes. It returns a `HaylenConnection` whose `disconnect` removes the handler, which a later handler of the method replaces too. |
+| `addScreen:opener:`, `addScreen(_:opener:)` | Opens the screen `<id>.<name>` until the returned connection disconnects, as [Apple screens](#apple-screens) describes. |
+| `openVideoStream:options:`, `openAudioStream:options:` | Open the video or audio [stream](#streams) of a name, or return the one that is open. They return `nil` and log why for arguments that the stream cannot take. |
+| `emit:payload:options:`, `emit(_:payload:options:)` | Sends the event `<id>.<event>` with the `HaylenEmitOptions` `HaylenEmitOptionRetain` and `HaylenEmitOptionBatched`, `.retain` and `.batched` in Swift, which send it retained, batched or both, or none. A payload is `nil` or any value that `NSJSONSerialization` accepts, with `NSData` values that cross as bytes. |
 | `overlay` | The overlay that places native views of the plugin over the app, as [Apple overlays](#apple-overlays) describes. |
 | `requirements` | The `HaylenRequirements` of the plugin, as [Apple requirements](#apple-requirements) describes. |
 | `coverApp`, `uncoverApp` | Cover the app while native UI of the plugin covers it, and end the cover, as [covering the app](#covering-the-app) describes. The covers of a plugin end when the window of the app goes away. An `uncoverApp` without a cover of the plugin is logged as an error. |
 | `viewController`, `windowScene` | The topmost view controller that the window of the app presents, or the root view controller while nothing is presented, and the window scene of the app, on iOS, tvOS and Mac Catalyst. SDKs that present UI or need a scene take them. Both are `nil` until the scene connects. |
 | `window` | The window of the app on macOS, `nil` until the app finished launching. |
-| `holdEngine:` | Holds the engine of the process for the reason, such as `@"car"`, on iOS, iPadOS, tvOS, visionOS and Mac Catalyst, and starts the app without a window when no scene of its window started it yet, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes. It returns a `HaylenEngineHold` whose `end` lets the engine go, which it also does once the plugin lets the hold go, or `nil` with the reason in the log for an empty reason. |
+| `holdEngine:` | Holds the engine of the process for the reason, such as `@"car"`, on iOS, iPadOS, tvOS, visionOS and Mac Catalyst, and starts the app without a window when no scene of its window started it yet, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes. It returns a `HaylenEngineHold` whose `releaseHold`, `release()` in Swift, lets the engine go, which it also does once the plugin lets the hold go, or `nil` with the reason in the log for an empty reason. |
 | `startBackgroundTask:seconds:finish:` | Starts the [background task](../core/lifecycle.md#background-tasks) that the system woke the app for, such as a task of `BGTaskScheduler`, with its name and the seconds that the system gives it, on iOS, iPadOS, tvOS, visionOS and Mac Catalyst, and holds the engine for it. The block runs on the main thread once the app finished the task or its seconds passed, with `NO` for work that failed or ran too long, so the plugin calls `setTaskCompleted:` there. It returns a `HaylenBackgroundTask` whose `expire`, which the plugin calls from the `expirationHandler` of the task, ends the task as expired without the block, which it also does once the plugin lets the task go, or `nil` with the reason in the log for an empty name or seconds that are not positive. |
 | `addDisplay:title:view:` | Adds the display `<id>.<name>` of the plugin over a view of the plugin, such as the window of the scene of CarPlay, on iOS, tvOS, visionOS and Mac Catalyst. It returns a `HaylenDisplay` whose `workArea`, `appearance` and `foreground` the plugin sets, whose `postScroll:phase:` and `postKey:pressed:` hand its input to the engine and whose `remove` takes it away, as [displays from plugins](displays.md#displays-from-plugins) describes. It returns `nil` and logs why for an empty name. |
 
@@ -1208,7 +1210,7 @@ final class CarMapSceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate
 
     func templateApplicationScene(_ scene: CPTemplateApplicationScene, didDisconnect controller: CPInterfaceController, from window: CPWindow) {
         display?.remove()
-        hold?.end()
+        hold?.release()
     }
 }
 ```
@@ -1219,7 +1221,7 @@ final class CarMapSceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate
 
 The engine links no framework for notifications and refers to none of UserNotifications. A plugin that posts or receives notifications declares `UserNotifications.framework` in an `apple.framework` contribution, so an app links it only when one of its plugins uses it.
 
-The notification center has one delegate, which the system needs while the app launches to deliver the response to a notification that launched the app, through `userNotificationCenter(_:didReceive:withCompletionHandler:)`. So the plugin makes itself the delegate of `UNUserNotificationCenter` in `load(with:)`, which the runtime calls while the app launches, before launching ends. Several plugins of an app that show or receive notifications share the center through one plugin that they [depend on](#dependencies-between-native-parts), which owns the delegate and hands its events to them, since a second delegate would replace the first. The center may call its delegate on any queue, so the methods are `nonisolated` and reach the plugin context on the main actor.
+The notification center has one delegate, which the system needs while the app launches to deliver the response to a notification that launched the app, through `userNotificationCenter(_:didReceive:withCompletionHandler:)`. So the plugin makes itself the delegate of `UNUserNotificationCenter` in `start(with:)`, which the runtime calls while the app launches, before launching ends. Several plugins of an app that show or receive notifications share the center through one plugin that they [depend on](#dependencies-between-native-parts), which owns the delegate and hands its events to them, since a second delegate would replace the first. The center may call its delegate on any queue, so the methods are `nonisolated` and reach the plugin context on the main actor.
 
 ```swift
 // plugins/reminders/apple/RemindersPlugin.swift
@@ -1229,7 +1231,7 @@ import UserNotifications
 final class RemindersPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDelegate {
     private var context: HaylenPluginContext!
 
-    func load(with context: HaylenPluginContext) {
+    func start(with context: HaylenPluginContext) {
         self.context = context
         UNUserNotificationCenter.current().delegate = self
     }
@@ -1243,7 +1245,7 @@ final class RemindersPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDel
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let identifier = response.notification.request.identifier
         Task { @MainActor in
-            self.context.emitRetained("reminderOpened", payload: ["identifier": identifier])
+            self.context.emit("reminderOpened", payload: ["identifier": identifier], options: .retain)
         }
         completionHandler()
     }
@@ -1252,7 +1254,7 @@ final class RemindersPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDel
 
 ### Apple background tasks
 
-A plugin that schedules work of the system, such as a refresh of `BGTaskScheduler`, declares the identifiers of its tasks in `BGTaskSchedulerPermittedIdentifiers` and the background mode `fetch` or `processing` through `apple.infoPlist` contributions, registers the launch handler of each task in `load(with:)`, which runs before launching ends as `BGTaskScheduler` asks, and submits its requests itself. Its launch handler starts a [background task](../core/lifecycle.md#background-tasks) of the engine, which starts the app without a window when none runs, and its expiration handler expires it. The iOS simulator refuses the requests of `BGTaskScheduler`, and only the debugger of Xcode launches a task there, with the command that the documentation of Apple gives, so a test on the simulator starts the task of the engine through the plugin itself.
+A plugin that schedules work of the system, such as a refresh of `BGTaskScheduler`, declares the identifiers of its tasks in `BGTaskSchedulerPermittedIdentifiers` and the background mode `fetch` or `processing` through `apple.infoPlist` contributions, registers the launch handler of each task in `start(with:)`, which runs before launching ends as `BGTaskScheduler` asks, and submits its requests itself. Its launch handler starts a [background task](../core/lifecycle.md#background-tasks) of the engine, which starts the app without a window when none runs, and its expiration handler expires it. The iOS simulator refuses the requests of `BGTaskScheduler`, and only the debugger of Xcode launches a task there, with the command that the documentation of Apple gives, so a test on the simulator starts the task of the engine through the plugin itself.
 
 ```swift
 // plugins/news-refresh/apple/NewsRefreshPlugin.swift
@@ -1260,7 +1262,7 @@ import BackgroundTasks
 
 @objc(NewsRefreshPlugin)
 final class NewsRefreshPlugin: NSObject, HaylenPlugin {
-    func load(with context: HaylenPluginContext) {
+    func start(with context: HaylenPluginContext) {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.example.news.refresh", using: .main) { task in
             let running = context.startBackgroundTask(task.identifier, seconds: 25) { succeeded in
                 task.setTaskCompleted(success: succeeded)
@@ -1334,14 +1336,13 @@ The folder `engine/platform/apple/swift/` adds Swift helpers on top of the Objec
 
 | Helper | Meaning |
 | --- | --- |
-| `context.register(method) { (params: Params) async throws -> Result in ... }` | Answers `<id>.<method>` with an async function on the main actor. `Params` decodes from the parameters of the call with `JSONDecoder`, and `Result` encodes the answer with `JSONEncoder`. A thrown `HaylenFailure(message, code:, data:)` fails the call with its code and data. Any other error fails it with the code `exception` and the type of the error in `data.type`. The task of the call is cancelled when the app cancels the call or its timeout passes. |
-| `try context.emit(event, payload, retain: false, batched: false)` | Sends `<id>.<event>` with an `Encodable` payload, retained when `retain` is `true` and batched when `batched` is `true`. It throws the error of the encoder when the payload does not encode. |
-| `context.registerScreen(name) { (params: Params, screen: HaylenScreen) in ... }` | Opens the screen `<id>.<name>` with a handler on the main actor, whose `Params` decode from the parameters of the app with `JSONDecoder`. A thrown `HaylenFailure` fails the screen with its code and data, and any other error fails it with the code `exception`. |
+| `context.addHandler(method) { (params: Params) async throws -> Result in ... }` | Answers `<id>.<method>` with an async function on the main actor and returns its `HaylenConnection`. `Params` decodes from the parameters of the call with `JSONDecoder`, and `Result` encodes the answer with `JSONEncoder`. A thrown `HaylenFailure(message, code:, data:)` fails the call with its code and data. Any other error fails it with the code `exception` and the type of the error in `data.type`. The task of the call is cancelled when the app cancels the call or its timeout passes. |
+| `try context.emit(event, payload, options: [])` | Sends `<id>.<event>` with an `Encodable` payload as the `HaylenEmitOptions` say, `.retain`, `.batched`, both or none. It throws the error of the encoder when the payload does not encode. |
+| `context.addScreen(name) { (params: Params, screen: HaylenScreen) in ... }` | Opens the screen `<id>.<name>` with an opener on the main actor, whose `Params` decode from the parameters of the app with `JSONDecoder`. A thrown `HaylenFailure` fails the screen with its code and data, and any other error fails it with the code `exception`. |
 | `try screen.finish(encoding: result)` | Ends a screen with an `Encodable` result. It throws the error of the encoder when the result does not encode. |
 | `try context.require(.usageDescription("NSCameraUsageDescription"), ...)` | Throws a `HaylenFailure` with the code `unsupported` and `data.missing` when the project lacks any of the [requirements](#apple-requirements), after it logged each missing one once. A handler that lets it through fails its call with it. |
-| `HaylenBridge.register(method) { ... }`, `try HaylenBridge.emit(event, payload, retain: false, batched: false)` | The same for handlers and events outside plugins, without the prefix. |
 
-These helpers carry JSON alone. So bytes cross through the dictionaries of `registerHandler:handler:`, `emit:payload:` and `finishWithResult:`.
+These helpers carry JSON alone. So bytes cross through the dictionaries of `addHandler:handler:`, `emit:payload:options:` and `finishWithResult:`.
 
 ```swift
 struct Purchase: Encodable {
@@ -1350,7 +1351,7 @@ struct Purchase: Encodable {
 }
 
 // A purchase that finished while the app was closed reaches the first listener of purchaseUpdated.
-try context.emit("purchaseUpdated", Purchase(product: "coins", token: transaction.jwsRepresentation), retain: true)
+try context.emit("purchaseUpdated", Purchase(product: "coins", token: transaction.jwsRepresentation), options: .retain)
 ```
 
 ## The Android part
@@ -2004,19 +2005,19 @@ The module then sends `start`. Every native part answers it by ending what an ea
 
 | Capability | Apple, Swift | Android, Kotlin | Web | Desktops, C |
 | --- | --- | --- | --- | --- |
-| An answer on the main thread, `echo` | `context.registerHandler`, the Objective-C API, which takes any JSON value. | `context.register`, whose handlers run on the main thread. | `context.register`. | `registerHandler` of `HaylenNativeApi`, whose handlers run on the frame thread. |
-| Work off the main thread, `compute` | `context.register` with `Decodable` parameters and an `Encodable` result, awaiting a global dispatch queue. | `context.register` with `HaylenBridge.Threading.BACKGROUND`. | An async handler that yields to the page between slices. | A thread of the library that calls `resolve`. |
+| An answer on the main thread, `echo` | `context.addHandler` with a handler of the Objective-C API, which takes any JSON value. | `context.register`, whose handlers run on the main thread. | `context.register`. | `registerHandler` of `HaylenNativeApi`, whose handlers run on the frame thread. |
+| Work off the main thread, `compute` | `context.addHandler` with `Decodable` parameters and an `Encodable` result, awaiting a global dispatch queue. | `context.register` with `HaylenBridge.Threading.BACKGROUND`. | An async handler that yields to the page between slices. | A thread of the library that calls `resolve`. |
 | A typed failure, `fail` | A thrown `HaylenFailure` with a code and data. | `reply.failure(message, code, data)`, or a thrown `HaylenBridge.Failure`. | A thrown error with `code` and `data`. | `resolve` with `ok` 0 and an object with `message`, `code` and `data`. |
 | Cancellation, `wait` | The task of the call is cancelled, which ends `Task.sleep`. | `reply.onCancel`. | The `abort` event of the `signal` of the call. | The cancel function of `registerHandler`. |
 | An unsupported call | `HaylenFailure` with the code `unsupported`, for `pickFile`, the camera and `notify` on tvOS. | A thrown `HaylenBridge.Failure` with the code `unsupported`, for the camera of a device without one. | | `resolve` with the code `unsupported`, for the banner, the covering screen, the picker and the parameters. |
-| Bytes both ways, `echoBytes` | `registerHandler`, whose parameters hold `Data` and whose answer returns it. | A `ByteArray` in the parameters, returned in a `JSONObject`. | A `Uint8Array` in the parameters, returned as it is. | The `HaylenNativeBuffer` of the handler, handed back to `resolve`. |
+| Bytes both ways, `echoBytes` | `addHandler` with a handler of the Objective-C API, whose parameters hold `Data` and whose answer returns it. | A `ByteArray` in the parameters, returned in a `JSONObject`. | A `Uint8Array` in the parameters, returned as it is. | The `HaylenNativeBuffer` of the handler, handed back to `resolve`. |
 | An image as bytes, `generatedImage` | The picture drawn in a `CGContext`, and `CGImageDestination` of ImageIO, which writes a PNG. | The picture drawn in a `Bitmap` with a `Canvas`, and `Bitmap.compress`, on the background thread. | The picture drawn in a `<canvas>`, and `toBlob`. | The picture drawn in memory, and a PNG encoder of the library with stored deflate blocks. |
 
 ### Events
 
 The event `burst` shows [batched events](platform-bridge.md#batched-events). The call `burst(count, ticks)` sends `count` events 30 times per second for `ticks` ticks, each marked batched, and then `burstDone`. So the Lua listener receives one list of the events of each frame. The events come from a `Timer` on Apple platforms, the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops.
 
-The event `tick` comes from a `Timer` on the main run loop on Apple platforms, a `Runnable` posted to the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops. Each part sends it with `context.emit`, `HaylenNativeApi.emit` or their equivalent, from its thread. The event `loaded` goes out retained from `load(with:)`, `onLoad`, `load(context)` and the init function, before any app listens. It waits for the first listener of the process, which the sample connects only when its Events test opens.
+The event `tick` comes from a `Timer` on the main run loop on Apple platforms, a `Runnable` posted to the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops. Each part sends it with `context.emit`, `HaylenNativeApi.emit` or their equivalent, from its thread. The event `loaded` goes out retained from `start(with:)`, `onLoad`, `load(context)` and the init function, before any app listens. It waits for the first listener of the process, which the sample connects only when its Events test opens.
 
 ### Streams
 

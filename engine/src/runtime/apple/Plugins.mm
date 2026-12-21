@@ -46,7 +46,20 @@ void Plugins::load() {
         HaylenPluginContext* context = [[HaylenPluginContext alloc] initWithIdentifier:@(listed.id.c_str()) parameters:Bridge::fromJson(listed.parameters.dump()) overlayLayer:overlay];
         [plugins addObject:plugin];
         [contexts addObject:context];
-        [plugin loadWithContext:context];
+        [plugin startWithContext:context];
+    }
+#if TARGET_OS_OSX
+    notifications.add(NSNotificationCenter.defaultCenter, NSApplicationWillTerminateNotification, [this] { stop(); });
+#else
+    notifications.add(NSNotificationCenter.defaultCenter, UIApplicationWillTerminateNotification, [this] { stop(); });
+#endif
+}
+
+void Plugins::stop() {
+    for (id<HaylenPlugin> plugin in plugins.reverseObjectEnumerator) {
+        if ([plugin respondsToSelector:@selector(stop)]) {
+            [plugin stop];
+        }
     }
 }
 

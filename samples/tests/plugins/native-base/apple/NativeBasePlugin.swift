@@ -12,8 +12,8 @@ final class NativeBasePlugin: NSObject, HaylenPlugin {
         let language: String
     }
 
-    func load(with context: HaylenPluginContext) {
-        context.register("describe") { (params: Describe) async throws -> Described in
+    func start(with context: HaylenPluginContext) {
+        context.addHandler("describe") { (params: Describe) async throws -> Described in
             Described(text: NativeBase.describe(params.text), language: "Swift")
         }
     }

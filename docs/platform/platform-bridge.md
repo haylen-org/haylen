@@ -109,8 +109,8 @@ Every way to send an event takes both flags:
 | C++ | The `retain` field of `Bridge::EmitOptions` for `Bridge::emit` and `emit` of `BridgeRelay`. | The `batched` field of `Bridge::EmitOptions`. |
 | A native library, C | `HAYLEN_NATIVE_EMIT_RETAIN` in the flags of `emit` of `HaylenNativeApi`. | `HAYLEN_NATIVE_EMIT_BATCHED` in the same flags. |
 | Android | `HaylenBridge.emit(event, payload, retain)`, and `emitRetained` of a plugin context. | `HaylenBridge.emit(event, payload, retain, batched)`, and `emit(event, payload, retain, batched)` of a plugin context. |
-| Apple, Objective-C | `+emit:payload:retain:` of `HaylenBridge`, and `emitRetained:payload:` of a plugin context. | `+emit:payload:retain:batched:` of `HaylenBridge` and of a plugin context. |
-| Apple, Swift | `try HaylenBridge.emit(event, payload, retain: true)`, and `try context.emit(event, payload, retain: true)`. | The argument `batched: true` of the same functions. |
+| Apple, Objective-C | `+emit:payload:retain:` of `HaylenBridge`, and `HaylenEmitOptionRetain` in the options of `emit:payload:options:` of a plugin context. | `+emit:payload:retain:batched:` of `HaylenBridge`, and `HaylenEmitOptionBatched` in the options of a plugin context. |
+| Apple, Swift | `try HaylenBridge.emit(event, payload, retain: true)`, and `try context.emit(event, payload, options: .retain)`. | The argument `batched: true` of `HaylenBridge.emit`, and `options: .batched` of a plugin context. |
 | Web | `Module.haylen.emit(event, payload, {retain: true})`, and `context.emit` of a plugin module. | `{batched: true}` in the same options. |
 
 ## Byte buffers
@@ -326,17 +326,15 @@ object ProfilePlugin {
 
 ## Apple platforms
 
-The file `engine/include/haylen/platform/apple/HaylenBridge.h` declares the registry for macOS, iOS and tvOS. The file `engine/src/platform/apple/HaylenBridge.mm` implements it on top of `apple::Bridge`, the table of handlers of `engine/src/runtime/apple/Bridge.mm`.
+The file `engine/include/haylen/platform/apple/HaylenHandler.h` declares the blocks of a handler for macOS, iOS and tvOS, and `engine/include/haylen/platform/apple/HaylenBridge.h` the registry of the handlers of an app. The file `engine/src/platform/apple/HaylenBridge.mm` implements it on top of `apple::Bridge`, the table of handlers of `engine/src/runtime/apple/Bridge.mm`.
 
 ```objc
 typedef void (^HaylenReply)(BOOL ok, id _Nullable result);
-typedef void (^HaylenHandler)(id params, HaylenReply reply);
 typedef void (^HaylenCancel)(void);
-typedef HaylenCancel _Nullable (^HaylenCancellableHandler)(id params, HaylenReply reply);
+typedef HaylenCancel _Nullable (^HaylenHandler)(id params, HaylenReply reply);
 
 @interface HaylenBridge : NSObject
 + (void)registerHandler:(NSString*)method handler:(HaylenHandler)handler;
-+ (void)registerCancellableHandler:(NSString*)method handler:(HaylenCancellableHandler)handler;
 + (void)removeHandler:(NSString*)method;
 + (void)emit:(NSString*)event payload:(nullable id)payload;
 + (void)emit:(NSString*)event payload:(nullable id)payload retain:(BOOL)retain;
@@ -348,10 +346,10 @@ typedef HaylenCancel _Nullable (^HaylenCancellableHandler)(id params, HaylenRepl
 - **Threads.** Handlers run on the main queue and may reply later from any thread. The table of handlers exists from the first registration, so native code may register at any time, even before the app starts.
 - **Success.** The call `reply(YES, result)` succeeds with `nil` or any value that `NSJSONSerialization` accepts, with `NSData` values anywhere inside, which cross as buffers. A value that it rejects fails the call with `The native handler for "<method>" returned a value that is not JSON.`.
 - **Failure.** The call `reply(NO, failure)` fails with a message string, or a dictionary with a `message` string and optional `code` and `data`. Anything else fails with `The native handler for "<method>" failed.`. The first answer counts, and later ones are dropped.
-- **Cancellation.** A cancellable handler returns a block, or `nil`. The block runs on the main queue when the app cancels the call or its timeout passes, and an answer after that is dropped. A call cancelled before its handler ran never runs it.
+- **Cancellation.** A handler returns a block, or `nil` for work that cannot stop. The block runs on the main queue when the app cancels the call or its timeout passes, and an answer after that is dropped. A call cancelled before its handler ran never runs it.
 - **No handler.** A method without a handler fails with the code `noHandler` and `No native handler is registered for "<method>".`.
 - **Events.** The method `emit:payload:` sends an event from any thread, with `NSData` values as buffers. A payload that `NSJSONSerialization` rejects is logged as an error and dropped. Events sent while no app runs, such as while the app launches, before its first frame or while it restarts, wait in the runtime, up to 32 of each name with the oldest dropped first, and reach the next app in order once it starts. So the link or the notification that opened the app is never lost.
-- **Plugins.** The context of a [plugin](plugins.md#the-apple-context) registers and emits under the id of the plugin. So `[context registerHandler:@"show" ...]` of the plugin `ads` answers `ads.show`, and `[context emitRetained:@"closed" payload:nil]` sends `ads.closed`.
+- **Plugins.** The context of a [plugin](plugins.md#the-apple-context) adds handlers and emits under the id of the plugin. So `[context addHandler:@"show" ...]` of the plugin `ads` answers `ads.show`, and `[context emit:@"closed" payload:nil options:HaylenEmitOptionRetain]` sends `ads.closed`.
 
 ```objc
 #import "haylen/platform/apple/HaylenBridge.h"
@@ -362,13 +360,14 @@ typedef HaylenCancel _Nullable (^HaylenCancellableHandler)(id params, HaylenRepl
 @implementation StorePlugin
 
 + (void)load {
-    [HaylenBridge registerHandler:@"store.buy" handler:^(id params, HaylenReply reply) {
+    [HaylenBridge registerHandler:@"store.buy" handler:^HaylenCancel(id params, HaylenReply reply) {
         NSString* item = [params isKindOfClass:NSDictionary.class] ? params[@"item"] : nil;
         if (item == nil) {
             reply(NO, @{@"message" : @"The method store.buy needs an item.", @"code" : @"missingItem"});
-            return;
+            return nil;
         }
         reply(YES, @{@"item" : item, @"receipt" : @"app-store-token"});
+        return nil;
     }];
 }
 

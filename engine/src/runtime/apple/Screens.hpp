@@ -10,12 +10,16 @@
 
 namespace haylen::platform::apple {
 
-// The screens that the plugin classes of Apple platforms register by `<id>.<name>`, and the screens that show. Opening a screen hands it to the handler of its plugin on the main queue, which shows its UI through the `HaylenScreen`, and every screen ends exactly once through `ScreenRelay`. Registering works from any thread, and everything else runs on the main thread, which is the frame thread.
+// The openers of the screens that the plugin classes of Apple platforms add by `<id>.<name>`, and the screens that show. Opening a screen hands it to the opener of its plugin on the main queue, which shows its UI through the `HaylenScreen`, and every screen ends exactly once through `ScreenRelay`. Adding and removing openers works from any thread, and everything else runs on the main thread, which is the frame thread.
 class Screens final {
   public:
-    void addHandler(NSString* key, HaylenScreenHandler handler);
+    // Returns the copy of the opener that the screens keep, which names it to `removeOpener`.
+    HaylenScreenOpener addOpener(NSString* key, HaylenScreenOpener opener);
 
-    // Fails the screen with the code `noHandler` when no plugin registered it, and with the code `notActive` while the app has no window to show it over.
+    // Removes the opener of the screen while it is the one that `addOpener` kept, so a later opener of the screen stays.
+    void removeOpener(NSString* key, HaylenScreenOpener opener);
+
+    // Fails the screen with the code `noHandler` when no plugin added its opener, and with the code `notActive` while the app has no window to show it over.
     void open(const ScreenRequest& request);
 
     // Gives up a screen that the app no longer waits for, as `HaylenScreen` describes.
@@ -31,7 +35,7 @@ class Screens final {
 #endif
 
   private:
-    NSMutableDictionary<NSString*, HaylenScreenHandler>* handlers = [NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString*, HaylenScreenOpener>* openers = [NSMutableDictionary dictionary];
     NSMutableDictionary<NSNumber*, HaylenScreen*>* screens = [NSMutableDictionary dictionary];
 };
 

@@ -7,16 +7,7 @@ using haylen::platform::BoundaryGuard;
 
 @implementation HaylenBridge
 
-// The block takes the handler outside the guard, since a block made inside a lambda would keep the reference of the lambda to the parameter, which is gone once the method returns.
 + (void)registerHandler:(NSString*)method handler:(HaylenHandler)handler {
-    HaylenCancellableHandler cancellable = ^HaylenCancel(id params, HaylenReply reply) {
-      handler(params, reply);
-      return nil;
-    };
-    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::setHandler(method, cancellable); });
-}
-
-+ (void)registerCancellableHandler:(NSString*)method handler:(HaylenCancellableHandler)handler {
     BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::setHandler(method, handler); });
 }
 

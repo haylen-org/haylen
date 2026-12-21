@@ -87,7 +87,7 @@ final class RidesCarMapController: UIViewController {
     func remove() {
         display?.remove()
         display = nil
-        hold?.end()
+        hold?.release()
     }
 
     private func follow() {

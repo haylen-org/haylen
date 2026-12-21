@@ -6,7 +6,7 @@ from haylen.core.repository import Repository
 
 
 class VocabularyTest:
-    """The faces of the plugin contract speak one vocabulary: a registration is an `add` that a `remove`, a `Connection` or the end of an owner undoes, never a `register`, the entry of a plugin is `haylen_plugin_<id>` and its definition, never an `init` or an `onLoad`, nothing stops hearing with an `unlisten`, and a hold ends with `release`. The tests read the identifiers of the boundary header, of every file that the description generates and of the plugin, its definition and the plugin set, outside their comments and strings, and each face of a platform joins them once it speaks the vocabulary."""
+    """The faces of the plugin contract speak one vocabulary: a registration is an `add` that a `remove`, a `Connection` or the end of an owner undoes, never a `register`, the entry of a plugin is `haylen_plugin_<id>` and its definition, never an `init` or an `onLoad`, nothing stops hearing with an `unlisten`, and a hold ends with `release`. The tests read the identifiers of the boundary header, of every file that the description generates, of the plugin, its definition and the plugin set and of the native face of Apple platforms, outside their comments and strings, and each face of a platform joins them once it speaks the vocabulary."""
 
     # The sequences of words that an identifier never holds, by the word of the vocabulary that takes their place.
     FORBIDDEN: tuple[tuple[tuple[str, ...], str], ...] = (
@@ -26,7 +26,19 @@ class VocabularyTest:
         "engine/src/core/Plugin.cpp",
         "engine/src/core/PluginDefinition.cpp",
         "engine/src/core/PluginSet.cpp",
+        "engine/src/runtime/apple/HaylenConnection.mm",
+        "engine/src/runtime/apple/HaylenPluginContext.mm",
+        "engine/platform/apple/swift/HaylenPluginContext+Async.swift",
+        "engine/platform/apple/swift/HaylenScreen+Async.swift",
     )
+    # The headers of the Apple face, besides the registry of the handlers of an app, which the local plugin of the app replaces.
+    APPLE_FACE = "engine/include/haylen/platform/apple"
+    APPLE_OUTSIDE = frozenset({"HaylenBridge.h"})
+    # The names that a system gives the methods of its delegates, which a face repeats as the system spells them.
+    SYSTEM_NAMES = frozenset({"didRegisterForRemoteNotificationsWithDeviceToken", "didFailToRegisterForRemoteNotificationsWithError"})
+    # The initializers of Objective-C and Swift, which those languages name `init`, as they name every object they make.
+    INITIALIZER = re.compile(r"init(With[A-Z][A-Za-z0-9]*)?")
+    INITIALIZING = frozenset({".m", ".mm", ".swift"})
     IDENTIFIER = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
     STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
     COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
@@ -36,7 +48,8 @@ class VocabularyTest:
     def files() -> list[Path]:
         boundary = Repository.ENGINE / "include" / "haylen" / "contract" / "HaylenContract.h"
         generated = ContractGenerator.repository(Repository.ROOT, "clang-format").generated_files() + ContractGenerator.tests(Repository.ROOT, "clang-format").generated_files()
-        return [boundary, *generated, *(Repository.ROOT / face for face in VocabularyTest.FACES)]
+        apple = [path for path in sorted((Repository.ROOT / VocabularyTest.APPLE_FACE).glob("*.h")) if path.name not in VocabularyTest.APPLE_OUTSIDE]
+        return [boundary, *generated, *(Repository.ROOT / face for face in VocabularyTest.FACES), *apple]
 
     @staticmethod
     def identifiers(text: str) -> set[str]:
@@ -62,7 +75,10 @@ class VocabularyTest:
     def test_the_faces_of_the_contract_speak_the_vocabulary(self):
         found = []
         for path in VocabularyTest.files():
-            for identifier in sorted(VocabularyTest.identifiers(path.read_text(encoding="utf-8"))):
+            for identifier in sorted(VocabularyTest.identifiers(path.read_text(encoding="utf-8")) - VocabularyTest.SYSTEM_NAMES):
+                objective = path.suffix in VocabularyTest.INITIALIZING or path.parent == Repository.ROOT / VocabularyTest.APPLE_FACE
+                if objective and VocabularyTest.INITIALIZER.fullmatch(identifier):
+                    continue
                 words = VocabularyTest.words(identifier)
                 for sequence, instead in VocabularyTest.FORBIDDEN:
                     if VocabularyTest.holds(words, sequence):

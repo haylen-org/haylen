@@ -9,7 +9,7 @@ import AppKit
 import UIKit
 #endif
 
-// Native part of the Native Demo plugin on iOS, iPadOS, Mac Catalyst, tvOS and macOS, built on the frameworks of the system alone, with the simulations of SDKs in `NativeDemoDevice` and `NativeDemoStore`. The runtime creates it by the class name that `plugin.json` gives and loads it while the app launches, and the plugin becomes the delegate of the notification center there, before launching ends, so the tap on a notification that launched the app reaches it.
+// Native part of the Native Demo plugin on iOS, iPadOS, Mac Catalyst, tvOS and macOS, built on the frameworks of the system alone, with the simulations of SDKs in `NativeDemoDevice` and `NativeDemoStore`. The runtime creates it by the class name that `plugin.json` gives and starts it while the app launches, and the plugin becomes the delegate of the notification center there, before launching ends, so the tap on a notification that launched the app reaches it.
 @objc(NativeDemoPlugin)
 final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDelegate {
     struct Empty: Codable {}
@@ -168,7 +168,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
     private var backgroundTask: HaylenBackgroundTask?
     #endif
 
-    func load(with context: HaylenPluginContext) {
+    func start(with context: HaylenPluginContext) {
         self.context = context
         let access = NativeDemoAccess(context: context)
         self.access = access
@@ -188,17 +188,19 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         registerNotifications(context)
         registerRequirements(context)
         registerDependency(context)
-        context.emitRetained("loaded", payload: ["language": Self.language, "platform": Self.platform])
+        context.emit("loaded", payload: ["language": Self.language, "platform": Self.platform], options: .retain)
     }
 
     private func registerCalls(_ context: HaylenPluginContext) {
         // A handler of the Objective-C API answers any JSON value on the main queue.
-        context.registerHandler("echo") { params, reply in
+        context.addHandler("echo") { params, reply in
             let value = (params as? [String: Any])?["value"] ?? NSNull()
             reply(true, ["echo": value, "thread": Thread.isMainThread ? "main" : "background", "language": Self.language])
+
+            return nil
         }
 
-        context.register("compute") { (params: Compute) async throws -> Computed in
+        context.addHandler("compute") { (params: Compute) async throws -> Computed in
             await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                     let primes = Self.countPrimes(below: params.limit)
@@ -209,29 +211,33 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         }
 
         // The app that the plugin starts without a window reports what it does, which the UI tests of iOS read in the window once it joins the app.
-        context.registerHandler("engineReport") { _, reply in
+        context.addHandler("engineReport") { _, reply in
             reply(true, [String: Any]())
+
+            return nil
         }
 
-        context.register("fail") { (_: Empty) async throws -> Empty in
+        context.addHandler("fail") { (_: Empty) async throws -> Empty in
             throw HaylenFailure("The native demo failed on purpose.", code: "demoFailure", data: Failure(reason: "requested", language: Self.language))
         }
 
         // The call never answers by itself, so only a cancel or a timeout of the app ends the wait, and the plugin tells the app that it heard it. The wait is a stream that never yields, which ends once the task of the call is cancelled, since a sleep of the longest duration ends at once on iOS 17.
-        context.register("wait") { (params: Wait) async throws -> Empty in
+        context.addHandler("wait") { (params: Wait) async throws -> Empty in
             let (never, continuation) = AsyncStream<Never>.makeStream()
             for await _ in never {}
             continuation.finish()
-            context.emit("waitCancelled", payload: ["token": params.token, "language": Self.language])
+            context.emit("waitCancelled", payload: ["token": params.token, "language": Self.language], options: [])
             throw CancellationError()
         }
 
-        context.registerHandler("parameters") { _, reply in
+        context.addHandler("parameters") { _, reply in
             reply(true, context.parameters)
+
+            return nil
         }
 
         // Every app that loads the Lua API sends `start`. The plugin ends what an earlier app of the process left running and hands the new app the error that stopped the earlier one.
-        context.register("start") { [unowned self] (_: Empty) async throws -> Empty in
+        context.addHandler("start") { [unowned self] (_: Empty) async throws -> Empty in
             self.stopTicking()
             self.stopBursts()
             self.banner?.remove()
@@ -239,7 +245,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             self.device?.stop()
             self.gamepad?.hide()
             if let failure = self.lastError {
-                context.emitRetained("lastError", payload: failure)
+                context.emit("lastError", payload: failure, options: .retain)
                 self.lastError = nil
             }
             return Empty()
@@ -248,33 +254,37 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
 
     // Bytes cross as `Data` in the dictionaries of the Objective-C API of the context, since the helpers for Codable values carry JSON alone.
     private func registerBytes(_ context: HaylenPluginContext) {
-        context.registerHandler("echoBytes") { params, reply in
+        context.addHandler("echoBytes") { params, reply in
             guard let data = (params as? [String: Any])?["data"] as? Data else {
                 reply(false, ["message": "The method \"echoBytes\" needs bytes.", "code": "invalidParams"])
-                return
+                return nil
             }
             reply(true, ["data": data, "size": data.count, "thread": Thread.isMainThread ? "main" : "background", "language": Self.language])
+
+            return nil
         }
 
         // The frame goes out in a data view whose memory the app uploads into a texture in place, and ARC gives the reference of Swift back once the reply was sent.
-        context.registerHandler("captureFrame") { params, reply in
+        context.addHandler("captureFrame") { params, reply in
             let values = params as? [String: Any]
             let width = values?["width"] as? Int ?? 0
             let height = values?["height"] as? Int ?? 0
             guard (1...2048).contains(width), (1...2048).contains(height), let frame = VarnDataView(length: UInt(width * height * 4)), let pixels = frame.bytes else {
                 reply(false, ["message": "The method \"captureFrame\" needs a width and a height from 1 to 2048.", "code": "invalidParams"])
-                return
+                return nil
             }
             Self.frames += 1
             Self.fillFrame(pixels.assumingMemoryBound(to: UInt8.self), width: width, height: height, index: Self.frames)
             reply(true, ["frame": frame, "width": width, "height": height, "index": Self.frames, "language": Self.language])
+
+            return nil
         }
 
         // The view of the app arrives as a VarnDataView over the same memory, which Swift reads and marks in place.
-        context.registerHandler("checksumView") { params, reply in
+        context.addHandler("checksumView") { params, reply in
             guard let view = (params as? [String: Any])?["view"] as? VarnDataView else {
                 reply(false, ["message": "The method \"checksumView\" needs a data view.", "code": "invalidParams"])
-                return
+                return nil
             }
             let bytes = UnsafeMutableRawBufferPointer(start: view.bytes, count: Int(view.length))
             let checksum = bytes.reduce(UInt32(0)) { $0 &+ UInt32($1) }
@@ -283,24 +293,28 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
                 bytes.copyBytes(from: mark)
             }
             reply(true, ["checksum": checksum, "size": bytes.count, "mark": "NATIVE", "language": Self.language])
+
+            return nil
         }
 
-        context.registerHandler("generatedImage") { params, reply in
+        context.addHandler("generatedImage") { params, reply in
             let values = params as? [String: Any]
             let width = values?["width"] as? Int ?? 0
             let height = values?["height"] as? Int ?? 0
             guard (1...2048).contains(width), (1...2048).contains(height), let png = Self.drawPicture(width: width, height: height) else {
                 reply(false, ["message": "The method \"generatedImage\" needs a width and a height from 1 to 2048.", "code": "invalidParams"])
-                return
+                return nil
             }
             reply(true, ["png": png, "width": width, "height": height, "drawnWith": "CoreGraphics and ImageIO", "language": Self.language])
+
+            return nil
         }
     }
 
     // The picture pushes BGRA pixel buffers into the video stream `island` and the tone pushes floats into the audio stream `tone`, each from a dispatch queue of its own, which the app reads through `handle:videoStream` and `handle:audioStream`.
     private func registerStreams(_ context: HaylenPluginContext) {
-        context.register("startVideo") { [unowned self] (_: Empty) async throws -> VideoStarted in
-            guard let stream = context.openVideoStream("island", width: NativeDemoVideo.width, height: NativeDemoVideo.height, format: .BGRA8) else {
+        context.addHandler("startVideo") { [unowned self] (_: Empty) async throws -> VideoStarted in
+            guard let stream = context.openVideoStream("island", options: HaylenVideoStream.Options(format: .BGRA8, width: NativeDemoVideo.width, height: NativeDemoVideo.height)) else {
                 throw HaylenFailure("The video stream \"island\" did not open.", code: "streamFailed")
             }
             self.video?.stop()
@@ -308,14 +322,14 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             return VideoStarted(width: NativeDemoVideo.width, height: NativeDemoVideo.height, fps: NativeDemoVideo.fps, format: "BGRA", thread: "a dispatch queue", language: Self.language)
         }
 
-        context.register("stopVideo") { [unowned self] (_: Empty) async throws -> Empty in
+        context.addHandler("stopVideo") { [unowned self] (_: Empty) async throws -> Empty in
             self.video?.stop()
             self.video = nil
             return Empty()
         }
 
-        context.register("startTone") { [unowned self] (params: Tone) async throws -> ToneStarted in
-            guard let stream = context.openAudioStream("tone", sampleRate: NativeDemoTone.sampleRate, channels: 1, format: .float32, capacity: NativeDemoTone.sampleRate) else {
+        context.addHandler("startTone") { [unowned self] (params: Tone) async throws -> ToneStarted in
+            guard let stream = context.openAudioStream("tone", options: HaylenAudioStream.Options(sampleRate: NativeDemoTone.sampleRate, channels: 1, format: .float32, capacity: NativeDemoTone.sampleRate)) else {
                 throw HaylenFailure("The audio stream \"tone\" did not open.", code: "streamFailed")
             }
             let frequency = params.frequency ?? 440
@@ -324,7 +338,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             return ToneStarted(frequency: frequency, sampleRate: NativeDemoTone.sampleRate, channels: 1, format: "float32", language: Self.language)
         }
 
-        context.register("stopTone") { [unowned self] (_: Empty) async throws -> Empty in
+        context.addHandler("stopTone") { [unowned self] (_: Empty) async throws -> Empty in
             self.tone?.stop()
             self.tone = nil
             return Empty()
@@ -332,12 +346,12 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
     }
 
     private func registerEvents(_ context: HaylenPluginContext) {
-        context.register("burst") { [unowned self] (params: Burst) async throws -> Bursting in
+        context.addHandler("burst") { [unowned self] (params: Burst) async throws -> Bursting in
             self.startBursts(count: params.count, ticks: params.ticks)
             return Bursting(count: params.count, ticks: params.ticks, language: Self.language)
         }
 
-        context.register("ticks") { [unowned self] (params: Ticks) async throws -> Ticking in
+        context.addHandler("ticks") { [unowned self] (params: Ticks) async throws -> Ticking in
             self.stopTicking()
             if params.enabled {
                 self.ticks = 0
@@ -351,7 +365,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
 
     @objc private func tick() {
         ticks += 1
-        context.emit("tick", payload: ["count": ticks, "thread": Thread.isMainThread ? "main" : "background", "language": Self.language])
+        context.emit("tick", payload: ["count": ticks, "thread": Thread.isMainThread ? "main" : "background", "language": Self.language], options: [])
     }
 
     private func stopTicking() {
@@ -370,12 +384,12 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
 
     @objc private func sendBurst() {
         for index in 0..<burst.count {
-            context.emit("burst", payload: ["tick": burst.tick, "index": index, "language": Self.language], retain: false, batched: true)
+            context.emit("burst", payload: ["tick": burst.tick, "index": index, "language": Self.language], options: .batched)
         }
         burst.tick += 1
         if burst.tick == burst.ticks {
             stopBursts()
-            context.emit("burstDone", payload: ["events": burst.count * burst.ticks, "ticks": burst.ticks, "language": Self.language])
+            context.emit("burstDone", payload: ["events": burst.count * burst.ticks, "ticks": burst.ticks, "language": Self.language], options: [])
         }
     }
 
@@ -385,7 +399,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
     }
 
     private func registerBanner(_ context: HaylenPluginContext) {
-        context.register("showBanner") { [unowned self] (params: Banner) async throws -> BannerState in
+        context.addHandler("showBanner") { [unowned self] (params: Banner) async throws -> BannerState in
             guard let anchor = ["top": HaylenPlacement.Anchor.top, "bottom": .bottom][params.anchor] else {
                 throw HaylenFailure("The anchor of the banner is \"top\" or \"bottom\", not \"\(params.anchor)\".", code: "invalidAnchor")
             }
@@ -399,14 +413,14 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
                 let text = context.parameters["greeting"] as? String ?? ""
                 self.banner = NativeDemoBanner(text: text, color: try Self.color(of: context), overlay: context.overlay, placement: placement) { [unowned self] in
                     self.bannerTaps += 1
-                    context.emit("bannerTapped", payload: ["count": self.bannerTaps, "language": Self.language])
+                    context.emit("bannerTapped", payload: ["count": self.bannerTaps, "language": Self.language], options: [])
                 }
             }
             self.bannerState = BannerState(anchor: params.anchor, reserve: params.reserve, visible: self.banner?.isVisible ?? false)
             return self.bannerState
         }
 
-        context.register("setBannerVisible") { [unowned self] (params: Visibility) async throws -> BannerState in
+        context.addHandler("setBannerVisible") { [unowned self] (params: Visibility) async throws -> BannerState in
             guard let banner = self.banner else {
                 throw HaylenFailure("No banner shows. Call \"showBanner\" first.", code: "noBanner")
             }
@@ -415,7 +429,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             return self.bannerState
         }
 
-        context.register("removeBanner") { [unowned self] (_: Empty) async throws -> Empty in
+        context.addHandler("removeBanner") { [unowned self] (_: Empty) async throws -> Empty in
             self.banner?.remove()
             self.banner = nil
             return Empty()
@@ -424,7 +438,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
 
     // The native screen and the file picker cover the app themselves while they show, so the app stands still and stays silent until they close, and the engine covers the app for the screens of the plugin. The view controller of the context is the topmost one, so they present over UI that already shows.
     private func registerScreens(_ context: HaylenPluginContext) {
-        context.register("showScreen") { (params: Screen) async throws -> Closed in
+        context.addHandler("showScreen") { (params: Screen) async throws -> Closed in
             let started = Date()
             let color = try Self.color(of: context)
             #if os(macOS)
@@ -445,7 +459,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             return Closed(seconds: Date().timeIntervalSince(started))
         }
 
-        context.register("pickFile") { (_: Empty) async throws -> Picked? in
+        context.addHandler("pickFile") { (_: Empty) async throws -> Picked? in
             #if os(tvOS)
             throw HaylenFailure("Apple TV has no file picker.", code: "unsupported")
             #elseif os(macOS)
@@ -466,7 +480,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         }
 
         // The confirm screen of the plugin: a UIKit controller over the app on iOS, iPadOS, Mac Catalyst and tvOS, and an AppKit sheet of the window of the app on macOS. The engine covers the app before the screen shows and until it ends, and the runtime ends the screen with the code `cancelled` when the person closes it without an answer.
-        context.registerScreen("confirm") { (params: Confirm, screen: HaylenScreen) in
+        context.addScreen("confirm") { (params: Confirm, screen: HaylenScreen) in
             #if os(macOS)
             let via = "an AppKit sheet"
             #else
@@ -483,7 +497,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         }
 
         // The same question in SwiftUI through a hosting controller, presented over the app on iOS, iPadOS and tvOS and in a window of its own on Mac Catalyst and macOS. The dismiss action of SwiftUI does nothing in the root of a window of Mac Catalyst, so Close ends the screen as `cancelled` itself, which closes what shows it on every platform.
-        context.registerScreen("swiftUI") { (params: Confirm, screen: HaylenScreen) in
+        context.addScreen("swiftUI") { (params: Confirm, screen: HaylenScreen) in
             #if os(macOS) || targetEnvironment(macCatalyst)
             let via = "a SwiftUI window"
             #else
@@ -517,7 +531,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         }
 
         // The notification comes after the seconds pass, whether the app runs, waits in the background or was closed.
-        context.register("notify") { [unowned self] (params: Notify) async throws -> Scheduled in
+        context.addHandler("notify") { [unowned self] (params: Notify) async throws -> Scheduled in
             #if os(tvOS)
             throw HaylenFailure("Apple TV shows no notifications.", code: "unsupported")
             #else
@@ -536,7 +550,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
 
     // The plugin needs the usage description of the contacts, which its `plugin.json` leaves out of the `Info.plist` on purpose, so the call shows how a requirement that the project of the app lacks fails with the code `unsupported` and lists what is missing in `data.missing`. An app whose `Info.plist` has the description gets the answer.
     private func registerRequirements(_ context: HaylenPluginContext) {
-        context.register("requirementCheck") { (_: Empty) async throws -> Met in
+        context.addHandler("requirementCheck") { (_: Empty) async throws -> Met in
             try context.require(.usageDescription("NSContactsUsageDescription"))
             return Met(met: true, language: Self.language)
         }
@@ -544,7 +558,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
 
     // The plugin depends on the plugin `native-base`, whose Swift sources compile into the same app target, so this plugin calls `NativeBase` directly.
     private func registerDependency(_ context: HaylenPluginContext) {
-        context.register("dependency") { (params: Dependency) async throws -> Described in
+        context.addHandler("dependency") { (params: Dependency) async throws -> Described in
             Described(text: NativeBase.describe(params.text), language: Self.language)
         }
     }
@@ -567,7 +581,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             let title = request.content.title
             let action = response.actionIdentifier == UNNotificationDefaultActionIdentifier ? "open" : response.actionIdentifier
             Task { @MainActor in
-                self.context.emitRetained("notificationOpened", payload: ["identifier": identifier, "title": title, "action": action, "language": Self.language])
+                self.context.emit("notificationOpened", payload: ["identifier": identifier, "title": title, "action": action, "language": Self.language], options: .retain)
             }
         }
         completionHandler()
@@ -584,7 +598,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         if ProcessInfo.processInfo.arguments.contains("--background-task") {
             let context = context!
             backgroundTask = context.startBackgroundTask("demoRefresh", seconds: 25) { succeeded in
-                context.emitRetained("backgroundTaskFinished", payload: ["name": "demoRefresh", "succeeded": succeeded])
+                context.emit("backgroundTaskFinished", payload: ["name": "demoRefresh", "succeeded": succeeded], options: .retain)
             }
         }
     }
@@ -598,14 +612,14 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
     #if os(macOS)
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
-            context.emitRetained("urlOpened", payload: ["url": url.absoluteString])
+            context.emit("urlOpened", payload: ["url": url.absoluteString], options: .retain)
         }
     }
     #else
     // The runtime hands the links that launch the app here too, right after the scene connects, and the retained event waits for the first listener.
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         for opened in URLContexts {
-            context.emitRetained("urlOpened", payload: ["url": opened.url.absoluteString])
+            context.emit("urlOpened", payload: ["url": opened.url.absoluteString], options: .retain)
         }
     }
     #endif

@@ -11,22 +11,26 @@
 #endif
 
 #import "haylen/platform/apple/HaylenAudioStream.h"
+#import "haylen/platform/apple/HaylenAudioStreamOptions.h"
 #import "haylen/platform/apple/HaylenBackgroundTask.h"
-#import "haylen/platform/apple/HaylenBridge.h"
+#import "haylen/platform/apple/HaylenConnection.h"
 #import "haylen/platform/apple/HaylenDisplay.h"
+#import "haylen/platform/apple/HaylenEmitOptions.h"
 #import "haylen/platform/apple/HaylenEngineHold.h"
+#import "haylen/platform/apple/HaylenHandler.h"
 #import "haylen/platform/apple/HaylenOverlay.h"
 #import "haylen/platform/apple/HaylenRequirements.h"
 #import "haylen/platform/apple/HaylenScreen.h"
 #import "haylen/platform/apple/HaylenVideoStream.h"
+#import "haylen/platform/apple/HaylenVideoStreamOptions.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
-// What the runtime gives the native part of a plugin, once per plugin: its id, its parameters from `haylen.json` with the defaults of `plugin.json`, its overlay, the requirements it checks in the project of the app and the app's window. Methods, events, screens and streams take the id of the plugin in front of their names, so `registerHandler:@"show"` answers `<id>.show`. Registering, emitting, covering, checking requirements and opening streams work from any thread, while the window, the view controller and the overlay belong to the main thread.
+// What the runtime gives the native part of a plugin, once per plugin: its id, its parameters from `haylen.json` with the defaults of `plugin.json`, its overlay, the requirements it checks in the project of the app and the app's window. Methods, events, screens and streams take the id of the plugin in front of their names, so `addHandler("show")` answers `<id>.show`. Adding handlers and screens, emitting, covering, checking requirements and opening streams work from any thread, while the window, the view controller and the overlay belong to the main thread.
 NS_SWIFT_SENDABLE
 @interface HaylenPluginContext : NSObject
 
-@property(nonatomic, readonly, copy) NSString* identifier;
+@property(nonatomic, readonly, copy) NSString* identifier NS_SWIFT_NAME(id);
 @property(nonatomic, readonly, copy) NSDictionary<NSString*, id>* parameters;
 @property(nonatomic, readonly) HaylenOverlay* overlay;
 @property(nonatomic, readonly) HaylenRequirements* requirements;
@@ -41,17 +45,17 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 
-- (void)registerHandler:(NSString*)method handler:(HaylenHandler)handler;
-- (void)registerCancellableHandler:(NSString*)method handler:(HaylenCancellableHandler)handler;
+// Answers `<id>.<method>` with the handler until the connection ends or a later handler of the method replaces it.
+- (HaylenConnection*)addHandler:(NSString*)method handler:(HaylenHandler)handler NS_SWIFT_NAME(addHandler(_:handler:));
 
-// Opens the screen `<id>.<name>` that the app asks for with `handle:openScreen(name, params, options)`, as `HaylenScreen` describes.
-- (void)registerScreen:(NSString*)name handler:(HaylenScreenHandler)handler;
+// Opens the screen `<id>.<name>` that the app asks for with `handle:openScreenAsync(name, params, options)`, as `HaylenScreen` describes, until the connection ends or a later opener of the screen replaces it.
+- (HaylenConnection*)addScreen:(NSString*)name opener:(HaylenScreenOpener)opener NS_SWIFT_NAME(addScreen(_:opener:));
 
-// Opens the video stream `name` of the plugin, which the app draws through `handle:videoStream(name)`, with its format and a size, 0 by 0 until the first frame, or returns the stream that is open already. Returns `nil` and logs why for an empty name, a negative size or a stream that is open with another format.
-- (nullable HaylenVideoStream*)openVideoStream:(NSString*)name width:(NSInteger)width height:(NSInteger)height format:(HaylenVideoStreamFormat)format NS_SWIFT_NAME(openVideoStream(_:width:height:format:));
+// Opens the video stream `name` of the plugin, which the app draws through `handle:videoStream(name)`, or returns the stream that is open already. Returns `nil` and logs why for an empty name, a negative size or a stream that is open with another format.
+- (nullable HaylenVideoStream*)openVideoStream:(NSString*)name options:(HaylenVideoStreamOptions*)options NS_SWIFT_NAME(openVideoStream(_:options:));
 
-// Opens the audio stream `name` of the plugin, which the app plays through `handle:audioStream(name)`, with its sample rate, its channels, its format and room for `capacity` frames, or returns the stream that is open already. Returns `nil` and logs why for an empty name, a rate, channel count or capacity below 1, or a stream that is open with another rate, channel count or format.
-- (nullable HaylenAudioStream*)openAudioStream:(NSString*)name sampleRate:(NSInteger)sampleRate channels:(NSInteger)channels format:(HaylenAudioStreamFormat)format capacity:(NSInteger)capacity NS_SWIFT_NAME(openAudioStream(_:sampleRate:channels:format:capacity:));
+// Opens the audio stream `name` of the plugin, which the app plays through `handle:audioStream(name)`, or returns the stream that is open already. Returns `nil` and logs why for an empty name, a rate, channel count or capacity below 1, or a stream that is open with another rate, channel count or format.
+- (nullable HaylenAudioStream*)openAudioStream:(NSString*)name options:(HaylenAudioStreamOptions*)options NS_SWIFT_NAME(openAudioStream(_:options:));
 
 #if !TARGET_OS_OSX
 // Keeps the engine of the process running for the reason, such as `car`, until the hold ends, also while no scene shows the window of the app, and starts the app without a window when no scene of its window started it yet, such as for the car display of CarPlay. The app reads the reason of the hold that started it with `haylen.launchReason()`. A hold never keeps the process, which the system ends whenever its rules say. Returns `nil` and logs why for an empty reason.
@@ -64,10 +68,8 @@ NS_SWIFT_SENDABLE
 - (nullable HaylenDisplay*)addDisplay:(NSString*)name title:(NSString*)title view:(UIView*)view NS_SWIFT_NAME(addDisplay(_:title:view:)) NS_SWIFT_UI_ACTOR;
 #endif
 
-// A retained event waits for the first listener of its name, such as the link that opened the app, which arrives before the app listens. The batched events of a name that arrive in one frame reach the app as one list in order, such as the readings of a sensor. NSData values anywhere inside a payload cross as byte buffers.
-- (void)emit:(NSString*)event payload:(nullable id)payload;
-- (void)emitRetained:(NSString*)event payload:(nullable id)payload;
-- (void)emit:(NSString*)event payload:(nullable id)payload retain:(BOOL)retain batched:(BOOL)batched;
+// Sends the event `<id>.<event>` to the app as the options say. NSData values anywhere inside a payload cross as byte buffers and VarnDataView values as data views.
+- (void)emit:(NSString*)event payload:(nullable id)payload options:(HaylenEmitOptions)options NS_SWIFT_NAME(emit(_:payload:options:));
 
 // Native UI that covers the app, such as a full screen ad or a sign-in sheet, covers it while it shows, which halts and mutes the app. Covers are counted, and the covers of a plugin end when the window of the app goes away.
 - (void)coverApp;

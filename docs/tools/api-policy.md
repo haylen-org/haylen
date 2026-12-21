@@ -126,14 +126,14 @@ Every language of Haylen names one idea with one word, so a person who knows the
 | Keep the engine running | `holdEngine` | `holdEngine` | — | `holdEngine` | `holdEngine` | — |
 | Run a background task of the system | `add` of `BackgroundTasks` | `BackgroundTasks::start` | — | `startBackgroundTask` | `startBackgroundTask` | — |
 | End it when the system takes its time back | `remove` of `BackgroundTasks` | `BackgroundTasks::expire` | — | `expire` | `expire` | — |
-| End a hold | `release` | `release` | `release` | `release` | `release` | `release` |
+| End a hold | `release` | `release` | `release` | `release`, `releaseHold` in Objective-C, which keeps `release` for reference counting | `release` | `release` |
 | A requirement of the platform | `require` | `require` | — | `require` | `require` | `require` |
 
 - `register` is never a verb, since it is a keyword of C++ and does not say which registry. A registration is an `add` of the thing it adds, such as `addHandler` or `addDisplay`, and `remove` takes it out.
 - Every registration has an owner, and it ends when its owner ends, or earlier through the `Connection` or the handle that it returns.
 - Options come last, as a struct or a table, and a cancellation is an option, never a second function.
 
-The tests `VocabularyTest` of `tools/tests/repository/test_vocabulary.py` read the boundary header of the contract, every file that its description generates and the plugin, its definition and the plugin set, and fail on a name outside these words, such as `registerType`, `init`, `onLoad` or `endHold`. Each native face of plugins joins them once it speaks these words.
+The tests `VocabularyTest` of `tools/tests/repository/test_vocabulary.py` read the boundary header of the contract, every file that its description generates, the plugin, its definition and the plugin set, and the native face of Apple platforms, its headers, its context and its Swift helpers, and fail on a name outside these words, such as `registerType`, `init`, `onLoad` or `endHold`. The initializers of Objective-C and Swift keep the name `init` of their languages, and the methods of the delegates of a system keep the names that the system gives them. Each other native face of plugins joins them once it speaks these words.
 
 ### Ids and names
 

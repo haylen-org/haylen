@@ -67,25 +67,25 @@ final class NativeDemoStore {
     private let defaults = UserDefaults.standard
 
     func register(_ context: HaylenPluginContext) {
-        context.register("products") { (_: Empty) async throws -> [Product] in
+        context.addHandler("products") { (_: Empty) async throws -> [Product] in
             Self.products
         }
 
-        context.register("restorePurchases") { [unowned self] (_: Empty) async throws -> [Purchase] in
+        context.addHandler("restorePurchases") { [unowned self] (_: Empty) async throws -> [Purchase] in
             let kept = self.kept()
             for purchase in kept {
-                context.emit("purchaseUpdated", payload: ["productId": purchase.productId, "transactionId": purchase.transactionId, "state": "restored", "language": Self.language])
+                context.emit("purchaseUpdated", payload: ["productId": purchase.productId, "transactionId": purchase.transactionId, "state": "restored", "language": Self.language], options: [])
             }
             return kept
         }
 
-        context.register("currentUser") { [unowned self] (_: Empty) async throws -> Account? in
+        context.addHandler("currentUser") { [unowned self] (_: Empty) async throws -> Account? in
             self.defaults.data(forKey: Self.accountKey).flatMap { try? JSONDecoder().decode(Account.self, from: $0) }
         }
 
-        context.register("signOut") { [unowned self] (_: Empty) async throws -> Empty in
+        context.addHandler("signOut") { [unowned self] (_: Empty) async throws -> Empty in
             self.defaults.removeObject(forKey: Self.accountKey)
-            context.emit("userChanged", payload: nil)
+            context.emit("userChanged", payload: nil, options: [])
             return Empty()
         }
 
@@ -95,7 +95,7 @@ final class NativeDemoStore {
     }
 
     private func registerPurchase(_ context: HaylenPluginContext) {
-        context.registerScreen("purchase") { [unowned self] (params: Buy, screen: HaylenScreen) in
+        context.addScreen("purchase") { [unowned self] (params: Buy, screen: HaylenScreen) in
             guard let product = Self.products.first(where: { $0.id == params.productId }) else {
                 throw HaylenFailure("The store has no product \"\(params.productId)\".", code: "unknownProduct")
             }
@@ -110,7 +110,7 @@ final class NativeDemoStore {
                     self.keep(purchase)
                 }
                 let receipt = Data("{\"productId\":\"\(purchase.productId)\",\"transactionId\":\"\(purchase.transactionId)\"}".utf8).base64EncodedString()
-                context.emit("purchaseUpdated", payload: ["productId": purchase.productId, "transactionId": purchase.transactionId, "state": "purchased", "language": Self.language])
+                context.emit("purchaseUpdated", payload: ["productId": purchase.productId, "transactionId": purchase.transactionId, "state": "purchased", "language": Self.language], options: [])
                 try? screen.finish(encoding: Purchased(productId: purchase.productId, transactionId: purchase.transactionId, receipt: receipt, language: Self.language))
             }
         }
@@ -118,7 +118,7 @@ final class NativeDemoStore {
 
     // The full-screen ad is the native screen of the demo in other colors, and the rewarded ad asks whether the person watches it to the end.
     private func registerAds(_ context: HaylenPluginContext) {
-        context.registerScreen("interstitial") { (_: Empty, screen: HaylenScreen) in
+        context.addScreen("interstitial") { (_: Empty, screen: HaylenScreen) in
             let color = CGColor(srgbRed: 0.42, green: 0.17, blue: 0.52, alpha: 1)
             let detail = "A fake full-screen ad of the demo plugin, which covers the app until it closes."
             let ad = NativeDemoScreen.controller(title: "Demo ad", detail: detail, color: color, action: "Continue to the app") {
@@ -131,12 +131,12 @@ final class NativeDemoStore {
             #endif
         }
 
-        context.registerScreen("rewarded") { (_: Empty, screen: HaylenScreen) in
+        context.addScreen("rewarded") { (_: Empty, screen: HaylenScreen) in
             let choices = [NativeDemoSheet.Choice(id: "watch", title: "Watch to the end"), NativeDemoSheet.Choice(id: "skip", title: "Skip", cancels: true)]
             NativeDemoSheet.ask("Demo rewarded ad", message: "Watch this fake ad to the end to earn 50 coins.", choices: choices, in: screen) { picked in
                 let rewarded = picked != nil
                 if rewarded {
-                    context.emit("adRewarded", payload: ["amount": 50, "currency": "coins", "language": Self.language])
+                    context.emit("adRewarded", payload: ["amount": 50, "currency": "coins", "language": Self.language], options: [])
                 }
                 try? screen.finish(encoding: Reward(rewarded: rewarded, amount: rewarded ? 50 : 0, currency: "coins", language: Self.language))
             }
@@ -144,7 +144,7 @@ final class NativeDemoStore {
     }
 
     private func registerSignIn(_ context: HaylenPluginContext) {
-        context.registerScreen("signIn") { [unowned self] (_: Empty, screen: HaylenScreen) in
+        context.addScreen("signIn") { [unowned self] (_: Empty, screen: HaylenScreen) in
             var choices = Self.accounts.map { NativeDemoSheet.Choice(id: $0.userId, title: "\($0.name), \($0.email)") }
             choices.append(NativeDemoSheet.Choice(id: "cancel", title: "Cancel", cancels: true))
             NativeDemoSheet.ask("Sign in to the demo", message: "Pick a fake account. No password and no network take part.", choices: choices, in: screen) { picked in
@@ -155,7 +155,7 @@ final class NativeDemoStore {
                 account.token = UUID().uuidString
                 let encoded = try? JSONEncoder().encode(account)
                 self.defaults.set(encoded, forKey: Self.accountKey)
-                context.emit("userChanged", payload: encoded.flatMap { try? JSONSerialization.jsonObject(with: $0) })
+                context.emit("userChanged", payload: encoded.flatMap { try? JSONSerialization.jsonObject(with: $0) }, options: [])
                 try? screen.finish(encoding: account)
             }
         }

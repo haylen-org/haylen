@@ -14,10 +14,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class HaylenScreen;
 
-// Opens a screen. The runtime calls it on the main queue once the engine covered the app, with the parameters of the app, where bytes arrive as `NSData` values, and the screen, through which the handler shows its UI and which it ends.
-typedef void (^NS_SWIFT_UI_ACTOR HaylenScreenHandler)(id params, HaylenScreen* screen);
+// Opens a screen. The runtime calls it on the main queue once the engine covered the app, with the parameters of the app, where bytes arrive as `NSData` values, and the screen, through which the opener shows its UI and which it ends.
+typedef void (^NS_SWIFT_UI_ACTOR HaylenScreenOpener)(id params, HaylenScreen* screen);
 
-// A screen of a plugin: native UI that takes over the app until it ends with one result, such as a paywall, a sign-in flow or the UI of an SDK. The handler shows its UI through the screen and ends the screen with `finish` or `fail` from any thread, after which the runtime dismisses the UI and hands the end to the app once the UI is gone. UI that goes away before the screen ended, because the person closed it or because the UI, SwiftUI or an SDK dismissed it, ends the screen with the code `cancelled`. The first end counts.
+// A screen of a plugin: native UI that takes over the app until it ends with one result, such as a paywall, a sign-in flow or the UI of an SDK. The opener shows its UI through the screen and ends the screen with `finish` or `fail` from any thread, after which the runtime dismisses the UI and hands the end to the app once the UI is gone. UI that goes away before the screen ended, because the person closed it or because the UI, SwiftUI or an SDK dismissed it, ends the screen with the code `cancelled`. The first end counts.
 NS_SWIFT_UI_ACTOR
 @interface HaylenScreen : NSObject
 

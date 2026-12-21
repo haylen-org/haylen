@@ -20,7 +20,7 @@ final class MusicCarNowPlaying {
                 if let seek = event as? MPChangePlaybackPositionCommandEvent {
                     payload["position"] = seek.positionTime
                 }
-                context.emit("command", payload: payload)
+                context.emit("command", payload: payload, options: [])
                 return .success
             }
         }

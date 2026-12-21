@@ -63,7 +63,7 @@ final class MusicCarLibrary: NSObject {
         let asked = waiting[parent] != nil
         waiting[parent, default: []].append(answer)
         if !asked {
-            context?.emit("browse", payload: ["parent": parent])
+            context?.emit("browse", payload: ["parent": parent], options: [])
         }
     }
 
@@ -135,7 +135,7 @@ final class MusicCarLibrary: NSObject {
 
     // The song plays through the app, and the Now Playing screen of the system shows what plays with its controls, which reach the app as commands.
     private func play(_ song: MusicCarItem, completion: @escaping () -> Void) {
-        context?.emit("command", payload: ["command": "playItem", "item": song.id])
+        context?.emit("command", payload: ["command": "playItem", "item": song.id], options: [])
         guard let controller else {
             completion()
             return

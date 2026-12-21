@@ -3,7 +3,7 @@ import Foundation
 extension HaylenBridge {
     // Registers a handler written as an async function on the main actor, whose parameters decode from the JSON of the call and whose result encodes to the JSON of the answer. A thrown HaylenFailure fails the call with its code and data, any other error fails it with the code exception, and the task is cancelled when the app cancels the call or its timeout passes.
     static func register<Params: Decodable, Result: Encodable>(_ method: String, handler: @escaping @MainActor (Params) async throws -> Result) {
-        registerCancellableHandler(method, handler: cancellable(handler))
+        registerHandler(method, handler: cancellable(handler))
     }
 
     // Sends an event whose payload encodes to JSON, retained for the first listener of its name when retain is true, and batched with the events of its name in the same frame when batched is true. Throws the error of the encoder when the payload does not encode.
@@ -11,7 +11,7 @@ extension HaylenBridge {
         emit(event, payload: try jsonObject(payload), retain: retain, batched: batched)
     }
 
-    static func cancellable<Params: Decodable, Result: Encodable>(_ handler: @escaping @MainActor (Params) async throws -> Result) -> HaylenCancellableHandler {
+    static func cancellable<Params: Decodable, Result: Encodable>(_ handler: @escaping @MainActor (Params) async throws -> Result) -> HaylenHandler {
         return { params, reply in
             let task = Task { @MainActor in
                 do {
@@ -38,7 +38,7 @@ extension HaylenBridge {
     }
 
     // The helpers for Codable values carry JSON alone, and bytes never travel as text, so `Data` in a result fails the encoding and bytes or data views in the parameters fail the call instead of turning into base64.
-    static let bytesMessage = "Bytes and data views travel only in the dictionaries of \"registerHandler\" and its reply, never through the helpers for Codable values, which carry JSON alone."
+    static let bytesMessage = "Bytes and data views travel only in the dictionaries of \"addHandler\" with a reply, never through the helpers for Codable values, which carry JSON alone."
 
     static func jsonObject(_ value: some Encodable) throws -> Any {
         let encoder = JSONEncoder()
