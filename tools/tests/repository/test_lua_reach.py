@@ -59,7 +59,6 @@ class LuaReachTest:
             "haylen/input/PlayerInput.hpp": "The player hands the engine its input through it before any listener of Lua hears an event.",
             "haylen/io/MemoryPackage.hpp": "Editors and tests make packages in memory from C++ and JavaScript, which play the app that runs Lua.",
             "haylen/net/HttpClient.hpp": "Lua sends HTTP requests with the module `http`.",
-            "haylen/platform/EdgeInsets.hpp": "Lua reads the insets of the window as tables of the viewport.",
             "haylen/platform/PixelDensityCap.hpp": "The platform caps the drawable of the window with it, which Lua asks for with `window.maxPixelDensity`.",
             "haylen/platform/SystemFont.hpp": "The runtime of a platform hands the faces of the system to the font library, which Lua reaches by its families.",
             "haylen/platform/WindowStyle.hpp": "The platform turns the options of the window into its decorations, which Lua sets through the functions of `haylen.window`.",
