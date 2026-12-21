@@ -9,6 +9,7 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
@@ -23,7 +24,6 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/ShaderValues.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
@@ -40,7 +40,7 @@ class PostMaterial3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] Renderer3D& getRenderer() {
-        return fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
+        return fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
     }
 
     // The post material of `test::MaterialShaders::postScanlines`.
@@ -63,7 +63,7 @@ class PostMaterial3DTest : public ::testing::Test {
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
             try {
-                engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+                engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
             } catch (const std::invalid_argument& error) {
                 refusal = error.what();
             }

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -26,7 +27,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -442,7 +442,7 @@ int Camera3DBinding::setPost(lua_State* L) {
     post.grading = readGrading(L, -1);
     lua_pop(L, 1);
 
-    const haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    const haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
     for (std::string& name : names) {
         Camera3D::PostEffect effect{.name = std::move(name)};
         lua_getfield(L, 3, effect.name.c_str());

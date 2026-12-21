@@ -858,7 +858,7 @@ A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how i
 ```cpp
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 
 class Haze final : public haylen::graphics3d::ViewEffect3D {
   public:
@@ -883,7 +883,7 @@ class Haze final : public haylen::graphics3d::ViewEffect3D {
 };
 
 void HazePlugin::start(haylen::core::Engine& engine) {
-    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
     connection = renderer.addEffect("haze", std::make_shared<Haze>(engine.getGraphics()));
 }
 ```
@@ -926,14 +926,14 @@ The views of a frame skip what their cameras cannot see, sort their draws and ch
 
 ## From C++
 
-`plugins::Graphics3DPlugin` owns `graphics3d::Renderer3D`, a `graphics::FrameSource` of the frame composer, as the [rendering guide](../graphics/rendering.md) of both dimensions explains. A renderer of a plugin reaches it through the plugin.
+`graphics3d::Graphics3DPlugin` owns `graphics3d::Renderer3D`, a `graphics::FrameSource` of the frame composer, as the [rendering guide](../graphics/rendering.md) of both dimensions explains. A renderer of a plugin reaches it through the plugin.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 
 void MyScene::render(haylen::core::Engine& engine) {
-    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
     renderer.render(world, camera, {.order = 0});
 }
 ```

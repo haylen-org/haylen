@@ -1,8 +1,8 @@
 #include <gtest/gtest.h>
 
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -11,7 +11,7 @@ namespace haylen::lua::graphics3d {
 class Shaders3DLuaTest : public ::testing::Test {
   protected:
     [[nodiscard]] const haylen::graphics3d::Shaders3D& getShaders() {
-        return fixture.engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders();
+        return fixture.engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders();
     }
 
     test::LuaFixture fixture;

@@ -25,6 +25,7 @@
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -43,7 +44,6 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -281,7 +281,7 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> 
         // clang-format off
         fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(target);
-            engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
             engine.getFrameComposer().endCapture();
         }, frames));
         // clang-format on
@@ -521,7 +521,7 @@ TEST_P(GpuRenderer3DReferenceTest, SmoothsTheEdgesOfATriangleWithTemporalAntiali
 // A glowing box mirrored in a polished floor by the reflections of the screen, in the first frame of a fresh view, in its second and once its denoiser settled, each from a fresh engine, so every device draws the same noise in each frame.
 TEST_P(GpuRenderer3DReferenceTest, MirrorsABoxInAFloorWithTheReflectionsOfTheScreenFrameByFrame) {
     graphics::Device& graphics = fixture->engine().getGraphics();
-    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
     const graphics3d::ViewEffect3D::Support support = graphics3d::ScreenReflections3D(graphics).getSupport(renderer.getTier(), graphics.getGpu().getCapabilities());
     if (support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
         GTEST_SKIP() << "The device keeps no light of the frame before, which the reflections of the screen read.";

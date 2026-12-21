@@ -6,12 +6,12 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/TerrainSurface3D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -22,7 +22,7 @@ class TerrainSurface3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
         ASSERT_TRUE(fixture.readShaders3D());
-        const graphics3d::Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
+        const graphics3d::Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
         graphics3d::Material3D::Options options;
         options.shader = shaders.getSurface("terrain");
         material = graphics3d::Material3D::create(options);

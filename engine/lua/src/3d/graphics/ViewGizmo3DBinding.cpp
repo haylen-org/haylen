@@ -6,6 +6,7 @@
 
 #include "3d/graphics/Camera3DBinding.hpp"
 #include "3d/graphics/ViewEffect3DBinding.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -14,7 +15,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -40,7 +40,7 @@ int ViewGizmo3DBinding::create(lua_State* L) {
 int ViewGizmo3DBinding::render(lua_State* L) {
     ViewGizmo3D& gizmo = lua::Userdata::check<ViewGizmo3D>(L, 1);
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 2);
-    gizmo.render(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics3DPlugin>().getRenderer(), camera, Camera3DBinding::readDestination(L, 3));
+    gizmo.render(lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer(), camera, Camera3DBinding::readDestination(L, 3));
     return 0;
 }
 

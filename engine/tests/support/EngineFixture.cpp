@@ -5,6 +5,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractValues.hpp"
@@ -13,7 +14,6 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "platform/EmbeddingService.hpp"
 #include "platform/Player.hpp"
 #include "platform/SdkShaders.hpp"
@@ -188,7 +188,7 @@ void EngineFixture::play(double seconds) {
 }
 
 bool EngineFixture::readShaders3D() {
-    const graphics3d::Shaders3D& shaders = engine().getService<plugins::Graphics3DPlugin>().getShaders();
+    const graphics3d::Shaders3D& shaders = engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
     shaders.preload();
     return frameUntil([&shaders] { return shaders.isLoaded(); });
 }

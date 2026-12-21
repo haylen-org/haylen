@@ -1,4 +1,4 @@
-#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 
 #include <memory>
 #include <optional>
@@ -22,7 +22,7 @@
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Window.hpp"
 
-namespace haylen::plugins {
+namespace haylen::graphics3d {
 
 void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics3d");
@@ -37,24 +37,24 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
 
 // The shader packages of 3D start reading once the app uses 3D, so an app that never draws 3D reads none.
 void Graphics3DPlugin::start(core::Engine& engine) {
-    shaders = std::make_unique<graphics3d::Shaders3D>(graphics3d::Features3D::readSection(engine.getConfig().graphics3d), engine.getPackage(), engine.getJobs());
+    shaders = std::make_unique<Shaders3D>(Features3D::readSection(engine.getConfig().graphics3d), engine.getPackage(), engine.getJobs());
     graphics::FrameComposer& composer = engine.getFrameComposer();
-    renderer = std::make_unique<graphics3d::Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders);
+    renderer = std::make_unique<Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders);
     composer.addSource(*renderer);
 
     // The transitions of 3D read the depth of the scenes in the format of 3D views, where the device samples it.
     const gpu::Device::PixelFormat format = renderer->getDepthFormat();
     const std::optional<gpu::Device::PixelFormat> depth = engine.getGraphics().getGpu().getCapabilities().getFormat(format).sample ? std::optional(format) : std::nullopt;
-    for (const auto& [name, kind] : core::EnumNames<graphics3d::SceneTransition3D::Kind>::kNames) {
+    for (const auto& [name, kind] : core::EnumNames<SceneTransition3D::Kind>::kNames) {
         // clang-format off
         transitions.push_back(engine.getService<core::SceneManager>().addEffect(std::string(name), [kind, depth](const core::TransitionEffect::Options& options) {
-            return std::make_shared<graphics3d::SceneTransition3D>(kind, options, depth);
+            return std::make_shared<SceneTransition3D>(kind, options, depth);
         }));
         // clang-format on
     }
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
-    mesh = std::make_shared<graphics3d::MeshComponent3D>(engine.getTypes());
+    mesh = std::make_shared<MeshComponent3D>(engine.getTypes());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
     }
@@ -99,7 +99,7 @@ bool Graphics3DPlugin::isMoving() const {
     return renderer && (renderer->isSettling() || renderer->isCapturing() || renderer->isReadingShaders());
 }
 
-const graphics3d::Shaders3D& Graphics3DPlugin::getShaders() const {
+const Shaders3D& Graphics3DPlugin::getShaders() const {
     if (!shaders) {
         throw std::logic_error("The shaders of 3D exist only while their plugin runs.");
     }
@@ -111,7 +111,7 @@ void Graphics3DPlugin::syncMeshes(core::Engine&, const core::Plugin::StageContex
     mesh->sync();
 }
 
-void Graphics3DPlugin::attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<graphics3d::RenderWorld3D>& world) {
+void Graphics3DPlugin::attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<RenderWorld3D>& world) {
     mesh->attach(tree, world);
 }
 
@@ -119,7 +119,7 @@ void Graphics3DPlugin::detachTree(const nodes3d::NodeTree3D& tree) {
     mesh->detach(tree);
 }
 
-std::shared_ptr<graphics3d::RenderWorld3D> Graphics3DPlugin::findTreeWorld(const nodes3d::NodeTree3D& tree) const {
+std::shared_ptr<RenderWorld3D> Graphics3DPlugin::findTreeWorld(const nodes3d::NodeTree3D& tree) const {
     return mesh->find(tree);
 }
 
@@ -127,15 +127,15 @@ std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getMeshType() cons
     return mesh;
 }
 
-void Graphics3DPlugin::setMesh(const nodes::Component& component, graphics3d::Mesh3D value, std::vector<graphics3d::Material3D> materials) const {
+void Graphics3DPlugin::setMesh(const nodes::Component& component, Mesh3D value, std::vector<Material3D> materials) const {
     if (component.getType() != mesh) {
         throw std::invalid_argument("A mesh of a node needs a component of the type \"mesh\".");
     }
 
-    graphics3d::MeshComponent3D::setMesh(component, std::move(value), std::move(materials));
+    MeshComponent3D::setMesh(component, std::move(value), std::move(materials));
 }
 
-graphics3d::Renderer3D& Graphics3DPlugin::getRenderer() const {
+Renderer3D& Graphics3DPlugin::getRenderer() const {
     if (!renderer) {
         throw std::logic_error("The 3D renderer draws only while its plugin runs.");
     }
@@ -143,4 +143,4 @@ graphics3d::Renderer3D& Graphics3DPlugin::getRenderer() const {
     return *renderer;
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::graphics3d

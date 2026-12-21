@@ -11,6 +11,7 @@
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -23,7 +24,6 @@
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/GltfPlugin.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "haylen/plugins/Navigation3DPlugin.hpp"
 #include "haylen/plugins/Nodes2DPlugin.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
@@ -49,7 +49,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<tweens::TweensPlugin>());
     set.addBuiltIn(std::make_unique<graphics::GraphicsPlugin>());
     set.addBuiltIn(std::make_unique<graphics2d::Graphics2DPlugin>());
-    set.addBuiltIn(std::make_unique<Graphics3DPlugin>());
+    set.addBuiltIn(std::make_unique<graphics3d::Graphics3DPlugin>());
     set.addBuiltIn(std::make_unique<content::HttpTransportPlugin>());
     set.addBuiltIn(std::make_unique<content::ContentPlugin>());
     set.addBuiltIn(std::make_unique<text::TextPlugin>());

@@ -60,7 +60,7 @@
 #include "haylen/math/Obb.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/KeyframeEffect.hpp"
@@ -225,7 +225,7 @@ class RenderBenchmark final {
 
     // The views of 3D draw once the shader packages of 3D read on the I/O pool, so the benchmark reads them before it measures a view.
     static void readShaders3D(core::Engine& engine) {
-        const graphics3d::Shaders3D& shaders = engine.getService<haylen::plugins::Graphics3DPlugin>().getShaders();
+        const graphics3d::Shaders3D& shaders = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getShaders();
         shaders.preload();
         while (!shaders.isLoaded()) {
             engine.frame(kFrameSeconds);
@@ -268,13 +268,13 @@ class RenderBenchmark final {
         camera.position = {0.0F, 6.0F, 8.0F};
         camera.lookAt({0.0F, 0.0F, -12.0F});
 
-        const int samples = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getDefaultSamples();
+        const int samples = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getDefaultSamples();
         for (const int count : {1, samples}) {
             camera.samples = count;
             const std::string name = count == 1 ? std::string("3D view, 768 lit boxes with shadows, 1 sample") : std::format("3D view, 768 lit boxes with shadows, {} samples", count);
             // clang-format off
             measure(engine, gpu, name, [world, camera](core::Engine& current) {
-                current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+                current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
             });
             // clang-format on
         }
@@ -284,7 +284,7 @@ class RenderBenchmark final {
         occluded.effects = {"ambientOcclusion"};
         // clang-format off
         measure(engine, gpu, std::format("3D view, 768 lit boxes with occlusion, {} samples", samples), [world, occluded](core::Engine& current) {
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, occluded);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, occluded);
         });
         // clang-format on
 
@@ -296,7 +296,7 @@ class RenderBenchmark final {
         camera.samples = samples;
         // clang-format off
         measure(engine, gpu, std::format("3D view, 768 lit boxes with outlines, {} samples", samples), [world, camera](core::Engine& current) {
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
 
@@ -315,7 +315,7 @@ class RenderBenchmark final {
         camera.samples = samples;
         // clang-format off
         measure(engine, gpu, std::format("lights-1000, 768 lit boxes, {} samples", samples), [world, camera](core::Engine& current) {
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
     }
@@ -343,7 +343,7 @@ class RenderBenchmark final {
         camera.lookAt({0.0F, 0.0F, -12.0F});
         // clang-format off
         measure(engine, gpu, "3D view, 100 spots with shadows, still", [world, camera](core::Engine& current) {
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
 
@@ -352,7 +352,7 @@ class RenderBenchmark final {
         measure(engine, gpu, "3D view, 100 spots with shadows, 1 box moving", [world, camera, boxes, frame](core::Engine& current) {
             const float lift = 0.5F + 0.2F * static_cast<float>(++*frame % 2);
             world->setTransform(boxes[0], math::Mat4::compose({-10.95F, lift, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         measure(engine, gpu, "3D view, 100 spots with shadows, all moving", [world, camera, spots, frame](core::Engine& current) {
             const float sway = ++*frame % 2 == 0 ? 0.05F : -0.05F;
@@ -362,7 +362,7 @@ class RenderBenchmark final {
                 world->setLight(spot, light);
             }
 
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
 
@@ -375,7 +375,7 @@ class RenderBenchmark final {
 
             // clang-format off
             measure(engine, gpu, std::format("3D view, 100 spots with {} shadows, still", core::EnumNames<graphics3d::RenderWorld3D::ShadowFilter>::name(filter)), [world, camera](core::Engine& current) {
-                current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+                current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
             });
             // clang-format on
         }
@@ -407,7 +407,7 @@ class RenderBenchmark final {
         camera.farPlane = 500.0F;
         // clang-format off
         const auto draw = [world, camera](core::Engine& current) {
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         };
         // clang-format on
         measure(engine, gpu, "3D view, 10000 rocks of 100 kinds", draw);
@@ -436,7 +436,7 @@ class RenderBenchmark final {
         static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), bankData), .materials = {graphics3d::Material3D::create({.baseColor = {0.8F, 0.7F, 0.5F, 1.0F}, .roughness = 0.9F})}}));
 
         graphics3d::Material3D::Options options{.alphaMode = graphics3d::Material3D::AlphaMode::Blend};
-        options.shader = engine.getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
+        options.shader = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("water");
         graphics3d::Material3D sea = graphics3d::Material3D::create(options);
         const std::array color{0.02F, 0.17F, 0.19F, 0.85F};
         const std::array foam{0.92F, 0.96F, 1.0F, 0.3F};
@@ -454,10 +454,10 @@ class RenderBenchmark final {
         graphics3d::Camera3D camera;
         camera.position = {0.0F, 5.0F, 10.0F};
         camera.lookAt({0.0F, 0.0F, -10.0F});
-        camera.samples = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getDefaultSamples();
+        camera.samples = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getDefaultSamples();
         // clang-format off
         const auto draw = [world, camera](core::Engine& current) {
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         };
         // clang-format on
         measure(engine, gpu, "3D water over a bank, hard edge", draw);
@@ -518,7 +518,7 @@ class RenderBenchmark final {
         camera.samples = 1;
         // clang-format off
         measure(engine, gpu, "3D view, batches of 100000 boxes", [world, camera](core::Engine& current) {
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         measure(engine, gpu, "3D view, batches of 100000 moving boxes", [world, camera, batches](core::Engine& current) {
             const auto frame = static_cast<float>(current.getClock().getFrameIndex());
@@ -530,7 +530,7 @@ class RenderBenchmark final {
                 world->setBatch(boxes, std::span<const float>(copies));
             }
 
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
     }
@@ -604,7 +604,7 @@ class RenderBenchmark final {
             }
 
             ++frame;
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(cpuWorld, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(cpuWorld, camera);
         });
         measure(engine, gpu, "3D view, 500 characters of 64 joints on GPU", [gpuWorld, camera, figures, palette = std::vector<math::Mat4>(kJoints), frame = 0](core::Engine& current) mutable {
             for (std::size_t index = 0; index < figures.size(); ++index) {
@@ -613,7 +613,7 @@ class RenderBenchmark final {
             }
 
             ++frame;
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(gpuWorld, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(gpuWorld, camera);
         });
         // clang-format on
     }
@@ -673,7 +673,7 @@ class RenderBenchmark final {
             world->writeTransforms(*toys, *places, {});
             handOver->milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
             ++handOver->calls;
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         printHandOver(*handOver);
         *handOver = {};
@@ -687,7 +687,7 @@ class RenderBenchmark final {
             world->writeTransforms(*toys, *places, {});
             handOver->milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
             ++handOver->calls;
-            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
         printHandOver(*handOver);
@@ -708,7 +708,7 @@ class RenderBenchmark final {
         static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
         static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
 
-        graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
         const core::Connection plain = renderer.addEffect("benchmarkPlain", std::make_shared<ScreenLightProbe>(gpu::Device::ColorMask::None));
         const core::Connection screen = renderer.addEffect("benchmarkScreen", std::make_shared<ScreenLightProbe>(gpu::Device::ColorMask::Red));
         graphics3d::Camera3D camera;
@@ -719,7 +719,7 @@ class RenderBenchmark final {
             camera.effects = {effect};
             // clang-format off
             measure(engine, gpu, name, [world, camera](core::Engine& current) {
-                current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+                current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
             });
             // clang-format on
         }

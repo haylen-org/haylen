@@ -6,6 +6,7 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -18,7 +19,6 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
@@ -65,7 +65,7 @@ class RawShaders3DTest : public ::testing::Test {
     void renderWorldEachFrame() {
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
-            engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         }));
         // clang-format on
     }
@@ -104,7 +104,7 @@ TEST_F(RawShaders3DTest, DrawsInEveryPassOfAView) {
     fixture.frames(2);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 
-    const Renderer3D::Stats& stats = fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer().getStats();
+    const Renderer3D::Stats& stats = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer().getStats();
     EXPECT_EQ(stats.shadowTiles, 5U) << "The four cascades of the sun and the spot light each draw their casters.";
     EXPECT_GE(countDraws(), 12) << "Each of the three quads draws in its view and its two shadow maps, and the opaque and masked ones in the G-buffer, the blended one in the revealage and the outlined one in the mask of outlines.";
 }

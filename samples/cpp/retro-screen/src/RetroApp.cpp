@@ -5,6 +5,7 @@
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
@@ -22,7 +23,6 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
@@ -80,7 +80,7 @@ class RetroApp final : public haylen::core::Application {
         }
 
         void render(haylen::core::Engine& engine) override {
-            engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         }
 
         void ui(haylen::core::Engine& engine) override {

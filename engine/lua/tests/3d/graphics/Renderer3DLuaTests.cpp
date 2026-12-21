@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/MaterialShaders.hpp"
 
@@ -43,7 +43,7 @@ class Renderer3DLuaTest : public ::testing::Test {
     }
 
     [[nodiscard]] const haylen::graphics3d::Renderer3D::Stats& getStats() {
-        return fixture.engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats();
+        return fixture.engine().getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getStats();
     }
 
     // The package holds the soft tone mapping of the shaders of the tests and a material, which is no tone mapping.
@@ -339,7 +339,7 @@ TEST(Renderer3DTurnLuaTest, DrawsAPaneLaidOutBeforeTheWindowTurned) {
     fixture.device().resize({1080.0F, 2340.0F});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(renderError)"), "nil");
-    EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().views, 1U);
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getStats().views, 1U);
     EXPECT_EQ(fixture.lua("return tostring(left < 0)"), "true") << "The pane starts left of the visible area of the turned window.";
 }
 

@@ -22,7 +22,7 @@ void RetroScreen::start(haylen::core::Engine& engine) {
     const haylen::graphics::Shader shader = engine.getAssets().load<haylen::graphics::Shader>("shader", "shaders/retro-screen.shader");
     const auto material = std::make_shared<PostMaterial3D>(engine.getGraphics(), PostMaterial3D::Options{.shader = shader});
     material->set("strength", kStrength);
-    engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().addPostEffect(std::string(kEffect), material, getLifetime());
+    engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().addPostEffect(std::string(kEffect), material, getLifetime());
 }
 ```
 

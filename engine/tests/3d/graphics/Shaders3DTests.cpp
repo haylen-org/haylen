@@ -12,6 +12,7 @@
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -22,7 +23,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/ReadRecordingPackage.hpp"
@@ -51,7 +51,7 @@ class Shaders3DTest : public ::testing::Test {
         camera.position = {0.0F, 0.0F, 10.0F};
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([world, camera](core::Engine& engine) {
-            engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         }));
         // clang-format on
     }
@@ -81,10 +81,10 @@ class Shaders3DTest : public ::testing::Test {
         camera.position = {0.0F, 0.0F, 10.0F};
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([world, camera](core::Engine& engine) {
-            engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
         }));
         // clang-format on
-        const Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
+        const Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
         EXPECT_TRUE(fixture.frameUntil([&shaders, &fixture] { return shaders.isLoaded() || fixture.engine().getError() != nullptr; }));
         fixture.frames(2);
         return fixture.engine().getError() != nullptr ? std::string(fixture.engine().getError()->what()) : std::string();
@@ -100,13 +100,13 @@ TEST_F(Shaders3DTest, ReadsNoPackageBeforeTheFirstViewAndReadsThemOffTheFrameThr
         return recording;
     }});
     // clang-format on
-    const Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
+    const Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
     fixture.frames(3);
     EXPECT_EQ(countPackageReads(*recording), 0U);
     EXPECT_FALSE(shaders.isLoaded());
 
     // While the packages read, the view draws nothing and its frames are incomplete.
-    const Renderer3D& renderer = fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
+    const Renderer3D& renderer = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
     recording->holdReads("haylen-shaders/");
     drawMesh(fixture, makeMesh(fixture.engine(), false));
     fixture.frames(2);
@@ -130,7 +130,7 @@ TEST_F(Shaders3DTest, ReadsNoPackageBeforeTheFirstViewAndReadsThemOffTheFrameThr
 TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare) {
     test::EngineFixture fixture({{"haylen.json", features(R"(["shadows"])")}});
     ASSERT_TRUE(fixture.readShaders3D());
-    const Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
+    const Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
     EXPECT_TRUE(shaders.getFeatures().has("shadows"));
     EXPECT_FALSE(shaders.getFeatures().has("vertexColors"));
     EXPECT_THROW(static_cast<void>(shaders.get("weighted3d")), std::invalid_argument);
@@ -172,7 +172,7 @@ TEST_F(Shaders3DTest, DrawsOutlinesOnlyInAnAppThatDeclaresThem) {
 // An empty list leaves 3D out of the app: no package of 3D reads and a view of 3D fails with the sentence of the empty list.
 TEST_F(Shaders3DTest, LeavesThreeDOutOfAnAppWithAnEmptyList) {
     test::EngineFixture fixture({{"haylen.json", features("[]")}});
-    const Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
+    const Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
     EXPECT_TRUE(shaders.isLoaded());
     EXPECT_FALSE(shaders.getFeatures().hasAny());
     EXPECT_THROW(static_cast<void>(shaders.get("mesh3d")), std::invalid_argument);

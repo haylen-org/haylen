@@ -3,9 +3,9 @@
 #include <chrono>
 #include <string>
 
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -53,7 +53,7 @@ TEST_F(Renderer3DViewsLuaTest, DrawsTheSubcamerasOfAGroupCamera) {
     )");
     // clang-format on
     EXPECT_EQ(render("graphics3d.renderGroup(world, group, {left, right}, {order = 1})"), "nil");
-    EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().views, 2U);
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getStats().views, 2U);
 
     EXPECT_NE(render("graphics3d.renderGroup(world, group, {})").find("A group camera draws from 1 to 16 subcameras."), std::string::npos);
     EXPECT_NE(render("local many = {} for index = 1, 17 do many[index] = left end graphics3d.renderGroup(world, group, many)").find("A group camera draws from 1 to 16 subcameras."), std::string::npos);

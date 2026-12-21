@@ -14,6 +14,7 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -28,7 +29,6 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Plane.hpp"
 #include "haylen/math/Quat.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -53,7 +53,7 @@ class Renderer3DViewsTest : public ::testing::Test {
     }
 
     [[nodiscard]] Renderer3D& getRenderer() {
-        return fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
+        return fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
     }
 
     [[nodiscard]] gpu::NullDevice& getGpu() {

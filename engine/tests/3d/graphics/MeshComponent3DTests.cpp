@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -14,7 +15,6 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -33,8 +33,8 @@ class MeshComponent3DTest : public ::testing::Test {
         graphics().attachTree(tree, world);
     }
 
-    [[nodiscard]] plugins::Graphics3DPlugin& graphics() {
-        return app.engine().getService<plugins::Graphics3DPlugin>();
+    [[nodiscard]] graphics3d::Graphics3DPlugin& graphics() {
+        return app.engine().getService<graphics3d::Graphics3DPlugin>();
     }
 
     nodes::Component addMesh(math::Vec3 position) {

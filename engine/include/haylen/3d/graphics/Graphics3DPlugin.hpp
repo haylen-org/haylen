@@ -25,7 +25,7 @@ namespace haylen::nodes3d {
 class NodeTree3D;
 }
 
-namespace haylen::plugins {
+namespace haylen::graphics3d {
 
 // Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of, and adds the renderer to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, and offers the scene transitions of 3D to the scene manager by their names. A plugin draws in 3D through `getRenderer`. It registers the `mesh` component type of 3D nodes, whose instances show in the render world that their tree is attached to with `attachTree`.
 class Graphics3DPlugin final : public core::Plugin {
@@ -44,32 +44,32 @@ class Graphics3DPlugin final : public core::Plugin {
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Throws `std::logic_error` before the plugin starts and after it stops.
-    [[nodiscard]] graphics3d::Renderer3D& getRenderer() const;
-    [[nodiscard]] const graphics3d::Shaders3D& getShaders() const;
+    [[nodiscard]] Renderer3D& getRenderer() const;
+    [[nodiscard]] const Shaders3D& getShaders() const;
 
     // Places the instances of the `mesh` components of every tree before the frame draws, which costs as much as the nodes that moved.
     void syncMeshes(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Attaches a tree of 3D nodes to a render world, in place of the world it had, so the meshes of the tree show in that world. The attachment ends with the tree, with the world or with `detachTree`.
-    void attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<graphics3d::RenderWorld3D>& world);
+    void attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<RenderWorld3D>& world);
     void detachTree(const nodes3d::NodeTree3D& tree);
 
     // The render world that the tree is attached to while both live, or null.
-    [[nodiscard]] std::shared_ptr<graphics3d::RenderWorld3D> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
+    [[nodiscard]] std::shared_ptr<RenderWorld3D> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
 
     // The `mesh` component type, and the mesh and materials that a component of it shows from the next frame. Throws `std::invalid_argument` for a component of another type, an invalid mesh, no material or an invalid material, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getMeshType() const noexcept;
-    void setMesh(const nodes::Component& component, graphics3d::Mesh3D mesh, std::vector<graphics3d::Material3D> materials) const;
+    void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials) const;
 
   private:
     // A view that adapts its exposure keeps moving it, a capture draws over several frames and a view waits for the shader packages of 3D to read, so an app that redraws on change keeps drawing while one does.
     [[nodiscard]] bool isMoving() const;
 
-    std::unique_ptr<graphics3d::Shaders3D> shaders;
-    std::unique_ptr<graphics3d::Renderer3D> renderer;
+    std::unique_ptr<Shaders3D> shaders;
+    std::unique_ptr<Renderer3D> renderer;
     std::vector<core::Connection> transitions;
-    std::shared_ptr<graphics3d::MeshComponent3D> mesh;
+    std::shared_ptr<MeshComponent3D> mesh;
     HaylenObject nodesObject{};
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::graphics3d

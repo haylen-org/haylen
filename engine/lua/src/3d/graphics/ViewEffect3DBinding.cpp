@@ -9,10 +9,10 @@
 #include "3d/graphics/ScreenReflections3DBinding.hpp"
 #include "3d/graphics/Smaa3DBinding.hpp"
 #include "3d/graphics/TemporalAntialiasing3DBinding.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -55,7 +55,7 @@ std::shared_ptr<haylen::graphics3d::Antialiasing3D> ViewEffect3DBinding::checkAn
 }
 
 haylen::graphics3d::Tier3D ViewEffect3DBinding::getTier(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getTier();
+    return lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getTier();
 }
 
 const haylen::gpu::Device::Capabilities& ViewEffect3DBinding::getCapabilities(lua_State* L) {
