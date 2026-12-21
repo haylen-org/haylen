@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/math/Rect2D.hpp"
@@ -55,12 +56,23 @@ class TextEditorView final : public ShownText {
         friend bool operator==(const Gap&, const Gap&) = default;
     };
 
+    // Lays out the text of one line of the document with the style of the view, as plain text in the font of the editor or with the styles of each line of a rich text editor.
+    class Shaper {
+      public:
+        Shaper() = default;
+        Shaper(const Shaper&) = delete;
+        Shaper& operator=(const Shaper&) = delete;
+        virtual ~Shaper() = default;
+
+        [[nodiscard]] virtual std::shared_ptr<const text::Layout> shapeLine(Context& context, std::size_t line, std::string_view text, const text::Style& style) = 0;
+    };
+
     TextEditorView() = default;
     TextEditorView(const TextEditorView&) = delete;
     TextEditorView& operator=(const TextEditorView&) = delete;
 
-    // Lays out the lines of the document in the font and the style that show from `top` for `height`, with a page and a few lines past each edge. Another font, size or width of the lines estimates every height again. Throws `std::logic_error` for a document whose count of lines differs from the one that the view keeps the heights of, which a document that replaced the one shown without `reset` has.
-    void update(Context& context, const text::Document& document, Theme::Font font, const text::Style& style, double top, float height);
+    // Lays out the lines of the document through the shaper in the style that shows from `top` for `height`, with a page and a few lines past each edge, and estimates the lines it does not lay out at the height of a line of the font. Another font, size or width of the lines estimates every height again. Throws `std::logic_error` for a document whose count of lines differs from the one that the view keeps the heights of, which a document that replaced the one shown without `reset` has.
+    void update(Context& context, Shaper& shaper, const text::Document& document, Theme::Font font, const text::Style& style, double top, float height);
 
     // Keeps the heights of the lines that changes of the document of the last update leave alone, for the document that the changes make.
     void edit(const text::ChangeSet& changes);

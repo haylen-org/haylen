@@ -248,10 +248,11 @@ A `TextBuffer` is the text that an editor works on: a document, its selection an
 | `canUndo` | boolean | Whether a step can be taken back. |
 | `canRedo` | boolean | Whether a step that was taken back can be done again. |
 | `saved` | boolean | Whether the text is at the step that `buffer:markSaved` marked, which undo and redo reach again. |
+| `revision` | integer | The revision that the text is at, which every recorded step makes anew and undo and redo reach again, so what an app keeps beside the text for each step, such as styles, follows undo. |
 
 ### buffer:apply(edit)
 
-Applies the table `edit`, which takes `changes`, a list of `{from, to, text}` tables whose offsets count in the text before the edit, sorted and apart, where `to` is `from` by default, `selection`, the selection after the edit, which follows the changes by default, `kind`, `'typing'`, `'deleting'`, `'backspacing'`, `'pasting'` or `'command'`, `'command'` by default, and `time`, the seconds of the edit, the clock of the system by default. Typing, deleting and backspacing join the step before them when it is of the same kind and came within the pause, and every other edit makes a step of its own. Changes that do not fit the text, or a selection outside the text after the edit, raise an error that says so.
+Applies the table `edit`, which takes `changes`, a list of `{from, to, text}` tables whose offsets count in the text before the edit, sorted and apart, where `to` is `from` by default, `selection`, the selection after the edit, which follows the changes by default, `kind`, `'typing'`, `'deleting'`, `'backspacing'`, `'pasting'`, `'command'` or `'format'`, `'command'` by default, and `time`, the seconds of the edit, the clock of the system by default. Typing, deleting and backspacing join the step before them when it is of the same kind and came within the pause, and every other edit makes a step of its own. An edit without changes records nothing, except a `'format'` edit, which takes a step of undo for a change that lives beside the text, such as a style. Changes that do not fit the text, or a selection outside the text after the edit, raise an error that says so.
 
 ### buffer:replace(from, to, text, options)
 
@@ -268,6 +269,10 @@ Does again the last step that was taken back and returns `true`, or `false` when
 ### buffer:reset(text)
 
 Replaces the whole text, as loading a file does, forgets the history and puts the caret at the start.
+
+### buffer:hasRevision(revision)
+
+Returns whether undo or redo can still reach the revision, so an app forgets what it keeps for the revisions that an edit after an undo dropped.
 
 ### buffer:markSaved()
 

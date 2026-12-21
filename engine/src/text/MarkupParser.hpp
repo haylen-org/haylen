@@ -62,6 +62,7 @@ class MarkupParser final {
         std::optional<RichTextDocument::ListKind> list;
         std::u32string bullet;
         std::size_t items = 0;
+        bool filled = false;
     };
 
     // An open tag with what it replaced, so closing it restores the state before it.
@@ -110,6 +111,9 @@ class MarkupParser final {
     // How deep tags nest, which bounds the styles a hostile markup makes the parser keep.
     static constexpr std::size_t kMaxOpenTags = 256;
 
+    // The highest number that a list may start from, which a float holds exactly.
+    static constexpr float kMaxListStart = 1000000.0F;
+
     [[nodiscard]] static std::u32string listMarker(RichTextDocument::ListKind kind, std::size_t number);
     [[nodiscard]] static std::u32string romanNumeral(std::size_t number, bool upper);
 
@@ -146,6 +150,7 @@ class MarkupParser final {
     void newline();
     void beginParagraph(bool fromNewline);
     void finishParagraph();
+    void markItem(Block& block);
     void discardOrFinishParagraph();
     [[nodiscard]] const Block& currentBlock() const noexcept;
     [[nodiscard]] std::vector<RichTextDocument::Paragraph>& container();

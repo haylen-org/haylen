@@ -61,6 +61,8 @@ class BufferBinding final {
     static int canUndo(lua_State* L);
     static int canRedo(lua_State* L);
     static int saved(lua_State* L);
+    static int revision(lua_State* L);
+    static int hasRevision(lua_State* L);
     static int apply(lua_State* L);
     static int replace(lua_State* L);
     static int undo(lua_State* L);

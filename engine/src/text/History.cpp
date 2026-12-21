@@ -1,5 +1,6 @@
 #include "haylen/text/History.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -15,7 +16,7 @@ History::History(const Options& settings) : options(settings) {
 
 // The inverse of the edit composed before the changes of the group takes the document after the edit back to the document before the group.
 void History::add(const Transaction& transaction, const Document& before) {
-    if (transaction.changes.empty()) {
+    if (transaction.changes.empty() && transaction.kind != Transaction::Kind::Format) {
         breakGroup();
         return;
     }
@@ -144,6 +145,11 @@ bool History::joinsLast(const Transaction& transaction) const noexcept {
 
 std::uint64_t History::getRevision() const noexcept {
     return undone.empty() ? baseRevision : undone.back().revision;
+}
+
+bool History::hasRevision(std::uint64_t revision) const noexcept {
+    const auto reaches = [revision](const Entry& entry) { return entry.revision == revision; };
+    return revision == baseRevision || std::ranges::any_of(undone, reaches) || std::ranges::any_of(redone, reaches);
 }
 
 } // namespace haylen::text

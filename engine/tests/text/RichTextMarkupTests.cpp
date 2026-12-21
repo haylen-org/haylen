@@ -131,6 +131,12 @@ TEST_F(RichTextMarkupTest, NumbersListsAndIndentsBlocks) {
     EXPECT_TRUE(paragraphs[8].marker.empty());
     EXPECT_EQ(paragraphs[9].marker, U"B.");
     EXPECT_EQ(RichText::parse("[ol type=i]a\nb\nc\nd[/ol]").paragraphs[3].marker, U"iv.");
+    EXPECT_EQ(RichText::parse("[ol start=7]a\nb[/ol]").paragraphs[1].marker, U"8.");
+    const RichTextDocument empty = RichText::parse("[ol start=3][/ol]");
+    ASSERT_EQ(empty.paragraphs.size(), 1U);
+    EXPECT_EQ(empty.paragraphs[0].marker, U"3.");
+    EXPECT_TRUE(empty.paragraphs[0].inlines.empty());
+    EXPECT_EQ(RichText::parse("a\n[p][/p]").paragraphs.size(), 2U);
     EXPECT_EQ(RichText::parse("[ol]" + std::string(27, 'x') + "[/ol]").paragraphs[0].marker, U"1.");
 }
 
@@ -198,6 +204,7 @@ TEST_F(RichTextMarkupTest, ReportsMalformedMarkupWithItsPlace) {
     EXPECT_EQ(errorOf("[b=1]x[/b]"), "Rich text markup at line 1, column 1: The tag \"[b]\" takes no value.");
     EXPECT_EQ(errorOf("[color]x[/color]"), "Rich text markup at line 1, column 1: The tag \"[color]\" needs a value, as in \"[color=...]\".");
     EXPECT_EQ(errorOf("[img=a.png spin=2]"), "Rich text markup at line 1, column 1: The tag \"[img]\" has no attribute named \"spin\".");
+    EXPECT_EQ(errorOf("[ol start=0]a[/ol]"), "Rich text markup at line 1, column 1: The start of \"[ol]\" must be a whole number from 1 to 1000000.");
     EXPECT_EQ(errorOf("[ol type=x]a[/ol]"), "Rich text markup at line 1, column 1: The type of \"[ol]\" must be \"1\", \"a\", \"A\", \"i\" or \"I\".");
     EXPECT_EQ(errorOf("[table=2]text[/table]"), "Rich text markup at line 1, column 10: Text inside a \"[table]\" must be inside a \"[cell]\".");
     EXPECT_EQ(errorOf("[cell]x[/cell]"), "Rich text markup at line 1, column 1: A \"[cell]\" goes directly inside a \"[table]\".");

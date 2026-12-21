@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -77,6 +78,24 @@ TEST_F(BufferTest, KeepsTheLimitAndTheSavedRevision) {
     buffer.replace(0, 0, "z");
     EXPECT_FALSE(buffer.getHistory().isSaved());
     EXPECT_FALSE(buffer.getHistory().canRedo());
+}
+
+// A change of format takes a step of undo without text, and every revision that undo or redo reaches stays known until a new edit drops the steps of redo.
+TEST_F(BufferTest, StepsThroughFormatsByRevision) {
+    const std::uint64_t start = buffer.getHistory().getRevision();
+    buffer.apply({.changes = ChangeSet(5, {}), .selectionBefore = {}, .selectionAfter = {}, .kind = Transaction::Kind::Format});
+    const std::uint64_t formatted = buffer.getHistory().getRevision();
+    EXPECT_NE(formatted, start);
+    EXPECT_EQ(buffer.getHistory().getUndoCount(), 1U);
+
+    ASSERT_TRUE(buffer.undo());
+    EXPECT_EQ(buffer.getHistory().getRevision(), start);
+    EXPECT_EQ(buffer.getDocument().getText(), "hello");
+    EXPECT_TRUE(buffer.getHistory().hasRevision(formatted));
+
+    buffer.replace(0, 0, "a");
+    EXPECT_FALSE(buffer.getHistory().hasRevision(formatted));
+    EXPECT_TRUE(buffer.getHistory().hasRevision(start));
 }
 
 TEST_F(BufferTest, TellsListenersWhatEachChangeDid) {

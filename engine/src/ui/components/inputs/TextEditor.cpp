@@ -79,10 +79,21 @@ void TextEditor::readValue(PropertyReader& reader, std::string_view name, Invali
 
     std::string value;
     reader.read(name, what, value);
-    if (editing.reset(value)) {
-        static_cast<void>(editing.select(text::Selection::cursor(0)));
-        replaceShown();
+    resetText(value);
+}
+
+bool TextEditor::resetText(std::string_view value) {
+    if (!editing.reset(value)) {
+        return false;
     }
+
+    static_cast<void>(editing.select(text::Selection::cursor(0)));
+    replaceShown();
+    return true;
+}
+
+std::shared_ptr<const text::Layout> TextEditor::shapeLine(Context& context, std::size_t, std::string_view text, const text::Style& lineStyle) {
+    return Typography::layout(context, font, text, lineStyle);
 }
 
 core::Json TextEditor::writeValue(std::string_view) const {
@@ -374,7 +385,7 @@ void TextEditor::refresh(Context& context) {
         unseen.reset();
     }
 
-    view.update(context, editing.getDocument(), font, style, scrollY, area.height);
+    view.update(context, *this, editing.getDocument(), font, style, scrollY, area.height);
     viewStale = false;
 }
 
@@ -761,6 +772,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
 
     prepareLines(context);
     fieldChanged = keepLines(context, geometry, offset) || fieldChanged;
+    fieldChanged = keepLineLooks(context) || fieldChanged;
     fieldChanged = keepComposition(context, session, offset) || fieldChanged;
     if (fieldChanged) {
         invalidatePaint();
@@ -1160,7 +1172,9 @@ void TextEditor::paintEditor(Painter& painter, Context& context, bool alone) con
 
     for (std::size_t index = 0; index < look.lineCount; ++index) {
         const ShownLine& line = look.lines[index];
-        Typography::drawLayout(painter, context, look.font, line.text, look.style, line.at, line.colors);
+        if (!paintLine(painter, context, index, line.at)) {
+            Typography::drawLayout(painter, context, look.font, line.text, look.style, line.at, line.colors);
+        }
     }
 
     paintOverlay(painter, context);

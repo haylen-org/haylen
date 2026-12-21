@@ -78,6 +78,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`radioGroup`](#uiradiogroupproperties) | [Choices](#choices) | Options of which the player picks one. |
 | [`rangeSlider`](#uirangesliderproperties) | [Inputs](#inputs) | A track with two knobs that pick a range. |
 | [`richText`](#uirichtextproperties) | [Text](#text) | Text in markup, with links, effects and a typewriter reveal. |
+| [`richTextEditor`](#uirichtexteditorproperties) | [Inputs](#inputs) | A `textEditor` for styled text, with bold, italic, underline, strike, colors, fonts, sizes, links and lists, commands for a toolbar and markup that reads and writes the styles. |
 | [`row`](#uirowproperties) | [Containers](#containers) | Children from left to right, in lines that can wrap. |
 | [`safeArea`](#uisafeareaproperties) | [Containers](#containers) | Keeps its child inside the safe area of the screen. |
 | [`scroll`](#uiscrollproperties) | [Containers](#containers) | One child in an area that scrolls. |
@@ -1057,6 +1058,43 @@ gui = ui.mount(ui.codeEditor{id = 'code', document = 'main.lua', value = 'local 
     end
     gui:set('code', {markers = markers})
 end})
+```
+
+#### ui.richTextEditor(properties)
+
+A rich text editor is a `textEditor` for styled text, as the [rich text section of the text editor guide](../ui/text-editor.md#rich-text) explains. It takes every property, event and command of `textEditor`, with `wrap` `true`, `lineNumbers` `false` and `font` `'body'` by default, and adds these:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `markup` | string | `''` | The text with its styles as [rich text markup](../graphics/text.md#markup). Each paragraph is a line, a line break inside a paragraph starts another line, and `[ul]` and `[ol]` blocks make the lines bulleted or numbered items. Setting it replaces the text and the styles with a new history, and reading it writes them back with the brackets of the text escaped as `[lb]` and `[rb]`. The editor edits `[b]`, `[i]`, `[u]`, `[s]`, `[color]`, `[font]`, `[size]` with a size in points and `[url]`, and numbered lists count in digits. |
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `format` | `bold`, `italic`, `underline`, `strike`, `color`, `font`, `size`, `link`, `list` | The styles at the caret, or at the start of the main range, changed: the flags of the styles, the color as `'#AARRGGBB'` or `''`, the font or `''`, the size or `0` for the size of the font of the editor, the link or `''`, and the list of the line, `'none'`, `'bullet'` or `'numbered'`. |
+
+The editor answers the commands of `textEditor` and these:
+
+| Command | Arguments | What it does |
+| --- | --- | --- |
+| `'bold'`, `'italic'`, `'underline'` and `'strike'` | none | Turn the style on over the selection, or off where every character of the selection has it. |
+| `'color'` | `{color = string}` or none | Colors the selection with a color such as `'#E5484D'`, or takes its color away. |
+| `'font'` | `{font = string}` or none | Sets the selection in a font that the app added by name, or takes its font away. |
+| `'size'` | `{size = number}` or none | Sets the selection at a size above 0 and up to 1000, or takes its size away. |
+| `'link'` | `{url = string}` or none | Links the selection to an address, or takes its link away. |
+| `'list'` | `{kind = string}` | Turns the lines of the selection into items of a `'bullet'` or a `'numbered'` list, or back into plain lines when all of them already are. |
+| `'clearFormat'` | none | Takes every style of the spans of the selection away. |
+
+Each command styles every range of the selection as one step of undo, and on a caret alone it styles the text typed there next. Markup that the editor does not edit raises `The property "markup" of a "richTextEditor" holds <what it holds>, which the rich text editor does not edit.`, and markup that does not read raises the error of the markup after `holds markup that does not read:`. A command with other arguments raises `The "<name>" command of a "richTextEditor" takes <what it takes>.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui
+gui = ui.mount(ui.richTextEditor{id = 'notes', markup = '[b]Groceries[/b]\n[ul]Milk\nBread[/ul]', grow = 1, onChange = function()
+    print(gui:get('notes').markup)
+end})
+gui:command('notes', 'selectAll')
+gui:command('notes', 'italic')
 ```
 
 #### ui.filterField(properties)
@@ -6010,7 +6048,7 @@ Sends the command `name` to the node `id`. The table `arguments` is optional, an
 - The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.
 - The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'`, `'markSaved'`, `'findNext'`, `'findPrevious'`, `'selectMatches'`, `'replace'` and `'replaceAll'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
 - An accordion focuses its first header.

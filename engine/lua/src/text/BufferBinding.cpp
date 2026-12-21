@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -79,6 +80,18 @@ int BufferBinding::canUndo(lua_State* L) {
 
 int BufferBinding::canRedo(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::text::Buffer>(L, 1).getHistory().canRedo());
+    return 1;
+}
+
+int BufferBinding::revision(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::text::Buffer>(L, 1).getHistory().getRevision());
+    return 1;
+}
+
+int BufferBinding::hasRevision(lua_State* L) {
+    const haylen::text::Buffer& buffer = lua::Userdata::check<haylen::text::Buffer>(L, 1);
+    const lua_Integer revision = luaL_checkinteger(L, 2);
+    lua::Stack::push(L, revision >= 0 && buffer.getHistory().hasRevision(static_cast<std::uint64_t>(revision)));
     return 1;
 }
 
@@ -263,6 +276,8 @@ void BufferBinding::install(lua_State* L) {
         .property("canUndo", &lua::Binding::native<&canUndo>)
         .property("canRedo", &lua::Binding::native<&canRedo>)
         .property("saved", &lua::Binding::native<&saved>)
+        .property("revision", &lua::Binding::native<&revision>)
+        .function("hasRevision", &lua::Binding::native<&hasRevision>)
         .function("apply", &lua::Binding::native<&apply>)
         .function("replace", &lua::Binding::native<&replace>)
         .function("undo", &lua::Binding::native<&undo>)

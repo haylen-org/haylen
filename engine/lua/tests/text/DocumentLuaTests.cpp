@@ -46,6 +46,7 @@ TEST_F(DocumentLuaTest, EditsBuffersAndTellsListeners) {
     EXPECT_EQ(lua("buffer:beginGroup() buffer:replace(0, 0, 'a') buffer:replace(0, 0, 'b') buffer:endGroup() buffer:undo() return buffer.text"), "Jello you!");
     EXPECT_EQ(lua("return table.concat(heard, ',')"), "edit:typing:hello:1,edit:typing:hello you:1,undo:command:hello you!:1,redo:command:hello:1,edit:command:hello you!:1,edit:command:Jello you!:1,edit:command:aJello you!:1,undo:command:baJello you!:1");
     EXPECT_EQ(lua("connection:disconnect() buffer:reset('new') return #heard .. ' ' .. buffer.text .. ' ' .. tostring(buffer.canUndo)"), "8 new false");
+    EXPECT_EQ(lua("local before = buffer.revision buffer:apply({changes = {}, kind = 'format'}) local formatted = buffer.revision buffer:undo() return tostring(buffer.revision == before) .. ' ' .. tostring(buffer:hasRevision(formatted)) .. ' ' .. buffer.text"), "true true new");
     EXPECT_NE(lua("buffer:apply({changes = {{from = 2, to = 1, text = ''}}})").find("error"), std::string::npos);
     EXPECT_NE(lua("buffer:apply({changes = {{from = 0}}, selection = {ranges = {{anchor = 9}}}})").find("The selection after an edit must lie inside the edited text"), std::string::npos);
     EXPECT_NE(lua("buffer:on('edit', function() end)").find("The text buffer has no event \"edit\". Its only event is \"change\"."), std::string::npos);

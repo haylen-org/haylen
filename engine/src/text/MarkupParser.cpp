@@ -580,14 +580,20 @@ void MarkupParser::openBlock(const Tag& tag) {
         block.indent += 1.0F;
     } else if (name == "ol") {
         requireNoValue(tag);
-        checkAttributes(tag, {"type"});
+        checkAttributes(tag, {"type", "start"});
         const std::string type = tag.attributes.contains("type") ? tag.attributes.at("type") : "1";
         const std::optional<Kind> found = ListTypes::fromName(type);
         if (!found) {
             fail(tag.offset, "The type of \"[ol]\" must be \"1\", \"a\", \"A\", \"i\" or \"I\".");
         }
 
+        const float start = tag.attributes.contains("start") ? number(tag, tag.attributes.at("start"), "start") : 1.0F;
+        if (start < 1.0F || start != std::floor(start) || start > kMaxListStart) {
+            fail(tag.offset, "The start of \"[ol]\" must be a whole number from 1 to 1000000.");
+        }
+
         block.list = *found;
+        block.items = static_cast<std::size_t>(start) - 1;
         block.indent += 1.0F;
     } else {
         requireNoValue(tag);
@@ -798,7 +804,17 @@ void MarkupParser::closeTag(const Tag& tag) {
         dropCap.reset();
         break;
     case TagKind::Block:
-        discardOrFinishParagraph();
+        // A block that closes without a paragraph holds one empty paragraph, so an empty line of a list keeps its marker as an empty item.
+        if (!blocks.back().filled && paragraph.inlines.empty() && !paragraph.dropCap) {
+            if (blocks.back().list) {
+                markItem(blocks.back());
+            }
+
+            finishParagraph();
+        } else {
+            discardOrFinishParagraph();
+        }
+
         blocks.pop_back();
         beginParagraph(false);
         skipNewline = true;
@@ -878,13 +894,21 @@ void MarkupParser::beginParagraph(bool fromNewline) {
 void MarkupParser::finishParagraph() {
     Block& block = blocks.back();
     if (block.list && (!paragraph.inlines.empty() || paragraph.dropCap)) {
-        ++block.items;
-        paragraph.marker = *block.list == RichTextDocument::ListKind::Bullet ? block.bullet : listMarker(*block.list, block.items);
-        paragraph.markerStyle = paragraph.inlines.empty() ? currentStyle() : paragraph.inlines.front().style;
+        markItem(block);
+    }
+
+    for (Block& open : blocks) {
+        open.filled = true;
     }
 
     container().push_back(std::move(paragraph));
     paragraph = {};
+}
+
+void MarkupParser::markItem(Block& block) {
+    ++block.items;
+    paragraph.marker = *block.list == RichTextDocument::ListKind::Bullet ? block.bullet : listMarker(*block.list, block.items);
+    paragraph.markerStyle = paragraph.inlines.empty() ? currentStyle() : paragraph.inlines.front().style;
 }
 
 // An empty paragraph at a block boundary only held the newline before the tag, so it leaves no empty line.

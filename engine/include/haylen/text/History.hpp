@@ -24,7 +24,7 @@ class History final {
     History();
     explicit History(const Options& settings);
 
-    // Records an edit that applied to the document before it. An edit without changes, such as a move of the caret, records nothing and ends the group of typing it follows.
+    // Records an edit that applied to the document before it. An edit without changes, such as a move of the caret, records nothing and ends the group of typing it follows, except a change of format, which takes a step of undo of its own while its styles live beside the text.
     void add(const Transaction& transaction, const Document& before);
 
     // Returns the edit that takes back the last group, which applies to the current document, and keeps the group for redo.
@@ -47,6 +47,10 @@ class History final {
     void markSaved() noexcept;
     [[nodiscard]] bool isSaved() const noexcept;
 
+    // The revision that the document is at, which every recorded edit makes anew and undo and redo reach again, and whether undo or redo can still reach a revision, so what an editor keeps beside the text for each revision, such as the styles of rich text, follows the steps of undo.
+    [[nodiscard]] std::uint64_t getRevision() const noexcept;
+    [[nodiscard]] bool hasRevision(std::uint64_t revision) const noexcept;
+
     void clear() noexcept;
 
   private:
@@ -61,7 +65,6 @@ class History final {
     };
 
     [[nodiscard]] bool joinsLast(const Transaction& transaction) const noexcept;
-    [[nodiscard]] std::uint64_t getRevision() const noexcept;
 
     Options options;
     std::deque<Entry> undone;

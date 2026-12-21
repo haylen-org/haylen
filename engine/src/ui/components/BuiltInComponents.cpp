@@ -51,6 +51,7 @@
 #include "ui/components/inputs/NumberField.hpp"
 #include "ui/components/inputs/PlayArea.hpp"
 #include "ui/components/inputs/RangeSlider.hpp"
+#include "ui/components/inputs/RichTextEditor.hpp"
 #include "ui/components/inputs/SecretField.hpp"
 #include "ui/components/inputs/Slider.hpp"
 #include "ui/components/inputs/Stepper.hpp"
@@ -115,6 +116,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<TextArea>("textArea");
     registry.add<TextEditor>("textEditor");
     registry.add<CodeEditor>("codeEditor");
+    registry.add<RichTextEditor>("richTextEditor");
     registry.add<FilterField>("filterField");
     registry.add<NumberField>("numberField");
     registry.add<Slider>("slider");

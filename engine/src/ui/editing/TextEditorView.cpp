@@ -113,7 +113,7 @@ void TextEditorView::edit(const text::ChangeSet& changes) {
     count = 0;
 }
 
-void TextEditorView::update(Context& context, const text::Document& shown, Theme::Font font, const text::Style& style, double top, float height) {
+void TextEditorView::update(Context& context, Shaper& shaper, const text::Document& shown, Theme::Font font, const text::Style& style, double top, float height) {
     const float estimate = Typography::getLineHeight(context, font);
     const float width = style.wrap ? style.maxWidth : 0.0F;
     const bool remeasured = measured && (font != measuredFont || style.size != measuredSize || width != measuredWidth);
@@ -162,7 +162,7 @@ void TextEditorView::update(Context& context, const text::Document& shown, Theme
         document.appendText(laid.begin, laid.end, laid.text);
         core::Utf8::decode(laid.text, laid.codePoints);
         laid.layout.reset();
-        laid.shaped = Typography::layout(context, font, laid.text, style);
+        laid.shaped = shaper.shapeLine(context, line, laid.text, style);
 
         const text::Layout& shaped = *laid.shaped;
         laid.height = shaped.lines.empty() ? std::max(shaped.size.y, estimate) : std::max(shaped.size.y, shaped.lines.back().box.getBottom());

@@ -493,6 +493,7 @@ set(HAYLEN_TEST_SOURCES
   ui/PopupTests.cpp
   ui/PropertyReaderTests.cpp
   ui/RichTextComponentTests.cpp
+  ui/RichTextEditorTests.cpp
   ui/RightToLeftTests.cpp
   ui/ScalingTests.cpp
   ui/ScrollArbiterTests.cpp

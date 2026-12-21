@@ -1094,6 +1094,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/inputs/NumberField.cpp
   src/ui/components/inputs/PlayArea.cpp
   src/ui/components/inputs/RangeSlider.cpp
+  src/ui/components/inputs/RichTextEditor.cpp
   src/ui/components/inputs/SecretField.cpp
   src/ui/components/inputs/Slider.cpp
   src/ui/components/inputs/Stepper.cpp

@@ -524,7 +524,7 @@ Rich text is text with tags in square brackets:
 | `[speed=2]` | Reveals the text inside twice as fast. |
 | `[p align=center dir=rightToLeft indent=1 hang=2]` | A paragraph block with an alignment (`start`, `end`, `left`, `center`, `right` or `fill`) and a direction (`auto`, `leftToRight` or `rightToLeft`). The indent counts levels of one and a half times the base size and stands on the side where the paragraph starts. The hanging indent, in the same levels, moves every line after the first further in, as wrapped code reads. |
 | `[center]`, `[left]`, `[right]`, `[fill]` | Paragraph blocks with an alignment. Fill stretches the spaces of every wrapped line to both edges. |
-| `[ul bullet=*]`, `[ol type=1]` | Lists, where every paragraph inside is an item with a bullet or a number, counted as `1`, `a`, `A`, `i` or `I`. Lists nest and indent one level each. |
+| `[ul bullet=*]`, `[ol type=1 start=1]` | Lists, where every paragraph inside is an item with a bullet or a number, counted as `1`, `a`, `A`, `i` or `I` from `start`, 1 by default, so a list that a paragraph interrupts goes on with its next number. A block without text, such as `[p][/p]`, holds one empty paragraph, so a list without text holds one empty item with its marker. Lists nest and indent one level each. |
 | `[hr width=50% height=2 color=c]` | A horizontal rule, centered unless its block aligns it. |
 | `[table=3]` with `[cell bg=c border=c padding=4]` | A table of 1 to 64 columns whose cells read row by row. Columns take the width their content wants. When the table is too wide, they shrink in proportion to the room of their widest word. |
 | `[dropcap size=64 font=name color=c margin=4]W[/dropcap]` | A large first letter, three times the base size unless sized. Its capital lines up with the top of the capitals of the first line: the height of a capital H, or the ascent of a font without one. The lines whose capitals start above its foot flow around it, so a drop cap sized to span whole lines also stands on the baseline of the last of them. It must start its paragraph. |
@@ -574,6 +574,7 @@ Any other tag name runs a text effect of that name. Malformed markup raises an e
 | `The "align" of "[p]" must be "start", "end", "left", "center", "right" or "fill".` | A paragraph has another alignment. |
 | `The "dir" of "[p]" must be "auto", "leftToRight" or "rightToLeft".` | A paragraph has another direction. |
 | `The type of "[ol]" must be "1", "a", "A", "i" or "I".` | A numbered list has another type. |
+| `The start of "[ol]" must be a whole number from 1 to 1000000.` | A numbered list starts from another number. |
 | `The width of "[hr]" is a percentage such as "50%".` | A rule has another width. |
 | `The region of "[img]" needs "x,y,width,height".` | An image region is wrong. |
 | `A "[table]" needs a whole number of columns from 1 to 64.` | The column count is out of range. |

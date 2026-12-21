@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -35,8 +36,8 @@ namespace haylen::ui {
 
 class TextSession;
 
-// An editor of long documents: only the lines that show are laid out, the person edits with several carets at once, the lines wrap at the width of the editor or run past it, an optional gutter numbers them, and the editor keeps the text, the carets, the history and the scroll of every document it showed, so a document that shows again comes back as it was. The document is the source of its text, which the `change` event reports without the text, and the property `value` reads it whole. The code editor is a kind over it, which colors the lines, marks the gutter and types code through the hooks that it overrides.
-class TextEditor : public Component, public LoupeSource {
+// An editor of long documents: only the lines that show are laid out, the person edits with several carets at once, the lines wrap at the width of the editor or run past it, an optional gutter numbers them, and the editor keeps the text, the carets, the history and the scroll of every document it showed, so a document that shows again comes back as it was. The document is the source of its text, which the `change` event reports without the text, and the property `value` reads it whole. The code editor is a kind over it, which colors the lines, marks the gutter and types code through the hooks that it overrides, and the rich text editor is another, which styles the text of its lines.
+class TextEditor : public Component, public LoupeSource, protected TextEditorView::Shaper {
   public:
     // The person changed the text, and whether the text is the one that the command `markSaved` last marked.
     struct Changed {
@@ -144,6 +145,17 @@ class TextEditor : public Component, public LoupeSource {
     // Appends the colors of the characters of a line that shows, counted in its code points.
     virtual void colorLine(Context&, const TextEditorView::Line&, std::vector<text::ColorRun>&) {}
 
+    // Lays out a line of the document, as plain text in the font of the editor unless a kind over the editor styles its lines.
+    [[nodiscard]] std::shared_ptr<const text::Layout> shapeLine(Context& context, std::size_t line, std::string_view text, const text::Style& lineStyle) override;
+
+    // Keeps how the lines that show draw when a kind over the editor draws them its own way, such as with the styles of rich text, and tells whether it changed, and paints a line that shows, counted among them, at the top-left of its text, or tells that the editor paints the plain text of the line.
+    [[nodiscard]] virtual bool keepLineLooks(Context&) {
+        return false;
+    }
+    [[nodiscard]] virtual bool paintLine(Painter&, Context&, std::size_t, math::Vec2) const {
+        return false;
+    }
+
     // The width of the lane of the gutter before the numbers, which holds the marks of the lines, how the editor keeps the marks of the lines that show inside it and whether they changed, and how it paints them.
     [[nodiscard]] virtual float getMarkWidth(Context&) const {
         return 0.0F;
@@ -226,6 +238,9 @@ class TextEditor : public Component, public LoupeSource {
 
     // Takes what an edit or a move of the carets changed: the clipboard, the view, the search and the events of the frame.
     void note(Context& context, TextEditing::Result result);
+
+    // Replaces the text of the document with a new history and the caret at its start, and tells whether the text differed.
+    bool resetText(std::string_view value);
 
     // Appends the boxes of the range of the document on the lines that show, in the coordinates the node paints in, and keeps them in the look when they changed.
     void appendBoxes(std::size_t from, std::size_t to, math::Vec2 offset, std::vector<math::Rect2D>& boxes) const;

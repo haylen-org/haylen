@@ -1493,4 +1493,26 @@ TEST_F(ComponentTest, DecoratesFoldsMapsAndComparesACodeEditorOfAScript) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A script styles the text of a rich text editor through its commands, hears the format at the caret and reads the styles back as markup.
+TEST_F(ComponentTest, StylesTheTextOfARichTextEditorOfAScript) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        formats = {}
+        doc = ui.mount(ui.column{ui.richTextEditor{id = 'notes', markup = 'Milk [lb]2[rb]', onFormat = function(event)
+            formats[#formats + 1] = tostring(event.bold) .. ' ' .. event.list
+        end}}, {placement = 'screen'})
+    )");
+    // clang-format on
+    script.frames(2);
+    script.runLua("doc:command('notes', 'selectAll') doc:command('notes', 'bold') doc:command('notes', 'list', {kind = 'bullet'})");
+    script.frames(2);
+    EXPECT_EQ(script.lua("return doc:get('notes').markup .. ' ' .. doc:get('notes').value"), "[ul][b]Milk [lb]2[rb][/b][/ul] Milk [2]");
+    EXPECT_EQ(script.lua("return formats[1] .. ', ' .. formats[#formats]"), "false none, true bullet");
+    EXPECT_NE(script.lua("doc:set('notes', {markup = '[img=a.png]'})").find("The property \"markup\" of a \"richTextEditor\" holds an image, an icon or a pause, which the rich text editor does not edit."), std::string::npos);
+    EXPECT_NE(script.lua("doc:command('notes', 'list', {kind = 'none'})").find("The \"list\" command of a \"richTextEditor\" takes a table with \"kind\", \"bullet\" or \"numbered\"."), std::string::npos);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 } // namespace haylen::lua::ui

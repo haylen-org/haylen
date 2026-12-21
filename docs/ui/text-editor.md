@@ -1,6 +1,6 @@
 # 📝 Text editor
 
-This guide explains the `textEditor` component, an editor of long documents such as code, notes, logs and scripts, how it stays fast for documents of any length, and the `codeEditor` component over it, which edits code. The [`haylen.ui` reference](../lua-api/ui.md#uitexteditorproperties) lists their properties, events and commands.
+This guide explains the `textEditor` component, an editor of long documents such as code, notes, logs and scripts, how it stays fast for documents of any length, the `codeEditor` component over it, which edits code, and the `richTextEditor` component, which edits styled text. The [`haylen.ui` reference](../lua-api/ui.md#uitexteditorproperties) lists their properties, events and commands.
 
 ## When to use it
 
@@ -169,6 +169,33 @@ gui:set('code', {compare = false})
 
 The gutter draws the marks of `markers` in a lane before the arrows and the numbers: a breakpoint as a red dot, a bookmark as a square in the accent color, and the diagnostics `error`, `warning` and `information` as small dots in their colors. A press on the gutter outside an arrow reports the event `gutter` with the line, so a debugger toggles a breakpoint there, and it neither moves the carets nor selects.
 
+## Rich text
+
+The `richTextEditor` component is a `textEditor` for styled text, such as the notes of an app, the description of a product or a message with links. It wraps its lines and has no gutter by default. The text of its document stays plain, so search, replace, the carets and the native text field of the platform work on it as on any editor, and the styles live beside the text:
+
+- Spans of the text take bold, italic, underline, strike, a color, a font, a size and a link. The spans are ranges of the text that follow every edit, and the text typed inside a span takes its style.
+- Each line can be an item of a bulleted list or of a numbered list, whose numbers count the items of a run of numbered lines from 1. A new line that the person types in a list is an item of the same list.
+
+A toolbar styles the text through commands of the editor. A command styles every range of the selection as one step of undo, and on a caret alone it styles the text typed there next. Text typed at a caret takes the style of the character before it, so typing after a bold word goes on in bold, except a link, which ends where its text ends. The event `format` tells the styles at the caret each time they change, so the buttons of the toolbar show which styles are on.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui
+gui = ui.mount(ui.column{grow = 1, children = {
+    ui.row{children = {
+        ui.button{text = 'Bold', onClick = function() gui:command('notes', 'bold') end},
+        ui.button{text = 'Red', onClick = function() gui:command('notes', 'color', {color = '#E5484D'}) end},
+        ui.button{text = 'List', onClick = function() gui:command('notes', 'list', {kind = 'bullet'}) end},
+    }},
+    ui.richTextEditor{id = 'notes', markup = 'Buy [b]milk[/b] and [url=https://example.com]bread[/url].', grow = 1, onFormat = function(event)
+        print(event.bold and 'Bold at the caret.' or 'Plain at the caret.')
+    end},
+}})
+```
+
+The property `markup` reads and writes the text with its styles as [rich text markup](../graphics/text.md#markup), so an app saves the document as markup and a `richText` shows it as it was edited. Each line is a paragraph, and the lists are `[ul]` and `[ol]` blocks. Markup that holds what the editor does not edit, such as an image, a table, a nested list or an effect, raises an error that names it. Every change of a style or a list takes a step of undo, and undo and redo bring the styles back with the text.
+
 ## Parts
 
-Both editors paint the parts `surface`, `text`, `gutter` and `scrollbar`, which a style names as the [styles guide](styles.md) explains. The gutter draws the numbers in the muted color of the text of the theme.
+The editors paint the parts `surface`, `text`, `gutter` and `scrollbar`, which a style names as the [styles guide](styles.md) explains. The gutter draws the numbers in the muted color of the text of the theme.
