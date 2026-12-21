@@ -35,7 +35,6 @@ class GridColumns final {
         Choice,
     };
 
-
     struct Column {
         std::string key;
         TextValue text;
