@@ -826,6 +826,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/WebRtcPeer.cpp
   src/net/WebRtcSession.cpp
   src/net/WebTransportPeer.cpp
+  src/net/WebTransportServer.cpp
+  src/net/WebTransportServerPeer.cpp
   src/net/WebTransportSession.cpp
   src/net/WebSocket.cpp
   src/net/WebSocketPeer.cpp
@@ -1224,6 +1226,14 @@ else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/net/unavailable/WebSocketListener.cpp)
 endif()
 
+# The WebTransport clients and servers run on QUIC where Varn builds its TLS on OpenSSL, whose API of QUIC ngtcp2 needs, while a build without it, such as the page of a browser, has neither.
+if(VARN_ENABLE_TLS)
+  list(APPEND HAYLEN_ENGINE_SOURCES src/net/quic/Http3Connection.cpp src/net/quic/QuicAddress.cpp src/net/quic/QuicConnection.cpp src/net/quic/Quic.cpp src/net/quic/QuicPlugin.cpp src/net/quic/QuicTls.cpp src/net/quic/QuicWebTransports.cpp src/net/quic/WebTransportListener.cpp)
+  set(HAYLEN_QUIC ON)
+else()
+  list(APPEND HAYLEN_ENGINE_SOURCES src/net/unavailable/Quic.cpp src/net/unavailable/WebTransportListener.cpp)
+endif()
+
 # Native callbacks are the closures of libffi, which Varn builds with its driver `LIBFFI`, and which a port writes into memory only where it allows `executableMemory`, while the platforms of the engine without that capability take the closures that libffi makes from trampolines it ships. A platform without them makes no callback.
 if(VARN_FFI_DRIVER STREQUAL "LIBFFI" AND (NOT HAYLEN_PORT_PLATFORM OR "executableMemory" IN_LIST HAYLEN_CAPABILITIES))
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/native/libffi/NativeCallback.cpp)
@@ -1288,6 +1298,10 @@ target_link_libraries(haylen-engine
   PUBLIC nlohmann_json::nlohmann_json varn-runtime
   PRIVATE box2d::box2d Jolt Clipper2 haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
 )
+
+if(HAYLEN_QUIC)
+  target_link_libraries(haylen-engine PRIVATE ngtcp2_crypto_ossl_static ngtcp2_static OpenSSL::SSL OpenSSL::Crypto)
+endif()
 
 # The native callbacks of the engine are closures of the libffi that Varn builds.
 if(HAYLEN_NATIVE_CALLBACKS_LIBFFI)

@@ -1,0 +1,160 @@
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/net/Peer.hpp"
+#include "haylen/net/WebTransportServer.hpp"
+#include "haylen/net/WebTransportSession.hpp"
+#include "net/PeerContractTest.hpp"
+#include "net/quic/QuicWebTransports.hpp"
+
+namespace haylen::net {
+
+class WebTransportServerTest : public ::testing::Test {
+  public:
+    // A WebTransport server on this machine with clients whose sessions reach it over QUIC through the WebTransport client of the engine, all on the event loop of one job system, which each step polls before it pumps and flushes the server and the client, as the plugins do in a frame. The clients trust the certificate for development of the server through its hash.
+    class Harness final : public PeerHarness {
+      public:
+        Harness() {
+            transports.attach(jobs, {});
+        }
+
+        ~Harness() override {
+            server->detach();
+            transports.detach();
+        }
+
+        Harness(const Harness&) = delete;
+        Harness& operator=(const Harness&) = delete;
+
+        [[nodiscard]] std::string_view getName() const noexcept override {
+            return "WebTransportServer";
+        }
+
+        // Each client joins before the next one connects, so the server gives it the ID that it took.
+        [[nodiscard]] std::vector<Peer> startServer(std::size_t clients) override {
+            std::vector<Peer> peers;
+            peers.push_back(server->addPeer());
+            stepUntil([this] { return server->getPort() != 0; });
+            for (std::uint32_t player = WebTransportServer::kServerPlayer + 1; player < clients + 2; ++player) {
+                peers.push_back(connect()->addPeer(player));
+                stepUntil([&peers, player] { return isJoined(peers.front(), player); });
+            }
+
+            return peers;
+        }
+
+        void step() override {
+            std::ignore = jobs.poll(kPollBudget);
+            std::ignore = server->pump();
+            std::ignore = transports.pump();
+            server->flush();
+            transports.flush();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        // Makes the session of a client of the server, which trusts the certificate of the server unless the hashes name others.
+        [[nodiscard]] std::shared_ptr<WebTransportSession> connect(std::vector<std::string> hashes = {}) {
+            WebTransportSession::Options options;
+            options.url = "https://127.0.0.1:" + std::to_string(server->getPort()) + "/match";
+            options.serverCertificateHashes = hashes.empty() ? std::vector<std::string>{server->getCertificateHash()} : std::move(hashes);
+            return WebTransportSession::create(transports.getClient(), std::move(options));
+        }
+
+        // Steps until the condition holds, and fails the test once the bound runs out.
+        void stepUntil(const std::function<bool()>& done) {
+            for (int index = 0; index < kMaxSteps && !done(); ++index) {
+                step();
+            }
+
+            EXPECT_TRUE(done());
+        }
+
+        [[nodiscard]] WebTransportServer& getServer() noexcept {
+            return *server;
+        }
+
+      private:
+        static constexpr std::chrono::milliseconds kPollBudget{5};
+
+        // The server reaches a player once its session opened, so its statistics answer.
+        [[nodiscard]] static bool isJoined(const Peer& server, std::uint32_t player) {
+            try {
+                std::ignore = server.getStats(player);
+                return true;
+            } catch (const core::ContractError&) {
+                return false;
+            }
+        }
+
+        core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+        QuicWebTransports transports;
+        std::shared_ptr<WebTransportServer> server = WebTransportServer::create(jobs, {.host = "127.0.0.1", .port = 0});
+    };
+
+    [[nodiscard]] static std::unique_ptr<PeerHarness> makeHarness() {
+        return std::make_unique<Harness>();
+    }
+
+  protected:
+    // The events that the session handed the app.
+    [[nodiscard]] static std::vector<std::pair<WebTransportSession::EventKind, std::string>> readEvents(WebTransportSession& session) {
+        std::vector<std::pair<WebTransportSession::EventKind, std::string>> events;
+        session.receive([&events](const WebTransportSession::Event& event) { events.emplace_back(event.kind, std::string(event.text)); });
+        return events;
+    }
+
+    Harness harness;
+};
+
+INSTANTIATE_TEST_SUITE_P(WebTransportServer, PeerContractTest, ::testing::Values(&WebTransportServerTest::makeHarness));
+
+TEST_F(WebTransportServerTest, RefusesAClientThatTrustsAnotherCertificate) {
+    const Peer server = harness.getServer().addPeer();
+    harness.stepUntil([this] { return harness.getServer().getPort() != 0; });
+    const std::shared_ptr<WebTransportSession> session = harness.connect({std::string(64, '0')});
+    const Peer client = session->addPeer(2);
+
+    std::vector<std::pair<WebTransportSession::EventKind, std::string>> events;
+    // clang-format off
+    harness.stepUntil([&events, &session] {
+        for (auto& event : readEvents(*session)) {
+            events.push_back(std::move(event));
+        }
+        return !events.empty() && events.back().first == WebTransportSession::EventKind::Closed;
+    });
+    // clang-format on
+    ASSERT_GE(events.size(), 2U);
+    EXPECT_EQ(events.front().first, WebTransportSession::EventKind::Failed);
+    EXPECT_FALSE(harness.getServer().hasEvents());
+}
+
+TEST_F(WebTransportServerTest, TellsEachClientThatTheServerClosed) {
+    std::vector<Peer> peers = harness.startSession(1);
+    peers.erase(peers.begin());
+
+    const std::vector<PeerHarness::Received> left = harness.waitFor(peers.front(), 1);
+    ASSERT_EQ(left.size(), 1U);
+    EXPECT_EQ(left[0].kind, Peer::EventKind::Left);
+    EXPECT_EQ(left[0].player, WebTransportServer::kServerPlayer);
+}
+
+TEST_F(WebTransportServerTest, ShowsACertificateForDevelopmentWhileItHoldsItsPeer) {
+    EXPECT_TRUE(harness.getServer().getCertificateHash().empty());
+    const Peer server = harness.getServer().addPeer();
+    EXPECT_EQ(harness.getServer().getCertificateHash().size(), 64U);
+}
+
+} // namespace haylen::net

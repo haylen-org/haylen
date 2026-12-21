@@ -751,7 +751,7 @@
     {
       "name": "WebTransports",
       "kind": "singleton",
-      "documentation": "The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the platform provides it, and a port brings its own.",
+      "documentation": "The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own.",
       "absent": "This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.",
       "enums": [
         {

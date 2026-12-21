@@ -1,6 +1,6 @@
 # 📖 `haylen.net`
 
-The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers or over the WebRTC and WebTransport connections of a browser. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
+The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers, over the WebRTC connections of a browser or over WebTransport. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
 
 ```lua
 local net = require('haylen.net')
@@ -206,7 +206,7 @@ print('Players connect to port ' .. server.port .. ' of this machine.')
 
 ### net.newWebTransportSession(options)
 
-Makes the session of a connection from the player of this app to the server of a session over WebTransport, and returns a [`WebTransportSession`](#webtransportsession). Its datagrams bring messages that may be lost to the browser. Only the browser build offers WebTransport, in a browser that has it. Elsewhere, a session with `fallbackUrl` reaches that WebSocket server instead, and a session without it raises `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webtransport) explains it.
+Makes the session of a connection from the player of this app to the server of a session over WebTransport, and returns a [`WebTransportSession`](#webtransportsession). Its datagrams bring messages that may be lost to the browser. The browser build connects through the WebTransport of the browser, in a browser that has it, and the other builds through the QUIC of the engine. On a platform without a WebTransport client, such as a browser without WebTransport, a session with `fallbackUrl` reaches that WebSocket server instead, and a session without it raises `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webtransport) explains it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -219,6 +219,26 @@ Makes the session of a connection from the player of this app to the server of a
 local net = require('haylen.net')
 
 local session = net.newWebTransportSession({url = 'https://play.example.com/match', fallbackUrl = 'wss://play.example.com/socket'})
+```
+
+### net.newWebTransportServer(options)
+
+Makes a WebTransport server for a session of players and returns a [`WebTransportServer`](#webtransportserver), which a dedicated server or an app on a desktop or a device opens for the WebTransport sessions of every platform, the page of a browser included. It listens on a UDP port once its peer is added with [`server:addPeer`](#serveraddpeer-1), and each client joins through [`session:addPeer`](#sessionaddpeerplayer). Without `certificateFile` and `keyFile` it makes a certificate for development that lasts ten days, whose hash [`server.certificateHash`](#servercertificatehash) gives for the option `serverCertificateHashes` of its clients. A build without QUIC, such as the browser build, opens no WebTransport server, so there `server:addPeer` raises `This platform has no QUIC, as the page of a browser has not, so it opens no WebTransport server.`. The [network architecture guide](../network/architecture.md#the-webtransport-server) explains it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `host` | string | `'0.0.0.0'` | The address to listen on. `'0.0.0.0'` takes every network of the machine, and `'127.0.0.1'` takes only this machine. |
+| `port` | integer | `0` | The UDP port to listen on, from `0` to `65535`. With `0` the system picks a free port, which [`server.port`](#serverport-1) reads. |
+| `maxMessageSize` | integer | `262144` | The largest message in bytes of the reliable channels, from `1` to `262144`, the largest message of a WebTransport session. |
+| `certificateFile` | string | none | The path of the certificate chain in a PEM file. It goes with `keyFile`. |
+| `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
+
+```lua
+local net = require('haylen.net')
+
+local server = net.newWebTransportServer({port = 4433})
+local host = server:addPeer()
+print('Clients trust ' .. server.certificateHash .. '.')
 ```
 
 ### net.newUdpSession(options)
@@ -846,6 +866,61 @@ for _, item in ipairs(session:receive()) do
 end
 ```
 
+## WebTransportServer
+
+A `WebTransportServer`, named `haylen.WebTransportServer` in messages, is the server that [`net.newWebTransportServer`](#netnewwebtransportserveroptions) makes. Its peer is the server of the session, the player `1`, and every client whose session opens joins as the next ID from `2` up. The messages of the channel `'unreliable'` travel in datagrams, and the largest one is the room of the smallest datagram of its clients less one byte. The engine reads its socket at the start of every frame and sends what the frame wrote at its end. The peer keeps the server alive, and the engine ends its sessions when the app stops.
+
+### server:addPeer()
+
+Starts listening and returns the peer of the server. Closing the peer closes every session, so every client hears the server leave, and stops listening, so a later call starts a new session with a new certificate for development. A server holds one peer at a time.
+
+```lua
+local net = require('haylen.net')
+
+local server = net.newWebTransportServer({port = 4433})
+local host = server:addPeer()
+
+function scene:update(dt)
+    for _, event in ipairs(host:receive()) do
+        if event.kind == 'received' then
+            host:send(event.player, event.data, {channel = event.channel})
+        end
+    end
+end
+```
+
+### server:receive()
+
+Returns the list of what the server tells the app since the last call, in order. Each item is a table with `kind` and `text`.
+
+| Kind | Meaning |
+| --- | --- |
+| `'failed'` | The socket of the server failed with the sentence `text`, such as on a port that another program holds. |
+
+```lua
+for _, item in ipairs(server:receive()) do
+    print(item.kind .. ': ' .. item.text)
+end
+```
+
+### Properties
+
+#### server.port
+
+Read-only integer with the UDP port that the server listens on while it holds its peer, which the system picks when the option `port` is `0`, and `0` otherwise.
+
+```lua
+print(server.port)
+```
+
+#### server.certificateHash
+
+Read-only string with the SHA-256 hash in hexadecimal of the certificate that the server shows while it holds its peer, and an empty string otherwise. The clients of a server for development trust it through their option `serverCertificateHashes`.
+
+```lua
+local session = net.newWebTransportSession({url = 'https://127.0.0.1:' .. server.port .. '/match', serverCertificateHashes = {server.certificateHash}})
+```
+
 ## UdpSession
 
 A `UdpSession`, named `haylen.UdpSession` in messages, is the session that [`net.newUdpSession`](#netnewudpsessionoptions) makes. The peer of a server is the player `1`, and every client that joins takes the next ID from `2` up. The engine reads the packets at the start of every frame of an app in the foreground and sends what the app sent at the end of the frame, so a connection of an app in the background falls silent, and the client joins again as the same player once the app comes back within `resumeWindow`. Its peer keeps it alive, and the engine ends its connections when the app stops.
@@ -980,7 +1055,7 @@ These messages are raised by the functions and methods.
 | `The MessagePack extension of type <type> already has a decoder. Disconnect it before another one decodes the type.` | Another extension decodes the type. |
 | `Another MessagePack extension already encodes the values of this metatable. Disconnect it before another one encodes them.` | Another extension encodes the values of the metatable. |
 | `The encoder of the MessagePack extension of type <type> returned no string of bytes.` | The `encode` function of an extension returned another value. |
-| `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.` | The function `net.newWebTransportSession` ran without `fallbackUrl` outside the browser build or in a browser without WebTransport. |
+| `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.` | The function `net.newWebTransportSession` ran without `fallbackUrl` in a browser without WebTransport or on a platform without QUIC. |
 | `The WebTransport address "<url>" must start with "https://".` | The option `url` of `net.newWebTransportSession` has another scheme or is missing. |
 | `The fallback address "<url>" of a WebTransport session must start with "ws://" or "wss://".` | The option `fallbackUrl` of `net.newWebTransportSession` has another scheme. |
 | `The server of a WebTransport session has an ID above 0.` | The option `serverPlayer` is `0`. |
@@ -1015,6 +1090,13 @@ These messages are raised by the functions and methods.
 | `A WebSocket server holds one peer at a time, which it already has.` | The method `server:addPeer` ran while the server holds a peer. |
 | `This platform accepts no connections, as the page of a browser does not, so it opens no WebSocket server.` | The method `server:addPeer` ran in the browser build. |
 | `The address <host>:<port> is already in use.` | Another program listens on the address of `server:addPeer`. |
+| `A WebTransport server needs the address to listen on in "host", such as "0.0.0.0" for every network of the machine.` | The option `host` of `net.newWebTransportServer` is empty. |
+| `A WebTransport server listens on a port from 0 to 65535, where 0 lets the system pick one.` | The option `port` of `net.newWebTransportServer` is out of its range. |
+| `A WebTransport server needs a largest message between 1 and 262144 bytes.` | The option `maxMessageSize` of `net.newWebTransportServer` is out of its range. |
+| `A WebTransport server with its own certificate needs both "certificateFile" and "keyFile".` | Only one of the two options was given. |
+| `A WebTransport server holds one peer at a time, which it already has.` | The method `server:addPeer` ran while the server holds a peer. |
+| `This platform has no QUIC, as the page of a browser has not, so it opens no WebTransport server.` | The method `server:addPeer` of a WebTransport server ran in the browser build. |
+| `A message of <size> bytes is larger than the <largest> bytes that one datagram of the session of the player <id> carries. Send it on a reliable channel.` | The method `peer:send` of a WebTransport server got an unreliable message larger than a datagram of the client. |
 | `A UDP session takes the role "server" or "client".` | The option `role` of `net.newUdpSession` is `'member'`. |
 | `A client of a UDP session needs the address of its server in "host".` | The option `host` of a client is missing. |
 | `A client of a UDP session connects to a port from 1 to 65535, and <port> is not one.` | The option `port` of a client is out of its range. |

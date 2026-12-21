@@ -563,6 +563,11 @@ endif()
 target_link_libraries(haylen-tests PRIVATE haylen-test-support haylen::headless haylen-system-readers)
 # The tests of the backend of Jolt build bodies with the API of Jolt itself.
 target_link_libraries(haylen-tests PRIVATE Jolt)
+# The tests of QUIC run where the engine builds it, and its private headers name the connections of ngtcp2 and the TLS of OpenSSL.
+if(HAYLEN_QUIC)
+  target_sources(haylen-tests PRIVATE net/quic/QuicAddressTests.cpp net/quic/WebTransportServerTests.cpp)
+  target_link_libraries(haylen-tests PRIVATE ngtcp2_crypto_ossl_static ngtcp2_static OpenSSL::SSL OpenSSL::Crypto)
+endif()
 # The queue of the compilations of Direct3D holds plain threads, so its tests run on every desktop, with its source from the GPU library on Windows and compiled into the tests elsewhere.
 if(NOT WIN32)
   target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/direct3d/CompileQueue.cpp")

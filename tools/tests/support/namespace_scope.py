@@ -187,9 +187,10 @@ class NamespaceScope:
                 if character == "{":
                     return NamespaceScope.name_before(before), False
                 after = head[position + 1 :].lstrip()
-                if after[:1] in "*&^":
-                    pointer = re.match(r"[*&^]+\s*([\w:]+)", after)
-                    return (pointer.group(1) if pointer else None), False
+                # A declarator of a pointer, such as `(*handler)(int)`, closes its parentheses after the name before a parameter list or a bound, while parameters whose type a macro word named read as `(* value, int size)`.
+                pointer = re.match(r"[*&^]+\s*([\w:]+)\s*\)\s*[(\[]", after)
+                if pointer:
+                    return pointer.group(1), False
                 return NamespaceScope.name_before(before), True
             if character == "=" and depth == 0 and head[position + 1 : position + 2] != "=":
                 return NamespaceScope.name_before(head[:position].rstrip()), False

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b78c37c50c2c7b3f4b6e3a7f706592f68c272e51d3708fc46d56688a76064cf6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b61b63ceeb97fd9e8833a674d0460843b52e0a6cbcbd299e124b40677d79aa64`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1044,7 +1044,7 @@ typedef struct HaylenPlatformPeerConnectionsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWebTransportsTable`.
 static const char HAYLEN_PLATFORM_WEB_TRANSPORTS_SERVICE[] = "haylen.platform.WebTransports";
 
-// The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the platform provides it, and a port brings its own.
+// The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own.
 typedef struct HaylenPlatformWebTransportsTable {
     // Opens a session with an `https://` address and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it.
     HaylenResult (*open)(void* self, HaylenString url, const HaylenString* serverCertificateHashes, size_t serverCertificateHashesCount, HaylenCallback events, HaylenObject* result, HaylenError* error);

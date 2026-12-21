@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the WebRTC and WebTransport sessions of the browser, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the WebRTC sessions of the browser, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
 
 ## The layers
 
@@ -9,7 +9,7 @@ Each layer reaches only the layer under it, so a layer changes without touching 
 | Layer | What it holds | Where it lives |
 | --- | --- | --- |
 | Transports | The HTTP client, the WebSocket client, the TCP and UDP sockets and servers of Varn, and MessagePack. | The engine, on every platform that allows each one. |
-| Peers | `net::Peer`, the connection of one player to a session of players, the local network, the WebSocket server with its clients, the UDP session, the WebRTC session and the WebTransport session. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
+| Peers | `net::Peer`, the connection of one player to a session of players, the local network, the WebSocket server with its clients, the UDP session, the WebRTC session, the WebTransport session and the WebTransport server. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
 | Sessions and models | Matchmaking, the server of a game and the models that keep a match in step, such as one that rolls back. | Plugins and apps. |
 
 The code of the top layer reaches the network only through `net::Peer`, so it runs on every transport. The engine holds only the general pieces that every model of a match uses, and each model is a plugin that apps choose. A client of the game server of another company is a plugin too, written in Lua on the transports of the first layer with the model of its own server, so it skips the peers.
@@ -255,7 +255,7 @@ The page carries the connections through the service `haylen.platform.PeerConnec
 
 ## WebTransport
 
-A WebTransport session connects the player of a page to the server of a session over HTTP/3, which brings messages that may be lost to the browser, where no UDP socket opens. A WebSocket delivers everything in order, so one lost packet holds back every message after it, while a datagram of WebTransport arrives on its own or never. The session holds the client peer of its player, so a match runs on it as it runs on the other peers. The app gives the player its ID and the server its ID, `1` by default, such as the IDs that its lobby handed out.
+A WebTransport session connects the player of a page or of a native app to the server of a session over HTTP/3, which brings messages that may be lost to the browser, where no UDP socket opens. A WebSocket delivers everything in order, so one lost packet holds back every message after it, while a datagram of WebTransport arrives on its own or never. The session holds the client peer of its player, so a match runs on it as it runs on the other peers. The app gives the player its ID and the server its ID, `1` by default, such as the IDs that its lobby handed out.
 
 Once the session is ready, it opens two bidirectional streams: the first carries the messages of `reliableOrdered`, and the second those of `reliableUnordered`, so they never wait for the first. The messages of `unreliable` travel in datagrams, one message in each. Every message has the form of `MessageFraming`, so a server reads the channel of each from its first byte, whatever carried it. The largest message is 256 KiB on the reliable channels and the room of a datagram that the browser reports, less the channel byte, on the unreliable one. A larger unreliable message fails with a sentence that says to send it on a reliable channel, since a datagram is never split.
 
@@ -290,13 +290,54 @@ const std::shared_ptr<haylen::net::WebTransportSession> session = plugin.createW
 haylen::net::Peer peer = session->addPeer(2);
 ```
 
-The runtime of the web opens the session itself, on the page and in the worker of the Worker mode, since browsers offer WebTransport to workers too, through the service `haylen.platform.WebTransports` of the plugin contract, and its events reach the engine at the next frame. A server for development with a certificate that no authority signed is reached through the SHA-256 hashes of its certificates in `serverCertificateHashes`. The round trip of `stats` is the one that the browser measures where it reports one, and its loss is `0`, since a lost datagram leaves no trace. The tests `WebTransportSessionTest` run the suite `PeerContractTest` on a session whose server and connections a double carries in memory.
+The session connects through the service `haylen.platform.WebTransports` of the plugin contract. The runtime of the web provides it with the `WebTransport` of the browser, on the page and in the worker of the Worker mode, since browsers offer WebTransport to workers too, and its events reach the engine at the next frame. The other platforms get it from the plugin `haylen.net.quic` of the engine, whose client runs each session on a QUIC connection of its own, through ngtcp2, with the TLS of the OpenSSL that Varn builds. It speaks the drafts 02, 07 and 17 of WebTransport over HTTP/3 and picks the newest one that the server announces, so it reaches the servers that browsers reach. It looks up the name of the server on the event loop of the engine, takes the first address that the name has and reads, sends and runs the timers of QUIC at the start of every frame, also in an app that redraws on change, and sends what the frame wrote at its end. A port that provides the service itself removes the plugin `haylen.net.quic` in the `engine` section of `haylen.json`. A server for development with a certificate that no authority signed is reached through the SHA-256 hashes of its certificates in `serverCertificateHashes`, and every other server through the certificate authorities of the system. The round trip of `stats` is the one that the browser or QUIC measures, and its loss is `0`, since a lost datagram leaves no trace. The tests `WebTransportSessionTest` run the suite `PeerContractTest` on a session whose server and connections a double carries in memory.
 
 | Browser | WebTransport |
 | --- | --- |
 | Chrome, Edge and the other browsers of Chromium | Yes |
 | Firefox | Yes |
 | Safari on macOS, iOS and iPadOS | Yes, from version 26.4 |
+
+### The WebTransport server
+
+A `WebTransportServer` is the server of a session for the WebTransport sessions of every platform, the pages of browsers included, which a dedicated server or an app on a desktop or a device opens. It listens on a UDP port while it holds its peer, the server of the session with the ID `1`, and every client whose session opens joins the peer as the next ID from `2` up, in the order the sessions opened. The client gives its own player an ID of its own, so a session whose IDs come from a lobby hands the same IDs to the server through its messages. The server reads the messages of each client in the form of `MessageFraming`, the first stream of its session for `reliableOrdered`, the second for `reliableUnordered` and its datagrams for `unreliable`, and its peer answers on the same streams. The largest message of the reliable channels is the `maxMessageSize` of its options, up to 256 KiB, and the largest unreliable message is the room of the smallest datagram of its clients, less the channel byte.
+
+Without `certificateFile` and `keyFile`, the server makes a certificate for development of `localhost`, `127.0.0.1` and `::1` with a key of P-256, which lasts ten days, so browsers take it through its hash, and `certificateHash` gives that hash for the `serverCertificateHashes` of its clients. A server that the internet reaches names the PEM files of a certificate that an authority signed instead. The server reads its socket, runs the timers of its connections and sends what waits at the start of every frame, and sends what the frame wrote at its end. It holds at most 1024 connections at once and lets the first packets of new clients go beyond them. Its `receive` gives the failures of its socket, such as a port that another program holds.
+
+```lua
+local net = require('haylen.net')
+
+local server = net.newWebTransportServer({host = '0.0.0.0', port = 4433})
+local peer = server:addPeer()
+print('Trust ' .. server.certificateHash .. ' on port ' .. server.port .. '.')
+
+local scene = {}
+
+function scene:update(dt)
+    for _, item in ipairs(server:receive()) do
+        print('The server failed: ' .. item.text)
+    end
+
+    for _, event in ipairs(peer:receive()) do
+        if event.kind == 'received' then
+            peer:send(event.player, event.data, {channel = event.channel})
+        end
+    end
+end
+
+return scene
+```
+
+```cpp
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/WebTransportServer.hpp"
+
+haylen::net::NetPlugin& plugin = engine.getService<haylen::net::NetPlugin>();
+const std::shared_ptr<haylen::net::WebTransportServer> server = plugin.createWebTransportServer({.host = "0.0.0.0", .port = 4433});
+haylen::net::Peer peer = server->addPeer();
+```
+
+A build without QUIC, such as the page of a browser, opens no WebTransport server, and `addPeer` raises the error of a platform without QUIC. The tests `WebTransportServerTest` run the suite `PeerContractTest` on a server and its clients on the loopback address of the machine, over the WebTransport client of the engine, and check a client that trusts another certificate and the close of the server.
 
 ### The fallback over WebSocket
 
@@ -321,7 +362,7 @@ The tests `WebTransportSessionTest` connect a session without a WebTransport cli
 
 Every peer and every transport of the engine works on the frame thread, and no call of a peer blocks it. A message of the local network is a copy in the memory of the network, which `advance` moves to the peer it goes to. Once the buffers of the network have grown to the size of a step, a send, a step and a receive allocate nothing.
 
-A WebSocket of the engine, the WebSocket server and the UDP sessions run on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
+A WebSocket of the engine, the WebSocket server, the UDP sessions and the QUIC connections of WebTransport run on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
 
 ## What each platform carries
 
@@ -329,7 +370,7 @@ A WebSocket of the engine, the WebSocket server and the UDP sessions run on the 
 | --- | --- | --- | --- | --- |
 | Local network | Yes | Yes | Yes | Yes |
 | WebRTC session | No, since the engine holds no library of WebRTC | No, for the same reason | No, for the same reason | Yes, through the `RTCPeerConnection` of the page |
-| WebTransport session | No, since the engine holds no library of QUIC and HTTP/3 | No, for the same reason | No, for the same reason | Yes, through the `WebTransport` of the browser |
+| WebTransport session | Server and client, through QUIC | Server and client, through QUIC | Server and client, through QUIC | Client alone, through the `WebTransport` of the browser, since a page cannot accept connections |
 | WebSocket client | Yes | Yes | Yes | Yes, through the WebSocket of the page |
 | WebSocket session | Server and client | Server and client | Server and client | Client alone, since a page cannot accept connections |
 | UDP session | Server and client | Server and client | Server and client | No, since browsers open no UDP socket |

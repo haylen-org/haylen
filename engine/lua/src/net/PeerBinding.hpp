@@ -16,6 +16,7 @@
 #include "haylen/net/UdpSession.hpp"
 #include "haylen/net/WebRtcSession.hpp"
 #include "haylen/net/WebSocketServer.hpp"
+#include "haylen/net/WebTransportServer.hpp"
 #include "haylen/net/WebTransportSession.hpp"
 
 namespace haylen::lua {
@@ -40,6 +41,11 @@ template <> struct Type<haylen::net::WebSocketServer> {
     using Storage = std::shared_ptr<haylen::net::WebSocketServer>;
 };
 
+template <> struct Type<haylen::net::WebTransportServer> {
+    static constexpr const char* kName = "haylen.WebTransportServer";
+    using Storage = std::shared_ptr<haylen::net::WebTransportServer>;
+};
+
 template <> struct Type<haylen::net::UdpSession> {
     static constexpr const char* kName = "haylen.UdpSession";
     using Storage = std::shared_ptr<haylen::net::UdpSession>;
@@ -54,12 +60,12 @@ template <> struct Type<haylen::net::Peer> {
 
 namespace haylen::lua::net {
 
-// Installs the `Peer` class, which a script uses to talk with the other players of a session, the `LocalNetwork` class of the local network that simulates one in the process, the `WebRtcSession` class of the connections of WebRTC, the `WebTransportSession` class of the connection to a server over WebTransport, the `WebSocketServer` class of a server of clients over WebSockets and the `UdpSession` class of a session over UDP.
+// Installs the `Peer` class, which a script uses to talk with the other players of a session, the `LocalNetwork` class of the local network that simulates one in the process, the `WebRtcSession` class of the connections of WebRTC, the `WebTransportSession` class of the connection to a server over WebTransport, the `WebSocketServer` and `WebTransportServer` classes of servers of clients over WebSockets and WebTransport and the `UdpSession` class of a session over UDP.
 class PeerBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newLocalNetwork`, `newWebRtcSession`, `newWebTransportSession`, `newWebSocketServer`, `newUdpSession` and `sessionKeys` on the module table at the top of the stack.
+    // Sets `newLocalNetwork`, `newWebRtcSession`, `newWebTransportSession`, `newWebSocketServer`, `newWebTransportServer`, `newUdpSession` and `sessionKeys` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
   private:
@@ -78,7 +84,7 @@ class PeerBinding final {
         std::string text;
     };
 
-    // A copy of an event of a WebTransport or UDP session, which the binding turns into a table once the session handed every event over.
+    // A copy of an event of a WebTransport or UDP session or of a WebTransport server, which the binding turns into a table once the session handed every event over.
     template <typename Kind> struct SessionNotice {
         Kind kind{};
         std::string text;
@@ -106,8 +112,10 @@ class PeerBinding final {
     static int addTransportPeer(lua_State* L);
     template <typename Session> static int receiveNotices(lua_State* L);
     static int newWebSocketServer(lua_State* L);
-    static int addServerPeer(lua_State* L);
-    static int getPort(lua_State* L);
+    static int newWebTransportServer(lua_State* L);
+    template <typename Server> static int addServerPeer(lua_State* L);
+    template <typename Server> static int getPort(lua_State* L);
+    static int getCertificateHash(lua_State* L);
     static int newUdpSession(lua_State* L);
     [[nodiscard]] static std::optional<std::array<std::uint8_t, 32>> readKey(lua_State* L, const lua::Options& fields, const char* name);
     static int sessionKeys(lua_State* L);

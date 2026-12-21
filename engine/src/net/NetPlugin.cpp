@@ -24,7 +24,7 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.require(platform::WebSocketsClient::kName, webSocketsObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::PeerConnectionsClient::kName, peerConnectionsObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::WebTransportsClient::kName, webTransportsObject, core::PluginDefinition::Need::Optional);
-    definition.hook<&NetPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&NetPlugin::pumpPlatform>(core::Stages::kPlatform);
     definition.hook<&NetPlugin::beginFrame>(core::Stages::kPreUpdate);
     definition.hook<&NetPlugin::endFrame>(core::Stages::kEndFrame);
 }
@@ -92,6 +92,16 @@ std::shared_ptr<WebSocketServer> NetPlugin::createWebSocketServer(const WebSocke
     return server;
 }
 
+std::shared_ptr<WebTransportServer> NetPlugin::createWebTransportServer(WebTransportServer::Options options) {
+    if (network.isPresent()) {
+        options.failureHint = network.getRequirement();
+    }
+
+    std::shared_ptr<WebTransportServer> server = WebTransportServer::create(*jobs, options);
+    webTransportServers.push_back(server);
+    return server;
+}
+
 std::shared_ptr<UdpSession> NetPlugin::createUdpSession(UdpSession::Options options) {
     if (network.isPresent()) {
         options.failureHint = network.getRequirement();
@@ -152,12 +162,19 @@ void NetPlugin::stop(core::Engine&) {
         }
     }
 
+    for (const std::weak_ptr<WebTransportServer>& server : webTransportServers) {
+        if (const std::shared_ptr<WebTransportServer> held = server.lock()) {
+            held->detach();
+        }
+    }
+
     sockets.clear();
     tcpSockets.clear();
     udpSockets.clear();
     webRtcSessions.clear();
     webTransportSessions.clear();
     webSocketServers.clear();
+    webTransportServers.clear();
     udpSessions.clear();
 }
 
@@ -206,9 +223,27 @@ void NetPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
             held->flush(now);
         }
     }
+
+    for (const std::weak_ptr<WebTransportServer>& server : webTransportServers) {
+        if (const std::shared_ptr<WebTransportServer> held = server.lock()) {
+            held->flush();
+        }
+    }
 }
 
-void NetPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+// The servers run no code of the app while they pump, since their events wait for the reader of their peer.
+void NetPlugin::pumpPlatform(core::Engine& engine, const core::Plugin::StageContext&) {
+    bool heard = false;
+    for (const std::weak_ptr<WebTransportServer>& server : webTransportServers) {
+        if (const std::shared_ptr<WebTransportServer> held = server.lock()) {
+            heard = held->pump() || heard;
+        }
+    }
+
+    if (heard) {
+        engine.requestRedraw();
+    }
+
     if (isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }
@@ -218,6 +253,7 @@ bool NetPlugin::hasSessionEvents() {
     std::erase_if(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) { return session.expired(); });
     std::erase_if(webTransportSessions, [](const std::weak_ptr<WebTransportSession>& session) { return session.expired(); });
     std::erase_if(webSocketServers, [](const std::weak_ptr<WebSocketServer>& server) { return server.expired(); });
+    std::erase_if(webTransportServers, [](const std::weak_ptr<WebTransportServer>& server) { return server.expired(); });
     std::erase_if(udpSessions, [](const std::weak_ptr<UdpSession>& session) { return session.expired(); });
     // clang-format off
     const bool webRtc = std::ranges::any_of(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) {
@@ -232,12 +268,16 @@ bool NetPlugin::hasSessionEvents() {
         const std::shared_ptr<WebSocketServer> held = server.lock();
         return held && held->hasEvents();
     });
+    const bool transportServers = std::ranges::any_of(webTransportServers, [](const std::weak_ptr<WebTransportServer>& server) {
+        const std::shared_ptr<WebTransportServer> held = server.lock();
+        return held && held->hasEvents();
+    });
     const bool udp = std::ranges::any_of(udpSessions, [](const std::weak_ptr<UdpSession>& session) {
         const std::shared_ptr<UdpSession> held = session.lock();
         return held && held->hasEvents();
     });
     // clang-format on
-    return webRtc || webTransport || servers || udp;
+    return webRtc || webTransport || servers || transportServers || udp;
 }
 
 bool NetPlugin::isMoving() const {

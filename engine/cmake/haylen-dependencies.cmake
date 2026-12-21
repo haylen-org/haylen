@@ -105,6 +105,22 @@ haylen_disable_warnings(${varn_compiled_targets})
 # The containers of the standard library mark the room they leave unused for AddressSanitizer only in code that it instruments, and a container that the code of Varn and of the engine share runs the code of either, so the C++ of Varn builds with AddressSanitizer too.
 haylen_check_dependency_memory(varn-runtime varn-core)
 
+# QUIC carries the WebTransport clients and servers of the platforms that open UDP sockets, through ngtcp2 and its crypto backend on the OpenSSL that Varn builds with TLS, whose API of QUIC the backend needs. Only the static library builds, and its addresses are the generic ones of ngtcp2, since the engine hands it addresses that it reads itself and never a socket of the system. The OpenSSL of Varn builds after the configure, so the checks of its symbols of QUIC take their answers from the options. A build without the TLS of Varn, such as the web, has no QUIC.
+if(VARN_ENABLE_TLS)
+  CPMAddPackage(
+    NAME ngtcp2
+    VERSION 1.27.0
+    URL "https://github.com/ngtcp2/ngtcp2/releases/download/v1.27.0/ngtcp2-1.27.0.tar.xz"
+    URL_HASH SHA256=47a45831928b84f6829834326820b25ecc5728a4971dd1b0cbd7dd4aed99c4d7
+    OPTIONS "ENABLE_LIB_ONLY ON" "ENABLE_SHARED_LIB OFF" "ENABLE_STATIC_LIB ON" "ENABLE_OPENSSL ON" "ENABLE_GNUTLS OFF" "ENABLE_BORINGSSL OFF" "ENABLE_PICOTLS OFF" "ENABLE_WOLFSSL OFF"
+      "HAVE_SSL_PROVIDE_QUIC_DATA OFF" "HAVE_SSL_SET_QUIC_TLS_CBS ON"
+    EXCLUDE_FROM_ALL YES
+    SYSTEM YES
+  )
+  target_compile_definitions(ngtcp2_static PUBLIC NGTCP2_USE_GENERIC_SOCKADDR NGTCP2_AF_INET=2 NGTCP2_AF_INET6=10)
+  haylen_disable_warnings(ngtcp2_static ngtcp2_crypto_ossl_static)
+endif()
+
 # SDL opens the window, runs the frames and reads the input and the controllers of every platform but Android and the platforms of ports, which bring their own platform layer. It builds as a static library with its video, event and gamepad subsystems alone, whose gamepads read their own motion sensors, since the engine plays sound through miniaudio and draws through its own devices, and it rumbles controllers through their gamepads without its haptic subsystem. Linux builds keep X11, Wayland and udev, whose libraries SDL loads when the app starts, and Apple builds keep Metal, which the window hands to the Metal device.
 set(haylen_sdl_options
   "SDL_SHARED OFF" "SDL_STATIC ON" "SDL_TEST_LIBRARY OFF" "SDL_TESTS OFF" "SDL_EXAMPLES OFF" "SDL_INSTALL OFF" "SDL_UNINSTALL OFF"

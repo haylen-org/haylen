@@ -97,6 +97,47 @@ TEST_F(PeerLuaTest, PlaysASessionOverAWebSocketServerFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+TEST_F(PeerLuaTest, PlaysASessionOverWebTransportFromLua) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        server = net.newWebTransportServer({host = '127.0.0.1', maxMessageSize = 1024})
+        before = server.port .. ' ' .. #server.certificateHash
+        heard = {host = {}, client = {}}
+        function listen()
+            for _, event in ipairs(host:receive()) do heard.host[#heard.host + 1] = event end
+            for _, event in ipairs(client:receive()) do heard.client[#heard.client + 1] = event end
+        end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return before"), "0 0");
+    const std::string started = fixture.lua("local ok, failure = pcall(function() host = server:addPeer() end) return ok and 'listening' or failure");
+    if (started.find("This platform has no QUIC") != std::string::npos) {
+        GTEST_SKIP() << "This build has no QUIC, as the page of a browser has not, so it opens no WebTransport server.";
+    }
+
+    ASSERT_EQ(started, "listening");
+    ASSERT_TRUE(playUntil(fixture, "server.port > 0"));
+    EXPECT_EQ(fixture.lua("return #server.certificateHash .. ' ' .. #server:receive()"), "64 0");
+    fixture.runLua("session = net.newWebTransportSession({url = 'https://127.0.0.1:' .. server.port .. '/match', serverCertificateHashes = {server.certificateHash}}) client = session:addPeer(2)");
+    ASSERT_TRUE(playUntil(fixture, "listen() or (#heard.host == 1 and #heard.client == 1)"));
+    EXPECT_EQ(fixture.lua("return heard.host[1].kind .. ' ' .. heard.host[1].player .. ' ' .. heard.client[1].kind .. ' ' .. heard.client[1].player"), "joined 2 joined 1");
+
+    fixture.runLua("client:send(1, 'Move left.') host:send(2, 'State.', {channel = 'reliableUnordered'})");
+    ASSERT_TRUE(playUntil(fixture, "listen() or (#heard.host == 2 and #heard.client == 2)"));
+    EXPECT_EQ(fixture.lua("return heard.host[2].data .. ' ' .. heard.client[2].data .. ' ' .. heard.client[2].channel"), "Move left. State. reliableUnordered");
+
+    fixture.runLua("client:close()");
+    ASSERT_TRUE(playUntil(fixture, "listen() or #heard.host == 3"));
+    EXPECT_EQ(fixture.lua("return heard.host[3].kind .. ' ' .. heard.host[3].player"), "left 2");
+    EXPECT_NE(fixture.lua("server:addPeer()").find("A WebTransport server holds one peer at a time, which it already has."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newWebTransportServer({port = 70000})").find("A WebTransport server listens on a port from 0 to 65535"), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newWebTransportServer({address = '::'})").find("Unknown option \"address\""), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(PeerLuaTest, PlaysASessionOverUdpFromLua) {
     test::LuaFixture fixture;
     // clang-format off

@@ -192,14 +192,35 @@ int PeerBinding::newWebSocketServer(lua_State* L) {
     return 1;
 }
 
-int PeerBinding::addServerPeer(lua_State* L) {
-    haylen::net::WebSocketServer& server = lua::Userdata::check<haylen::net::WebSocketServer>(L, 1);
+// Makes a WebTransport server with `newWebTransportServer({host = address, port = number, maxMessageSize = bytes, certificateFile = path, keyFile = path})`, which listens once its peer is added and makes a certificate for development without the files.
+int PeerBinding::newWebTransportServer(lua_State* L) {
+    haylen::net::WebTransportServer::Options options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kServerOptions})) {
+        fields->read("host", options.host);
+        fields->read("port", options.port);
+        fields->read("maxMessageSize", options.maxMessageSize);
+        fields->read("certificateFile", options.certificateFile);
+        fields->read("keyFile", options.keyFile);
+    }
+
+    lua::Userdata::emplace<haylen::net::WebTransportServer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebTransportServer(std::move(options)));
+    return 1;
+}
+
+template <typename Server> int PeerBinding::addServerPeer(lua_State* L) {
+    Server& server = lua::Userdata::check<Server>(L, 1);
     lua::Userdata::emplace<haylen::net::Peer>(L, server.addPeer());
     return 1;
 }
 
-int PeerBinding::getPort(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::net::WebSocketServer>(L, 1).getPort());
+template <typename Server> int PeerBinding::getPort(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Server>(L, 1).getPort());
+    return 1;
+}
+
+int PeerBinding::getCertificateHash(lua_State* L) {
+    const std::string hash = lua::Userdata::check<haylen::net::WebTransportServer>(L, 1).getCertificateHash();
+    lua::Stack::push(L, std::string_view(hash));
     return 1;
 }
 
@@ -369,7 +390,7 @@ int PeerBinding::close(lua_State* L) {
 
 void PeerBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>}, {"newWebRtcSession", &lua::Binding::native<&newWebRtcSession>}, {"newWebTransportSession", &lua::Binding::native<&newWebTransportSession>}, {"newWebSocketServer", &lua::Binding::native<&newWebSocketServer>}, {"newUdpSession", &lua::Binding::native<&newUdpSession>}, {"sessionKeys", &lua::Binding::native<&sessionKeys>}, {nullptr, nullptr},
+        {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>}, {"newWebRtcSession", &lua::Binding::native<&newWebRtcSession>}, {"newWebTransportSession", &lua::Binding::native<&newWebTransportSession>}, {"newWebSocketServer", &lua::Binding::native<&newWebSocketServer>}, {"newWebTransportServer", &lua::Binding::native<&newWebTransportServer>}, {"newUdpSession", &lua::Binding::native<&newUdpSession>}, {"sessionKeys", &lua::Binding::native<&sessionKeys>}, {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
 }
@@ -378,7 +399,8 @@ void PeerBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::net::LocalNetwork>(L).function("addPeer", &lua::Binding::native<&addPeer>).function("advance", &lua::Binding::native<&advance>).property("time", &getTime).install();
     lua::ClassBuilder<haylen::net::WebRtcSession>(L).function("addPeer", &lua::Binding::native<&addSessionPeer>).function("connect", &lua::Binding::native<&connect>).function("signal", &lua::Binding::native<&signal>).function("receive", &lua::Binding::native<&receiveSession>).install();
     lua::ClassBuilder<haylen::net::WebTransportSession>(L).function("addPeer", &lua::Binding::native<&addTransportPeer>).function("receive", &lua::Binding::native<&receiveNotices<haylen::net::WebTransportSession>>).install();
-    lua::ClassBuilder<haylen::net::WebSocketServer>(L).function("addPeer", &lua::Binding::native<&addServerPeer>).property("port", &getPort).install();
+    lua::ClassBuilder<haylen::net::WebSocketServer>(L).function("addPeer", &lua::Binding::native<&addServerPeer<haylen::net::WebSocketServer>>).property("port", &getPort<haylen::net::WebSocketServer>).install();
+    lua::ClassBuilder<haylen::net::WebTransportServer>(L).function("addPeer", &lua::Binding::native<&addServerPeer<haylen::net::WebTransportServer>>).function("receive", &lua::Binding::native<&receiveNotices<haylen::net::WebTransportServer>>).property("port", &getPort<haylen::net::WebTransportServer>).property("certificateHash", &getCertificateHash).install();
     lua::ClassBuilder<haylen::net::UdpSession>(L).function("addPeer", &lua::Binding::native<&addUdpPeer>).function("receive", &lua::Binding::native<&receiveNotices<haylen::net::UdpSession>>).function("tokenData", &lua::Binding::native<&tokenData>).property("port", &getUdpPort).install();
     lua::ClassBuilder<haylen::net::Peer>(L).function("maxMessageSize", &lua::Binding::native<&maxMessageSize>).function("send", &lua::Binding::native<&send>).function("receive", &lua::Binding::native<&receive>).function("stats", &lua::Binding::native<&stats>).function("disconnect", &lua::Binding::native<&disconnect>).function("close", &lua::Binding::native<&close>).property("localPlayer", &getLocalPlayer).property("role", &getRole).install();
 }

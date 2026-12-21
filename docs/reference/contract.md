@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 88 of the contract.
+The engine follows version 89 of the contract.
 
 ## The context content
 
@@ -1728,7 +1728,7 @@ What happened to a connection, with what it carries.
 
 ### `haylen.platform.WebTransports`
 
-A singleton service. The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the platform provides it, and a port brings its own. The C++ layer calls it through `platform::WebTransportsClient` and implements it through `platform::WebTransportsProvider`.
+A singleton service. The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own. The C++ layer calls it through `platform::WebTransportsClient` and implements it through `platform::WebTransportsProvider`.
 
 Without a provider: This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.
 

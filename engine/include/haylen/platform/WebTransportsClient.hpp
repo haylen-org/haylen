@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6ee430ed800b8fbdf7ac6e56f8c053f986b3b9ce4197f54c4618dea618ddd8ca`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `acc69261ba2914188ff80b21f0dde38641d65cf2dacb061234e3f88184af73d1`.
 #pragma once
 
 #include <array>
@@ -18,7 +18,7 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.WebTransports`, which calls the table of its provider. The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the platform provides it, and a port brings its own.
+// The client of the service `haylen.platform.WebTransports`, which calls the table of its provider. The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own.
 class WebTransportsClient final {
   public:
     // What happened to a connection.
