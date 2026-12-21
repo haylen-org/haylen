@@ -8,6 +8,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.model.configuration import Configuration
+from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.engine_part_list import EnginePartList
 from haylen.pipeline.generated_tree import GeneratedTree
@@ -34,6 +35,11 @@ class DesktopProject:
     content: Path
     native: Path
     bootstrap: bytes | None
+
+    @staticmethod
+    def prebuilt_kind(platform: str) -> PrebuiltEnginePart.Kind:
+        """The kind of the prebuilt engine parts that the apps of a platform link: a DLL beside the executable on Windows, whose format has no symbols that a static library can keep local, and a static library on Linux."""
+        return PrebuiltEnginePart.Kind.SHARED if platform == "windows" else PrebuiltEnginePart.Kind.STATIC
 
     @staticmethod
     def template(platform: str) -> Path:
@@ -145,5 +151,6 @@ class DesktopProject:
             lines.append(f'set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${{CMAKE_CURRENT_LIST_DIR}}/{DesktopLinks.SCRIPT}")')
         bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if self.bootstrap is not None else None
         plugins = f'"${{CMAKE_CURRENT_LIST_DIR}}/{EnginePartList.FILE}"'
-        lines += CMakeApp.lines(product.app, "main", '"${HAYLEN_APP_CONTENT}"', bootstrap, plugins, product.primary.engine_parts, console=app.console)
+        parts = {product.primary.target.architecture: product.primary.engine_parts}
+        lines += CMakeApp.lines(product.app, "main", '"${HAYLEN_APP_CONTENT}"', bootstrap, plugins, parts, kind=DesktopProject.prebuilt_kind(platform), console=app.console)
         return "\n".join([*lines, ""])

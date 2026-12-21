@@ -24,12 +24,14 @@
                 },
                 "engine": {
                     "type": "object",
-                    "description": "The C or C++ code of the plugin that joins the plugin set through the plugin contract, a CMake project whose target haylen-plugin-<id> the backend builds against the SDK and links into the app, statically on every target but the players of the SDK, which load it as a shared library.",
+                    "description": "The C or C++ code of the plugin that joins the plugin set through the plugin contract: a CMake project whose target haylen-plugin-<id> the backend builds against the SDK and links into the app, statically on every target but the players of the SDK, which load it as a shared library, or the prebuilt binaries that haylen plugin package writes for each target.",
                     "additionalProperties": false,
-                    "required": ["cmake", "entry"],
+                    "required": ["entry"],
+                    "oneOf": [{"required": ["cmake"]}, {"required": ["prebuilt"]}],
                     "properties": {
                         "platforms": {"$ref": "#/$defs/platforms"},
                         "cmake": {"$ref": "#/$defs/path", "description": "The folder of the CMake project of the library."},
+                        "prebuilt": {"$ref": "#/$defs/path", "description": "The folder of the prebuilt binaries, whose haylen-engine-part.json lists them by target."},
                         "entry": {"type": "string", "pattern": "^haylen_plugin_[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "The entry of the plugin contract, haylen_plugin_ followed by the id of the plugin with underscores, which fills the definition of the plugin."}
                     }
                 },

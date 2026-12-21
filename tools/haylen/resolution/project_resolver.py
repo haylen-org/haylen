@@ -22,6 +22,7 @@ from haylen.model.package_layout import PackageLayout
 from haylen.model.plugin_manifest import PluginManifest
 from haylen.model.plugin_part import PluginPart
 from haylen.model.plugin_reference import PluginReference
+from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.product_folders import ProductFolders
 from haylen.model.product_request import ProductRequest
 from haylen.model.resolved_plugin import ResolvedPlugin
@@ -75,7 +76,7 @@ class ProjectResolver:
         minimum = ProjectResolver.minimum_system_version(app, sections, resolved.contributions, description.platform)
         graphics = tuple(app.section("window").get("graphicsApis", ()))
         native = ProjectResolver.native_libraries(app, resolved.plugins, description.platform)
-        engine_parts = ProjectResolver.engine_parts(resolved.plugins)
+        prebuilt = self.prebuilt_engine_parts(resolved.plugins)
         architectures = ProjectResolver.architectures(description, request, app)
         identity = f"{description.name}-{request.configuration.value.lower()}"
         if tuple(architectures) != description.default_architectures:
@@ -95,11 +96,12 @@ class ProjectResolver:
             if missing:
                 raise UnsupportedTargetError(f'The SDK of "{description.name}" lacks the capabilities {SchemaValidator.choices(missing, "and")} that its backend needs.')
             StaticLinking.check(native, description.platform, description.name, sdk.slice.capabilities)
+            built = target.of_architecture(target.architecture, str(effective.value))
             projects.append(
                 ResolvedProject(
                     app=app,
                     package=package,
-                    target=target.of_architecture(target.architecture, str(effective.value)),
+                    target=built,
                     platform=description.platform,
                     engine_configuration=request.engine_configuration,
                     sdk=sdk,
@@ -108,7 +110,7 @@ class ProjectResolver:
                     settings=settings,
                     defaulted_settings=defaulted,
                     native_libraries=native,
-                    engine_parts=engine_parts,
+                    engine_parts=ProjectResolver.engine_parts(resolved.plugins, prebuilt, built),
                     permissions=permissions,
                     minimum_system_version=effective,
                 )
@@ -295,12 +297,58 @@ class ProjectResolver:
                 libraries.append(library)
         return tuple(libraries)
 
+    def prebuilt_engine_parts(self, plugins: tuple[ResolvedPlugin, ...]) -> dict[str, PrebuiltEnginePart]:
+        """Reads the prebuilt binaries of the engine parts that name them, by plugin, and refuses binaries that another plugin or another version of the plugin contract built, since the entry of a binary reaches only the tables of the version it was built for."""
+        prebuilt = {}
+        for plugin in plugins:
+            part = plugin.part(PluginPart.ENGINE)
+            if part is None or part.field("prebuilt") is None:
+                continue
+            binaries = PrebuiltEnginePart.load(plugin.folder / str(part.field("prebuilt")))
+            if (binaries.id, binaries.entry) != (plugin.id, plugin.manifest.entry):
+                raise InvalidManifestError(
+                    f'The prebuilt engine part `{binaries.origin}` belongs to the plugin "{binaries.id}", and the plugin "{plugin.id}" names it. Package the engine part of "{plugin.id}" with "haylen plugin package".',
+                    origin=plugin.manifest.origin,
+                )
+            if binaries.contract != self.plugins.contract:
+                raise InvalidManifestError(
+                    f'The prebuilt engine part of the plugin "{plugin.id}" was built for version {binaries.contract} of the plugin contract, and this Haylen has version {self.plugins.contract}. Package it again with the SDK of this Haylen, or take a version of the plugin built for it.',
+                    origin=binaries.origin,
+                )
+            prebuilt[plugin.id] = binaries
+        return prebuilt
+
     @staticmethod
-    def engine_parts(plugins: tuple[ResolvedPlugin, ...]) -> tuple[EnginePart, ...]:
-        """Returns the engine parts of the plugins that apply to the target, in load order, which the app links and hands the engine."""
+    def engine_parts(plugins: tuple[ResolvedPlugin, ...], prebuilt: Mapping[str, PrebuiltEnginePart], target: Target) -> tuple[EnginePart, ...]:
+        """Returns the engine parts of the plugins that apply to the target of one architecture, in load order, which the app links and hands the engine, each prebuilt one with its slices of the target after their files were checked."""
         parts = []
         for plugin in plugins:
             part = plugin.part(PluginPart.ENGINE)
-            if part is not None:
-                parts.append(EnginePart(plugin.id, plugin.folder / str(part.field("cmake")), plugin.manifest.entry))
+            if part is None:
+                continue
+            binaries = prebuilt.get(plugin.id)
+            if binaries is None:
+                parts.append(EnginePart(plugin.id, plugin.manifest.entry, plugin.folder / str(part.field("cmake")), None, ()))
+                continue
+            slices = ProjectResolver.prebuilt_slices(binaries, target)
+            parts.append(EnginePart(plugin.id, plugin.manifest.entry, None, binaries, slices))
         return tuple(parts)
+
+    @staticmethod
+    def prebuilt_slices(binaries: PrebuiltEnginePart, target: Target) -> tuple[PrebuiltEnginePart.Slice, ...]:
+        """The slices of prebuilt binaries that serve a target, failing when none does or one needs a newer system than the app runs on."""
+        slices = tuple(candidate for candidate in binaries.slices if candidate.serves(target))
+        if not slices:
+            held = SchemaValidator.choices(sorted({candidate.text for candidate in binaries.slices}), "and") if binaries.slices else "none"
+            raise UnsupportedTargetError(
+                f'The prebuilt engine part of the plugin "{binaries.id}" has no binary for "{target.text}", and it holds {held}. Package it for that target with "haylen plugin package".',
+                origin=binaries.origin,
+            )
+        for candidate in slices:
+            if Version.parse(candidate.minimum_system_version) > Version.parse(target.minimum_system_version):
+                raise UnsupportedTargetError(
+                    f'The prebuilt engine part of the plugin "{binaries.id}" runs on "{target.system}" {candidate.minimum_system_version} or newer, and the app runs on {target.minimum_system_version}. Raise the oldest system version of the app, or package the plugin for {target.minimum_system_version}.',
+                    origin=binaries.origin,
+                )
+            binaries.check(candidate)
+        return slices

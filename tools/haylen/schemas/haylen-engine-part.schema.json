@@ -1,0 +1,35 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "haylen-engine-part.json",
+    "description": "The prebuilt binaries of the engine part of a plugin, which haylen plugin package writes: the version of the plugin contract they were built for, the plugin they belong to and one slice for each target, kind and set of architectures.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["format", "contract", "id", "version", "entry", "slices"],
+    "properties": {
+        "format": {"const": 1},
+        "contract": {"type": "integer", "minimum": 1, "description": "The version of the plugin contract of the SDK that built the binaries, which an engine of another version refuses."},
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
+        "version": {"type": "string", "pattern": "^\\d+(\\.\\d+){0,2}$", "description": "The version of the plugin that the binaries were built from."},
+        "entry": {"type": "string", "pattern": "^haylen_plugin_[a-z][a-z0-9]*(_[a-z0-9]+)*$"},
+        "slices": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["system", "environment", "architectures", "toolchain", "minimumSystemVersion", "kind", "file", "sha256"],
+                "properties": {
+                    "system": {"type": "string", "minLength": 1},
+                    "environment": {"enum": ["device", "simulator", "host"]},
+                    "architectures": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string", "minLength": 1}, "description": "The architectures that the file holds, each with its binary interface."},
+                    "toolchain": {"type": "string", "minLength": 1},
+                    "minimumSystemVersion": {"type": "string", "minLength": 1},
+                    "kind": {"enum": ["static", "shared"], "description": "A static library that apps link in, or a shared library that the players load and that Windows apps load beside their executable."},
+                    "file": {"type": "string", "minLength": 1, "pattern": "^[^/]"},
+                    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                    "importLibrary": {"type": "string", "minLength": 1, "pattern": "^[^/]", "description": "The import library of a DLL, which a Windows app links."},
+                    "importLibrarySha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+                }
+            }
+        }
+    }
+}
