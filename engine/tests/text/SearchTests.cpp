@@ -59,12 +59,24 @@ TEST_F(SearchTest, FindsRegularExpressionsLineByLine) {
     EXPECT_EQ(findAll(document, "width", {.wholeWord = true, .regex = true}).size(), 1U);
     EXPECT_EQ(findAll(document, "é.é", pattern), (std::vector<Search::Match>{{.from = 30, .to = 37}}));
     EXPECT_EQ(findAll(document, "x*", pattern).size(), 0U);
+    EXPECT_EQ(findAll(document, "NOTE = É\\W", pattern), (std::vector<Search::Match>{{.from = 23, .to = 35}}));
 
     const std::optional<Search::Match> width = Search::findNext(document, "(\\w+) = (\\d+)", 0, pattern);
     ASSERT_TRUE(width.has_value());
     EXPECT_EQ(Search::expand(document, "(\\w+) = (\\d+)", pattern, *width, "$2 = $1"), "10 = width");
+    EXPECT_EQ(Search::expand(document, "(\\w+) = (\\d+)", pattern, *width, "$& costs $$$3"), "width = 10 costs $$3");
     EXPECT_EQ(Search::expand(document, "width", {}, *width, "$1"), "$1");
     EXPECT_THROW((void)Search::findNext(document, "(", 0, pattern), std::invalid_argument);
+}
+
+TEST_F(SearchTest, StopsARegularExpressionThatBacktracksWithoutEnd) {
+    const Document document(std::string(64, 'a') + "!");
+    try {
+        (void)Search::findNext(document, "(a|aa)+$", 0, {.regex = true});
+        FAIL() << "The search ran a pattern that backtracks without end to its end.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The search \"(a|aa)+$\" is a regular expression that needs more work than a search allows on line 1 of the text.");
+    }
 }
 
 } // namespace haylen::text

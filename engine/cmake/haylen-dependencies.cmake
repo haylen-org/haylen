@@ -261,6 +261,14 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
+# PCRE2 runs the regular expressions of the searches of text, with the Unicode properties and bounds on the work of each match.
+CPMAddPackage(
+  NAME pcre2
+  URL "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.50/pcre2-10.50.tar.gz"
+  URL_HASH SHA256=6b82c13aec938cc8187e31d067277160ebd2262524c3ecd2dbf392511d623e4d
+  DOWNLOAD_ONLY YES
+)
+
 # The Thai model of BudouX finds where Thai text, which has no spaces between words, may break into lines.
 CPMAddPackage(
   NAME budoux
@@ -566,6 +574,19 @@ set(unibreak_dir "${libunibreak_SOURCE_DIR}/src")
 add_library(haylen-unibreak STATIC "${unibreak_dir}/unibreakbase.c" "${unibreak_dir}/unibreakdef.c" "${unibreak_dir}/linebreak.c" "${unibreak_dir}/linebreakdata.c" "${unibreak_dir}/linebreakdef.c" "${unibreak_dir}/eastasianwidthdef.c" "${unibreak_dir}/emojidef.c" "${unibreak_dir}/graphemebreak.c")
 target_include_directories(haylen-unibreak SYSTEM PUBLIC "${unibreak_dir}")
 
+# PCRE2 builds its library of 8-bit code units alone, with Unicode and without its compiler of machine code, since some platforms let no app make memory that runs. Its generic configuration, its generic header and its default tables of characters take their working names in the build tree, as its guide to builds without its own tools describes.
+set(pcre2_dir "${pcre2_SOURCE_DIR}/src")
+set(pcre2_generated "${CMAKE_CURRENT_BINARY_DIR}/pcre2")
+configure_file("${pcre2_dir}/config.h.generic" "${pcre2_generated}/config.h" COPYONLY)
+configure_file("${pcre2_dir}/pcre2.h.generic" "${pcre2_generated}/pcre2.h" COPYONLY)
+configure_file("${pcre2_dir}/pcre2_chartables.c.dist" "${pcre2_generated}/pcre2_chartables.c" COPYONLY)
+set(pcre2_sources auto_possess chkdint compile compile_cgroup compile_class config context convert dfa_match error extuni find_bracket jit_compile maketables match match_data match_next newline ord2utf pattern_info script_run serialize string_utils study substitute substring tables ucd valid_utf xclass)
+list(TRANSFORM pcre2_sources PREPEND "${pcre2_dir}/pcre2_")
+list(TRANSFORM pcre2_sources APPEND ".c")
+add_library(haylen-pcre2 STATIC ${pcre2_sources} "${pcre2_generated}/pcre2_chartables.c")
+target_include_directories(haylen-pcre2 SYSTEM PUBLIC "${pcre2_generated}" PRIVATE "${pcre2_dir}")
+target_compile_definitions(haylen-pcre2 PUBLIC PCRE2_CODE_UNIT_WIDTH=8 PCRE2_STATIC PRIVATE HAVE_CONFIG_H SUPPORT_UNICODE)
+
 # The optional file of Monocypher holds Ed25519 with SHA-512, the signature scheme of manifests.
 add_library(haylen-monocypher STATIC "${monocypher_SOURCE_DIR}/src/monocypher.c" "${monocypher_SOURCE_DIR}/src/optional/monocypher-ed25519.c")
 target_include_directories(haylen-monocypher SYSTEM PUBLIC "${monocypher_SOURCE_DIR}/src" "${monocypher_SOURCE_DIR}/src/optional")
@@ -615,7 +636,7 @@ target_include_directories(haylen-xatlas SYSTEM PUBLIC "${xatlas_SOURCE_DIR}/sou
 target_compile_definitions(haylen-xatlas PRIVATE XA_MULTITHREADED=0)
 haylen_disable_warnings(haylen-xatlas)
 
-haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-monocypher haylen-miniaudio haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas)
+haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas)
 
 # The loader of volk declares the functions of the surfaces of the windows of each platform, which the Vulkan device makes its swapchains on.
 if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)

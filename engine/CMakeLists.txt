@@ -988,6 +988,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/LayoutCache.cpp
   src/text/LineHeights.cpp
   src/text/MarkupParser.cpp
+  src/text/Pattern.cpp
   src/text/PhraseBreaker.cpp
   src/text/RangeSet.cpp
   src/text/RichText.cpp
@@ -1314,7 +1315,7 @@ target_include_directories(haylen-engine
 
 target_link_libraries(haylen-engine
   PUBLIC nlohmann_json::nlohmann_json varn-runtime
-  PRIVATE box2d::box2d Jolt Clipper2 haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
+  PRIVATE box2d::box2d Jolt Clipper2 haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
 )
 
 if(HAYLEN_QUIC)

@@ -146,7 +146,7 @@ The classes `windows::PowerStatus`, `linux::SystemReader`, `linux::BatteryReader
 
 ### Dependencies
 
-Every dependency is pinned with a SHA-256 hash in `engine/cmake/haylen-dependencies.cmake`. The engine declares nlohmann/json before Varn, so both share one copy. Varn brings Lua, libuv, Poco, OpenSSL, libzip and zlib, which the engine reuses. The engine adds SDL, which the SDL platform layer uses, Box2D, miniaudio, zstd, libwebp, Monocypher, stb, the core of msdfgen, HarfBuzz, SheenBidi, libunibreak, the Thai model of BudouX and, for the tests, GoogleTest.
+Every dependency is pinned with a SHA-256 hash in `engine/cmake/haylen-dependencies.cmake`. The engine declares nlohmann/json before Varn, so both share one copy. Varn brings Lua, libuv, Poco, OpenSSL, libzip and zlib, which the engine reuses. The engine adds SDL, which the SDL platform layer uses, Box2D, miniaudio, zstd, libwebp, Monocypher, stb, the core of msdfgen, HarfBuzz, SheenBidi, libunibreak, PCRE2, the Thai model of BudouX and, for the tests, GoogleTest.
 
 ## Plugins
 
