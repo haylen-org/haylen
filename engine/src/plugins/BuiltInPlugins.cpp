@@ -8,6 +8,7 @@
 #include "graphics/GraphicsPlugin.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -23,7 +24,6 @@
 #include "haylen/plugins/Navigation3DPlugin.hpp"
 #include "haylen/plugins/Nodes2DPlugin.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
-#include "haylen/plugins/Particles2DPlugin.hpp"
 #include "haylen/plugins/Physics2DPlugin.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
@@ -54,7 +54,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<content::ContentPlugin>());
     set.addBuiltIn(std::make_unique<text::TextPlugin>());
     set.addBuiltIn(std::make_unique<animation2d::Animation2DPlugin>());
-    set.addBuiltIn(std::make_unique<Particles2DPlugin>());
+    set.addBuiltIn(std::make_unique<particles2d::Particles2DPlugin>());
     set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(setup)));
     set.addBuiltIn(std::make_unique<graphics::VideoPlugin>());
     set.addBuiltIn(std::make_unique<TiledPlugin>());

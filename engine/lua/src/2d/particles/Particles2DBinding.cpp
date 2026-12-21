@@ -15,6 +15,7 @@
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
+#include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/2d/particles/Trail.hpp"
 #include "haylen/core/Engine.hpp"
@@ -27,7 +28,6 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Particles2DPlugin.hpp"
 
 namespace haylen::lua {
 
@@ -681,7 +681,7 @@ int Particles2DBinding::newEmitter(lua_State* L) {
     }
 
     const auto emitter = std::make_shared<haylen::particles2d::Emitter>(std::move(config), static_cast<std::uint64_t>(seed));
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Particles2DPlugin>().track(emitter);
+    lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().track(emitter);
     lua::Userdata::emplace<haylen::particles2d::Emitter>(L, emitter);
     return 1;
 }
@@ -697,7 +697,7 @@ int Particles2DBinding::newSystem(lua_State* L) {
     }
 
     const auto system = std::make_shared<haylen::particles2d::System>(effect, static_cast<std::uint64_t>(seed));
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Particles2DPlugin>().track(system);
+    lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().track(system);
     lua::Userdata::emplace<haylen::particles2d::System>(L, system);
     return 1;
 }
@@ -728,7 +728,7 @@ haylen::particles2d::Trail::Options Particles2DBinding::readTrailOptions(lua_Sta
 
 int Particles2DBinding::newTrail(lua_State* L) {
     const auto trail = std::make_shared<haylen::particles2d::Trail>(readTrailOptions(L, 1, {}));
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Particles2DPlugin>().track(trail);
+    lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().track(trail);
     lua::Userdata::emplace<haylen::particles2d::Trail>(L, trail);
     return 1;
 }

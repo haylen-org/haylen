@@ -1,4 +1,4 @@
-#include "haylen/plugins/Particles2DPlugin.hpp"
+#include "haylen/2d/particles/Particles2DPlugin.hpp"
 
 #include <memory>
 #include <stdexcept>
@@ -17,7 +17,7 @@
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/io/Package.hpp"
 
-namespace haylen::plugins {
+namespace haylen::particles2d {
 
 void Particles2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.particles2d");
@@ -40,8 +40,8 @@ core::Json Particles2DPlugin::textureOptions(const core::Json& fileOptions, cons
 }
 
 // Image shapes read `source` as `[x, y, width, height]` and `alphaThreshold` as a number.
-particles2d::ImageShape::Options Particles2DPlugin::shapeOptionsFromJson(const core::Json& options) {
-    particles2d::ImageShape::Options result;
+ImageShape::Options Particles2DPlugin::shapeOptionsFromJson(const core::Json& options) {
+    ImageShape::Options result;
     if (options.contains("source")) {
         const core::Json& source = options.at("source");
         if (!source.is_array() || source.size() != 4) {
@@ -60,7 +60,7 @@ particles2d::ImageShape::Options Particles2DPlugin::shapeOptionsFromJson(const c
 
 void Particles2DPlugin::start(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<particles2d::Effect>, std::shared_ptr<particles2d::Effect>, particles2d::Effect>({
+    engine.getAssets().addType<std::shared_ptr<Effect>, std::shared_ptr<Effect>, Effect>({
         .name = "particles2d",
         .extensions = {".particles"},
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
@@ -68,26 +68,26 @@ void Particles2DPlugin::start(core::Engine& engine) {
         .decode = [](assets::Manager::Request& request) {
             const io::Package& package = *request.package;
             const std::string text(request.bytes.begin(), request.bytes.end());
-            return std::make_shared<particles2d::Effect>(particles2d::Effect::parse(text, request.path, [&package](const std::string& path) {
+            return std::make_shared<Effect>(Effect::parse(text, request.path, [&package](const std::string& path) {
                 return package.readAsset(path);
             }));
         },
-        .finalize = [&manager = engine.getAssets()](std::shared_ptr<particles2d::Effect> effect, const assets::Manager::Request& request) {
+        .finalize = [&manager = engine.getAssets()](std::shared_ptr<Effect> effect, const assets::Manager::Request& request) {
             effect->applyTextures([&](const std::string& path, const core::Json& fileOptions) {
                 return manager.load<graphics::Texture>("texture", path, textureOptions(fileOptions, request.options));
             });
             return effect;
         },
-        .dependencies = [](const std::shared_ptr<particles2d::Effect>& effect, const assets::Manager::Request& request) {
+        .dependencies = [](const std::shared_ptr<Effect>& effect, const assets::Manager::Request& request) {
             std::vector<assets::Manager::Dependency> needed;
-            for (const particles2d::Effect::TextureFile& file : effect->getTextureFiles()) {
+            for (const Effect::TextureFile& file : effect->getTextureFiles()) {
                 needed.push_back({.type = "texture", .path = file.path, .options = textureOptions(file.options, request.options)});
             }
 
             return needed;
         },
     }, getLifetime());
-    engine.getAssets().addType<std::shared_ptr<particles2d::ImageShape>, std::shared_ptr<particles2d::ImageShape>, particles2d::ImageShape>({
+    engine.getAssets().addType<std::shared_ptr<ImageShape>, std::shared_ptr<ImageShape>, ImageShape>({
         .name = "imageShape2d",
         .options = {"source", "alphaThreshold"},
         .normalize = [](const core::Json& options) {
@@ -95,9 +95,9 @@ void Particles2DPlugin::start(core::Engine& engine) {
             return options;
         },
         .decode = [](assets::Manager::Request& request) {
-            return std::make_shared<particles2d::ImageShape>(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path), shapeOptionsFromJson(request.options));
+            return std::make_shared<ImageShape>(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path), shapeOptionsFromJson(request.options));
         },
-        .finalize = [](std::shared_ptr<particles2d::ImageShape> shape, const assets::Manager::Request&) { return shape; },
+        .finalize = [](std::shared_ptr<ImageShape> shape, const assets::Manager::Request&) { return shape; },
     }, getLifetime());
     // clang-format on
 }
@@ -115,19 +115,19 @@ void Particles2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::
 }
 
 bool Particles2DPlugin::isMoving() const {
-    return emitters.any([](const particles2d::Emitter& emitter) { return emitter.isAlive(); }) || systems.any([](const particles2d::System& system) { return system.isAlive(); }) || trails.any([](const particles2d::Trail& trail) { return trail.isAlive(); });
+    return emitters.any([](const Emitter& emitter) { return emitter.isAlive(); }) || systems.any([](const System& system) { return system.isAlive(); }) || trails.any([](const Trail& trail) { return trail.isAlive(); });
 }
 
-void Particles2DPlugin::track(const std::shared_ptr<particles2d::Emitter>& emitter) {
+void Particles2DPlugin::track(const std::shared_ptr<Emitter>& emitter) {
     emitters.add(emitter);
 }
 
-void Particles2DPlugin::track(const std::shared_ptr<particles2d::System>& system) {
+void Particles2DPlugin::track(const std::shared_ptr<System>& system) {
     systems.add(system);
 }
 
-void Particles2DPlugin::track(const std::shared_ptr<particles2d::Trail>& trail) {
+void Particles2DPlugin::track(const std::shared_ptr<Trail>& trail) {
     trails.add(trail);
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::particles2d

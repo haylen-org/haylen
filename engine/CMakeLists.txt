@@ -157,6 +157,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/particles/Effect.cpp
   src/2d/particles/Emitter.cpp
   src/2d/particles/ImageShape.cpp
+  src/2d/particles/Particles2DPlugin.cpp
   src/2d/particles/Ribbon.cpp
   src/2d/particles/System.cpp
   src/2d/particles/Trail.cpp
@@ -861,7 +862,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Navigation3DPlugin.cpp
   src/plugins/Nodes2DPlugin.cpp
   src/plugins/Nodes3DPlugin.cpp
-  src/plugins/Particles2DPlugin.cpp
   src/plugins/Physics2DPlugin.cpp
   src/plugins/Physics3DPlugin.cpp
   src/plugins/TiledPlugin.cpp
