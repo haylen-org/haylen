@@ -695,6 +695,8 @@ class HaylenPlugins {
         this.imported = null;
         // The loads of the classic scripts of the SDKs of plugins by their addresses, so every address loads once, whichever plugins name it.
         this.scripts = new Map();
+        // The plugins that started, in the order they started, which `stop` ends in reverse.
+        this.started = [];
     }
 
     // Starts reading the list at `address`, loading the scripts of the SDKs that it names and importing its web modules at once, while the runtime and its module still download and compile. The result settles as the modules or the failure, which `holdStart` reports.
@@ -749,21 +751,49 @@ class HaylenPlugins {
         return loaded;
     }
 
-    // Makes the class of every plugin once and starts it with the context of the plugin, awaiting the promise that `start` may return.
+    // Makes the class of every plugin once and starts it with the context of the plugin, awaiting the promise that `start` may return. A page that the browser unloads for good stops them, while a page that it keeps in its cache keeps them.
     async start() {
         const { modules, error } = await this.imported;
         if (error) {
             throw error;
         }
 
+        window.addEventListener("pagehide", (event) => {
+            if (!event.persisted) {
+                this.stop();
+            }
+        });
+
         for (const { plugin, PluginClass } of modules) {
+            const context = this.createContext(plugin.id, plugin.parameters, plugin.userActivation);
             try {
                 const instance = new PluginClass();
-                await instance.start(this.createContext(plugin.id, plugin.parameters, plugin.userActivation));
+                await instance.start(context);
+                this.started.push({ id: plugin.id, instance, context });
             } catch (error) {
                 throw new Error("The plugin \"" + plugin.id + "\" could not be started: " + (error.message || error));
             }
         }
+    }
+
+    // Calls the optional `stop(context)` of every plugin that started, once and in the reverse order of their start, so a plugin lets go of what it holds, such as a camera, a socket or a worker, before the plugins it requires stop. Every `stop` begins at once, since a page that the browser unloads runs no later turn, and the result settles once the promises that they return settled. A `stop` that fails is logged and keeps no other plugin from stopping.
+    stop() {
+        const started = this.started.splice(0).reverse();
+        const stops = started.map(({ id, instance, context }) => {
+            try {
+                return Promise.resolve(instance.stop?.(context)).catch((error) => this.stopFailed(id, error));
+            } catch (error) {
+                this.stopFailed(id, error);
+                return Promise.resolve();
+            }
+        });
+        return Promise.all(stops);
+    }
+
+    stopFailed(id, error) {
+        const message = "The plugin \"" + id + "\" could not be stopped: " + (error.message || error);
+        console.error(message);
+        this.page.notify("onLog", "error", message);
     }
 
     // Imports the module of a plugin, whose path the list gives next to itself, and which exports the class of the plugin as its default export.
@@ -4778,7 +4808,7 @@ class HaylenWorkerBridge {
         page.pointerLock.release();
         page.device.stopEvery();
         page.peerConnections.releaseEvery();
-        return page.audio.dispose();
+        return page.plugins.stop().then(() => page.audio.dispose());
     }
 
     terminate() {

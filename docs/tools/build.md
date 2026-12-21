@@ -1095,7 +1095,7 @@ The request `inspect` lists the values of the running app at a path of the [insp
 
 #### Ending the runtime
 
-The request `dispose` ends the runtime for good: the app stops, the player ends with its window and its graphics device, every audio context and its processors close, and the user data reaches its database. Its answer comes once all of that ended, so the page can then remove the frame that hosts the runtime. Every later request fails with `disposed`.
+The request `dispose` ends the runtime for good: the app stops, the player ends with its window and its graphics device, the web parts of the plugins stop with their `stop(context)`, the last plugin first, every audio context and its processors close, and the user data reaches its database. Its answer comes once all of that ended, so the page can then remove the frame that hosts the runtime. Every later request fails with `disposed`.
 
 #### Loading the engine parts of plugins
 
@@ -1211,7 +1211,7 @@ Everything else stays in the worker: the user data in IndexedDB, the WebSockets 
 | Function | Meaning |
 | --- | --- |
 | `Module.haylen.editor.heartbeat()` | The milliseconds since the worker last answered, which grow while code of the app holds the worker, such as code whose [execution budget](../core/lua.md#the-execution-budget) has not run out yet, code outside development, which has no budget, or a native function that runs long. |
-| `Module.haylen.editor.terminate()` | Ends the worker at once, rejects every request that waits with the code `terminated` and releases what the page holds for the runtime: its audio contexts, text fields, videos, outputs, locks and the reports of the system that it follows. It resolves once the audio contexts closed, and the page then starts a new runtime for the next project. |
+| `Module.haylen.editor.terminate()` | Ends the worker at once, rejects every request that waits with the code `terminated` and releases what the page holds for the runtime: the web parts of the plugins, which stop with their `stop(context)`, its audio contexts, text fields, videos, outputs, locks and the reports of the system that it follows. It resolves once the audio contexts closed, and the page then starts a new runtime for the next project. |
 
 A `dispose` ends the worker too, once the user data reached its database. The Worker mode has limits that come from the browser:
 

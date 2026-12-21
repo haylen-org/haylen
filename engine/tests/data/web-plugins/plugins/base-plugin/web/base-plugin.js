@@ -8,4 +8,8 @@ export default class BasePlugin {
     }
 
     start() {}
+
+    stop(context) {
+        globalThis.haylenStoppedPlugins = [...(globalThis.haylenStoppedPlugins ?? []), context.id];
+    }
 }

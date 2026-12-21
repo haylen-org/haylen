@@ -279,7 +279,7 @@ class HaylenEditorHost {
         return this.completeLater(request, () => HaylenEngineCalls.callWithStrings("haylen_web_console", null, ["number", "string"], [request, String(params.line)]));
     }
 
-    // Ends the runtime for good: the app stops, the player ends with its window and graphics device, the audio contexts close and the user data reaches its database, whose lock the runtime then lets go, so the page can discard the frame or the worker that hosts the runtime. Every request after it fails with `disposed`. In the Worker mode the page closes the audio contexts once the worker answered, and ends the worker.
+    // Ends the runtime for good: the app stops, the player ends with its window and graphics device, the plugins stop in the reverse order of their start, the audio contexts close and the user data reaches its database, whose lock the runtime then lets go, so the page can discard the frame or the worker that hosts the runtime. Every request after it fails with `disposed`. In the Worker mode the page stops the plugins and closes the audio contexts once the worker answered, and ends the worker.
     dispose() {
         const ended = new Promise((resolve) => {
             this.ending = resolve;
@@ -287,6 +287,7 @@ class HaylenEditorHost {
         Module._haylen_web_dispose();
         const runtime = this.runtime;
         return ended
+            .then(() => (runtime.hostedInWorker ? undefined : runtime.page.plugins.stop()))
             .then(() => (runtime.hostedInWorker ? undefined : runtime.page.audio.dispose()))
             .then(() => runtime.userData.save())
             .finally(() => runtime.userData.release())

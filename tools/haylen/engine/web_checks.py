@@ -167,6 +167,7 @@ class WebChecks:
         "fails a result that JSON cannot carry as an exception",
         "reaches the module of its dependency",
         "kept the newest events before the app started",
+        "stops its plugins in the reverse order of their start",
     ]
     # The editor check: a page of the web player of the web SDK in development whose editor builds a project file by file, runs it, turns a failed call of the page into an engine error, reloads, rejects and restores a module, applies a failing batch atomically, keeps the budget of the project, stops code and a finalizer that never end through the execution budget, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, without an error of the page, while the mirror of screen readers keeps the focus of the page through a reorder and the items of a menu in the menu, and a page that names a development server without asking for development runs its app outside development.
     EDITOR_PAGE = "editor-check.html"
@@ -614,7 +615,7 @@ class WebChecks:
             report = self.drive("plugin-check.mjs", (), "the plugin check of the web", served.page(WebChecks.query(api)))
             WebChecks.check_steps(report, WebChecks.PLUGIN_STEPS, "The page of the plugin check")
         self.context.terminal.success(
-            'The page lacked the feature that its permissions policy refused, left the feature that the policy does not govern to the error of its API, failed the error of the page and a result that JSON cannot carry with the code "exception", and answered a call through the web module of the plugin that its plugin depends on.'
+            'The page lacked the feature that its permissions policy refused, left the feature that the policy does not govern to the error of its API, failed the error of the page and a result that JSON cannot carry with the code "exception", answered a call through the web module of the plugin that its plugin depends on, and stopped the plugin before its dependency when the runtime ended.'
         )
 
     def editor(self, api: str | None) -> None:
