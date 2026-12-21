@@ -1,12 +1,16 @@
 #pragma once
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Json.hpp"
@@ -42,7 +46,7 @@ class JsonReader final {
         return value->is_array();
     }
 
-    // Requires an object whose keys are all among the known ones, and names the first unknown key with the keys that the object takes.
+    // Requires an object whose keys are all among the known ones, and names the first unknown key with the keys that the object takes, when they are few enough to read in one sentence.
     const JsonReader& requireObject(std::span<const std::string_view> known) const;
     const JsonReader& requireObject(std::initializer_list<std::string_view> known) const;
 
@@ -68,12 +72,61 @@ class JsonReader final {
     [[nodiscard]] bool readBool() const;
     [[nodiscard]] std::string readText() const;
 
+    // The value of a key of an object, or the fallback when the object lacks the key.
+    [[nodiscard]] double readNumber(std::string_view key, double fallback) const;
+    [[nodiscard]] float readFloat(std::string_view key, float fallback) const;
+    [[nodiscard]] std::int64_t readInteger(std::string_view key, std::int64_t fallback) const;
+    [[nodiscard]] bool readBool(std::string_view key, bool fallback) const;
+    [[nodiscard]] std::string readText(std::string_view key, std::string_view fallback) const;
+
     // A color such as `#RRGGBB` or `#AARRGGBB`.
     [[nodiscard]] math::Color readColor() const;
 
     // A list of two or three numbers.
     [[nodiscard]] math::Vec2 readVec2() const;
     [[nodiscard]] math::Vec3 readVec3() const;
+
+    // A whole number that the type holds, so no number truncates or wraps.
+    template <std::integral Whole> [[nodiscard]] Whole readWhole() const {
+        const std::int64_t number = readInteger();
+        if (!std::in_range<Whole>(number)) {
+            fail("a whole number from " + std::to_string(std::numeric_limits<Whole>::min()) + " to " + std::to_string(std::numeric_limits<Whole>::max()));
+        }
+
+        return static_cast<Whole>(number);
+    }
+
+    // Reads a key that the object may lack into the target, which keeps its value without the key, by the type of the target: a whole number that the type holds, a number, true or false, a text, a color, a list of two or three numbers or a name of an enum.
+    template <typename Value> void readInto(std::string_view key, Value& target) const {
+        const std::optional<JsonReader> found = find(key);
+        if (found) {
+            target = found->read<Value>();
+        }
+    }
+
+    // Reads the value as the type, with the readers that `readInto` names.
+    template <typename Value> [[nodiscard]] Value read() const {
+        if constexpr (std::is_same_v<Value, bool>) {
+            return readBool();
+        } else if constexpr (std::is_integral_v<Value>) {
+            return readWhole<Value>();
+        } else if constexpr (std::is_same_v<Value, float>) {
+            return readFloat();
+        } else if constexpr (std::is_same_v<Value, double>) {
+            return readNumber();
+        } else if constexpr (std::is_same_v<Value, std::string>) {
+            return readText();
+        } else if constexpr (std::is_same_v<Value, math::Color>) {
+            return readColor();
+        } else if constexpr (std::is_same_v<Value, math::Vec2>) {
+            return readVec2();
+        } else if constexpr (std::is_same_v<Value, math::Vec3>) {
+            return readVec3();
+        } else {
+            static_assert(NamedEnum<Value>, "A reader of JSON reads whole numbers, numbers, booleans, texts, colors, vectors and named enums.");
+            return readName<Value>();
+        }
+    }
 
     // A name of the enum, which `EnumNames` lists with the names it takes in the message of a wrong one.
     template <typename Enum> [[nodiscard]] Enum readName() const {
@@ -94,7 +147,13 @@ class JsonReader final {
     // Throws `std::invalid_argument` with the sentence that says what the value needs, such as `a number between 0 and 1`, and shows the value that was given.
     [[noreturn]] void fail(std::string_view needs) const;
 
+    // Throws `std::invalid_argument` with the sentence that names a key that the object does not take.
+    [[noreturn]] void failUnknownKey(std::string_view key) const;
+
   private:
+    // The most keys that the sentence of an unknown key lists, beyond which a list would hide the key that was wrong.
+    static constexpr std::size_t kListedKeys = 8;
+
     JsonReader(const Json& item, std::string documentName, std::string itemPath);
 
     // The word that joins the item at index of a list of choices to the ones before it: nothing, a comma or `or`.

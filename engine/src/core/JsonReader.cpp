@@ -30,6 +30,10 @@ const JsonReader& JsonReader::requireObject(std::span<const std::string_view> kn
             continue;
         }
 
+        if (known.size() > kListedKeys) {
+            failUnknownKey(key);
+        }
+
         std::string choices;
         std::size_t index = 0;
         for (const std::string_view name : known) {
@@ -144,6 +148,31 @@ std::string JsonReader::readText() const {
     return value->get<std::string>();
 }
 
+double JsonReader::readNumber(std::string_view key, double fallback) const {
+    const std::optional<JsonReader> found = find(key);
+    return found ? found->readNumber() : fallback;
+}
+
+float JsonReader::readFloat(std::string_view key, float fallback) const {
+    const std::optional<JsonReader> found = find(key);
+    return found ? found->readFloat() : fallback;
+}
+
+std::int64_t JsonReader::readInteger(std::string_view key, std::int64_t fallback) const {
+    const std::optional<JsonReader> found = find(key);
+    return found ? found->readInteger() : fallback;
+}
+
+bool JsonReader::readBool(std::string_view key, bool fallback) const {
+    const std::optional<JsonReader> found = find(key);
+    return found ? found->readBool() : fallback;
+}
+
+std::string JsonReader::readText(std::string_view key, std::string_view fallback) const {
+    const std::optional<JsonReader> found = find(key);
+    return found ? found->readText() : std::string(fallback);
+}
+
 math::Color JsonReader::readColor() const {
     const std::optional<math::Color> color = value->is_string() ? math::Color::parse(value->get<std::string>()) : std::nullopt;
     if (!color) {
@@ -171,6 +200,10 @@ math::Vec3 JsonReader::readVec3() const {
 
 void JsonReader::fail(std::string_view needs) const {
     throw std::invalid_argument(describeSubject() + " needs " + std::string(needs) + ", not " + JsonValidator::quote(*value) + ".");
+}
+
+void JsonReader::failUnknownKey(std::string_view key) const {
+    throw std::invalid_argument(describeSubject() + " has the unknown key \"" + std::string(key) + "\".");
 }
 
 std::string JsonReader::joiner(std::size_t index, std::size_t count) {
