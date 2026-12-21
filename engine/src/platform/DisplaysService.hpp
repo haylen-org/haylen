@@ -10,9 +10,13 @@
 
 namespace haylen::platform {
 
-// The provider of `haylen.platform.Displays`, through which a plugin of any language adds the displays it shows the app on to `Displays`.
+class ProvidedDisplays;
+
+// The provider of `haylen.platform.Displays`, through which a plugin of any language adds the displays it shows the app on to the provided displays of the process.
 class DisplaysService final : public DisplaysProvider {
   public:
+    explicit DisplaysService(ProvidedDisplays& provided) noexcept : plugins(provided) {}
+
     void add(const DisplaysClient::Description& description) override;
     void update(const DisplaysClient::Description& description) override;
     void setPresence(std::string_view id, DisplaysClient::Presence presence) override;
@@ -24,7 +28,9 @@ class DisplaysService final : public DisplaysProvider {
     [[nodiscard]] static gpu::Surface toSurface(const DisplaysClient::Description& description);
     [[nodiscard]] static Event toEvent(const DisplaysClient::Input& input);
     [[nodiscard]] static Event::ScrollPhase toPhase(DisplaysClient::ScrollPhase phase) noexcept;
-    static void requireProvided(std::string_view id);
+    void requireProvided(std::string_view id) const;
+
+    ProvidedDisplays& plugins;
 };
 
 } // namespace haylen::platform

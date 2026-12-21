@@ -337,7 +337,7 @@ void AndroidRuntime::run() {
 // A display of a plugin that shows the app draws its frames at the refresh of the display, also without an activity.
 void AndroidRuntime::loop() {
     while (!isDone()) {
-        pacer.setDisplayShown(Displays::hasForegroundProvided());
+        pacer.setDisplayShown(Process::getCurrent().getProvidedDisplays().hasForeground());
         if (choreographer != nullptr) {
             requestFrame();
             ALooper_pollOnce(tick(), nullptr, nullptr, nullptr);

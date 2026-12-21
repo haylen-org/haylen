@@ -53,8 +53,8 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     // clang-format on
 
     system = std::make_unique<System>(kernel, state.events, state.graphics->getAdapterName());
-    displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.events);
-    outputs = std::make_unique<Outputs>(platformOutputs, *displays, *state.graphics, state.events);
+    displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.providedDisplays, state.events);
+    outputs = std::make_unique<Outputs>(platformOutputs, *displays, state.providedDisplays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(kernel), RuntimeServices::require<SystemStateClient>(kernel));
     screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.nativeApi, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
 }
@@ -183,7 +183,7 @@ void EnginePlatform::publishWindowChanges() {
 
 // A screen that ended in the pump uncovers the app before the code that awaited its answer resumes.
 bool EnginePlatform::pump() {
-    Displays::takeNews(displayNews);
+    state.providedDisplays.takeNews(displayNews);
     for (const Event& news : displayNews) {
         engine.handleEvent(news);
     }
@@ -402,7 +402,7 @@ core::Engine::AppState EnginePlatform::getWindowState() const noexcept {
 
 // A window in the background leaves the app in the background, unless a display that a plugin provides shows the app, such as a car display while the phone is locked, which keeps the app in the foreground without the input of its window.
 core::Engine::AppState EnginePlatform::getSuspendedState() const noexcept {
-    return Displays::hasForegroundProvided() ? core::Engine::AppState::Inactive : core::Engine::AppState::Background;
+    return state.providedDisplays.hasForeground() ? core::Engine::AppState::Inactive : core::Engine::AppState::Background;
 }
 
 // An app in the foreground is active only while its window has the focus, no interruption of the system holds it and no native UI of a plugin covers it, also when it comes back from the background.

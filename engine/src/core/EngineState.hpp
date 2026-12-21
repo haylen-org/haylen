@@ -51,7 +51,7 @@ namespace haylen::core {
 
 // Everything one engine owns, kept out of the public header so apps do not compile every subsystem.
 struct EngineState {
-    EngineState(const Engine::Setup& setup, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : kernel(setup.kernel), window(setup.window), launches(setup.launches), nativeViews(setup.nativeViews), systemState(setup.systemState), nativeReplies(setup.nativeReplies), nativeApi(setup.nativeApi), pluginStreams(setup.pluginStreams), launchReason(setup.launchReason), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
+    EngineState(const Engine::Setup& setup, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : kernel(setup.kernel), window(setup.window), launches(setup.launches), nativeViews(setup.nativeViews), systemState(setup.systemState), nativeReplies(setup.nativeReplies), nativeApi(setup.nativeApi), pluginStreams(setup.pluginStreams), providedDisplays(setup.providedDisplays), launchReason(setup.launchReason), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
 
     Kernel& kernel;
     platform::Window& window;
@@ -61,6 +61,7 @@ struct EngineState {
     platform::NativeRepliesService& nativeReplies;
     platform::NativeApi& nativeApi;
     platform::PluginStreams& pluginStreams;
+    platform::ProvidedDisplays& providedDisplays;
     const std::string launchReason;
 
     // The services of the engine, which find the services of the process when the engine has no provider of its own.
@@ -73,7 +74,7 @@ struct EngineState {
     std::unique_ptr<FramesService> framesService;
     std::unique_ptr<ProfilerService> profilerService;
     std::unique_ptr<StartHoldsService> startHoldsService;
-    platform::DisplaysService displaysService;
+    platform::DisplaysService displaysService{providedDisplays};
     // The package of the app with the packages that plugins mount over it and the file systems they mount by scheme, which the engine plays.
     io::MountedPackage package;
     std::unique_ptr<io::MountsService> mountsService;

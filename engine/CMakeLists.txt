@@ -879,6 +879,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/VideoStream.cpp
   src/platform/Display.cpp
   src/platform/Displays.cpp
+  src/platform/ProvidedDisplays.cpp
   src/platform/DisplaysService.cpp
   src/platform/EnginePlatform.cpp
   src/platform/HotReloadPlugin.cpp

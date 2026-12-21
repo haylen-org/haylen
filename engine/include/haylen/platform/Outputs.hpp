@@ -27,6 +27,7 @@ class Device;
 namespace haylen::platform {
 
 class Displays;
+class ProvidedDisplays;
 
 // The outputs of the app on other displays, as `Output` describes. The engine owns it and opens the surface of each output on the GPU device as the platform reports it through `haylen.platform.Outputs`, and it publishes `outputShown`, `outputHidden`, `outputResized` and `outputClosed`, and the pointer over an output as `outputInput`. Every method runs on the frame thread.
 class Outputs final {
@@ -86,7 +87,7 @@ class Outputs final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    Outputs(OutputsClient client, Displays& displays, graphics::Device& graphics, core::EventBus& events);
+    Outputs(OutputsClient client, Displays& displays, ProvidedDisplays& provided, graphics::Device& graphics, core::EventBus& events);
     ~Outputs();
 
     Outputs(const Outputs&) = delete;
@@ -130,6 +131,7 @@ class Outputs final {
 
     OutputsClient service;
     Displays& displays;
+    ProvidedDisplays& plugins;
     graphics::Device& graphics;
     core::EventBus& events;
     std::vector<std::shared_ptr<Output>> outputs;

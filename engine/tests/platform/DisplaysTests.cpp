@@ -65,11 +65,6 @@ class DisplaysTest : public ::testing::Test {
         }
     };
 
-    // The displays of a plugin last for the process, so every test removes the ones it added.
-    void TearDown() override {
-        Displays::remove("test.car.dash");
-    }
-
     // A car display of 800 by 480 points at twice the pixels, whose panels cover its left part.
     [[nodiscard]] static DisplaysClient::Description describe() {
         return {.id = "test.car.dash", .plugin = "test.car", .name = "Dash", .bounds = {0.0F, 0.0F, 800.0F, 480.0F}, .workArea = {300.0F, 0.0F, 500.0F, 480.0F}, .scale = 2.0F, .refreshRate = 60.0F, .appearance = DisplaysClient::Appearance::Dark, .surfaceKind = DisplaysClient::SurfaceKind::MetalLayer, .surface = 0x1000, .next = nullptr};

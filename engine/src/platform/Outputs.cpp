@@ -13,10 +13,11 @@
 #include "haylen/platform/Displays.hpp"
 #include "platform/ContractOutputs.hpp"
 #include "platform/OutputReport.hpp"
+#include "platform/ProvidedDisplays.hpp"
 
 namespace haylen::platform {
 
-Outputs::Outputs(OutputsClient client, Displays& known, graphics::Device& device, core::EventBus& bus) : service(client), displays(known), graphics(device), events(bus) {}
+Outputs::Outputs(OutputsClient client, Displays& known, ProvidedDisplays& provided, graphics::Device& device, core::EventBus& bus) : service(client), displays(known), plugins(provided), graphics(device), events(bus) {}
 
 // The app that stops lets go of its outputs without hearing of them.
 Outputs::~Outputs() {
@@ -44,13 +45,13 @@ std::shared_ptr<Output> Outputs::open(std::string_view display, const Output::Op
     }
 
     auto output = std::make_shared<Output>(nextId++, std::string(display), options.clearColor);
-    output->provided = Displays::findProvided(display) != nullptr;
+    output->provided = plugins.find(display) != nullptr;
     follow(*output);
 
     // The surface of a display that a plugin provides is there already, and the output shows it when the engine follows the displays in its next frame, as an output of the system shows once the platform reported it.
     if (output->provided) {
         outputs.push_back(output);
-        Displays::announce();
+        plugins.announce();
         return output;
     }
 
@@ -138,7 +139,7 @@ void Outputs::followDisplays() {
 
 // An output of a display that a plugin provides shows on the surface of that display while it is in the foreground, and hides while it is in the background, as the output of a platform does while the platform holds its surface back.
 void Outputs::showProvided(Output& output) {
-    const Displays::Provided* provided = Displays::findProvided(output.displayId);
+    const Displays::Provided* provided = plugins.find(output.displayId);
     if (provided == nullptr || !provided->foreground || !provided->surface.size.hasArea()) {
         hide(output);
         return;

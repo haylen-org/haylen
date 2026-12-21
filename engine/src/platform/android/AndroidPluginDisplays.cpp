@@ -11,6 +11,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/platform/Displays.hpp"
+#include "platform/Process.hpp"
 #include "platform/android/AndroidOutputs.hpp"
 #include "platform/android/AndroidRuntime.hpp"
 
@@ -32,8 +33,8 @@ void AndroidPluginDisplays::add(JNIEnv& env, std::string id, std::string plugin,
 
     // clang-format off
     runtime->runOnFrameThread([display = entry.display, native] {
-        Displays::add(display, native);
-        Displays::setForeground(display.id, true);
+        Process::getCurrent().getProvidedDisplays().add(display, native);
+        Process::getCurrent().getProvidedDisplays().setForeground(display.id, true);
     });
     // clang-format on
     entries.emplace(std::move(id), std::move(entry));
@@ -57,14 +58,14 @@ void AndroidPluginDisplays::setAppearance(std::string_view id, int appearance) {
 void AndroidPluginDisplays::setForeground(std::string_view id, bool value) {
     const std::scoped_lock lock(mutex);
     const Entry& entry = find(id);
-    runtime->runOnFrameThread([kept = entry.display.id, value] { Displays::setForeground(kept, value); });
+    runtime->runOnFrameThread([kept = entry.display.id, value] { Process::getCurrent().getProvidedDisplays().setForeground(kept, value); });
 }
 
 void AndroidPluginDisplays::postScroll(std::string_view id, float x, float y, int phase) {
     const std::scoped_lock lock(mutex);
     const Entry& entry = find(id);
     const Event event{.type = Event::Type::MouseScroll, .scroll = {x, y}, .preciseScroll = true, .scrollPhase = static_cast<Event::ScrollPhase>(phase)};
-    runtime->runOnFrameThread([kept = entry.display.id, event] { Displays::postInput(kept, event); });
+    runtime->runOnFrameThread([kept = entry.display.id, event] { Process::getCurrent().getProvidedDisplays().postInput(kept, event); });
 }
 
 void AndroidPluginDisplays::postKey(std::string_view id, std::string_view key, bool pressed) {
@@ -76,7 +77,7 @@ void AndroidPluginDisplays::postKey(std::string_view id, std::string_view key, b
     const std::scoped_lock lock(mutex);
     const Entry& entry = find(id);
     const Event event{.type = pressed ? Event::Type::KeyDown : Event::Type::KeyUp, .key = *found};
-    runtime->runOnFrameThread([kept = entry.display.id, event] { Displays::postInput(kept, event); });
+    runtime->runOnFrameThread([kept = entry.display.id, event] { Process::getCurrent().getProvidedDisplays().postInput(kept, event); });
 }
 
 // The frame thread removes the display and retires its window, which the frame after it lets go of once the output let go of its surface, and the caller waits for it.
@@ -96,7 +97,7 @@ void AndroidPluginDisplays::remove(std::string_view id) {
     auto retired = std::make_shared<std::uint64_t>(0);
     // clang-format off
     const std::uint64_t sequence = runtime->runOnFrameThread([windows = outputs, kept = std::string(id), window = gone.window, retired] {
-        Displays::remove(kept);
+        Process::getCurrent().getProvidedDisplays().remove(kept);
         *retired = windows->retireWindow(window);
     });
     // clang-format on
@@ -120,7 +121,7 @@ AndroidPluginDisplays::Entry& AndroidPluginDisplays::find(std::string_view id) {
 }
 
 void AndroidPluginDisplays::update(const Entry& entry) const {
-    runtime->runOnFrameThread([display = entry.display, size = entry.size] { Displays::update(display, size); });
+    runtime->runOnFrameThread([display = entry.display, size = entry.size] { Process::getCurrent().getProvidedDisplays().update(display, size); });
 }
 
 } // namespace haylen::platform

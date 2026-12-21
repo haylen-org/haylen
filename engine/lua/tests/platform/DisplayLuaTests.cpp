@@ -10,6 +10,7 @@
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Outputs.hpp"
+#include "platform/Process.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
@@ -280,14 +281,14 @@ TEST_F(DisplayLuaTest, ShowsAnOutputOnADisplayOfAPlugin) {
     haylen::gpu::Surface surface;
     surface.layer = &car;
     surface.size = {.width = 1600, .height = 960, .windowWidth = 1600, .windowHeight = 960};
-    haylen::platform::Displays::add(car, surface);
+    haylen::platform::Process::getCurrent().getProvidedDisplays().add(car, surface);
     fixture.frames(1);
     fixture.runLua("display = require('haylen.display') local listed = display.list() car = listed[#listed]");
     EXPECT_EQ(fixture.lua("return car.id .. ' ' .. car.origin .. ' ' .. car.plugin .. ' ' .. car.appearance"), "maps.car plugin maps dark");
     fixture.runLua("output = display.open('maps.car')");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.width .. 'x' .. output.height .. ' ' .. output.workArea.x .. ' ' .. output.workArea.width .. ' ' .. output.appearance"), "shown 1600x960 300.0 500.0 dark");
-    haylen::platform::Displays::remove("maps.car");
+    haylen::platform::Process::getCurrent().getProvidedDisplays().remove("maps.car");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.ending"), "closed disconnected");
 }

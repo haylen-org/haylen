@@ -21,7 +21,9 @@ class EventBus;
 
 namespace haylen::platform {
 
-// The displays of the device as the app sees them: the list that the engine reads when it starts and again whenever the platform reports a change, which publishes `displayConnected`, `displayDisconnected` and `displayChanged` for each display that the change touched, and the display that shows the window, whose change publishes `windowDisplayChanged`. A browser lists every screen once the person lets the page see them through `requestEveryScreen`. The list holds the displays of the system and then the displays that plugins provide, such as the car display of CarPlay, which last for the whole process, so an app that starts again lists them at once. The engine owns it, and every method and callback runs on the frame thread.
+class ProvidedDisplays;
+
+// The displays of the device as the app sees them: the list that the engine reads when it starts and again whenever the platform reports a change, which publishes `displayConnected`, `displayDisconnected` and `displayChanged` for each display that the change touched, and the display that shows the window, whose change publishes `windowDisplayChanged`. A browser lists every screen once the person lets the page see them through `requestEveryScreen`. The list holds the displays of the system and then the displays that plugins provide, such as the car display of CarPlay, which last for the whole process in its `ProvidedDisplays`, so an app that starts again lists them at once. The engine owns it, and every method and callback runs on the frame thread.
 class Displays final {
   public:
     // A display that a plugin provides, with the surface that the GPU device draws its outputs into and whether it shows now, which a display in the background does not.
@@ -66,39 +68,12 @@ class Displays final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    // Lists the displays of the system that `haylen.platform.SystemDisplays` reads with the displays that plugins provide.
-    Displays(SystemDisplaysClient system, core::EventBus& events);
+    // Lists the displays of the system that `haylen.platform.SystemDisplays` reads with the displays that plugins provide, which the process keeps, and hears what changes in them while the engine runs.
+    Displays(SystemDisplaysClient system, ProvidedDisplays& provided, core::EventBus& events);
     ~Displays();
 
     Displays(const Displays&) = delete;
     Displays& operator=(const Displays&) = delete;
-
-    // Adds a display that a plugin provides, whose id starts with the id of its plugin and a dot, such as `maps.car`, with the surface that shows its outputs. Throws `std::invalid_argument` for a display without a plugin, an id that does not start with it or an id that a display has already.
-    static void add(Display display, const gpu::Surface& surface);
-
-    // Changes what a provided display tells, such as its size, its work area or its appearance, with the size of its surface in pixels. Throws `std::invalid_argument` for an id that no provided display has.
-    static void update(Display display, const gpu::Surface::Size& size);
-
-    // Removes a provided display, which ends its output as `disconnected`.
-    static void remove(std::string_view id);
-
-    // Tells whether a provided display shows now. Its output hides while it is in the background, and the engine keeps running the frames of the app while a provided display shows, even when the window of the app is in the background, such as a car display while the phone is locked.
-    static void setForeground(std::string_view id, bool value);
-
-    // Hands the running engine input that a provided display received, which reaches `input::Input` with the id of the display in `Event::display`.
-    static void postInput(std::string_view id, Event event);
-
-    // Returns the provided display with the id, or null.
-    [[nodiscard]] static const Provided* findProvided(std::string_view id) noexcept;
-
-    // Whether a provided display shows now.
-    [[nodiscard]] static bool hasForegroundProvided() noexcept;
-
-    // Asks the running engine to follow the displays again in its next frame, as it does when the platform reports a change.
-    static void announce();
-
-    // Moves what the provided displays reported since the last frame into the news, which the engine handles like the reports of the platform.
-    static void takeNews(std::vector<Event>& news);
 
     [[nodiscard]] std::span<const Display> getAll() const noexcept;
 
@@ -126,11 +101,8 @@ class Displays final {
     [[nodiscard]] const Display& getPrimary() const noexcept;
     [[nodiscard]] std::vector<Display> read() const;
 
-    static std::vector<Provided>& provided;
-    static std::vector<Event>& news;
-    static Displays* running;
-
     SystemDisplaysClient system;
+    ProvidedDisplays& plugins;
     core::EventBus& events;
     std::vector<Display> displays;
     std::string windowDisplay;

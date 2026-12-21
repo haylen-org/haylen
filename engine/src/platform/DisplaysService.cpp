@@ -11,13 +11,14 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/platform/Displays.hpp"
+#include "platform/ProvidedDisplays.hpp"
 
 namespace haylen::platform {
 
 // A display that `Displays` refuses, such as one whose id another display has, fails the call as invalid with the sentence of `Displays`.
 void DisplaysService::add(const DisplaysClient::Description& description) {
     try {
-        Displays::add(toDisplay(description), toSurface(description));
+        plugins.add(toDisplay(description), toSurface(description));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
@@ -25,21 +26,21 @@ void DisplaysService::add(const DisplaysClient::Description& description) {
 
 void DisplaysService::update(const DisplaysClient::Description& description) {
     requireProvided(description.id);
-    Displays::update(toDisplay(description), toSurface(description).size);
+    plugins.update(toDisplay(description), toSurface(description).size);
 }
 
 void DisplaysService::setPresence(std::string_view id, DisplaysClient::Presence presence) {
     requireProvided(id);
-    Displays::setForeground(id, presence == DisplaysClient::Presence::Foreground);
+    plugins.setForeground(id, presence == DisplaysClient::Presence::Foreground);
 }
 
 void DisplaysService::postInput(std::string_view id, const DisplaysClient::Input& input) {
     requireProvided(id);
-    Displays::postInput(id, toEvent(input));
+    plugins.postInput(id, toEvent(input));
 }
 
 void DisplaysService::remove(std::string_view id) noexcept {
-    Displays::remove(id);
+    plugins.remove(id);
 }
 
 Display DisplaysService::toDisplay(const DisplaysClient::Description& description) {
@@ -121,8 +122,8 @@ Event::ScrollPhase DisplaysService::toPhase(DisplaysClient::ScrollPhase phase) n
     return Event::ScrollPhase::None;
 }
 
-void DisplaysService::requireProvided(std::string_view id) {
-    if (Displays::findProvided(id) == nullptr) {
+void DisplaysService::requireProvided(std::string_view id) const {
+    if (plugins.find(id) == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No plugin provides the display \"{}\". Add it with \"add\" first.", id));
     }
 }

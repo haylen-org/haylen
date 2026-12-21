@@ -92,7 +92,7 @@ using haylen::platform::Theme;
 
 - (void)setForeground:(BOOL)value {
     shown = value;
-    BoundaryGuard::run(__func__, [&] { Displays::setForeground(self.identifier.UTF8String, value); });
+    BoundaryGuard::run(__func__, [&] { Process::getCurrent().getProvidedDisplays().setForeground(self.identifier.UTF8String, value); });
     BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<AppleDisplayFrames>().follow(); });
 }
 
@@ -129,7 +129,7 @@ using haylen::platform::Theme;
         const int height = static_cast<int>(std::lround(bounds.size.height * scale));
         const haylen::gpu::Surface::Size size{.width = width, .height = height, .windowWidth = width, .windowHeight = height};
         if (added) {
-            Displays::update(std::move(display), size);
+            Process::getCurrent().getProvidedDisplays().update(std::move(display), size);
             return;
         }
 
@@ -137,9 +137,9 @@ using haylen::platform::Theme;
         surface.kind = haylen::gpu::Surface::Kind::MetalLayer;
         surface.layer = (__bridge void*)view.layer;
         surface.size = size;
-        Displays::add(std::move(display), surface);
+        Process::getCurrent().getProvidedDisplays().add(std::move(display), surface);
         added = YES;
-        Displays::setForeground(self.identifier.UTF8String, shown);
+        Process::getCurrent().getProvidedDisplays().setForeground(self.identifier.UTF8String, shown);
     });
     // clang-format on
 
@@ -169,7 +169,7 @@ using haylen::platform::Theme;
             break;
         }
 
-        Displays::postInput(self.identifier.UTF8String, std::move(event));
+        Process::getCurrent().getProvidedDisplays().postInput(self.identifier.UTF8String, std::move(event));
     });
     // clang-format on
 }
@@ -182,7 +182,7 @@ using haylen::platform::Theme;
             throw std::invalid_argument("The key \"" + std::string(key.UTF8String) + "\" of the display \"" + std::string(self.identifier.UTF8String) + "\" is no key of the engine. Name a key as the scripts name it, such as \"up\" or \"enter\".");
         }
 
-        Displays::postInput(self.identifier.UTF8String, {.type = pressed ? Event::Type::KeyDown : Event::Type::KeyUp, .key = *found});
+        Process::getCurrent().getProvidedDisplays().postInput(self.identifier.UTF8String, {.type = pressed ? Event::Type::KeyDown : Event::Type::KeyUp, .key = *found});
     });
     // clang-format on
 }
@@ -196,7 +196,7 @@ using haylen::platform::Theme;
     view.display = nil;
     view = nil;
     BoundaryGuard::run(__func__, [self] { Process::getCurrent().getCapabilities().get<AppleDisplayFrames>().remove(self); });
-    BoundaryGuard::run(__func__, [&] { Displays::remove(self.identifier.UTF8String); });
+    BoundaryGuard::run(__func__, [&] { Process::getCurrent().getProvidedDisplays().remove(self.identifier.UTF8String); });
 }
 
 @end

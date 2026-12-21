@@ -23,6 +23,7 @@
 #include "platform/NativeRepliesService.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/ProvidedDisplays.hpp"
 #include "platform/RuntimeCapabilities.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "platform/SystemStateService.hpp"
@@ -138,6 +139,11 @@ class Process final {
         return pluginStreams;
     }
 
+    // The displays that plugins provide, which last for the whole process.
+    [[nodiscard]] ProvidedDisplays& getProvidedDisplays() noexcept {
+        return providedDisplays;
+    }
+
     // The instances of the capabilities of the runtime, which the calls of the system without a data pointer reach.
     [[nodiscard]] const RuntimeCapabilities& getCapabilities() const noexcept {
         return capabilities;
@@ -207,6 +213,7 @@ class Process final {
     ConsoleRelay consoleRelay;
     NativeApi nativeApi{NativeEntries::kTable};
     PluginStreams pluginStreams;
+    ProvidedDisplays providedDisplays;
     NativeViews nativeViews;
     core::Kernel kernel;
     std::unique_ptr<core::Plugin> runtimePlugin;
