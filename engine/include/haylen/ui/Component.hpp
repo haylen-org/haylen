@@ -29,6 +29,7 @@
 #include "haylen/ui/Anchor.hpp"
 #include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/FocusMode.hpp"
 #include "haylen/ui/FocusWrap.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Invalidation.hpp"
@@ -126,6 +127,7 @@ class Component {
         Overflow overflow = Overflow::Visible;
         Pointer pointer = Pointer::Auto;
         bool focusable = true;
+        FocusMode focusMode = FocusMode::Navigation;
         bool autofocus = false;
         bool focusScope = false;
         FocusWrap focusWrap = FocusWrap::None;

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -312,6 +313,29 @@ TEST_F(FocusTest, TabsIntoAGuiThatFocusesNothing) {
     EXPECT_TRUE(isFocused(*gui, "play"));
     key(input::Key::Tab);
     EXPECT_TRUE(isFocused(*gui, "quit"));
+}
+
+// A node that only screen readers, presses and code reach stays out of the directions and Tab, which move on from it once it has the focus.
+TEST_F(FocusTest, LeavesNodesForScreenReadersOutOfTheNavigation) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "button", "id": "first", "text": "First", "autofocus": true},
+        {"kind": "button", "id": "note", "text": "Note", "focusMode": "accessibility"},
+        {"kind": "button", "id": "last", "text": "Last"}
+    ]})");
+    // clang-format on
+    ASSERT_TRUE(isFocused(*gui, "first"));
+    key(input::Key::Down);
+    key(input::Key::Down);
+    EXPECT_TRUE(isFocused(*gui, "last"));
+    key(input::Key::Tab);
+    EXPECT_TRUE(isFocused(*gui, "first"));
+
+    click(*gui, "note");
+    ASSERT_TRUE(isFocused(*gui, "note"));
+    key(input::Key::Tab);
+    EXPECT_TRUE(isFocused(*gui, "last"));
+    EXPECT_THROW(gui->set("note", {{"focusMode", "never"}}), std::invalid_argument);
 }
 
 // Tab in the frame after the GUI with the focus went away finds nothing of that GUI to move to and leaves the focus alone.
