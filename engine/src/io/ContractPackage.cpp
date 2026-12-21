@@ -9,6 +9,10 @@ namespace haylen::io {
 
 ContractPackage::ContractPackage(PackageClient files, std::string label) noexcept : client(files), name(std::move(label)) {}
 
+ContractPackage::~ContractPackage() {
+    client.release();
+}
+
 bool ContractPackage::exists(std::string_view path) const {
     return client.exists(path);
 }

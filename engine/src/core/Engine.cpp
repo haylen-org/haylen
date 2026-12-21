@@ -42,6 +42,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/input/PointerEmulation.hpp"
 #include "haylen/input/VirtualInput.hpp"
+#include "haylen/io/MountsClient.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Outputs.hpp"
@@ -98,7 +99,7 @@ PluginSet Engine::createPlugins(const Setup& setup, Application& application, co
 }
 
 bool Engine::provides(std::string_view service) noexcept {
-    static constexpr std::array<std::string_view, 10> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName};
+    static constexpr std::array<std::string_view, 11> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, io::MountsClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName};
     return std::ranges::find(kServices, service) != kServices.end();
 }
 
@@ -135,8 +136,8 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
 
     current.platform = std::make_unique<platform::EnginePlatform>(*this, current);
     current.composer = std::make_unique<graphics::FrameComposer>(*current.graphics, *current.jobs);
-    current.assets = std::make_unique<assets::Manager>(*current.package, *current.jobs, current.events);
-    current.content = std::make_unique<content::ContentManager>(*this, current.package, current.config);
+    current.assets = std::make_unique<assets::Manager>(current.package, *current.jobs, current.events);
+    current.content = std::make_unique<content::ContentManager>(*this, current.package.getAppPackage(), current.config);
 
     current.platform->readWindow();
 
@@ -148,6 +149,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.framesService = std::make_unique<FramesService>(current.frames, lifetimes);
     current.profilerService = std::make_unique<ProfilerService>(current.profiler, lifetimes, *current.jobs);
     current.startHoldsService = std::make_unique<StartHoldsService>(current.startHolds, lifetimes);
+    current.mountsService = std::make_unique<io::MountsService>(current.package, lifetimes);
     current.services.set(kService, {nullptr, this});
     current.services.set(PluginsClient::kName, current.pluginsService.getObject());
     current.services.set(TypesClient::kName, current.typesService->getObject());
@@ -156,6 +158,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.services.set(FramesClient::kName, current.framesService->getObject());
     current.services.set(ProfilerClient::kName, current.profilerService->getObject());
     current.services.set(StartHoldsClient::kName, current.startHoldsService->getObject());
+    current.services.set(io::MountsClient::kName, current.mountsService->getObject());
     current.services.set(platform::DisplaysClient::kName, current.displaysService.getObject());
     current.platform->getSafeArea().start(TypesClient(current.typesService->getObject()), EventsClient(current.eventsService->getObject()));
     current.services.set(platform::SafeAreaClient::kName, current.platform->getSafeArea().getObject());
@@ -201,6 +204,7 @@ Engine::~Engine() {
     // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, the audio and the assets outlive it, since its owners still end their requests while it closes.
     current.pluginsService.setScope(nullptr);
     current.plugins.reset();
+    current.mountsService.reset();
     current.jobsService.reset();
     current.assets.reset();
     current.composer.reset();
@@ -756,7 +760,7 @@ std::string_view Engine::getPlatformName() const noexcept {
 }
 
 io::Package& Engine::getPackage() noexcept {
-    return *state->package;
+    return state->package;
 }
 
 storage::UserStorage& Engine::getStorage() noexcept {

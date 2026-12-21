@@ -841,6 +841,38 @@ Each app finds its package in a place that depends on the platform.
 
 The [distribution guide](../tools/distribution.md) explains how the backend of each target puts the package, or its protected release, into the project that it generates, and the [embedding guide](../tools/embedding.md) how `haylen_add_app` ships it with the binary of an app.
 
+### Mounted packages
+
+A plugin mounts a package of its own over the package of the app through the service `haylen.io.Mounts` of the plugin contract, such as a mod or the content that a user made. The plugin implements the interface `haylen.io.Package`, which lists, checks and opens its files, and `Mounts.add` takes it with a name and an owner, or the owner 0 for a mount that stays until the plugin removes it. The engine reads every file from the package mounted last that holds it, then from the packages mounted before it and then from the package of the app, so a mounted `content/textures/hero.png` covers the hero of the app. Listings merge every package. A file that a mounted package covers is never Lua bytecode, so a mod runs its Lua modules only as text. The mount ends with `Mounts.remove` or with its owner, and the engine releases the package once no read reaches it anymore. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read, and a plugin mounts its packages before the scene that uses them loads.
+
+```cpp
+class ModsPlugin final : public core::Plugin, public io::PackageProvider {
+  public:
+    void define(core::PluginDefinition& definition) override {
+        definition.setId("mods");
+    }
+
+    void start(core::Engine& engine) override {
+        mounts = engine.getClient<io::MountsClient>();
+        mount = mounts.add("castle-mod", getClient(), 0);
+    }
+
+    void stop(core::Engine&) override {
+        mounts.remove(mount);
+    }
+
+  private:
+    void list(std::string_view directory, HaylenSink files) override;
+    [[nodiscard]] bool exists(std::string_view path) override;
+    [[nodiscard]] std::uint64_t getSize(std::string_view path) override;
+    [[nodiscard]] io::PackageReaderClient open(std::string_view path) override;
+    void release() noexcept override {}
+
+    io::MountsClient mounts;
+    HaylenHandle mount = 0;
+};
+```
+
 ## The web runtime
 
 The web build is the same runtime, controlled by the page. The files `engine/platform/web/haylen-runtime.js`, the engine side, and `engine/platform/web/haylen-page.js`, the page side, are linked as pre-js files. Each is made of classes with the `Haylen` prefix and one line that installs them: the engine side as `Module.haylenRuntime`, the one object that the engine calls, and the page side as `Module.haylenPage`, which writes the API of `Module.haylen` that a browser editor uses to run apps without reloading the page. The engine side only reads the options that the page sets in `Module.haylen`, so no name there has two writers. In the Worker mode the module runs in a dedicated worker through the [worker layer](#the-worker-layer), and the page loads the page side alone, as [hosting the runtime](../tools/build.md#hosting-the-runtime) describes. The page sets some of its fields before the module loads, such as the package to download and whether the app runs in development, as the [page setup](../tools/build.md#page-setup) describes. Its versioned editor contract edits the package in atomic batches, applies the changes, runs, pauses, stops, inspects and disposes of the app and runs lines of the developer console, each request with an answer, and its functions register the page side of the platform bridge and create the contexts of the web modules of plugins. Its callbacks receive the log, the errors, the starts and stops of apps, the statistics and the reports of hot reload. The [runtime API](../tools/build.md#runtime-api) lists every member.

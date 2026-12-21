@@ -39,6 +39,8 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "io/MountedPackage.hpp"
+#include "io/MountsService.hpp"
 #include "platform/DisplaysService.hpp"
 #include "platform/EnginePlatform.hpp"
 #include "platform/LaunchStack.hpp"
@@ -67,7 +69,9 @@ struct EngineState {
     std::unique_ptr<ProfilerService> profilerService;
     std::unique_ptr<StartHoldsService> startHoldsService;
     platform::DisplaysService displaysService;
-    std::shared_ptr<io::Package> package;
+    // The package of the app with the packages that plugins mount over it, which the engine plays.
+    io::MountedPackage package;
+    std::unique_ptr<io::MountsService> mountsService;
     AppConfig config;
     std::unique_ptr<Application> application;
     std::unique_ptr<graphics::Device> graphics;

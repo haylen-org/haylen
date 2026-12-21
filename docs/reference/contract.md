@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 66 of the contract.
+The engine follows version 67 of the contract.
 
 ## The context conversation
 
@@ -961,11 +961,11 @@ A registry service. The sets of glyphs that plugins and the app add. A prompt as
 
 ## The context io
 
-The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory.
+The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory, and the packages that plugins mount over it.
 
 ### `haylen.io.Package`
 
-An interface. The files of a package, such as the package of the app or a package that a plugin mounts, which every thread lists and opens by their paths relative to the root of the package, with forward slashes. The C++ layer calls it through `io::PackageClient` and implements it through `io::PackageProvider`.
+An interface. The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes. The engine lets the package go once with `release`, and no call reaches it after that. The C++ layer calls it through `io::PackageClient` and implements it through `io::PackageProvider`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -973,6 +973,7 @@ An interface. The files of a package, such as the package of the app or a packag
 | `exists(path: string)` | `bool` | `any` | `failed` | Answers whether the package holds a file at the path. |
 | `getSize(path: string)` | `u64` | `any` | `failed` | Answers the size of a file. |
 | `open(path: string)` | `object<PackageReader>` | `any` | `failed` | Opens a file for reads in ranges, so a file of any size streams in bounded memory. |
+| `release()` | Nothing | `any` | None | Lets the package go once its mount ended and no read reaches it anymore. The readers that it opened stay valid until each one is released. |
 
 #### The struct `Package.File` of io
 
@@ -991,6 +992,15 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 | `getSize()` | `u64` | `any` | None | Answers the size of the file. |
 | `read(offset: u64, target: view)` | `u64` | `any` | `invalid`, `failed` | Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file. |
 | `release()` | Nothing | `any` | None | Lets the reader go, which closes the file once nothing else reads it. |
+
+### `haylen.io.Mounts`
+
+A registry service. The packages that plugins mount over the package of the app, such as a mod or the content that a user made, whose files cover the files of the same paths in the package of the app and in the packages mounted before them. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read. The C++ layer calls it through `io::MountsClient` and implements it through `io::MountsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, package: object<Package>, owner: owner)` | `handle<Package>` | `frame` | `invalid`, `stale` | Mounts a package over the package of the app and the packages mounted before it, under an owner whose end removes the mount. |
+| `remove(mount: handle<Package>)` | Nothing | `frame` | `stale` | Removes a mount, so the files of its package no longer cover others. |
 
 ## The context localization
 

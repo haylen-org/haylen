@@ -674,7 +674,7 @@ SafeAreaService& EnginePlatform::getSafeArea() noexcept {
 
 std::vector<AppPlugin> EnginePlatform::getAppPlugins() const {
     const std::vector<std::string> loaded = getNativePlugins();
-    std::vector<AppPlugin> all = AppPlugin::readAll(*state.package, state.config.plugins);
+    std::vector<AppPlugin> all = AppPlugin::readAll(state.package, state.config.plugins);
     for (AppPlugin& plugin : all) {
         plugin.native = std::ranges::binary_search(loaded, plugin.id);
     }

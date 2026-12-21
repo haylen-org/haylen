@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `813e35ba1b4980a9f81766a2e5fc828066f30ada40f2f7c6678f30e24fccf579`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `db00bac2e0ee16ef08e3726529ae068b7f8af97ffbfb9d381477a42f0c150390`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,7 @@ class PackageProvider {
     [[nodiscard]] virtual bool exists(std::string_view path) = 0;
     [[nodiscard]] virtual std::uint64_t getSize(std::string_view path) = 0;
     [[nodiscard]] virtual PackageReaderClient open(std::string_view path) = 0;
+    virtual void release() noexcept = 0;
 
   protected:
     PackageProvider() = default;
@@ -60,8 +61,12 @@ class PackageProvider {
         return core::ContractGuard::run(error, [&] { *result = static_cast<PackageProvider*>(self)->open(core::ContractValues::fromC(path)).getObject(); });
     }
 
+    static void releaseEntry(void* self) noexcept {
+        core::ContractGuard::call([&]() noexcept { static_cast<PackageProvider*>(self)->release(); });
+    }
+
     [[nodiscard]] static const HaylenIoPackageTable& getTable() noexcept {
-        static constexpr HaylenIoPackageTable table{.list = &PackageProvider::listEntry, .exists = &PackageProvider::existsEntry, .getSize = &PackageProvider::getSizeEntry, .open = &PackageProvider::openEntry};
+        static constexpr HaylenIoPackageTable table{.list = &PackageProvider::listEntry, .exists = &PackageProvider::existsEntry, .getSize = &PackageProvider::getSizeEntry, .open = &PackageProvider::openEntry, .release = &PackageProvider::releaseEntry};
         return table;
     }
 };

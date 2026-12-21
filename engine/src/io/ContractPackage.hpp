@@ -12,10 +12,14 @@
 
 namespace haylen::io {
 
-// A package that reaches its files through `haylen.io.Package`, such as a package that a plugin of any language mounts, whose name names it in messages.
+// A package that reaches its files through `haylen.io.Package`, such as a package that a plugin of any language mounts, whose name names it in messages. It releases the package of the plugin as it ends.
 class ContractPackage final : public Package {
   public:
     ContractPackage(PackageClient files, std::string label) noexcept;
+    ~ContractPackage() override;
+
+    ContractPackage(const ContractPackage&) = delete;
+    ContractPackage& operator=(const ContractPackage&) = delete;
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return name;

@@ -1,10 +1,10 @@
 {
   "context": "io",
-  "documentation": "The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory.",
+  "documentation": "The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory, and the packages that plugins mount over it.",
   "interfaces": [
     {
       "name": "Package",
-      "documentation": "The files of a package, such as the package of the app or a package that a plugin mounts, which every thread lists and opens by their paths relative to the root of the package, with forward slashes.",
+      "documentation": "The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes. The engine lets the package go once with `release`, and no call reaches it after that.",
       "structs": [
         {
           "name": "File",
@@ -54,6 +54,13 @@
             {"name": "path", "type": "string", "documentation": "The path of the file."}
           ],
           "returns": {"type": "object<PackageReader>", "documentation": "The reader of the file, which the caller releases."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the package go once its mount ended and no read reaches it anymore. The readers that it opened stay valid until each one is released.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
         }
       ]
     },
@@ -86,6 +93,36 @@
           "thread": "any",
           "errors": [],
           "parameters": []
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Mounts",
+      "kind": "registry",
+      "documentation": "The packages that plugins mount over the package of the app, such as a mod or the content that a user made, whose files cover the files of the same paths in the package of the app and in the packages mounted before them. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Mounts a package over the package of the app and the packages mounted before it, under an owner whose end removes the mount.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the package, which messages about its files name, such as `castle-mod`."},
+            {"name": "package", "type": "object<Package>", "documentation": "The package, which the engine releases once the mount ended and no read reaches it anymore."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the mount, or 0 for a mount that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<Package>", "documentation": "The handle of the mount, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a mount, so the files of its package no longer cover others.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "mount", "type": "handle<Package>", "documentation": "The handle of the mount."}
+          ]
         }
       ]
     }
