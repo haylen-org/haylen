@@ -63,7 +63,7 @@ TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirOptionsAsProperties) {
     EXPECT_EQ(lua("return tostring(other.normalTexture) .. ' ' .. tostring(other.occlusionTexture == surface)"), "nil true");
 }
 
-// The layers of a material are properties too, and the maps of the material are tables that name a layer of its map texture from 1, or nil for no map.
+// The layers of a material are properties too, the maps of the material are tables that name a layer of its map texture from 1, or nil for no map, and the transforms of its textures are tables of their fields.
 TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsProperties) {
     EXPECT_EQ(lua("local coat = graphics3d.newMaterial({clearcoat = 1, clearcoatRoughness = 0.1, sheenColor = {r = 1, g = 0, b = 0, a = 1}, iridescenceIor = 1.5, dispersion = 0.3}) coat.anisotropy = 0.5 return f(coat.clearcoat, coat.clearcoatRoughness, coat.sheenColor.r, coat.iridescenceIor, coat.dispersion, coat.anisotropy, coat.specular, coat.flakeDensity)"), "1.00 0.10 1.00 1.50 0.30 0.50 1.00 500.00");
     EXPECT_NE(lua("graphics3d.newMaterial({clearcoat = 2})").find("The clear coat of a material must lie from 0 to 1."), std::string::npos);
@@ -80,6 +80,9 @@ TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsPr
     EXPECT_EQ(lua("coat.clearcoatMap = nil return tostring(coat.clearcoatMap)"), "nil");
     EXPECT_NE(lua("coat.sheenColorMap = {layer = 3}").find("which its map texture of 2 layers lacks"), std::string::npos);
     EXPECT_NE(lua("coat.sheenColorMap = {texCoord = 1}").find("A map of a material names its \"layer\""), std::string::npos);
+    EXPECT_EQ(lua("coat.baseColorTransform = {texCoord = 1, offset = m.vec2(0.5, 0), rotation = 1} local transform = coat.baseColorTransform return transform.texCoord .. ' ' .. f(transform.offset.x, transform.rotation, transform.scale.y, coat.normalTransform.scale.x)"), "1 0.50 1.00 1.00 1.00");
+    EXPECT_NE(lua("coat.emissiveTransform = {texCoord = 2}").find("A texture or a map of a material reads the texture coordinates 0 or 1."), std::string::npos);
+    EXPECT_NE(lua("coat.occlusionTransform = {turn = 1}").find("Unknown option \"turn\"."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMapTexture({1})").find("Item 1 of the images of a map texture is not an image."), std::string::npos);
 
     EXPECT_EQ(lua("local skin = graphics3d.newMaterial({subsurface = 1, subsurfaceRadius = 0.004, subsurfaceAnisotropy = 0.5, subsurfaceMap = {layer = 1}, mapTexture = layers}) skin.subsurfaceColor = {r = 1, g = 0.5, b = 0.4, a = 1} return f(skin.subsurface, skin.subsurfaceRadius * 1000, skin.subsurfaceAnisotropy, skin.subsurfaceColor.g, skin.subsurfaceRadiusScale.b) .. ' ' .. skin.subsurfaceMap.layer"), "1.00 4.00 0.50 0.50 0.25 1");

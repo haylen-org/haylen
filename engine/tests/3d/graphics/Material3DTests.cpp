@@ -171,16 +171,35 @@ TEST_F(Material3DTest, TakesTheMapsOfItsLayersFromOneTextureArrayOfValues) {
     const graphics::Texture layers = MapTexture3D::create(device, images);
     const graphics::Texture flat = device.createTexture(image, {.colorSpace = graphics::Texture::ColorSpace::Linear});
 
-    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .clearcoatMap = {.layer = 1, .texCoord = 1}, .sheenColorMap = {.layer = 0, .wrapU = graphics::Texture::Wrap::Mirror}})));
+    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .clearcoatMap = {.layer = 1, .transform = {.texCoord = 1}}, .sheenColorMap = {.layer = 0, .wrapU = graphics::Texture::Wrap::Mirror}})));
     EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = flat})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .specularMap = {.layer = 0, .texCoord = 2}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .specularMap = {.layer = 0, .transform = {.texCoord = 2}}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .anisotropyMap = {.layer = 0, .wrapV = graphics::Texture::Wrap::Border}})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .iridescenceMap = {.layer = 0, .rotation = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .iridescenceMap = {.layer = 0, .transform = {.rotation = std::numeric_limits<float>::infinity()}}})), std::invalid_argument);
     try {
         static_cast<void>(Material3D::create({.mapTexture = layers, .clearcoatNormalMap = {.layer = 2}}));
         ADD_FAILURE() << "The material took a map of a layer that its map texture lacks.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string_view(error.what()), "A map of a material names the layer 2, which its map texture of 2 layers lacks. Name a layer of the map texture, or -1 for no map.");
+    }
+}
+
+// Each texture reads the first or second texture coordinates through a finite transform, and the material tells whether a texture or a map it has reads the second ones.
+TEST_F(Material3DTest, ReadsItsTexturesThroughTheirTransforms) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::Texture texture = device.createTexture(graphics::Image(2, 2));
+    const Material3D::TextureTransform second{.texCoord = 1};
+
+    EXPECT_FALSE(Material3D::readsSecondCoordinates({.emissiveTransform = second}));
+    EXPECT_TRUE(Material3D::readsSecondCoordinates({.emissiveTexture = texture, .emissiveTransform = second}));
+    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.baseColorTexture = texture, .baseColorTransform = {.texCoord = 1, .offset = {0.5F, 0.0F}, .rotation = 1.0F, .scale = {2.0F, -1.0F}}})));
+    EXPECT_THROW(static_cast<void>(Material3D::create({.normalTransform = {.texCoord = 2}})), std::invalid_argument);
+    try {
+        static_cast<void>(Material3D::create({.occlusionTransform = {.scale = {std::numeric_limits<float>::quiet_NaN(), 1.0F}}}));
+        ADD_FAILURE() << "The material took a transform that is not finite.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string_view(error.what()), "The offset, rotation and scale of a texture or a map of a material must be finite numbers.");
     }
 }
 

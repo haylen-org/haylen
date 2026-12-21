@@ -68,6 +68,28 @@ std::array<const Material3D::Map*, 14> Material3D::getMaps(const Options& option
     return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap};
 }
 
+std::array<const Material3D::TextureTransform*, 5> Material3D::getTransforms(const Options& options) noexcept {
+    return {&options.baseColorTransform, &options.metallicRoughnessTransform, &options.normalTransform, &options.occlusionTransform, &options.emissiveTransform};
+}
+
+bool Material3D::readsSecondCoordinates(const Options& options) noexcept {
+    const std::array<const graphics::Texture*, 5> textures{&options.baseColorTexture, &options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
+    const std::array<const TextureTransform*, 5> transforms = getTransforms(options);
+    for (std::size_t index = 0; index < textures.size(); ++index) {
+        if (textures[index]->isValid() && transforms[index]->texCoord == 1) {
+            return true;
+        }
+    }
+
+    for (const Map* map : getMaps(options)) {
+        if (map->layer >= 0 && map->transform.texCoord == 1) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 const Material3D::Options& Material3D::getOptions() const noexcept {
     return state->options;
 }
@@ -297,6 +319,10 @@ void Material3D::checkExtensions(const Options& options) {
         throw std::invalid_argument("The subsurface anisotropy of a material must lie between -1 and 1, without either end.");
     }
 
+    for (const TextureTransform* transform : getTransforms(options)) {
+        checkTransform(*transform);
+    }
+
     const graphics::Texture& texture = options.mapTexture;
     if (texture.isValid() && (texture.getType() != gpu::Device::TextureType::Array || texture.getColorSpace() != graphics::Texture::ColorSpace::Linear)) {
         throw std::invalid_argument("The map texture of a material must be a texture array of the color space \"linear\", which holds every map of the material as values, such as one made with \"graphics3d.newMapTexture\".");
@@ -308,18 +334,21 @@ void Material3D::checkExtensions(const Options& options) {
             throw std::invalid_argument(std::format("A map of a material names the layer {}, which its map texture of {} layers lacks. Name a layer of the map texture, or -1 for no map.", map->layer, layers));
         }
 
-        if (map->texCoord != 0 && map->texCoord != 1) {
-            throw std::invalid_argument("A map of a material reads the texture coordinates 0 or 1.");
-        }
-
-        const bool transform = std::isfinite(map->offset.x) && std::isfinite(map->offset.y) && std::isfinite(map->rotation) && std::isfinite(map->scale.x) && std::isfinite(map->scale.y);
-        if (!transform) {
-            throw std::invalid_argument("The offset, rotation and scale of a map of a material must be finite numbers.");
-        }
-
+        checkTransform(map->transform);
         if (map->wrapU == graphics::Texture::Wrap::Border || map->wrapV == graphics::Texture::Wrap::Border) {
             throw std::invalid_argument("A map of a material wraps with \"clamp\", \"repeat\" or \"mirror\", not with \"border\".");
         }
+    }
+}
+
+void Material3D::checkTransform(const TextureTransform& transform) {
+    if (transform.texCoord != 0 && transform.texCoord != 1) {
+        throw std::invalid_argument("A texture or a map of a material reads the texture coordinates 0 or 1.");
+    }
+
+    const bool finite = std::isfinite(transform.offset.x) && std::isfinite(transform.offset.y) && std::isfinite(transform.rotation) && std::isfinite(transform.scale.x) && std::isfinite(transform.scale.y);
+    if (!finite) {
+        throw std::invalid_argument("The offset, rotation and scale of a texture or a map of a material must be finite numbers.");
     }
 }
 

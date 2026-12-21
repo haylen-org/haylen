@@ -53,20 +53,27 @@ class Material3D final {
         Planar,
     };
 
-    // The place of one map in the map texture of a material: its layer, or -1 for no map, the set of texture coordinates it reads, 0 for the first and 1 for the second, the offset, the turn in radians and the scale of those coordinates, which the texture transform of glTF gives as the scale, then the turn, then the offset, and how it wraps along each axis.
-    struct Map {
-        int layer = -1;
+    // How a texture reads the texture coordinates of the mesh: the set it reads, 0 for the first and 1 for the second, and the offset, the turn in radians and the scale of those coordinates, which the texture transform of glTF gives as the scale, then the turn, then the offset. A set of coordinates that the mesh lacks fails its draw, since a mesh without second coordinates gives the first ones in their place.
+    struct TextureTransform {
         int texCoord = 0;
         math::Vec2 offset{};
         float rotation = 0.0F;
         math::Vec2 scale{1.0F, 1.0F};
+
+        friend bool operator==(const TextureTransform&, const TextureTransform&) = default;
+    };
+
+    // The place of one map in the map texture of a material: its layer, or -1 for no map, how it reads the texture coordinates, and how it wraps along each axis.
+    struct Map {
+        int layer = -1;
+        TextureTransform transform{};
         graphics::Texture::Wrap wrapU = graphics::Texture::Wrap::Repeat;
         graphics::Texture::Wrap wrapV = graphics::Texture::Wrap::Repeat;
 
         friend bool operator==(const Map&, const Map&) = default;
     };
 
-    // The metallic share runs from 0 for a dielectric, such as plastic, wood or skin, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. The roughness runs from 0 for a mirror to 1 for a matte surface. The textures follow glTF and the first texture coordinates of the mesh: the base color and emissive textures hold colors and the others hold linear values, the metallic and roughness texture scales the metallic share by its blue channel and the roughness by its green one, the normal texture tilts the normal of the surface in the space of its tangents, by its scale, the occlusion texture darkens the light that comes from every side by its red channel, as much as its strength says, and the emissive texture multiplies the emissive color. The emissive color is sRGB, and the surface gives off that color times its strength in candela per square meter, whatever lights it.
+    // The metallic share runs from 0 for a dielectric, such as plastic, wood or skin, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. The roughness runs from 0 for a mirror to 1 for a matte surface. The textures follow glTF, each reading the texture coordinates of the mesh through its transform: the base color and emissive textures hold colors and the others hold linear values, the metallic and roughness texture scales the metallic share by its blue channel and the roughness by its green one, the normal texture tilts the normal of the surface in the space of its tangents, by its scale, the occlusion texture darkens the light that comes from every side by its red channel, as much as its strength says, and the emissive texture multiplies the emissive color. The emissive color is sRGB, and the surface gives off that color times its strength in candela per square meter, whatever lights it.
     struct Options {
         Model model = Model::Lit;
         math::Color baseColor = math::Color::white();
@@ -81,6 +88,11 @@ class Material3D final {
         math::Color emissiveColor = math::Color::black();
         graphics::Texture emissiveTexture{};
         float emissiveStrength = 1.0F;
+        TextureTransform baseColorTransform{};
+        TextureTransform metallicRoughnessTransform{};
+        TextureTransform normalTransform{};
+        TextureTransform occlusionTransform{};
+        TextureTransform emissiveTransform{};
         AlphaMode alphaMode = AlphaMode::Opaque;
         float alphaCutoff = 0.5F;
         DepthWrite depthWrite = DepthWrite::Auto;
@@ -161,7 +173,7 @@ class Material3D final {
     static constexpr std::string_view kSurfaceProgram = "surface3d";
     static constexpr std::string_view kRawProgram = "raw3d";
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material or with a soft distance, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for an unlit surface or a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, or a map of the material whose layer the map texture lacks, whose texture coordinates are neither 0 nor 1, whose transform is not finite or that wraps to a border.
+    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material or with a soft distance, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for an unlit surface or a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, a texture transform whose texture coordinates are neither 0 nor 1 or whose offset, turn or scale is not finite, or a map of the material whose layer the map texture lacks or that wraps to a border.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -190,6 +202,12 @@ class Material3D final {
 
     // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, and the diffuse transmission and its color, and the subsurface and its color.
     [[nodiscard]] static std::array<const Map*, 14> getMaps(const Options& options) noexcept;
+
+    // The transforms of the textures of the material in the order of the rows that the standard surface reads them in: the base color, the metallic and roughness, the normal, the occlusion and the emissive texture.
+    [[nodiscard]] static std::array<const TextureTransform*, 5> getTransforms(const Options& options) noexcept;
+
+    // Whether a texture or a map that the material has reads the second texture coordinates.
+    [[nodiscard]] static bool readsSecondCoordinates(const Options& options) noexcept;
 
     [[nodiscard]] bool hasShader() const noexcept;
 
@@ -233,6 +251,7 @@ class Material3D final {
     static void checkTexture(const graphics::Texture& texture, std::string_view role);
     static void checkData(const graphics::Texture& texture, std::string_view role);
     static void checkExtensions(const Options& options);
+    static void checkTransform(const TextureTransform& transform);
     static void checkShare(float value, std::string_view name);
     [[nodiscard]] static bool isFinite(math::Color color) noexcept;
 

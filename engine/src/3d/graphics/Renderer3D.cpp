@@ -639,6 +639,13 @@ struct Renderer3D::State {
         std::array<float, 4> transmission{};
         std::array<float, 4> attenuation{};
         std::array<float, 4> volume{};
+        std::array<std::array<float, 4>, 10> textures{};
+    };
+
+    // The two rows of the turn of the texture coordinates of a texture or a map, as the standard surface reads them.
+    struct TransformRows {
+        std::array<float, 4> first{};
+        std::array<float, 4> second{};
     };
 
     // The block of the extensions of the standard surface, `mesh3d_extensions` of `mesh3d.glsl`, laid out under the std140 rules, with two rows for each map of the material.
@@ -1078,7 +1085,8 @@ struct Renderer3D::State {
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D::LightOptions& light) noexcept;
     [[nodiscard]] static MaterialBlock makeMaterialBlock(const Material3D::Options& options, AlphaDraw alpha, float noise) noexcept;
     [[nodiscard]] static ExtensionsBlock makeExtensionsBlock(const Material3D::Options& options) noexcept;
-    static void checkMapCoordinates(const Mesh3D& mesh, const Material3D& material);
+    [[nodiscard]] static TransformRows makeTransformRows(const Material3D::TextureTransform& transform) noexcept;
+    static void checkCoordinates(const Mesh3D& mesh, const Material3D& material);
     void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
 
     [[nodiscard]] bool waitsForShaders();
@@ -2014,7 +2022,7 @@ Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Mate
     const float emissiveEncoded = options.emissiveTexture.isSampledEncoded() ? 1.0F : 0.0F;
     const float normalScale = options.normalTexture.isValid() ? options.normalScale : 0.0F;
     const float strength = options.emissiveStrength;
-    return {
+    MaterialBlock block{
         .baseColor = {base.r, base.g, base.b, base.a},
         .settings = {options.alphaCutoff, baseEncoded, static_cast<float>(alpha), noise},
         .surface = {options.metallic, options.roughness, normalScale, options.occlusionStrength},
@@ -2023,22 +2031,37 @@ Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Mate
         .attenuation = {attenuation.r, attenuation.g, attenuation.b, static_cast<float>(options.refraction)},
         .volume = {options.dispersion, 0.0F, 0.0F, 0.0F},
     };
+
+    const std::array<const Material3D::TextureTransform*, 5> transforms = Material3D::getTransforms(options);
+    for (std::size_t index = 0; index < transforms.size(); ++index) {
+        const TransformRows rows = makeTransformRows(*transforms[index]);
+        block.textures[index * 2] = rows.first;
+        block.textures[index * 2 + 1] = rows.second;
+    }
+
+    return block;
 }
 
-// A map that reads the second texture coordinates needs a mesh that has them, since a mesh without them gives the first ones in their place.
-void Renderer3D::State::checkMapCoordinates(const Mesh3D& mesh, const Material3D& material) {
-    if (material.hasShader() || mesh.has(MeshData3D::Semantic::Uv1)) {
+// The rows of a texture transform turn its texture coordinates by the texture transform of glTF, the scale, then the turn and then the offset, and name its set of texture coordinates in the fourth number of the second row.
+Renderer3D::State::TransformRows Renderer3D::State::makeTransformRows(const Material3D::TextureTransform& transform) noexcept {
+    const float cosine = std::cos(transform.rotation);
+    const float sine = std::sin(transform.rotation);
+    return {
+        .first = {cosine * transform.scale.x, sine * transform.scale.y, transform.offset.x, 0.0F},
+        .second = {-sine * transform.scale.x, cosine * transform.scale.y, transform.offset.y, static_cast<float>(transform.texCoord)},
+    };
+}
+
+// A texture or a map that reads the second texture coordinates needs a mesh that has them, since a mesh without them gives the first ones in their place.
+void Renderer3D::State::checkCoordinates(const Mesh3D& mesh, const Material3D& material) {
+    if (material.hasShader() || mesh.has(MeshData3D::Semantic::Uv1) || !Material3D::readsSecondCoordinates(material.getOptions())) {
         return;
     }
 
-    for (const Material3D::Map* map : Material3D::getMaps(material.getOptions())) {
-        if (map->layer >= 0 && map->texCoord == 1) {
-            throw std::invalid_argument("A map of a material reads the second texture coordinates, which the mesh it draws lacks. Give the mesh second texture coordinates, or set the \"texCoord\" of the map to 0.");
-        }
-    }
+    throw std::invalid_argument("A texture or a map of a material reads the second texture coordinates, which the mesh it draws lacks. Give the mesh second texture coordinates, or set the \"texCoord\" of its transform to 0.");
 }
 
-// The rows of each map of the material turn its texture coordinates by the texture transform of glTF, the scale, then the turn and then the offset, and name its layer, its set of texture coordinates and its wraps, whose codes are the values of `graphics::Texture::Wrap`.
+// The rows of each map of the material turn its texture coordinates as those of a texture do, and name its layer and its wraps besides its set of texture coordinates, whose codes are the values of `graphics::Texture::Wrap`.
 Renderer3D::State::ExtensionsBlock Renderer3D::State::makeExtensionsBlock(const Material3D::Options& options) noexcept {
     const math::Color sheen = options.sheenColor.getLinear();
     const math::Color specular = options.specularColor.getLinear();
@@ -2063,11 +2086,11 @@ Renderer3D::State::ExtensionsBlock Renderer3D::State::makeExtensionsBlock(const 
     const std::array<const Material3D::Map*, 14> maps = Material3D::getMaps(options);
     for (std::size_t index = 0; index < maps.size(); ++index) {
         const Material3D::Map& map = *maps[index];
-        const float cosine = std::cos(map.rotation);
-        const float sine = std::sin(map.rotation);
-        const float wraps = static_cast<float>(map.texCoord) + 2.0F * static_cast<float>(map.wrapU) + 8.0F * static_cast<float>(map.wrapV);
-        block.maps[index * 2] = {cosine * map.scale.x, sine * map.scale.y, map.offset.x, static_cast<float>(map.layer)};
-        block.maps[index * 2 + 1] = {-sine * map.scale.x, cosine * map.scale.y, map.offset.y, wraps};
+        TransformRows rows = makeTransformRows(map.transform);
+        rows.first[3] = static_cast<float>(map.layer);
+        rows.second[3] += 2.0F * static_cast<float>(map.wrapU) + 8.0F * static_cast<float>(map.wrapV);
+        block.maps[index * 2] = rows.first;
+        block.maps[index * 2 + 1] = rows.second;
     }
 
     return block;
@@ -5423,9 +5446,9 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bits |= kOcclusionBit;
     }
 
+    checkCoordinates(mesh, material);
     if ((bits & kLitBit) != 0 && (material.hasShader() || material.hasExtensions())) {
         bits |= kExtensionsBit;
-        checkMapCoordinates(mesh, material);
     }
 
     if (isSoft(material)) {
@@ -5548,7 +5571,7 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
         inputs.layouts[buffer] = {.stride = strides[buffer]};
     }
 
-    // A raw shader reads the attributes it declares, which the mesh has to give, while the extensions of a surface read the second texture coordinates of a mesh without them from its first ones.
+    // A raw shader reads the attributes it declares, which the mesh has to give, while a surface reads the second texture coordinates of a mesh without them from its first ones.
     const bool sharesCoordinates = !mesh.has(MeshData3D::Semantic::Uv1) && getProgram(shader) == Material3D::kSurfaceProgram;
     for (const auto& [semantic, name] : kInputs) {
         const bool shared = semantic == MeshData3D::Semantic::Uv1 && sharesCoordinates;

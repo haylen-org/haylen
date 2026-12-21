@@ -8,7 +8,7 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// The material of the surface: the base color in linear light, the settings, of which the second number is 1 when the base color texture holds sRGB values that the sampler does not decode, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode, the transmission: its share, the index of refraction, the thickness in meters and 1 over the attenuation distance, the attenuation color in linear light with the refraction of the volume, `kHaylenRefractionThin`, `kHaylenRefractionSphere` or `kHaylenRefractionPlanar`, and the volume: the dispersion.
+// The material of the surface: the base color in linear light, the settings, of which the second number is 1 when the base color texture holds sRGB values that the sampler does not decode, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode, the transmission: its share, the index of refraction, the thickness in meters and 1 over the attenuation distance, the attenuation color in linear light with the refraction of the volume, `kHaylenRefractionThin`, `kHaylenRefractionSphere` or `kHaylenRefractionPlanar`, and the volume: the dispersion. Then two rows for each texture of the material, the base color, the metallic and roughness, the normal, the occlusion and the emissive texture: the rows of the turn of the texture coordinates of the texture, with the set of texture coordinates in the fourth number of the second row.
 layout(binding=6) uniform mesh3d_material {
     vec4 base_color;
     vec4 material_settings;
@@ -17,7 +17,27 @@ layout(binding=6) uniform mesh3d_material {
     vec4 transmission;
     vec4 attenuation;
     vec4 volume;
+    vec4 texture_rows[10];
 };
+
+const int kTextureBaseColor = 0;
+const int kTextureMetallicRoughness = 1;
+const int kTextureNormal = 2;
+const int kTextureOcclusion = 3;
+const int kTextureEmissive = 4;
+
+// The texture coordinates that a texture or a map reads through the two rows of its transform, the second set when the lowest bit of the fourth number of the second row is set.
+vec2 transform_coordinates(vec4 first, vec4 second, HaylenFragment f) {
+    vec2 uv = f.uv;
+#ifdef HAYLEN_UV1
+    uv = mod(second.w, 2.0) > 0.5 ? f.uv1 : f.uv;
+#endif
+    return vec2(dot(first.xyz, vec3(uv, 1.0)), dot(second.xyz, vec3(uv, 1.0)));
+}
+
+vec2 texture_coordinates(int texture_index, HaylenFragment f) {
+    return transform_coordinates(texture_rows[texture_index * 2], texture_rows[texture_index * 2 + 1], f);
+}
 
 #ifdef HAYLEN_EXTENSIONS
 // The layers of the material: the clear coat with its roughness and the scale of its normal map, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, and the radius of the subsurface in meters for each color with the anisotropy of its scattering. Then two rows for each map of the material, in the order of `Material3D::Map` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the map texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
@@ -71,6 +91,29 @@ layout(binding=4) uniform texture2D emissive_texture;
 layout(binding=4) uniform sampler emissive_sampler;
 #endif
 
+#ifdef HAYLEN_MAPS
+// The normal of the normal texture in the world. The tangents of the surface run along the texture coordinates that the texture reads, so a turned or mirrored texture turns its normals back into them, keeping their tilt.
+vec3 read_normal(HaylenFragment f) {
+    vec4 first = texture_rows[kTextureNormal * 2];
+    vec4 second = texture_rows[kTextureNormal * 2 + 1];
+    vec3 tangent_normal = texture(sampler2D(normal_texture, normal_sampler), transform_coordinates(first, second, f)).rgb * 2.0 - 1.0;
+    vec2 tilt = tangent_normal.xy * surface.z;
+    vec2 turned = mat2(first.xy, second.xy) * tilt;
+    float turned_length = length(turned);
+    if (turned_length > 0.0) {
+        tilt = turned * (length(tilt) / turned_length);
+    }
+
+    HaylenFragment frame = f;
+#ifdef HAYLEN_UV1
+    if (mod(second.w, 2.0) > 0.5) {
+        frame.uv = f.uv1;
+    }
+#endif
+    return haylen_map_normal(frame, vec3(tilt, tangent_normal.z));
+}
+#endif
+
 #ifdef HAYLEN_EXTENSIONS
 float wrap_map(float coordinate, float mode, float half_texel) {
     if (mode > 1.5) {
@@ -88,11 +131,7 @@ vec4 read_map(int map, HaylenFragment f, vec4 missing) {
         return missing;
     }
 
-    vec2 uv = f.uv;
-#ifdef HAYLEN_UV1
-    uv = mod(second.w, 2.0) > 0.5 ? f.uv1 : f.uv;
-#endif
-    vec2 coordinates = vec2(dot(first.xyz, vec3(uv, 1.0)), dot(second.xyz, vec3(uv, 1.0)));
+    vec2 coordinates = transform_coordinates(first, second, f);
     vec2 across = dFdx(coordinates);
     vec2 down = dFdy(coordinates);
     vec2 half_texel = 0.5 / vec2(textureSize(sampler2DArray(map_texture, map_sampler), 0).xy);
@@ -138,7 +177,7 @@ void layer_add_flakes(HaylenFragment f, inout HaylenSurface s) {
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec4 result = base_color;
 #ifdef HAYLEN_UV
-    vec4 texel = texture(sampler2D(base_color_texture, base_color_sampler), f.uv);
+    vec4 texel = texture(sampler2D(base_color_texture, base_color_sampler), texture_coordinates(kTextureBaseColor, f));
     if (material_settings.y > 0.5) {
         texel.rgb = haylen_decode_srgb(texel.rgb);
     }
@@ -160,13 +199,12 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.refraction = int(attenuation.w + 0.5);
     s.dispersion = volume.x;
 #ifdef HAYLEN_MAPS
-    vec4 metallic_roughness = texture(sampler2D(metallic_roughness_texture, metallic_roughness_sampler), f.uv);
+    vec4 metallic_roughness = texture(sampler2D(metallic_roughness_texture, metallic_roughness_sampler), texture_coordinates(kTextureMetallicRoughness, f));
     s.metallic *= metallic_roughness.b;
     s.roughness *= metallic_roughness.g;
-    vec3 tangent_normal = texture(sampler2D(normal_texture, normal_sampler), f.uv).rgb * 2.0 - 1.0;
-    s.normal = haylen_map_normal(f, vec3(tangent_normal.xy * surface.z, tangent_normal.z));
-    s.occlusion = 1.0 + surface.w * (texture(sampler2D(occlusion_texture, occlusion_sampler), f.uv).r - 1.0);
-    vec3 glow = texture(sampler2D(emissive_texture, emissive_sampler), f.uv).rgb;
+    s.normal = read_normal(f);
+    s.occlusion = 1.0 + surface.w * (texture(sampler2D(occlusion_texture, occlusion_sampler), texture_coordinates(kTextureOcclusion, f)).r - 1.0);
+    vec3 glow = texture(sampler2D(emissive_texture, emissive_sampler), texture_coordinates(kTextureEmissive, f)).rgb;
     if (emission.w > 0.5) {
         glow = haylen_decode_srgb(glow);
     }

@@ -6,11 +6,11 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "3d/graphics/TextureTransformConverter.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/lua/Converter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua {
 
@@ -27,14 +27,7 @@ template <> struct Converter<haylen::graphics3d::Material3D::Map> {
         lua_createtable(L, 0, static_cast<int>(kFields.size()));
         Stack::push(L, map.layer + 1);
         lua_setfield(L, -2, "layer");
-        Stack::push(L, map.texCoord);
-        lua_setfield(L, -2, "texCoord");
-        Stack::push(L, map.offset);
-        lua_setfield(L, -2, "offset");
-        Stack::push(L, map.rotation);
-        lua_setfield(L, -2, "rotation");
-        Stack::push(L, map.scale);
-        lua_setfield(L, -2, "scale");
+        Converter<haylen::graphics3d::Material3D::TextureTransform>::setFields(L, map.transform);
         Stack::push(L, map.wrapU);
         lua_setfield(L, -2, "wrapU");
         Stack::push(L, map.wrapV);
@@ -56,10 +49,7 @@ template <> struct Converter<haylen::graphics3d::Material3D::Map> {
         }
 
         map.layer = layer - 1;
-        fields.read("texCoord", map.texCoord);
-        fields.read("offset", map.offset);
-        fields.read("rotation", map.rotation);
-        fields.read("scale", map.scale);
+        Converter<haylen::graphics3d::Material3D::TextureTransform>::readFields(fields, map.transform);
         fields.read("wrapU", map.wrapU);
         fields.read("wrapV", map.wrapV);
         return map;
