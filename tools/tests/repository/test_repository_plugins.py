@@ -14,9 +14,8 @@ class RepositoryPluginsTest:
         "{{ID}}": "echo-kit",
         "{{TITLE}}": "Echo Kit",
         "{{NAME}}": "EchoKit",
-        "{{PACKAGE}}": "echokit",
+        "{{KOTLIN_PACKAGE}}": "com.haylen.plugins.echokit",
         "{{SYMBOL}}": "echo_kit",
-        "{{MACRO}}": "ECHO_KIT",
         '"{{CONTRACT}}"': "1",
     }
 
@@ -39,5 +38,5 @@ class RepositoryPluginsTest:
         manifest = PluginManifest.load(folder)
 
         assert manifest.id == RepositoryPluginsTest.TOKENS["{{ID}}"]
-        assert set(manifest.parts) == {"lua", "apple", "android", "web"}
+        assert set(manifest.parts) == {"lua", "engine", "apple", "android", "web"}
         assert [library.name for library in manifest.native] == [RepositoryPluginsTest.TOKENS["{{ID}}"]]

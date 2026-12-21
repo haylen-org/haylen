@@ -2,6 +2,8 @@
 
 #include <string>
 
+namespace {{SYMBOL}} {
+
 int {{NAME}}Plugin::initialize(const HaylenNativeApi* api) {
     if (api->version != HAYLEN_NATIVE_API_VERSION) {
         return 1;
@@ -34,3 +36,5 @@ void {{NAME}}Plugin::echo(std::uint64_t call, const nlohmann::json& params) cons
     api.emit("{{ID}}.echoed", text.c_str(), nullptr, 0, 0);
     api.resolve(call, 1, text.c_str(), nullptr, 0);
 }
+
+} // namespace {{SYMBOL}}

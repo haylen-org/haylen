@@ -1,4 +1,4 @@
-package {{PACKAGE}}
+package {{KOTLIN_PACKAGE}}
 
 import android.app.Application
 import dev.haylen.HaylenBridge

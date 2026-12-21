@@ -26,7 +26,7 @@ class CMakeNameTest:
             for named in names:
                 # A variable names nothing by itself, and the tokens of the plugin template that become identifiers count as underscores.
                 bare = re.sub(r"\$\{[^}]*\}", "", named)
-                if "_" in bare or "{{SYMBOL}}" in bare or "{{MACRO}}" in bare:
+                if "_" in bare or "{{SYMBOL}}" in bare:
                     found.append(named)
         return found
 

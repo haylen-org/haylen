@@ -41,6 +41,14 @@ Each of them lists the plugin in the `plugins` section of `haylen.json`. The val
 | Web | `web/{{ID}}.js` | None. |
 | Windows, Linux, and macOS in the desktop player | The C++ library of `native/`, which `native` of `plugin.json` declares | None. The backend builds the library with CMake against the installed SDK of the engine and places it next to the app, and the Lua API loads it. |
 
+## Engine part
+
+The CMake project of `engine/` is the engine part of the plugin, a plugin of the engine contract that `parts.engine` of `plugin.json` declares with its entry `haylen_plugin_{{SYMBOL}}`. Every app of the plugin links it in on every platform, and the desktop player loads it as a library. It hooks the update stage of the frame and writes a line to the log once the first frame of each engine updated. It reaches the engine through the plugin contract alone, so `haylen plugin package` ships it as prebuilt binaries for each target instead of its source:
+
+```sh
+haylen plugin package path/to/{{ID}} --target ios --target android --output path/to/{{ID}}-release
+```
+
 ## Parameters
 
 The plugin has no parameters yet, so its entry in `haylen.json` is an empty object.

@@ -1,4 +1,4 @@
-package com.haylen.plugins.{{PACKAGE}}
+package {{KOTLIN_PACKAGE}}
 
 import dev.haylen.HaylenPlugin
 import dev.haylen.HaylenPluginContext

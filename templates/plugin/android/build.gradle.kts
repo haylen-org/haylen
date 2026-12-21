@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.haylen.plugins.{{PACKAGE}}"
+    namespace = "{{KOTLIN_PACKAGE}}"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2

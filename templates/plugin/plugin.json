@@ -7,8 +7,9 @@
     "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
     "parts": {
         "lua": {},
+        "engine": {"cmake": "engine", "entry": "haylen_plugin_{{SYMBOL}}"},
         "apple": {"class": "{{NAME}}Plugin", "sources": "apple"},
-        "android": {"module": "android", "class": "com.haylen.plugins.{{PACKAGE}}.{{NAME}}Plugin"},
+        "android": {"module": "android", "class": "{{KOTLIN_PACKAGE}}.{{NAME}}Plugin"},
         "web": {"module": "web/{{ID}}.js"}
     },
     "native": {"{{ID}}": {"cmake": "native", "platforms": ["macos", "windows", "linux"]}}

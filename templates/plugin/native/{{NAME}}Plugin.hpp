@@ -7,6 +7,8 @@
 
 #include "haylen/platform/native/HaylenNative.h"
 
+namespace {{SYMBOL}} {
+
 // The desktop part of the {{TITLE}} plugin, a C++ library for macOS, Windows and Linux. The Lua API loads it with `native.load`, which hands its init function the `HaylenNativeApi` of the engine, through which the library answers the methods of the plugin and sends its events. Its handlers run on the frame thread, and the library may answer and send events from any thread.
 class {{NAME}}Plugin final {
   public:
@@ -23,3 +25,5 @@ class {{NAME}}Plugin final {
 
     const HaylenNativeApi& api;
 };
+
+} // namespace {{SYMBOL}}
