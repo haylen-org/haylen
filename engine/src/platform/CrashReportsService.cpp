@@ -1,6 +1,7 @@
 #include "platform/CrashReportsService.hpp"
 
 #include <filesystem>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -10,11 +11,10 @@
 
 namespace haylen::platform {
 
-// The handlers write the report of a crash while the process ends, so the service outlives every engine.
+// The handlers write the report of a crash while the process ends, so the plugin of the runtime keeps the service for the whole process.
 void CrashReportsService::install(RuntimePlugin& runtime) {
-    static auto& service = *new CrashReportsService();
     CrashGuard::install();
-    runtime.provide(service);
+    runtime.provide(port::Provision::of(std::make_shared<CrashReportsService>()));
 }
 
 // The path arrives as UTF-8 text, which the conversion turns into a path of the system, wide text on Windows. A path that the handlers cannot keep is a value that the contract refuses as invalid.
