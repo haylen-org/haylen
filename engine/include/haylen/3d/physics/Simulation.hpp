@@ -25,6 +25,7 @@
 #include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -138,6 +139,9 @@ class Simulation {
     virtual void configure(const WorldSettings& settings) = 0;
 
     [[nodiscard]] virtual WorldStats getStats() const = 0;
+
+    // Draws the shapes of the bodies and soft bodies, in colors that tell static, kinematic, dynamic and sleeping bodies apart, and the joints with their limits, in meters through a debug drawing of a view of 3D.
+    virtual void drawDebug(const debug::DebugDrawClient& target) = 0;
 
     // Hashes the whole state that the simulation advances bit for bit, so two runs that should match compare one number.
     [[nodiscard]] virtual std::uint64_t computeStateHash() const = 0;

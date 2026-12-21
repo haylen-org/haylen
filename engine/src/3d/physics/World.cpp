@@ -594,6 +594,14 @@ WorldStats World::getStats() const {
     return getSimulation().getStats();
 }
 
+void World::drawDebug(const debug::DebugDrawClient& target) const {
+    if (isDestroyed()) {
+        return;
+    }
+
+    getSimulation().drawDebug(target);
+}
+
 std::uint64_t World::computeStateHash() const {
     return getSimulation().computeStateHash();
 }

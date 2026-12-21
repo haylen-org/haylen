@@ -17,6 +17,7 @@
 #include "3d/physics/jolt/BodyEvents3D.hpp"
 #include "3d/physics/jolt/CollisionShape3D.hpp"
 #include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/DebugRenderer3D.hpp"
 #include "3d/physics/jolt/DynamicCharacter3D.hpp"
 #include "3d/physics/jolt/Materials.hpp"
 #include "3d/physics/jolt/StateHasher.hpp"
@@ -149,6 +150,22 @@ std::uint64_t Simulation::computeLayoutHash() const {
     hasher.Write(static_cast<JPH::uint64>(system.GetConstraints().size()));
     hasher.Write(static_cast<JPH::uint64>(virtualCharacters.size()));
     return hasher.getHash();
+}
+
+// Jolt draws every shape as the edges of its triangles, so a virtual character draws through its inner body, which Jolt moves with it.
+void Simulation::drawDebug(const debug::DebugDrawClient& target) {
+    JPH::BodyManager::DrawSettings settings;
+    settings.mDrawShape = true;
+    settings.mDrawShapeWireframe = true;
+    settings.mDrawShapeColor = JPH::BodyManager::EShapeColor::SleepColor;
+    settings.mDrawSoftBodyEdgeConstraints = true;
+
+    DebugRenderer3D& renderer = DebugRenderer3D::get();
+    renderer.begin(target);
+    system.DrawBodies(settings, &renderer);
+    system.DrawConstraints(&renderer);
+    system.DrawConstraintLimits(&renderer);
+    renderer.end();
 }
 
 void Simulation::joinCharacter(VirtualCharacter3D& character) {

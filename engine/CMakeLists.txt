@@ -410,6 +410,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/jolt/CollisionShape3D.cpp
   src/3d/physics/jolt/ContactFilter.cpp
   src/3d/physics/jolt/ContactRecorder3D.cpp
+  src/3d/physics/jolt/DebugRenderer3D.cpp
   src/3d/physics/jolt/DynamicCharacter3D.cpp
   src/3d/physics/jolt/GroundReader3D.cpp
   src/3d/physics/jolt/IgnoredBodies3D.cpp

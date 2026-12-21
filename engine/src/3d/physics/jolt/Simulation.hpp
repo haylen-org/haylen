@@ -45,6 +45,7 @@ class Simulation final : public physics3d::Simulation {
     void setContactHandler(ContactHandler* handler) override;
     void configure(const WorldSettings& settings) override;
     [[nodiscard]] WorldStats getStats() const override;
+    void drawDebug(const debug::DebugDrawClient& target) override;
     [[nodiscard]] std::uint64_t computeStateHash() const override;
     void saveState(std::vector<std::byte>& bytes) const override;
     [[nodiscard]] bool restoreState(std::span<const std::byte> bytes) override;

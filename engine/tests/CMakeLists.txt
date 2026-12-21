@@ -120,6 +120,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/GltfPhysicsTests.cpp
   3d/physics/HelperTests.cpp
   3d/physics/JointTests.cpp
+  3d/physics/PhysicsDrawing3DTests.cpp
   3d/physics/PhysicsTypes3DTests.cpp
   3d/physics/PortableStateTests.cpp
   3d/physics/QueryTests.cpp

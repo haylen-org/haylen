@@ -2,6 +2,10 @@
 
 #include <string>
 
+#include "haylen/3d/graphics/DebugDraw3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
+
 #include "support/GiveUpCheck.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
@@ -26,6 +30,22 @@ TEST(Physics3DLuaTest, MakesAndStepsWorldsInMeters) {
     EXPECT_EQ(fixture.lua("return world.velocitySteps .. ' ' .. world.positionSteps .. ' ' .. world.collisionSteps .. ' ' .. tostring(world.sleepEnabled)"), "10 2 1 true");
     EXPECT_EQ(fixture.lua("return world.maxBodies .. ' ' .. world.maxBodyPairs .. ' ' .. world.maxContactConstraints"), "10240 65536 20480");
     EXPECT_EQ(fixture.lua("return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. world.bodyCount .. ' ' .. type(stats.stepMilliseconds) .. ' ' .. math.type(world:stateHash()) .. ' ' .. tostring(roomy.temporaryMemory > stats.temporaryMemory)"), "0 0 0 number integer true");
+}
+
+// The worlds of Lua draw in the views of 3D under the drawing `physics3d` while they live.
+TEST(Physics3DLuaTest, DrawsItsWorldsWhileTheDrawingIsOn) {
+    test::LuaFixture fixture;
+    fixture.runLua("physics3d = require('haylen.physics3d') world = physics3d.newWorld() world:addBody({shape = physics3d.newBox({1, 1, 1})}) require('haylen.debug').setDrawing('physics3d', true)");
+    haylen::debug::DebugPlugin& debugging = fixture.engine().getService<haylen::debug::DebugPlugin>();
+    haylen::graphics3d::DebugDraw3D draw;
+    draw.begin(haylen::math::Vec3::right(), haylen::math::Vec3::up());
+    debugging.draw(draw.getClient());
+    EXPECT_GT(draw.getLines().size(), 0U);
+
+    fixture.runLua("world = nil collectgarbage() collectgarbage()");
+    draw.begin(haylen::math::Vec3::right(), haylen::math::Vec3::up());
+    debugging.draw(draw.getClient());
+    EXPECT_TRUE(draw.getLines().empty());
 }
 
 TEST(Physics3DLuaTest, MakesWorldsAndShapesWithTheBackendThatTheirOptionsName) {

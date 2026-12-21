@@ -29,6 +29,7 @@
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -259,6 +260,9 @@ class World final {
 
     // Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] WorldStats getStats() const;
+
+    // Draws the shapes of the bodies and soft bodies and the joints with their limits, in meters through a debug drawing of a view of 3D, as the drawing `physics3d` does for every world. A destroyed world draws nothing.
+    void drawDebug(const debug::DebugDrawClient& target) const;
 
     // Hashes the whole state that the steps advance bit for bit, so two runs that should match compare one number. Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] std::uint64_t computeStateHash() const;

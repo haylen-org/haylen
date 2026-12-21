@@ -36,6 +36,7 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics3d");
     definition.setName("3D physics");
     definition.provide(*this);
+    definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Physics3DPlugin::requestFrames>(core::Stages::kPlatform);
 }
 
@@ -63,9 +64,18 @@ void Physics3DPlugin::start(core::Engine& engine) {
     types.add(body);
     types.add(vehicle);
     types.add(vehicleWheel);
+
+    drawings = debug::DrawingsClient(drawingsObject);
+    if (drawings.isPresent()) {
+        drawer = drawings.add(kDrawing, getClient(), 0);
+    }
 }
 
 void Physics3DPlugin::stop(core::Engine&) {
+    if (drawer != 0) {
+        drawings.remove(std::exchange(drawer, 0));
+    }
+
     worlds.clear();
     running = nullptr;
 }
@@ -168,6 +178,14 @@ void Physics3DPlugin::OwnedWorld::setBlocked(bool value) {
 
 bool Physics3DPlugin::OwnedWorld::isBlocked() const noexcept {
     return blocked;
+}
+
+void Physics3DPlugin::draw(debug::DebugDrawClient target) {
+    if (target.getDestination() != debug::DrawingDestination::View) {
+        return;
+    }
+
+    worlds.forEach([&target](const World& world) { world.drawDebug(target); });
 }
 
 } // namespace haylen::physics3d

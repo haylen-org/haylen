@@ -888,6 +888,21 @@ end
 haylen app bake fracture --model models/statue.glb --node Statue --pieces 16
 ```
 
+## Debug drawing
+
+The debug drawing `physics3d` shows what every world simulates over every view of 3D, so a person sees at once where the shapes of the bodies really are and why a body stops or falls through. Each body and soft body draws the edges of its shape, grey when it is static, green when it is kinematic, yellow when it is dynamic and red while it sleeps, and each joint draws its points and axes with the range of its limits. A character draws through its inner body, which moves with it. The drawing shows every world that `physics3d.newWorld` made while it lives, and the key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn it on, as every drawing of the engine.
+
+```lua
+local debugging = require('haylen.debug')
+local physics3d = require('haylen.physics3d')
+
+local world = physics3d.newWorld({owner = self})
+world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20})})
+debugging.setDrawing('physics3d', true)
+```
+
+The drawing walks the bodies only while it is on, so a world costs nothing for it otherwise. A backend of a plugin draws its worlds through `Simulation::drawDebug`, and C++ draws one world into any debug drawing of a view with `World::drawDebug`. A shape draws its edges at full detail, so a large mesh or terrain draws many lines and can reach the most lines that a view draws in a frame, which the log says once.
+
 ## Common problems and their solutions
 
 Each problem below has a test of the test project that shows it next to its solution, in the category `Physics 3D`, whose code each section names. The tests show their worlds in 3D through the 3D renderer, with a camera that the person turns and moves, and the test reads where each body is in every frame and moves its mesh there, since the renderer knows no physics.
