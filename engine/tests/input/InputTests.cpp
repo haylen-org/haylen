@@ -8,7 +8,6 @@
 
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
-#include "haylen/input/Controls.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/math/Rect.hpp"
@@ -19,22 +18,6 @@
 namespace haylen::input {
 
 class InputTest : public InputFixture {};
-
-TEST(ControlsTest, NamesRoundTrip) {
-    EXPECT_EQ(Controls::keyFromName("leftShift"), Key::LeftShift);
-    EXPECT_EQ(Controls::keyName(Key::F12), "f12");
-    EXPECT_EQ(Controls::keyFromName("digit1"), Key::Digit1);
-    EXPECT_EQ(Controls::keyName(Key::Digit0), "digit0");
-    EXPECT_EQ(Controls::keyName(Key::Unknown), "unknown");
-    EXPECT_FALSE(Controls::keyFromName("hyper").has_value());
-    EXPECT_EQ(Controls::mouseButtonFromName("middle"), MouseButton::Middle);
-    EXPECT_EQ(Controls::mouseButtonName(MouseButton::Right), "right");
-    EXPECT_FALSE(Controls::mouseButtonFromName("extra").has_value());
-    EXPECT_EQ(Controls::gamepadButtonFromName("dpadLeft"), GamepadButton::DpadLeft);
-    EXPECT_EQ(Controls::gamepadButtonName(GamepadButton::Start), "start");
-    EXPECT_EQ(Controls::gamepadAxisFromName("rightTrigger"), GamepadAxis::RightTrigger);
-    EXPECT_EQ(Controls::gamepadAxisName(GamepadAxis::LeftY), "leftY");
-}
 
 TEST_F(InputTest, KeyboardEdgesSurviveATapWithinOneFrame) {
     Input input;

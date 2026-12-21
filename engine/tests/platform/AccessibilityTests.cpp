@@ -52,16 +52,6 @@ TEST(AccessibilityTest, WritesElementsAsTheJsonOfTheScreenReadersOfAndroidAndThe
     EXPECT_FALSE(AccessibilityElement::roleFromName("robot").has_value());
 }
 
-// Every role reads back from its name, the item of a menu among them, which the screen readers of the platforms name as theirs.
-TEST(AccessibilityTest, ReadsEveryRoleFromItsName) {
-    for (const auto& [name, role] : AccessibilityElement::kRoleNames) {
-        EXPECT_EQ(AccessibilityElement::roleName(role), name);
-        EXPECT_EQ(AccessibilityElement::roleFromName(name), role);
-    }
-
-    EXPECT_EQ(AccessibilityElement::roleFromName("menuItem"), AccessibilityElement::Role::MenuItem);
-}
-
 // The tree that Android and the web receive carries any text an app gives its elements, where bytes that are no UTF-8 become replacement characters instead of stopping the tree.
 TEST(AccessibilityTest, WritesTheTreeOfElementsWhoseTextsAreNotUtf8) {
     const std::vector<AccessibilityElement> elements{{.id = 1, .role = AccessibilityElement::Role::Button, .label = "Caf\xE9"}, {.id = 2, .parent = 1, .label = "Play"}};

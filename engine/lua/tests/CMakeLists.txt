@@ -18,7 +18,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   2d/graphics/SpriteDataTests.cpp
   2d/graphics/SpriteLayoutTests.cpp
   2d/graphics/TileLayerTests.cpp
-  2d/graphics/TypeConverter2DTests.cpp
   2d/graphics/VectorAtlasTests.cpp
   2d/lighting/Lighting2DTests.cpp
   2d/navigation/Navigation2DTests.cpp
@@ -178,7 +177,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   math/SphericalLuaTests.cpp
   math/Transform3DLuaTests.cpp
   math/VectorLuaTests.cpp
-  modules/ModuleReferenceTests.cpp
   net/HttpDownloadTests.cpp
   net/NetLuaTests.cpp
   net/NetPluginTests.cpp

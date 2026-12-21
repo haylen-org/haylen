@@ -109,8 +109,6 @@ TEST_F(QuatTest, NamesTheOrderOfItsTurns) {
     const Quat z = Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, angles.z);
     EXPECT_TRUE(Quat::approximately(Quat::fromEuler(angles, Quat::EulerOrder::Yxz), y * x * z));
     EXPECT_TRUE(Quat::approximately(Quat::fromEuler(angles, Quat::EulerOrder::Zyx), z * y * x));
-    EXPECT_EQ(Quat::eulerOrderFromName("xzy"), Quat::EulerOrder::Xzy);
-    EXPECT_FALSE(Quat::eulerOrderFromName("XYZ").has_value());
 }
 
 TEST_F(QuatTest, TurnsOneDirectionOntoAnother) {

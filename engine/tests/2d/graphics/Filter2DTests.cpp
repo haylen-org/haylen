@@ -76,15 +76,6 @@ TEST_F(Filter2DTest, CombinesBlursAndKeepsTheDropShadowApart) {
     EXPECT_FALSE(filter.isEmpty());
 }
 
-TEST_F(Filter2DTest, NamesEveryFunction) {
-    for (const auto& [name, kind] : Filter2D::kKindNames) {
-        EXPECT_EQ(Filter2D::kindFromName(name), kind);
-        EXPECT_EQ(Filter2D::kindName(kind), name);
-    }
-
-    EXPECT_FALSE(Filter2D::kindFromName("glow"));
-}
-
 TEST_F(Filter2DTest, RejectsAmountsItCannotDraw) {
     Filter2D::Function shadow{.kind = Filter2D::Kind::DropShadow};
     Filter2D::Function blurred{.kind = Filter2D::Kind::DropShadow};

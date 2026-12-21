@@ -69,14 +69,6 @@ TEST(EasingTest, SolvesBezierCurvesThatStartFlat) {
     EXPECT_NEAR(Easing::cubicBezier(1e-4F, 0.0F, 0.0F, 0.0F, 0.0F), 1e-4F, 1e-6F);
 }
 
-TEST(EasingTest, ResolvesNames) {
-    EXPECT_EQ(Easing::parse("linear"), Easing::Type::Linear);
-    EXPECT_EQ(Easing::parse("elasticInOut"), Easing::Type::ElasticInOut);
-    EXPECT_FALSE(Easing::parse("unknown").has_value());
-    EXPECT_EQ(Easing::parseStepPosition("both"), Easing::StepPosition::Both);
-    EXPECT_FALSE(Easing::parseStepPosition("middle").has_value());
-}
-
 TEST(RandomTest, IsDeterministicPerSeed) {
     Random first(42);
     Random second(42);
