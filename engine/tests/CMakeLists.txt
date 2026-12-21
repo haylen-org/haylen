@@ -174,9 +174,11 @@ set(HAYLEN_TEST_SOURCES
   core/EngineEventsTests.cpp
   core/EventBusTests.cpp
   core/FloatBufferTests.cpp
+  core/Fnv1aTests.cpp
   core/FrameOrderTests.cpp
   core/FunctionTests.cpp
   core/JobSystemTests.cpp
+  core/JsonReaderTests.cpp
   core/JsonValidatorTests.cpp
   core/kernel/ContractChecksTests.cpp
   core/kernel/ContractServicesTests.cpp
@@ -522,9 +524,9 @@ add_custom_target(haylen-test-shaders DEPENDS ${haylen_test_shader_files})
 add_dependencies(haylen-test-support haylen-test-shaders)
 get_filename_component(haylen_tests_shaders "${HAYLEN_SHADERS_DIR}" DIRECTORY)
 set(haylen_test_paths data "${CMAKE_CURRENT_LIST_DIR}/data" testShaders "${CMAKE_CURRENT_BINARY_DIR}/shaders" shaders "${haylen_tests_shaders}")
-# On Windows the tests also run the decoder of Media Foundation, the font fallback of DirectWrite and the reader of the accessibility settings, which need no window, on the clip made for the tests in `data/video`.
+# On Windows the tests also convert text to the UTF-16 of the system, run the decoder of Media Foundation, the font fallback of DirectWrite and the reader of the accessibility settings, which need no window, on the clip made for the tests in `data/video`.
 if(WIN32)
-  target_sources(haylen-tests PRIVATE platform/WindowsAccessibilityTests.cpp platform/WindowsFontsTests.cpp platform/WindowsSettingsTests.cpp platform/WindowsVideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFonts.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFontText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsSettings.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsVideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsPackageStream.cpp")
+  target_sources(haylen-tests PRIVATE core/WideTextTests.cpp platform/WindowsAccessibilityTests.cpp platform/WindowsFontsTests.cpp platform/WindowsSettingsTests.cpp platform/WindowsVideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFonts.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFontText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsSettings.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsVideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsPackageStream.cpp")
   target_link_libraries(haylen-tests PRIVATE advapi32 dwrite ole32 oleaut32 mfplat mfreadwrite mfuuid uiautomationcore)
 endif()
 # On Linux the tests also find the fonts of the system through fontconfig, where the system has it, tell the changes of the accessible elements as the assistive technologies of AT-SPI hear them, and drive the desktop of a Wayland session on the compositor that "HAYLEN_TEST_WAYLAND_DISPLAY" names.

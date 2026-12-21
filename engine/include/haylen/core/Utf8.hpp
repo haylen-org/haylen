@@ -21,6 +21,9 @@ class Utf8 final {
     // Tells whether text is well-formed UTF-8, without stray or missing continuation bytes, overlong forms, surrogates or code points above U+10FFFF.
     [[nodiscard]] static bool isValid(std::string_view text) noexcept;
 
+    // Returns the text with each sequence that is not UTF-8 replaced by U+FFFD, the character that the engine decodes and draws for it, since many APIs of the systems take only well-formed UTF-8 and a Lua string may hold any bytes.
+    [[nodiscard]] static std::string toValid(std::string_view text);
+
     static void append(std::string& output, char32_t codePoint);
     [[nodiscard]] static std::size_t countCodePoints(std::string_view text) noexcept;
 

@@ -119,4 +119,18 @@ std::size_t Utf8::getOffset(std::string_view text, std::size_t index) noexcept {
     return offset;
 }
 
+std::string Utf8::toValid(std::string_view text) {
+    if (isValid(text)) {
+        return std::string(text);
+    }
+
+    std::string valid;
+    valid.reserve(text.size());
+    for (std::size_t offset = 0; offset < text.size();) {
+        append(valid, decode(text, offset));
+    }
+
+    return valid;
+}
+
 } // namespace haylen::core

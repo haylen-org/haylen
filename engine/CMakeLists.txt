@@ -537,6 +537,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/JobSystem.cpp
   src/core/JsonBytes.cpp
   src/core/JsonNumber.cpp
+  src/core/JsonReader.cpp
   src/core/JsonValidator.cpp
   src/core/Kernel.cpp
   src/core/kernel/EventsService.cpp
@@ -1122,9 +1123,9 @@ else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/native/unavailable/NativeCallback.cpp)
 endif()
 
-# The files of the content store and the local time reach the C library of the system of the build, which the browser gives the interfaces of POSIX for.
+# The files of the content store and the local time reach the C library of the system of the build, which the browser gives the interfaces of POSIX for, and the builds of Windows convert the UTF-16 text of its APIs.
 if(HAYLEN_SYSTEM_API STREQUAL "windows")
-  list(APPEND HAYLEN_ENGINE_SOURCES src/content/windows/StoreFile.cpp src/localization/windows/LocalTime.cpp)
+  list(APPEND HAYLEN_ENGINE_SOURCES src/content/windows/StoreFile.cpp src/core/windows/WideText.cpp src/localization/windows/LocalTime.cpp)
 else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/content/posix/StoreFile.cpp src/localization/posix/LocalTime.cpp)
 endif()

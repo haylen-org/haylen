@@ -378,6 +378,13 @@ TEST(Utf8Test, ValidatesWellFormedText) {
     }
 }
 
+TEST(Utf8Test, ReplacesWhatIsNotUtf8ForTheApisOfTheSystems) {
+    EXPECT_EQ(Utf8::toValid(std::string_view("Go\xff on\xc3", 7)), "Go\xEF\xBF\xBD on\xEF\xBF\xBD");
+    EXPECT_EQ(Utf8::toValid("over\xc0\xaflong"), "over\xEF\xBF\xBDlong");
+    EXPECT_EQ(Utf8::toValid("Olá 😀"), "Olá 😀");
+    EXPECT_EQ(Utf8::toValid(std::string_view("a\0b", 3)), std::string("a\0b", 3));
+}
+
 TEST(Utf8Test, EncodesEveryLength) {
     std::string text;
     for (const char32_t codePoint : {U'a', U'é', U'€', U'\U0001F600', static_cast<char32_t>(0xD800), static_cast<char32_t>(0x110000)}) {
