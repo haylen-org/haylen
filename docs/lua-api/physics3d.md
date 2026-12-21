@@ -1270,7 +1270,7 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 
 ## Vehicle3D
 
-A `Vehicle3D`, named `haylen.Vehicle3D` in messages, is the handle of the `vehicle` component of a [3D node](nodes3d.md#component3d), a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel` component are its wheels. The component builds a [`WheeledVehicle3D`](#wheeledvehicle3d) or a [`TrackedVehicle3D`](#trackedvehicle3d) in the world that its tree is attached to, and after every update of the scene it moves its node to the chassis and poses the children of its wheel nodes, as the [guide](../3d/physics.md#vehicles-made-of-nodes) explains. Two handles compare equal with `==` when they name the same component.
+A `Vehicle3D`, named `haylen.Vehicle3D` in messages, is the handle of the `vehicle` component of a [3D node](nodes3d.md#component), a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel` component are its wheels. The component builds a [`WheeledVehicle3D`](#wheeledvehicle3d) or a [`TrackedVehicle3D`](#trackedvehicle3d) in the world that its tree is attached to, and after every update of the scene it moves its node to the chassis and poses the children of its wheel nodes, as the [guide](../3d/physics.md#vehicles-made-of-nodes) explains. Two handles compare equal with `==` when they name the same component.
 
 ```lua
 local tree = nodes3d.newTree()
@@ -1293,7 +1293,7 @@ Ends the attachment of `tree`, whose vehicles let their chassis go at the next u
 
 ### physics3d.vehicle(component)
 
-Returns the `Vehicle3D` of a [`Component3D`](nodes3d.md#component3d) of the type `vehicle`. A component of another type raises `A vehicle handle needs a component of the type "vehicle".`.
+Returns the `Vehicle3D` of a [`Component`](nodes3d.md#component) of the type `vehicle`. A component of another type raises `A vehicle handle needs a component of the type "vehicle".`.
 
 ### The vehicle component
 
@@ -1356,7 +1356,7 @@ The inputs belong to the component, so they stay over a rebuild, and an input ou
 
 ## The body component
 
-The `body` component of a [3D node](nodes3d.md#component3d) builds a rigid body at the place of its node in the world that its tree is attached to with [`physics3d.attachTree`](#physics3dattachtreetree-world). A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
+The `body` component of a [3D node](nodes3d.md#component) builds a rigid body at the place of its node in the world that its tree is attached to with [`physics3d.attachTree`](#physics3dattachtreetree-world). A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
 
 ```lua
 local tree = nodes3d.newTree()
@@ -1366,7 +1366,7 @@ local ball = tree:add({position = m.vec3(0, 4, 0)}):addComponent('body', {shape 
 
 ### physics3d.body(component)
 
-Returns the [`Body3D`](#body3d) that a [`Component3D`](nodes3d.md#component3d) of the type `body` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a node needs a component of the type "body".`.
+Returns the [`Body3D`](#body3d) that a [`Component`](nodes3d.md#component) of the type `body` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a node needs a component of the type "body".`.
 
 ### Body component properties
 

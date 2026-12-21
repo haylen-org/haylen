@@ -12,7 +12,6 @@
 #include "3d/animation/Clip3DBinding.hpp"
 #include "3d/animation/ClipPlayer3DBinding.hpp"
 #include "3d/animation/Skeleton3DBinding.hpp"
-#include "3d/nodes/Nodes3DBinding.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -21,6 +20,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "nodes/ComponentBinding.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::animation3d {

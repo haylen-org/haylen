@@ -13,7 +13,7 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`nodes3d.newTree()`](#nodes3dnewtree) | An empty tree of nodes | [NodeTree3D](#nodetree3d) |
-| [`nodes3d.componentTypes()`](#nodes3dcomponenttypes) | The registered component types | [Component3D](#component3d) |
+| [`nodes3d.componentTypes()`](#nodes3dcomponenttypes) | The registered component types | [Component](#component) |
 
 ## NodeTree3D
 
@@ -296,7 +296,7 @@ Destroys the node and its descendants, deepest first, and calls their listeners.
 
 ### node:addComponent(type, options)
 
-Adds a component of the registered type named `type` to the node, from the optional table `options` of its properties, and returns its [`Component3D`](#component3d). A `Vec3` or a `Quat` passes as itself.
+Adds a component of the registered type named `type` to the node, from the optional table `options` of its properties, and returns its [`Component`](#component). A `Vec3` or a `Quat` passes as itself.
 
 - A type that no plugin registered raises `No component type is named "<type>". Register it in the component types of the nodes plugin.`.
 - A node that holds a component of the type raises `The node "<path>" holds a "<type>" component already.`.
@@ -304,7 +304,7 @@ Adds a component of the registered type named `type` to the node, from the optio
 
 ### node:component(type)
 
-Returns the [`Component3D`](#component3d) of the type that the node holds, or `nil`.
+Returns the [`Component`](#component) of the type that the node holds, or `nil`.
 
 ### node:components()
 
@@ -363,13 +363,13 @@ scene.push({
 })
 ```
 
-## Component3D
+## Component
 
-A `Component3D` is a handle to the component of one type that a node holds, which `node:addComponent`, `node:component` and `node:components` return. The types come from the registry of the nodes plugin, where the engine and the plugins of the app register them, as the [3D nodes guide](../3d/nodes.md#components) explains. Two component values compare equal with `==` when they name the component of one type of the same node.
+A `Component` is a handle to the component of one type that a node of either dimension holds, which `node:addComponent`, `node:component` and `node:components` return. The types come from the registry of the nodes plugin, where the engine and the plugins of the app register them, as the [3D nodes guide](../3d/nodes.md#components) explains. Two component values compare equal with `==` when they name the component of one type of the same node.
 
 ### nodes3d.componentTypes()
 
-Returns a list of the registered [component types](#component3d), each a table with `name`, `phases`, a list of `'fixedUpdate'`, `'update'` and `'lateUpdate'`, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
+Returns a list of the registered [component types](#component), each a table with `name`, `phases`, a list of `'fixedUpdate'`, `'update'` and `'lateUpdate'`, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
 
 ```lua
 local nodes3d = require('haylen.nodes3d')

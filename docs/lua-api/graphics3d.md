@@ -1587,7 +1587,7 @@ print(world:containsOccluder(wall))
 
 ## The mesh component
 
-The `mesh` component of a [3D node](nodes3d.md#component3d) shows a mesh at the world transform of its node in the render world that its tree is attached to. Before each frame draws, the engine places only the instances of the nodes that moved or changed their visibility, as the [render worlds guide](../3d/render-worlds.md#meshes-of-nodes) explains. Its instance shows while the component is `visible` and its node is visible in the hierarchy, and a clone of its node shows the same mesh.
+The `mesh` component of a [3D node](nodes3d.md#component) shows a mesh at the world transform of its node in the render world that its tree is attached to. Before each frame draws, the engine places only the instances of the nodes that moved or changed their visibility, as the [render worlds guide](../3d/render-worlds.md#meshes-of-nodes) explains. Its instance shows while the component is `visible` and its node is visible in the hierarchy, and a clone of its node shows the same mesh.
 
 ```lua
 local world = graphics3d.newRenderWorld()
@@ -1609,7 +1609,7 @@ Ends the attachment of `tree`, whose instances leave the world at the next frame
 
 ### graphics3d.setMesh(component, mesh, materials)
 
-Gives a [`Component3D`](nodes3d.md#component3d) of the type `mesh` the [`Mesh3D`](#mesh3d) `mesh` and the list of [`Material3D`](#material3d) `materials`, one for each material slot, which it shows from the next frame. A component of another type raises `A mesh of a node needs a component of the type "mesh".`, and an empty list raises `A mesh component needs at least one material, and every material must be valid.`.
+Gives a [`Component`](nodes3d.md#component) of the type `mesh` the [`Mesh3D`](#mesh3d) `mesh` and the list of [`Material3D`](#material3d) `materials`, one for each material slot, which it shows from the next frame. A component of another type raises `A mesh of a node needs a component of the type "mesh".`, and an empty list raises `A mesh component needs at least one material, and every material must be valid.`.
 
 ### Mesh component properties
 

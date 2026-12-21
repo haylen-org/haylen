@@ -315,7 +315,7 @@ An `Animator3D` is the handle of the `animator` component of a 3D node, which pl
 
 ### animation3d.animator(component)
 
-Returns the [`Animator3D`](#animator3d) handle of a `Component3D` of the type `animator` of [`haylen.nodes3d`](nodes3d.md), which `node:addComponent('animator', properties)` adds. Its properties are `clip` (default `''`, no clip), `time` (default `0`), `speed` (default `1`), `loop` (default `'loop'`) and `paused` (default `false`), and another property raises `The "animator" component has no property "<name>".`. A `clip` that the animator lacks waits until a clip of that name joins it. A component of another type raises `An animator handle needs an "animator" component.`.
+Returns the [`Animator3D`](#animator3d) handle of a `Component` of the type `animator` of [`haylen.nodes3d`](nodes3d.md), which `node:addComponent('animator', properties)` adds. Its properties are `clip` (default `''`, no clip), `time` (default `0`), `speed` (default `1`), `loop` (default `'loop'`) and `paused` (default `false`), and another property raises `The "animator" component has no property "<name>".`. A `clip` that the animator lacks waits until a clip of that name joins it. A component of another type raises `An animator handle needs an "animator" component.`.
 
 ```lua
 local animation3d = require('haylen.animation3d')

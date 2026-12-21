@@ -1,0 +1,204 @@
+#include "nodes/ComponentBinding.hpp"
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/VariantConverter.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/NodeTree.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/PropertyJson.hpp"
+
+namespace haylen::lua::nodes {
+
+void ComponentBinding::install(lua_State* L, haylen::nodes::Dimension dimension, NodePusher pusher) {
+    pushers[static_cast<std::size_t>(dimension) - 2] = pusher;
+    if (luaL_getmetatable(L, lua::Type<haylen::nodes::Component>::kName) != LUA_TNIL) {
+        lua_pop(L, 1);
+        return;
+    }
+
+    lua_pop(L, 1);
+    lua::ClassBuilder<haylen::nodes::Component>(L).function("get", &lua::Binding::native<&get>).function("set", &lua::Binding::native<&set>).function("save", &lua::Binding::native<&save>).function("remove", &lua::Binding::native<&remove>).property("type", &lua::Binding::native<&type>).property("node", &lua::Binding::native<&node>).property("valid", &lua::Binding::native<&valid>).meta("__eq", &lua::Userdata::equal<haylen::nodes::Component>).install();
+}
+
+void ComponentBinding::push(lua_State* L, const haylen::nodes::Component& component) {
+    if (!component.isValid()) {
+        lua_pushnil(L);
+        return;
+    }
+
+    lua::Userdata::emplace<haylen::nodes::Component>(L, component);
+}
+
+std::shared_ptr<const haylen::nodes::ComponentType> ComponentBinding::checkType(lua_State* L, int index) {
+    const std::string_view name = lua::Stack::read<std::string_view>(L, index);
+    std::shared_ptr<const haylen::nodes::ComponentType> found = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes().find(name);
+    if (!found) {
+        luaL_error(L, "No component type is named \"%s\". Register it in the component types of the nodes plugin.", std::string(name).c_str());
+    }
+
+    return found;
+}
+
+const haylen::core::TypeDescriptor::Property& ComponentBinding::checkProperty(lua_State* L, const haylen::nodes::ComponentType& componentType, std::string_view name) {
+    const haylen::core::TypeDescriptor::Property* property = componentType.getValues().findProperty(name);
+    if (property == nullptr) {
+        luaL_error(L, "The \"%s\" component has no property \"%s\".", std::string(componentType.getName()).c_str(), std::string(name).c_str());
+    }
+
+    return *property;
+}
+
+haylen::core::Json ComponentBinding::readOptions(lua_State* L, int index, const haylen::nodes::ComponentType& componentType) {
+    haylen::core::Json options = haylen::core::Json::object();
+    if (lua_isnoneornil(L, index)) {
+        return options;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    const int table = lua_absindex(L, index);
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0) {
+        if (lua_type(L, -2) != LUA_TSTRING) {
+            luaL_error(L, "The options of a component are a table of its properties by name.");
+        }
+
+        const std::string key = lua::Stack::read<std::string>(L, -2);
+        const haylen::core::TypeDescriptor::Property& property = checkProperty(L, componentType, key);
+        options[key] = haylen::nodes::PropertyJson::write(property, lua::VariantConverter::readProperty(L, -1, property));
+        lua_pop(L, 1);
+    }
+
+    return options;
+}
+
+int ComponentBinding::types(lua_State* L) {
+    const auto& registered = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes().getTypes();
+    lua_createtable(L, static_cast<int>(registered.size()), 0);
+    for (std::size_t index = 0; index < registered.size(); ++index) {
+        const haylen::nodes::ComponentType& componentType = *registered[index];
+        lua_createtable(L, 0, 3);
+        lua::Stack::push(L, componentType.getName());
+        lua_setfield(L, -2, "name");
+        lua::Stack::push(L, std::vector<haylen::nodes::ComponentType::Phase>(componentType.getPhases().begin(), componentType.getPhases().end()));
+        lua_setfield(L, -2, "phases");
+
+        lua_newtable(L);
+        lua_Integer place = 0;
+        for (const haylen::core::TypeDescriptor* owner = &componentType.getValues(); owner != nullptr; owner = owner->getBase()) {
+            for (const haylen::core::TypeDescriptor::Property& property : owner->getProperties()) {
+                lua_createtable(L, 0, 4);
+                lua::Stack::push(L, property.getName());
+                lua_setfield(L, -2, "name");
+                lua::Stack::push(L, property.getKind());
+                lua_setfield(L, -2, "kind");
+                lua::Stack::push(L, property.getUnit());
+                lua_setfield(L, -2, "unit");
+                lua::Stack::push(L, property.getFlags().serialize);
+                lua_setfield(L, -2, "saved");
+                lua_rawseti(L, -2, ++place);
+            }
+        }
+
+        lua_setfield(L, -2, "properties");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int ComponentBinding::addTo(lua_State* L, const haylen::nodes::Node& owner) {
+    const std::shared_ptr<const haylen::nodes::ComponentType> componentType = checkType(L, 2);
+    const haylen::core::Json options = readOptions(L, 3, *componentType);
+    push(L, owner.addComponent(componentType, options));
+    return 1;
+}
+
+int ComponentBinding::find(lua_State* L, const haylen::nodes::Node& owner) {
+    push(L, owner.findComponent(checkType(L, 2)));
+    return 1;
+}
+
+int ComponentBinding::list(lua_State* L, const haylen::nodes::Node& owner) {
+    const std::vector<haylen::nodes::Component> held = owner.getComponents();
+    lua_createtable(L, static_cast<int>(held.size()), 0);
+    for (std::size_t index = 0; index < held.size(); ++index) {
+        push(L, held[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int ComponentBinding::removeFrom(lua_State* L, const haylen::nodes::Node& owner) {
+    owner.getTree().getComponents().remove(owner, *checkType(L, 2));
+    return 0;
+}
+
+int ComponentBinding::saveOf(lua_State* L, const haylen::nodes::Node& owner) {
+    lua::JsonConverter::push(L, owner.getTree().getComponents().save(owner));
+    return 1;
+}
+
+int ComponentBinding::loadInto(lua_State* L, const haylen::nodes::Node& owner) {
+    const haylen::core::Json saved = lua::JsonConverter::read(L, 2);
+    owner.getTree().getComponents().load(owner, saved.is_array() && saved.empty() ? haylen::core::Json::object() : saved, lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes());
+    return 0;
+}
+
+int ComponentBinding::get(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const haylen::core::TypeDescriptor::Property& property = checkProperty(L, *component.getType(), name);
+    lua::VariantConverter::pushProperty(L, property, component.get(name));
+    return 1;
+}
+
+int ComponentBinding::set(lua_State* L) {
+    haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const haylen::core::TypeDescriptor::Property& property = checkProperty(L, *component.getType(), name);
+    component.set(name, lua::VariantConverter::readProperty(L, 3, property));
+    return 0;
+}
+
+int ComponentBinding::save(lua_State* L) {
+    lua::JsonConverter::push(L, lua::Userdata::check<haylen::nodes::Component>(L, 1).save());
+    return 1;
+}
+
+int ComponentBinding::remove(lua_State* L) {
+    lua::Userdata::check<haylen::nodes::Component>(L, 1).remove();
+    return 0;
+}
+
+int ComponentBinding::type(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::nodes::Component>(L, 1).getType()->getName());
+    return 1;
+}
+
+int ComponentBinding::node(lua_State* L) {
+    const haylen::nodes::Node& owner = lua::Userdata::check<haylen::nodes::Component>(L, 1).getNode();
+    if (!owner.isValid()) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    pushers[static_cast<std::size_t>(owner.getTree().getDimension()) - 2](L, owner);
+    return 1;
+}
+
+int ComponentBinding::valid(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::nodes::Component>(L, 1).isValid());
+    return 1;
+}
+
+} // namespace haylen::lua::nodes

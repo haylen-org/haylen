@@ -22,11 +22,10 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/lua/VariantConverter.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "haylen/nodes/PropertyJson.hpp"
+#include "nodes/ComponentBinding.hpp"
 
 namespace haylen::lua::nodes3d {
 
@@ -69,6 +68,10 @@ void Nodes3DBinding::pushNode(lua_State* L, const Node3D& node) {
     if (pushTree(L, &node.getTree())) {
         lua_setiuservalue(L, -2, 1);
     }
+}
+
+void Nodes3DBinding::pushNodeOf(lua_State* L, const haylen::nodes::Node& node) {
+    pushNode(L, Node3D::from(node));
 }
 
 void Nodes3DBinding::pushNodes(lua_State* L, const std::vector<Node3D>& nodes) {
@@ -236,10 +239,10 @@ int Nodes3DBinding::newTree(lua_State* L) {
     const NodeTree3D* raw = tree.get();
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
-    tree->destroyed.connect([raw, main](const nodes::Node& node) {
+    tree->destroyed.connect([raw, main](const haylen::nodes::Node& node) {
         forgetData(calling != nullptr ? calling : main, raw, node.getKey());
     });
-    tree->cloned.connect([raw, main](const nodes::Node& source, const nodes::Node& copy) {
+    tree->cloned.connect([raw, main](const haylen::nodes::Node& source, const haylen::nodes::Node& copy) {
         copyData(calling != nullptr ? calling : main, raw, source.getKey(), copy.getKey());
     });
     // clang-format on
@@ -478,7 +481,7 @@ int Nodes3DBinding::nodeDestroy(lua_State* L) {
 int Nodes3DBinding::nodeOn(lua_State* L) {
     const Node3D& node = checkNode(L, 1);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    const std::optional<nodes::NodeEvent> event = haylen::core::EnumNames<nodes::NodeEvent>::fromName(name);
+    const std::optional<haylen::nodes::NodeEvent> event = haylen::core::EnumNames<haylen::nodes::NodeEvent>::fromName(name);
     if (!event) {
         return luaL_error(L, "Unknown node event \"%s\". Nodes report \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".", std::string(name).c_str());
     }
@@ -487,64 +490,12 @@ int Nodes3DBinding::nodeOn(lua_State* L) {
     lua_State* main = lua::Runtime::getMainThread(L);
 
     // clang-format off
-    haylen::core::Connection connection = node.on(*event, [function = listener.function, main](const nodes::Node& subject) {
+    haylen::core::Connection connection = node.on(*event, [function = listener.function, main](const haylen::nodes::Node& subject) {
         callListener(*function, main, Node3D::from(subject));
     }, {.owner = listener.lifetime});
     // clang-format on
     lua::Owners::pushConnection(L, listener, std::move(connection));
     return 1;
-}
-
-std::shared_ptr<const nodes::ComponentType> Nodes3DBinding::checkType(lua_State* L, int index) {
-    const std::string_view name = lua::Stack::read<std::string_view>(L, index);
-    std::shared_ptr<const nodes::ComponentType> type = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes().find(name);
-    if (!type) {
-        luaL_error(L, "No component type is named \"%s\". Register it in the component types of the nodes plugin.", std::string(name).c_str());
-    }
-
-    return type;
-}
-
-const haylen::core::TypeDescriptor::Property& Nodes3DBinding::checkProperty(lua_State* L, const nodes::ComponentType& type, std::string_view name) {
-    const haylen::core::TypeDescriptor::Property* property = type.getValues().findProperty(name);
-    if (property == nullptr) {
-        luaL_error(L, "The \"%s\" component has no property \"%s\".", std::string(type.getName()).c_str(), std::string(name).c_str());
-    }
-
-    return *property;
-}
-
-// The options reach the store as the JSON of a saved component, so a Lua table and a saved scene add a component alike.
-haylen::core::Json Nodes3DBinding::readOptions(lua_State* L, int index, const nodes::ComponentType& type) {
-    haylen::core::Json options = haylen::core::Json::object();
-    if (lua_isnoneornil(L, index)) {
-        return options;
-    }
-
-    luaL_checktype(L, index, LUA_TTABLE);
-    const int table = lua_absindex(L, index);
-    lua_pushnil(L);
-    while (lua_next(L, table) != 0) {
-        if (lua_type(L, -2) != LUA_TSTRING) {
-            luaL_error(L, "The options of a component are a table of its properties by name.");
-        }
-
-        const std::string key = lua::Stack::read<std::string>(L, -2);
-        const haylen::core::TypeDescriptor::Property& property = checkProperty(L, type, key);
-        options[key] = nodes::PropertyJson::write(property, lua::VariantConverter::readProperty(L, -1, property));
-        lua_pop(L, 1);
-    }
-
-    return options;
-}
-
-void Nodes3DBinding::pushComponent(lua_State* L, const nodes::Component& component) {
-    if (!component.isValid()) {
-        lua_pushnil(L);
-        return;
-    }
-
-    lua::Userdata::emplace<nodes::Component>(L, component);
 }
 
 int Nodes3DBinding::treeComponentCount(lua_State* L) {
@@ -562,131 +513,10 @@ int Nodes3DBinding::treeSetProcessMode(lua_State* L) {
     return 0;
 }
 
-// Lists every registered type as `{name, phases, properties}`, each property as `{name, kind, unit, saved}`.
-int Nodes3DBinding::componentTypes(lua_State* L) {
-    const auto& types = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes().getTypes();
-    lua_createtable(L, static_cast<int>(types.size()), 0);
-    for (std::size_t index = 0; index < types.size(); ++index) {
-        const nodes::ComponentType& type = *types[index];
-        lua_createtable(L, 0, 3);
-        lua::Stack::push(L, type.getName());
-        lua_setfield(L, -2, "name");
-        lua::Stack::push(L, std::vector<nodes::ComponentType::Phase>(type.getPhases().begin(), type.getPhases().end()));
-        lua_setfield(L, -2, "phases");
-
-        lua_newtable(L);
-        lua_Integer place = 0;
-        for (const haylen::core::TypeDescriptor* owner = &type.getValues(); owner != nullptr; owner = owner->getBase()) {
-            for (const haylen::core::TypeDescriptor::Property& property : owner->getProperties()) {
-                lua_createtable(L, 0, 4);
-                lua::Stack::push(L, property.getName());
-                lua_setfield(L, -2, "name");
-                lua::Stack::push(L, property.getKind());
-                lua_setfield(L, -2, "kind");
-                lua::Stack::push(L, property.getUnit());
-                lua_setfield(L, -2, "unit");
-                lua::Stack::push(L, property.getFlags().serialize);
-                lua_setfield(L, -2, "saved");
-                lua_rawseti(L, -2, ++place);
-            }
-        }
-
-        lua_setfield(L, -2, "properties");
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
-    }
-
-    return 1;
-}
-
-int Nodes3DBinding::nodeAddComponent(lua_State* L) {
-    const Node3D& node = checkNode(L, 1);
-    const std::shared_ptr<const nodes::ComponentType> type = checkType(L, 2);
-    const haylen::core::Json options = readOptions(L, 3, *type);
-    pushComponent(L, node.addComponent(type, options));
-    return 1;
-}
-
-int Nodes3DBinding::nodeComponent(lua_State* L) {
-    const Node3D& node = checkNode(L, 1);
-    pushComponent(L, node.findComponent(checkType(L, 2)));
-    return 1;
-}
-
-int Nodes3DBinding::nodeComponents(lua_State* L) {
-    const std::vector<nodes::Component> components = checkNode(L, 1).getComponents();
-    lua_createtable(L, static_cast<int>(components.size()), 0);
-    for (std::size_t index = 0; index < components.size(); ++index) {
-        pushComponent(L, components[index]);
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
-    }
-
-    return 1;
-}
-
-int Nodes3DBinding::nodeRemoveComponent(lua_State* L) {
-    const Node3D& node = checkNode(L, 1);
-    node.getTree().getComponents().remove(node, *checkType(L, 2));
-    return 0;
-}
-
-int Nodes3DBinding::nodeSaveComponents(lua_State* L) {
-    const Node3D& node = checkNode(L, 1);
-    lua::JsonConverter::push(L, node.getTree().getComponents().save(node));
-    return 1;
-}
-
-int Nodes3DBinding::nodeLoadComponents(lua_State* L) {
-    const Node3D& node = checkNode(L, 1);
-    const haylen::core::Json components = lua::JsonConverter::read(L, 2);
-    node.getTree().getComponents().load(node, components.is_array() && components.empty() ? haylen::core::Json::object() : components, lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes());
-    return 0;
-}
-
-int Nodes3DBinding::componentGet(lua_State* L) {
-    const nodes::Component& component = lua::Userdata::check<nodes::Component>(L, 1);
-    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    const haylen::core::TypeDescriptor::Property& property = checkProperty(L, *component.getType(), name);
-    lua::VariantConverter::pushProperty(L, property, component.get(name));
-    return 1;
-}
-
-int Nodes3DBinding::componentSet(lua_State* L) {
-    nodes::Component& component = lua::Userdata::check<nodes::Component>(L, 1);
-    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    const haylen::core::TypeDescriptor::Property& property = checkProperty(L, *component.getType(), name);
-    component.set(name, lua::VariantConverter::readProperty(L, 3, property));
-    return 0;
-}
-
-int Nodes3DBinding::componentSave(lua_State* L) {
-    lua::JsonConverter::push(L, lua::Userdata::check<nodes::Component>(L, 1).save());
-    return 1;
-}
-
-int Nodes3DBinding::componentRemove(lua_State* L) {
-    lua::Userdata::check<nodes::Component>(L, 1).remove();
-    return 0;
-}
-
-int Nodes3DBinding::componentType(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<nodes::Component>(L, 1).getType()->getName());
-    return 1;
-}
-
-int Nodes3DBinding::componentNode(lua_State* L) {
-    pushNode(L, Node3D::from(lua::Userdata::check<nodes::Component>(L, 1).getNode()));
-    return 1;
-}
-
-int Nodes3DBinding::componentValid(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<nodes::Component>(L, 1).isValid());
-    return 1;
-}
-
 int Nodes3DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
         {"newTree", &newTree},
-        {"componentTypes", &lua::Binding::native<&componentTypes>},
+        {"componentTypes", &lua::Binding::native<&lua::nodes::ComponentBinding::types>},
         {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
@@ -703,9 +533,9 @@ void Nodes3DBinding::install(lua_State* L) {
 
     lua::ClassBuilder<NodeTree3D>(L).function("add", &lua::Binding::native<&treeAdd>).function("find", &lua::Binding::native<&treeFind>).function("findByKey", &lua::Binding::native<&treeFindByKey>).function("roots", &lua::Binding::native<&treeRoots>).function("findTagged", &lua::Binding::native<&treeFindTagged>).function("update", &lua::Binding::native<&treeUpdate>).function("clear", &lua::Binding::native<&treeClear>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>).property("size", &treeSize).property("updatedCount", &treeUpdatedCount).property("componentCount", &treeComponentCount).property("processMode", &lua::Binding::native<&treeGetProcessMode>, &lua::Binding::native<&treeSetProcessMode>).meta("__eq", &lua::Userdata::equal<NodeTree3D>).install();
 
-    lua::ClassBuilder<Node3D>(L).accessor<kGetName, kSetName>("name").liveAccessor<&Node3D::getPosition, &Node3D::setPosition>("position").liveAccessor<&Node3D::getX, &Node3D::setX>("x").liveAccessor<&Node3D::getY, &Node3D::setY>("y").liveAccessor<&Node3D::getZ, &Node3D::setZ>("z").liveAccessor<&Node3D::getRotation, &Node3D::setRotation>("rotation").liveAccessor<&Node3D::getScale, &Node3D::setScale>("scale").accessor<&Node3D::getTransform, &Node3D::setTransform>("transform").accessor<&Node3D::isVisible, &Node3D::setVisible>("visible").property("enabled", &lua::Binding::native<&nodeGetEnabled>, &lua::Binding::native<&nodeSetEnabled>).accessor<&Node3D::getLayers, &Node3D::setLayers>("layers").accessor<&Node3D::isStatic, &Node3D::setStatic>("static").accessor<&Node3D::hasFrustumCulling, &Node3D::setFrustumCulling>("frustumCulling").accessor<&Node3D::getRenderOrder, &Node3D::setRenderOrder>("renderOrder").property("inheritPosition", &lua::Binding::native<&nodeGetInherit<&Inheritance3D::position>>, &lua::Binding::native<&nodeSetInherit<&Inheritance3D::position>>).property("inheritRotation", &lua::Binding::native<&nodeGetInherit<&Inheritance3D::rotation>>, &lua::Binding::native<&nodeSetInherit<&Inheritance3D::rotation>>).property("inheritScale", &lua::Binding::native<&nodeGetInherit<&Inheritance3D::scale>>, &lua::Binding::native<&nodeSetInherit<&Inheritance3D::scale>>).property("parent", &lua::Binding::native<&nodeGetParent>, &lua::Binding::native<&nodeSetParentProperty>).property("tags", &lua::Binding::method<kGetTags>).property("data", &lua::Binding::native<&nodeData>).property("valid", &nodeValid).property("key", &lua::Binding::native<&nodeKey>).property("path", &lua::Binding::native<&nodePath>).property("childCount", &lua::Binding::native<&nodeChildCount>).property("worldMatrix", &lua::Binding::method<&Node3D::getWorldMatrix>).liveAccessor<&Node3D::getWorldPosition, &Node3D::setWorldPosition>("worldPosition").liveAccessor<&Node3D::getWorldRotation, &Node3D::setWorldRotation>("worldRotation").property("worldScale", &lua::Binding::method<&Node3D::getWorldScale>).property("worldVisible", &lua::Binding::method<&Node3D::isWorldVisible>).property("worldEnabled", &lua::Binding::method<kIsWorldEnabled>).function("add", &lua::Binding::native<&nodeAdd>).function("find", &lua::Binding::native<&nodeFind>).function("children", &lua::Binding::native<&nodeChildren>).function("clone", &lua::Binding::native<&nodeClone>).function("setParent", &lua::Binding::native<&nodeSetParent>).function("addTag", &lua::Binding::method<kAddTag>).function("removeTag", &lua::Binding::method<kRemoveTag>).function("hasTag", &lua::Binding::method<kHasTag>).function("toWorld", &lua::Binding::method<&Node3D::toWorld>).function("toLocal", &lua::Binding::method<&Node3D::toLocal>).function("lookAt", &lua::Binding::native<&nodeLookAt>).function("destroy", &lua::Binding::native<&nodeDestroy>).function("on", &lua::Binding::native<&nodeOn>).function("addComponent", &lua::Binding::native<&nodeAddComponent>).function("component", &lua::Binding::native<&nodeComponent>).function("components", &lua::Binding::native<&nodeComponents>).function("removeComponent", &lua::Binding::native<&nodeRemoveComponent>).function("saveComponents", &lua::Binding::native<&nodeSaveComponents>).function("loadComponents", &lua::Binding::native<&nodeLoadComponents>).meta("__eq", &lua::Userdata::equal<Node3D>).install();
+    lua::ClassBuilder<Node3D>(L).accessor<kGetName, kSetName>("name").liveAccessor<&Node3D::getPosition, &Node3D::setPosition>("position").liveAccessor<&Node3D::getX, &Node3D::setX>("x").liveAccessor<&Node3D::getY, &Node3D::setY>("y").liveAccessor<&Node3D::getZ, &Node3D::setZ>("z").liveAccessor<&Node3D::getRotation, &Node3D::setRotation>("rotation").liveAccessor<&Node3D::getScale, &Node3D::setScale>("scale").accessor<&Node3D::getTransform, &Node3D::setTransform>("transform").accessor<&Node3D::isVisible, &Node3D::setVisible>("visible").property("enabled", &lua::Binding::native<&nodeGetEnabled>, &lua::Binding::native<&nodeSetEnabled>).accessor<&Node3D::getLayers, &Node3D::setLayers>("layers").accessor<&Node3D::isStatic, &Node3D::setStatic>("static").accessor<&Node3D::hasFrustumCulling, &Node3D::setFrustumCulling>("frustumCulling").accessor<&Node3D::getRenderOrder, &Node3D::setRenderOrder>("renderOrder").property("inheritPosition", &lua::Binding::native<&nodeGetInherit<&Inheritance3D::position>>, &lua::Binding::native<&nodeSetInherit<&Inheritance3D::position>>).property("inheritRotation", &lua::Binding::native<&nodeGetInherit<&Inheritance3D::rotation>>, &lua::Binding::native<&nodeSetInherit<&Inheritance3D::rotation>>).property("inheritScale", &lua::Binding::native<&nodeGetInherit<&Inheritance3D::scale>>, &lua::Binding::native<&nodeSetInherit<&Inheritance3D::scale>>).property("parent", &lua::Binding::native<&nodeGetParent>, &lua::Binding::native<&nodeSetParentProperty>).property("tags", &lua::Binding::method<kGetTags>).property("data", &lua::Binding::native<&nodeData>).property("valid", &nodeValid).property("key", &lua::Binding::native<&nodeKey>).property("path", &lua::Binding::native<&nodePath>).property("childCount", &lua::Binding::native<&nodeChildCount>).property("worldMatrix", &lua::Binding::method<&Node3D::getWorldMatrix>).liveAccessor<&Node3D::getWorldPosition, &Node3D::setWorldPosition>("worldPosition").liveAccessor<&Node3D::getWorldRotation, &Node3D::setWorldRotation>("worldRotation").property("worldScale", &lua::Binding::method<&Node3D::getWorldScale>).property("worldVisible", &lua::Binding::method<&Node3D::isWorldVisible>).property("worldEnabled", &lua::Binding::method<kIsWorldEnabled>).function("add", &lua::Binding::native<&nodeAdd>).function("find", &lua::Binding::native<&nodeFind>).function("children", &lua::Binding::native<&nodeChildren>).function("clone", &lua::Binding::native<&nodeClone>).function("setParent", &lua::Binding::native<&nodeSetParent>).function("addTag", &lua::Binding::method<kAddTag>).function("removeTag", &lua::Binding::method<kRemoveTag>).function("hasTag", &lua::Binding::method<kHasTag>).function("toWorld", &lua::Binding::method<&Node3D::toWorld>).function("toLocal", &lua::Binding::method<&Node3D::toLocal>).function("lookAt", &lua::Binding::native<&nodeLookAt>).function("destroy", &lua::Binding::native<&nodeDestroy>).function("on", &lua::Binding::native<&nodeOn>).function("addComponent", &lua::Binding::native<&lua::nodes::ComponentBinding::addComponent<Node3D>>).function("component", &lua::Binding::native<&lua::nodes::ComponentBinding::component<Node3D>>).function("components", &lua::Binding::native<&lua::nodes::ComponentBinding::components<Node3D>>).function("removeComponent", &lua::Binding::native<&lua::nodes::ComponentBinding::removeComponent<Node3D>>).function("saveComponents", &lua::Binding::native<&lua::nodes::ComponentBinding::saveComponents<Node3D>>).function("loadComponents", &lua::Binding::native<&lua::nodes::ComponentBinding::loadComponents<Node3D>>).meta("__eq", &lua::Userdata::equal<Node3D>).install();
 
-    lua::ClassBuilder<nodes::Component>(L).function("get", &lua::Binding::native<&componentGet>).function("set", &lua::Binding::native<&componentSet>).function("save", &lua::Binding::native<&componentSave>).function("remove", &lua::Binding::native<&componentRemove>).property("type", &lua::Binding::native<&componentType>).property("node", &lua::Binding::native<&componentNode>).property("valid", &lua::Binding::native<&componentValid>).meta("__eq", &lua::Userdata::equal<nodes::Component>).install();
+    lua::nodes::ComponentBinding::install(L, haylen::nodes::Dimension::ThreeD, &pushNodeOf);
 
     lua::Binding::preload(L, "haylen.nodes3d", &open);
 }

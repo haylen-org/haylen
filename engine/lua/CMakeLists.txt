@@ -286,6 +286,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/WindowModule.cpp
   src/net/MessagePackBinding.cpp
   src/net/NetBinding.cpp
+  src/nodes/ComponentBinding.cpp
   src/platform/AccessibilityBinding.cpp
   src/platform/BridgeBinding.cpp
   src/platform/DisplayBinding.cpp

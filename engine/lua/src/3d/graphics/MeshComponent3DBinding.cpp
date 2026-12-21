@@ -17,6 +17,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "nodes/ComponentBinding.hpp"
 
 namespace haylen::lua::graphics3d {
 
