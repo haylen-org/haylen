@@ -10,7 +10,7 @@
 
 namespace haylen::physics3d {
 
-// Solves one substep of an articulation in the space of its joints: it factors the mass matrix of the tree with the terms that the joints take implicitly, finds the velocities that the forces give, and then the impulses of the rows of its contacts and limits by projected Gauss-Seidel, which keeps each impulse within its bounds, with the dynamic bodies that the contacts touch moving back in the same solve. It works in double precision in a fixed order, so it gives the same bits on every platform, and it allocates nothing once its storage grew.
+// Solves one substep of an articulation in the space of its joints, with the degrees of a base that a body carries held at its motion: it factors the mass matrix of the tree with the terms that the joints take implicitly, finds the velocities that the forces give, and then the impulses of the rows of its contacts and limits by projected Gauss-Seidel, which keeps each impulse within its bounds, with the dynamic bodies that the contacts touch moving back in the same solve. It works in double precision in a fixed order, so it gives the same bits on every platform, and it allocates nothing once its storage grew.
 class ArticulationSolver3D final {
   public:
     // A dynamic body that rows push back: its velocities as the solve moves them, its inverse mass and its inverse inertia in the axes of the world.
@@ -46,6 +46,9 @@ class ArticulationSolver3D final {
         return matrix;
     }
 
+    // Holds the leading degrees at the values, as the base that a kinematic or static body carries with its own motion: the rest of the tree takes what the change of their velocities gives it, and no row moves them. Call it once the matrix and the momentum of the substep are filled, before `factor`.
+    void prescribe(std::span<const double> values, std::span<double> momentum);
+
     // Factors the matrix in place. Throws `std::logic_error` with a sentence for a matrix that is not positive definite, which only a defect of the engine gives.
     void factor();
 
@@ -77,6 +80,7 @@ class ArticulationSolver3D final {
     void prepareRows();
 
     std::size_t degrees = 0;
+    std::size_t held = 0;
     std::vector<double> matrix;
     std::vector<Row> rows;
     std::vector<double> jacobians;

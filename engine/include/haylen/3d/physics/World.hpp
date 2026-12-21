@@ -137,7 +137,7 @@ class World final {
     // Throws `std::invalid_argument` for a time of a step that is negative or not a number.
     static void checkStepTime(float deltaSeconds);
 
-    // Runs the hooks before the step, advances the world, breaks the joints loaded past their limits, records the transforms of the bodies that moved when the world interpolates and runs the hooks after the step. Throws `std::invalid_argument` for a negative time or one that is not a number.
+    // Runs the hooks before the step, solves the articulations, advances the world, breaks the joints loaded past their limits, records the transforms of the bodies that moved when the world interpolates and runs the hooks after the step. Throws `std::invalid_argument` for a negative time or one that is not a number.
     void step(float deltaSeconds);
 
     // Adds a function that runs at the given phase of every step until it is removed or the world is destroyed, which is how helpers act on the world in C++, and returns its id. A hook may add and remove hooks, and may destroy the world, which ends the step: each phase runs the hooks it had when it began, except those removed since.

@@ -253,13 +253,17 @@ void World::finishReads() {
     pendingReads.clear();
 }
 
-// A hook before the step may start a batch of queries, so the step finishes the reads after the hooks.
+// A hook before the step may start a batch of queries, so the step finishes the reads after the hooks. The articulations solve after every hook before the step, so the pushes that those hooks give the bodies that carry them reach their trees in the same step, and they run in the order they were made.
 void World::step(float deltaSeconds) {
     checkLive();
     checkStepTime(deltaSeconds);
     runHooks(StepPhase::Before, deltaSeconds);
     if (simulation == nullptr) {
         return;
+    }
+
+    for (Articulation3D* articulation : articulations) {
+        articulation->step(deltaSeconds);
     }
 
     moveAttachedVertices(deltaSeconds);

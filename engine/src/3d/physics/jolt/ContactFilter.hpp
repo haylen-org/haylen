@@ -5,10 +5,10 @@
 
 namespace haylen::physics3d::jolt {
 
-// The pairs of bodies that a joint holds without letting them collide, such as the parts of a ragdoll at their joints. The contacts of the world ask it on the threads of the step, and the pairs change only between steps, on the thread that steps the world, in a sorted list that a step reads without a lock.
+// The pairs of bodies that never collide, such as the parts of a ragdoll that a joint holds and the links of an articulation with the body that carries it. The contacts of the world ask it on the threads of the step, and the pairs change only between steps, on the thread that steps the world, in a sorted list that a step reads without a lock.
 class ContactFilter final {
   public:
-    // A pair may be listed once for every joint that holds it.
+    // A pair may be listed once for every joint or articulation that keeps it apart.
     void addPair(std::uint32_t first, std::uint32_t second);
     void removePair(std::uint32_t first, std::uint32_t second);
 

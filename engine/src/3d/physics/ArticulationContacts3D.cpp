@@ -8,36 +8,37 @@
 
 namespace haylen::physics3d {
 
-void ArticulationContacts3D::collect(World& world, const ArticulationDynamics3D& dynamics, std::span<const Body> links, std::size_t first, std::span<const Body> ignored, const CollisionFilter& filter, ArticulationSolver3D& solver) {
+void ArticulationContacts3D::clear(ArticulationSolver3D& solver) {
     contacts.clear();
     touched.clear();
     solver.clearBodies();
-    for (std::size_t index = 0; index < links.size(); ++index) {
-        const Body& body = links[index];
-        const std::size_t link = first + index;
-        const Body::Transform transform = dynamics.getTransform(link);
-        hits.clear();
-        world.collideContacts(*body.getShape(), transform, hits, {.mask = filter.mask, .ignore = ignored});
-        for (const ShapeHit3D& hit : hits) {
-            if (!filter.canCollide(hit.body.getFilter())) {
-                continue;
-            }
+}
 
-            // The tangents cross the normal with an axis of the world that stands well clear of it, so the same normal always gives the same tangents.
-            const math::Vec3 across = std::abs(hit.normal.x) < 0.57F ? math::Vec3{1.0F, 0.0F, 0.0F} : math::Vec3{0.0F, 1.0F, 0.0F};
-            const math::Vec3 tangent = math::Vec3::cross(hit.normal, across).getNormalized();
-            const Body::CombineRule rule = std::max(body.getFrictionCombine(), hit.body.getFrictionCombine());
-            Contact contact{.link = link, .body = hit.body, .point = hit.point, .local = transform.rotation.getInverse().rotate(hit.point - transform.position), .normal = hit.normal, .tangent = tangent, .bitangent = math::Vec3::cross(hit.normal, tangent), .depth = hit.depth, .friction = static_cast<double>(Body::combine(rule, body.getFriction(), hit.body.getFriction()))};
-            const Body::Type type = hit.body.getType();
-            if (type == Body::Type::Dynamic) {
-                contact.state = stateOf(hit.body, solver);
-                contact.center = hit.body.getWorldCenter();
-            } else if (type == Body::Type::Kinematic) {
-                contact.velocity = hit.body.getVelocityAt(hit.point);
-            }
-
-            contacts.push_back(contact);
+// A body that does not collide with static bodies leaves them out of its contacts here too.
+void ArticulationContacts3D::collect(World& world, const ArticulationDynamics3D& dynamics, const Body& body, std::size_t joint, std::span<const Body> ignored, const CollisionFilter& filter, ArticulationSolver3D& solver) {
+    const Body::Transform transform = dynamics.getTransform(joint);
+    const bool meetsStatic = body.isCollidingWithStatic();
+    hits.clear();
+    world.collideContacts(*body.getShape(), transform, hits, {.mask = filter.mask, .ignore = ignored});
+    for (const ShapeHit3D& hit : hits) {
+        const Body::Type type = hit.body.getType();
+        if (!filter.canCollide(hit.body.getFilter()) || (type == Body::Type::Static && !meetsStatic)) {
+            continue;
         }
+
+        // The tangents cross the normal with an axis of the world that stands well clear of it, so the same normal always gives the same tangents.
+        const math::Vec3 across = std::abs(hit.normal.x) < 0.57F ? math::Vec3{1.0F, 0.0F, 0.0F} : math::Vec3{0.0F, 1.0F, 0.0F};
+        const math::Vec3 tangent = math::Vec3::cross(hit.normal, across).getNormalized();
+        const Body::CombineRule rule = std::max(body.getFrictionCombine(), hit.body.getFrictionCombine());
+        Contact contact{.joint = joint, .body = hit.body, .point = hit.point, .local = transform.rotation.getInverse().rotate(hit.point - transform.position), .normal = hit.normal, .tangent = tangent, .bitangent = math::Vec3::cross(hit.normal, tangent), .depth = hit.depth, .friction = static_cast<double>(Body::combine(rule, body.getFriction(), hit.body.getFriction()))};
+        if (type == Body::Type::Dynamic) {
+            contact.state = stateOf(hit.body, solver);
+            contact.center = hit.body.getWorldCenter();
+        } else if (type == Body::Type::Kinematic) {
+            contact.velocity = hit.body.getVelocityAt(hit.point);
+        }
+
+        contacts.push_back(contact);
     }
 }
 
@@ -54,7 +55,7 @@ std::size_t ArticulationContacts3D::stateOf(const Body& body, ArticulationSolver
 void ArticulationContacts3D::addRows(ArticulationSolver3D& solver, const ArticulationDynamics3D& dynamics, float slop, float seconds) {
     const double step = static_cast<double>(seconds);
     for (Contact& contact : contacts) {
-        const Body::Transform transform = dynamics.getTransform(contact.link);
+        const Body::Transform transform = dynamics.getTransform(contact.joint);
         const math::Vec3 point = transform.position + transform.rotation.rotate(contact.local);
         const double depth = static_cast<double>(contact.depth - math::Vec3::dot(contact.normal, point - contact.point));
         const double excess = depth - static_cast<double>(slop);
@@ -76,7 +77,7 @@ std::size_t ArticulationContacts3D::addRow(ArticulationSolver3D& solver, const A
 
     const std::size_t index = solver.addRow(filled);
     const ArticulationDynamics3D::Wrench push{.moment = math::Vec3::cross(point - dynamics.getReference(), direction), .force = direction};
-    dynamics.computeRow(contact.link, push, solver.getJacobian(index));
+    dynamics.computeRow(contact.joint, push, solver.getJacobian(index));
     return index;
 }
 

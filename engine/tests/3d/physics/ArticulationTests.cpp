@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -79,6 +80,33 @@ class Articulation3DTest : public ::testing::Test {
     // A flat box of 20 kilograms on a free root, which falls on the ground from where it starts.
     [[nodiscard]] Articulation3D::Options slab(float height, bool sleepEnabled) const {
         return {.links = {{.joint = Articulation3D::JointType::Free, .shape = box({1.2F, 0.2F, 0.8F}), .position = {0.0F, height, 0.0F}, .mass = 20.0F}}, .sleepEnabled = sleepEnabled};
+    }
+
+    // Floats a boat of 100 kilograms in water twice as dense as it, which holds it half under, alone or with a crane of 25 kilograms that sinks it a quarter of its height deeper, and returns the height where it settles.
+    [[nodiscard]] float floatBoat(bool loaded) {
+        World world({}, backend);
+        Body boat = world.addBody({.shape = box({4.0F, 1.0F, 2.0F}), .mass = 100.0F, .linearDamping = 0.0F, .angularDamping = 0.0F});
+        world.addStepHook(World::StepPhase::Before, [&boat](float seconds) { boat.applyBuoyancy({.buoyancy = 2.0F, .linearDrag = 2.0F, .angularDrag = 1.0F}, seconds); });
+        std::optional<Articulation3D> crane;
+        if (loaded) {
+            Articulation3D::Options options{.parent = boat};
+            options.links.push_back({.joint = Articulation3D::JointType::Fixed, .shape = box({0.2F, 2.0F, 0.2F}), .position = {0.0F, 1.5F, 0.0F}, .mass = 15.0F, .point = {0.0F, 0.5F, 0.0F}});
+            options.links.push_back({.parent = 0, .joint = Articulation3D::JointType::Revolute, .shape = box({0.2F, 1.0F, 0.2F}), .position = {0.0F, 3.0F, 0.0F}, .mass = 10.0F, .point = {0.0F, 2.5F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .damping = 20.0F, .stiffness = 400.0F});
+            crane.emplace(world, options);
+        }
+
+        for (int step = 0; step < 600; ++step) {
+            world.step(kStep);
+        }
+
+        return boat.getPosition().y;
+    }
+
+    // How far the end of an arm of one meter stands from the point of the wall that holds it.
+    [[nodiscard]] static float gapOnWall(const Articulation3D& arm, const Body& wall) {
+        const Body::Transform link = arm.getLink(0).getTransform();
+        const math::Vec3 onLink = link.position + link.rotation.rotate({-0.5F, 0.0F, 0.0F});
+        return (onLink - (wall.getPosition() + math::Vec3{0.5F, 0.0F, 0.0F})).getLength();
     }
 
     static void addGround(World& world, const std::shared_ptr<const CollisionShape3D>& shape) {
@@ -302,6 +330,63 @@ TEST_F(Articulation3DTest, FallsWithTheDynamicBodyItHangsFrom) {
     EXPECT_NEAR(carrier.getPosition().y, 20.0F + 0.5F * gravity * seconds * seconds, 0.05F);
 }
 
+TEST_F(Articulation3DTest, FloatsTheBoatThatCarriesItDeeperByItsWeight) {
+    EXPECT_NEAR(floatBoat(false), 0.0F, 0.01F);
+    EXPECT_NEAR(floatBoat(true), -0.125F, 0.02F);
+}
+
+TEST_F(Articulation3DTest, PressesTheBodyThatCarriesItOntoTheGroundWithItsWeight) {
+    // A cart of 10 kilograms holds 30 kilograms on a fixed joint, so a push of half the friction of the whole cannot slide it, while it would slide a cart that pressed the ground with its own weight alone.
+    World world({}, backend);
+    world.addBody({.type = Body::Type::Static, .shape = box({20.0F, 1.0F, 20.0F}), .position = {0.0F, -0.5F, 0.0F}, .friction = 0.5F});
+    Body cart = world.addBody({.shape = box({1.0F, 0.5F, 1.0F}), .position = {0.0F, 0.25F, 0.0F}, .mass = 10.0F, .friction = 0.5F});
+    Articulation3D load(world, {.links = {{.joint = Articulation3D::JointType::Fixed, .shape = box({0.5F, 0.5F, 0.5F}), .position = {0.0F, 0.75F, 0.0F}, .mass = 30.0F, .point = {0.0F, 0.5F, 0.0F}}}, .parent = cart});
+    const float push = 0.25F * 40.0F * math::Math::kStandardGravity;
+    for (int step = 0; step < 60; ++step) {
+        cart.applyForce({push, 0.0F, 0.0F});
+        world.step(kStep);
+    }
+
+    EXPECT_LT(std::abs(cart.getPosition().x), 0.01F);
+    EXPECT_NEAR(cart.getPosition().y, 0.25F, 0.02F);
+    EXPECT_NEAR(load.getLink(0).getPosition().y - cart.getPosition().y, 0.5F, 1.0e-3F);
+}
+
+TEST_F(Articulation3DTest, SwingsBackWhenTheKinematicPlatformThatCarriesItStarts) {
+    // A rod of one meter on a pivot at its top end turns at one and a half times the jump of the speed of the pivot over its length, and the platform moves as the app asked.
+    World world({}, backend);
+    Body platform = world.addBody({.type = Body::Type::Kinematic, .shape = box({1.0F, 0.2F, 1.0F}), .position = {0.0F, 5.0F, 0.0F}});
+    Articulation3D pendulum(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box({0.1F, 1.0F, 0.1F}), .position = {0.0F, 4.4F, 0.0F}, .mass = 1.0F, .point = {0.0F, 4.9F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}}}, .parent = platform});
+    platform.setLinearVelocity({2.0F, 0.0F, 0.0F});
+    world.step(kStep);
+    EXPECT_NEAR(pendulum.getJointVelocity(0), -3.0F, 0.3F);
+
+    for (int step = 1; step < 60; ++step) {
+        world.step(kStep);
+    }
+
+    const Body::Transform rod = pendulum.getLink(0).getTransform();
+    const math::Vec3 top = rod.position + rod.rotation.rotate({0.0F, 0.5F, 0.0F});
+    EXPECT_NEAR(platform.getPosition().x, 2.0F, 1.0e-3F);
+    EXPECT_LT((top - (platform.getPosition() + math::Vec3{0.0F, -0.1F, 0.0F})).getLength(), 1.0e-3F);
+}
+
+TEST_F(Articulation3DTest, HoldsItsBaseOnAStaticBodyThatTheAppPlaces) {
+    World world({}, backend);
+    Body wall = world.addBody({.type = Body::Type::Static, .shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 2.0F, 0.0F}});
+    Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box({1.0F, 0.1F, 0.1F}), .position = {1.0F, 2.0F, 0.0F}, .mass = 2.0F, .point = {0.5F, 2.0F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .damping = 0.5F}}, .parent = wall});
+    for (int step = 0; step < 30; ++step) {
+        world.step(kStep);
+    }
+
+    EXPECT_LT(arm.getJointPosition(0), -0.1F);
+    EXPECT_LT(gapOnWall(arm, wall), 1.0e-3F);
+    wall.setTransform({.position = {3.0F, 2.0F, 0.0F}});
+    world.step(kStep);
+    EXPECT_LT(gapOnWall(arm, wall), 1.0e-3F);
+    EXPECT_EQ(wall.getPosition(), (math::Vec3{3.0F, 2.0F, 0.0F}));
+}
+
 TEST_F(Articulation3DTest, PlacesAndMovesAFreeRootThroughItsSetters) {
     World world({}, backend);
     world.setGravity({});
@@ -397,11 +482,12 @@ TEST_F(Articulation3DTest, RefusesOptionsWithSentencesThatNameThem) {
     EXPECT_EQ(refusal(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = shape, .swingLimit = 0.5F}}}), "Link 1 of a 3D articulation has a \"swingLimit\", which only a spherical joint takes.");
     EXPECT_EQ(refusal(world, {.links = {{.shape = shape, .lower = 0.5F, .upper = -0.5F}}}), "Link 1 of a 3D articulation has a \"lower\" limit above its \"upper\" limit.");
     EXPECT_EQ(refusal(world, {.links = {{.shape = backend.createShape({.geometry = CollisionShape3D::Plane{}})}}}), "Link 1 of a 3D articulation needs a \"shape\" with a volume, such as a box, a capsule or a convex hull.");
-    const Body ground = world.addBody({.type = Body::Type::Static, .shape = shape});
+    World other({}, backend);
+    const Body foreign = other.addBody({.shape = shape});
     const Body crate = world.addBody({.shape = shape, .position = {0.0F, 2.0F, 0.0F}});
-    EXPECT_EQ(refusal(world, {.links = {{.shape = shape}}, .parent = ground}), "The \"parent\" of a 3D articulation must be a dynamic body of its world, which the tree and the body move together. A root that holds still needs no parent.");
+    EXPECT_EQ(refusal(world, {.links = {{.shape = shape}}, .parent = foreign}), "The \"parent\" of a 3D articulation must be a live body of its world, which carries the root of the tree. A root that holds to the world needs no parent.");
     EXPECT_EQ(refusal(world, {.links = {{.joint = Articulation3D::JointType::Free, .shape = shape}}, .parent = crate}), "The root of a 3D articulation that hangs from a \"parent\" needs a joint to it, such as \"fixed\", \"revolute\" or \"spherical\", instead of \"free\".");
-    EXPECT_EQ(world.getStats().bodies, 2);
+    EXPECT_EQ(world.getStats().bodies, 1);
 }
 
 } // namespace haylen::physics3d

@@ -71,6 +71,12 @@ class Simulation {
         std::optional<std::uint32_t> child{};
     };
 
+    // A force and a torque about the center of mass of a body.
+    struct Forces {
+        math::Vec3 force{};
+        math::Vec3 torque{};
+    };
+
     // Who a body belongs to.
     enum class BodyOwner : std::uint8_t {
         World,
@@ -207,6 +213,13 @@ class Simulation {
 
     // Floats a dynamic body that the world checked for the next step of the time, with the gravity of the world, and tells whether any of it lies under the surface.
     virtual bool applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 gravity, float deltaSeconds, bool wake) = 0;
+
+    // Takes the force and the torque about the center of mass that pushes gave a dynamic body that the world checked for the next step, and clears them, so a helper that moves the body itself applies them in their place, such as an articulation with the body that carries it.
+    [[nodiscard]] virtual Forces takeBodyForces(BodyId id) = 0;
+
+    // Lets two bodies pass through each other until the pair is removed as often as it was added, such as the links of an articulation and the body that carries it, which the articulation keeps apart itself.
+    virtual void addIgnoredPair(BodyId first, BodyId second) = 0;
+    virtual void removeIgnoredPair(BodyId first, BodyId second) = 0;
 
     [[nodiscard]] virtual Body::Events getBodyEvents(BodyId id) const = 0;
     virtual void setBodyEvents(BodyId id, const Body::Events& value) = 0;

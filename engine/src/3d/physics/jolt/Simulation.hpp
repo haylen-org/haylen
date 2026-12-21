@@ -83,6 +83,9 @@ class Simulation final : public physics3d::Simulation {
     void pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) override;
     [[nodiscard]] math::Box3D getBodyBounds(BodyId id) const override;
     bool applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 gravity, float deltaSeconds, bool wake) override;
+    [[nodiscard]] Forces takeBodyForces(BodyId id) override;
+    void addIgnoredPair(BodyId first, BodyId second) override;
+    void removeIgnoredPair(BodyId first, BodyId second) override;
     [[nodiscard]] std::shared_ptr<const physics3d::CollisionShape3D> getBodyShape(BodyId id) const override;
     void setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
     [[nodiscard]] Body::Events getBodyEvents(BodyId id) const override;

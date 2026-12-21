@@ -289,6 +289,15 @@ class BackendRegistryTest : public ::testing::Test {
             bool applyBuoyancy(BodyId, const Body::Water&, math::Vec3, float, bool) override {
                 throw std::logic_error(kNoBodies);
             }
+            [[nodiscard]] Forces takeBodyForces(BodyId) override {
+                throw std::logic_error(kNoBodies);
+            }
+            void addIgnoredPair(BodyId, BodyId) override {
+                throw std::logic_error(kNoBodies);
+            }
+            void removeIgnoredPair(BodyId, BodyId) override {
+                throw std::logic_error(kNoBodies);
+            }
             [[nodiscard]] Body::Events getBodyEvents(BodyId) const override {
                 throw std::logic_error(kNoBodies);
             }

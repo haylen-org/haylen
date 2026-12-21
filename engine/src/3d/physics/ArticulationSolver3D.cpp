@@ -8,9 +8,30 @@ namespace haylen::physics3d {
 
 void ArticulationSolver3D::reset(std::size_t count) {
     degrees = count;
+    held = 0;
     matrix.assign(count * count, 0.0);
     rows.clear();
     jacobians.clear();
+}
+
+// Each row of the rest moves by what the held degrees take, and the held rows and columns turn into those of the identity, which keeps the matrix positive definite.
+void ArticulationSolver3D::prescribe(std::span<const double> values, std::span<double> momentum) {
+    held = values.size();
+    for (std::size_t row = held; row < degrees; ++row) {
+        for (std::size_t column = 0; column < held; ++column) {
+            momentum[row] -= matrix[row * degrees + column] * values[column];
+            matrix[row * degrees + column] = 0.0;
+            matrix[column * degrees + row] = 0.0;
+        }
+    }
+
+    for (std::size_t row = 0; row < held; ++row) {
+        for (std::size_t column = 0; column < held; ++column) {
+            matrix[row * degrees + column] = row == column ? 1.0 : 0.0;
+        }
+
+        momentum[row] = values[row];
+    }
 }
 
 // The Cholesky factor of the lower triangle replaces the matrix in place, row by row.
@@ -95,7 +116,7 @@ double ArticulationSolver3D::bodyResponse(const Row& row) const noexcept {
     return static_cast<double>(state.inverseMass) + static_cast<double>(math::Vec3::dot(row.body->arm, turn));
 }
 
-// The response of a row is how the velocities of the tree move for a unit impulse along it, and its effective mass turns a missing velocity into the impulse that makes it up.
+// The response of a row is how the velocities of the tree move for a unit impulse along it, which never moves the held degrees, and its effective mass turns a missing velocity into the impulse that makes it up.
 void ArticulationSolver3D::prepareRows() {
     responses.assign(jacobians.begin(), jacobians.end());
     effectiveMasses.assign(rows.size(), 0.0);
@@ -103,6 +124,7 @@ void ArticulationSolver3D::prepareRows() {
     for (std::size_t index = 0; index < rows.size(); ++index) {
         const std::span<double> response = std::span<double>(responses).subspan(index * degrees, degrees);
         solve(response);
+        std::fill_n(response.begin(), held, 0.0);
         const double inverse = dot(getJacobian(index), response) + bodyResponse(rows[index]);
         effectiveMasses[index] = inverse > 0.0 ? 1.0 / inverse : 0.0;
     }

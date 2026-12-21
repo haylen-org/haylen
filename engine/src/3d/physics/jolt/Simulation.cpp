@@ -779,6 +779,22 @@ bool Simulation::applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 g
     return body.ApplyBuoyancyImpulse(surface, normal, water.buoyancy, water.linearDrag, water.angularDrag, flow, pull, deltaSeconds);
 }
 
+Simulation::Forces Simulation::takeBodyForces(BodyId id) {
+    JPH::Body& body = getBody(id);
+    const Forces forces{.force = Converter::fromJolt(body.GetAccumulatedForce()), .torque = Converter::fromJolt(body.GetAccumulatedTorque())};
+    body.ResetForce();
+    body.ResetTorque();
+    return forces;
+}
+
+void Simulation::addIgnoredPair(BodyId first, BodyId second) {
+    contacts.addPair(first, second);
+}
+
+void Simulation::removeIgnoredPair(BodyId first, BodyId second) {
+    contacts.removePair(first, second);
+}
+
 math::Box3D Simulation::getBodyBounds(BodyId id) const {
     return Converter::fromJolt(getBody(id).GetWorldSpaceBounds());
 }

@@ -2040,7 +2040,7 @@ Makes an articulation of the links that `links` lists from the root down and ret
 | `substeps` | integer | `4` | The parts each step splits into, from 1 to 16. More keep light links under a heavy pull steady. |
 | `iterations` | integer | `8` | The passes over the contacts and limits in each substep, from 1 to 64. |
 | `category`, `mask`, `group` | as for bodies | as for bodies | The collision filter of every link. The links of one articulation never collide with each other. |
-| `parent` | Body3D | none | A dynamic body of the same world that the root hangs from, which the tree moves and which moves the tree. Without it, the root holds to the world. |
+| `parent` | Body3D | none | A body of the same world that carries the root. A dynamic body and the tree move each other, with the contacts of the body in the solve of the tree, a kinematic body carries the base with its own motion and a static body holds it where it stands. Without it, the root holds to the world. |
 | `sleepEnabled` | boolean | `true` | Whether the tree falls asleep when it rests, as a body does. |
 
 Each link is a table with these keys.
@@ -2063,7 +2063,7 @@ Each link is a table with these keys.
 - An empty `links` raises `A 3D articulation needs the option "links", the links of its tree from the root down.`, and more than 64 raise `A 3D articulation holds at most 64 "links", and it has <count>.`.
 - `substeps` or `iterations` out of range raise `The "substeps" of a 3D articulation go from 1 to 16, and its "iterations" from 1 to 64.`.
 - A `parent` below 1 raises `The "parent" of a link of a 3D articulation is the number of a link listed before it, counting from one.`, a root with a parent raises `The first link of a 3D articulation is its root, which has no "parent".`, and another link without one, or with a parent listed after it, raises `Link <number> of a 3D articulation needs a "parent" listed before it, since only the first link is the root.`.
-- A `parent` that is not a dynamic body of the world raises `The "parent" of a 3D articulation must be a dynamic body of its world, which the tree and the body move together. A root that holds still needs no parent.`, and a `free` root with a parent raises `The root of a 3D articulation that hangs from a "parent" needs a joint to it, such as "fixed", "revolute" or "spherical", instead of "free".`.
+- A `parent` that is not a live body of the world raises `The "parent" of a 3D articulation must be a live body of its world, which carries the root of the tree. A root that holds to the world needs no parent.`, and a `free` root with a parent raises `The root of a 3D articulation that hangs from a "parent" needs a joint to it, such as "fixed", "revolute" or "spherical", instead of "free".`.
 - A link that the joint, shape or values of its table do not fit raises a sentence that starts with `Link <number> of a 3D articulation`, such as `Link 3 of a 3D articulation has a "free" joint, which only the root takes.`, and says what the link needs.
 
 ```lua
@@ -3003,7 +3003,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The "parent" of a link of a 3D articulation is the number of a link listed before it, counting from one.` | Raised by `world:addArticulation`, as its section explains. |
 | `The first link of a 3D articulation is its root, which has no "parent".` | Raised by `world:addArticulation`, as its section explains. |
 | `Link <number> of a 3D articulation needs a "parent" listed before it, since only the first link is the root.` | Raised by `world:addArticulation`, as its section explains. |
-| `The "parent" of a 3D articulation must be a dynamic body of its world, which the tree and the body move together. A root that holds still needs no parent.` | Raised by `world:addArticulation`, as its section explains. |
+| `The "parent" of a 3D articulation must be a live body of its world, which carries the root of the tree. A root that holds to the world needs no parent.` | Raised by `world:addArticulation`, as its section explains. |
 | `The root of a 3D articulation that hangs from a "parent" needs a joint to it, such as "fixed", "revolute" or "spherical", instead of "free".` | Raised by `world:addArticulation`, as its section explains. |
 | `The link of a 3D articulation belongs to the articulation. Change it through the articulation.` | Raised by `articulation:link`, as its section explains. |
 | `Only the free root of a 3D articulation moves where the app places it. A root of another joint follows the world or its parent.` | Raised by `articulation:setRootTransform`, as its section explains. |

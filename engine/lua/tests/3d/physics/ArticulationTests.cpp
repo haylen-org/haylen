@@ -64,6 +64,34 @@ TEST_F(Articulation3DLuaTest, HangsFromABodyFallsAsleepAndPlacesItsFreeRoot) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addArticulation, world, {parent = crate, links = {{joint = 'free', shape = physics3d.newSphere(0.2)}}}) return message:match('The root.*')"), "The root of a 3D articulation that hangs from a \"parent\" needs a joint to it, such as \"fixed\", \"revolute\" or \"spherical\", instead of \"free\".");
 }
 
+TEST_F(Articulation3DLuaTest, SinksTheBoatItRidesAndSwingsOnPlatformsAndWalls) {
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        world = physics3d.newWorld()
+        boat = world:addBody({shape = physics3d.newBox({4, 1, 2}), mass = 100, linearDamping = 0, angularDamping = 0})
+        crane = world:addArticulation({parent = boat, links = {{joint = 'fixed', shape = physics3d.newBox({0.2, 2, 0.2}), position = {0, 1.5, 0}, mass = 25, point = {0, 0.5, 0}}}})
+        platform = world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 0.2, 1}), position = {10, 5, 0}})
+        pendulum = world:addArticulation({parent = platform, links = {{joint = 'revolute', shape = physics3d.newBox({0.1, 1, 0.1}), position = {10, 4.4, 0}, mass = 1, point = {10, 4.9, 0}, axis = {0, 0, 1}}}})
+        wall = world:addBody({type = 'static', shape = physics3d.newBox({1, 1, 1}), position = {-10, 2, 0}})
+        arm = world:addArticulation({parent = wall, links = {{joint = 'revolute', shape = physics3d.newBox({1, 0.1, 0.1}), position = {-9, 2, 0}, mass = 2, point = {-9.5, 2, 0}, axis = {0, 0, 1}}}})
+        platform.linearVelocity = {2, 0, 0}
+        world:step(1 / 60)
+        kick = pendulum:jointVelocity(1)
+        for step = 1, 600 do
+            boat:applyBuoyancy({surface = {0, 0, 0}, buoyancy = 2, linearDrag = 2, angularDrag = 1}, 1 / 60)
+            world:step(1 / 60)
+        end
+    )");
+    // clang-format on
+
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return tostring(math.abs(kick + 3) < 0.3)"), "true");
+    EXPECT_EQ(fixture.lua("return tostring(math.abs(boat.position.y + 0.125) < 0.02)"), "true");
+    EXPECT_EQ(fixture.lua("return tostring(arm:jointPosition(1) < -0.1)"), "true");
+    EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f', wall.position.x, platform.position.x)"), "-10.00 30.03");
+}
+
 TEST_F(Articulation3DLuaTest, RaisesOnBadOptionsWrongJointsAndOnceItIsGone) {
     // clang-format off
     fixture.runLua(R"(
