@@ -379,6 +379,15 @@ TEST_F(ContractServicesTest, EndsEveryJobOnceOnTheFrameThread) {
 
     EXPECT_EQ(resultOf([&] { jobs.cancel(waiting); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(resultOf([&] { jobs.fail("No job runs here."); }), HAYLEN_RESULT_INVALID);
+
+    // A job that ended lets the jobs after it start at once, and its handle stays stale once a new job takes its place, while a handle that no job had is refused.
+    const HaylenHandle later = jobs.schedule(ContractCallback::make<JobsClient::Run>([](const JobsClient::Run&) {}), {.pool = JobsClient::Pool::Task, .queue = 0, .after = after, .owner = 0, .completion = completion(), .next = nullptr});
+    EXPECT_NE(later, blocking);
+    EXPECT_EQ(resultOf([&] { jobs.cancel(blocking); }), HAYLEN_RESULT_STALE);
+    const std::array unknown{later + 1000};
+    EXPECT_EQ(resultOf([&] { (void)jobs.schedule(ContractCallback::make<JobsClient::Run>([](const JobsClient::Run&) {}), {.pool = JobsClient::Pool::Task, .queue = 0, .after = unknown, .owner = 0, .completion = {}, .next = nullptr}); }), HAYLEN_RESULT_STALE);
+    ASSERT_TRUE(fixture.frameUntil([&ended] { return ended.size() == 4; }));
+    EXPECT_EQ(ended.back().job, later);
 }
 
 TEST_F(ContractServicesTest, ReadsSkipsAndRefusesTheStructsThatACallChains) {

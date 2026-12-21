@@ -5,13 +5,13 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JobsProvider.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/SerialQueue.hpp"
+#include "haylen/core/SlotMap.hpp"
 #include "haylen/core/TaskHandle.hpp"
 
 namespace haylen::core {
@@ -53,10 +53,8 @@ class JobsService final : public JobsProvider {
 
     JobSystem& jobs;
     const LifetimesService& lifetimes;
-    std::unordered_map<HaylenHandle, std::shared_ptr<Record>> records;
-    std::unordered_map<HaylenHandle, std::unique_ptr<SerialQueue>> queues;
-    HaylenHandle nextJob = 1;
-    HaylenHandle nextQueue = 1;
+    SlotMap<std::shared_ptr<Record>> records;
+    SlotMap<std::unique_ptr<SerialQueue>> queues;
 };
 
 } // namespace haylen::core

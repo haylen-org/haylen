@@ -12,10 +12,12 @@ namespace haylen::core {
 
 // The pools stopped before the engine lets the service go, so no worker runs a job any more, and the callbacks of the jobs that never ended are released here, on the frame thread.
 JobsService::~JobsService() {
-    for (const auto& entry : records) {
-        entry.second->work.release();
-        entry.second->completion.release();
-    }
+    // clang-format off
+    records.removeAll([](const std::shared_ptr<Record>& record) {
+        record->work.release();
+        record->completion.release();
+    });
+    // clang-format on
 }
 
 HaylenHandle JobsService::schedule(HaylenCallback work, const JobsClient::Options& options) {
@@ -37,30 +39,36 @@ HaylenHandle JobsService::schedule(HaylenCallback work, const JobsClient::Option
     std::vector<TaskHandle> after;
     after.reserve(options.after.size());
     for (const HaylenHandle earlier : options.after) {
-        if (earlier == 0 || earlier >= nextJob) {
+        if (!records.hasAnswered(earlier)) {
             throw ContractError(HAYLEN_RESULT_STALE, std::format("The job {} that a job runs after was never scheduled.", earlier));
         }
 
         // A job that ended is no longer kept, and a job that runs after it starts at once.
-        if (const auto found = records.find(earlier); found != records.end()) {
-            after.push_back(found->second->task);
+        if (const std::shared_ptr<Record>* found = records.find(earlier)) {
+            after.push_back((*found)->task);
         }
     }
 
     SerialQueue* queue = nullptr;
     if (options.queue != 0) {
-        const auto found = queues.find(options.queue);
-        if (found == queues.end()) {
+        std::unique_ptr<SerialQueue>* found = queues.find(options.queue);
+        if (found == nullptr) {
             throw ContractError(HAYLEN_RESULT_STALE, std::format("The queue {} does not exist.", options.queue));
         }
 
-        queue = found->second.get();
+        queue = found->get();
     }
 
-    record->id = nextJob++;
+    // The work of the job reads its handle, so the job takes its place before it is scheduled and leaves it when scheduling fails.
+    record->id = records.add(record);
     const auto task = [this, record] { run(record); };
-    record->task = queue != nullptr ? queue->post(task) : jobs.schedule(task, {.after = after, .owner = {}, .pool = pool});
-    records.emplace(record->id, record);
+    try {
+        record->task = queue != nullptr ? queue->post(task) : jobs.schedule(task, {.after = after, .owner = {}, .pool = pool});
+    } catch (...) {
+        (void)records.remove(record->id);
+        throw;
+    }
+
     return record->id;
 }
 
@@ -74,23 +82,21 @@ void JobsService::fail(std::string_view message) {
 }
 
 void JobsService::cancel(HaylenHandle job) {
-    const auto found = records.find(job);
-    if (found == records.end()) {
+    const std::shared_ptr<Record>* found = records.find(job);
+    if (found == nullptr) {
         throw ContractError(HAYLEN_RESULT_STALE, std::format("The job {} ended or was never scheduled.", job));
     }
 
-    found->second->cancelled = true;
+    (*found)->cancelled = true;
 }
 
 HaylenHandle JobsService::createQueue(const JobsClient::QueueOptions& options) {
-    const HaylenHandle id = nextQueue++;
-    queues.emplace(id, std::make_unique<SerialQueue>(jobs, toPool(options.pool)));
-    return id;
+    return queues.add(std::make_unique<SerialQueue>(jobs, toPool(options.pool)));
 }
 
 // The jobs that a queue holds keep running after it goes, one at a time, since each one runs after the one before it.
 void JobsService::destroyQueue(HaylenHandle queue) {
-    if (queues.erase(queue) == 0) {
+    if (!queues.remove(queue)) {
         throw ContractError(HAYLEN_RESULT_STALE, std::format("The queue {} does not exist.", queue));
     }
 }
@@ -135,7 +141,7 @@ void JobsService::run(const std::shared_ptr<Record>& held) {
 }
 
 void JobsService::finish(Record& record, JobsClient::Outcome outcome) {
-    records.erase(record.id);
+    (void)records.remove(record.id);
     record.work.release();
 
     ContractCallback completion = std::move(record.completion);

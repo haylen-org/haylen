@@ -1,6 +1,5 @@
 #include "scenes/SceneTypesService.hpp"
 
-#include <algorithm>
 #include <format>
 
 #include "core/kernel/LifetimesService.hpp"
@@ -20,31 +19,32 @@ HaylenHandle SceneTypesService::add(std::string_view name, SceneTypeClient type,
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A type of scene named \"{}\" already exists. Give the type a name of its own.", name));
     }
 
-    const HaylenHandle id = next++;
-    added.emplace(id, Entry{.name = std::string(name), .type = type, .owner = lifetime});
-    return id;
+    return added.add(Entry{.name = std::string(name), .type = type, .owner = lifetime});
 }
 
 void SceneTypesService::remove(HaylenHandle type) {
-    const auto found = added.find(type);
-    if (found == added.end() || found->second.owner.isEnded()) {
+    const Entry* found = added.find(type);
+    if (found == nullptr || found->owner.isEnded()) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The type of scene {} was removed or its owner ended.", type));
     }
 
-    added.erase(found);
+    (void)added.remove(type);
 }
 
 std::optional<SceneTypeClient> SceneTypesService::find(std::string_view name) const {
-    const auto found = std::ranges::find_if(added, [name](const auto& entry) { return entry.second.name == name && !entry.second.owner.isEnded(); });
-    if (found == added.end()) {
-        return std::nullopt;
-    }
-
-    return found->second.type;
+    std::optional<SceneTypeClient> found;
+    // clang-format off
+    added.forEach([name, &found](HaylenHandle, const Entry& entry) {
+        if (entry.name == name && !entry.owner.isEnded()) {
+            found = entry.type;
+        }
+    });
+    // clang-format on
+    return found;
 }
 
 void SceneTypesService::forgetEnded() {
-    std::erase_if(added, [](const auto& entry) { return entry.second.owner.isEnded(); });
+    added.removeIf([](const Entry& entry) { return entry.owner.isEnded(); });
 }
 
 } // namespace haylen::scenes

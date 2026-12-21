@@ -1,12 +1,12 @@
 #pragma once
 
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/SlotMap.hpp"
 #include "haylen/scenes/SceneTypeClient.hpp"
 #include "haylen/scenes/SceneTypesProvider.hpp"
 
@@ -31,7 +31,7 @@ class SceneTypesService final : public SceneTypesProvider {
     [[nodiscard]] std::optional<SceneTypeClient> find(std::string_view name) const;
 
     // Forgets every type, which the stop of the app needs.
-    void clear() noexcept {
+    void clear() {
         added.clear();
     }
 
@@ -45,8 +45,7 @@ class SceneTypesService final : public SceneTypesProvider {
     void forgetEnded();
 
     const core::LifetimesService* lifetimes = nullptr;
-    std::map<HaylenHandle, Entry> added;
-    HaylenHandle next = 1;
+    core::SlotMap<Entry> added;
 };
 
 } // namespace haylen::scenes

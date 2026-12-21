@@ -38,6 +38,18 @@ template <typename T> class SlotMap final {
         return index ? &*slots[*index].value : nullptr;
     }
 
+    // Whether the map answered the handle once, whose value may have left since, so a handle that no value ever had tells itself apart from one whose value left.
+    [[nodiscard]] bool hasAnswered(HaylenHandle handle) const noexcept {
+        const HaylenHandle place = handle & std::numeric_limits<std::uint32_t>::max();
+        if (place == 0 || place > slots.size()) {
+            return false;
+        }
+
+        const Slot& slot = slots[static_cast<std::size_t>(place - 1)];
+        const auto generation = static_cast<std::uint32_t>(handle >> 32U);
+        return generation < slot.generation || (generation == slot.generation && slot.value.has_value());
+    }
+
     // Removes the value of a handle and returns it, or nothing for a handle whose value left.
     std::optional<T> remove(HaylenHandle handle) {
         const std::optional<std::size_t> index = locate(handle);

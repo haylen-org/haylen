@@ -37,8 +37,8 @@ void ScenesService::pop(const ScenesClient::Change& options) {
 }
 
 HaylenOwner ScenesService::getOwner(HaylenHandle scene) {
-    const auto found = made.find(scene);
-    const std::shared_ptr<PluginScene> alive = found == made.end() ? nullptr : found->second.lock();
+    const std::weak_ptr<PluginScene>* found = made.find(scene);
+    const std::shared_ptr<PluginScene> alive = found == nullptr ? nullptr : found->lock();
     if (!alive) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The scene {} left the stack and unloaded.", scene));
     }
@@ -55,7 +55,7 @@ bool ScenesService::isTransitioning() noexcept {
 }
 
 void ScenesService::forgetEnded() {
-    std::erase_if(made, [](const auto& entry) { return entry.second.expired(); });
+    made.removeIf([](const std::weak_ptr<PluginScene>& scene) { return scene.expired(); });
 }
 
 std::shared_ptr<PluginScene> ScenesService::makeScene(std::string_view type) {
@@ -64,9 +64,10 @@ std::shared_ptr<PluginScene> ScenesService::makeScene(std::string_view type) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("There is no type of scene named \"{}\". Add the type with \"SceneTypes.add\" first.", type));
     }
 
-    const HaylenHandle id = next++;
+    // The scene knows its handle, so its place in the map comes first and holds the scene once it exists.
+    const HaylenHandle id = made.add({});
     auto scene = std::make_shared<PluginScene>(std::string(type), *found, id, *lifetimes);
-    made.emplace(id, scene);
+    *made.find(id) = scene;
     return scene;
 }
 

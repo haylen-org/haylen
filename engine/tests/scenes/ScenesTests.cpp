@@ -238,6 +238,10 @@ TEST_F(ScenesTest, AddsAndRemovesTypesOfScenes) {
     fixture.frames(1);
     types.remove(type);
     EXPECT_EQ(resultOf([&] { types.remove(type); }), HAYLEN_RESULT_STALE);
+    const HaylenHandle other = types.add("test.Other", journal.getClient(), owner);
+    EXPECT_NE(other, type);
+    EXPECT_EQ(resultOf([&] { types.remove(type); }), HAYLEN_RESULT_STALE);
+    types.remove(other);
     EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", change()); }), HAYLEN_RESULT_NOT_FOUND);
     const int updates = journal.updates;
     fixture.frames(1);

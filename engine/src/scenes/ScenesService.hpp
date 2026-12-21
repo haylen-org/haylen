@@ -3,11 +3,11 @@
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <unordered_map>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EasingRegistry.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/SlotMap.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
 #include "haylen/scenes/ScenesProvider.hpp"
 #include "scenes/PluginScene.hpp"
@@ -52,8 +52,7 @@ class ScenesService final : public ScenesProvider {
     const core::Engine* engine = nullptr;
     core::LifetimesService* lifetimes = nullptr;
     core::EasingRegistry standardCurves;
-    std::unordered_map<HaylenHandle, std::weak_ptr<PluginScene>> made;
-    HaylenHandle next = 1;
+    core::SlotMap<std::weak_ptr<PluginScene>> made;
 };
 
 } // namespace haylen::scenes
