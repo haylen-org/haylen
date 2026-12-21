@@ -6,10 +6,10 @@
 #include <cstddef>
 #include <string_view>
 
+#include "core/WideText.hpp"
 #include "platform/Process.hpp"
 #include "platform/windows/WindowsPowerStatus.hpp"
 #include "platform/windows/WindowsSettings.hpp"
-#include "platform/windows/WindowsText.hpp"
 
 namespace haylen::platform {
 
@@ -84,7 +84,7 @@ std::vector<std::string> WindowsSystem::getLanguages() {
     std::vector<std::string> languages;
     for (std::size_t start = 0; start < buffer.size() && buffer[start] != L'\0';) {
         const std::size_t end = buffer.find(L'\0', start);
-        languages.push_back(WindowsText::toUtf8(std::wstring_view(buffer).substr(start, end - start)));
+        languages.push_back(core::WideText::toUtf8(std::wstring_view(buffer).substr(start, end - start)));
         start = end + 1;
     }
 
@@ -113,7 +113,7 @@ std::string WindowsSystem::getTimeZone() {
         return {};
     }
 
-    return WindowsText::toUtf8(std::wstring_view(id.data(), static_cast<std::size_t>(length)));
+    return core::WideText::toUtf8(std::wstring_view(id.data(), static_cast<std::size_t>(length)));
 }
 
 std::uint64_t WindowsSystem::getMemory() {
@@ -140,7 +140,7 @@ std::string WindowsSystem::readMachineText(const wchar_t* key, const wchar_t* na
         return {};
     }
 
-    return WindowsText::toUtf8(value.substr(first, value.find_last_not_of(L' ') - first + 1));
+    return core::WideText::toUtf8(value.substr(first, value.find_last_not_of(L' ') - first + 1));
 }
 
 } // namespace haylen::platform

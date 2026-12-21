@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Utf8.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
@@ -21,7 +22,6 @@
 #include "platform/ContractWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
-#include "platform/TextHelper.hpp"
 #include "platform/sdl/Runtime.hpp"
 
 namespace haylen::platform::sdl {
@@ -241,7 +241,7 @@ void WindowService::coverDisplay(const FullscreenRequest::Destination& destinati
 
 // The windows of the systems take only UTF-8 titles, and the one of macOS ends the app on any other.
 void WindowService::setTitle(std::string_view value) noexcept {
-    SDL_SetWindowTitle(Runtime::find()->getWindow().get(), TextHelper::toValidUtf8(value).c_str());
+    SDL_SetWindowTitle(Runtime::find()->getWindow().get(), core::Utf8::toValid(value).c_str());
 }
 
 void WindowService::setCursor(WindowClient::Cursor value) noexcept {

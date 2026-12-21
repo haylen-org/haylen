@@ -3,9 +3,9 @@
 #include <thread>
 #include <utility>
 
+#include "core/WideText.hpp"
 #include "haylen/core/Log.hpp"
 #include "platform/SystemStateService.hpp"
-#include "platform/windows/WindowsText.hpp"
 
 namespace haylen::platform {
 
@@ -35,7 +35,7 @@ void WindowsLinks::listen(std::string_view identifier) {
 std::wstring WindowsLinks::getPipeName(std::string_view identifier) {
     DWORD session = 0;
     ProcessIdToSessionId(GetCurrentProcessId(), &session);
-    return L"\\\\.\\pipe\\haylen-links-" + WindowsText::toWide(identifier) + L"-" + std::to_wstring(session);
+    return L"\\\\.\\pipe\\haylen-links-" + core::WideText::toWide(identifier) + L"-" + std::to_wstring(session);
 }
 
 // The first instance of the pipe belongs to the first app that runs, and the next instance waits before the one that read a link closes, so a link always finds the pipe.

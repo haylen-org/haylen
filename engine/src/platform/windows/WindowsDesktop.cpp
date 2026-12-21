@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/WideText.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -16,7 +17,6 @@
 #include "platform/Player.hpp"
 #include "platform/windows/WindowsAccessibility.hpp"
 #include "platform/windows/WindowsSystem.hpp"
-#include "platform/windows/WindowsText.hpp"
 
 namespace haylen::platform {
 
@@ -102,7 +102,7 @@ void WindowsDesktop::setFrame(const math::Rect& value) {
 
 // The paths of the display configuration join the source that a monitor of the desktop draws from to the monitor itself, whose device path stays the same across runs and reconnections and whose friendly name the settings of Windows show. A source without a path, such as the display of a remote session, keeps the name of its device as its id, and a monitor without a friendly name keeps it as its name.
 WindowsDesktop::Identity WindowsDesktop::identify(std::wstring_view device) {
-    Identity identity{.id = WindowsText::toUtf8(device), .name = WindowsText::toUtf8(device)};
+    Identity identity{.id = core::WideText::toUtf8(device), .name = core::WideText::toUtf8(device)};
     UINT32 pathCount = 0;
     UINT32 modeCount = 0;
     if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS) {
@@ -129,9 +129,9 @@ WindowsDesktop::Identity WindowsDesktop::identify(std::wstring_view device) {
             continue;
         }
 
-        identity.id = WindowsText::toUtf8(target.monitorDevicePath);
+        identity.id = core::WideText::toUtf8(target.monitorDevicePath);
         if (target.monitorFriendlyDeviceName[0] != L'\0') {
-            identity.name = WindowsText::toUtf8(target.monitorFriendlyDeviceName);
+            identity.name = core::WideText::toUtf8(target.monitorFriendlyDeviceName);
         }
 
         return identity;

@@ -7,8 +7,8 @@
 
 #include <string>
 
+#include "core/WideText.hpp"
 #include "platform/windows/WindowsFontText.hpp"
-#include "platform/windows/WindowsText.hpp"
 
 namespace haylen::platform {
 
@@ -73,7 +73,7 @@ std::optional<SystemFont> WindowsFonts::find(char32_t codePoint) {
     path.resize(pathLength);
 
     const int index = static_cast<int>(face->GetIndex());
-    return SystemFont{.name = WindowsText::toUtf8(path) + "#" + std::to_string(index), .file = std::filesystem::path(path), .face = index};
+    return SystemFont{.name = core::WideText::toUtf8(path) + "#" + std::to_string(index), .file = std::filesystem::path(path), .face = index};
 }
 
 } // namespace haylen::platform

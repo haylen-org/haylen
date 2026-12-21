@@ -5,9 +5,9 @@
 #include <unordered_set>
 #include <utility>
 
+#include "core/WideText.hpp"
 #include "platform/windows/WindowsAccessibilityElement.hpp"
 #include "platform/windows/WindowsAccessibilityRoot.hpp"
-#include "platform/windows/WindowsText.hpp"
 
 namespace haylen::platform {
 
@@ -55,7 +55,7 @@ void WindowsAccessibilityTree::announce(std::string_view text, bool interrupt) {
         return;
     }
 
-    const std::wstring wide = WindowsText::toWide(text);
+    const std::wstring wide = core::WideText::toWide(text);
     BSTR displayString = SysAllocString(wide.c_str());
     BSTR activityId = SysAllocString(L"haylen.announcement");
     UiaRaiseNotificationEvent(getRoot().Get(), NotificationKind_Other, interrupt ? NotificationProcessing_ImportantMostRecent : NotificationProcessing_All, displayString, activityId);
@@ -196,11 +196,11 @@ void WindowsAccessibilityTree::follow(const AccessibilityElements& source, const
 std::vector<WindowsAccessibilityTree::Change> WindowsAccessibilityTree::compare(const AccessibilityElement& before, const AccessibilityElement& after) {
     std::vector<Change> changes;
     if (before.label != after.label) {
-        changes.push_back({.id = after.id, .property = UIA_NamePropertyId, .before = WindowsText::toWide(before.label), .after = WindowsText::toWide(after.label)});
+        changes.push_back({.id = after.id, .property = UIA_NamePropertyId, .before = core::WideText::toWide(before.label), .after = core::WideText::toWide(after.label)});
     }
 
     if (before.value != after.value && WindowsAccessibilityElement::hasPattern(after, UIA_ValuePatternId)) {
-        changes.push_back({.id = after.id, .property = UIA_ValueValuePropertyId, .before = WindowsText::toWide(before.value), .after = WindowsText::toWide(after.value)});
+        changes.push_back({.id = after.id, .property = UIA_ValueValuePropertyId, .before = core::WideText::toWide(before.value), .after = core::WideText::toWide(after.value)});
     }
 
     if (before.value != after.value && WindowsAccessibilityElement::hasRange(after)) {

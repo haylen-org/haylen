@@ -3,12 +3,12 @@
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_stdinc.h>
 
-#include "platform/TextHelper.hpp"
+#include "haylen/core/Utf8.hpp"
 
 namespace haylen::platform::sdl {
 
 void Clipboard::write(std::string_view text, const std::function<void(SystemAnswer answer)>& callback) {
-    if (!SDL_SetClipboardText(TextHelper::toValidUtf8(text).c_str())) {
+    if (!SDL_SetClipboardText(core::Utf8::toValid(text).c_str())) {
         callback({.state = SystemAnswer::State::Unsupported, .message = "The clipboard could not be written, since the system refused it."});
         return;
     }

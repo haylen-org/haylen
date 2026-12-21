@@ -5,11 +5,11 @@
 #include <cmath>
 #include <cstring>
 
+#include "haylen/core/Utf8.hpp"
 #include "haylen/core/Version.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemStateService.hpp"
-#include "platform/TextHelper.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 #include "platform/linux/X11Desktop.hpp"
 
@@ -226,7 +226,7 @@ void LinuxAccessibility::update(const std::shared_ptr<const AccessibilityElement
 // The window announces the text with the politeness of a live region, as screen readers that read the announcements of AT-SPI expect.
 void LinuxAccessibility::announce(std::string_view text, bool interrupt) {
     if (bus != nullptr) {
-        emit({.kind = Object::Kind::Window}, kObjectEvents, "Announcement", "", interrupt ? kAssertive : kPolite, 0, newVariant("s", TextHelper::toValidUtf8(text).c_str()));
+        emit({.kind = Object::Kind::Window}, kObjectEvents, "Announcement", "", interrupt ? kAssertive : kPolite, 0, newVariant("s", core::Utf8::toValid(text).c_str()));
     }
 }
 
@@ -509,7 +509,7 @@ void* LinuxAccessibility::readProperty(void*, const char*, const char* path, con
 
             if (name == "HelpText") {
                 const std::optional<AccessibilityElement> element = findElement(object.id);
-                return newVariant("s", object.kind == Object::Kind::Element && element ? TextHelper::toValidUtf8(element->hint).c_str() : "");
+                return newVariant("s", object.kind == Object::Kind::Element && element ? core::Utf8::toValid(element->hint).c_str() : "");
             }
 
             return newVariant("s", "");
@@ -523,7 +523,7 @@ void* LinuxAccessibility::readProperty(void*, const char*, const char* path, con
         if (std::strcmp(interface, kValue) == 0) {
             // The engine knows the number of a value and not its range, so the range is the value itself and the text says the rest.
             const std::optional<AccessibilityElement> element = findElement(object.id);
-            const std::string text = element ? TextHelper::toValidUtf8(element->value) : std::string();
+            const std::string text = element ? core::Utf8::toValid(element->value) : std::string();
             if (name == "Text") {
                 return newVariant("s", text.c_str());
             }
@@ -703,11 +703,11 @@ std::vector<const char*> LinuxAccessibility::getInterfaces(const Object& object)
 
 std::string LinuxAccessibility::getName(const Object& object) {
     if (object.kind == Object::Kind::Root || object.kind == Object::Kind::Window) {
-        return TextHelper::toValidUtf8(X11Desktop::getTitle());
+        return core::Utf8::toValid(X11Desktop::getTitle());
     }
 
     const std::optional<AccessibilityElement> element = findElement(object.id);
-    return element ? TextHelper::toValidUtf8(element->label) : std::string();
+    return element ? core::Utf8::toValid(element->label) : std::string();
 }
 
 // The value of an element that serves no value interface, such as the text of a field, comes before its hint.
@@ -718,10 +718,10 @@ std::string LinuxAccessibility::getDescription(const Object& object) {
     }
 
     if (hasValue(*element) || element->value.empty()) {
-        return TextHelper::toValidUtf8(element->hint);
+        return core::Utf8::toValid(element->hint);
     }
 
-    return TextHelper::toValidUtf8(element->hint.empty() ? element->value : element->value + ". " + element->hint);
+    return core::Utf8::toValid(element->hint.empty() ? element->value : element->value + ". " + element->hint);
 }
 
 std::uint32_t LinuxAccessibility::getRole(const Object& object) {
@@ -869,7 +869,7 @@ void LinuxAccessibility::announceChild(const LinuxToldElements::ChildChange& cha
 void LinuxAccessibility::announceProperties(const AccessibilityElement& before, const AccessibilityElement& after) {
     const Object object{.kind = Object::Kind::Element, .id = after.id};
     if (after.label != before.label) {
-        emit(object, kObjectEvents, "PropertyChange", "accessible-name", 0, 0, newVariant("s", TextHelper::toValidUtf8(after.label).c_str()));
+        emit(object, kObjectEvents, "PropertyChange", "accessible-name", 0, 0, newVariant("s", core::Utf8::toValid(after.label).c_str()));
     }
 
     if (hasValue(after) && after.value != before.value) {
