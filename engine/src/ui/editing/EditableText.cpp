@@ -473,8 +473,7 @@ bool EditableText::keepCaret(Context& context, TextSession& session, math::Vec2 
         }
 
         context.requestFrame();
-        const double lit = now - blinkStart - kBlinkPause;
-        if (lit <= 0.0 || std::fmod(lit, kBlinkCycle) <= kBlinkShown) {
+        if (isCaretShown(now, blinkStart)) {
             shown = math::Rect2D{caret.x - width * 0.5F, caret.y, width, caret.height}.translated(math::Vec2{} - offset);
         }
 
@@ -527,14 +526,6 @@ void EditableText::placeHandles(TextSession& session, ItemStack::Id id, const Ge
     const math::Rect2D end = view.getCaret(toView(range.getTo())).main.translated(origin);
     const math::Rect2D moving = view.getCaret(toView(range.head)).main.translated(origin);
     session.placeHandles(id, {.start = start, .end = end, .moving = moving, .clip = geometry.inner}, look);
-}
-
-bool EditableText::isSameFade(const std::optional<graphics2d::Renderer2D::Fade>& first, const std::optional<graphics2d::Renderer2D::Fade>& second) noexcept {
-    if (!first || !second) {
-        return first.has_value() == second.has_value();
-    }
-
-    return first->length == second->length && first->left == second->left && first->top == second->top && first->right == second->right && first->bottom == second->bottom;
 }
 
 math::Rect2D EditableText::getMenuTarget(const Look& shown, const math::Rect2D& caret) {
@@ -700,7 +691,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     result.submitted = submitted;
     result.cancelled = cancelled;
     result.ended = wasEditing && !editingNow;
-    if (look.surface != shownSurface || look.focused != editingNow || look.invalid != options.invalid || look.bounds != painted || look.inner != inner || look.barShown != barShown || !isSameFade(look.fade, fade)) {
+    if (look.surface != shownSurface || look.focused != editingNow || look.invalid != options.invalid || look.bounds != painted || look.inner != inner || look.barShown != barShown || !ScrollFade::isSame(look.fade, fade)) {
         look.surface = shownSurface;
         look.focused = editingNow;
         look.invalid = options.invalid;
@@ -810,6 +801,11 @@ void EditableText::paintCaret(Painter& painter, Context& context, const Look& sh
     if (shown.caret) {
         Surfaces::fill(painter, *shown.caret, context.getColor(Theme::Color::Caret), 0.0F);
     }
+}
+
+bool EditableText::isCaretShown(double now, double moved) noexcept {
+    const double lit = now - moved - kBlinkPause;
+    return lit <= 0.0 || std::fmod(lit, kBlinkCycle) <= kBlinkShown;
 }
 
 // The field measures a line of its font where `update` places its text in bounds of the size, without a scroll bar and before the text scrolls.

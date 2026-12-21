@@ -18,7 +18,7 @@
 
 namespace haylen::ui {
 
-class TextView;
+class ShownText;
 
 // Edits the text of a field as transactions on a document: typing, deleting, moving and selecting by the keyboard, a mouse and a finger, the clipboard, and undo and redo through the history of the document. Every range of the selection takes each command, so the editors with several carets share the same rules. The caret moves on screen through the view of the text as it shows, so the arrows follow the direction of every run, and it moves in reading order without one. Positions are byte offsets of the document, and the view counts code points.
 class TextEditing final {
@@ -71,32 +71,46 @@ class TextEditing final {
         std::size_t maxLength = 0;
     };
 
-    // What a command reads besides the document: the view of the text as it shows, which moves the caret on screen, the height of a page in the points of that view, the text on the clipboard that a paste inserts, and the time in seconds, which joins quick edits of one kind into one step of undo.
+    // What a command reads besides the document: the text as it shows, which moves the caret on screen, the height of a page in the points of that view, the text on the clipboard that a paste inserts, and the time in seconds, which joins quick edits of one kind into one step of undo.
     struct Surroundings {
-        const TextView* view = nullptr;
+        const ShownText* view = nullptr;
         float page = 0.0F;
         std::string_view clipboard{};
         double time = 0.0;
     };
 
-    // What an edit changed, and for a copy or a cut the text that goes on the clipboard.
+    // What an edit changed, the changes of its text, which apply to the document before it, and for a copy or a cut the text that goes on the clipboard.
     struct Result {
         bool textChanged = false;
         bool selectionChanged = false;
         std::optional<std::string> copied{};
+        std::optional<text::ChangeSet> changes{};
 
         [[nodiscard]] bool isChanged() const noexcept {
             return textChanged || selectionChanged;
         }
 
-        // Adds what a later edit changed, whose copied text replaces the one before.
+        // Adds what a later edit changed, whose changes follow these and whose copied text replaces the one before.
         void merge(Result later) {
             textChanged = textChanged || later.textChanged;
             selectionChanged = selectionChanged || later.selectionChanged;
             if (later.copied) {
                 copied = std::move(later.copied);
             }
+
+            if (changes && later.changes) {
+                changes = changes->compose(*later.changes);
+            } else if (later.changes) {
+                changes = std::move(later.changes);
+            }
         }
+    };
+
+    // The document, the selection and the history of the editing, which an editor keeps for a document it stops showing and brings back when it shows the document again.
+    struct State {
+        text::Document document;
+        text::Selection selection;
+        text::History history;
     };
 
     TextEditing() = default;
@@ -121,6 +135,15 @@ class TextEditing final {
 
     // Takes a text that the app gave the field, which starts a new history with the caret at its end. A text the same as the document changes nothing.
     bool reset(std::string_view value);
+
+    // Returns the state of the editing, and takes one back in place of the current one.
+    [[nodiscard]] State save() const;
+    void restore(State value);
+
+    // Marks the text as the one the app saved, which the history tells from the edits after it.
+    void markSaved() noexcept {
+        history.markSaved();
+    }
 
     // Types text over every range of the selection, within the length limit of the field.
     Result insert(std::string_view value, double time);

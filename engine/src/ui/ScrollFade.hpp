@@ -18,6 +18,9 @@ class ScrollFade final {
 
     // Returns the fade of the edges of the box in its own units for content that continues `before` its top or left edge and `after` its bottom or right edge, or nothing while the content rests at both ends, for a fade that a painter records.
     [[nodiscard]] static std::optional<graphics2d::Renderer2D::Fade> getEdges(Context& context, const math::Rect2D& box, bool horizontal, double before, double after);
+
+    // Returns whether two fades that a look keeps fade the same edges as strongly, so the look paints again only when one changed.
+    [[nodiscard]] static bool isSame(const std::optional<graphics2d::Renderer2D::Fade>& first, const std::optional<graphics2d::Renderer2D::Fade>& second) noexcept;
 };
 
 } // namespace haylen::ui

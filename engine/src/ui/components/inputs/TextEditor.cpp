@@ -1,0 +1,868 @@
+#include "ui/components/inputs/TextEditor.hpp"
+
+#include <algorithm>
+#include <format>
+#include <iterator>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/core/Utf8.hpp"
+#include "haylen/platform/System.hpp"
+#include "haylen/text/Selection.hpp"
+#include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+#include "haylen/ui/paint/Painter.hpp"
+#include "ui/ScrollFade.hpp"
+#include "ui/Typography.hpp"
+#include "ui/Widgets.hpp"
+#include "ui/editing/TextSession.hpp"
+
+namespace haylen::ui {
+
+void TextEditor::describe(KindBuilder<TextEditor>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("TextEditor").parts({"surface", "text", "gutter", "scrollbar"}).event<Changed>();
+    builder.custom<&TextEditor::readDocument, &TextEditor::writeDocument>("document", {.invalidation = measured});
+    builder.custom<&TextEditor::readValue, &TextEditor::writeValue>("value", {.invalidation = measured});
+    builder.property<&TextEditor::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&TextEditor::lineNumbers>("lineNumbers", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&TextEditor::readOnly>("readOnly", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
+    builder.choice<&TextEditor::font>("font", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&TextEditor::rows>("rows", {.invalidation = Invalidation::kLayout, .minimum = 1, .maximum = 1000, .flags = inspected});
+    builder.property<&TextEditor::scrolling, &EditableText::Scrolling::barWanted>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<&TextEditor::scrolling, &EditableText::Scrolling::physics>("scrollPhysics", {.flags = inspected});
+    builder.property<&TextEditor::penScrolls>("penScrolls", {.flags = inspected});
+}
+
+// The editor keeps the document it leaves with its carets, history and scroll, and brings back the one it keeps under the name it shows next, or starts that one empty.
+void TextEditor::readDocument(PropertyReader& reader, std::string_view name, Invalidation what) {
+    if (!reader.has(name)) {
+        return;
+    }
+
+    std::string next;
+    reader.read(name, what, next);
+    if (next == documentName) {
+        return;
+    }
+
+    documents.insert_or_assign(documentName, Kept{.state = editing.save(), .scroll = scrolling.lines.getOffset()});
+    const auto found = documents.find(next);
+    if (found != documents.end()) {
+        editing.restore(std::move(found->second.state));
+        scrolling.lines.jumpTo(found->second.scroll);
+        documents.erase(found);
+    } else {
+        editing.restore({});
+        scrolling.lines.jumpTo(0.0);
+    }
+
+    documentName = std::move(next);
+    scrollX = 0.0;
+    view.reset();
+    unseen.reset();
+    viewStale = true;
+}
+
+core::Json TextEditor::writeDocument(std::string_view) const {
+    return documentName;
+}
+
+// A text that the GUI gives the editor replaces the text of its document with a new history and the caret at its start.
+void TextEditor::readValue(PropertyReader& reader, std::string_view name, Invalidation what) {
+    if (!reader.has(name)) {
+        return;
+    }
+
+    std::string value;
+    reader.read(name, what, value);
+    if (editing.reset(value)) {
+        static_cast<void>(editing.select(text::Selection::cursor(0)));
+        view.reset();
+        unseen.reset();
+        viewStale = true;
+    }
+}
+
+core::Json TextEditor::writeValue(std::string_view) const {
+    return editing.getDocument().getText();
+}
+
+bool TextEditor::isEditingCommand(TextEditing::Command command) noexcept {
+    switch (command) {
+    case TextEditing::Command::DeleteBackward:
+    case TextEditing::Command::DeleteForward:
+    case TextEditing::Command::DeleteWordBackward:
+    case TextEditing::Command::DeleteWordForward:
+    case TextEditing::Command::DeleteLineBackward:
+    case TextEditing::Command::Cut:
+    case TextEditing::Command::Paste:
+    case TextEditing::Command::Undo:
+    case TextEditing::Command::Redo:
+        return true;
+    default:
+        return false;
+    }
+}
+
+void TextEditor::command(Context& context, std::string_view name, const core::Json& arguments) {
+    const bool bare = arguments.is_null() || (arguments.is_object() && arguments.empty());
+    if (name == "goToLine") {
+        const auto line = arguments.is_object() ? arguments.find("line") : arguments.end();
+        if (line == arguments.end() || !line->is_number_integer() || line->get<std::int64_t>() < 1 || arguments.size() != 1) {
+            throw std::invalid_argument("The \"goToLine\" command of a \"textEditor\" takes a table with \"line\", the number of a line from 1.");
+        }
+
+        const text::Document& document = editing.getDocument();
+        const std::size_t index = std::min(static_cast<std::size_t>(line->get<std::int64_t>() - 1), document.getLineCount() - 1);
+        note(context, editing.select(text::Selection::cursor(document.getLineStart(index))));
+        following = true;
+        invalidatePaint();
+        return;
+    }
+
+    const bool known = name == "undo" || name == "redo" || name == "selectAll" || name == "markSaved" || name == "addCaretAbove" || name == "addCaretBelow";
+    if (!known) {
+        Component::command(context, name, arguments);
+        return;
+    }
+
+    if (!bare) {
+        throw std::invalid_argument("The \"" + std::string(name) + "\" command of a \"textEditor\" takes no arguments.");
+    }
+
+    if (name == "markSaved") {
+        editing.markSaved();
+        return;
+    }
+
+    if (readOnly && (name == "undo" || name == "redo")) {
+        return;
+    }
+
+    TextEditing::Result result;
+    if (name == "addCaretAbove" || name == "addCaretBelow") {
+        if (viewStale) {
+            refresh(context);
+        }
+
+        result = addCaret(name == "addCaretBelow");
+    } else {
+        const TextEditing::Command run = name == "undo" ? TextEditing::Command::Undo : name == "redo" ? TextEditing::Command::Redo : TextEditing::Command::SelectAll;
+        result = editing.run(run, false, {.time = context.getTime()});
+    }
+
+    note(context, std::move(result));
+    following = true;
+    invalidatePaint();
+}
+
+math::Vec2 TextEditor::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float padding = context.getMetric(Theme::Metric::ControlPaddingY) * 2.0F;
+    return {std::min(constraints.getAvailableWidth(), 640.0F), Typography::getLineHeight(context, font) * static_cast<float>(rows) + padding};
+}
+
+// The gutter fits the number of the last line in the digits of the font, with half a control padding on each side.
+float TextEditor::getGutterWidth(Context& context) const {
+    if (!lineNumbers) {
+        return 0.0F;
+    }
+
+    std::size_t digits = 1;
+    for (std::size_t lines = editing.getDocument().getLineCount(); lines >= 10; lines /= 10) {
+        ++digits;
+    }
+
+    const float digit = Typography::measure(context, font, "0").x;
+    return digit * static_cast<float>(std::max<std::size_t>(digits, 2)) + context.getMetric(Theme::Metric::ControlPaddingX);
+}
+
+// The bar keeps inside the frame of the editor, the gutter stands on the side where its lines start, and the lines keep half a control padding across and a control padding along.
+TextEditor::Geometry TextEditor::place(Context& context, const math::Rect2D& bounds, Theme::Surface surface, bool barShown) const {
+    Geometry geometry;
+    geometry.frame = Surfaces::getFrame(context, surface);
+    geometry.barArea = bounds.inset(geometry.frame);
+
+    const math::Rect2D padded = bounds.inset(getStylePadding()).inset(Surfaces::getPadding(context, surface));
+    geometry.inner = barShown ? Scrollbar::getContentBox(context, geometry.barArea, padded, false) : padded;
+
+    const float gutterWidth = getGutterWidth(context);
+    const math::Rect2D gutter{geometry.inner.x, geometry.inner.y, gutterWidth, geometry.inner.height};
+    const math::Rect2D lines = math::Rect2D::fromMinMax({geometry.inner.x + gutterWidth, geometry.inner.y}, geometry.inner.getMax());
+    geometry.gutter = context.mirror(gutter, geometry.inner);
+    geometry.text = context.mirror(lines, geometry.inner);
+
+    const float paddingX = context.getMetric(Theme::Metric::ControlPaddingX) * 0.5F;
+    const float paddingY = context.getMetric(Theme::Metric::ControlPaddingY);
+    geometry.area = geometry.text.inset({paddingX, paddingY, paddingX, paddingY});
+    return geometry;
+}
+
+std::size_t TextEditor::toView(std::size_t offset) const {
+    return editing.getDocument().convert(offset, text::Document::Unit::Byte, text::Document::Unit::CodePoint);
+}
+
+std::size_t TextEditor::toDocument(std::size_t position) const {
+    const text::Document& document = editing.getDocument();
+    const std::size_t clamped = std::min(position, document.count(text::Document::Unit::CodePoint));
+    return document.convert(clamped, text::Document::Unit::CodePoint, text::Document::Unit::Byte);
+}
+
+math::Vec2 TextEditor::getOrigin() const noexcept {
+    return {area.x - static_cast<float>(scrollX), area.y - static_cast<float>(scrollY)};
+}
+
+std::size_t TextEditor::hitTest(math::Vec2 point) const {
+    return toDocument(view.hitTest(point - getOrigin()));
+}
+
+void TextEditor::begin(Context& context, ItemStack::Id id, const math::Rect2D& bounds, bool pressed) {
+    if (pressed) {
+        context.getFocus().focusPressed(id, bounds);
+    } else {
+        context.getFocus().focus(id, bounds);
+    }
+
+    context.getItems().setActive(id);
+    blinkStart = now;
+    editingNow = true;
+}
+
+void TextEditor::end(Context& context) {
+    ItemStack& items = context.getItems();
+    if (items.getActive() == item) {
+        items.clearActive();
+    }
+
+    editingNow = false;
+}
+
+// The changes of every edit wait for the view, which takes them before it lays the document out again.
+void TextEditor::note(Context& context, TextEditing::Result result) {
+    if (result.copied) {
+        context.getBackend().getSystem().setClipboard(*result.copied, {});
+    }
+
+    if (!result.isChanged()) {
+        return;
+    }
+
+    changedThisFrame = true;
+    blinkStart = now;
+    if (!result.textChanged) {
+        return;
+    }
+
+    textChanged = true;
+    viewStale = true;
+    if (result.changes && unseen) {
+        unseen = unseen->compose(*result.changes);
+    } else if (result.changes) {
+        unseen = std::move(result.changes);
+    }
+}
+
+void TextEditor::refresh(Context& context) {
+    if (unseen) {
+        view.edit(*unseen);
+        unseen.reset();
+    }
+
+    view.update(context, editing.getDocument(), font, style, scrollY, area.height);
+    viewStale = false;
+}
+
+// A right click or a finger held still opens the edit menu of the editor. A press puts the caret under the pointer, or extends the selection to it with shift, two clicks select the word there and three its line, and a drag of the mouse extends the selection by the unit of its press. The Option key of Apple platforms and the Alt key of the others add a caret where the mouse presses instead.
+void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::optional<EditableText::EditingPress>& pressed, std::optional<math::Vec2> menuPoint) {
+    TextSession& session = context.getBackend().getTextSession();
+    const PointerFrame& frame = context.getBackend().getPointer();
+    if (menuPoint && !readOnly) {
+        session.notePress();
+        const std::size_t at = hitTest(*menuPoint);
+        const text::Selection::Range& range = editing.getSelection().getMain();
+        if (range.empty() || at < range.getFrom() || at > range.getTo()) {
+            note(context, editing.press(at, 1, false));
+        }
+
+        session.requestEditMenu(*menuPoint);
+        return;
+    }
+
+    const PointerFrame::Button& button = frame.getButton();
+    const std::optional<math::Vec2> pointer = frame.getPosition();
+    const bool framePressed = button.began && pointer && bounds.contains(*pointer);
+    if (pressed || framePressed) {
+        session.notePress();
+        const bool finger = pressed ? pressed->finger : frame.isFingerLike();
+        const bool word = pressed && pressed->word;
+        const math::Vec2 point = pressed ? pressed->position : frame.getLastPosition();
+        const int clicks = word ? 2 : (pressed ? pressed->clicks : std::max(1, button.clicks));
+        const input::KeyModifiers& modifiers = context.getBackend().getKeys().getModifiers();
+        const std::size_t at = hitTest(point);
+        if (!finger && clicks == 1 && modifiers.alt) {
+            std::vector<text::Selection::Range> ranges = editing.getSelection().getRanges();
+            ranges.push_back({.anchor = at, .head = at});
+            const std::size_t added = ranges.size() - 1;
+            note(context, editing.select(text::Selection(std::move(ranges), added)));
+            return;
+        }
+
+        note(context, editing.press(at, clicks, !finger && clicks == 1 && modifiers.shift));
+        if (word && !readOnly) {
+            session.requestEditMenu(std::nullopt);
+        }
+
+        return;
+    }
+
+    const bool dragged = !frame.isFingerLike() && button.down && frame.isDragging(input::MouseButton::Left, EditableText::kMouseDragDistance) && bounds.contains(button.start);
+    if (dragged) {
+        note(context, editing.drag(hitTest(frame.getLastPosition())));
+    }
+}
+
+TextEditing::Result TextEditor::addCaret(bool down) {
+    const text::Selection& selection = editing.getSelection();
+    const std::vector<text::Selection::Range>& ranges = selection.getRanges();
+    const text::Selection::Range& edge = down ? ranges.back() : ranges.front();
+    const std::size_t moved = toDocument(view.moveAlong(toView(edge.head), down));
+    if (moved == edge.head) {
+        return {};
+    }
+
+    std::vector<text::Selection::Range> next = ranges;
+    next.push_back({.anchor = moved, .head = moved});
+    const std::size_t added = next.size() - 1;
+    return editing.select(text::Selection(std::move(next), added));
+}
+
+// Characters that follow each other type as one insert, every key that edits moves on screen through the lines as they show after the steps before it, and a read-only editor takes only the keys that move the carets and copy.
+void TextEditor::applySteps(Context& context) {
+    std::string& typed = context.getFrameText();
+    typed.clear();
+    for (std::size_t index = 0; index < steps.size(); ++index) {
+        const Step& step = steps[index];
+        if (step.kind == Step::Kind::Character) {
+            if (readOnly) {
+                continue;
+            }
+
+            core::Utf8::append(typed, step.character);
+            const bool more = index + 1 < steps.size() && steps[index + 1].kind == Step::Kind::Character;
+            if (!more) {
+                note(context, editing.insert(typed, now));
+                typed.clear();
+            }
+
+            continue;
+        }
+
+        if (viewStale) {
+            refresh(context);
+        }
+
+        if (step.kind == Step::Kind::Collapse) {
+            const text::Selection& selection = editing.getSelection();
+            if (selection.size() > 1) {
+                note(context, editing.select(text::Selection({selection.getMain()})));
+            } else {
+                end(context);
+            }
+        } else if (step.kind == Step::Kind::AddCaret) {
+            note(context, addCaret(step.down));
+        } else if (!readOnly || !isEditingCommand(step.command)) {
+            const std::string clipboard = step.command == TextEditing::Command::Paste ? context.getBackend().getSystem().getClipboard() : std::string();
+            const TextEditing::Surroundings around{.view = &view, .page = area.height, .clipboard = clipboard, .time = now};
+            note(context, editing.run(step.command, step.extend, around));
+        }
+    }
+
+    following = following || changedThisFrame;
+}
+
+// The scroll keeps the main caret inside the area, along the lines and, while they do not wrap, across them.
+void TextEditor::followCaret(Context& context) {
+    const math::Rect2D caret = view.getCaretBox(toView(editing.getSelection().getMain().head));
+    const float cover = context.getBackend().getKeyboardCover(area);
+    const double height = std::max(0.0, static_cast<double>(area.height - cover));
+    double nextY = scrollY;
+    if (caret.y < nextY) {
+        nextY = caret.y;
+    } else if (static_cast<double>(caret.getBottom()) > nextY + height) {
+        nextY = static_cast<double>(caret.getBottom()) - height;
+    }
+
+    const double maximumY = std::max(0.0, view.getHeight() - height);
+    nextY = std::clamp(nextY, 0.0, maximumY);
+    if (nextY != scrollY) {
+        scrollY = nextY;
+        scrolling.lines.jumpTo(nextY);
+    }
+
+    if (wrap) {
+        scrollX = 0.0;
+        return;
+    }
+
+    const double margin = context.getMetric(Theme::Metric::CaretWidth) * 2.0F;
+    if (caret.x - margin < scrollX) {
+        scrollX = caret.x - margin;
+    } else if (caret.x + margin > scrollX + area.width) {
+        scrollX = caret.x + margin - area.width;
+    }
+
+    scrollX = std::clamp(scrollX, 0.0, std::max(0.0, static_cast<double>(view.getWidth() - area.width) + margin));
+}
+
+void TextEditor::render(Context& context, const math::Rect2D& bounds) {
+    const ItemStack::Id id = context.getId("##editor");
+    item = id;
+    keys = TextEditing::getKeys(context.getBackend().getSystem().getInfo().os);
+    now = context.getTime();
+    changedThisFrame = false;
+    textChanged = false;
+    editingNow = context.getItems().getActive() == id;
+    TextSession& session = context.getBackend().getTextSession();
+    const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Multiline, .capitalization = platform::TextInput::Capitalization::None, .autocorrect = false};
+    if (!readOnly) {
+        session.addField(id, bounds, context.getKeyboardLift(), input);
+    }
+
+    // A press on the editor, a right click, the navigation or the app start the editing, and a press anywhere else or a focus that moves to another target ends it.
+    const Component* node = context.getDrawingNode();
+    const bool hovered = node != nullptr && node->getPointerState().getHoveredPart() == id;
+    if (hovered) {
+        context.getBackend().setCursor(platform::Window::Cursor::IBeam);
+    }
+
+    const PointerFrame& pointer = context.getBackend().getPointer();
+    const std::optional<math::Vec2> position = pointer.getPosition();
+    const std::optional<math::Vec2> menuPoint = hovered && position && pointer.hasBegun(input::MouseButton::Right) && bounds.contains(*position) ? position : std::nullopt;
+    const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
+    const TargetId target = context.getFocus().getFocusedTarget();
+    const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began);
+    if (editingNow && (pressedOutside || (target != 0 && target != id))) {
+        end(context);
+    }
+
+    std::optional<EditableText::EditingPress> pressed = EditableText::findEditingPress(context, id);
+    if (!editingNow) {
+        const bool activated = context.getFocus().takeActivation(id, true).pressed;
+        if (pressed || menuPoint) {
+            begin(context, id, bounds, true);
+        } else if (session.takeFocus(id) || takeFocusRequest() || activated) {
+            begin(context, id, bounds, false);
+        }
+    } else if (!pressed || !pressed->word || pressed->startTime == wordPress) {
+        pressed.reset();
+    }
+
+    if (pressed && pressed->word) {
+        wordPress = pressed->startTime;
+    }
+
+    if (editingNow) {
+        context.getItems().keepActive(id);
+    }
+
+    // The scroll bar that the app asks for shows from the frame after the lines grew taller than the area, so the area never changes while the lines lay out.
+    const Theme::Surface surface = editingNow ? Theme::Surface::FieldFocused : Theme::Surface::Field;
+    const bool barShown = scrolling.barWanted && overflowed;
+    const Geometry geometry = place(context, bounds, surface, barShown);
+    context.addPointerPart(bounds, id, false);
+    area = geometry.area;
+    style = Typography::getStyle(context, font, wrap ? std::max(1.0F, area.width) : -1.0F);
+    style.balance = text::Balance::None;
+
+    // The lines keep the line at the top of the area where it is while the lines above it take their measured heights.
+    const float cover = context.getBackend().getKeyboardCover(area);
+    const double reach = std::max(0.0, view.getHeight() - area.height) + cover;
+    scrollY = scrolling.lines.update(context, id, bounds, reach, area.height, context.getBackend().isPointerIn(bounds), scrolling.physics);
+    const bool anchored = !viewStale && view.getHeight() > 0.0;
+    const std::size_t anchorLine = anchored ? view.findLine(scrollY) : 0;
+    const double anchorDelta = anchored ? scrollY - view.getTop(anchorLine) : 0.0;
+    refresh(context);
+    if (anchored && anchorLine < editing.getDocument().getLineCount()) {
+        const double kept = std::max(0.0, view.getTop(anchorLine) + anchorDelta);
+        if (kept != scrollY) {
+            scrolling.lines.shift(kept - scrollY);
+            scrollY = kept;
+            refresh(context);
+        }
+    }
+
+    // The presses apply before the keys, and the native field and the edit menu after both, as the platform answers the field that the UI published.
+    if (editingNow) {
+        press(context, bounds, pressed, menuPoint);
+        applySteps(context);
+        if (!readOnly) {
+            note(context, session.synchronize(id, editing, changedThisFrame, now));
+            if (session.takeAction(id)) {
+                end(context);
+            }
+        }
+    }
+
+    steps.clear();
+    nativeInput = editingNow && !readOnly && session.isNativeEditing();
+    if (viewStale) {
+        refresh(context);
+    }
+
+    if (std::exchange(following, false) || (editingNow && changedThisFrame)) {
+        const double before = scrollY;
+        followCaret(context);
+        if (scrollY != before) {
+            refresh(context);
+        }
+    }
+
+    if (const std::optional<double> offset = barShown ? scrolling.bar.interact(context, geometry.barArea, false, false, scrollY, reach, area.height, Surfaces::getInnerRadius(context.getMetric(Theme::Metric::ControlRadius), context.isRightToLeft() ? geometry.frame.left : geometry.frame.right)) : std::nullopt) {
+        scrollY = *offset;
+        scrolling.lines.jumpTo(*offset);
+        refresh(context);
+    }
+
+    overflowed = view.getHeight() > area.height;
+    if (textChanged) {
+        context.playSound(Theme::Sound::Type);
+        context.emit(*this, Changed{.saved = editing.getHistory().isSaved()});
+    }
+
+    // The editor shows its lines moved by the scroll, and the lines that continue past the area fade out along its edges, as the content of the other areas that scroll does.
+    const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
+    const math::Vec2 back = math::Vec2{} - offset;
+    const double maximum = std::max(0.0, view.getHeight() - area.height);
+    const std::optional<graphics2d::Renderer2D::Fade> fade = ScrollFade::getEdges(context, geometry.inner, false, scrollY, maximum - scrollY);
+    const math::Rect2D painted = bounds.translated(back);
+    const math::Rect2D inner = geometry.inner.translated(back);
+    const math::Rect2D gutter = geometry.gutter.translated(back);
+    const math::Rect2D textBox = geometry.text.translated(back);
+    const Theme::Surface shownSurface = editingNow ? Theme::Surface::FieldFocused : Theme::Surface::Field;
+    bool fieldChanged = false;
+    if (look.surface != shownSurface || look.focused != editingNow || look.bounds != painted || look.inner != inner || look.gutter != gutter || look.text != textBox || look.barShown != barShown || look.font != font || !ScrollFade::isSame(look.fade, fade)) {
+        look.surface = shownSurface;
+        look.focused = editingNow;
+        look.bounds = painted;
+        look.inner = inner;
+        look.gutter = gutter;
+        look.text = textBox;
+        look.barShown = barShown;
+        look.font = font;
+        look.fade = fade;
+        fieldChanged = true;
+    }
+
+    const Scrollbar::Look bar = barShown ? scrolling.bar.getLook(offset, 1.0F) : Scrollbar::Look{.alpha = 0.0F};
+    if (look.bar != bar) {
+        look.bar = bar;
+        invalidateHighlight();
+    }
+
+    fieldChanged = keepLines(context, geometry, offset) || fieldChanged;
+    fieldChanged = keepComposition(context, session, offset) || fieldChanged;
+    if (fieldChanged) {
+        invalidatePaint();
+    }
+
+    if (keepSelection(context, offset)) {
+        recordSelection(context);
+    }
+
+    if (keepCarets(context, offset)) {
+        recordCaret(context);
+    }
+
+    if (editingNow && !readOnly && session.isEditMenuRequested(id)) {
+        const math::Rect2D caret = view.getCaretBox(toView(editing.getSelection().getMain().head)).translated(getOrigin());
+        session.placeEditMenu(caret);
+    }
+
+    context.getFocus().addTextTarget(id, bounds);
+    Widgets::showFocusRing(context, bounds, id, context.getMetric(Theme::Metric::ControlRadius));
+}
+
+// The lines and the numbers of the gutter keep their storage from frame to frame, so a frame that shows the same lines allocates nothing.
+bool TextEditor::keepLines(Context& context, const Geometry& geometry, math::Vec2 offset) {
+    const std::span<const TextEditorView::Line> lines = view.getLines();
+    const math::Vec2 origin = getOrigin() - offset;
+    bool changed = look.style.size != style.size || look.style.maxWidth != style.maxWidth || look.lineCount != lines.size();
+    look.style = style;
+    look.style.color = context.getColor(Theme::Color::Text);
+    if (look.lines.size() < lines.size()) {
+        look.lines.resize(lines.size());
+    }
+
+    for (std::size_t index = 0; index < lines.size(); ++index) {
+        const TextEditorView::Line& line = lines[index];
+        ShownLine& shown = look.lines[index];
+        const math::Vec2 at{origin.x, origin.y + static_cast<float>(line.top)};
+        if (shown.text != line.text || shown.at != at) {
+            shown.text.assign(line.text);
+            shown.at = at;
+            changed = true;
+        }
+    }
+
+    look.lineCount = lines.size();
+
+    const std::size_t numbers = lineNumbers ? lines.size() : 0;
+    if (look.numbers.size() < numbers) {
+        look.numbers.resize(numbers);
+    }
+
+    const float right = geometry.gutter.getRight() - context.getMetric(Theme::Metric::ControlPaddingX) * 0.5F - offset.x;
+    std::string& label = context.getFrameText();
+    for (std::size_t index = 0; index < numbers; ++index) {
+        const TextEditorView::Line& line = lines[index];
+        ShownNumber& shown = look.numbers[index];
+        label.clear();
+        std::format_to(std::back_inserter(label), "{}", line.index + 1);
+        const math::Rect2D box = math::Rect2D::fromMinMax({geometry.gutter.x - offset.x, origin.y + static_cast<float>(line.top)}, {right, origin.y + static_cast<float>(line.top) + line.height});
+        if (shown.text != label || shown.box != box) {
+            shown.text.assign(label);
+            shown.box = box;
+            changed = true;
+        }
+    }
+
+    changed = changed || look.numberCount != numbers;
+    look.numberCount = numbers;
+    return changed;
+}
+
+bool TextEditor::keepSelection(Context& context, math::Vec2 offset) {
+    std::vector<math::Rect2D>& boxes = context.getSelectionBoxes();
+    boxes.clear();
+    if (editingNow) {
+        for (const text::Selection::Range& range : editing.getSelection().getRanges()) {
+            if (!range.empty()) {
+                view.getSelection(toView(range.getFrom()), toView(range.getTo()), boxes);
+            }
+        }
+
+        for (math::Rect2D& box : boxes) {
+            box = box.translated(getOrigin() - offset);
+        }
+    }
+
+    if (boxes == look.selection) {
+        return false;
+    }
+
+    look.selection.assign(boxes.begin(), boxes.end());
+    return true;
+}
+
+// Every caret blinks together with the time of the frames, which keep coming while they show, and lights again at every change. The platform shows its input method at the main caret.
+bool TextEditor::keepCarets(Context& context, math::Vec2 offset) {
+    std::vector<math::Rect2D>& carets = context.getSelectionBoxes();
+    carets.clear();
+    if (editingNow) {
+        const float width = context.getMetric(Theme::Metric::CaretWidth);
+        const math::Rect2D main = view.getCaretBox(toView(editing.getSelection().getMain().head)).translated(getOrigin());
+        context.getBackend().getTextSession().setCaret({main.x, main.y, 1.0F, main.height});
+        context.requestFrame();
+        if (EditableText::isCaretShown(now, blinkStart)) {
+            for (const text::Selection::Range& range : editing.getSelection().getRanges()) {
+                const math::Rect2D caret = view.getCaretBox(toView(range.head)).translated(getOrigin() - offset);
+                carets.push_back({caret.x - width * 0.5F, caret.y, width, caret.height});
+            }
+        }
+    }
+
+    if (carets == look.carets) {
+        return false;
+    }
+
+    look.carets.assign(carets.begin(), carets.end());
+    return true;
+}
+
+bool TextEditor::keepComposition(Context& context, const TextSession& session, math::Vec2 offset) {
+    std::vector<math::Rect2D>& boxes = context.getSelectionBoxes();
+    boxes.clear();
+    const std::optional<std::pair<int, int>> composition = editingNow ? session.getComposition(item) : std::nullopt;
+    if (composition) {
+        view.getSelection(static_cast<std::size_t>(composition->first), static_cast<std::size_t>(composition->second), boxes);
+        for (math::Rect2D& box : boxes) {
+            box = box.translated(getOrigin() - offset);
+        }
+    }
+
+    const float thickness = std::max(1.0F, style.size / 14.0F);
+    if (boxes == look.composition && thickness == look.compositionWidth) {
+        return false;
+    }
+
+    look.composition.assign(boxes.begin(), boxes.end());
+    look.compositionWidth = thickness;
+    return true;
+}
+
+// The selection lies under the lines and the carets over them, in the layers of the node, the lines keep beside the gutter as they scroll across, and the lines and their numbers that continue past the area fade out along its edges.
+void TextEditor::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const Theme::Color border = look.focused ? Theme::Color::Focus : Theme::Color::Border;
+    Surfaces::draw(painter, context, look.surface, look.bounds, context.getColor(Theme::Color::Raised), context.getColor(border));
+    painter.pushClip(look.inner);
+    if (look.fade) {
+        painter.pushFade(look.inner, *look.fade);
+    }
+
+    const math::Color muted = context.getColor(Theme::Color::TextMuted);
+    for (std::size_t index = 0; index < look.numberCount; ++index) {
+        const ShownNumber& number = look.numbers[index];
+        Typography::drawAligned(painter, context, look.font, number.box, muted, number.text, Alignment::End);
+    }
+
+    painter.pushClip(look.text);
+    painter.drawLayer(PaintLayer::Selection);
+    for (std::size_t index = 0; index < look.lineCount; ++index) {
+        const ShownLine& line = look.lines[index];
+        Typography::drawLayout(painter, context, look.font, line.text, look.style, line.at);
+    }
+
+    painter.drawLayer(PaintLayer::Caret);
+    const math::Color underline = context.getColor(Theme::Color::Text);
+    for (const math::Rect2D& box : look.composition) {
+        Widgets::line(painter, {box.x, box.getBottom() - 1.0F}, {box.getRight(), box.getBottom() - 1.0F}, look.compositionWidth, underline);
+    }
+
+    painter.popClip();
+    if (look.fade) {
+        painter.popFade();
+    }
+
+    painter.popClip();
+    painter.drawLayer(PaintLayer::Highlight);
+    recordSelection(context);
+    recordCaret(context);
+}
+
+void TextEditor::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Scrollbar::paintLook(painter, paintContext.getContext(), look.bar);
+}
+
+void TextEditor::recordSelection(Context& context) {
+    Painter painter(beginLayer(PaintLayer::Selection));
+    const math::Color color = context.getColor(Theme::Color::Selection);
+    for (const math::Rect2D& box : look.selection) {
+        Surfaces::fill(painter, box, color, 0.0F);
+    }
+}
+
+void TextEditor::recordCaret(Context& context) {
+    Painter painter(beginLayer(PaintLayer::Caret));
+    const math::Color color = context.getColor(Theme::Color::Caret);
+    for (const math::Rect2D& caret : look.carets) {
+        Surfaces::fill(painter, caret, color, 0.0F);
+    }
+}
+
+// The escape key leaves one caret, or ends the editing with one, so a second escape and then the tab key move the focus on, while the tab key itself types a tab. A caret is added above or below with the Command and Option keys and an arrow on Apple platforms, and with Control, Alt and an arrow elsewhere.
+bool TextEditor::handleKey(InputContext&, const KeyEvent& event) {
+    if (!editingNow) {
+        return false;
+    }
+
+    if (!event.down) {
+        return true;
+    }
+
+    if (nativeInput) {
+        return TextEditing::isNativeKey(event.key);
+    }
+
+    const input::KeyModifiers& modifiers = event.modifiers;
+    if (event.key == input::Key::Escape) {
+        if (!event.repeat) {
+            steps.push_back({.kind = Step::Kind::Collapse});
+        }
+
+        return true;
+    }
+
+    if (event.key == input::Key::Enter || event.key == input::Key::KeypadEnter) {
+        steps.push_back({.kind = Step::Kind::Character, .character = U'\n'});
+        return true;
+    }
+
+    const bool plain = !modifiers.shift && !modifiers.control && !modifiers.alt && !modifiers.super;
+    if (event.key == input::Key::Tab && plain) {
+        steps.push_back({.kind = Step::Kind::Character, .character = U'\t'});
+        return true;
+    }
+
+    const bool vertical = event.key == input::Key::Up || event.key == input::Key::Down;
+    const bool appleCaret = keys != TextEditing::Keys::Standard && modifiers.super && modifiers.alt && !modifiers.control;
+    const bool standardCaret = keys != TextEditing::Keys::Apple && modifiers.control && modifiers.alt && !modifiers.super;
+    if (vertical && !modifiers.shift && (appleCaret || standardCaret)) {
+        steps.push_back({.kind = Step::Kind::AddCaret, .down = event.key == input::Key::Down});
+        return true;
+    }
+
+    const std::optional<TextEditing::Binding> binding = TextEditing::findBinding(event, keys);
+    if (!binding) {
+        return false;
+    }
+
+    steps.push_back({.kind = Step::Kind::Command, .command = binding->command, .extend = binding->extend});
+    return true;
+}
+
+// Characters below the space and delete are no text, such as the control characters that some systems report next to the keys that type them.
+bool TextEditor::handleText(InputContext&, const TextEvent& event) {
+    if (!editingNow || nativeInput || event.kind != TextEvent::Kind::Character) {
+        return false;
+    }
+
+    if (event.character < U' ' || event.character == U'\x7F') {
+        return false;
+    }
+
+    steps.push_back({.kind = Step::Kind::Character, .character = event.character});
+    return true;
+}
+
+bool TextEditor::handleAction(InputContext&, const ActionEvent& event) {
+    if (!editingNow || event.action != NavigationInput::Action::Cancel) {
+        return false;
+    }
+
+    if (event.down && !event.cancelled) {
+        steps.push_back({.kind = Step::Kind::Collapse});
+    }
+
+    return true;
+}
+
+// A finger or a pen held still selects the word under it, and a pen scrolls the lines as a finger does unless the app turns that off.
+GestureInterest TextEditor::getGestureInterest(const PointerEvent& down) const {
+    return {.tap = true, .longPress = down.isOnScreen(), .penScrolls = penScrolls};
+}
+
+// A screen reader reads the lines that show, since a long document read whole would be far more than a person listens to at once.
+bool TextEditor::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
+    element.role = platform::AccessibilityElement::Role::TextField;
+    element.value.clear();
+    for (const TextEditorView::Line& line : view.getLines()) {
+        if (!element.value.empty()) {
+            element.value.push_back('\n');
+        }
+
+        element.value.append(line.text);
+    }
+
+    element.actions = platform::AccessibilityElement::Activate;
+    return true;
+}
+
+} // namespace haylen::ui

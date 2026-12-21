@@ -53,6 +53,7 @@
 #include "ui/components/inputs/Slider.hpp"
 #include "ui/components/inputs/Stepper.hpp"
 #include "ui/components/inputs/TextArea.hpp"
+#include "ui/components/inputs/TextEditor.hpp"
 #include "ui/components/inputs/TextField.hpp"
 #include "ui/components/inputs/TimePicker.hpp"
 #include "ui/components/overlays/ContextMenu.hpp"
@@ -110,6 +111,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<TextField>("textField");
     registry.add<SecretField>("secretField");
     registry.add<TextArea>("textArea");
+    registry.add<TextEditor>("textEditor");
     registry.add<FilterField>("filterField");
     registry.add<NumberField>("numberField");
     registry.add<Slider>("slider");

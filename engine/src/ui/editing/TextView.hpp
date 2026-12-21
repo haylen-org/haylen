@@ -11,6 +11,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/text/Document.hpp"
 #include "haylen/text/Style.hpp"
+#include "ui/editing/ShownText.hpp"
 #include "ui/editing/TextFieldLayout.hpp"
 
 namespace haylen::ui {
@@ -18,7 +19,7 @@ namespace haylen::ui {
 class Context;
 
 // The text of a field as it shows: one layout for each paragraph of its document, stacked from the top, where a secret shows one bullet for each character so positions stay the same. It finds the carets of a position, splits the caret where the direction of the text changes, hit tests points, moves the caret on screen across paragraphs and finds the boxes of a selection. Positions are code points of the document, and points are relative to the top-left of the text block.
-class TextView final {
+class TextView final : public ShownText {
   public:
     // The caret where the next character goes, and where the direction of the text changes the second caret at the end of the character before it.
     struct Caret {
@@ -60,13 +61,14 @@ class TextView final {
     [[nodiscard]] bool isRightToLeft() const noexcept;
 
     [[nodiscard]] Caret getCaret(std::size_t position) const;
-    [[nodiscard]] std::size_t hitTest(math::Vec2 point) const;
+    [[nodiscard]] math::Rect2D getCaretBox(std::size_t position) const override {
+        return getCaret(position).main;
+    }
+    [[nodiscard]] std::size_t hitTest(math::Vec2 point) const override;
+    [[nodiscard]] std::size_t moveAcross(std::size_t position, bool right) const override;
 
-    // Returns the position one character to the left or the right on screen, which leaves a paragraph for the next one in reading order at its end.
-    [[nodiscard]] std::size_t moveAcross(std::size_t position, bool right) const;
-
-    // Returns the position on the line above or below whose caret stands nearest to the one of the position, in the paragraph before or after when the line is the first or the last of its paragraph.
-    [[nodiscard]] std::size_t moveAlong(std::size_t position, bool down) const;
+    // The line above or below is in the paragraph before or after when the line is the first or the last of its paragraph.
+    [[nodiscard]] std::size_t moveAlong(std::size_t position, bool down) const override;
 
     // Appends the boxes a selection covers to storage that the caller reuses.
     void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;

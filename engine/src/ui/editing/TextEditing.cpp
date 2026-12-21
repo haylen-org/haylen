@@ -9,7 +9,7 @@
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/text/Segmenter.hpp"
-#include "ui/editing/TextView.hpp"
+#include "ui/editing/ShownText.hpp"
 #include "ui/editing/TextWindow.hpp"
 
 namespace haylen::ui {
@@ -25,6 +25,17 @@ bool TextEditing::reset(std::string_view value) {
     history.clear();
     dragUnit = Unit::Character;
     return true;
+}
+
+TextEditing::State TextEditing::save() const {
+    return {.document = document, .selection = selection, .history = history};
+}
+
+void TextEditing::restore(State value) {
+    document = std::move(value.document);
+    selection = std::move(value.selection);
+    history = std::move(value.history);
+    dragUnit = Unit::Character;
 }
 
 TextEditing::Result TextEditing::insert(std::string_view value, double time) {
@@ -431,7 +442,7 @@ std::string TextEditing::prepare(std::string_view value, std::optional<std::size
 }
 
 std::size_t TextEditing::moveHead(const text::Selection::Range& range, Command command, const Surroundings& surroundings) const {
-    const TextView* view = surroundings.view;
+    const ShownText* view = surroundings.view;
     const std::size_t head = range.head;
     switch (command) {
     case Command::MoveLeft:
@@ -461,7 +472,7 @@ std::size_t TextEditing::moveHead(const text::Selection::Range& range, Command c
             return command == Command::MovePageUp ? 0 : document.size();
         }
 
-        const math::Rect2D caret = view->getCaret(toCodePoints(document, head)).main;
+        const math::Rect2D caret = view->getCaretBox(toCodePoints(document, head));
         const float step = command == Command::MovePageUp ? -surroundings.page : surroundings.page;
         return toBytes(document, view->hitTest({caret.x, caret.getCenter().y + step}));
     }
@@ -591,7 +602,7 @@ TextEditing::Result TextEditing::travel(bool undo) {
 
     document = step->changes.apply(document);
     selection = step->selectionAfter;
-    return {.textChanged = true, .selectionChanged = true};
+    return {.textChanged = true, .selectionChanged = true, .changes = step->changes};
 }
 
 TextEditing::Result TextEditing::commit(text::ChangeSet changes, text::Selection after, text::Transaction::Kind kind, double time) {
@@ -602,7 +613,8 @@ TextEditing::Result TextEditing::commit(text::ChangeSet changes, text::Selection
     const bool moved = after != selection;
     selection = std::move(after);
     dragUnit = Unit::Character;
-    return {.textChanged = !changes.empty(), .selectionChanged = moved};
+    const bool textChanged = !changes.empty();
+    return {.textChanged = textChanged, .selectionChanged = moved, .changes = std::move(changes)};
 }
 
 TextEditing::Result TextEditing::place(text::Selection value) {

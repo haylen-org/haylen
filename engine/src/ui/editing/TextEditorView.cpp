@@ -1,0 +1,241 @@
+#include "ui/editing/TextEditorView.hpp"
+
+#include <algorithm>
+#include <format>
+#include <memory>
+#include <stdexcept>
+#include <string_view>
+
+#include "haylen/core/Utf8.hpp"
+#include "haylen/text/Layout.hpp"
+#include "ui/Typography.hpp"
+
+namespace haylen::ui {
+
+void TextEditorView::reset() {
+    heights = text::LineHeights();
+    measured = false;
+    count = 0;
+}
+
+// The lines of a change replace the lines it covers in the document before it, from the last change to the first, so the lines of each change still count from the document before every change.
+void TextEditorView::edit(const text::ChangeSet& changes) {
+    if (!measured) {
+        return;
+    }
+
+    const std::vector<text::ChangeSet::Change>& list = changes.getChanges();
+    for (auto change = list.rbegin(); change != list.rend(); ++change) {
+        const std::size_t first = document.getLineOf(change->from);
+        const std::size_t last = document.getLineOf(change->to);
+        const auto added = static_cast<std::size_t>(std::ranges::count(change->text, '\n'));
+        heights.splice(first, last - first + 1, added + 1);
+    }
+
+    document = changes.apply(document);
+    count = 0;
+}
+
+void TextEditorView::update(Context& context, const text::Document& shown, Theme::Font font, const text::Style& style, double top, float height) {
+    const float estimate = Typography::getLineHeight(context, font);
+    const float width = style.wrap ? style.maxWidth : 0.0F;
+    const bool remeasured = measured && (font != measuredFont || style.size != measuredSize || width != measuredWidth);
+    if (!measured || remeasured) {
+        heights = text::LineHeights(estimate, shown.getLineCount());
+        measuredFont = font;
+        measuredSize = style.size;
+        measuredWidth = width;
+        measured = true;
+    } else if (heights.size() != shown.getLineCount()) {
+        throw std::logic_error(std::format("The editor shows a document of {} lines while it keeps the heights of {} lines.", shown.getLineCount(), heights.size()));
+    }
+
+    heights.setEstimate(estimate);
+    document = shown;
+
+    // The view lays out a page past each edge of the band, so a caret that moves by a line or a page finds its line laid out, and every line takes its measured height before the line after it takes its top.
+    const std::size_t lineCount = document.getLineCount();
+    const std::size_t shownFirst = heights.findLine(std::max(0.0, top - static_cast<double>(height)));
+    std::size_t line = shownFirst > kMargin ? shownFirst - kMargin : 0;
+    double lineTop = heights.getTop(line);
+    const double bottom = top + static_cast<double>(height) * 2.0;
+    std::size_t past = 0;
+    count = 0;
+    widest = 0.0F;
+    while (line < lineCount && past <= kMargin) {
+        if (count == lines.size()) {
+            lines.emplace_back();
+        }
+
+        Line& laid = lines[count];
+        laid.index = line;
+        laid.begin = document.getLineStart(line);
+        laid.end = document.getLineEnd(line);
+        laid.first = document.convert(laid.begin, text::Document::Unit::Byte, text::Document::Unit::CodePoint);
+        laid.top = lineTop;
+        laid.text.clear();
+        document.appendText(laid.begin, laid.end, laid.text);
+        core::Utf8::decode(laid.text, laid.codePoints);
+        laid.layout.reset();
+        laid.shaped = Typography::layout(context, font, laid.text, style);
+
+        const text::Layout& shaped = *laid.shaped;
+        laid.height = shaped.lines.empty() ? std::max(shaped.size.y, estimate) : std::max(shaped.size.y, shaped.lines.back().box.getBottom());
+        widest = std::max(widest, shaped.size.x);
+        heights.set(line, laid.height);
+
+        lineTop += laid.height;
+        past += lineTop > bottom ? 1 : 0;
+        ++line;
+        ++count;
+    }
+
+    // The layouts read the code points of their lines, whose storage stays where it is until the next update.
+    for (std::size_t index = 0; index < count; ++index) {
+        Line& laid = lines[index];
+        laid.layout.emplace(laid.shaped, laid.codePoints);
+    }
+}
+
+std::size_t TextEditorView::findLine(double top) const {
+    return heights.findLine(std::max(0.0, top));
+}
+
+double TextEditorView::getTop(std::size_t line) const {
+    return heights.getTop(line);
+}
+
+const TextEditorView::Line* TextEditorView::findLaid(std::size_t line) const noexcept {
+    if (count == 0 || line < lines.front().index || line > lines[count - 1].index) {
+        return nullptr;
+    }
+
+    return &lines[line - lines.front().index];
+}
+
+std::size_t TextEditorView::getLineOf(std::size_t position) const {
+    const std::size_t clamped = std::min(position, document.count(text::Document::Unit::CodePoint));
+    return document.getLineOf(document.convert(clamped, text::Document::Unit::CodePoint, text::Document::Unit::Byte));
+}
+
+std::size_t TextEditorView::getLineStart(std::size_t line) const {
+    return document.convert(document.getLineStart(line), text::Document::Unit::Byte, text::Document::Unit::CodePoint);
+}
+
+std::size_t TextEditorView::getLineEnd(std::size_t line) const {
+    return document.convert(document.getLineEnd(line), text::Document::Unit::Byte, text::Document::Unit::CodePoint);
+}
+
+bool TextEditorView::isRightToLeft(const Line& line) noexcept {
+    const text::Layout& laid = line.layout->getLayout();
+    return !laid.lines.empty() && laid.lines.front().rightToLeft;
+}
+
+// A line that the view did not lay out shows its caret at its start edge, one estimated line high.
+math::Rect2D TextEditorView::getCaretBox(std::size_t position) const {
+    const std::size_t line = getLineOf(position);
+    if (const Line* laid = findLaid(line)) {
+        const std::size_t local = std::min(position - laid->first, laid->codePoints.size());
+        return laid->layout->getCaret(local).translated({0.0F, static_cast<float>(laid->top)});
+    }
+
+    return {0.0F, static_cast<float>(heights.getTop(line)), 1.0F, heights.get(line)};
+}
+
+// A point above the document hits its first line and a point below it the last one.
+std::size_t TextEditorView::hitTest(math::Vec2 point) const {
+    const std::size_t line = findLine(point.y);
+    if (const Line* laid = findLaid(line)) {
+        return laid->first + laid->layout->hitTest({point.x, point.y - static_cast<float>(laid->top)});
+    }
+
+    return findOnLine(line, point.x, false);
+}
+
+std::size_t TextEditorView::moveAcross(std::size_t position, bool right) const {
+    const std::size_t line = getLineOf(position);
+    const Line* laid = findLaid(line);
+    if (laid != nullptr) {
+        const std::size_t local = std::min(position - laid->first, laid->codePoints.size());
+        const std::size_t moved = laid->layout->moveAcross(local, right);
+        if (moved != local) {
+            return laid->first + moved;
+        }
+    }
+
+    const bool forward = laid != nullptr ? right != isRightToLeft(*laid) : right;
+    const std::size_t end = getLineEnd(line);
+    if (laid == nullptr && forward && position < end) {
+        return position + 1;
+    }
+
+    if (laid == nullptr && !forward && position > getLineStart(line)) {
+        return position - 1;
+    }
+
+    if (forward && line + 1 < document.getLineCount()) {
+        return getLineStart(line + 1);
+    }
+
+    if (!forward && line > 0) {
+        return getLineEnd(line - 1);
+    }
+
+    return position;
+}
+
+// The caret keeps its place across the lines, and leaves the first or the last row of a wrapped line for the nearest row of the line next to it.
+std::size_t TextEditorView::moveAlong(std::size_t position, bool down) const {
+    const std::size_t line = getLineOf(position);
+    const math::Rect2D caret = getCaretBox(position);
+    if (const Line* laid = findLaid(line)) {
+        const std::size_t local = std::min(position - laid->first, laid->codePoints.size());
+        const text::Layout& layout = laid->layout->getLayout();
+        const float shownY = caret.y - static_cast<float>(laid->top);
+        const bool firstRow = layout.lines.empty() || shownY <= layout.lines.front().box.y + 0.5F;
+        const bool lastRow = layout.lines.empty() || shownY >= layout.lines.back().box.y - 0.5F;
+        if ((down && !lastRow) || (!down && !firstRow)) {
+            return laid->first + laid->layout->moveAlong(local, down);
+        }
+    }
+
+    if (down && line + 1 >= document.getLineCount()) {
+        return document.count(text::Document::Unit::CodePoint);
+    }
+
+    if (!down && line == 0) {
+        return 0;
+    }
+
+    return findOnLine(down ? line + 1 : line - 1, caret.x, !down);
+}
+
+// A line that the view did not lay out, which only a jump of the caret past the pages around the band reaches, takes the caret at its start.
+std::size_t TextEditorView::findOnLine(std::size_t line, float x, bool fromBottom) const {
+    if (const Line* laid = findLaid(line)) {
+        const float y = fromBottom ? laid->height - 0.5F : 0.5F;
+        return laid->first + laid->layout->hitTest({x, y});
+    }
+
+    return getLineStart(line);
+}
+
+void TextEditorView::getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const {
+    for (std::size_t index = 0; index < count; ++index) {
+        const Line& laid = lines[index];
+        const std::size_t last = laid.first + laid.codePoints.size();
+        if (last < begin || laid.first > end) {
+            continue;
+        }
+
+        const std::size_t first = boxes.size();
+        const std::size_t from = std::max(begin, laid.first) - laid.first;
+        const std::size_t to = std::min(end, last) - laid.first;
+        laid.layout->getSelection(from, to, boxes);
+        for (std::size_t box = first; box < boxes.size(); ++box) {
+            boxes[box] = boxes[box].translated({0.0F, static_cast<float>(laid.top)});
+        }
+    }
+}
+
+} // namespace haylen::ui

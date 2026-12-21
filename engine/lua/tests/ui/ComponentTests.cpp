@@ -54,6 +54,7 @@ TEST_F(ComponentTest, DrawsEveryKind) {
         {"kind": "formField", "label": "Name", "required": true, "help": "Shown on the board", "children": [{"kind": "textField", "placeholder": "Your name"}]},
         {"kind": "formField", "label": "Password", "error": "Too short", "children": [{"kind": "secretField", "value": "123"}]},
         {"kind": "textArea", "rows": 3, "value": "line one\nline two"},
+        {"kind": "textEditor", "rows": 3, "value": "first\nsecond", "lineNumbers": true},
         {"kind": "filterField", "value": "wood"},
         {"kind": "numberField", "value": 3, "min": 0, "max": 9, "decimals": 1},
         {"kind": "slider", "value": 0.3, "showValue": true},
@@ -1442,6 +1443,32 @@ TEST_F(ComponentTest, BuildsTheNodesOfAKindOfAScriptFromTheirProperties) {
     EXPECT_NE(script.lua("ui.addComponent('profileCard', {properties = {title = 0}, build = definition.build})").find("holds other properties than the type of the name that the app added before"), std::string::npos);
     EXPECT_EQ(script.lua("ui.addComponent('profileCard', definition) return ui.mount(ui.profileCard{id = 'again', title = 'Lin'}, {placement = 'screen'}):get('cardTitle').text"), "Lin");
     EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
+// A script edits a long document through the commands of the editor, hears whether its text is the saved one and reads the text back whole.
+TEST_F(ComponentTest, EditsADocumentOfAScriptThroughTheCommandsOfTheEditor) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        saved = nil
+        doc = ui.mount(ui.column{ui.textEditor{id = 'code', document = 'main.lua', value = 'one\ntwo\nthree', onChange = function(event)
+            saved = event.saved
+        end}}, {placement = 'screen'})
+    )");
+    // clang-format on
+    script.frames(1);
+    script.runLua("doc:command('code', 'markSaved') doc:command('code', 'goToLine', {line = 3}) doc:command('code', 'focus')");
+    script.frames(2);
+    getEngine().handleEvent({.type = haylen::platform::Event::Type::Character, .character = U'>'});
+    script.frames(2);
+    EXPECT_EQ(script.lua("return doc:get('code').value .. ' ' .. tostring(saved)"), "one\ntwo\n>three false");
+
+    script.runLua("doc:command('code', 'undo')");
+    script.frames(2);
+    EXPECT_EQ(script.lua("return tostring(saved)"), "true");
+    EXPECT_NE(script.lua("doc:command('code', 'goToLine', {line = 0})").find("The \"goToLine\" command of a \"textEditor\" takes a table with \"line\", the number of a line from 1."), std::string::npos);
+    EXPECT_NE(script.lua("doc:command('code', 'undo', {steps = 2})").find("The \"undo\" command of a \"textEditor\" takes no arguments."), std::string::npos);
 }
 
 } // namespace haylen::lua::ui

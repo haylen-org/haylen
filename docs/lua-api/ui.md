@@ -31,7 +31,7 @@ scene.push({
 
 ### Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 71 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 72 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -96,6 +96,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`table`](#uitableproperties) | [Lists and grids](#lists-and-grids) | Rows of cells under a header. |
 | [`tabs`](#uitabsproperties) | [Containers](#containers) | A strip of tabs over the child of the selected tab. |
 | [`textArea`](#uitextareaproperties) | [Inputs](#inputs) | A text entry of several lines. |
+| [`textEditor`](#uitexteditorproperties) | [Inputs](#inputs) | An editor of long documents with several carets, wrapping, line numbers and the state of each document. |
 | [`textField`](#uitextfieldproperties) | [Inputs](#inputs) | A text entry of one line. |
 | [`timePicker`](#uitimepickerproperties) | [Inputs](#inputs) | A field with a time that opens the hours and minutes of the clock of the language. |
 | [`timeline`](#uitimelineproperties) | [Tools](#tools) | Clips and keys along tracks of time under a playhead. |
@@ -960,6 +961,48 @@ local ui = require('haylen.ui')
 ui.mount(ui.textArea{rows = 6, value = 'Dear diary,\n', onChange = function(event)
     print('The diary has ' .. #event.value .. ' bytes.')
 end})
+```
+
+#### ui.textEditor(properties)
+
+A text editor edits a long document, such as code, a script or a log, as the [text editor guide](../ui/text-editor.md) explains. It lays out only the lines that show, so a document of any length opens and scrolls at once. The person edits with several carets, which every key and command moves and edits together, and one undo takes back what they all did. It types through the native text input of the platform, as `textField` does. Enter starts a new line, Tab types a tab, and Escape leaves only the main caret, or ends the editing with one caret.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `document` | string | `''` | The name of the document that shows, such as the path of a file. Another name keeps the text, the carets, the history and the scroll of the document that showed, and brings back the ones that the editor kept for the document it shows next, or starts that one empty. |
+| `value` | string | `''` | The text of the document that shows. Setting it starts the history of the document again with the caret at its start. Reading it returns the whole text. |
+| `wrap` | boolean | `true` | Wraps the lines at the width of the editor. With `false`, a long line runs past the editor, which scrolls sideways to keep the caret in view. |
+| `lineNumbers` | boolean | `false` | Shows a gutter that numbers the lines, on the side where the lines start. |
+| `readOnly` | boolean | `false` | Lets the person move the carets, select and copy, and type nothing. A read-only editor opens no on-screen keyboard. |
+| `font` | string | `'body'` | The font of the theme that the text and the numbers take, such as `'monospace'` for code. |
+| `rows` | integer from 1 to 1000 | `10` | The height in lines of text. |
+| `scrollbar` | boolean | `false` | Shows a [scroll bar](#scroll-bars) while the document is taller than the editor. |
+| `scrollPhysics` | string | theme `scrollPhysics` | The curve that the lines fling along, as [scroll physics](#scroll-physics) describes. The lines always stop at their ends. |
+| `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the lines as a finger does. |
+
+The keys of each system add a caret on the line above the first caret or below the last one: Command, Option and an arrow on Apple platforms, and Control, Alt and an arrow on the others. A click with Option on Apple platforms, or with Alt on the others, adds a caret where it lands. The editor answers these commands of [`gui:command`](#guicommandid-name-arguments), which a toolbar of the app or a touch screen uses:
+
+| Command | Arguments | What it does |
+| --- | --- | --- |
+| `'undo'` and `'redo'` | none | Step back and forth through the history of the document. |
+| `'selectAll'` | none | Selects the whole document with one caret. |
+| `'addCaretAbove'` and `'addCaretBelow'` | none | Add a caret on the line above the first caret or below the last one. |
+| `'goToLine'` | `{line = number}` | Puts one caret at the start of the line, counted from 1, and scrolls to it. A number past the last line goes to the last line. |
+| `'markSaved'` | none | Marks the text as the saved one, which `change` then reports. |
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `change` | `saved` | The person changed the text. The field `saved` tells whether the text is the one that `markSaved` last marked, which an undo reaches again. The event carries no text, and `gui:get(id).value` reads it. |
+
+The editor paints the parts `surface`, `text`, `gutter` and `scrollbar`.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.textEditor{id = 'code', document = 'main.lua', value = 'print("Hi")\n', lineNumbers = true, wrap = false, onChange = function(event)
+    print(event.saved and 'Saved.' or 'Changed.')
+end})
+gui:command('code', 'goToLine', {line = 1})
 ```
 
 #### ui.filterField(properties)
@@ -4110,7 +4153,7 @@ ui.mount(card)
 
 #### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 71 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
+Returns a sorted list of the names of every component kind: the 72 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
 
 ```lua
 local ui = require('haylen.ui')
@@ -5850,14 +5893,15 @@ end
 
 ### gui:command(id, name, arguments)
 
-Sends the command `name` to the node `id`. The table `arguments` is optional, and only `scrollTo` takes one.
+Sends the command `name` to the node `id`. The table `arguments` is optional, and only `scrollTo` and `goToLine` take one.
 
 - The command `'focus'` moves the keyboard, gamepad and remote focus to the node. The focus ring stays visible when the player was already navigating. It shows at once when the player last used a gamepad or has no pointer device. A mouse or touch player sees it only once they start navigating. The first accept also counts as navigating: it shows the ring and presses the focused node.
 - The command `'open'` opens a `contextMenu` below its child, as a right click would.
 - The command `'scrollTo'` scrolls a `scroll` to a place, as described below.
-- The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits.
+- The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.
+- The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'` and `'markSaved'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
 - An accordion focuses its first header.
@@ -5871,6 +5915,7 @@ These errors can happen:
 - A kind without that command raises `The component kind "<kind>" does not answer the command "<name>".`.
 - Arguments for `'focus'` or `'open'` raise `The "focus" command takes no arguments.` or `The "open" command takes no arguments.`.
 - An unknown id raises `The GUI has no node with the id "<id>".`.
+- Arguments for a command of a `textEditor` that takes none raise `The "<name>" command of a "textEditor" takes no arguments.`, and a `'goToLine'` without a whole number from 1 in `line` raises `The "goToLine" command of a "textEditor" takes a table with "line", the number of a line from 1.`.
 - A `'scrollTo'` without exactly one of `offset` and `node` raises `The "scrollTo" command of a "scroll" takes a table with either "node" or "offset".`. An unknown argument raises `Unknown key "<key>" in the "scrollTo" command of a "scroll".`. A node outside the scroll raises `The scroll "<id>" holds no node with the id "<node>".`. Wrong values raise the errors of the properties of the same names.
 
 ```lua
@@ -6357,6 +6402,8 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The "scrollTo" command of a "scroll" takes a table with either "node" or "offset".` | Raised by `gui:command`, as its section explains. |
 | `Unknown key "<key>" in the "scrollTo" command of a "scroll".` | Raised by `gui:command`, as its section explains. |
 | `The scroll "<id>" holds no node with the id "<node>".` | Raised by `gui:command`, as its section explains. |
+| `The "<name>" command of a "textEditor" takes no arguments.` | Raised by `gui:command`, as its section explains. |
+| `The "goToLine" command of a "textEditor" takes a table with "line", the number of a line from 1.` | Raised by `gui:command`, as its section explains. |
 | `The node "<id>" is a "<kind>", not a "collection".` | Raised by `gui:collection`, as its section explains. |
 | `bad argument #1 to 'anchorTo' (GUI anchor expected, got <type>)` | Raised by `gui:anchorTo`, as its section explains. |
 | `A GUI that a navigation screen shows lays out in the area of its stack, so it cannot follow an anchor.` | Raised by `gui:anchorTo`, as its section explains. |

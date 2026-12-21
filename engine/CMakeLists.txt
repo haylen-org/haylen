@@ -1076,6 +1076,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/inputs/Slider.cpp
   src/ui/components/inputs/Stepper.cpp
   src/ui/components/inputs/TextArea.cpp
+  src/ui/components/inputs/TextEditor.cpp
   src/ui/components/inputs/TextEntry.cpp
   src/ui/components/inputs/TextField.cpp
   src/ui/components/inputs/TimePicker.cpp
@@ -1116,6 +1117,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/editing/EditableText.cpp
   src/ui/editing/TextEditMenuView.cpp
   src/ui/editing/TextEditing.cpp
+  src/ui/editing/TextEditorView.cpp
   src/ui/editing/TextFieldLayout.cpp
   src/ui/editing/TextHandles.cpp
   src/ui/editing/TextHandlesView.cpp

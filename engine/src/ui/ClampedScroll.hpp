@@ -23,6 +23,11 @@ class ClampedScroll final {
         motion.jumpTo(offset);
     }
 
+    // Moves the offset and the motion together without stopping it, as the lines above the view of an editor do when they take their measured heights.
+    void shift(double delta) noexcept {
+        motion.shift(delta);
+    }
+
     [[nodiscard]] double getOffset() const noexcept {
         return motion.getOffset();
     }

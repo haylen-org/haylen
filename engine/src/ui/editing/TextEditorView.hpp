@@ -1,0 +1,106 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/text/ChangeSet.hpp"
+#include "haylen/text/Document.hpp"
+#include "haylen/text/Layout.hpp"
+#include "haylen/text/LineHeights.hpp"
+#include "haylen/text/Style.hpp"
+#include "haylen/ui/Theme.hpp"
+#include "ui/editing/ShownText.hpp"
+#include "ui/editing/TextFieldLayout.hpp"
+
+namespace haylen::ui {
+
+class Context;
+
+// The lines of a long document as an editor shows them: only the lines in the band that shows, and a few past each of its edges, are laid out, while the heights of the other lines are estimated, so a document of any length lays out in the time of a screen of lines. A line wraps at the width of the style when the style wraps. The view keeps the measured height of every line that it laid out until an edit changes it, so the tops of the lines settle as the person scrolls. Positions are code points of the document, and points are relative to the top-left of the document.
+class TextEditorView final : public ShownText {
+  public:
+    // A line that the view laid out, from the byte `begin` to the byte `end` before its line feed and from the code point `first`, at `top` below the top of the document.
+    struct Line {
+        std::size_t index = 0;
+        std::size_t begin = 0;
+        std::size_t end = 0;
+        std::size_t first = 0;
+        double top = 0.0;
+        float height = 0.0F;
+        std::string text;
+        std::u32string codePoints;
+        std::shared_ptr<const text::Layout> shaped;
+        std::optional<TextFieldLayout> layout;
+    };
+
+    TextEditorView() = default;
+    TextEditorView(const TextEditorView&) = delete;
+    TextEditorView& operator=(const TextEditorView&) = delete;
+
+    // Lays out the lines of the document in the font and the style that show from `top` for `height`, with a page and a few lines past each edge. Another font, size or width of the lines estimates every height again. Throws `std::logic_error` for a document whose count of lines differs from the one that the view keeps the heights of, which a document that replaced the one shown without `reset` has.
+    void update(Context& context, const text::Document& document, Theme::Font font, const text::Style& style, double top, float height);
+
+    // Keeps the heights of the lines that changes of the document of the last update leave alone, for the document that the changes make.
+    void edit(const text::ChangeSet& changes);
+
+    // Forgets every measured height, as a document that replaces the one shown does.
+    void reset();
+
+    [[nodiscard]] double getHeight() const noexcept {
+        return heights.getTotal();
+    }
+
+    // The width of the widest line that the view laid out.
+    [[nodiscard]] float getWidth() const noexcept {
+        return widest;
+    }
+
+    [[nodiscard]] std::span<const Line> getLines() const noexcept {
+        return {lines.data(), count};
+    }
+
+    // The line that holds a distance from the top, and the distance from the top to a line.
+    [[nodiscard]] std::size_t findLine(double top) const;
+    [[nodiscard]] double getTop(std::size_t line) const;
+
+    [[nodiscard]] math::Rect2D getCaretBox(std::size_t position) const override;
+    [[nodiscard]] std::size_t hitTest(math::Vec2 point) const override;
+    [[nodiscard]] std::size_t moveAcross(std::size_t position, bool right) const override;
+    [[nodiscard]] std::size_t moveAlong(std::size_t position, bool down) const override;
+
+    // Appends the boxes that a selection covers on the lines that the view laid out to storage that the caller reuses.
+    void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;
+
+  private:
+    // The view lays out a page and this many lines past each edge of the band that shows, so a caret that moves a line or a page off the band finds its line laid out.
+    static constexpr std::size_t kMargin = 8;
+
+    [[nodiscard]] const Line* findLaid(std::size_t line) const noexcept;
+    [[nodiscard]] std::size_t getLineOf(std::size_t position) const;
+    [[nodiscard]] std::size_t getLineStart(std::size_t line) const;
+    [[nodiscard]] std::size_t getLineEnd(std::size_t line) const;
+    [[nodiscard]] static bool isRightToLeft(const Line& line) noexcept;
+
+    // The position on a line nearest to a distance across it, through its layout when the view laid it out and by its columns otherwise.
+    [[nodiscard]] std::size_t findOnLine(std::size_t line, float x, bool fromBottom) const;
+
+    text::Document document;
+    text::LineHeights heights;
+    std::vector<Line> lines;
+    std::size_t count = 0;
+    float widest = 0.0F;
+
+    // What the heights were measured with, which another font, size or width estimates again.
+    Theme::Font measuredFont = Theme::Font::Body;
+    float measuredSize = 0.0F;
+    float measuredWidth = 0.0F;
+    bool measured = false;
+};
+
+} // namespace haylen::ui

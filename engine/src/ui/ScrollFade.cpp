@@ -45,4 +45,12 @@ void ScrollFade::end(Context& context) {
     context.getBackend().popFade();
 }
 
+bool ScrollFade::isSame(const std::optional<graphics2d::Renderer2D::Fade>& first, const std::optional<graphics2d::Renderer2D::Fade>& second) noexcept {
+    if (!first || !second) {
+        return first.has_value() == second.has_value();
+    }
+
+    return first->length == second->length && first->left == second->left && first->top == second->top && first->right == second->right && first->bottom == second->bottom;
+}
+
 } // namespace haylen::ui

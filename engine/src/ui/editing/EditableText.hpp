@@ -101,6 +101,18 @@ class EditableText final {
         ItemStack::Id item = 0;
     };
 
+    // A press that asks the field to edit or moves its caret: where a mouse went down with the clicks of its series, a finger tapped or a finger held still long enough to select the word there.
+    struct EditingPress {
+        math::Vec2 position;
+        int clicks = 1;
+        bool finger = false;
+        bool word = false;
+        double startTime = 0.0;
+    };
+
+    // A mouse that moves this far with its button down drags a selection.
+    static constexpr float kMouseDragDistance = 6.0F;
+
     EditableText() = default;
     EditableText(EditableText&&) = default;
     EditableText& operator=(EditableText&&) = default;
@@ -142,7 +154,17 @@ class EditableText final {
     // Returns the distance from the top of a field of the size to the baseline of its first line, which follows the font and not the text, so the baseline stays while the person types.
     [[nodiscard]] static float getBaseline(Context& context, math::Vec2 size, const Options& options);
 
+    // Where the press of a field asks it to edit or moves its caret: a mouse where it went down, a finger where it tapped or where it held still long enough, or nothing.
+    [[nodiscard]] static std::optional<EditingPress> findEditingPress(const Context& context, ItemStack::Id id);
+
+    // Whether a caret that last moved at `moved` shows at `now`: it shows through a short pause after every change, then for a part of every cycle of its blink, the way the caret of every system blinks.
+    [[nodiscard]] static bool isCaretShown(double now, double moved) noexcept;
+
   private:
+    static constexpr double kBlinkCycle = 1.2;
+    static constexpr double kBlinkShown = 0.8;
+    static constexpr double kBlinkPause = 0.3;
+
     // An input that the field heard since it last drew, which it applies in order as it draws: a command of the keys, a character that a key typed, the return key of a field of one line and a cancel.
     struct Step {
         enum class Kind : std::uint8_t {
@@ -158,15 +180,6 @@ class EditableText final {
         char32_t character = 0;
     };
 
-    // A press that asks the field to edit or moves its caret: where a mouse went down with the clicks of its series, a finger tapped or a finger held still long enough to select the word there.
-    struct EditingPress {
-        math::Vec2 position;
-        int clicks = 1;
-        bool finger = false;
-        bool word = false;
-        double startTime = 0.0;
-    };
-
     // Where the parts of a field lie inside its bounds: the frame of its surface and the area of its scroll bar inside it, the inner box that leaves the lane of the bar, and the area its text lays out in.
     struct Geometry {
         math::Insets frame;
@@ -177,12 +190,6 @@ class EditableText final {
 
     // The caret keeps this far from the edges of the field while the text scrolls under it.
     static constexpr float kCaretMargin = 2.0F;
-
-    // The caret shows for this part of every cycle of its blink once a short pause after the last change ends, the way the caret of every system blinks.
-    static constexpr double kBlinkCycle = 1.2;
-    static constexpr double kBlinkShown = 0.8;
-    static constexpr double kBlinkPause = 0.3;
-    static constexpr float kMouseDragDistance = 6.0F;
 
     [[nodiscard]] static Geometry place(Context& context, const math::Rect2D& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown);
     [[nodiscard]] static text::Style getTextStyle(Context& context, const Geometry& geometry, bool multiline);
@@ -198,13 +205,8 @@ class EditableText final {
     // Moves the scroll so the caret stays inside the area, without leaving room at an end the text does not fill.
     static void follow(math::Vec2& scroll, math::Vec2 size, const math::Rect2D& caret, const math::Rect2D& area, float cover, bool rightToLeft, bool multiline);
 
-    [[nodiscard]] static bool isSameFade(const std::optional<graphics2d::Renderer2D::Fade>& first, const std::optional<graphics2d::Renderer2D::Fade>& second) noexcept;
-
     // Returns what the edit menu of a field points at in UI coordinates: the boxes of its selection together, or its caret without a selection.
     [[nodiscard]] static math::Rect2D getMenuTarget(const Look& shown, const math::Rect2D& caret);
-
-    // Where the press of the field asks it to edit or moves its caret: a mouse where it went down, a finger where it tapped or where it held still long enough, or nothing.
-    [[nodiscard]] static std::optional<EditingPress> findEditingPress(const Context& context, ItemStack::Id id);
 
     // Starts the editing of the field and gives it the focus, as a press of the pointer does when `pressed` and as the navigation or the app does otherwise.
     void begin(Context& context, ItemStack::Id id, const math::Rect2D& bounds, std::string_view value, bool pressed);
