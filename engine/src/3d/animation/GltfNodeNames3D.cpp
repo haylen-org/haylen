@@ -1,4 +1,4 @@
-#include "3d/animation/GltfNodeNames3D.hpp"
+#include "haylen/3d/animation/GltfNodeNames3D.hpp"
 
 #include <format>
 #include <string_view>

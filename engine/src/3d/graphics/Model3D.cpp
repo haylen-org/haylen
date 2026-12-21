@@ -1,0 +1,139 @@
+#include "haylen/3d/graphics/Model3D.hpp"
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/graphics/MapTexture3D.hpp"
+#include "haylen/graphics/Device.hpp"
+
+namespace haylen::graphics3d {
+
+struct Model3D::State {
+    std::string file;
+    std::vector<graphics::Texture> textures;
+    std::vector<Material3D> materials;
+    std::vector<Mesh3D> meshes;
+    std::vector<std::vector<Material3D>> meshMaterials;
+    std::vector<std::vector<float>> meshWeights;
+    std::vector<ModelData3D::Node> nodes;
+    std::vector<std::size_t> roots;
+    std::shared_ptr<const animation3d::Skeleton3D> skeleton;
+    std::vector<std::shared_ptr<const animation3d::Skin3D>> skins;
+    std::vector<std::shared_ptr<const animation3d::Clip3D>> clips;
+    std::size_t skippedPrimitives = 0;
+};
+
+// The default material of glTF is a rough white metal, which the primitives of the file without a material share.
+Model3D Model3D::create(graphics::Device& device, const ModelData3D& data) {
+    auto made = std::make_shared<State>();
+    made->file = data.file;
+    for (const ModelData3D::Texture& texture : data.textures) {
+        made->textures.push_back(device.createTexture(texture.image, texture.options));
+    }
+
+    const auto texture = [&made](const std::optional<std::size_t>& index) { return index ? made->textures[*index] : graphics::Texture{}; };
+    for (const ModelData3D::Material& material : data.materials) {
+        Material3D::Options options = material.options;
+        options.baseColorTexture = texture(material.baseColorTexture);
+        options.metallicRoughnessTexture = texture(material.metallicRoughnessTexture);
+        options.normalTexture = texture(material.normalTexture);
+        options.occlusionTexture = texture(material.occlusionTexture);
+        options.emissiveTexture = texture(material.emissiveTexture);
+        if (material.maps) {
+            options.mapTexture = MapTexture3D::create(device, *material.maps);
+        }
+
+        made->materials.push_back(Material3D::create(options));
+    }
+
+    std::optional<Material3D> fallback;
+    for (const ModelData3D::Mesh& mesh : data.meshes) {
+        made->meshes.push_back(Mesh3D::create(device, mesh.data));
+        made->meshWeights.push_back(mesh.weights);
+        std::vector<Material3D>& slots = made->meshMaterials.emplace_back();
+        for (const std::optional<std::size_t>& material : mesh.materials) {
+            if (material) {
+                slots.push_back(made->materials[*material]);
+                continue;
+            }
+
+            if (!fallback) {
+                fallback = Material3D::create({.metallic = 1.0F, .roughness = 1.0F});
+            }
+
+            slots.push_back(*fallback);
+        }
+    }
+
+    made->nodes = data.nodes;
+    made->roots = data.roots;
+    made->skeleton = data.skeleton;
+    made->skins = data.skins;
+    made->clips = data.clips;
+    made->skippedPrimitives = data.skippedPrimitives;
+    return Model3D(std::move(made));
+}
+
+const std::string& Model3D::getFile() const {
+    return getState().file;
+}
+
+std::span<const graphics::Texture> Model3D::getTextures() const {
+    return getState().textures;
+}
+
+std::span<const Material3D> Model3D::getMaterials() const {
+    return getState().materials;
+}
+
+std::span<const Mesh3D> Model3D::getMeshes() const {
+    return getState().meshes;
+}
+
+std::span<const Material3D> Model3D::getMeshMaterials(std::size_t mesh) const {
+    return getState().meshMaterials.at(mesh);
+}
+
+std::span<const float> Model3D::getMeshWeights(std::size_t mesh) const {
+    return getState().meshWeights.at(mesh);
+}
+
+std::span<const ModelData3D::Node> Model3D::getNodes() const {
+    return getState().nodes;
+}
+
+std::span<const std::size_t> Model3D::getRoots() const {
+    return getState().roots;
+}
+
+const std::shared_ptr<const animation3d::Skeleton3D>& Model3D::getSkeleton() const {
+    return getState().skeleton;
+}
+
+std::span<const std::shared_ptr<const animation3d::Skin3D>> Model3D::getSkins() const {
+    return getState().skins;
+}
+
+std::span<const std::shared_ptr<const animation3d::Clip3D>> Model3D::getClips() const {
+    return getState().clips;
+}
+
+std::size_t Model3D::getSkippedPrimitives() const {
+    return getState().skippedPrimitives;
+}
+
+const Model3D::State& Model3D::getState() const {
+    if (!state) {
+        throw std::logic_error("This model holds nothing. Load a model with the asset type \"model3d\" or make one with \"Model3D::create\".");
+    }
+
+    return *state;
+}
+
+} // namespace haylen::graphics3d

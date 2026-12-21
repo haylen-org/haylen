@@ -8,14 +8,20 @@
 #include <vector>
 
 #include "3d/graphics/MeshComponent3D.hpp"
+#include "3d/graphics/ModelInstancer3D.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
+#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -39,6 +45,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.readSection(kSection);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
+    definition.require(animation3d::Animation3DPlugin::kService, animationObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
     definition.hook<&Graphics3DPlugin::syncMeshes>(core::Stages::kPrepareRender);
@@ -71,12 +78,51 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         // clang-format on
     }
 
-    // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
-    mesh = std::make_shared<MeshComponent3D>(engine.getTypes());
+    // An app that leaves out the nodes has no trees, so the type joins no registry of component types, and the skinned meshes of an app that leaves out 3D animation have no animators to follow.
+    if (animation3d::Animation3DPlugin* animation = engine.findService<animation3d::Animation3DPlugin>()) {
+        animators = animation->getAnimatorType();
+        boneAttachments = animation->getBoneAttachmentType();
+    }
+
+    mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), animators);
     meshPicks = renderer->addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
     }
+
+    addModelType(engine);
+}
+
+// A model decodes its images and builds its meshes on a worker and makes its textures, meshes and materials on the frame thread. It reads the extensions that Haylen knows, since the extensions that an app adds are for its own code, which reads them from a document of `gltf::Reader`.
+void Graphics3DPlugin::addModelType(core::Engine& engine) {
+    graphics::Device& device = engine.getGraphics();
+    // clang-format off
+    engine.getAssets().addType<Model3D, std::shared_ptr<const ModelData3D>, Model3D>({
+        .name = "model3d",
+        .extensions = {".glb", ".gltf"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) {
+            const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
+            return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document));
+        },
+        .finalize = [&device](std::shared_ptr<const ModelData3D> data, const assets::Manager::Request&) {
+            return std::make_shared<Model3D>(createModel(device, *data));
+        },
+        .view = [](std::shared_ptr<Model3D> model) { return *model; },
+    }, getLifetime());
+    // clang-format on
+}
+
+Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3D& data) {
+    if (data.skippedPrimitives > 0) {
+        core::Log::warning("The model \"{}\" holds {} primitives of points or lines, which a model does not draw. Make them triangles in the tool that made the file to draw them.", data.file, data.skippedPrimitives);
+    }
+
+    return Model3D::create(device, data);
+}
+
+nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) const {
+    return ModelInstancer3D::instantiate(model, tree, parent, std::move(properties), {.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments});
 }
 
 void Graphics3DPlugin::stop(core::Engine& engine) {

@@ -24,16 +24,20 @@ namespace haylen::gltf {
 class Reader final {
   public:
     // The extensions the reader knows besides the core of glTF 2.0, of which the reader reads the layers of materials and the texture transform into `Material`, and the physics of `physics3d::GltfPhysics3D` reads the rigid bodies and the shapes. A file that requires any other extension fails with a sentence that names it, unless the caller names it among the extensions that its code reads, such as those of `gltf::Extensions`, and other extensions that a file only uses are kept as their JSON.
-    static constexpr std::array<std::string_view, 11> kSupportedExtensions{"EXT_texture_webp", "KHR_implicit_shapes", "KHR_materials_anisotropy", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission", "KHR_materials_dispersion", "KHR_materials_iridescence", "KHR_materials_sheen", "KHR_materials_specular", "KHR_physics_rigid_bodies", "KHR_texture_transform"};
+    static constexpr std::array<std::string_view, 16> kSupportedExtensions{"EXT_texture_webp", "KHR_implicit_shapes", "KHR_materials_anisotropy", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission", "KHR_materials_dispersion", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_iridescence", "KHR_materials_sheen", "KHR_materials_specular", "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_volume", "KHR_physics_rigid_bodies", "KHR_texture_transform"};
 
     [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, Limits limits = {}, std::span<const std::string> extensions = {});
 
     // Opens bytes in memory, which stay alive and unchanged until `loadResources` returns, so the binary chunk of a GLB file is copied once, into its buffer.
     [[nodiscard]] static Reader open(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits = {}, std::span<const std::string> extensions = {});
 
+    // Opens the bytes of a file of a package that the caller read already, whose buffers and images in files beside it the package holds.
+    [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits = {}, std::span<const std::string> extensions = {});
+
     // Runs every step of reading at once.
     [[nodiscard]] static Document read(const io::Package& package, std::string_view path, Limits limits = {}, std::span<const std::string> extensions = {});
     [[nodiscard]] static Document read(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits = {}, std::span<const std::string> extensions = {});
+    [[nodiscard]] static Document read(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits = {}, std::span<const std::string> extensions = {});
 
     Reader(Reader&&) noexcept;
     Reader& operator=(Reader&&) noexcept;
@@ -49,6 +53,7 @@ class Reader final {
 
   private:
     Reader(const io::Package* source, Limits value);
+    [[nodiscard]] static Reader openBytes(const io::Package* package, std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions);
 
     // Parses the JSON of the document and checks its shape and its links, for a GLB file or a text file, from a package or from memory.
     void parseDocument(std::string_view text, bool glb, bool filesAllowed, std::span<const std::string> extensions);

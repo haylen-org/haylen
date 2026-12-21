@@ -14,6 +14,7 @@ This guide maps the 3D graphics of Haylen, the module `haylen.graphics3d` and it
 | Shadows | The shadows of directional lights through cascades and of spot and point lights, drawn into one shadow atlas before each view. | [Rendering](rendering.md#shadows) |
 | Materials | How a surface draws: its base color, its texture, how it reflects light and its alpha mode, shared by every instance that names it. | [Render worlds](render-worlds.md#materials) |
 | Meshes | Triangles in meters with the attributes of their vertices, submeshes and levels of detail, checked on the CPU and kept in buffers of the GPU. | [Meshes](meshes.md) |
+| Models | The glTF files that load as the asset `model3d`, with their meshes, materials and textures shared by every copy, which place themselves in trees of 3D nodes with their skeletons and animations. | [Models](models.md) |
 | Primitives and mesh tools | Generators of boxes, spheres, extrusions, tubes, surfaces and other shapes, and tools that join, weld, simplify, subdivide, bend, unwrap and sculpt meshes on the CPU. | [Meshes](meshes.md#primitives) |
 | Render worlds | The mesh instances and lights that the renderer draws, placed in meters, with handles that outlive removals and the changes that reach the GPU. | [Render worlds](render-worlds.md) |
 | Picking | Rays against the triangles of the pickable meshes of a render world, which find the instance and the point under the pointer. | [Render worlds](render-worlds.md#picking) |

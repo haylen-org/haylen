@@ -1,0 +1,330 @@
+#include "3d/graphics/GltfMesh3D.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
+
+namespace haylen::graphics3d {
+
+GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t mesh, std::size_t jointCount) {
+    const gltf::Mesh& source = document.meshes.at(mesh);
+    const std::string owner = std::format("mesh {} of the glTF file \"{}\"", mesh, document.file);
+    Result result;
+    result.mesh.name = source.name;
+
+    std::vector<MeshData3D> parts;
+    for (std::size_t primitive = 0; primitive < source.primitives.size(); ++primitive) {
+        const gltf::Mesh::Primitive& entry = source.primitives[primitive];
+        if (!drawsTriangles(entry.mode)) {
+            ++result.skippedPrimitives;
+            continue;
+        }
+
+        parts.push_back(readPrimitive(document, mesh, primitive, jointCount));
+        result.mesh.materials.push_back(entry.material);
+    }
+
+    if (parts.empty()) {
+        return result;
+    }
+
+    result.mesh.data = join(parts, owner);
+
+    // The weights of the nodes start from those of the mesh, which are zero where the file names none.
+    const std::size_t targets = result.mesh.data.morphTargets.size();
+    result.mesh.weights = source.weights;
+    result.mesh.weights.resize(targets, 0.0F);
+    return result;
+}
+
+// A primitive without normals is flat shaded, as glTF asks of a reader, so its triangles take the normals of their faces.
+MeshData3D GltfMesh3D::readPrimitive(const gltf::Document& document, std::size_t mesh, std::size_t primitive, std::size_t jointCount) {
+    const gltf::Mesh::Primitive& source = document.meshes[mesh].primitives[primitive];
+    MeshData3D part;
+    const std::optional<std::size_t> positions = source.findAttribute("POSITION");
+    if (!positions) {
+        throw gltf::ReadError(gltf::ReadError::Problem::MissingProperty, std::format("The primitive {} of mesh {} of the glTF file \"{}\" has no positions, so it draws nothing. Export the model again from the tool that made it, so it follows glTF 2.0.", primitive, mesh, document.file));
+    }
+
+    part.positions = readVec3(document, *positions);
+    if (const std::optional<std::size_t> normals = source.findAttribute("NORMAL")) {
+        part.normals = readVec3(document, *normals);
+    }
+
+    if (const std::optional<std::size_t> tangents = source.findAttribute("TANGENT")) {
+        part.tangents = readVec4(document, *tangents);
+    }
+
+    if (const std::optional<std::size_t> uv0 = source.findAttribute("TEXCOORD_0")) {
+        part.uv0 = readVec2(document, *uv0);
+    }
+
+    if (const std::optional<std::size_t> uv1 = source.findAttribute("TEXCOORD_1")) {
+        part.uv1 = readVec2(document, *uv1);
+    }
+
+    if (const std::optional<std::size_t> colors = source.findAttribute("COLOR_0")) {
+        part.colors = readColors(document, *colors);
+    }
+
+    readSkin(document, mesh, primitive, jointCount, part);
+    part.indices = readTriangles(document, source, part.positions.size());
+    readTargets(document, source, readTargetNames(document.meshes[mesh]), part);
+    if (part.normals.empty()) {
+        part.generateNormals(0.0F);
+    }
+
+    return part;
+}
+
+// A skin bends the vertices by their four largest weights, which add up to one again.
+void GltfMesh3D::readSkin(const gltf::Document& document, std::size_t mesh, std::size_t primitive, std::size_t jointCount, MeshData3D& part) {
+    if (jointCount == 0) {
+        return;
+    }
+
+    if (!document.meshes[mesh].primitives[primitive].findAttribute("JOINTS_0")) {
+        throw gltf::ReadError(gltf::ReadError::Problem::SkinMesh, std::format("The primitive {} of mesh {} of the glTF file \"{}\" has no joints, while a skin bends its mesh. Export the model again from the tool that made it, so it follows glTF 2.0.", primitive, mesh, document.file));
+    }
+
+    const animation3d::SkinWeights3D skin = animation3d::SkinWeights3D::fromGltf(document, mesh, primitive, jointCount, 4);
+    const std::span<const std::uint16_t> joints = skin.getJoints();
+    const std::span<const float> weights = skin.getWeights();
+    part.joints.resize(skin.getVertexCount());
+    part.weights.resize(skin.getVertexCount());
+    for (std::size_t vertex = 0; vertex < skin.getVertexCount(); ++vertex) {
+        const std::size_t first = vertex * 4;
+        part.joints[vertex] = {joints[first], joints[first + 1], joints[first + 2], joints[first + 3]};
+        part.weights[vertex] = {weights[first], weights[first + 1], weights[first + 2], weights[first + 3]};
+    }
+}
+
+void GltfMesh3D::readTargets(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::span<const std::string> names, MeshData3D& part) {
+    for (std::size_t index = 0; index < primitive.targets.size(); ++index) {
+        MeshData3D::MorphTarget target;
+        target.name = index < names.size() ? names[index] : std::string{};
+        for (const gltf::Mesh::Attribute& attribute : primitive.targets[index]) {
+            if (attribute.name == "POSITION") {
+                target.positions = readVec3(document, attribute.accessor);
+            } else if (attribute.name == "NORMAL") {
+                target.normals = readVec3(document, attribute.accessor);
+            } else if (attribute.name == "TANGENT") {
+                target.tangents = readVec3(document, attribute.accessor);
+            }
+        }
+
+        part.morphTargets.push_back(std::move(target));
+    }
+}
+
+// Strips and fans become lists of triangles that keep the winding of their first triangle, as glTF orders their corners.
+std::vector<std::uint32_t> GltfMesh3D::readTriangles(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::size_t vertices) {
+    std::vector<std::uint32_t> corners;
+    if (primitive.indices) {
+        corners = gltf::AccessorReader::readUnsigned(document, *primitive.indices);
+    } else {
+        corners.resize(vertices);
+        for (std::size_t vertex = 0; vertex < vertices; ++vertex) {
+            corners[vertex] = static_cast<std::uint32_t>(vertex);
+        }
+    }
+
+    if (primitive.mode == gltf::Mesh::Primitive::Mode::Triangles) {
+        corners.resize(corners.size() / 3 * 3);
+        return corners;
+    }
+
+    std::vector<std::uint32_t> triangles;
+    const std::size_t count = corners.size() < 3 ? 0 : corners.size() - 2;
+    triangles.reserve(count * 3);
+    for (std::size_t triangle = 0; triangle < count; ++triangle) {
+        if (primitive.mode == gltf::Mesh::Primitive::Mode::TriangleFan) {
+            triangles.insert(triangles.end(), {corners[triangle + 1], corners[triangle + 2], corners[0]});
+        } else if (triangle % 2 == 0) {
+            triangles.insert(triangles.end(), {corners[triangle], corners[triangle + 1], corners[triangle + 2]});
+        } else {
+            triangles.insert(triangles.end(), {corners[triangle + 1], corners[triangle], corners[triangle + 2]});
+        }
+    }
+
+    return triangles;
+}
+
+// The vertices of every primitive follow one another, each primitive a submesh of its own slot. Tangents stay only when every primitive has them, since the renderer builds the frame of a normal map from the slopes of the texture coordinates of a mesh without them.
+MeshData3D GltfMesh3D::join(std::vector<MeshData3D>& parts, const std::string& owner) {
+    const bool tangents = std::ranges::all_of(parts, [](const MeshData3D& part) { return part.has(MeshData3D::Semantic::Tangent); });
+    const bool uv0 = anyHas(parts, MeshData3D::Semantic::Uv0);
+    const bool uv1 = anyHas(parts, MeshData3D::Semantic::Uv1);
+    const bool colors = anyHas(parts, MeshData3D::Semantic::Color);
+    const bool skinned = anyHas(parts, MeshData3D::Semantic::Joints);
+    const std::size_t targets = parts.front().morphTargets.size();
+    if (!std::ranges::all_of(parts, [targets](const MeshData3D& part) { return part.morphTargets.size() == targets; })) {
+        throw gltf::ReadError(gltf::ReadError::Problem::MorphTargets, std::format("The primitives of the {} hold different counts of morph targets. Export the model again from the tool that made it, so it follows glTF 2.0.", owner));
+    }
+
+    std::vector<bool> targetNormals(targets, false);
+    std::vector<bool> targetTangents(targets, false);
+    for (const MeshData3D& part : parts) {
+        for (std::size_t target = 0; target < targets; ++target) {
+            targetNormals[target] = targetNormals[target] || !part.morphTargets[target].normals.empty();
+            targetTangents[target] = targetTangents[target] || (tangents && !part.morphTargets[target].tangents.empty());
+        }
+    }
+
+    MeshData3D joined;
+    joined.morphTargets.resize(targets);
+    for (std::size_t target = 0; target < targets; ++target) {
+        joined.morphTargets[target].name = parts.front().morphTargets[target].name;
+    }
+
+    for (std::uint32_t slot = 0; slot < parts.size(); ++slot) {
+        MeshData3D& part = parts[slot];
+        const std::size_t count = part.positions.size();
+        const auto offset = static_cast<std::uint32_t>(joined.positions.size());
+        const auto firstIndex = static_cast<std::uint32_t>(joined.indices.size());
+
+        joined.positions.insert(joined.positions.end(), part.positions.begin(), part.positions.end());
+        joined.normals.insert(joined.normals.end(), part.normals.begin(), part.normals.end());
+        if (tangents) {
+            joined.tangents.insert(joined.tangents.end(), part.tangents.begin(), part.tangents.end());
+        }
+
+        if (uv0) {
+            part.uv0.resize(count);
+            joined.uv0.insert(joined.uv0.end(), part.uv0.begin(), part.uv0.end());
+        }
+
+        if (uv1) {
+            part.uv1.resize(count);
+            joined.uv1.insert(joined.uv1.end(), part.uv1.begin(), part.uv1.end());
+        }
+
+        if (colors) {
+            part.colors.resize(count, math::Color::white());
+            joined.colors.insert(joined.colors.end(), part.colors.begin(), part.colors.end());
+        }
+
+        if (skinned) {
+            if (!part.has(MeshData3D::Semantic::Joints)) {
+                throw gltf::ReadError(gltf::ReadError::Problem::SkinMesh, std::format("The primitive of slot {} of the {} has no joints, while the other primitives of its skinned mesh have them. Export the model again from the tool that made it, so it follows glTF 2.0.", slot, owner));
+            }
+
+            joined.joints.insert(joined.joints.end(), part.joints.begin(), part.joints.end());
+            joined.weights.insert(joined.weights.end(), part.weights.begin(), part.weights.end());
+        }
+
+        for (const std::uint32_t corner : part.indices) {
+            joined.indices.push_back(offset + corner);
+        }
+
+        appendTargets(joined, part, targetNormals, targetTangents);
+        joined.submeshes.push_back({.firstIndex = firstIndex, .indexCount = static_cast<std::uint32_t>(part.indices.size()), .material = slot});
+    }
+
+    joined.recomputeBounds();
+    return joined;
+}
+
+// A target moves the vertices of a primitive that gives it no offsets by nothing.
+void GltfMesh3D::appendTargets(MeshData3D& joined, const MeshData3D& part, const std::vector<bool>& normals, const std::vector<bool>& tangents) {
+    const std::size_t count = part.positions.size();
+    for (std::size_t target = 0; target < joined.morphTargets.size(); ++target) {
+        const MeshData3D::MorphTarget& source = part.morphTargets[target];
+        MeshData3D::MorphTarget& into = joined.morphTargets[target];
+        appendOffsets(into.positions, source.positions, count);
+        if (normals[target]) {
+            appendOffsets(into.normals, source.normals, count);
+        }
+
+        if (tangents[target]) {
+            appendOffsets(into.tangents, source.tangents, count);
+        }
+    }
+}
+
+void GltfMesh3D::appendOffsets(std::vector<math::Vec3>& values, const std::vector<math::Vec3>& added, std::size_t count) {
+    const std::size_t start = values.size();
+    values.insert(values.end(), added.begin(), added.end());
+    values.resize(start + count, math::Vec3{});
+}
+
+bool GltfMesh3D::anyHas(std::span<const MeshData3D> parts, MeshData3D::Semantic semantic) noexcept {
+    return std::ranges::any_of(parts, [semantic](const MeshData3D& part) { return part.has(semantic); });
+}
+
+// The names of the morph targets that the `extras` of a mesh give, as the tools that write glTF agree on, or none unless it names every target.
+std::vector<std::string> GltfMesh3D::readTargetNames(const gltf::Mesh& mesh) {
+    std::vector<std::string> names;
+    const auto found = mesh.extras.is_object() ? mesh.extras.find("targetNames") : mesh.extras.end();
+    if (found == mesh.extras.end() || !found->is_array() || found->size() != mesh.getTargetCount()) {
+        return names;
+    }
+
+    for (const core::Json& name : *found) {
+        if (!name.is_string()) {
+            return {};
+        }
+
+        names.push_back(name.get<std::string>());
+    }
+
+    return names;
+}
+
+std::vector<math::Vec2> GltfMesh3D::readVec2(const gltf::Document& document, std::size_t accessor) {
+    const std::vector<float> values = gltf::AccessorReader::readFloats(document, accessor);
+    std::vector<math::Vec2> result(values.size() / 2);
+    for (std::size_t index = 0; index < result.size(); ++index) {
+        result[index] = {values[index * 2], values[index * 2 + 1]};
+    }
+
+    return result;
+}
+
+std::vector<math::Vec3> GltfMesh3D::readVec3(const gltf::Document& document, std::size_t accessor) {
+    const std::vector<float> values = gltf::AccessorReader::readFloats(document, accessor);
+    std::vector<math::Vec3> result(values.size() / 3);
+    for (std::size_t index = 0; index < result.size(); ++index) {
+        result[index] = {values[index * 3], values[index * 3 + 1], values[index * 3 + 2]};
+    }
+
+    return result;
+}
+
+std::vector<math::Vec4> GltfMesh3D::readVec4(const gltf::Document& document, std::size_t accessor) {
+    const std::vector<float> values = gltf::AccessorReader::readFloats(document, accessor);
+    std::vector<math::Vec4> result(values.size() / 4);
+    for (std::size_t index = 0; index < result.size(); ++index) {
+        result[index] = {values[index * 4], values[index * 4 + 1], values[index * 4 + 2], values[index * 4 + 3]};
+    }
+
+    return result;
+}
+
+// The colors of the vertices are linear, with three numbers or four, and three leave them opaque.
+std::vector<math::Color> GltfMesh3D::readColors(const gltf::Document& document, std::size_t accessor) {
+    const std::vector<float> values = gltf::AccessorReader::readFloats(document, accessor);
+    const std::size_t components = document.accessors.at(accessor).getComponentCount();
+    std::vector<math::Color> result(values.size() / components);
+    for (std::size_t index = 0; index < result.size(); ++index) {
+        const float* color = values.data() + index * components;
+        result[index] = {color[0], color[1], color[2], components == 4 ? color[3] : 1.0F};
+    }
+
+    return result;
+}
+
+bool GltfMesh3D::drawsTriangles(gltf::Mesh::Primitive::Mode mode) noexcept {
+    return mode == gltf::Mesh::Primitive::Mode::Triangles || mode == gltf::Mesh::Primitive::Mode::TriangleStrip || mode == gltf::Mesh::Primitive::Mode::TriangleFan;
+}
+
+} // namespace haylen::graphics3d

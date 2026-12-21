@@ -763,6 +763,32 @@ void GltfBinding::fillMaterialLayers(lua_State* L, int graph, const haylen::gltf
     if (material.dispersion) {
         set(L, "dispersion", *material.dispersion);
     }
+
+    if (material.emissiveStrength) {
+        set(L, "emissiveStrength", *material.emissiveStrength);
+    }
+
+    if (material.ior) {
+        set(L, "ior", *material.ior);
+    }
+
+    if (material.transmission) {
+        lua_createtable(L, 0, 2);
+        set(L, "factor", material.transmission->factor);
+        setTextureInfo(L, graph, "texture", material.transmission->texture);
+        lua_setfield(L, -2, "transmission");
+    }
+
+    if (material.volume) {
+        lua_createtable(L, 0, 4);
+        set(L, "thicknessFactor", material.volume->thicknessFactor);
+        setTextureInfo(L, graph, "thicknessTexture", material.volume->thicknessTexture);
+        set(L, "attenuationDistance", material.volume->attenuationDistance);
+        set(L, "attenuationColor", material.volume->attenuationColor);
+        lua_setfield(L, -2, "volume");
+    }
+
+    set(L, "unlit", material.unlit);
 }
 
 void GltfBinding::fillMesh(lua_State* L, int graph, const haylen::gltf::Mesh& mesh) {

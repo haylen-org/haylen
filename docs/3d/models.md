@@ -1,0 +1,100 @@
+# 🗿 Models
+
+This guide explains models, the glTF files that Haylen turns into meshes, materials and nodes that draw. It covers how a model loads, what it holds, how it places itself in a tree of 3D nodes with its skeleton and animations, how the materials of glTF become materials of Haylen and what a model leaves out. The [glTF guide](gltf.md) explains the reader underneath, and the [`haylen.graphics3d` reference](../lua-api/graphics3d.md#model3d) lists every property and function.
+
+## What a model is
+
+A model is the asset `model3d` of a `.glb` or `.gltf` file. It holds the meshes, materials and textures of the file on the GPU, the nodes of the scene that the file shows, and the skeleton, skins and clips that move them. A model never changes once it is made, and every load of one file shares it, so a forest of a thousand trees keeps one copy of the meshes and textures of a tree.
+
+A model is not in a world by itself. The app places it in a tree of 3D nodes as often as it wants, and each placement builds nodes with the `mesh3d` components that draw its meshes in the [render world](render-worlds.md#meshes-of-nodes) of the tree.
+
+```lua
+local assets = require('haylen.assets')
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+
+local ship = assets.load('models/ship.glb')
+local tree = nodes3d.tree(scene.world(self))
+for index = 1, 3 do
+    ship:instantiate(tree, {name = 'ship' .. index, position = m.vec3(index * 12, 0, 0)})
+end
+```
+
+## Loading a model
+
+A model loads like every asset, by its path in the content folder, and the extensions `.glb` and `.gltf` pick the type `model3d`. The load reads the file, checks it and decodes its images on the workers of the asset manager, and only the buffers and textures reach the GPU on the frame thread. The function `assets.loadAsync` loads it without holding a frame, and the files beside a `.gltf` file come onto the device first, as [content delivery](../content/content.md) brings every asset.
+
+A model of bytes in memory, such as a file that the app downloads, comes from `graphics3d.newModelAsync`, which reads a GLB file, or a `.gltf` file whose buffers and images are all `data:` URIs, on the workers. Its option `name` names the model in messages and in its property `file`.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+
+local Showroom = {}
+
+function Showroom.show(tree, bytes)
+    async.spawn(function()
+        local chair, failure = graphics3d.newModelAsync(bytes, {name = 'chair.glb'}):await()
+        if not chair then
+            print(failure.message)
+            return
+        end
+        chair:instantiate(tree)
+    end)
+end
+
+return Showroom
+```
+
+A file that a model cannot draw fails its load with a sentence that names the file and what to change in the tool that made it, such as a texture without an image that Haylen reads, a texture that reads texture coordinates past the second set, or a material that both masks its alpha and lets light through.
+
+## Placing a model in a tree
+
+The function `model:instantiate(parent, properties)` builds the nodes of a model under a node, or at the root of a tree when `parent` is the tree, and returns the root node of the model. The root takes the properties of [`tree:add`](../lua-api/nodes3d.md#treeaddproperties), such as its name, place, turn and scale, and its name is the file name of the model by default. The nodes of the scene of the file sit under the root with the names, transforms, hierarchy and `extras` of the file, and each node with a mesh holds a `mesh3d` component with the materials of each submesh of its mesh.
+
+A model with a skeleton or animations gives its root an `animator3d` component of [`haylen.animation3d`](../lua-api/animation3d.md) that holds its skeleton and every clip of the file, each named after its animation, or `animation` with its place in the file for an animation without a name or with the name of one before it. The bones of the skeleton, the joints of the skins and the nodes above them, live in the animator and are not nodes of the tree, so a character with a hundred bones costs one node and one animator. A skinned mesh is a node under the root that bends with the pose of the animator above it, and a node of the file that hangs from a bone, such as a sword in a hand, sits under the root with a `boneAttachment3d` component that keeps it on the place and turn of its bone.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local hero = assets.load('characters/hero.glb'):instantiate(tree, {position = m.vec3(0, 0, 4)})
+local animator = animation3d.animator(hero:component('animator3d'))
+animator.clip = 'Walk'
+local sword = hero:find('Sword')
+```
+
+The morph weights of a mesh start from the weights of its node, or of its mesh where the node gives none. The weights of a node then change through its `mesh3d` component.
+
+## Materials of glTF
+
+Each material of the file becomes a [`Material3D`](render-worlds.md#materials) with the metallic and roughness model of glTF. The colors of glTF are linear and become the sRGB colors of a material, the base color and emissive textures read as sRGB and the others as linear data, and a texture of a sampler of the file takes its filter, its mipmaps and its wrap on each axis, while a texture without a sampler filters linearly with mipmaps and repeats. Textures with one image, one sampler and one color space are made once for the whole model.
+
+The extensions of materials become the options of the same names: the layers of clearcoat, specular, sheen, iridescence, anisotropy and diffuse transmission with their maps, which share one map texture for each material, `KHR_materials_dispersion`, `KHR_materials_emissive_strength`, `KHR_materials_ior`, `KHR_materials_transmission`, and `KHR_materials_volume`, whose thickness bends the light through a round body and whose zero thickness makes a thin surface. A material of `KHR_materials_unlit` shows its base color without light. `KHR_texture_transform` moves the coordinates of each texture, and a texture reads the first or the second texture coordinates of its mesh, as the [rendering guide](rendering.md#layers-of-materials) explains. A texture of `EXT_texture_webp` reads its WebP image in place of its fallback.
+
+A primitive without a material draws with the default material of glTF, white, fully metallic and fully rough. The variants of the shaders that a model draws with follow the materials and meshes of the file, so an app whose `graphics3d.features` of `haylen.json` lists its features keeps `skinning` for skinned meshes, `morphTargets` for morph targets, `materialTextures` and `materialExtensions` for textures and layers of materials and `transmission` for materials that let light through, as the [features of 3D](rendering.md#features-of-3d) say.
+
+## What a model leaves out
+
+A model draws the triangles of a file, and leaves out what it does not draw yet:
+
+- Primitives of points and lines draw nothing, and the property `skippedPrimitives` counts them, which the log also reports once when the model is made.
+- The lights and cameras of the file stay in the document of [`haylen.gltf`](../lua-api/gltf.md), where an app reads them and adds its own lights and cameras.
+- The transmission and thickness textures of a material are not read, and the factors alone make its transmission and volume.
+- The clips of a model move the places, turns and scales of the bones and nodes, and the morph weights of an animation do not play through the animator.
+- The children of a skinned mesh in the file stay under its node with their own transforms.
+- A model reads only the extensions that Haylen knows. An extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) is for the documents of `haylen.gltf`, so a file that requires it fails as a model.
+- Geometry compressed by `KHR_draco_mesh_compression` or `EXT_meshopt_compression` and textures of `KHR_texture_basisu` do not read, so a file that requires them fails with a sentence that names the extension.
+
+## From C++
+
+The model is `haylen::graphics3d::Model3D` of `haylen/3d/graphics/Model3D.hpp`, a shared handle whose copies are one model. The asset type `model3d` reads a file into a `ModelData3D` on a worker and makes the model on the frame thread, and `Graphics3DPlugin::instantiate` places it in a tree.
+
+```cpp
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
+
+const haylen::graphics3d::Model3D ship = engine.getAssets().load<haylen::graphics3d::Model3D>("model3d", "models/ship.glb");
+haylen::graphics3d::Graphics3DPlugin& graphics = engine.getService<haylen::graphics3d::Graphics3DPlugin>();
+const haylen::nodes3d::Node3D root = graphics.instantiate(ship, tree, {}, {.name = "ship", .position = {0.0F, 0.0F, -10.0F}});
+```
+
+The function `ModelData3D::fromGltf` builds the data of any `gltf::Document`, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread.

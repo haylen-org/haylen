@@ -27,6 +27,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newMesh(options)`](#graphics3dnewmeshoptions) | A new mesh on the GPU | [Mesh3D](#mesh3d) |
 | [`graphics3d.newMeshAsync(options)`](#graphics3dnewmeshasyncoptions) | A promise of a new mesh on the GPU | [Mesh3D](#mesh3d) |
 | [`graphics3d.newMeshData(options)`](#graphics3dnewmeshdataoptions) | A new mesh on the CPU | [MeshData3D](#meshdata3d) |
+| [`graphics3d.newModelAsync(bytes, options)`](#graphics3dnewmodelasyncbytes-options) | A promise of a new model | [Model3D](#model3d) |
 | [`graphics3d.primitives`](#primitives) | The generators of meshes on the CPU | [Primitives](#primitives) |
 | [`graphics3d.meshTools`](#mesh-tools) | The tools that change meshes on the CPU | [Mesh tools](#mesh-tools) |
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
@@ -1774,6 +1775,61 @@ if undo.vertexCount > 0 then
 end
 ```
 
+## Model3D
+
+A model of a glTF file, whose meshes, materials and textures are on the GPU, with the nodes of its scene, its skeleton and its clips, which the [models guide](../3d/models.md) explains. The asset `model3d` of [`haylen.assets`](assets.md) loads the `.glb` and `.gltf` files of the package as models, and every load of one file shares one model, so `==` is `true` for two handles of one model. A model never changes. Its read-only properties:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `file` | string | The file that the model came from, or the `name` that `newModelAsync` gave it. |
+| `meshes` | list of [`Mesh3D`](#mesh3d) | The meshes of the file, in its order. |
+| `materials` | list of [`Material3D`](#material3d) | The materials of the file, in its order. |
+| `skeleton` | [`Skeleton3D`](animation3d.md#skeleton3d) or `nil` | The one skeleton of every skin of the file, with the joints and the nodes above them as its bones, or `nil` for a file without skins. |
+| `clips` | list of [`Clip3D`](animation3d.md#clip3d) | The clips of the animations of the file, each named after its animation, or `animation` with its place in the file for an animation without a name or with the name of one before it, such as `animation 2`. |
+| `skippedPrimitives` | integer | The primitives of points and lines of the file, which the model does not draw. |
+
+The properties `skeleton` and `clips` of a model with a skeleton or animations raise `The model "<file>" has a skeleton or animations, which play through an animator of the plugin "haylen.animation3d". Keep that plugin in the "engine" section of "haylen.json".` in an app that leaves out that plugin, as `model:instantiate` does.
+
+```lua
+local assets = require('haylen.assets')
+
+local hero = assets.load('characters/hero.glb')
+print(hero.file, #hero.meshes, hero.skeleton.boneCount, hero.clips[1].name)
+```
+
+### graphics3d.newModelAsync(bytes, options)
+
+Returns a promise of a new `Model3D` of the bytes of a GLB file, or of a `.gltf` file whose buffers and images are all `data:` URIs, in a string or a data view. The bytes are read, checked and decoded on the workers, and only the buffers and textures reach the GPU on the frame thread. The call copies the bytes, so the app may change them while the work runs. A file that does not read rejects the promise with the sentence of its problem, as a load of the asset does. The call gives up when its owner or its cancellation ends first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.newModelAsync" was cancelled.`, which never stops the app.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | `'model.glb'` | The name of the file that messages and the property `file` give the model. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+
+async.spawn(function()
+    local chair = graphics3d.newModelAsync(bytes, {name = 'chair.glb', owner = self}):await()
+    chair:instantiate(tree)
+end)
+```
+
+### model:instantiate(parent, properties)
+
+Builds the nodes of the model under the [`Node3D`](nodes3d.md#node3d) `parent`, or at the root of the [tree](nodes3d.md#nodes3dtreeworld) that `parent` names, and returns the root node of the model. The optional table `properties` takes the keys of [`tree:add`](nodes3d.md#treeaddproperties) without `data`, `components` and `children` for the root, and another key raises `Unknown option "<key>".`, whose name is the file name of the model by default. The nodes of the scene of the file sit under the root with their names, transforms and `extras`, each mesh of a node shows through a `mesh3d` component, and a model with a skeleton or animations gives its root an `animator3d` component of [`haylen.animation3d`](animation3d.md) with its skeleton and clips, as the [models guide](../3d/models.md#placing-a-model-in-a-tree) explains.
+
+```lua
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+
+local tree = nodes3d.tree(scene.world(self))
+local ship = assets.load('models/ship.glb'):instantiate(tree, {name = 'ship', position = m.vec3(0, 0, -10)})
+print(ship:find('Mast').worldPosition)
+```
+
 ## Material3D
 
 How a surface of a mesh draws. Every handle of one material is the same material, so a change through one handle shows through every instance that draws with it from the next frame, and `==` is `true` for two handles of one material. Its properties read and write:
@@ -3365,6 +3421,10 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, as its section explains. |
 | `A mesh component needs at least one material, and every material must be valid.` | Raised by `graphics3d.setMesh`, as its section explains. |
+| `The model "<file>" has a skeleton or animations, which play through an animator of the plugin "haylen.animation3d". Keep that plugin in the "engine" section of "haylen.json".` | Raised by [Model3D](#model3d), as its section explains. |
+| `The texture <index> that the material <index> of the glTF file "<file>" reads names no image that Haylen reads. Give the texture a PNG, JPEG or WebP image in the tool that made the file.` | Raised by a load of a [Model3D](#model3d) whose texture names no image. |
+| `A texture of the material <index> of the glTF file "<file>" reads the texture coordinates <set>, while Haylen reads the first two sets of a mesh. Move the texture to the coordinates 0 or 1 in the tool that made the file.` | Raised by a load of a [Model3D](#model3d) whose texture reads a third set of texture coordinates or a later one. |
+| `The material <index> of the glTF file "<file>" both masks its alpha and lets light through, which Haylen does not draw together. Give the material the alpha mode "OPAQUE" or "BLEND" in the tool that made it.` | Raised by a load of a [Model3D](#model3d) whose material masks its alpha and lets light through. |
 | `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.` | Raised by [InstanceList3D](#instancelist3d), as its section explains. |
 | `nil` | Raised by [InstanceList3D](#instancelist3d), as its section explains. |
 | `A list holds no nil. Take a value out with "remove".` | Raised by [InstanceList3D](#instancelist3d), as its section explains. |

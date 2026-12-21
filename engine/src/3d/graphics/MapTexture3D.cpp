@@ -32,7 +32,10 @@ MapTexture3D::Layers MapTexture3D::pack(std::span<const graphics::Image* const> 
 }
 
 graphics::Texture MapTexture3D::create(graphics::Device& device, std::span<const graphics::Image* const> images) {
-    const Layers layers = pack(images);
+    return create(device, pack(images));
+}
+
+graphics::Texture MapTexture3D::create(graphics::Device& device, const Layers& layers) {
     const std::span<const std::byte> bytes = std::as_bytes(std::span(layers.pixels));
     const std::span<const std::byte> level = bytes;
     const graphics::Device::TextureData data{.type = gpu::Device::TextureType::Array, .width = layers.width, .height = layers.height, .layers = layers.count, .format = gpu::Device::PixelFormat::Rgba8, .levels = std::span(&level, 1)};

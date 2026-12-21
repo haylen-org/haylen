@@ -28,6 +28,9 @@ class MapTexture3D final {
     // Makes the texture array of the images with the linear filter, mipmaps and the color space `Linear`. Throws as `pack` does, and as the device does for more layers or a larger size than it holds.
     [[nodiscard]] static graphics::Texture create(graphics::Device& device, std::span<const graphics::Image* const> images);
 
+    // Makes the texture array of layers that `pack` made off the frame thread, as `create` makes it of images.
+    [[nodiscard]] static graphics::Texture create(graphics::Device& device, const Layers& layers);
+
   private:
     static void resample(const graphics::Image& image, int width, int height, std::span<std::uint8_t> target);
     [[nodiscard]] static float getChannel(std::span<const std::uint8_t> pixels, int width, int column, int row, int channel) noexcept;

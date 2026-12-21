@@ -1,0 +1,175 @@
+#include "3d/graphics/Model3DBinding.hpp"
+
+#include <lua.hpp>
+
+#include <cstdint>
+#include <format>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "3d/animation/Clip3DBinding.hpp"
+#include "3d/animation/Skeleton3DBinding.hpp"
+#include "3d/graphics/Material3DBinding.hpp"
+#include "3d/graphics/Mesh3DBinding.hpp"
+#include "3d/nodes/Nodes3DBinding.hpp"
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
+#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Promise.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "nodes/NodeBinding.hpp"
+
+namespace haylen::lua::graphics3d {
+
+using haylen::graphics3d::Model3D;
+using haylen::graphics3d::ModelData3D;
+
+void Model3DBinding::install(lua_State* L) {
+    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Userdata::equal<Model3D>).install();
+}
+
+void Model3DBinding::push(lua_State* L, const Model3D& model) {
+    lua::Userdata::emplace<Model3D>(L, model);
+}
+
+// The bytes are copied before the call returns, so the string or the view may change once it does.
+int Model3DBinding::createAsync(lua_State* L) {
+    const std::string_view given = lua::TypeConverter::readBytes(L, 1);
+    auto bytes = std::make_shared<const std::vector<std::uint8_t>>(given.begin(), given.end());
+    std::string name = "model.glb";
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        const lua::Options fields(L, 2, {kAsyncFields, lua::Promise::kTieOptions});
+        fields.read("name", name);
+    }
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    // clang-format off
+    engine.getJobs().run([bytes, name] {
+        const haylen::gltf::Document document = haylen::gltf::Reader::read(*bytes, name);
+        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document));
+    }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<const ModelData3D>> result) {
+        if (!result.isOk()) {
+            promise.reject(std::move(result.error));
+            return;
+        }
+
+        if (promise.isSettled()) {
+            return;
+        }
+
+        try {
+            const Model3D model = haylen::graphics3d::Graphics3DPlugin::createModel(engine.getGraphics(), **result.value);
+            promise.resolveWith([model](lua_State* state) { push(state, model); });
+        } catch (const std::exception& failure) {
+            promise.reject(failure.what());
+        }
+    });
+    // clang-format on
+    promise.tie(L, 2, "graphics3d.newModelAsync");
+    promise.push(L);
+    return 1;
+}
+
+// Places the model with `model:instantiate(parent[, properties])` under a node, or at the root of a tree, and returns the root node of the model.
+int Model3DBinding::instantiate(lua_State* L) {
+    const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
+    haylen::nodes3d::Node3D parent;
+    haylen::nodes3d::NodeTree3D* tree = lua::Userdata::test<haylen::nodes3d::NodeTree3D>(L, 2);
+    if (tree == nullptr) {
+        parent = lua::Userdata::check<haylen::nodes3d::Node3D>(L, 2);
+        tree = &parent.getTree();
+    }
+
+    haylen::nodes3d::NodeProperties3D properties;
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        properties = lua::nodes3d::Nodes3DBinding::readProperties(L, 3, {});
+    }
+
+    requireAnimation(L, model);
+    const haylen::nodes3d::Node3D root = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().instantiate(model, *tree, parent, std::move(properties));
+    lua::nodes::NodeBinding::pushNode(L, root);
+    return 1;
+}
+
+int Model3DBinding::getFile(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Model3D>(L, 1).getFile());
+    return 1;
+}
+
+int Model3DBinding::getMeshes(lua_State* L) {
+    const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
+    lua_createtable(L, static_cast<int>(model.getMeshes().size()), 0);
+    for (std::size_t index = 0; index < model.getMeshes().size(); ++index) {
+        lua::Userdata::emplace<haylen::graphics3d::Mesh3D>(L, model.getMeshes()[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Model3DBinding::getMaterials(lua_State* L) {
+    const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
+    lua_createtable(L, static_cast<int>(model.getMaterials().size()), 0);
+    for (std::size_t index = 0; index < model.getMaterials().size(); ++index) {
+        lua::Userdata::emplace<haylen::graphics3d::Material3D>(L, model.getMaterials()[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Model3DBinding::getClips(lua_State* L) {
+    const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
+    requireAnimation(L, model);
+    lua_createtable(L, static_cast<int>(model.getClips().size()), 0);
+    for (std::size_t index = 0; index < model.getClips().size(); ++index) {
+        lua::animation3d::Clip3DBinding::push(L, model.getClips()[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Model3DBinding::getSkeleton(lua_State* L) {
+    const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
+    if (!model.getSkeleton()) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    requireAnimation(L, model);
+    lua::Userdata::emplace<haylen::animation3d::Skeleton3D>(L, std::const_pointer_cast<haylen::animation3d::Skeleton3D>(model.getSkeleton()));
+    return 1;
+}
+
+int Model3DBinding::getSkippedPrimitives(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Model3D>(L, 1).getSkippedPrimitives());
+    return 1;
+}
+
+// The skeletons and clips of a model are values of `haylen.animation3d`, whose plugin an app may leave out.
+void Model3DBinding::requireAnimation(lua_State* L, const Model3D& model) {
+    const bool animated = model.getSkeleton() != nullptr || !model.getClips().empty();
+    if (animated && lua::Runtime::getEngine(L).findService<haylen::animation3d::Animation3DPlugin>() == nullptr) {
+        throw std::logic_error(std::format("The model \"{}\" has a skeleton or animations, which play through an animator of the plugin \"haylen.animation3d\". Keep that plugin in the \"engine\" section of \"haylen.json\".", model.getFile()));
+    }
+}
+
+} // namespace haylen::lua::graphics3d

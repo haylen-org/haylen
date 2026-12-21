@@ -1,11 +1,13 @@
 #pragma once
 
 #include <array>
+#include <initializer_list>
 #include <memory>
 #include <string_view>
 
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/NodeTree.hpp"
@@ -38,6 +40,9 @@ class Nodes3DBinding final {
   public:
     static void install(lua_State* L);
 
+    // Reads the properties of a 3D node from the table at the index, which holds the keys of the properties and the keys that the caller names besides them, and nothing else.
+    [[nodiscard]] static haylen::nodes3d::NodeProperties3D readProperties(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields);
+
   private:
     static constexpr std::array<std::string_view, 11> kPropertyFields{"position", "rotation", "scale", "visible", "layers", "static", "frustumCulling", "renderOrder", "inheritPosition", "inheritRotation", "inheritScale"};
 
@@ -48,7 +53,6 @@ class Nodes3DBinding final {
     [[nodiscard]] static haylen::nodes3d::NodeTree3D& checkTree(lua_State* L, int index);
     [[nodiscard]] static haylen::nodes3d::Node3D& checkNode(lua_State* L, int index);
 
-    [[nodiscard]] static haylen::nodes3d::NodeProperties3D readProperties(lua_State* L, int index);
     [[nodiscard]] static haylen::nodes::Node buildNode(lua_State* L, haylen::nodes::NodeTree& tree, const haylen::nodes::Node& parent, int table);
 
     static int tree(lua_State* L);

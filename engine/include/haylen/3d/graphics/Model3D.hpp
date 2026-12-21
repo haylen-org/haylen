@@ -1,0 +1,74 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <span>
+#include <string>
+#include <utility>
+
+#include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/graphics/Texture.hpp"
+
+namespace haylen::graphics {
+class Device;
+}
+
+namespace haylen::graphics3d {
+
+// Shared handle to a model, the asset `model3d` of a glTF file: its meshes, materials and textures on the GPU, which every instance of the model shares, the nodes of the scene of the file, and the skeleton, skins and clips that move them. A model never changes once it is made, and `Graphics3DPlugin::instantiate` places it in a tree of 3D nodes as often as the app asks.
+class Model3D final {
+  public:
+    // Makes the model of the data that `ModelData3D::fromGltf` read, on the frame thread: a texture for each texture of the data, a material for each material, with the default material of glTF for the primitives without one, and a mesh for each mesh. Throws as `graphics::Device::createTexture`, `MapTexture3D::create`, `Mesh3D::create` and `Material3D::create` do.
+    [[nodiscard]] static Model3D create(graphics::Device& device, const ModelData3D& data);
+
+    Model3D() = default;
+
+    [[nodiscard]] bool isValid() const noexcept {
+        return state != nullptr;
+    }
+
+    // The file that the model came from.
+    [[nodiscard]] const std::string& getFile() const;
+
+    [[nodiscard]] std::span<const graphics::Texture> getTextures() const;
+    [[nodiscard]] std::span<const Material3D> getMaterials() const;
+    [[nodiscard]] std::span<const Mesh3D> getMeshes() const;
+
+    // The material of each submesh of a mesh, which is the default material of glTF for a primitive without one.
+    [[nodiscard]] std::span<const Material3D> getMeshMaterials(std::size_t mesh) const;
+
+    // The weights of the morph targets of a mesh that its nodes start from, unless a node gives its own.
+    [[nodiscard]] std::span<const float> getMeshWeights(std::size_t mesh) const;
+
+    // The nodes of the file, each with its name, its place in the hierarchy, its transform and its mesh, and the nodes that the scene of the file shows at its root.
+    [[nodiscard]] std::span<const ModelData3D::Node> getNodes() const;
+    [[nodiscard]] std::span<const std::size_t> getRoots() const;
+
+    // The skeleton of every skin of the file, null for a file without skins, the skins over it, and the clips of the animations of the file.
+    [[nodiscard]] const std::shared_ptr<const animation3d::Skeleton3D>& getSkeleton() const;
+    [[nodiscard]] std::span<const std::shared_ptr<const animation3d::Skin3D>> getSkins() const;
+    [[nodiscard]] std::span<const std::shared_ptr<const animation3d::Clip3D>> getClips() const;
+
+    // The primitives of points and lines of the file, which the model does not draw.
+    [[nodiscard]] std::size_t getSkippedPrimitives() const;
+
+    [[nodiscard]] bool operator==(const Model3D& other) const noexcept {
+        return state == other.state;
+    }
+
+  private:
+    struct State;
+
+    explicit Model3D(std::shared_ptr<const State> value) noexcept : state(std::move(value)) {}
+
+    [[nodiscard]] const State& getState() const;
+
+    std::shared_ptr<const State> state;
+};
+
+} // namespace haylen::graphics3d

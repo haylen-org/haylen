@@ -661,6 +661,48 @@ void DocumentParser::readMaterialLayers(Material& material, const std::string& o
         requireRange(dispersion, 0.0, std::numeric_limits<double>::max(), "dispersion", layerOwner);
         material.dispersion = dispersion;
     }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_emissive_strength", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_emissive_strength", owner);
+        const float strength = readOptionalFloat(*object, "emissiveStrength", layerOwner).value_or(1.0F);
+        requireRange(strength, 0.0, std::numeric_limits<double>::max(), "emissiveStrength", layerOwner);
+        material.emissiveStrength = strength;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_ior", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_ior", owner);
+        const float ior = readOptionalFloat(*object, "ior", layerOwner).value_or(1.5F);
+        requireRange(ior, 1.0, std::numeric_limits<double>::max(), "ior", layerOwner);
+        material.ior = ior;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_transmission", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_transmission", owner);
+        Material::Transmission transmission;
+        transmission.factor = readShare(*object, "transmissionFactor", layerOwner, 0.0F);
+        transmission.texture = readTextureInfo(*object, "transmissionTexture", layerOwner);
+        material.transmission = transmission;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_volume", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_volume", owner);
+        Material::Volume volume;
+        volume.thicknessFactor = readOptionalFloat(*object, "thicknessFactor", layerOwner).value_or(0.0F);
+        requireRange(volume.thicknessFactor, 0.0, std::numeric_limits<double>::max(), "thicknessFactor", layerOwner);
+        volume.thicknessTexture = readTextureInfo(*object, "thicknessTexture", layerOwner);
+        if (const std::optional<float> distance = readOptionalFloat(*object, "attenuationDistance", layerOwner)) {
+            if (!(*distance > 0.0F)) {
+                diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("attenuationDistance", layerOwner) + " is not above 0");
+            }
+
+            volume.attenuationDistance = *distance;
+        }
+
+        volume.attenuationColor = readColor(*object, "attenuationColor", layerOwner, {1.0F, 1.0F, 1.0F}, true);
+        material.volume = volume;
+    }
+
+    material.unlit = findObject(extensions, "KHR_materials_unlit", owner) != nullptr;
 }
 
 float DocumentParser::readShare(const core::Json& object, std::string_view key, const std::string& owner, float fallback) const {

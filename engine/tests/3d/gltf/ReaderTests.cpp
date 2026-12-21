@@ -252,6 +252,32 @@ TEST_F(ReaderTest, ReadsTheLayersOfMaterialsAndTheTransformsOfTheirTextures) {
     EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(file), "models/triangle.glb")), ReadError);
 }
 
+// The extensions of the emission, the index of refraction, the transmission, the volume and the unlit surface read with the defaults of their specifications.
+TEST_F(ReaderTest, ReadsTheTransmissionVolumeAndUnlitSurfacesOfMaterials) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["extensionsUsed"] = {"KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_transmission", "KHR_materials_volume", "KHR_materials_unlit"};
+    file.document["extensionsRequired"] = {"KHR_materials_transmission", "KHR_materials_unlit"};
+    const core::Json volume = {{"thicknessFactor", 0.25}, {"attenuationDistance", 2.0}, {"attenuationColor", {0.5, 1.0, 0.25}}};
+    const core::Json glass = {{"KHR_materials_emissive_strength", {{"emissiveStrength", 4.0}}}, {"KHR_materials_ior", core::Json::object()}, {"KHR_materials_transmission", {{"transmissionFactor", 0.9}}}, {"KHR_materials_volume", volume}};
+    file.document["materials"] = {{{"extensions", glass}}, {{"extensions", {{"KHR_materials_unlit", core::Json::object()}}}}};
+    const Document document = Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
+
+    const Material& material = document.materials.at(0);
+    EXPECT_EQ(material.emissiveStrength, 4.0F);
+    EXPECT_EQ(material.ior, 1.5F);
+    ASSERT_TRUE(material.transmission.has_value());
+    EXPECT_EQ(material.transmission->factor, 0.9F);
+    ASSERT_TRUE(material.volume.has_value());
+    EXPECT_EQ(material.volume->thicknessFactor, 0.25F);
+    EXPECT_EQ(material.volume->attenuationDistance, 2.0F);
+    EXPECT_EQ(material.volume->attenuationColor.z, 0.25F);
+    EXPECT_FALSE(material.unlit);
+    EXPECT_TRUE(document.materials.at(1).unlit);
+
+    file.document["materials"][0]["extensions"]["KHR_materials_volume"]["attenuationDistance"] = 0.0;
+    EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(file), "models/triangle.glb")), ReadError);
+}
+
 // A grid of 49 materials that share one sphere keeps a material for every metalness and roughness.
 TEST_F(ReaderTest, ReadsTheGridOfMaterials) {
     const Document document = read("material-grid.glb");

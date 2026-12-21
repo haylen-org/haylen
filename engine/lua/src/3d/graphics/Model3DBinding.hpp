@@ -1,0 +1,44 @@
+#pragma once
+
+#include <array>
+#include <string_view>
+
+#include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/lua/Type.hpp"
+
+struct lua_State;
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::graphics3d::Model3D> {
+    static constexpr const char* kName = "haylen.Model3D";
+    using Storage = haylen::graphics3d::Model3D;
+};
+
+} // namespace haylen::lua
+
+namespace haylen::lua::graphics3d {
+
+// Installs the `Model3D` class of `haylen.graphics3d`, a model of a glTF file that the asset type `model3d` loads or `newModelAsync` makes of the bytes of a file, with the meshes, materials and clips that its instances share and `instantiate`, which places it in a tree of 3D nodes.
+class Model3DBinding final {
+  public:
+    static void install(lua_State* L);
+    static void push(lua_State* L, const haylen::graphics3d::Model3D& model);
+
+    // Makes a model of the bytes of a `.glb` file, a string, a float buffer or a data view, with `newModelAsync(bytes, {name, owner, cancel})` on a worker, where the name of the file names it in messages.
+    static int createAsync(lua_State* L);
+
+  private:
+    static constexpr std::array<std::string_view, 1> kAsyncFields{"name"};
+
+    static int instantiate(lua_State* L);
+    static int getFile(lua_State* L);
+    static int getMeshes(lua_State* L);
+    static int getMaterials(lua_State* L);
+    static int getClips(lua_State* L);
+    static int getSkeleton(lua_State* L);
+    static int getSkippedPrimitives(lua_State* L);
+    static void requireAnimation(lua_State* L, const haylen::graphics3d::Model3D& model);
+};
+
+} // namespace haylen::lua::graphics3d

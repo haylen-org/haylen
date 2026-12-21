@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -91,6 +92,20 @@ struct Material {
         std::optional<TextureInfo> colorTexture;
     };
 
+    // The light that passes through a surface of `KHR_materials_transmission`: its share in the red channel of its texture.
+    struct Transmission {
+        float factor = 0.0F;
+        std::optional<TextureInfo> texture;
+    };
+
+    // The volume behind a surface of `KHR_materials_volume`: its thickness in meters along the scale of the node, in the green channel of its texture, and the linear color that the light takes after the attenuation distance in meters, which is infinite without one.
+    struct Volume {
+        float thicknessFactor = 0.0F;
+        std::optional<TextureInfo> thicknessTexture;
+        float attenuationDistance = std::numeric_limits<float>::infinity();
+        math::Vec3 attenuationColor{1.0F, 1.0F, 1.0F};
+    };
+
     std::string name;
     math::Vec4 baseColorFactor{1.0F, 1.0F, 1.0F, 1.0F};
     std::optional<TextureInfo> baseColorTexture;
@@ -121,6 +136,13 @@ struct Material {
     std::optional<Anisotropy> anisotropy;
     std::optional<DiffuseTransmission> diffuseTransmission;
     std::optional<float> dispersion;
+
+    // The strength that multiplies the emission of `KHR_materials_emissive_strength`, the index of refraction of `KHR_materials_ior`, the transmission and the volume, and whether the surface shows its base color without light by `KHR_materials_unlit`.
+    std::optional<float> emissiveStrength;
+    std::optional<float> ior;
+    std::optional<Transmission> transmission;
+    std::optional<Volume> volume;
+    bool unlit = false;
 
     // The extras and extensions of the part `pbrMetallicRoughness`, apart from those of the material.
     core::Json pbrExtras;

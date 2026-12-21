@@ -36,6 +36,9 @@ class Skeleton3D final {
     // Makes the skeleton of a skin of a glTF document: every joint of the skin with every node above it up to the root of its hierarchy, so the nodes between joints and above them place the joints as the file does. Each bone takes the name of its node by the rule of `Clip3D::fromGltf`, so the clips of the file move it, and the rest pose of its node. Throws `std::out_of_range` for a skin the document lacks and `gltf::ReadError` with a sentence that names the file for a skin that does not make a skeleton.
     [[nodiscard]] static Skeleton3D fromGltf(const gltf::Document& document, std::size_t skin);
 
+    // Makes one skeleton of every skin of a glTF document, the joints of all of them with every node above them, so the skins of one model, such as a body and its clothes, bend by one pose. Throws as the skeleton of one skin does, and `std::invalid_argument` for a document without skins.
+    [[nodiscard]] static Skeleton3D fromGltf(const gltf::Document& document);
+
     [[nodiscard]] std::span<const Bone> getBones() const noexcept {
         return bones;
     }
@@ -48,6 +51,10 @@ class Skeleton3D final {
     void computeModelMatrices(std::span<const math::Transform3D> local, std::span<math::Mat4> result) const;
 
   private:
+    // The skeleton of the joints of the skins, which messages name as the owner.
+    [[nodiscard]] static Skeleton3D fromJoints(const gltf::Document& document, std::span<const std::size_t> skins, std::string_view owner);
+    static void collectJoints(const gltf::Document& document, std::size_t skin, std::span<std::size_t> depths, std::vector<bool>& included);
+
     std::vector<Bone> bones;
     std::map<std::string, std::size_t, std::less<>> indices;
 };

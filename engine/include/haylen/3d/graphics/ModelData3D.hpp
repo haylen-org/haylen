@@ -1,0 +1,97 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/graphics/MapTexture3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureImage.hpp"
+#include "haylen/math/Transform3D.hpp"
+
+namespace haylen::gltf {
+struct Document;
+}
+
+namespace haylen::graphics3d {
+
+// A glTF document as the data of a model on the CPU, which a worker builds and `Model3D::create` turns into meshes, textures and materials on the frame thread: the textures decoded for their samplers, the materials, the meshes, the nodes of the scene that the file shows, and the skeleton, skins and clips that move them.
+class ModelData3D final {
+  public:
+    // A texture of the file prepared for its sampler and for the color space of the slots that read it.
+    struct Texture {
+        graphics::TextureImage image{};
+        graphics::Texture::Options options{};
+        std::string label{};
+    };
+
+    // A material of the file: its options without their textures, the texture of each slot by its place among the textures, and the layers of its map texture, one for each image that its maps read.
+    struct Material {
+        Material3D::Options options{};
+        std::optional<std::size_t> baseColorTexture{};
+        std::optional<std::size_t> metallicRoughnessTexture{};
+        std::optional<std::size_t> normalTexture{};
+        std::optional<std::size_t> occlusionTexture{};
+        std::optional<std::size_t> emissiveTexture{};
+        std::optional<MapTexture3D::Layers> maps{};
+    };
+
+    // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, the joints and weights of its skin in its vertices, the morph weights that its nodes start from and its name.
+    struct Mesh {
+        MeshData3D data{};
+        std::vector<std::optional<std::size_t>> materials{};
+        std::vector<float> weights{};
+        std::string name{};
+    };
+
+    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it and the morph weights it starts from, whether it is a bone of the skeleton of the model, and the `extras` of the file.
+    struct Node {
+        std::string name{};
+        std::optional<std::size_t> parent{};
+        std::vector<std::size_t> children{};
+        math::Transform3D transform{};
+        std::optional<std::size_t> mesh{};
+        std::optional<std::size_t> skin{};
+        std::vector<float> weights{};
+        bool bone = false;
+        core::Json data{};
+    };
+
+    // The file that the model came from, which messages name.
+    std::string file{};
+    std::vector<Texture> textures{};
+    std::vector<Material> materials{};
+    std::vector<Mesh> meshes{};
+    std::vector<Node> nodes{};
+
+    // The nodes that the scene of the file shows at its root: the scene the file names, or its first scene, or every node without a parent for a file without scenes.
+    std::vector<std::size_t> roots{};
+
+    // The one skeleton of every skin of the file, which is null for a file without skins, the skins over it and the clips of the animations of the file, each named after its animation, or `animation` with its place in the file, such as `animation 2`, for an animation without a name or with the name of one before it.
+    std::shared_ptr<const animation3d::Skeleton3D> skeleton{};
+    std::vector<std::shared_ptr<const animation3d::Skin3D>> skins{};
+    std::vector<std::shared_ptr<const animation3d::Clip3D>> clips{};
+
+    // The primitives of points and lines of the file, which a model does not draw.
+    std::size_t skippedPrimitives = 0;
+
+    // Builds the model of a document, decoding its images, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
+    [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document);
+
+  private:
+    void readNodes(const gltf::Document& document);
+    void readSkins(const gltf::Document& document);
+    void readMeshes(const gltf::Document& document);
+    void readClips(const gltf::Document& document);
+    [[nodiscard]] static std::vector<std::size_t> findRoots(const gltf::Document& document);
+};
+
+} // namespace haylen::graphics3d

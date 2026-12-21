@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
@@ -26,7 +27,7 @@
 
 namespace haylen::graphics3d {
 
-// The `mesh3d` component type of 3D nodes: an instance of a mesh with its materials in the render world of the world of its tree, at the world transform of its node. The type runs in no phase of the nodes: before each frame draws, `sync` places only the instances of the nodes whose world state changed since, so a tree at rest costs nothing however many meshes it holds. It places its instances for the pick of the debug tools as the transforms of their nodes, which the app edits.
+// The `mesh3d` component type of 3D nodes: an instance of a mesh with its materials in the render world of the world of its tree, at the world transform of its node. The type runs in no phase of the nodes: before each frame draws, `sync` places only the instances of the nodes whose world state changed since, so a tree at rest costs nothing however many meshes it holds, besides the skinned meshes, which take the pose of the animator that bends them in every frame. It places its instances for the pick of the debug tools as the transforms of their nodes, which the app edits.
 class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::PickSource {
   public:
     // The values of an instance that a component sets, with the meanings of `RenderWorld3D::InstanceOptions`. An instance shows while its component is visible and its node is visible in the hierarchy.
@@ -42,12 +43,14 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         friend bool operator==(const Settings&, const Settings&) = default;
     };
 
-    // One mesh: its node, its settings, the mesh and materials that `setMesh` gave it, and its instance in the render world of its tree.
+    // One mesh: its node, its settings, the mesh and materials that `setMesh` gave it, the skin that bends it and the morph weights it starts from, and its instance in the render world of its tree.
     struct Entry {
         nodes3d::Node3D node{};
         Settings settings{};
         Mesh3D mesh{};
         std::vector<Material3D> materials{};
+        std::shared_ptr<const animation3d::Skin3D> skin{};
+        std::vector<float> weights{};
         std::optional<MeshInstance3D> instance{};
         bool pending = false;
     };
@@ -94,7 +97,13 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         // Gives the component its mesh and materials, which its instance shows from the next `sync`. Throws `std::invalid_argument` for an invalid mesh, no material or an invalid material.
         void setMesh(std::size_t index, Mesh3D mesh, std::vector<Material3D> materials);
 
-        // Follows the render world of the tree, adds the instances that wait and places those of the nodes that moved.
+        // Bends the mesh of the component by the pose of the nearest animator at or above its node whose skeleton is the skeleton of the skin, from the next `sync`, as `RenderWorld3D::setPose` bends an instance, or by none for a null skin. Throws `std::logic_error` when the app leaves out the plugin of 3D animation.
+        void setSkin(std::size_t index, std::shared_ptr<const animation3d::Skin3D> skin);
+
+        // Moves the mesh of the component by the weights of its morph targets, as `RenderWorld3D::setMorphWeights` moves an instance, with its errors from the next `sync`, or leaves them at 0 for no weights.
+        void setMorphWeights(std::size_t index, std::vector<float> weights);
+
+        // Follows the render world of the tree, adds the instances that wait, places those of the nodes that moved and poses the skinned ones.
         void sync();
 
         // The node whose mesh shows as the instance of the world, or nothing when no node of the tree holds it.
@@ -110,18 +119,21 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         void build(Entry& entry);
         void show(const Entry& entry);
         void wait(std::size_t index);
+        void pose(const Entry& entry);
 
+        std::shared_ptr<const nodes::ComponentType> animators;
         std::shared_ptr<Attachments> attachments;
         nodes3d::NodeTree3D& tree;
         std::vector<Entry> entries;
         std::shared_ptr<RenderWorld3D> attached;
         std::unordered_map<std::uint32_t, std::size_t> bySlot;
         std::vector<std::size_t> pending;
+        std::vector<std::size_t> skinned;
         std::vector<std::uint32_t> moved;
     };
 
-    // Registers the values of a mesh in the types of the engine.
-    explicit MeshComponent3D(core::TypeRegistry& types);
+    // Registers the values of a mesh in the types of the engine. The skinned meshes follow the animators of the type of animators, which is null when the app leaves out the plugin of 3D animation.
+    MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<const nodes::ComponentType> animatorType);
 
     // Attaches a tree to a render world, in place of the world it had, so the meshes of the tree show in that world. The attachment ends with the tree or with the world.
     void attach(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<RenderWorld3D>& world);
@@ -139,6 +151,10 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     // Gives a component of this type its mesh and materials, as `Pool::setMesh` does. Throws as `nodes::ComponentStore::locate` does.
     static void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials);
 
+    // Gives a component of this type its skin and its morph weights, as `Pool::setSkin` and `Pool::setMorphWeights` do.
+    static void setSkin(const nodes::Component& component, std::shared_ptr<const animation3d::Skin3D> skin);
+    static void setMorphWeights(const nodes::Component& component, std::vector<float> weights);
+
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "mesh3d";
     }
@@ -153,6 +169,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
+    std::shared_ptr<const nodes::ComponentType> animators;
     std::shared_ptr<Attachments> attachments;
 };
 

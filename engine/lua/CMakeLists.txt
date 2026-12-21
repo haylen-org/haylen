@@ -97,6 +97,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/LightShafts3DBinding.cpp
   src/3d/graphics/Material3DBinding.cpp
   src/3d/graphics/Mesh3DBinding.cpp
+  src/3d/graphics/Model3DBinding.cpp
   src/3d/graphics/MeshComponent3DBinding.cpp
   src/3d/graphics/MeshData3DBinding.cpp
   src/3d/graphics/MeshTools3DBinding.cpp

@@ -7,11 +7,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::graphics3d {
 
-MeshComponent3D::MeshComponent3D(core::TypeRegistry& types) : ComponentType(types.add<Settings>()), attachments(std::make_shared<Attachments>()) {}
+MeshComponent3D::MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<const nodes::ComponentType> animatorType) : ComponentType(types.add<Settings>()), animators(std::move(animatorType)), attachments(std::make_shared<Attachments>()) {}
 
 void MeshComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -84,13 +86,25 @@ void MeshComponent3D::setMesh(const nodes::Component& component, Mesh3D mesh, st
     static_cast<Pool&>(place.pool).setMesh(place.index, std::move(mesh), std::move(materials));
 }
 
+void MeshComponent3D::setSkin(const nodes::Component& component, std::shared_ptr<const animation3d::Skin3D> skin) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    static_cast<Pool&>(place.pool).setSkin(place.index, std::move(skin));
+}
+
+void MeshComponent3D::setMorphWeights(const nodes::Component& component, std::vector<float> weights) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    static_cast<Pool&>(place.pool).setMorphWeights(place.index, std::move(weights));
+}
+
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
 std::unique_ptr<nodes::ComponentPool> MeshComponent3D::createPool(nodes::NodeTree& tree) const {
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
 }
 
 // The pool follows the nodes that move from the moment it exists, which is for as long as its tree lives.
-MeshComponent3D::Pool::Pool(const MeshComponent3D& meshType, nodes3d::NodeTree3D& owner) : ComponentPool(meshType), attachments(meshType.attachments), tree(owner) {
+MeshComponent3D::Pool::Pool(const MeshComponent3D& meshType, nodes3d::NodeTree3D& owner) : ComponentPool(meshType), animators(meshType.animators), attachments(meshType.attachments), tree(owner) {
     attachments->pools.push_back(this);
     tree.setTrackingMoves(true);
 }
@@ -112,10 +126,12 @@ void MeshComponent3D::Pool::remove(std::size_t index) {
     release(entries[index]);
     bySlot.erase(entries[index].node.getIndex());
     std::erase(pending, index);
+    std::erase(skinned, index);
     const std::size_t last = entries.size() - 1;
     if (index != last) {
         entries[index] = std::move(entries[last]);
         std::ranges::replace(pending, last, index);
+        std::ranges::replace(skinned, last, index);
         bySlot[entries[index].node.getIndex()] = index;
     }
 
@@ -129,14 +145,21 @@ void MeshComponent3D::Pool::apply(std::size_t index) {
     }
 }
 
-// A clone shows the mesh and the materials of its source too, which are no properties of the component.
+// A clone shows the mesh, the materials, the skin and the morph weights of its source too, which are no properties of the component, and its skin follows the animator above the clone.
 void MeshComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     Mesh3D mesh = entries[index].mesh;
     std::vector<Material3D> materials = entries[index].materials;
+    std::shared_ptr<const animation3d::Skin3D> skin = entries[index].skin;
+    std::vector<float> weights = entries[index].weights;
     ComponentPool::copy(index, node);
     const std::size_t made = entries.size() - 1;
     entries[made].mesh = std::move(mesh);
     entries[made].materials = std::move(materials);
+    entries[made].weights = std::move(weights);
+    if (skin) {
+        setSkin(made, std::move(skin));
+    }
+
     if (entries[made].mesh.isValid()) {
         wait(made);
     }
@@ -158,6 +181,27 @@ void MeshComponent3D::Pool::setMesh(std::size_t index, Mesh3D mesh, std::vector<
     entry.mesh = std::move(mesh);
     entry.materials = std::move(materials);
     wait(index);
+}
+
+void MeshComponent3D::Pool::setSkin(std::size_t index, std::shared_ptr<const animation3d::Skin3D> skin) {
+    if (skin && !animators) {
+        throw std::logic_error("A skinned mesh takes its pose from an animator, which the plugin \"haylen.animation3d\" holds. Keep that plugin in the \"engine\" section of \"haylen.json\".");
+    }
+
+    std::erase(skinned, index);
+    if (skin) {
+        skinned.push_back(index);
+    }
+
+    entries[index].skin = std::move(skin);
+}
+
+void MeshComponent3D::Pool::setMorphWeights(std::size_t index, std::vector<float> weights) {
+    Entry& entry = entries[index];
+    entry.weights = std::move(weights);
+    if (entry.instance && attached && !entry.weights.empty()) {
+        attached->setMorphWeights(*entry.instance, entry.weights);
+    }
 }
 
 // A tree that changes its world lets go of every instance first, and every mesh waits to show in the new world. The tree brings its world state up to date first, so the nodes that moved since the last read are among the moves.
@@ -193,6 +237,31 @@ void MeshComponent3D::Pool::sync() {
             attached->setVisible(*entry.instance, entry.settings.visible && entry.node.isWorldVisible());
         }
     }
+
+    for (const std::size_t index : skinned) {
+        pose(entries[index]);
+    }
+}
+
+// A skinned mesh shows the rest of its vertices until an animator of the skeleton of its skin holds a pose.
+void MeshComponent3D::Pool::pose(const Entry& entry) {
+    if (!entry.instance || !entry.node.isValid()) {
+        return;
+    }
+
+    nodes3d::Node3D holder = entry.node;
+    while (holder.isValid() && !tree.getComponents().has(holder, *animators)) {
+        holder = holder.getParent();
+    }
+
+    if (!holder.isValid()) {
+        return;
+    }
+
+    const animation3d::Pose3D* current = animation3d::Animator3D(nodes::Component(holder, animators)).getPose();
+    if (current != nullptr && current->getSkeletonPointer() == entry.skin->getSkeletonPointer()) {
+        attached->setPose(*entry.instance, *entry.skin, *current);
+    }
 }
 
 void MeshComponent3D::Pool::releaseAll() {
@@ -222,6 +291,9 @@ void MeshComponent3D::Pool::wait(std::size_t index) {
 void MeshComponent3D::Pool::build(Entry& entry) {
     const Settings& settings = entry.settings;
     entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .layers = settings.layers, .castsShadows = settings.castsShadows, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias});
+    if (!entry.weights.empty()) {
+        attached->setMorphWeights(*entry.instance, entry.weights);
+    }
 }
 
 void MeshComponent3D::Pool::show(const Entry& entry) {

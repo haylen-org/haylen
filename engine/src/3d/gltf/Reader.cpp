@@ -69,7 +69,17 @@ Reader Reader::open(const io::Package& package, std::string_view path, Limits li
 }
 
 Reader Reader::open(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions) {
-    Reader reader(nullptr, limits);
+    return openBytes(nullptr, bytes, name, limits, extensions);
+}
+
+Reader Reader::open(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits, std::span<const std::string> extensions) {
+    return openBytes(&package, bytes, path, limits, extensions);
+}
+
+// Bytes in memory read the files beside them only through a package that holds them.
+Reader Reader::openBytes(const io::Package* package, std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions) {
+    Reader reader(package, limits);
+    const bool filesAllowed = package != nullptr;
     reader.document.file = std::string(name);
     const Diagnostics diagnostics(reader.document.file);
     if (GlbContainer::isGlb(bytes)) {
@@ -86,7 +96,7 @@ Reader Reader::open(std::span<const std::uint8_t> bytes, std::string_view name, 
             reader.binaryLength = layout.binary->length;
         }
 
-        reader.parseDocument(std::string_view(reinterpret_cast<const char*>(json.data()), json.size()), true, false, extensions);
+        reader.parseDocument(std::string_view(reinterpret_cast<const char*>(json.data()), json.size()), true, filesAllowed, extensions);
         return reader;
     }
 
@@ -94,7 +104,7 @@ Reader Reader::open(std::span<const std::uint8_t> bytes, std::string_view name, 
         diagnostics.refuse(Problem::LimitExceeded, "holds " + std::to_string(bytes.size()) + " bytes of JSON, more than the " + std::to_string(limits.maxJsonBytes) + " bytes the reader takes", "Send the model as a GLB file.");
     }
 
-    reader.parseDocument(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), false, false, extensions);
+    reader.parseDocument(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), false, filesAllowed, extensions);
     return reader;
 }
 
@@ -106,6 +116,12 @@ Document Reader::read(const io::Package& package, std::string_view path, Limits 
 
 Document Reader::read(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions) {
     Reader reader = open(bytes, name, limits, extensions);
+    reader.loadResources();
+    return reader.finish();
+}
+
+Document Reader::read(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits, std::span<const std::string> extensions) {
+    Reader reader = open(package, path, bytes, limits, extensions);
     reader.loadResources();
     return reader.finish();
 }

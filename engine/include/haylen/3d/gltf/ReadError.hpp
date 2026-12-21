@@ -63,6 +63,11 @@ class ReadError final : public std::runtime_error {
         AnimationTarget,
         InvalidCamera,
 
+        // Materials and the textures they read.
+        TextureSource,
+        TextureCoordinates,
+        MaterialConflict,
+
         // The data that accessors hold.
         IndexOutOfRange,
         PrimitiveRestart,

@@ -1,7 +1,9 @@
 #include "3d/nodes/Nodes3DBinding.hpp"
 
+#include <initializer_list>
 #include <span>
 #include <utility>
+#include <vector>
 
 #include "3d/nodes/NodeList3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
@@ -49,8 +51,10 @@ Node3D& Nodes3DBinding::checkNode(lua_State* L, int index) {
     return lua::Userdata::check<Node3D>(L, index);
 }
 
-NodeProperties3D Nodes3DBinding::readProperties(lua_State* L, int index) {
-    const lua::Options fields(L, index, {kPropertyFields, NodeBinding::kCommonFields, NodeBinding::kAddedFields});
+NodeProperties3D Nodes3DBinding::readProperties(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields) {
+    std::vector<lua::Table::FieldNames> accepted{kPropertyFields, NodeBinding::kCommonFields};
+    accepted.insert(accepted.end(), extraFields.begin(), extraFields.end());
+    const lua::Options fields(L, index, accepted);
     NodeProperties3D properties;
     fields.read("name", properties.name);
     fields.read("position", properties.position);
@@ -71,7 +75,7 @@ NodeProperties3D Nodes3DBinding::readProperties(lua_State* L, int index) {
 
 haylen::nodes::Node Nodes3DBinding::buildNode(lua_State* L, haylen::nodes::NodeTree& tree, const haylen::nodes::Node& parent, int table) {
     auto& tree3d = static_cast<NodeTree3D&>(tree);
-    const NodeProperties3D properties = readProperties(L, table);
+    const NodeProperties3D properties = readProperties(L, table, {NodeBinding::kAddedFields});
     return parent.isValid() ? tree3d.add(Node3D::from(parent), properties) : tree3d.add(properties);
 }
 

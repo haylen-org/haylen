@@ -8,7 +8,7 @@
 #include <utility>
 
 #include "3d/animation/GltfAccessors3D.hpp"
-#include "3d/animation/GltfNodeNames3D.hpp"
+#include "haylen/3d/animation/GltfNodeNames3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/math/MatrixBatch.hpp"

@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "3d/animation/GltfAccessors3D.hpp"
-#include "3d/animation/GltfNodeNames3D.hpp"
+#include "haylen/3d/animation/GltfNodeNames3D.hpp"
 
 namespace haylen::animation3d {
 

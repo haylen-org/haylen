@@ -1,0 +1,190 @@
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
+#include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
+#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/io/Package.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/GltfFiles.hpp"
+
+namespace haylen::graphics3d {
+
+// Reads the glTF test files as models, makes them on the GPU through the asset type `model3d` and places them in a tree of 3D nodes.
+class Model3DTest : public ::testing::Test {
+  protected:
+    [[nodiscard]] static ModelData3D read(const std::string& path) {
+        const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        return ModelData3D::fromGltf(gltf::Reader::read(*files, path));
+    }
+
+    [[nodiscard]] static std::optional<std::size_t> findNode(const ModelData3D& data, const std::string& name) {
+        for (std::size_t node = 0; node < data.nodes.size(); ++node) {
+            if (data.nodes[node].name == name) {
+                return node;
+            }
+        }
+
+        return std::nullopt;
+    }
+
+    [[nodiscard]] Graphics3DPlugin& graphics() {
+        return app.engine().getService<Graphics3DPlugin>();
+    }
+
+    [[nodiscard]] Model3D load(const std::string& path) {
+        return app.engine().getAssets().load<Model3D>("model3d", path);
+    }
+
+    test::EngineFixture app{test::GltfFiles::getPackageFiles()};
+    std::shared_ptr<nodes::World> nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
+    std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
+};
+
+// A skinned character keeps one skeleton of its joints and the nodes above them, its skin, its clip and the skinned mesh of its body.
+TEST_F(Model3DTest, ReadsTheSkeletonSkinsAndClipsOfACharacter) {
+    const ModelData3D data = read("character.glb");
+    EXPECT_EQ(data.file, "character.glb");
+    ASSERT_NE(data.skeleton, nullptr);
+    EXPECT_EQ(data.skeleton->getBoneCount(), 5U);
+    EXPECT_EQ(data.skins.size(), 1U);
+    ASSERT_EQ(data.clips.size(), 1U);
+    EXPECT_EQ(data.clips[0]->getName(), "Wave");
+    ASSERT_EQ(data.meshes.size(), 1U);
+    EXPECT_EQ(data.meshes[0].materials, std::vector<std::optional<std::size_t>>{std::nullopt});
+
+    const std::optional<std::size_t> character = findNode(data, "Character");
+    const std::optional<std::size_t> body = findNode(data, "Body");
+    ASSERT_TRUE(character.has_value());
+    ASSERT_TRUE(body.has_value());
+    EXPECT_EQ(data.roots, std::vector<std::size_t>{*character});
+    EXPECT_TRUE(data.nodes[*character].bone);
+    EXPECT_FALSE(data.nodes[*body].bone);
+    EXPECT_EQ(data.nodes[*body].mesh, std::optional<std::size_t>{0});
+    EXPECT_EQ(data.nodes[*body].skin, std::optional<std::size_t>{0});
+    EXPECT_EQ(data.nodes[*body].parent, character);
+}
+
+// Each texture of a material takes the color space of its slot and the filter and wrap of its sampler.
+TEST_F(Model3DTest, ReadsTheTexturesOfMaterialsForTheirSlots) {
+    const ModelData3D data = read("textured-materials.glb");
+    ASSERT_EQ(data.textures.size(), 3U);
+    ASSERT_EQ(data.materials.size(), 1U);
+    const ModelData3D::Material& material = data.materials[0];
+    ASSERT_TRUE(material.baseColorTexture.has_value());
+    ASSERT_TRUE(material.metallicRoughnessTexture.has_value());
+    ASSERT_TRUE(material.normalTexture.has_value());
+    EXPECT_FALSE(material.emissiveTexture.has_value());
+
+    const graphics::Texture::Options& baseColor = data.textures[*material.baseColorTexture].options;
+    EXPECT_EQ(baseColor.colorSpace, graphics::Texture::ColorSpace::Srgb);
+    EXPECT_EQ(baseColor.filter, graphics::Texture::Filter::Linear);
+    EXPECT_EQ(baseColor.wrapU, graphics::Texture::Wrap::Repeat);
+    EXPECT_EQ(baseColor.mipmaps, std::optional<bool>{true});
+    EXPECT_EQ(data.textures[*material.normalTexture].options.colorSpace, graphics::Texture::ColorSpace::Linear);
+    EXPECT_EQ(data.textures[*material.metallicRoughnessTexture].options.colorSpace, graphics::Texture::ColorSpace::Linear);
+}
+
+// Primitives of points and lines are counted and left out, and the triangles, strips and fans become the submeshes of their mesh.
+TEST_F(Model3DTest, LeavesOutPrimitivesOfPointsAndLines) {
+    const ModelData3D data = read("primitive-modes.gltf");
+    EXPECT_EQ(data.skippedPrimitives, 4U);
+    ASSERT_EQ(data.meshes.size(), 1U);
+    EXPECT_EQ(data.meshes[0].materials.size(), 3U);
+}
+
+// The roots are the nodes of the scene that the file names, and an animation without a name takes its place in the file.
+TEST_F(Model3DTest, FindsTheRootsOfTheSceneAndNamesClips) {
+    const ModelData3D family = read("hierarchy.glb");
+    EXPECT_EQ(family.roots, (std::vector<std::size_t>{0, 5}));
+    EXPECT_EQ(family.nodes[3].children, std::vector<std::size_t>{4});
+    EXPECT_EQ(family.nodes[4].parent, std::optional<std::size_t>{3});
+
+    const ModelData3D morph = read("morph.glb");
+    ASSERT_EQ(morph.clips.size(), 1U);
+    EXPECT_EQ(morph.clips[0]->getName(), "animation 0");
+}
+
+// A material that masks its alpha and lets light through is refused with the problem of the conflict.
+TEST_F(Model3DTest, RefusesAMaterialThatMasksAndTransmits) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["extensionsUsed"] = core::Json::array({"KHR_materials_transmission"});
+    file.document["materials"] = core::Json::parse(R"([{"alphaMode": "MASK", "extensions": {"KHR_materials_transmission": {"transmissionFactor": 0.5}}}])");
+    file.document["meshes"][0]["primitives"][0]["material"] = 0;
+    const gltf::Document document = gltf::Reader::read(test::GltfFiles::glb(file), "models/glass.glb");
+    try {
+        static_cast<void>(ModelData3D::fromGltf(document));
+        FAIL() << "A material that masks and transmits must be refused.";
+    } catch (const gltf::ReadError& error) {
+        EXPECT_EQ(error.getProblem(), gltf::ReadError::Problem::MaterialConflict);
+    }
+}
+
+// The asset `model3d` makes the meshes and materials of the file once, and every load of the file shares them.
+TEST_F(Model3DTest, LoadsAModelAsAnAsset) {
+    const Model3D model = load("textured-materials.glb");
+    ASSERT_TRUE(model.isValid());
+    EXPECT_EQ(model.getTextures().size(), 3U);
+    EXPECT_EQ(model.getMaterials().size(), 1U);
+    ASSERT_EQ(model.getMeshes().size(), 1U);
+    EXPECT_EQ(model.getMeshMaterials(0).size(), 1U);
+    EXPECT_TRUE(model.getMeshMaterials(0)[0] == model.getMaterials()[0]);
+    EXPECT_TRUE(load("textured-materials.glb") == model);
+    EXPECT_THROW(static_cast<void>(Model3D().getMeshes()), std::logic_error);
+}
+
+// A character becomes a root with an animator of its skeleton and clip, and its skinned body is a node under the root that draws once a frame runs.
+TEST_F(Model3DTest, PlacesACharacterInATree) {
+    const Model3D model = load("character.glb");
+    const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {.position = {2.0F, 0.0F, 0.0F}});
+    EXPECT_EQ(root.getName(), "character.glb");
+    EXPECT_EQ(root.getPosition().x, 2.0F);
+
+    const animation3d::Animation3DPlugin& animation = app.engine().getService<animation3d::Animation3DPlugin>();
+    const animation3d::Animator3D animator(root.findComponent(animation.getAnimatorType()));
+    EXPECT_EQ(animator.getSkeleton(), model.getSkeleton());
+    ASSERT_EQ(animator.getClips().size(), 1U);
+    EXPECT_EQ(animator.getClips()[0]->getName(), "Wave");
+
+    const std::vector<nodes3d::Node3D> children = root.getChildren();
+    ASSERT_EQ(children.size(), 1U);
+    EXPECT_EQ(children[0].getName(), "Body");
+    EXPECT_TRUE(children[0].findComponent(graphics().getMeshType()).isValid());
+
+    app.frames(1);
+    EXPECT_EQ(graphics().getRenderWorld(*nodesWorld)->size(), 1U);
+}
+
+// The nodes of the scene keep their hierarchy and transforms under the root, which takes the name that the app gives it.
+TEST_F(Model3DTest, PlacesTheHierarchyOfTheScene) {
+    const Model3D model = load("hierarchy.glb");
+    const nodes3d::Node3D parent = tree->add({.name = "Holder"});
+    const nodes3d::Node3D root = graphics().instantiate(model, *tree, parent, {.name = "Family"});
+    EXPECT_EQ(root.getParent(), parent);
+    EXPECT_EQ(root.getName(), "Family");
+    EXPECT_TRUE(root.find("Root/Turned/Leaf").isValid());
+    EXPECT_TRUE(root.find("Alone").isValid());
+    EXPECT_FALSE(root.findComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()).isValid());
+    EXPECT_EQ(root.find("Root/Turned").getTransform(), model.getNodes()[3].transform);
+
+    app.frames(1);
+    EXPECT_EQ(graphics().getRenderWorld(*nodesWorld)->size(), 4U);
+}
+
+} // namespace haylen::graphics3d

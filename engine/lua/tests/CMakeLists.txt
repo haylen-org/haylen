@@ -52,6 +52,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/Gizmo3DLuaTests.cpp
   3d/graphics/Mesh3DLuaTests.cpp
   3d/graphics/MeshTools3DLuaTests.cpp
+  3d/graphics/Model3DLuaTests.cpp
   3d/graphics/PostMaterial3DLuaTests.cpp
   3d/graphics/Primitives3DLuaTests.cpp
   3d/graphics/RawShaders3DLuaTests.cpp

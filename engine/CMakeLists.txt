@@ -320,6 +320,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/FollowControl3D.cpp
   src/3d/graphics/Fxaa3D.cpp
   src/3d/graphics/Gizmo3D.cpp
+  src/3d/graphics/GltfMaterial3D.cpp
+  src/3d/graphics/GltfMesh3D.cpp
   src/3d/graphics/Lens3D.cpp
   src/3d/graphics/Impostor3D.cpp
   src/3d/graphics/MapTexture3D.cpp
@@ -332,6 +334,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/MeshData3D.cpp
   src/3d/graphics/MeshDeformation3D.cpp
   src/3d/graphics/MeshTools3D.cpp
+  src/3d/graphics/Model3D.cpp
+  src/3d/graphics/ModelData3D.cpp
+  src/3d/graphics/ModelInstancer3D.cpp
   src/3d/graphics/MotionBlur3D.cpp
   src/3d/graphics/OcclusionVolume3D.cpp
   src/3d/graphics/OrbitControl3D.cpp

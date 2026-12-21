@@ -1,12 +1,15 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
+#include <numeric>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
-#include "3d/animation/GltfNodeNames3D.hpp"
+#include "haylen/3d/animation/GltfNodeNames3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 
@@ -41,28 +44,26 @@ Skeleton3D Skeleton3D::fromGltf(const gltf::Document& document, std::size_t skin
         throw std::out_of_range(std::format("The glTF file \"{}\" has {} skins, so it has no skin {}.", document.file, document.skins.size(), skin));
     }
 
+    const std::array<std::size_t, 1> skins{skin};
+    return fromJoints(document, skins, std::format("skin {}", skin));
+}
+
+Skeleton3D Skeleton3D::fromGltf(const gltf::Document& document) {
+    if (document.skins.empty()) {
+        throw std::invalid_argument(std::format("The glTF file \"{}\" has no skins, so it makes no skeleton.", document.file));
+    }
+
+    std::vector<std::size_t> skins(document.skins.size());
+    std::iota(skins.begin(), skins.end(), std::size_t{0});
+    return fromJoints(document, skins, "the skins");
+}
+
+Skeleton3D Skeleton3D::fromJoints(const gltf::Document& document, std::span<const std::size_t> skins, std::string_view owner) {
     const std::size_t count = document.nodes.size();
     std::vector<std::size_t> depths(count, 0);
     std::vector<bool> included(count, false);
-    for (const std::size_t joint : document.skins[skin].joints) {
-        if (joint >= count) {
-            throw gltf::ReadError(gltf::ReadError::Problem::InvalidIndex, std::format("The skin {} of the glTF file \"{}\" names node {}, which the file lacks. Export the model again from the tool that made it, so it follows glTF 2.0.", skin, document.file, joint));
-        }
-
-        // A walk up the hierarchy longer than its nodes would go around a cycle.
-        std::vector<std::size_t> path;
-        for (std::optional<std::size_t> node = joint; node; node = document.nodes[*node].parent) {
-            if (*node >= count || path.size() == count) {
-                throw gltf::ReadError(gltf::ReadError::Problem::NodeCycle, std::format("The nodes above node {} of the glTF file \"{}\" do not form a tree. Export the model again from the tool that made it, so it follows glTF 2.0.", joint, document.file));
-            }
-
-            path.push_back(*node);
-        }
-
-        for (std::size_t step = 0; step < path.size(); ++step) {
-            included[path[step]] = true;
-            depths[path[step]] = path.size() - 1 - step;
-        }
+    for (const std::size_t skin : skins) {
+        collectJoints(document, skin, depths, included);
     }
 
     std::vector<std::size_t> order;
@@ -73,7 +74,7 @@ Skeleton3D Skeleton3D::fromGltf(const gltf::Document& document, std::size_t skin
     }
 
     if (order.size() > kMaxBones) {
-        throw gltf::ReadError(gltf::ReadError::Problem::LimitExceeded, std::format("The skin {} of the glTF file \"{}\" makes a skeleton of {} bones with the nodes above its joints, while a skeleton holds {} at most. Export the model again from the tool that made it with fewer bones.", skin, document.file, order.size(), kMaxBones));
+        throw gltf::ReadError(gltf::ReadError::Problem::LimitExceeded, std::format("The joints of {} of the glTF file \"{}\" make a skeleton of {} bones with the nodes above their joints, while a skeleton holds {} at most. Export the model again from the tool that made it with fewer bones.", owner, document.file, order.size(), kMaxBones));
     }
 
     std::ranges::stable_sort(order, {}, [&depths](std::size_t node) { return depths[node]; });
@@ -95,7 +96,32 @@ Skeleton3D Skeleton3D::fromGltf(const gltf::Document& document, std::size_t skin
     try {
         return Skeleton3D(std::move(skeletonBones));
     } catch (const std::invalid_argument& error) {
-        throw gltf::ReadError(gltf::ReadError::Problem::NodeTransform, std::format("The skin {} of the glTF file \"{}\" does not make a skeleton. {} Export the model again from the tool that made it, so it follows glTF 2.0.", skin, document.file, error.what()));
+        throw gltf::ReadError(gltf::ReadError::Problem::NodeTransform, std::format("The joints of {} of the glTF file \"{}\" do not make a skeleton. {} Export the model again from the tool that made it, so it follows glTF 2.0.", owner, document.file, error.what()));
+    }
+}
+
+// Every joint of the skin joins the skeleton with every node above it, at its depth from the root of its hierarchy.
+void Skeleton3D::collectJoints(const gltf::Document& document, std::size_t skin, std::span<std::size_t> depths, std::vector<bool>& included) {
+    const std::size_t count = document.nodes.size();
+    for (const std::size_t joint : document.skins[skin].joints) {
+        if (joint >= count) {
+            throw gltf::ReadError(gltf::ReadError::Problem::InvalidIndex, std::format("The skin {} of the glTF file \"{}\" names node {}, which the file lacks. Export the model again from the tool that made it, so it follows glTF 2.0.", skin, document.file, joint));
+        }
+
+        // A walk up the hierarchy longer than its nodes would go around a cycle.
+        std::vector<std::size_t> path;
+        for (std::optional<std::size_t> node = joint; node; node = document.nodes[*node].parent) {
+            if (*node >= count || path.size() == count) {
+                throw gltf::ReadError(gltf::ReadError::Problem::NodeCycle, std::format("The nodes above node {} of the glTF file \"{}\" do not form a tree. Export the model again from the tool that made it, so it follows glTF 2.0.", joint, document.file));
+            }
+
+            path.push_back(*node);
+        }
+
+        for (std::size_t step = 0; step < path.size(); ++step) {
+            included[path[step]] = true;
+            depths[path[step]] = path.size() - 1 - step;
+        }
     }
 }
 
