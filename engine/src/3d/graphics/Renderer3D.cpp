@@ -2022,6 +2022,9 @@ Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Mate
     const float emissiveEncoded = options.emissiveTexture.isSampledEncoded() ? 1.0F : 0.0F;
     const float normalScale = options.normalTexture.isValid() ? options.normalScale : 0.0F;
     const float strength = options.emissiveStrength;
+    // The fade runs from 0 at its start to 1 at its end, whichever way the distances go.
+    const bool fades = options.fadeStart != options.fadeEnd;
+    const float fadeScale = fades ? 1.0F / (options.fadeEnd - options.fadeStart) : 0.0F;
     MaterialBlock block{
         .baseColor = {base.r, base.g, base.b, base.a},
         .settings = {options.alphaCutoff, baseEncoded, static_cast<float>(alpha), noise},
@@ -2029,7 +2032,7 @@ Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Mate
         .emission = {emissive.r * strength, emissive.g * strength, emissive.b * strength, emissiveEncoded},
         .transmission = {options.transmission, options.ior, options.thickness, 1.0F / options.attenuationDistance},
         .attenuation = {attenuation.r, attenuation.g, attenuation.b, static_cast<float>(options.refraction)},
-        .volume = {options.dispersion, 0.0F, 0.0F, 0.0F},
+        .volume = {options.dispersion, options.fadeStart, fadeScale, fades ? 1.0F : 0.0F},
     };
 
     const std::array<const Material3D::TextureTransform*, 5> transforms = Material3D::getTransforms(options);

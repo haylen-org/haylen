@@ -295,6 +295,15 @@ local hair = graphics3d.newMaterial({baseColor = {r = 0.3, g = 0.2, b = 0.1, a =
 camera.antialiasing = 'temporal'
 ```
 
+### Distance fade
+
+A material fades its standard surface with the distance from the camera between `fadeStart` and `fadeEnd`, in meters. The surface is whole at the start and gone at the end, and its alpha falls evenly between them. A start below the end fades the surface as it goes away, as grass and small rocks far from the camera do before they stop drawing. A start past the end fades it as it comes near, as a wall or a branch between the camera and a character does. The fade lowers the alpha, so a material that fades takes the alpha mode `'hashed'`, which keeps its depth and its shadows and dithers the share of its points, or `'blend'`. A surface shader of a material of its own reads the distance from its camera itself, so only the standard surface takes the fade.
+
+```lua
+local grass = graphics3d.newMaterial({baseColor = {r = 0.35, g = 0.6, b = 0.2, a = 1}, alphaMode = 'hashed', fadeStart = 40, fadeEnd = 55})
+local wall = graphics3d.newMaterial({alphaMode = 'hashed', fadeStart = 3, fadeEnd = 1})
+```
+
 ### Depth of transparent surfaces
 
 The `depthWrite` of a material says whether its surface writes its depth, which hides what draws after it behind it:

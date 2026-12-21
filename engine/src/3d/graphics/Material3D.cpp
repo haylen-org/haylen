@@ -248,6 +248,18 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("A material with transmission takes the alpha mode \"opaque\" or \"blend\", since light passes through all of it.");
     }
 
+    if (!(std::isfinite(options.fadeStart) && options.fadeStart >= 0.0F && std::isfinite(options.fadeEnd) && options.fadeEnd >= 0.0F)) {
+        throw std::invalid_argument("The fade distances of a material must be finite numbers of meters of 0 or more.");
+    }
+
+    if (options.fadeStart != options.fadeEnd && options.shader.isValid()) {
+        throw std::invalid_argument("Only the standard surface fades with the distance, so a material with a shader of its own reads the distance in its shader. Set its fade distances equal, or leave out its shader.");
+    }
+
+    if (options.fadeStart != options.fadeEnd && options.alphaMode != AlphaMode::Hashed && options.alphaMode != AlphaMode::Blend) {
+        throw std::invalid_argument("A material that fades with the distance takes the alpha mode \"hashed\" or \"blend\", which draw the alpha that the fade lowers.");
+    }
+
     if (!(std::isfinite(options.softDistance) && options.softDistance >= 0.0F)) {
         throw std::invalid_argument("The soft distance of a material must be a finite number of meters of 0 or more.");
     }

@@ -104,6 +104,16 @@ TEST_F(Material3DTest, TakesTransmissionOnlyForALitSurfaceThatItPassesThroughWho
     EXPECT_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Hashed, .transmission = 0.5F})), std::invalid_argument);
 }
 
+// A surface fades with the distance either way between two distances of 0 or more, only as the standard surface of a hashed or blended material.
+TEST_F(Material3DTest, FadesWithTheDistanceOnlyThroughItsAlpha) {
+    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Hashed, .fadeStart = 30.0F, .fadeEnd = 40.0F})));
+    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .fadeStart = 2.0F, .fadeEnd = 0.5F})));
+    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.fadeStart = 5.0F, .fadeEnd = 5.0F})));
+    EXPECT_THROW(static_cast<void>(Material3D::create({.fadeStart = 30.0F, .fadeEnd = 40.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Hashed, .fadeStart = -1.0F, .fadeEnd = 40.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .fadeStart = 1.0F, .fadeEnd = std::numeric_limits<float>::infinity()})), std::invalid_argument);
+}
+
 // The metallic and roughness, normal and occlusion textures hold values, so a texture of colors there is a mistake that the material names, while its color textures take colors.
 TEST_F(Material3DTest, TakesOnlyLinearTexturesForItsValues) {
     test::EngineFixture fixture;
