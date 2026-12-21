@@ -121,6 +121,10 @@ template <typename T> class TypeBuilder final {
             access.objectType = &typeid(std::remove_cv_t<std::remove_pointer_t<Held>>);
         }
 
+        if constexpr (Variant::isVector<Held>()) {
+            access.itemKind = Variant::kindOf<typename Held::value_type>();
+        }
+
         if constexpr (std::is_enum_v<Held>) {
             access.enumName = &enumNameOf<Held>;
             access.enumValue = &enumValueOf<Held>;
