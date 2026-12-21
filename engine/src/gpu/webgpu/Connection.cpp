@@ -52,8 +52,8 @@ Connection::Status Connection::request(const DeviceOptions& options) {
     status = Status::Pending;
 
     WGPURequestAdapterOptions adapterOptions = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
-    adapterOptions.powerPreference = options.lowPower ? WGPUPowerPreference_LowPower : WGPUPowerPreference_HighPerformance;
-    adapterOptions.forceFallbackAdapter = options.software ? 1U : 0U;
+    adapterOptions.powerPreference = options.adapter == DeviceOptions::Adapter::LowPower ? WGPUPowerPreference_LowPower : WGPUPowerPreference_HighPerformance;
+    adapterOptions.forceFallbackAdapter = options.adapter == DeviceOptions::Adapter::Software ? 1U : 0U;
     WGPURequestAdapterCallbackInfo callback = WGPU_REQUEST_ADAPTER_CALLBACK_INFO_INIT;
     callback.mode = WGPUCallbackMode_AllowSpontaneous;
     callback.callback = &Connection::receiveAdapter;

@@ -39,7 +39,17 @@ bool GpuFixture::isApiRequired() {
 }
 
 gpu::DeviceOptions GpuFixture::getDeviceOptions() {
-    return {.validation = true, .software = isEnabled("HAYLEN_TEST_GPU_SOFTWARE"), .lowPower = isEnabled("HAYLEN_TEST_GPU_LOW_POWER")};
+    const bool software = isEnabled("HAYLEN_TEST_GPU_SOFTWARE");
+    const bool lowPower = isEnabled("HAYLEN_TEST_GPU_LOW_POWER");
+    if (software && lowPower) {
+        throw std::invalid_argument("The GPU tests take one adapter. Set either \"HAYLEN_TEST_GPU_SOFTWARE\" or \"HAYLEN_TEST_GPU_LOW_POWER\" to 1, not both.");
+    }
+
+    if (software) {
+        return {.validation = true, .adapter = gpu::DeviceOptions::Adapter::Software};
+    }
+
+    return {.validation = true, .adapter = lowPower ? gpu::DeviceOptions::Adapter::LowPower : gpu::DeviceOptions::Adapter::HighPerformance};
 }
 
 bool GpuFixture::isEnabled(const char* variable) {

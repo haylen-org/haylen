@@ -237,12 +237,12 @@ TEST_F(AppConfigTest, RefusesNumbersThatTheirFieldsCannotHold) {
     EXPECT_EQ(refusal(R"({"maxFixedSteps": 0})"), "The key \"maxFixedSteps\" of \"haylen.json\" needs a whole number of fixed steps in a frame from 1 to 240, not 0.");
 }
 
-// An app asks for the GPU that uses the least power of a machine that has two, and draws on the most powerful one otherwise.
-TEST_F(AppConfigTest, ReadsWhetherTheAppWantsTheGpuOfLowPower) {
-    EXPECT_FALSE(AppConfig::fromJson(Json::object()).window.lowPowerGpu);
-    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"window": {"lowPowerGpu": true}})"));
-    EXPECT_TRUE(config.window.lowPowerGpu);
-    EXPECT_EQ(config.toJson().at("window").at("lowPowerGpu"), true);
+// An app asks for the GPU that uses the least power of a machine that has two, or for the software rasterizer, and draws on the most powerful GPU otherwise.
+TEST_F(AppConfigTest, ReadsTheAdapterThatTheAppDrawsWith) {
+    EXPECT_EQ(AppConfig::fromJson(Json::object()).window.adapter, gpu::DeviceOptions::Adapter::HighPerformance);
+    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"window": {"adapter": "lowPower"}})"));
+    EXPECT_EQ(config.window.adapter, gpu::DeviceOptions::Adapter::LowPower);
+    EXPECT_EQ(config.toJson().at("window").at("adapter"), "lowPower");
 }
 
 // An app asks for a window of extended range, and its window shows standard range otherwise.

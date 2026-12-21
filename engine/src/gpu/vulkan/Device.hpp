@@ -34,6 +34,7 @@
 #include "gpu/vulkan/Swapchain.hpp"
 #include "gpu/vulkan/UploadMemory.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/DeviceOptions.hpp"
 #include "haylen/gpu/Devices.hpp"
 
 namespace haylen::gpu::vulkan {
@@ -51,9 +52,8 @@ class Device final : public gpu::Device {
         // Turns on the validation layers when they are installed, whose messages become errors of the engine log.
         bool validation = false;
 
-        // Prefers the rasterizer that runs on the CPU, such as lavapipe, and the GPU that uses the least power, where the machine has a choice.
-        bool software = false;
-        bool lowPower = false;
+        // The adapter that the device prefers, where the rasterizer that runs on the CPU is lavapipe.
+        DeviceOptions::Adapter adapter = DeviceOptions::Adapter::HighPerformance;
 
         // Asks for swapchains of half floats in the extended sRGB color space, where the loader and the surface offer them.
         bool extendedRange = false;

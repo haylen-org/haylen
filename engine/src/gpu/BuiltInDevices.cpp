@@ -27,7 +27,7 @@
 namespace haylen::gpu {
 
 bool BuiltInDevices::Provider::prepare(const DeviceOptions& options) {
-    AdapterPreference::request(options.lowPower);
+    AdapterPreference::request(options.adapter == DeviceOptions::Adapter::LowPower);
     return request == nullptr || request(options);
 }
 

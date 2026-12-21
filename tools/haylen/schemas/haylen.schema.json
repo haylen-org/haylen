@@ -49,7 +49,7 @@
                 "colorSpace": {"enum": ["srgb", "displayP3"], "description": "The colors that the window shows: \"srgb\" on every display, or \"displayP3\" for the wider red and green of a display of Display P3 where the GPU device makes a swapchain of Display P3."},
                 "externalDisplays": {"type": "boolean", "description": "Whether the app shows outputs on the external displays of an iPhone or an iPad of iOS 27 and later, which mirror the app without it."},
                 "graphicsApis": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
-                "lowPowerGpu": {"type": "boolean"}
+                "adapter": {"enum": ["highPerformance", "lowPower", "software"]}
             }
         },
         "design": {

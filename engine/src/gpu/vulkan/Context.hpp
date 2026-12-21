@@ -9,6 +9,8 @@
 
 #include <vk_mem_alloc.h>
 
+#include "haylen/gpu/DeviceOptions.hpp"
+
 namespace haylen::gpu::vulkan {
 
 class Instance;
@@ -16,13 +18,8 @@ class Instance;
 // The GPU that a Vulkan device draws with: the physical device it picked, the logical device with its one queue for graphics, transfers and presentation, the table of its functions, the memory allocator, and what the GPU and its driver offer.
 class Context final {
   public:
-    // Which GPU the device prefers among those that run Vulkan 1.1 and present to the surface when one is given: the fastest one, the software rasterizer, or the one that uses the least power.
-    struct Preference {
-        bool software = false;
-        bool lowPower = false;
-    };
-
-    Context(const Instance& instance, VkSurfaceKHR surface, Preference preference);
+    // Picks the GPU that the adapter of the options asks for among those that run Vulkan 1.1 and present to the surface when one is given.
+    Context(const Instance& instance, VkSurfaceKHR surface, DeviceOptions::Adapter preference);
     ~Context();
     Context(const Context&) = delete;
     Context& operator=(const Context&) = delete;
@@ -145,8 +142,8 @@ class Context final {
         std::string_view avoided{};
     };
 
-    [[nodiscard]] static Candidate rate(VkPhysicalDevice candidate, VkSurfaceKHR surface, Preference preference);
-    [[nodiscard]] static int score(VkPhysicalDeviceType type, Preference preference) noexcept;
+    [[nodiscard]] static Candidate rate(VkPhysicalDevice candidate, VkSurfaceKHR surface, DeviceOptions::Adapter preference);
+    [[nodiscard]] static int score(VkPhysicalDeviceType type, DeviceOptions::Adapter preference) noexcept;
     void createDevice();
     void createAllocator();
 

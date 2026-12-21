@@ -16,7 +16,7 @@
 
 namespace haylen::gpu::vulkan {
 
-Context::Context(const Instance& owner, VkSurfaceKHR surface, Preference preference) : instance(owner.getHandle()) {
+Context::Context(const Instance& owner, VkSurfaceKHR surface, DeviceOptions::Adapter preference) : instance(owner.getHandle()) {
     std::uint32_t count = 0;
     vkEnumeratePhysicalDevices(instance, &count, nullptr);
     std::vector<VkPhysicalDevice> devices(count);
@@ -64,7 +64,7 @@ Context::~Context() {
 }
 
 // A GPU needs Vulkan 1.1, a driver without a known issue that rules Vulkan out and a queue that draws, and presents to the surface when there is one.
-Context::Candidate Context::rate(VkPhysicalDevice candidate, VkSurfaceKHR surface, Preference preference) {
+Context::Candidate Context::rate(VkPhysicalDevice candidate, VkSurfaceKHR surface, DeviceOptions::Adapter preference) {
     VkPhysicalDeviceProperties described{};
     vkGetPhysicalDeviceProperties(candidate, &described);
     if (described.apiVersion < VK_API_VERSION_1_1) {
@@ -101,16 +101,17 @@ Context::Candidate Context::rate(VkPhysicalDevice candidate, VkSurfaceKHR surfac
 }
 
 // Discrete GPUs come first, then integrated, virtual and software ones, while a preference for low power puts integrated GPUs first and one for software puts the rasterizers that run on the CPU first.
-int Context::score(VkPhysicalDeviceType type, Preference preference) noexcept {
+int Context::score(VkPhysicalDeviceType type, DeviceOptions::Adapter preference) noexcept {
+    const bool lowPower = preference == DeviceOptions::Adapter::LowPower;
     switch (type) {
     case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
-        return preference.lowPower ? 3 : 4;
+        return lowPower ? 3 : 4;
     case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
-        return preference.lowPower ? 4 : 3;
+        return lowPower ? 4 : 3;
     case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:
         return 2;
     case VK_PHYSICAL_DEVICE_TYPE_CPU:
-        return preference.software ? 5 : 1;
+        return preference == DeviceOptions::Adapter::Software ? 5 : 1;
     default:
         return 0;
     }

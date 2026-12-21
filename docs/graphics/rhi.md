@@ -616,21 +616,21 @@ haylen --dev my-app --graphics-api openGl
 
 The class `platform::GraphicsStartup` of the player walks that order for every platform layer, for the first app, for each app after it and for each device that replaces a lost one, starting from the API that started last. Each API opens the window through the surface part of `haylen.platform.Window`, with `openFor`, and starts its device through `gpu::Devices` on the surface that `getSurface` describes, and the first that starts keeps the window. An API that fails closes the window, logs why and gives way to the next one, and the app ends with a sentence once no API is left. Some APIs need other window flags than others, such as an OpenGL context or a Metal layer, so the window opens again for each API that the startup tries. WebGPU gets its adapter and device from the browser in a later turn of the event loop, so `gpu::Devices::prepare` starts the request and the platform layer keeps running frames until it is ready.
 
-The options `software` and `lowPower` of `gpu::DeviceOptions` ask a device for the software rasterizer of its API, such as WARP on Direct3D, Mesa lavapipe on Vulkan or the fallback adapter of WebGPU, or for the GPU that uses the least power. The GPU tests set them through `HAYLEN_TEST_GPU_SOFTWARE` and `HAYLEN_TEST_GPU_LOW_POWER`, as the [testing guide](../tools/testing.md#the-gpu-tests) describes.
+The option `adapter` of `gpu::DeviceOptions` asks a device for the most powerful GPU, `HighPerformance`, the GPU that uses the least power, `LowPower`, or the software rasterizer of its API, `Software`, such as WARP on Direct3D, Mesa lavapipe on Vulkan or the fallback adapter of WebGPU. The GPU tests set them through `HAYLEN_TEST_GPU_SOFTWARE` and `HAYLEN_TEST_GPU_LOW_POWER`, as the [testing guide](../tools/testing.md#the-gpu-tests) describes.
 
 ### Machines with two GPUs
 
-Many laptops have two GPUs: an integrated GPU that saves power and a discrete GPU that draws faster. The player and the apps draw on the discrete GPU unless the app asks for the other one with the key `window.lowPowerGpu` of `haylen.json`, which sets the option `lowPower` of every device it makes.
+Many laptops have two GPUs: an integrated GPU that saves power and a discrete GPU that draws faster. The player and the apps draw on the discrete GPU unless the app asks for the other one with the key `window.adapter` of `haylen.json`, which sets the option `adapter` of every device it makes.
 
 ```json
 {
   "window": {
-    "lowPowerGpu": true
+    "adapter": "lowPower"
   }
 }
 ```
 
-Direct3D, Vulkan and WebGPU list every GPU, and each device takes the one that the option asks for. OpenGL lists no GPU. On Windows, the drivers of NVIDIA and AMD pick the GPU of OpenGL for the whole process from two variables that the executable exports, `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance`. Every executable of the engine on Windows exports them: the player, the apps that the backends and `haylen_add_app` build, and the test programs. The drivers read them when the process starts and again when the first context of OpenGL opens, and a 1 in either read takes the discrete GPU. So the executable exports them at 0, and `gpu::Devices::prepare` sets them before the first context opens: to 1 for an app that wants the discrete GPU, and left at 0 for an app with `lowPowerGpu`, so OpenGL draws on the integrated GPU as well. An executable that a project builds in another way compiles the file `src/gpu/windows/AdapterPreferenceExports.cpp` of the engine to get the same choice. The settings of the driver and the graphics settings of Windows, where a person picks the GPU of an app, come before what the app asks for.
+Direct3D, Vulkan and WebGPU list every GPU, and each device takes the one that the option asks for. OpenGL lists no GPU. On Windows, the drivers of NVIDIA and AMD pick the GPU of OpenGL for the whole process from two variables that the executable exports, `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance`. Every executable of the engine on Windows exports them: the player, the apps that the backends and `haylen_add_app` build, and the test programs. The drivers read them when the process starts and again when the first context of OpenGL opens, and a 1 in either read takes the discrete GPU. So the executable exports them at 0, and `gpu::Devices::prepare` sets them before the first context opens: to 1 for an app that wants the discrete GPU, and left at 0 for an app whose adapter is `lowPower`, so OpenGL draws on the integrated GPU as well. An executable that a project builds in another way compiles the file `src/gpu/windows/AdapterPreferenceExports.cpp` of the engine to get the same choice. The settings of the driver and the graphics settings of Windows, where a person picks the GPU of an app, come before what the app asks for.
 
 ## Driver issues
 

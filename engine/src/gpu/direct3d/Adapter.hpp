@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "haylen/gpu/DeviceOptions.hpp"
+
 namespace haylen::gpu::direct3d {
 
 // The DXGI factory and the GPUs that the devices of Direct3D 11 and 12 start on.
@@ -18,7 +20,7 @@ class Adapter final {
     [[nodiscard]] static std::vector<Microsoft::WRL::ComPtr<IDXGIAdapter1>> list(IDXGIFactory6& factory, bool lowPower);
 
     // The GPUs that the options of a device ask for in the order to try them: WARP alone when they ask for software, and every GPU otherwise.
-    [[nodiscard]] static std::vector<Microsoft::WRL::ComPtr<IDXGIAdapter1>> choose(IDXGIFactory6& factory, bool software, bool lowPower);
+    [[nodiscard]] static std::vector<Microsoft::WRL::ComPtr<IDXGIAdapter1>> choose(IDXGIFactory6& factory, DeviceOptions::Adapter preference);
 
     // WARP alone, which runs where no GPU does and draws the same pixels on every machine. Throws `std::runtime_error` when Windows lacks it.
     [[nodiscard]] static Microsoft::WRL::ComPtr<IDXGIAdapter1> getSoftware(IDXGIFactory6& factory);

@@ -50,9 +50,9 @@ std::vector<ComPtr<IDXGIAdapter1>> Adapter::list(IDXGIFactory6& factory, bool lo
     return adapters;
 }
 
-std::vector<ComPtr<IDXGIAdapter1>> Adapter::choose(IDXGIFactory6& factory, bool software, bool lowPower) {
-    if (!software) {
-        return list(factory, lowPower);
+std::vector<ComPtr<IDXGIAdapter1>> Adapter::choose(IDXGIFactory6& factory, DeviceOptions::Adapter preference) {
+    if (preference != DeviceOptions::Adapter::Software) {
+        return list(factory, preference == DeviceOptions::Adapter::LowPower);
     }
 
     std::vector<ComPtr<IDXGIAdapter1>> adapters;
