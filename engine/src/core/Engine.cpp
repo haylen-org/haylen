@@ -33,7 +33,6 @@
 #include "haylen/core/ProfilerClient.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TypesClient.hpp"
-#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
@@ -809,10 +808,6 @@ graphics::FrameComposer& Engine::getFrameComposer() noexcept {
 
 graphics::ScreenCanvas& Engine::getScreenCanvas() {
     return state->composer->getScreenCanvas();
-}
-
-graphics::Viewport& Engine::getViewport() noexcept {
-    return getService<graphics::Viewport>();
 }
 
 content::ContentManager& Engine::getContent() noexcept {

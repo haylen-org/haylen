@@ -60,7 +60,6 @@ class Profiler;
 namespace haylen::graphics {
 class FrameComposer;
 class ScreenCanvas;
-class Viewport;
 } // namespace haylen::graphics
 
 namespace haylen::io {
@@ -457,7 +456,6 @@ class Engine final {
 
     // The canvas of the screen that the parts of the engine without a dimension draw on, such as the error screen and the compact statistics, which a renderer gives the frame composer. Throws `std::logic_error` while no renderer gives one.
     [[nodiscard]] graphics::ScreenCanvas& getScreenCanvas();
-    [[nodiscard]] graphics::Viewport& getViewport() noexcept;
     [[nodiscard]] assets::Manager& getAssets() noexcept;
     [[nodiscard]] content::ContentManager& getContent() noexcept;
     [[nodiscard]] platform::Bridge& getPlatform() noexcept;
