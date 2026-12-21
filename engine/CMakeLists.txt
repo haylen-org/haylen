@@ -1397,8 +1397,8 @@ target_link_libraries(haylen-content-writer PUBLIC haylen-engine PRIVATE haylen-
 haylen_enable_warnings(haylen-content-writer)
 haylen_enable_coverage(haylen-content-writer)
 
-# Portable pieces of the runtime, which the tests link without an app entry point: the process, the player with its service window and launch stack, which every runtime plays apps through, the headless runtime of the tests included, and the services of the platform. The readers of the platform folders compile everywhere, so every host tests them.
-add_library(haylen-platform STATIC
+# The parts of the runtime that compile on every platform, which the tests link without an app entry point: the process, the player with its service window and launch stack, which every runtime plays apps through, the headless runtime of the tests included, and the services of the platform.
+add_library(haylen-portable-runtime STATIC
   src/runtime/EmbeddingService.cpp
   src/runtime/EventQueueService.cpp
   src/runtime/ServiceWindow.cpp
@@ -1422,6 +1422,28 @@ add_library(haylen-platform STATIC
   src/runtime/ProcessorCheck.cpp
   src/runtime/RuntimePlugin.cpp
   src/runtime/SharedTextInput.cpp
+  src/runtime/ReportedState.cpp
+  src/runtime/SupportedOrientations.cpp
+  src/runtime/SurfaceCheck.cpp
+  src/runtime/Touches.cpp
+)
+# Apps see only the public API, so the private headers stay private to the engine libraries.
+# The handlers of native crashes are the signals of POSIX and the unhandled exceptions of Windows, while a browser catches no native crash for a page, so its runtime provides no crash reports.
+if(HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
+  target_sources(haylen-portable-runtime PRIVATE src/runtime/CrashGuard.cpp src/runtime/CrashReportsService.cpp)
+endif()
+if(HAYLEN_SYSTEM_API STREQUAL "posix")
+  target_sources(haylen-portable-runtime PRIVATE src/runtime/posix/CrashHandlers.cpp src/runtime/posix/SignalHandlers.cpp)
+elseif(HAYLEN_SYSTEM_API STREQUAL "windows")
+  target_sources(haylen-portable-runtime PRIVATE src/runtime/windows/CrashHandlers.cpp src/runtime/windows/ExceptionHandler.cpp)
+endif()
+target_include_directories(haylen-portable-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
+target_link_libraries(haylen-portable-runtime PUBLIC haylen-engine haylen-gpu)
+haylen_enable_warnings(haylen-portable-runtime)
+haylen_enable_coverage(haylen-portable-runtime)
+
+# The parts of the platform folders that call nothing of their system, such as the readers of the files of Linux and the states of the gamepads of Android, compile on every platform, so the tests of every host reach them, and the runtime of each platform takes its own from the library.
+add_library(haylen-system-readers STATIC
   src/runtime/android/Accessibility.cpp
   src/runtime/android/BatteryStatus.cpp
   src/runtime/android/ThermalStatus.cpp
@@ -1439,32 +1461,17 @@ add_library(haylen-platform STATIC
   src/runtime/linux/TimeZoneReader.cpp
   src/runtime/linux/VisualColor.cpp
   src/runtime/linux/WaylandInputRegion.cpp
-  src/runtime/ReportedState.cpp
-  src/runtime/SupportedOrientations.cpp
-  src/runtime/SurfaceCheck.cpp
-  src/runtime/Touches.cpp
   src/runtime/windows/PowerStatus.cpp
   src/runtime/worker/Events.cpp
   src/runtime/worker/Gamepads.cpp
   src/runtime/worker/Keys.cpp
 )
-add_library(haylen::platform ALIAS haylen-platform)
-# Apps see only the public API, so the private headers stay private to the engine libraries.
-# The handlers of native crashes are the signals of POSIX and the unhandled exceptions of Windows, while a browser catches no native crash for a page, so its runtime provides no crash reports.
-if(HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
-  target_sources(haylen-platform PRIVATE src/runtime/CrashGuard.cpp src/runtime/CrashReportsService.cpp)
-endif()
-if(HAYLEN_SYSTEM_API STREQUAL "posix")
-  target_sources(haylen-platform PRIVATE src/runtime/posix/CrashHandlers.cpp src/runtime/posix/SignalHandlers.cpp)
-elseif(HAYLEN_SYSTEM_API STREQUAL "windows")
-  target_sources(haylen-platform PRIVATE src/runtime/windows/CrashHandlers.cpp src/runtime/windows/ExceptionHandler.cpp)
-endif()
-target_include_directories(haylen-platform PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-target_link_libraries(haylen-platform PUBLIC haylen-engine haylen-gpu)
-haylen_enable_warnings(haylen-platform)
-haylen_enable_coverage(haylen-platform)
+target_include_directories(haylen-system-readers PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
+target_link_libraries(haylen-system-readers PUBLIC haylen-portable-runtime)
+haylen_enable_warnings(haylen-system-readers)
+haylen_enable_coverage(haylen-system-readers)
 
-# The runtime turns the engine into an app: the services of the platform and the platform layer that opens the window, runs the frames, reads the input and holds the entry point, which play apps through the player of `haylen-platform`, while the GPU devices of `haylen-gpu` draw the frames. It is an object library so entry points always reach the final binary.
+# The runtime turns the engine into an app: the services of the platform and the platform layer that opens the window, runs the frames, reads the input and holds the entry point, which play apps through the player of `haylen-portable-runtime`, while the GPU devices of `haylen-gpu` draw the frames. It is an object library so entry points always reach the final binary.
 set(HAYLEN_RUNTIME_SOURCES)
 # A port brings the platform layer and the services of its platform, which reach the engine through the public API of `haylen/port`.
 if(HAYLEN_PORT_PLATFORM)
@@ -1593,7 +1600,7 @@ endif()
 add_library(haylen-runtime OBJECT ${HAYLEN_RUNTIME_SOURCES})
 add_library(haylen::runtime ALIAS haylen-runtime)
 target_include_directories(haylen-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-target_link_libraries(haylen-runtime PUBLIC haylen-platform haylen-gpu)
+target_link_libraries(haylen-runtime PUBLIC haylen-portable-runtime haylen-gpu PRIVATE haylen-system-readers)
 if(HAYLEN_PORT_PLATFORM)
   target_link_libraries(haylen-runtime PRIVATE ${HAYLEN_PORT_RUNTIME_LIBRARIES})
 elseif(NOT ANDROID)
@@ -1629,7 +1636,7 @@ if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS))
   )
   add_library(haylen::headless ALIAS haylen-headless-runtime)
   target_include_directories(haylen-headless-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-headless-runtime PUBLIC haylen-platform)
+  target_link_libraries(haylen-headless-runtime PUBLIC haylen-portable-runtime)
   haylen_enable_warnings(haylen-headless-runtime)
 endif()
 
@@ -1699,7 +1706,7 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   # The benchmarks that run an engine play their app through the player of a process of their own on the headless device, as the headless player does.
   add_library(haylen-benchmark-app STATIC bench/support/BenchmarkApp.cpp)
   target_include_directories(haylen-benchmark-app PUBLIC "${CMAKE_CURRENT_LIST_DIR}/bench" "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-benchmark-app PUBLIC haylen::engine haylen-platform)
+  target_link_libraries(haylen-benchmark-app PUBLIC haylen::engine haylen-portable-runtime)
   haylen_enable_warnings(haylen-benchmark-app)
 
   # The benchmarks of the renderer take `--graphics-api` to draw their frames offscreen through a device of the build instead of the null GPU device of the headless platform, with the offscreen contexts of OpenGL that the GPU tests draw through.
