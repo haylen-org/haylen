@@ -5,7 +5,7 @@
 @include_block haylen_output3d_fragment
 
 vec3 haylen_tone_map(vec3 light) {
-    return haylen_to_output(haylen_agx(haylen_from_output(light), look_slope, look_power));
+    return haylen_to_output(haylen_agx(haylen_from_output(light), look_slope, look_power, display.x));
 }
 
 @include_block haylen_output3d_main

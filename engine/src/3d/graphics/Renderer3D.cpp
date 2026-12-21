@@ -615,6 +615,8 @@ struct Renderer3D::State {
         std::size_t debugFirst = 0;
         bool debugTests = false;
         bool onScreen = false;
+        // The brightest light that the output of the view reaches, the headroom of the screen for a view on the screen and 1 for every other destination.
+        float peak = 1.0F;
         std::vector<Draw> outlineDraws;
         std::vector<float> outlineStyles;
 
@@ -680,6 +682,7 @@ struct Renderer3D::State {
         std::array<std::array<float, 4>, 3> fromOutput{};
         std::array<float, 4> outputSpace{};
         std::array<float, 4> toneSettings{};
+        std::array<float, 4> display{};
     };
 
     // The slope, the power and the saturation of each look of AgX, as the looks of Blender give them.
@@ -703,6 +706,7 @@ struct Renderer3D::State {
     struct PresentBlock {
         std::array<float, 4> settings{};
         std::array<float, 4> area{};
+        std::array<float, 4> display{};
     };
 
     // The block of the mix of a masked effect, whose row `mask3d.glsl` describes.
@@ -1286,6 +1290,7 @@ struct Renderer3D::State {
     float frameSeconds = 0.0F;
     bool reducedMotion = false;
     float pixelsPerPoint = 1.0F;
+    float screenHeadroom = 1.0F;
     std::optional<graphics::Shader> outlineShader;
 
     // The drawers of the debug drawings of the views, the drawings of the debug plugin that they join, the drawing of the view that the drawings fill, the lines of the views of the frame with their shader, and whether the log told that lines draw over every surface or that a view left lines out.
@@ -2579,7 +2584,7 @@ void Renderer3D::State::drawDisplay(View& view) {
 
     preparePresentShader();
     const bool encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
-    PresentBlock present{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = block.area};
+    PresentBlock present{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = block.area, .display = block.display};
     gpu::Device::Bindings colors;
     colors.textures[0] = view.light;
     colors.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -5685,6 +5690,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.cuts = camera.cuts;
     view.capture = sight.capture;
     view.onScreen = sight.capture == 0 && composer.getCurrentDestination() == 0;
+    view.peak = view.onScreen ? screenHeadroom : 1.0F;
     const std::array<float, 16>& rows = sight.viewMatrix.values;
     view.debug->begin({rows[0], rows[4], rows[8]}, {rows[1], rows[5], rows[9]});
     view.tileFrame = sight.tileFrame;
@@ -5994,6 +6000,7 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     const bool encodes = camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
     block.outputSpace = {space.luminance.x, space.luminance.y, space.luminance.z, encodes ? 1.0F : 0.0F};
     block.toneSettings = {camera.post.toneSettings.x, camera.post.toneSettings.y, camera.post.toneSettings.z, camera.post.toneSettings.w};
+    block.display = {view.peak, 0.0F, 0.0F, 0.0F};
     if (!graded) {
         return block;
     }
@@ -6954,6 +6961,14 @@ void Renderer3D::setReducedMotion(bool value) noexcept {
     state->reducedMotion = value;
 }
 
+void Renderer3D::setScreenHeadroom(float value) {
+    if (!std::isfinite(value) || value < 1.0F) {
+        throw std::invalid_argument("The headroom of the screen that the 3D renderer maps the light of its views to must be a number of 1 or more.");
+    }
+
+    state->screenHeadroom = value;
+}
+
 void Renderer3D::setPixelsPerPoint(float value) {
     if (!std::isfinite(value) || value <= 0.0F) {
         throw std::invalid_argument("The pixels in a point of the screen that the 3D renderer draws outlines with must be a number above 0.");
@@ -7019,7 +7034,7 @@ void Renderer3D::State::presentColors(const View& view, const graphics::FramePas
     }
 
     gpu.applyBindings(bindings);
-    const PresentBlock present{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), encodes ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}};
+    const PresentBlock present{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), encodes ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}, .display = {view.peak, 0.0F, 0.0F, 0.0F}};
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&present, 1)));
     gpu.draw(0, 3, 1);

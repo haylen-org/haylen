@@ -5,7 +5,7 @@
 @include_block haylen_output3d_fragment
 
 vec3 haylen_tone_map(vec3 light) {
-    return haylen_cineon(light);
+    return haylen_cineon(light, display.x);
 }
 
 @include_block haylen_output3d_main

@@ -92,6 +92,8 @@ class Graphics3DPlugin final : public core::Plugin {
     core::Connection meshPicks;
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
+    // Whether the swapchains of the GPU device hold extended range, which the device settles when it is made.
+    bool extendedRange = false;
 };
 
 } // namespace haylen::graphics3d

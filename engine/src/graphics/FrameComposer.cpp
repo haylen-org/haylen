@@ -353,7 +353,10 @@ void FrameComposer::renderScreen(bool transparent) {
         const int width = std::max(1, static_cast<int>(std::lround(size.x)));
         const int height = std::max(1, static_cast<int>(std::lround(size.y)));
         if (!current.screenImage.isValid() || current.screenImage.getWidth() != width || current.screenImage.getHeight() != height) {
-            current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest});
+            // The image of a screen of extended range holds half floats, so the light above the white of standard content reaches the swapchain.
+            const bool extended = current.device.getGpu().getDynamicRange().extended;
+            const gpu::Device::PixelFormat format = extended ? gpu::Device::PixelFormat::Rgba16Float : gpu::Device::PixelFormat::Rgba8;
+            current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}});
         }
 
         beginImagePass(current.screenImage, clear);

@@ -23,6 +23,7 @@
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Window.hpp"
 
 namespace haylen::graphics3d {
@@ -52,6 +53,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     renderer = std::make_unique<Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders);
     composer.addSource(*renderer);
     renderer->setDrawings(debug::DrawingsClient(drawingsObject));
+    extendedRange = engine.getGraphics().getGpu().getDynamicRange().extended;
 
     // The transitions of 3D read the depth of the scenes in the format of 3D views, where the device samples it.
     const gpu::Device::PixelFormat format = renderer->getDepthFormat();
@@ -87,11 +89,12 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     shaders.reset();
 }
 
-// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for, and outlines take the density of the window.
+// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for, outlines take the density of the window, and the views on the screen map their light to the headroom of the display of the window where the swapchains hold extended range.
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer->setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
     renderer->setReducedMotion(engine.getAccessibility().getSettings().reducedMotion);
     renderer->setPixelsPerPoint(engine.getWindow().getDpiScale());
+    renderer->setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
 }
 
 // The debug drawings fill the views that the app drew before the captures add views of their own, and post the labels of the views on the screen before the debug plugin draws them. A frame whose views or captures wait for the shader packages of 3D shows without them, so it is incomplete and the splash screen stays.

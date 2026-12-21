@@ -229,6 +229,9 @@ class Renderer3D final : public graphics::FrameSource {
     // The pixels of the destination in a point of the screen, which the widths of the outlines of mesh instances are in. The 3D plugin hands the renderer the density of the window in every frame. Throws `std::invalid_argument` for a number that is not above 0.
     void setPixelsPerPoint(float value);
 
+    // The brightest light that the screen shows as a multiple of the white of standard content, which the tone mappings of the views on the screen map their light to, while views of render targets and captures keep the standard range. The 3D plugin hands the renderer the headroom of the display of the window in every frame for a GPU device of extended range, and 1 otherwise. Throws `std::invalid_argument` for a number below 1.
+    void setScreenHeadroom(float value);
+
     // Places the mesh instances of render worlds that something else moves for the pick of the debug tools, such as the mesh component of 3D nodes, whose instances the app moves through their node.
     class PickSource {
       public:

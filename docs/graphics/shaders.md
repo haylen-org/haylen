@@ -229,18 +229,18 @@ void main() {
 @end
 ```
 
-The file `haylen/tone3d.glsl` holds the curves that take the linear light of a 3D view to linear colors, the grading of the light before them, the expansion of the light of a view of 8 bits and the fit of a color into a gamut, the same functions that the output of a view runs, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. A program pastes them into its fragment stage with `@include_block haylen_tone3d`, the fit alone with `@include_block haylen_gamut3d`, the expansion of the light of a view of 8 bits alone with `@include_block haylen_expand3d`, and the decoding of sRGB values that a sampler does not decode, `haylen_decode_srgb`, with `@include_block haylen_srgb3d`. A curve returns colors from 0 to 1 that may reach a little past them, which the output of a view clamps.
+The file `haylen/tone3d.glsl` holds the curves that take the linear light of a 3D view to linear colors, the grading of the light before them, the expansion of the light of a view of 8 bits and the fit of a color into a gamut, the same functions that the output of a view runs, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. A program pastes them into its fragment stage with `@include_block haylen_tone3d`, the fit alone with `@include_block haylen_gamut3d`, the expansion of the light of a view of 8 bits alone with `@include_block haylen_expand3d`, and the decoding of sRGB values that a sampler does not decode, `haylen_decode_srgb`, with `@include_block haylen_srgb3d`. Each curve takes the peak of the display, the brightest light that it shows as a multiple of the white of standard content, which is 1 on standard range, and returns colors from 0 to that peak that may reach a little past them, which the output of a view clamps.
 
 | Name | Kind | Meaning |
 | --- | --- | --- |
 | `haylen_grade_light(vec3 light, vec4 red, vec4 green, vec4 blue)` | `vec3` | The light through the rows of a matrix, such as the white balance, hue and saturation of a grading. |
 | `haylen_contrast(vec3 light, float contrast)` | `vec3` | Light without channels below 0 through a contrast, as a factor of its stops around middle gray. |
 | `haylen_fit_gamut(vec3 light, vec3 weights)` | `vec3` | The light moved toward the gray of its luminance, by the weights of the luminance of its space, until no channel falls below 0, so a color outside the gamut keeps its hue. |
-| `haylen_agx(vec3 light, vec4 look_slope, vec4 look_power)` | `vec3` | AgX on light with the primaries of sRGB, with the slope, the power and, in the fourth number of the slope, the saturation of a look, which applies when the fourth number of the power is 1. |
-| `haylen_aces(vec3 light)` | `vec3` | The fit of the reference transforms of ACES on light with the primaries of sRGB. |
-| `haylen_reinhard(vec3 light, float white)` | `vec3` | The extended curve of Reinhard on each channel, which reaches 1 at the white point. |
-| `haylen_cineon(vec3 light)` | `vec3` | The filmic curve of Cineon, back in linear light. |
-| `haylen_neutral(vec3 light)` | `vec3` | The neutral curve, which keeps light below 0.76 and compresses the light above it. |
+| `haylen_agx(vec3 light, vec4 look_slope, vec4 look_power, float peak)` | `vec3` | AgX on light with the primaries of sRGB, with the slope, the power and, in the fourth number of the slope, the saturation of a look, which applies when the fourth number of the power is 1, up to the peak. |
+| `haylen_aces(vec3 light, float peak)` | `vec3` | The fit of the reference transforms of ACES on light with the primaries of sRGB, up to the peak with middle gray where standard range puts it. |
+| `haylen_reinhard(vec3 light, float white, float peak)` | `vec3` | The extended curve of Reinhard on each channel, which reaches the peak at the white point. |
+| `haylen_cineon(vec3 light, float peak)` | `vec3` | The filmic curve of Cineon, back in linear light, up to the peak with middle gray where standard range puts it. |
+| `haylen_neutral(vec3 light, float peak)` | `vec3` | The neutral curve, which keeps light below 0.76 and compresses the light above it toward the peak. |
 | `haylen_expand_light(vec3 compressed)` | `vec3` | The light that a view of 8 bits keeps compressed as `x / (1 + x)`, expanded back. |
 
 ```glsl
@@ -250,7 +250,7 @@ The file `haylen/tone3d.glsl` holds the curves that take the linear light of a 3
 @include_block haylen_tone3d
 
 vec3 shown(vec3 light) {
-    return haylen_aces(light * 2.0);
+    return haylen_aces(light * 2.0, 1.0);
 }
 @end
 ```

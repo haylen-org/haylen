@@ -1,4 +1,4 @@
-// The tone mapping `none` of 3D views, which keeps the light as it is, so the output clips it at 1.
+// The tone mapping `none` of 3D views, which keeps the light as it is, so the output clips it at the peak of the display.
 @include haylen/output3d.glsl
 
 @fs none_fs

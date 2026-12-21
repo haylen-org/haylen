@@ -6,10 +6,11 @@
 @variants * [additive]
 
 @fs present3d_fs
-// The settings: the lines that the view covers in its first two numbers, as `haylen_lines3d` reads them, 1 in the third to encode linear colors with the curve of sRGB, and 1 in the fourth when the image holds the added light alone, which covers nothing. The area is the rectangle that the view covers in pixels of the destination.
+// The settings: the lines that the view covers in its first two numbers, as `haylen_lines3d` reads them, 1 in the third to encode linear colors with the curve of sRGB, and 1 in the fourth when the image holds the added light alone, which covers nothing. The area is the rectangle that the view covers in pixels of the destination, and the first number of `display` is the peak of the display, the brightest light that the colors reach, which is 1 on standard range.
 layout(binding=0) uniform present3d_params {
     vec4 settings;
     vec4 area;
+    vec4 display;
 };
 layout(binding=0) uniform texture2D colors_image;
 layout(binding=0) uniform sampler colors_sampler;
@@ -37,7 +38,7 @@ void main() {
     }
 
     if (settings.w > 0.5) {
-        frag_color = vec4(haylen_encode_srgb(clamp(color.rgb, 0.0, 1.0)), color.a);
+        frag_color = vec4(haylen_encode_srgb(clamp(color.rgb, 0.0, display.x)), color.a);
         return;
     }
 
@@ -48,7 +49,7 @@ void main() {
     covered -= (1.0 - color.a) * added;
 #endif
     vec3 straight = color.a > 0.0 ? covered / color.a : vec3(0.0);
-    vec3 encoded = haylen_encode_srgb(clamp(straight, 0.0, 1.0)) * color.a + haylen_encode_srgb(clamp(added, 0.0, 1.0)) * (1.0 - color.a);
+    vec3 encoded = haylen_encode_srgb(clamp(straight, 0.0, display.x)) * color.a + haylen_encode_srgb(clamp(added, 0.0, display.x)) * (1.0 - color.a);
     frag_color = vec4(encoded, color.a);
 }
 @end

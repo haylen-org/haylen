@@ -1321,6 +1321,51 @@ TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepthOrBrea
     }
 }
 
+// A device of extended range takes the views on the screen to the headroom of the display of the window, which reaches the output of each view as its peak, and the renderer refuses a headroom below the white of standard content.
+TEST(Renderer3DDeviceTest, MapsTheLightOfViewsOnTheScreenToTheHeadroomOfTheDisplay) {
+    // clang-format off
+    const auto makeDevice = [] {
+        auto device = std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, gpu::NullDevice::getDefaultCapabilities());
+        device->setExtendedRange(true);
+        return device;
+    };
+    // clang-format on
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
+    fixture.device().setDisplays({{.id = "bright", .name = "Bright", .bounds = {0.0F, 0.0F, 1280.0F, 720.0F}, .workArea = {0.0F, 0.0F, 1280.0F, 720.0F}, .headroom = 4.0F, .primary = true}});
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data), .materials = {Material3D::create()}}));
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 10.0F};
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
+        engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+    }));
+    // clang-format on
+    auto& device = dynamic_cast<gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
+    device.setRecordingDraws(true);
+    fixture.frames(3);
+
+    // The block of the output holds twenty rows of four floats, and the peak is the first float of its last row.
+    constexpr std::size_t kOutputFloats = 80;
+    std::vector<float> peaks;
+    for (const gpu::NullDevice::DrawRecord& draw : device.getLastDraws()) {
+        for (const auto& [slot, bytes] : draw.uniforms) {
+            if (bytes.size() == kOutputFloats * sizeof(float)) {
+                float peak = 0.0F;
+                std::memcpy(&peak, bytes.data() + (kOutputFloats - 4) * sizeof(float), sizeof(float));
+                peaks.push_back(peak);
+            }
+        }
+    }
+
+    EXPECT_EQ(peaks, std::vector<float>{4.0F});
+    Renderer3D& renderer = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
+    EXPECT_THROW(renderer.setScreenHeadroom(0.5F), std::invalid_argument);
+}
+
 // A device that filters no image of half floats draws the shadows of the variance filters with the percentage-closer filter and says so in the log once.
 TEST(Renderer3DDeviceTest, FiltersMomentsWithPcfWhereTheDeviceFiltersNoHalfFloats) {
     // clang-format off

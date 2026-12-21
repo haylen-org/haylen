@@ -1,4 +1,4 @@
-// The output of a 3D view, which draws the image of the view into its area of the destination through the grading and the tone mapping of its camera, in the color space of its output. Every tone mapping, those of the engine and those of apps and plugins, is a source that includes this file, defines `vec3 haylen_tone_map(vec3 light)` between the blocks `haylen_output3d_fragment` and `haylen_output3d_main` of its fragment stage and declares its program with the vertex stage `haylen_output3d_vs`. The tone mapping takes light without channels below 0 in the primaries of the output, after the exposure and the grading of the light, and returns linear colors of the output from 0 to 1, which an output of encoded colors clamps, while an output of linear colors keeps what lies above 1. Its program compiles with the feature `lut` for a camera whose grading ends in a color table, `auto` for a camera whose exposure adapts and `additive` for a view of a camera that clears only its depth whose blended surfaces add light to what lies behind it, in every combination, so a tone mapping `aces` holds eight programs, from `aces` to `aces_lut_auto_additive`.
+// The output of a 3D view, which draws the image of the view into its area of the destination through the grading and the tone mapping of its camera, in the color space of its output. Every tone mapping, those of the engine and those of apps and plugins, is a source that includes this file, defines `vec3 haylen_tone_map(vec3 light)` between the blocks `haylen_output3d_fragment` and `haylen_output3d_main` of its fragment stage and declares its program with the vertex stage `haylen_output3d_vs`. The tone mapping takes light without channels below 0 in the primaries of the output, after the exposure and the grading of the light, and returns linear colors of the output from 0 to the peak of the display in the first number of `display`, which is 1 on standard range and the headroom of the display for a view on the screen of a window of extended range, and an output of encoded colors clamps what it returns to that peak, while an output of linear colors keeps what lies above it. Its program compiles with the feature `lut` for a camera whose grading ends in a color table, `auto` for a camera whose exposure adapts and `additive` for a view of a camera that clears only its depth whose blended surfaces add light to what lies behind it, in every combination, so a tone mapping `aces` holds eight programs, from `aces` to `aces_lut_auto_additive`.
 @include haylen/screen.glsl
 @include haylen/tone3d.glsl
 
@@ -12,7 +12,7 @@
 @end
 
 @block haylen_output3d_fragment
-// The settings: the lines that the view covers in the first number, 0 for all of them, 1 for columns and 2 for rows, the parity of those lines in the second, 1 in the third when the camera grades its colors, and in the fourth 1 when the output writes the linear colors of the display for the effects of the display in place of the encoded colors of the output, or 2 when it writes the added light alone in those colors. The area is the rectangle that the view covers, in pixels of the destination from its top-left corner. The grading takes the light through the rows of its matrix of white balance, hue and saturation, then its contrast, in the fourth number of the first row, around middle gray, and after the curve takes the colors through the brightness, in the fourth number of the second row, the lift, the inverse of the gamma and the gain. The fourth number of the third row is the white point of the curve of Reinhard, and the look of AgX is its slope, its power and, in the fourth number of the slope, its saturation, with 1 in the fourth number of the power for a look other than the base. The fourth number of `lut` is 1 for a view of 8 bits, whose image holds its light compressed. The rows of `to_output` take light from the primaries of sRGB to those of the output and the rows of `from_output` back, `output_space` holds the weights of the luminance of the output and 1 in its fourth number when the output encodes its colors with the curve of sRGB, and `tone_settings` holds the four numbers of the camera that a tone mapping reads as it likes.
+// The settings: the lines that the view covers in the first number, 0 for all of them, 1 for columns and 2 for rows, the parity of those lines in the second, 1 in the third when the camera grades its colors, and in the fourth 1 when the output writes the linear colors of the display for the effects of the display in place of the encoded colors of the output, or 2 when it writes the added light alone in those colors. The area is the rectangle that the view covers, in pixels of the destination from its top-left corner. The grading takes the light through the rows of its matrix of white balance, hue and saturation, then its contrast, in the fourth number of the first row, around middle gray, and after the curve takes the colors through the brightness, in the fourth number of the second row, the lift, the inverse of the gamma and the gain. The fourth number of the third row is the white point of the curve of Reinhard, and the look of AgX is its slope, its power and, in the fourth number of the slope, its saturation, with 1 in the fourth number of the power for a look other than the base. The fourth number of `lut` is 1 for a view of 8 bits, whose image holds its light compressed. The rows of `to_output` take light from the primaries of sRGB to those of the output and the rows of `from_output` back, `output_space` holds the weights of the luminance of the output and 1 in its fourth number when the output encodes its colors with the curve of sRGB, `tone_settings` holds the four numbers of the camera that a tone mapping reads as it likes, and `display` holds the peak of the display in its first number.
 layout(binding=0) uniform output3d_params {
     vec4 settings;
     vec4 area;
@@ -33,6 +33,7 @@ layout(binding=0) uniform output3d_params {
     vec4 from_output_blue;
     vec4 output_space;
     vec4 tone_settings;
+    vec4 display;
 };
 layout(binding=0) uniform texture2D view_texture;
 layout(binding=0) uniform sampler view_sampler;
@@ -87,19 +88,23 @@ vec3 haylen_output_light(vec3 straight, float exposure) {
         shown = haylen_contrast(shown, grade_red.a);
     }
 
-    // An output of linear colors keeps light above 1 for a render target of floats that later passes read as light, while an output of encoded colors stops at 1.
+    // An output of linear colors keeps light above the peak for a render target of floats that later passes read as light, while an output of encoded colors stops at the peak, whose encoding continues the curve of sRGB past 1 above standard range.
     bool encodes = output_space.a > 0.5;
-    shown = encodes ? clamp(haylen_tone_map(shown), 0.0, 1.0) : max(haylen_tone_map(shown), vec3(0.0));
+    float peak = display.x;
+    shown = encodes ? clamp(haylen_tone_map(shown), 0.0, peak) : max(haylen_tone_map(shown), vec3(0.0));
 
     // The grading of the screen works on the encoded colors, where the lift, the gamma and the gain act on what a person sees as darks, middle tones and lights.
     vec3 encoded = encodes ? haylen_encode_srgb(shown) : shown;
     if (graded) {
+        float top = haylen_encode_srgb(vec3(peak)).x;
         encoded *= grade_green.a;
         encoded = pow(max(encoded * gain.rgb + lift.rgb * (1.0 - encoded), vec3(0.0)), inverse_gamma.rgb);
-        encoded = encodes ? clamp(encoded, 0.0, 1.0) : encoded;
+        encoded = encodes ? clamp(encoded, 0.0, top) : encoded;
 #ifdef HAYLEN_LUT
-        vec3 table = texture(sampler3D(lut_texture, lut_sampler), encoded * lut.x + lut.y).rgb;
-        encoded = clamp(mix(encoded, table, lut.z), 0.0, 1.0);
+        // The color table covers the colors up to white, and the colors above white keep how far they lie above it.
+        vec3 standard = min(encoded, vec3(1.0));
+        vec3 table = texture(sampler3D(lut_texture, lut_sampler), standard * lut.x + lut.y).rgb;
+        encoded = clamp(mix(standard, table, lut.z) + (encoded - standard), 0.0, top);
 #endif
     }
 

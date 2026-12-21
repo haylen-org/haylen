@@ -5,7 +5,7 @@
 @include_block haylen_output3d_fragment
 
 vec3 haylen_tone_map(vec3 light) {
-    return haylen_reinhard(light, grade_blue.a);
+    return haylen_reinhard(light, grade_blue.a, display.x);
 }
 
 @include_block haylen_output3d_main
