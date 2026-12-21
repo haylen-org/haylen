@@ -18,6 +18,8 @@ class CiPinsTest:
     VERSION = re.compile(r"\d+(?:\.\d+)+")
     SUFFIXES = (".yml", ".sh", ".py", ".config")
     PIN = re.compile(r"==(?P<version>[0-9.]+)")
+    # The seconds of a wait between two polls, which no release names.
+    DURATION = re.compile(r"\bsleep\s+[0-9.]+")
 
     @staticmethod
     def files() -> list[Path]:
@@ -29,11 +31,16 @@ class CiPinsTest:
         versions: Counter[str] = Counter()
         for path in CiPinsTest.files():
             for line in path.read_text(encoding="utf-8").splitlines():
-                text = line.strip()
-                if text.startswith(("#", "uses:", "- uses:")):
-                    continue
-                versions.update(CiPinsTest.VERSION.findall(text))
+                versions.update(CiPinsTest.versions_of(line))
         return versions
+
+    @staticmethod
+    def versions_of(line: str) -> list[str]:
+        """The versions that a line of CI writes, without the comments, the pins of actions and the waits between polls."""
+        text = line.strip()
+        if text.startswith(("#", "uses:", "- uses:")):
+            return []
+        return CiPinsTest.VERSION.findall(CiPinsTest.DURATION.sub("", text))
 
     @staticmethod
     def tooling_pins() -> set[str]:
@@ -52,3 +59,7 @@ class CiPinsTest:
 
         repeated = sorted(set(versions) & CiPinsTest.tooling_pins())
         assert not repeated, f"CI repeats these versions that the tooling pins, so take them from the tooling: {', '.join(repeated)}."
+
+    def test_reads_the_versions_of_a_line_but_not_the_wait_of_a_poll(self):
+        assert CiPinsTest.versions_of("  sudo apt-get install clang-21=21.1.8 && sleep 0.1") == ["21.1.8"]
+        assert CiPinsTest.versions_of("- uses: actions/checkout@v6.0.1") == []
