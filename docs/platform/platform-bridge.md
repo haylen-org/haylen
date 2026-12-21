@@ -1,6 +1,6 @@
 # 🌉 Platform bridge
 
-This guide explains the platform bridge, the road between a Lua app and native code. It is for developers who write native code for an app or a plugin. That code is Java or Kotlin on Android, Objective-C or Swift on Apple platforms, and JavaScript on the web. It is C in native libraries, and C++ in apps that compile the engine. It shows how a call travels, how events, bytes, timeouts and cancellation work, and how each platform registers its handlers. The [`haylen.bridge` reference](../lua-api/bridge.md) lists the Lua functions, and the [native code guide](native.md) compares the bridge with native libraries and C++ plugins.
+This guide explains the platform bridge, the road between a Lua app and native code. It is for developers who write native code for an app or a plugin. That code is Java or Kotlin on Android, Objective-C or Swift on Apple platforms, and JavaScript on the web. It is C or C++ in the engine parts of plugins, and C++ in apps that compile the engine. It shows how a call travels, how events, bytes, timeouts and cancellation work, and how each platform registers its handlers. The [`haylen.bridge` reference](../lua-api/bridge.md) lists the Lua functions, and the [native code guide](native.md) compares the bridge with native libraries and C++ plugins.
 
 ## What the bridge carries
 
@@ -31,7 +31,7 @@ end)
 
 ```text
 Lua bridge.callAsync ─► Bridge::call ─► engine handler of C++, answered at once
-                                  ├► NativeApi::dispatch ─► handler of a native library
+                                  ├► haylen.platform.BridgeHandlers ─► handler of an engine part
                                   └► haylen.platform.NativeCalls ─► platform handler
 native reply (any thread) ─► BridgeRelay::resolve ─► Bridge::resolve ─► queue
 next frame: Engine::frame ─► Bridge::pump ─► callback or Lua promise, on the frame thread
@@ -41,7 +41,7 @@ Every step carries the JSON text of the payload together with its byte buffers, 
 
 1. The function `bridge.callAsync(method, payload, options)` reaches `platform::Bridge::call` in `engine/src/platform/Bridge.cpp`. The bridge gives the call a numeric id and keeps its callback. With a timeout it also keeps the deadline.
 2. A handler registered inside the engine answers first. That is a C++ handler of `Bridge::registerHandler`, which runs during the call itself.
-3. Otherwise the bridge serializes the parameters and hands `(id, method, paramsJson, buffers)` to the dispatcher of the engine. A handler that a native library registered through `HaylenNativeApi`, in `engine/src/platform/native/NativeApi.cpp`, answers next.
+3. Otherwise the bridge serializes the parameters and hands `(id, method, paramsJson, buffers, views)` to the dispatcher of the engine. A handler that the engine part of a plugin added to the registry `haylen.platform.BridgeHandlers` of the [plugin contract](../reference/contract.md) answers next.
 4. Otherwise the engine hands the call to the service `haylen.platform.NativeCalls` of the [plugin contract](../reference/contract.md), which the platform provides where it runs native parts of plugins: `HaylenBridge` on Android and Apple platforms and `Module.haylen` on the web. Windows and Linux provide none, so the call fails there, as [desktop](#desktop) explains.
 5. Native code answers once, from any thread. The answer goes through `resolve` of the `platform::BridgeRelay` that the native replies of the process keep, in `engine/src/platform/BridgeRelay.cpp`, to the bridge of the running engine, which the platform plugin attaches when the app starts. Native parts of any language, such as those of a port, answer through the service `haylen.platform.NativeReplies`, which reaches the same relay. The bridge parses the answer and queues it.
 6. At the start of every frame, `Engine::frame` calls `Bridge::pump`. The pump runs the queued callbacks, the events and the work that native callbacks posted, on the frame thread. Then it polls the event loop of Varn, before the fixed update and the update.
@@ -107,7 +107,7 @@ Every way to send an event takes both flags:
 | Who sends | Retained | Batched |
 | --- | --- | --- |
 | C++ | The `retain` field of `Bridge::EmitOptions` for `Bridge::emit` and `emit` of `BridgeRelay`. | The `batched` field of `Bridge::EmitOptions`. |
-| A native library, C | `HAYLEN_NATIVE_EMIT_RETAIN` in the flags of `emit` of `HaylenNativeApi`. | `HAYLEN_NATIVE_EMIT_BATCHED` in the same flags. |
+| An engine part, C | `retain` of the event of `emit` of `haylen.platform.NativeReplies`, with `keep` for an event that waits for the next app while no app runs. | `batched` of the same event. |
 | Android | `HaylenEmitOptions.RETAIN` in the options of `HaylenBridge.emit(event, payload, options)` and of `emit(event, payload, options)` of a plugin context. | `HaylenEmitOptions.BATCHED`, or `new HaylenEmitOptions(retain, batched)` for both, in the same options. |
 | Apple, Objective-C | `+emit:payload:retain:` of `HaylenBridge`, and `HaylenEmitOptionRetain` in the options of `emit:payload:options:` of a plugin context. | `+emit:payload:retain:batched:` of `HaylenBridge`, and `HaylenEmitOptionBatched` in the options of a plugin context. |
 | Apple, Swift | `try HaylenBridge.emit(event, payload, retain: true)`, and `try context.emit(event, payload, options: .retain)`. | The argument `batched: true` of `HaylenBridge.emit`, and `options: .batched` of a plugin context. |
@@ -123,7 +123,7 @@ Every entry point is safe from any thread, and each copies the bytes once, into 
 | --- | --- | --- |
 | Lua | A string marked with [`bridge.bytes(data)`](../lua-api/bridge.md#bridgebytesdata), since plain strings cross as text. | A Lua string in the place of the reference. |
 | C++ | The buffers of `Bridge::Payload{json, buffers}`, which are `std::vector<std::byte>`, for `call`, `send`, handlers and listeners. | The buffers of `Bridge::resolve` and `Bridge::emit`. |
-| C | A `const HaylenNativeBuffer*` array that a handler receives, valid while it runs. | The `HaylenNativeBuffer` arrays of `resolve` and `emit` of `HaylenNativeApi`. |
+| C | The `HaylenBytes` array of the call that a handler of an engine part receives, valid while it runs. | The `HaylenBytes` arrays of the answers and events of `haylen.platform.NativeReplies`. |
 | Java and Kotlin | A `byte[]` value, `ByteArray` in Kotlin, in the `JSONObject` or `JSONArray` of the parameters. | `byte[]` and `ByteBuffer` values anywhere in the value of `reply.success` and of `emit`. A direct `ByteBuffer` crosses JNI without a copy in Java. |
 | Objective-C and Swift | An `NSData` value, `Data` in Swift, in the parameters. | `NSData` and `Data` values anywhere in the value of a reply and of `emit`. |
 | JavaScript | A `Uint8Array` value in the parameters. | `ArrayBuffer`, `Uint8Array` and every other `ArrayBuffer` view anywhere in the value of a handler and of `emit`. They are copied into wasm memory. |
@@ -156,7 +156,7 @@ The pointer is hexadecimal text, because an address of 64 bits does not survive 
 - **Each holder owns one reference.** A Lua value, a C++ `varn::dataview::DataView`, a `varn_dataview*` of C, an Objective-C or Swift `VarnDataView`, a Java or Kotlin `com.varn.VarnDataView` and a JavaScript `VarnDataView` each hold one, from any thread. The memory goes away when the last reference ends, whoever holds it.
 - **A token owns nothing.** The sender keeps its view alive until the call that carries the token returns. Every boundary of the bridge takes its own reference before it returns: `Bridge::call`, `send`, `resolve` and `emit`, and the dispatch to native code. So native code may release its view as soon as its reply or its emit returns, and Lua may drop its value once `platform.call` returns.
 - **A payload keeps its views.** The `views` of a `Bridge::Payload` hold the views that its tokens name, so an answer that waits for the next frame, a retained event and a batch keep their memory alive for as long as they wait.
-- **Received views belong to their call.** A handler receives the views of its parameters with a reference that its call owns. That reference ends when the handler answers, even after the app gave the call up, and when the opener of a screen returns. A handler that keeps a view longer takes a reference of its own, with `retain` in Java and JavaScript, by keeping the object in Swift and Objective-C, and with `acquireView` of `HaylenNativeApi` in C.
+- **Received views belong to their call.** A handler receives the views of its parameters with a reference that its call owns. That reference ends when the handler answers, even after the app gave the call up, and when the opener of a screen returns. A handler that keeps a view longer takes a reference of its own, with `retain` in Java and JavaScript, by keeping the object in Swift and Objective-C, and with `retain` of `haylen.platform.DataViews` in an engine part.
 - **The bytes are not synchronized.** Both sides see the same memory, so a writer finishes before it hands a view over. A producer that writes a view again, such as a ring of camera frames, waits until every consumer released it.
 - **A token never reaches what it does not name.** A token reaches a view only while the view lives and only with its exact id, address and size. The bridge fails a call with the code `invalidView` and drops an event when a token names a view that is gone. Plain JSON never holds a view, so `haylen.storage`, `json.encode` and the screens state refuse one.
 
@@ -166,7 +166,7 @@ The pointer is hexadecimal text, because an address of 64 bits does not survive 
 | --- | --- | --- |
 | Lua | A value of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md), such as `dataview.new(size)`, anywhere in the parameters. | A `dataview` value in the place of the token, which `texture:update(view)`, `graphics.newTexture(view)` and `audio.newSound(view)` read in place. |
 | C++ | The token of `varn::dataview::DataViewJson::write(view)` in the JSON of a `Bridge::Payload`. The bridge fills its `views`. | The token in the JSON of `Bridge::resolve` and `Bridge::emit`, and the `views` of the payloads that handlers and listeners receive. |
-| C | The token in the JSON of a handler, valid while it runs, which `acquireView` of `HaylenNativeApi` turns into a reference. | The token that `viewToken` writes for a view of `newView` or `wrapView`, in the JSON of `resolve` and `emit`. |
+| C | The views of the call that a handler of an engine part receives, valid while it runs, which `retain` of `haylen.platform.DataViews` keeps. | The token that `getToken` of `haylen.platform.DataViews` gives for a view of `allocate`, in the JSON of `resolve` and `emit`. |
 | Java and Kotlin | A `com.varn.VarnDataView` in the `JSONObject` of the parameters, whose `buffer()` is a direct `ByteBuffer` over the memory. | A `VarnDataView` anywhere in the value of `reply.success` and of `emit`, from `VarnDataView.allocate(size)` or `VarnDataView.wrap(directBuffer)`. Its `close()` gives a reference back, so it fits `use` of Kotlin. |
 | Objective-C and Swift | A `VarnDataView` in the parameters, whose `bytes` and `length` reach the memory, and whose `data` is an `NSData` that reads it in place. | A `VarnDataView` anywhere in the value of a reply and of `emit`, from `VarnDataView(length:)`, `VarnDataView(bytesNoCopy:length:deallocator:)`, such as the base address of a locked `CVPixelBuffer`, or `VarnDataView(data:)`. |
 | JavaScript | A `VarnDataView` in the parameters, whose `bytes()` is a `Uint8Array` over the heap of WebAssembly as it is now. | A `VarnDataView` of `context.VarnDataView.allocate(size)` anywhere in the value of a handler, which hands its reference over to the engine, and of `emit`, after which the page releases its own. |
@@ -201,7 +201,7 @@ A view crosses with each call or event, so the app decides when it wants data an
 
 A call with a `timeout` fails with the code `timeout` at the first pump after its deadline. The end of the owner of a call or its [cancellation](../lua-api/haylen.md#cancellation) fails a pending call with the code `cancelled` at the next pump. In both cases the bridge tells the native side that the app gave the call up, through `Bridge::Canceller`:
 
-- A handler of a native library hears it through its `HaylenNativeCancel` function.
+- A handler of an engine part hears it through the `cancel` of its `BridgeHandler`.
 - A platform handler hears it through the `cancel` of `haylen.platform.NativeCalls`. It reaches `HaylenBridge.cancel` on Android, the cancel block of a cancellable handler on Apple platforms and the `AbortSignal` of the handler on the web.
 - Windows and Linux fail the calls that reach them during the call itself, so no call of theirs is ever pending.
 
@@ -213,7 +213,7 @@ Plugins also open screens: native UI that takes over the app until it ends with 
 
 ```text
 Lua handle:openScreenAsync ─► Screens::open ─► ScreenRelay::show, or busy and notActive at the next pump
-next frame: Engine::frame ─► cover ─► Screens::present ─► NativeApi, a screen of a native library
+next frame: Engine::frame ─► cover ─► Screens::present ─► haylen.platform.ScreenOpeners, a screen of an engine part
                                                         └► haylen.platform.Screens ─► platform screen
 native end (any thread) ─► ScreenRelay::finish ─► queue
 next pump: Screens::pump ─► the promise, or <plugin>.screenRestored for the next app
@@ -466,18 +466,18 @@ StorePage.start();
 
 ## Desktop
 
-macOS uses the Apple registry above. Windows and Linux have no registry in the language of the platform. So their services fail every call that reaches them with the code `noHandler`, at once on the frame thread, and the failure still reaches the app at the start of the next frame. Apps add methods on these platforms with the handlers of [native libraries](#native-library-handlers), which a Lua app loads without compiling the engine, or with C++ or Lua handlers.
+macOS uses the Apple registry above. Windows and Linux have no registry in the language of the platform. So their services fail every call that reaches them with the code `noHandler`, at once on the frame thread, and the failure still reaches the app at the start of the next frame. Apps add methods on these platforms with the handlers of [engine parts](#engine-part-handlers), which a Lua app links in without compiling the engine, or with C++ or Lua handlers.
 
-## Native library handlers
+## Engine part handlers
 
-A native library answers methods in C on every platform that loads native libraries. The function `native.load(name, {init = 'symbol'})` hands the init function of the library the `HaylenNativeApi` of `haylen/platform/native/HaylenNative.h`. Through it the library can:
+The engine part of a plugin answers methods in C or C++ on every platform through the services of the [plugin contract](../reference/contract.md). Through them it can:
 
-- Register handlers with an optional cancel function, which receive the parameters with their byte buffers, and answer them from any thread with `resolve`.
-- Send events from any thread with `emit`, retained or batched.
-- Write to the engine log, declare itself the native part of a plugin and hear the errors that stop the app.
-- Feed the [streams](plugins.md#streams) of a plugin, open the [screens](plugins.md#desktop-screens) of a plugin over the window of the app and cover the app.
+- Add handlers to `haylen.platform.BridgeHandlers` under an owner, whose `call` receives the parameters with their byte buffers and data views and whose `cancel` hears a call that the app gave up, and answer them from any thread with `resolve` of `haylen.platform.NativeReplies`.
+- Send events from any thread with `emit` of `haylen.platform.NativeReplies`, retained, batched or kept for the next app.
+- Write to the engine log through `haylen.core.Log` and hear the errors that stop the app through the event `AppErrorRaised` of `haylen.core.Events`.
+- Feed the [streams](plugins.md#streams) of a plugin through `haylen.platform.Streams`, open the [screens](plugins.md#desktop-screens) of a plugin over the window of the app through `haylen.platform.ScreenOpeners` and cover the app through `haylen.platform.Covers`.
 
-The handlers belong to the process. They answer after the engine handlers and before the platform handlers. The [native code guide](native.md#libraries-that-talk-to-the-app) shows a library, and the [`haylen.native` reference](../lua-api/native.md#the-c-interface-of-the-engine) lists every entry.
+The handlers end with their owner. They answer after the engine handlers and before the platform handlers. The [desktop part of plugins](plugins.md#the-desktop-part) shows an engine part that answers a method.
 
 ## C++ handlers and calls
 
@@ -661,4 +661,4 @@ ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().
 fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[0].id, true, R"({"model": "phone"})");
 ```
 
-The function `test::TestDevice::getPlatformCalls()` of the test support returns the id, the method, the JSON parameters, the byte buffers and the data views of each call, which it holds the way native code does. The function `getCancelledCalls()` returns the ids of the calls that the bridge gave up through a timeout or a cancel. A test answers with buffers the way native code does, such as `resolve(id, true, R"({"png": {"$bytes": 0}})", {pngBytes})`, and sends batched events with `emit(event, json, {}, {.batched = true})`. A C++ test stands in for a native method with `Bridge::registerHandler`, whose handler answers inside the engine before any native handler. The native interop tests load the test library of `engine/tests/native/`, whose init function registers handlers through `HaylenNativeApi`. The [testing guide](../tools/testing.md) describes the whole test support.
+The function `test::TestDevice::getPlatformCalls()` of the test support returns the id, the method, the JSON parameters, the byte buffers and the data views of each call, which it holds the way native code does. The function `getCancelledCalls()` returns the ids of the calls that the bridge gave up through a timeout or a cancel. A test answers with buffers the way native code does, such as `resolve(id, true, R"({"png": {"$bytes": 0}})", {pngBytes})`, and sends batched events with `emit(event, json, {}, {.batched = true})`. A C++ test stands in for a native method with `Bridge::registerHandler`, whose handler answers inside the engine before any native handler. The native interop tests add the test engine part of `engine/tests/native/`, which adds its handlers to `haylen.platform.BridgeHandlers`. The [testing guide](../tools/testing.md) describes the whole test support.

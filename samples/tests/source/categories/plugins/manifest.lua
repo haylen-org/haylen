@@ -80,8 +80,8 @@ return {
             platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web'}, unsupported = {headless = headless}},
         {code = 'PLG-024', dimension = '2d', title = 'Plugin dependencies', description = 'The native part of "native-demo" calling the helper of the plugin "native-base" that it depends on, directly in Swift, Kotlin or JavaScript, and the text that the helper wrote.', module = 'dependencies',
             platforms = {'macos', 'ios', 'tvos', 'android', 'web'}, unsupported = {
-                windows = 'The desktop library of a plugin is a program of its own that reaches another plugin only through Lua, and "native-base" has no native part on Windows.',
-                linux = 'The desktop library of a plugin is a program of its own that reaches another plugin only through Lua, and "native-base" has no native part on Linux.',
+                windows = 'The engine part of a plugin reaches another plugin only through Lua or the services of the contract, and "native-base" has no native part on Windows.',
+                linux = 'The engine part of a plugin reaches another plugin only through Lua or the services of the contract, and "native-base" has no native part on Linux.',
                 headless = headless,
             }},
         {code = 'PLG-025', dimension = '2d', title = 'Local notifications', description = 'A local notification of the plugin, after the person allowed notifications, whose tap reaches the app, even from a closed app.', module = 'notifications',

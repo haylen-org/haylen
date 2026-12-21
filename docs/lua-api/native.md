@@ -43,15 +43,12 @@ The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `init` | string | none | A function of the library that `native.load` calls with the [C interface of the engine](#the-c-interface-of-the-engine). It is declared in C as `int init(const HaylenNativeApi* api)`, and it returns `0` when it succeeds. |
 | `global` | boolean | `false` | Makes the symbols of the library visible to the libraries loaded after it, which some SDKs expect from their plugins. |
 
 These are the errors of the function:
 
 - An empty name raises `A native library needs a name or a path.`.
 - A library that does not load raises `The native library "<name>" could not be loaded. These are the places it searched:`, followed by every place the function tried and why each one failed, such as `not found` or the message of the dynamic linker. The message ends with `Put the library in one of them or load it by its path.`.
-- A missing `init` function raises `The native library "<name>" has no function "<init>".`.
-- An `init` function that returns anything but `0` raises `The function "<init>" of the native library "<name>" failed with code <code>.`.
 - An unknown option raises `Unknown option "<key>".`.
 
 ```lua
@@ -160,107 +157,9 @@ lib.native_test_visit(3, visitor.pointer)
 visitor:release()
 ```
 
-### The C interface of the engine
+### Libraries that answer the bridge
 
-The header `haylen/platform/native/HaylenNative.h` declares the C interface of the engine for native libraries, `HaylenNativeApi`. The call `native.load(name, {init = 'symbol'})` hands it to the `init` function of the library. Every entry may be called from any thread, and what it sends reaches the app on the frame thread through the bridge. Every entry copies what it takes before it returns, so a library may free its buffers, pixels and samples as soon as the call is over. The [native code guide](../platform/native.md#libraries-that-talk-to-the-app) shows when a library uses it.
-
-| Entry | Meaning |
-| --- | --- |
-| `version` | The constant `HAYLEN_NATIVE_API_VERSION` of the engine, which is 6 for the interface of this page. A new version may change any entry, so a library checks that the version equals the version of the header it was built with. |
-| `emit(event, payloadJson, buffers, bufferCount, flags)` | Sends an event that `bridge.on` receives. The array of `bufferCount` byte buffers holds the bytes that the JSON refers to as `{"$bytes": N}`, or it is null with 0 when there are no bytes. The argument `flags` combines `HAYLEN_NATIVE_EMIT_RETAIN` and `HAYLEN_NATIVE_EMIT_BATCHED`, which send the event [retained or batched](bridge.md#bridgeonevent-listener-options). An event sent while no app runs, such as while the app launches or restarts, waits for the next app, up to 32 of each name with the oldest dropped first. |
-| `resolve(call, ok, resultJson, buffers, bufferCount)` | Answers a call once, with a JSON result and the byte buffers it refers to. A failure is a message string, or an object with `message`, `code` and `data`. |
-| `registerHandler(method, handler, cancel, user)` | Answers `bridge.callAsync(method)` with the C function `handler(user, call, method, paramsJson, buffers, bufferCount)`. The handler runs on the frame thread with the byte buffers of the parameters, valid until it returns, and answers through `resolve`, at once or later. The function `cancel(user, call)` runs on the frame thread when the app cancels a call or its timeout passes, and it may be null. A null `handler` removes the method. Handlers belong to the process, like the library, so they keep answering after the app restarts. |
-| `log(level, text)` | Writes a line to the engine log at a `HaylenNativeLogLevel`: `HAYLEN_NATIVE_LOG_DEBUG`, `HAYLEN_NATIVE_LOG_INFO`, `HAYLEN_NATIVE_LOG_WARNING` or `HAYLEN_NATIVE_LOG_ERROR`. |
-| `registerPlugin(id)` | Declares the library the native part of the plugin `id`. From then on `bridge.plugin(id).native` and the `native` field of `bridge.plugins()` are `true`, for every app the process runs. The listeners that Lua connects with [`bridge.on`](bridge.md#bridgeonevent-listener-options) end with each app instead, so a plugin connects them in every app, never behind the check of `native` that loads its library once. A null or empty id is logged as an error. |
-| `registerErrorHandler(handler, user)` | Calls `handler(user, reportJson)` on the frame thread with the report of every error that stops an app of the process from then on, the one that its error screen shows. The report is the JSON text of `{message, file, line, traceback, frames}`, the same report that the native parts of [plugins](../platform/plugins.md#errors-of-the-app) receive. Registering the same handler with the same `user` again changes nothing, so an `init` function that runs again after a restart registers it once. A null `handler` is logged as an error. |
-| `openVideoStream(plugin, name, format, width, height)` | Returns the video stream `name` of the plugin `plugin`, whose [external texture](graphics.md#externaltexture) `bridge.plugin(plugin):videoStream(name)` returns in Lua. The first call opens it with a `HaylenNativePixelFormat`, `HAYLEN_NATIVE_PIXELS_RGBA8` or `HAYLEN_NATIVE_PIXELS_BGRA8`, and a size, which may be 0 by 0 until the first frame. A later call returns the same stream. It returns null and logs why for an empty id or name, an unknown format, a negative size or a stream that is open with another format. |
-| `pushVideoFrame(stream, pixels, width, height, stride, timestamp)` | Copies a frame of `width` by `height` pixels whose rows start `stride` bytes apart, with its timestamp in seconds. The stream keeps only the newest frame, which the app shows from its next frame. A frame of another size resizes the stream. |
-| `openAudioStream(plugin, name, sampleRate, channels, format, capacityFrames)` | Returns the [audio stream](bridge.md#audiostream) `name` of the plugin `plugin`, which `bridge.plugin(plugin):audioStream(name)` returns in Lua. The first call opens it with its sample rate, its channels, a `HaylenNativeSampleFormat`, `HAYLEN_NATIVE_SAMPLES_FLOAT32` or `HAYLEN_NATIVE_SAMPLES_INT16`, and a ring of `capacityFrames` frames. It returns null and logs why for an empty id or name, for a format, rate, channel count or capacity it cannot take, or for a stream that is open with another rate, channel count or format. |
-| `pushAudioFrames(stream, samples, frames)` | Writes `frames` interleaved frames in the format of the stream and returns how many fit into the ring. It drops the rest while the ring is full. One thread at a time pushes into a stream. |
-| `registerScreen(plugin, name, open, cancel, user)` | Opens the [screen](bridge.md#screens) `name` of the plugin `plugin` with the C function `open(user, screen, paramsJson, buffers, bufferCount)`, whenever an app of the process asks for it with `bridge.plugin(plugin):openScreenAsync(name)`. The function `open` runs on the frame thread once the engine covered the app, with the byte buffers of the parameters, valid until it returns. The library ends the screen through `finishScreen`. The function `cancel(user, screen)` runs on the frame thread when the app cancels the screen or its timeout passes, and it may be null. A null `open` removes the screen, and a null or empty plugin or name is logged as an error. Screens of libraries open before the screens of the platform. |
-| `finishScreen(screen, ok, resultJson, buffers, bufferCount)` | Ends a screen once, from any thread, with a JSON result and the byte buffers it refers to, or with a failure. A failure is a message string, or an object with `message`, `code` and `data`, such as the code `cancelled` when the person closed the screen. The engine uncovers the app and answers the call of the screen. When the app restarted meanwhile, it hands the end to the next app as `screenRestored`. A screen that the app gave up still ends here once its window is gone. |
-| `getWindow(window)` | Fills a `HaylenNativeWindow` with the window of the app and returns 1. It returns 0 before the window opens and where apps have no desktop window. On macOS `handle` is the `NSWindow*`, read back with `(__bridge NSWindow*)handle`. On Windows `handle` is the `HWND`. On Linux `handle` is the X11 `Window`, read back with `(Window)(uintptr_t)handle`, and `display` is the `Display*` of the engine. That display belongs to the frame thread, so a library that runs a window on a thread of its own opens a connection of its own, where the same id names the same window. The field `display` is null elsewhere. |
-| `coverApp()`, `uncoverApp()` | Cover the app while native UI of the library covers it, which makes the app inactive, halted and muted, and end the cover. Covers nest and belong to the process, so they outlive the apps that restart under them. An `uncoverApp` without a `coverApp` is logged as an error. |
-| `newView(size)`, `wrapView(data, size, release, userdata)` | Make a [data view](../platform/platform-bridge.md#data-views), memory that the library shares with the app without a copy, of zeroed bytes or over memory the library owns, which `release(data, userdata)` hands back on the thread that releases the last reference. Each returns one reference that the library owns, or null. |
-| `acquireView(id, pointer, size)`, `retainView(view)`, `releaseView(view)` | Take a reference to the live view that a token of the JSON names, or null when it is gone, and take or give back a reference, from any thread. |
-| `viewData(view)`, `viewSize(view)`, `viewToken(view, buffer, capacity)` | The address and the size of a view, and its JSON token written into `buffer` with its null when it fits, returning the length of the token, which goes into the JSON of `resolve` and `emit`. |
-
-Library handlers answer after the handlers registered in the engine and before the handlers of the platform. Streams and screens belong to the process. So the handles of streams stay valid for good, a library keeps them across the apps that the process runs, and a screen that shows while the app restarts ends in the next app. The `init` function runs every time the app loads the library with `init`, so it registers its handlers again after a restart.
-
-```c
-#include "haylen/platform/native/HaylenNative.h"
-
-static const HaylenNativeApi* engine = 0;
-
-/* Answers with the parameters it received and the bytes they refer to, which `resolve` copies. */
-static void answer(void* user, uint64_t call, const char* method, const char* paramsJson, const HaylenNativeBuffer* buffers, size_t bufferCount) {
-    engine->resolve(call, 1, paramsJson, buffers, bufferCount);
-}
-
-static void appFailed(void* user, const char* reportJson) {
-    engine->log(HAYLEN_NATIVE_LOG_INFO, reportJson);
-}
-
-int my_library_haylen_init(const HaylenNativeApi* api) {
-    if (api->version != HAYLEN_NATIVE_API_VERSION) {
-        return 1;
-    }
-    engine = api;
-    api->registerHandler("my-library.echo", answer, 0, 0);
-    api->registerErrorHandler(appFailed, 0);
-    api->emit("my-library.ready", "{\"version\": 1}", 0, 0, HAYLEN_NATIVE_EMIT_RETAIN);
-    return 0;
-}
-```
-
-```lua
-local async = require('async')
-local native = require('haylen.native')
-local bridge = require('haylen.bridge')
-
-native.load('my-library', {init = 'my_library_haylen_init'})
-
--- The library sent ready retained, so this listener receives it although it connects after the load.
-bridge.on('my-library.ready', function(payload)
-    print('Ready', payload.version)
-end)
-
-async.spawn(function()
-    local echoed = bridge.callAsync('my-library.echo', {word = 'hello', data = bridge.bytes('\0\1\2')}):await()
-    print(echoed.word, #echoed.data)
-end)
-```
-
-A library that feeds a stream opens it once and pushes from any thread, such as the thread of a capture device:
-
-```c
-#include "haylen/platform/native/HaylenNative.h"
-
-static const HaylenNativeApi* engine = 0;
-static HaylenNativeVideoStream* preview = 0;
-static HaylenNativeAudioStream* microphone = 0;
-
-/* Called by the capture device of the library for every frame, on its own thread. */
-static void frameCaptured(const uint8_t* bgra, int width, int height, int stride, double seconds) {
-    engine->pushVideoFrame(preview, bgra, width, height, stride, seconds);
-}
-
-/* Called by the audio device of the library for every block of 16-bit mono samples, on its own thread. */
-static void samplesCaptured(const int16_t* samples, size_t frames) {
-    engine->pushAudioFrames(microphone, samples, frames);
-}
-
-int capture_haylen_init(const HaylenNativeApi* api) {
-    if (api->version != HAYLEN_NATIVE_API_VERSION) {
-        return 1;
-    }
-    engine = api;
-    preview = api->openVideoStream("capture", "preview", HAYLEN_NATIVE_PIXELS_BGRA8, 1280, 720);
-    microphone = api->openAudioStream("capture", "microphone", 48000, 1, HAYLEN_NATIVE_SAMPLES_INT16, 24000);
-    api->registerPlugin("capture");
-    return preview != 0 && microphone != 0 ? 0 : 2;
-}
-```
+A library of `native.load` holds functions that Lua calls through `ffi`. Native code that answers the methods of a plugin, sends its events, feeds its streams or opens its screens is the engine part of the plugin instead, which reaches the engine through the services of the [plugin contract](../tools/contract.md) on every platform, as the [desktop part of plugins](../platform/plugins.md#the-desktop-part) describes.
 
 ## NativeCallback
 
@@ -300,8 +199,6 @@ These messages are raised by the functions and methods of the module.
 | `This platform makes no native callback, since it writes no code into memory for the function pointer that native code would call. A web app reaches JavaScript through "haylen.bridge" instead.` | The function `native.callback` ran where the platform writes no code into memory, such as the browser. |
 | `A native library needs a name or a path.` | The name of `native.load` is empty. |
 | `The native library "<name>" could not be loaded. These are the places it searched: <places> Put the library in one of them or load it by its path.` | No place of the search held a library that loads. Each place comes on its own line with the reason it failed. |
-| `The native library "<name>" has no function "<init>".` | The library lacks the `init` function that the options name. |
-| `The function "<init>" of the native library "<name>" failed with code <code>.` | The `init` function returned a code other than `0`. |
 | `The thread of a native callback is "any" or "frame", not "<thread>".` | The option `thread` of `native.callback` has another value. |
 | `A native callback returns nothing, so its declaration is "void" and the parameters, such as "void (int code, const char* text)".` | The declaration returns another type. |
 | `The native callback declaration has the unknown type "<type>".` | A parameter has a type that the declaration does not know. |

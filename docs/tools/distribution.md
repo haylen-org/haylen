@@ -857,7 +857,7 @@ The `native` section of `haylen.json` lists the native libraries that an app shi
 }
 ```
 
-A CMake library builds against the CMake package of the SDK of the target, whose target `haylen::native` gives it `HaylenNative.h` and nlohmann/json:
+A CMake library builds against the CMake package of the SDK of the target, whose target `haylen::native` gives it the headers of the engine and nlohmann/json:
 
 | Platform | Place |
 | --- | --- |

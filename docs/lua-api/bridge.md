@@ -191,7 +191,7 @@ Returns a list with one table per plugin that `haylen.json` lists, each after th
 | --- | --- | --- |
 | `id` | string | The id of the plugin. |
 | `version` | string | The `version` of its `plugin.json`. |
-| `native` | boolean | Whether the native part of the plugin runs on this platform. It is `true` when the platform loaded the native part, or when a native library of the app declared itself that part with [`registerPlugin`](native.md#the-c-interface-of-the-engine). |
+| `native` | boolean | Whether the native part of the plugin runs on this platform. It is `true` when the platform loaded the native part, or when the [engine part](../platform/plugins.md#engine-parts) of the plugin joined the plugin set of the engine. |
 
 A `plugin.json` in the package that is not a JSON object raises `The file "<path>" of the package is not a JSON object.`, and one without a version raises `The file "<path>" of the package has no version.`.
 

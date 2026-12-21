@@ -8,7 +8,7 @@ The test project checks every part of this guide. Its Native libraries category,
 
 | Way | What it is | Where it runs |
 | --- | --- | --- |
-| The platform bridge, `haylen.bridge` | JSON calls and events with byte buffers next to them. Java or Kotlin answers them on Android, Objective-C or Swift on Apple platforms, JavaScript on the web, C in native libraries, and C++ or Lua anywhere. Answers come later, errors carry a code and data, and calls time out and cancel. The native parts of plugins also feed video and audio streams through it. | Every platform. |
+| The platform bridge, `haylen.bridge` | JSON calls and events with byte buffers next to them. Java or Kotlin answers them on Android, Objective-C or Swift on Apple platforms, JavaScript on the web, C or C++ in the engine parts of plugins, and C++ or Lua anywhere. Answers come later, errors carry a code and data, and calls time out and cancel. The native parts of plugins also feed video and audio streams through it. | Every platform. |
 | Native libraries through FFI, `haylen.native` and Varn's `ffi` | Lua declares the C functions and types of a library and calls them directly, with numbers, text, structs, pointers, buffers and callbacks. | macOS, Windows, Linux, iOS, Mac Catalyst, tvOS, visionOS and Android. Not the browser. |
 | C++ plugins | A `haylen::core::Plugin` of a C++ app, with the lifecycle of the engine or of the process and a Lua module of its own. | C++ apps, on every platform. |
 
@@ -19,7 +19,7 @@ FFI means foreign function interface: Lua calls C functions without glue code th
 - **Platform APIs** that live in Java, Kotlin, Objective-C, Swift or JavaScript, such as sign-in, purchases, sharing or permissions, go through the bridge. Their handlers are written in the language of the platform, in a [plugin](plugins.md) of the app or in the bridge handlers of the app, which the sections `platforms.apple.sources`, `platforms.android.sources` and `platforms.web.scripts` of `haylen.json` name, as the [platform bridge guide](platform-bridge.md) describes.
 - **A library or SDK with a C API** that ships as a `.dll`, `.so`, `.dylib`, framework or static library goes through FFI. Lua calls it directly, with no glue code to compile. A call costs what a C call costs, plus the conversion of the arguments.
 - **A library with a C++ API**, one that needs many calls per frame from native code, or one whose data never needs to reach Lua, goes into a C++ plugin of a C++ app. A small library with a flat C API that FFI calls works too.
-- **A native library that works on its own threads**, answering calls or sending events from them, registers bridge handlers through the C interface of the engine, `HaylenNativeApi`. It works the same on every platform that loads native libraries.
+- **Native code that works on its own threads**, answering calls or sending events from them, is the engine part of a plugin, which adds bridge handlers through the services of the plugin contract. It works the same on every platform.
 - **The browser** has no native libraries, so web builds reach JavaScript through the bridge. An app that calls a library through FFI elsewhere answers the same methods with a page handler on the web, as the local plugin `native-test` of the test project does.
 
 ## Calling a library
@@ -123,63 +123,28 @@ lib.native_test_visit(3, visitor)
 ## Threads
 
 - Lua, and every callback that reaches it, runs on the frame thread.
-- Engine callbacks, the entries of `HaylenNativeApi` and the replies of the bridge may come from any thread. They reach Lua at the start of a frame, before the app updates, in the order they arrived.
+- Engine callbacks, the answers and events of engine parts and the replies of the bridge may come from any thread. They reach Lua at the start of a frame, before the app updates, in the order they arrived.
 - A native library calls `ffi` callbacks only on the frame thread. A call from its own threads returns zero without running Lua and stops the app.
 - A native library does not keep pointers to Lua memory, such as a Lua string or an `ffi.new` buffer, longer than Lua keeps the value.
 - Pump an SDK from the frame thread, usually from the `update` of a scene or of an autoload, so its callbacks run there.
 - A blocking call into a library stalls the frame. So long work runs on a thread of the library, which reports back through an engine callback or an event.
 
-## Libraries that talk to the app
+## Native code that talks to the app
 
-A library written for Haylen receives the C interface of the engine when the app loads it with `native.load(name, {init = 'my_library_haylen_init'})`. The interface is `HaylenNativeApi` from `haylen/platform/native/HaylenNative.h`. With it a library can do all of this, the same way on every platform:
-
-- Register bridge handlers through its C entry points and answer them from any thread, with JSON and byte buffers.
-- Send events, retained or batched.
-- Feed the video and audio streams of a plugin, and open the screens of a plugin over the window of the app.
-- Cover the app, write to the engine log and hear the errors that stop the app.
-
-Every entry of the interface may fail without harm to the library: a call that the engine cannot finish, such as an event without a name, logs an engine error that names the entry, such as `emit`, and answers what the entry answers for a failure, `0` or a null pointer, instead of throwing into C.
-
-The library exports its `init` function, so `native.load` finds it. On Windows that takes `__declspec(dllexport)`, and a library built with hidden symbols marks the function visible, as the C++ library of the plugin template does with a macro on the init function that forwards to its class. The [reference](../lua-api/native.md#the-c-interface-of-the-engine) lists every entry.
+Native code that answers the bridge, sends events, feeds the video and audio streams of a plugin, opens its screens over the window of the app or hears the errors that stop the app is the [engine part](plugins.md#engine-parts) of a plugin. It reaches the engine through the services of the [plugin contract](../tools/contract.md), such as `haylen.platform.BridgeHandlers` and `haylen.platform.NativeReplies`, the same way on every platform, and every app links it in. This is how Windows and Linux apps answer bridge methods with native code, since those platforms have no registry of plugin classes of their own, as the [desktop part of plugins](plugins.md#the-desktop-part) shows with an example. The engine part builds against the installed SDK of the engine, so it never compiles the engine.
 
 ```cpp
-#include <cstddef>
-#include <cstdint>
-
-#include "haylen/platform/native/HaylenNative.h"
-
-// The library of the app, which lives as long as the process, since the engine may call its handlers until the process ends.
-class Downloads final {
-  public:
-    explicit Downloads(const HaylenNativeApi& engine) : api(engine) {}
-
-    // Starts the work on a thread of the library, which resolves the call with the downloaded bytes in a buffer when it is done.
-    static void download(void* user, std::uint64_t call, const char* method, const char* paramsJson, const HaylenNativeBuffer* buffers, std::size_t bufferCount);
-
-    // The app cancelled the call or its timeout passed, so the work may stop.
-    static void stop(void* user, std::uint64_t call);
-
-  private:
-    const HaylenNativeApi& api;
-};
-
-extern "C" int my_library_haylen_init(const HaylenNativeApi* api) {
-    if (api->version != HAYLEN_NATIVE_API_VERSION) {
-        return 1;
-    }
-    auto* downloads = new Downloads(*api);
-    api->registerHandler("my-library.download", &Downloads::download, &Downloads::stop, downloads);
-    return 0;
-}
+// The handler of the method "my-plugin.download", added under the owner of the engine part.
+HaylenHandle handle = 0;
+const HaylenObject handler{&kHandlerTable, this};
+static_cast<const HaylenPlatformBridgeHandlersTable*>(handlers.table)->add(handlers.self, text("my-plugin.download"), handler, owner, &handle, error);
 ```
-
-This is also how Windows and Linux apps answer bridge methods with native code, since those platforms have no registry of handlers of their own. The library builds against the installed SDK of the engine, so it never compiles the engine.
 
 ## Packaging libraries with an app
 
-The `native` section of `haylen.json` lists the libraries that an app ships, by the name it loads them with. A library is either prebuilt files for each platform or a CMake project that the backend of each platform it lists builds for its target. A plugin brings a library of its own with its [`engine` part](../reference/plugin-json.md#parts), a CMake project that takes the id of the plugin as its name and its `entry` as its init function.
+The `native` section of `haylen.json` lists the libraries that an app ships, by the name it loads them with. A library is either prebuilt files for each platform or a CMake project that the backend of each platform it lists builds for its target. A plugin brings libraries of its own with the [`native`](../reference/plugin-json.md#native-libraries) of its `plugin.json`, which join those of the app.
 
-A name starts with a letter and holds letters, digits, dashes and underscores. A library that the app builds takes dashes, such as `native-test`. A prebuilt library keeps the name of its files, such as `game_platform`. The `init` function of a library takes underscores, such as `native_test_haylen_init`, because a C function is named with an identifier.
+A name starts with a letter and holds letters, digits, dashes and underscores. A library that the app builds takes dashes, such as `native-test`. A prebuilt library keeps the name of its files, such as `game_platform`. The functions of a library take underscores, such as `native_test_add`, because a C function is named with an identifier.
 
 ```json
 {
@@ -208,7 +173,7 @@ A name starts with a letter and holds letters, digits, dashes and underscores. A
 | Key | Meaning |
 | --- | --- |
 | `files` | The prebuilt file of each platform, by the names of `platforms`, relative to the app folder. That is a `.dylib`, `.framework` or `.xcframework` on macOS, a `.framework` or `.xcframework` on iOS, Mac Catalyst, tvOS and visionOS, and there also a `.a` when it links statically, a `.dll` on Windows and a `.so` on Linux. On Android it is a folder with a subfolder of `.so` files for each ABI, the layout of `jniLibs`. An `.xcframework` gives the slice of each Apple target. |
-| `cmake` | A folder with a `CMakeLists.txt` that defines a library target with the name of the library, which the backend builds as a shared library, or as a static one when `link` is `static`. The project finds the installed SDK of the engine with `find_package(haylen CONFIG REQUIRED)` and links its target `haylen::native`, which gives it `haylen/platform/native/HaylenNative.h` and nlohmann/json without the engine. |
+| `cmake` | A folder with a `CMakeLists.txt` that defines a library target with the name of the library, which the backend builds as a shared library, or as a static one when `link` is `static`. The project finds the installed SDK of the engine with `find_package(haylen CONFIG REQUIRED)` and links its target `haylen::native`, which gives it the headers of the engine and nlohmann/json without the engine. |
 | `platforms` | The platforms that a CMake library builds for, by the names of the installed backends: `macos`, `ios`, `catalyst`, `tvos`, `visionos`, `android`, `windows` and `linux`, and the platform of a port, which its backend names. The browser loads no native library. A library ships only to the platforms it names, so the iOS library reaches neither Mac Catalyst nor visionOS unless they are listed too. A name that no installed backend builds apps for, in `platforms` or in `files`, stops the build with a sentence that names it and the platforms. |
 | `link` | Either `dynamic`, the default, or `static`. Only iOS, Mac Catalyst, tvOS and visionOS, and the targets whose SDK slice loads no dynamic library, link a static library, which lists its `symbols`, while every other target loads shared libraries alone and refuses a static one with a sentence that names the library. |
 | `symbols` | The symbols of a static library that Lua reaches, which the app keeps and registers. |
@@ -405,9 +370,7 @@ The browser runs no native code, so `native.available()` is `false` there, and t
 local native = require('haylen.native')
 local bridge = require('haylen.bridge')
 
--- The same method works everywhere: a native library answers it on the desktops and the page answers it on the web.
-if native.available() then
-    native.load('my-library', {init = 'my_library_haylen_init'})
-end
-local download = bridge.callAsync('my-library.download', {url = 'https://example.com/level.bin'}, {timeout = 30})
+-- The same method works everywhere: the engine part of the plugin answers it on the desktops and the page answers it on the web.
+print('Native libraries load here: ' .. tostring(native.available()) .. '.')
+local download = bridge.callAsync('my-plugin.download', {url = 'https://example.com/level.bin'}, {timeout = 30})
 ```

@@ -8,7 +8,7 @@ A plugin is a folder with three kinds of content:
 
 - A manifest, `plugin.json`, which says what the plugin is, which parts it has and what each platform needs.
 - A Lua API under `source/`, which is the same on every platform.
-- A native part for each platform that it supports. Apple platforms take Swift or Objective-C sources with Swift packages, and Android takes a Gradle library module in Kotlin or Java. The web takes ES modules, and the desktops take a CMake project of a C or C++ library.
+- A native part for each platform that it supports. Apple platforms take Swift or Objective-C sources with Swift packages, and Android takes a Gradle library module in Kotlin or Java. The web takes ES modules, and the desktops take the [engine part](#engine-parts), a CMake project of a plugin of the engine contract.
 
 ```text
 <id>/                 The id in dash-case, such as ads or cloud-analytics.
@@ -18,7 +18,8 @@ A plugin is a folder with three kinds of content:
   apple/              Swift and Objective-C sources, compiled into the app targets of the platforms of the plugin.
   android/            Gradle Android library module with build.gradle.kts, src/main/AndroidManifest.xml and its Java or Kotlin sources.
   web/                ES modules, among them the module that plugin.json names.
-  native/             CMake project of the C or C++ library of the desktops.
+  engine/             CMake project of the engine part, which every app links in and which answers the plugin on the desktops.
+  native/             CMake projects of plain native libraries that Lua calls through ffi.
 ```
 
 A plugin needs only the folders of the platforms it supports. The paths in `plugin.json` are relative to the plugin folder and stay inside it, and the tooling checks that each one exists.
@@ -44,27 +45,17 @@ The command `plugin new` copies `templates/plugin/` into a folder named after th
 - `apple/<Name>Plugin.swift`, the Apple part.
 - The Android module with `<Name>Plugin.kt` in the Kotlin package `com.haylen.plugins.<id without dashes>`, which the Android part names.
 - `web/<id>.js`, the web module.
-- The CMake project of `engine/` with the class `<Name>Engine` in C++20, the [engine part](#engine-parts) of the plugin, which every app links in and which hooks the update stage of the frame.
-- The CMake project of `native/` with the class `<Name>Plugin` in C++20 and `<Name>.cpp`, its init function. This is the C++ library that the desktop player and the Windows and Linux apps load, which the `native` of `plugin.json` declares. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)`, compiles against `haylen::native`, which gives it `HaylenNative.h` and nlohmann/json, and reads and writes its JSON with nlohmann/json, while the C interface of `HaylenNativeApi` stays in the init function and the handlers it registers, which forward to the class. The library takes the id as its name, and its init function and the C++ namespace of the classes of `native/` and `engine/` take the id with underscores for its dashes.
-- The files that the repository of a plugin keeps at its root. The file `.gitignore` keeps out the build folders of the Android module and of the CMake project in `native/`, the caches of Gradle and Kotlin, and the files of Finder and the editors. The file `.editorconfig` sets the style of text files, and `.clang-format` sets the C, C++ and Objective-C style of the engine.
+- The CMake project of `engine/` with the class `<Name>Engine` in C++20, the [engine part](#engine-parts) of the plugin, which every app links in, which hooks the update stage of the frame and which answers the plugin as its [desktop part](#the-desktop-part) where no native part in the language of the platform runs. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)` and compiles against `haylen::native`, which gives it the headers of the contract and nlohmann/json, and its C++ namespace is the id with underscores for its dashes.
+- The files that the repository of a plugin keeps at its root. The file `.gitignore` keeps out the build folders of the Android module and of the CMake project in `engine/`, the caches of Gradle and Kotlin, and the files of Finder and the editors. The file `.editorconfig` sets the style of text files, and `.clang-format` sets the C, C++ and Objective-C style of the engine.
 
-Each native part answers the method `<id>.echo` and sends the event `<id>.echoed`, so a new plugin works on every platform from its first build. The Lua API wraps both with the plugin handle, and it loads the library of `native/` on the desktops:
+Each native part answers the method `<id>.echo` and sends the event `<id>.echoed`, so a new plugin works on every platform from its first build. The Lua API wraps both with the plugin handle:
 
 ```lua
 -- plugins/my-plugin/source/init.lua, as plugin new writes it.
-local haylen = require('haylen')
-local native = require('haylen.native')
 local bridge = require('haylen.bridge')
 
 local handle = bridge.plugin('my-plugin')
 local plugin = {}
-
-local kDesktops = {macos = true, windows = true, linux = true}
-
--- Apple platforms, Android and the web load their native parts before any Lua runs. The desktops run the C++ library of native/, once per process.
-if not handle.native and kDesktops[haylen.platform] then
-    native.load('my-plugin', {init = 'my_plugin_haylen_init'})
-end
 
 function plugin.echoAsync(message)
     return handle:callAsync('echo', {message = message})
@@ -138,7 +129,7 @@ The manifest says what the plugin is, which platforms it supports, which parts i
 
 The [reference of `plugin.json`](../reference/plugin-json.md#keys) lists every key of the manifest.
 
-The field `contract` names the oldest version of the [plugin contract](../tools/contract.md) that the plugin was written for, and the tooling refuses a plugin written for a newer contract than the one of the engine. Each part lies in `parts`: `lua` for the Lua API, `apple`, `android` and `web` for the native parts of those platforms, and `engine` for the C++ library of the desktops. A native part applies to every platform of the plugin whose backend reads it, or only to the platforms that its own `platforms` names. A platform where no native part applies runs the Lua API alone, and there calls to the native side fail with the code `noHandler`. A contribution names any platforms that the plugin supports.
+The field `contract` names the oldest version of the [plugin contract](../tools/contract.md) that the plugin was written for, and the tooling refuses a plugin written for a newer contract than the one of the engine. Each part lies in `parts`: `lua` for the Lua API, `apple`, `android` and `web` for the native parts of those platforms, and `engine` for the engine part, which answers the plugin on the desktops. A native part applies to every platform of the plugin whose backend reads it, or only to the platforms that its own `platforms` names. A platform where no native part applies runs the Lua API alone, and there calls to the native side fail with the code `noHandler`. A contribution names any platforms that the plugin supports.
 
 The [reference of `plugin.json`](../reference/plugin-json.md) lists the keys of the parts and the parameters, the placeholders and every type of contribution with its fields and how it merges.
 
@@ -506,7 +497,7 @@ Native UI that covers the app, such as a full screen ad, a consent form, a sign-
 - When the last cover ends, the app comes back as it was, as the [lifecycle guide](../core/lifecycle.md#covered-by-native-ui) describes.
 - An `uncoverApp` without a `coverApp` is logged as an error and changes nothing.
 
-Native libraries cover the app with `coverApp` and `uncoverApp` of `HaylenNativeApi`. A [screen](#plugin-screens) of a plugin covers the app on its own, so a native part never covers the app for its screens.
+Engine parts cover the app with `cover` of `haylen.platform.Covers`, whose cover ends with its `release`. A [screen](#plugin-screens) of a plugin covers the app on its own, so a native part never covers the app for its screens.
 
 ```lua
 local events = require('haylen.events')
@@ -526,7 +517,7 @@ Every error that stops the app, the one its error screen shows, reaches the nati
 | Web | `context.onAppError(listener)`. |
 | Apple | The method `appDidFailWithError:` of the plugin class, `appDidFail(with:)` in Swift. |
 | Android | The method `onAppError(JSONObject)` of the plugin class, on the main thread. |
-| Native library | The handler that it gives `registerErrorHandler` of [`HaylenNativeApi`](../lua-api/native.md#the-c-interface-of-the-engine), as JSON text on the frame thread. This is how the native part of a plugin hears errors on the desktops. |
+| Engine part | The event `AppErrorRaised` of `haylen.core.Events`, whose `message`, `file`, `line` and `traceback` the type registry reads, on the frame thread. This is how the [desktop part](#the-desktop-part) of a plugin hears errors. |
 
 ### Native crashes
 
@@ -600,7 +591,7 @@ A plugin that produces video or audio without pause, such as a camera, a video d
 
 | Native part | Video | Audio |
 | --- | --- | --- |
-| Native library, C | `openVideoStream(plugin, name, format, width, height)` and `pushVideoFrame(stream, pixels, width, height, stride, timestamp)` of `HaylenNativeApi`. | `openAudioStream(plugin, name, sampleRate, channels, format, capacityFrames)` and `pushAudioFrames(stream, samples, frames)`. |
+| Engine part, C | `openVideo` of `haylen.platform.Streams` with a `HaylenPlatformStreamsVideoOptions` of the plugin, the name, the format and the first size, and `push` of the `VideoStream` it returns with a `HaylenPlatformVideoStreamFrame`. | `openAudio` with a `HaylenPlatformStreamsAudioOptions` of the plugin, the name, the sample rate, the channels, the format and the capacity, and `push` of the `AudioStream` it returns with the bytes of whole frames. |
 | Web | `context.openVideoStream(name)`, whose `push(source, timestamp)` takes an `ImageBitmap`, a `VideoFrame`, a `<video>`, an `<img>` or a `<canvas>`. The engine side draws the source into a canvas of its size and copies its RGBA pixels into wasm memory, and in the Worker mode the page transfers a `VideoFrame` of the source to the worker, which draws it there, so the page never reads pixels back. The timestamp defaults to the one of a `VideoFrame`, the current time of a video or the time of the push. | `context.openAudioStream(name, {sampleRate, channels, capacity})`, whose `push(samples)` copies an interleaved `Float32Array` into the ring and returns how many frames fit. The capacity defaults to one second of frames. |
 | C++, inside the engine | `engine.getService<platform::PlatformPlugin>().getStreams().openVideo(plugin, name, format, width, height)` and `VideoStream::push(pixels, width, height, stride, timestamp)`. The function `VideoStream::getExternalTexture` returns the `graphics::ExternalTexture` that the stream feeds. | `getStreams().openAudio(plugin, name, sampleRate, channels, format, capacityFrames)` and `AudioStream::push(samples)`, with a span of floats or 16-bit integers. |
 | Apple, Objective-C and Swift | `openVideoStream:options:` of the context, `openVideoStream(_:options:)` in Swift, with a `HaylenVideoStreamOptions` of the format and the first size, `HaylenVideoStream.Options(format: .BGRA8)` in Swift, returns a `HaylenVideoStream`. Its `pushPixels:width:height:stride:timestamp:` takes a pointer. Its `pushPixelBuffer:timestamp:`, `push(_:timestamp:)` in Swift, takes a `CVPixelBuffer` of `kCVPixelFormatType_32BGRA` or `kCVPixelFormatType_32RGBA`, such as a frame of the camera. | `openAudioStream:options:`, `openAudioStream(_:options:)` in Swift, with a `HaylenAudioStreamOptions` of the sample rate, the channels, the format and the capacity, returns a `HaylenAudioStream`. Its `pushSamples:frames:`, `push(_:frames:)` in Swift, writes interleaved floats or 16-bit integers and returns how many frames fit. |
@@ -639,9 +630,9 @@ The field `handle.native` and the `native` field of `bridge.plugins()` come from
 - On the web, the plugins whose module received a context.
 - On Apple platforms, the plugins whose class the runtime created.
 - On Android, the plugins whose class the engine library created and loaded.
-- On the desktops, the plugins whose native library declared itself their native part with `registerPlugin(id)` of [`HaylenNativeApi`](../lua-api/native.md#the-c-interface-of-the-engine).
+- On every platform, the plugins whose [engine part](#engine-parts) joined the plugin set of the engine.
 
-The native part belongs to the process, so `handle.native` stays `true` for every app that the process runs after it. The listeners that the Lua API of a plugin connects with `handle:on` belong to the app instead, and they end when the app ends or restarts. So the Lua API connects them again in every app, and never behind the check of `handle.native` that loads the library of a desktop once.
+The native part belongs to the process, so `handle.native` stays `true` for every app that the process runs after it. The listeners that the Lua API of a plugin connects with `handle:on` belong to the app instead, and they end when the app ends or restarts. So the Lua API connects them again in every app.
 
 ## Plugin screens
 
@@ -803,13 +794,13 @@ The rules of browsers apply to every page screen:
 
 ### Desktop screens
 
-A native library registers a screen with `registerScreen(plugin, name, open, cancel, user)` of [`HaylenNativeApi`](../lua-api/native.md#the-c-interface-of-the-engine). The engine calls `open(user, screen, paramsJson, buffers, bufferCount)` on the frame thread once it covered the app. The library opens a window of its own over the window of the app, which `getWindow` hands it. It ends the screen with `finishScreen(screen, ok, resultJson, buffers, bufferCount)`, from any thread, when the window closes. The function `cancel(user, screen)` asks it to close the window of a screen that the app gave up, and the library still calls `finishScreen` then. The functions `coverApp` and `uncoverApp` cover the app for other native UI of a library, such as the overlay of an SDK.
+The [desktop part](#the-desktop-part) of a plugin adds an opener for each screen to `haylen.platform.ScreenOpeners` with the plugin, the name of the screen and its owner. The engine calls `open` of the opener on the frame thread once it covered the app, with the id, the parameters, the buffers and the views of the screen. The engine part opens a window of its own over the window of the app, which `getNativeWindow` of `haylen.platform.Desktop` hands it. It ends the screen with `finishScreen` of `haylen.platform.NativeReplies`, from any thread, when the window closes. The function `cancel` of the opener asks it to close the window of a screen that the app gave up, and the engine part still ends the screen then. The service `haylen.platform.Covers` covers the app for other native UI of an engine part, such as the overlay of an SDK.
 
 | Desktop | Window of the app | Window of a screen |
 | --- | --- | --- |
-| macOS | `handle` is the `NSWindow*`, which Objective-C reads back with `(__bridge NSWindow*)handle`. The frame thread is the main thread of AppKit. | A sheet with `beginSheet:completionHandler:`, which keeps the events of the window of the app away while it shows, or a child window with `addChildWindow:ordered:`, which suits borderless and transparent windows. |
-| Windows | `handle` is the `HWND`. The frame thread runs the message loop of the app, which dispatches the messages of every window that the thread creates. | A window that the window of the app owns, created with it as `hWndParent`, which stays above it and hides with it. Before it shows, the library calls `EnableWindow(app, FALSE)`, which it undoes before it destroys its window. |
-| Linux | `handle` is the X11 `Window`, read back with `(Window)(uintptr_t)handle`, and `display` is the `Display*` of the engine, which belongs to the frame thread. | A window on a connection of its own from `XOpenDisplay`, whose events a thread of the library reads. The library marks it with `XSetTransientForHint` for the window of the app, and with `_NET_WM_WINDOW_TYPE_DIALOG` and `_NET_WM_STATE_MODAL`. |
+| macOS | `handle` is the address of the `NSWindow`, which Objective-C reads back with `(__bridge NSWindow*)(void*)(uintptr_t)handle`. The frame thread is the main thread of AppKit. | A sheet with `beginSheet:completionHandler:`, which keeps the events of the window of the app away while it shows, or a child window with `addChildWindow:ordered:`, which suits borderless and transparent windows. |
+| Windows | `handle` is the `HWND`, read back with `(HWND)(uintptr_t)handle`. The frame thread runs the message loop of the app, which dispatches the messages of every window that the thread creates. | A window that the window of the app owns, created with it as `hWndParent`, which stays above it and hides with it. Before it shows, the engine part calls `EnableWindow(app, FALSE)`, which it undoes before it destroys its window. |
+| Linux | `handle` is the X11 `Window`, read back with `(Window)handle`, and `display` is the address of the `Display` of the engine, which belongs to the frame thread. | A window on a connection of its own from `XOpenDisplay`, whose events a thread of the engine part reads. The library marks it with `XSetTransientForHint` for the window of the app, and with `_NET_WM_WINDOW_TYPE_DIALOG` and `_NET_WM_STATE_MODAL`. |
 
 The confirm screen of the [demo plugin](#screens) opens each of these windows.
 
@@ -1067,7 +1058,7 @@ A plugin lists the plugins it builds on in `dependencies` of its `plugin.json`, 
 | Apple platforms | The sources of every plugin compile into the one app target, so its Swift and Objective-C code uses the types of the other plugin as its own, and the plugin classes load in the order of the dependencies. |
 | Android | The backend adds `api(project(":<dependency>"))` to the build script of the module of the plugin, so its Kotlin and Java code uses the classes of the module of the other plugin, and so do the modules that depend on it in turn. |
 | Web | The module of the plugin imports the module of the other plugin as `haylen-plugin:<dependency>`, which the import map of the page resolves, so both share one instance of it. |
-| Windows, Linux and the desktop player | A [native library](#native-libraries) is a program of its own that Lua loads, so it reaches another plugin through the Lua modules of the plugins. |
+| Windows, Linux and the desktop player | The [desktop part](#the-desktop-part) is an engine part, which reaches another plugin through the services of the contract that the other plugin adds, or through the Lua modules of the plugins. |
 
 ```javascript
 // The web module of a plugin that depends on the plugin "native-base", whose module exports the class "NativeBase" as its default export.
@@ -1891,83 +1882,41 @@ The keys that the person types while an element of a view holds the focus stay w
 
 ## The desktop part
 
-The desktop part of a plugin is a C++ library in `native/`, which the [`native`](../reference/plugin-json.md#native-libraries) of its `plugin.json` declares under the id of the plugin with the folder of its CMake project. The desktop player and the Windows and Linux apps load it. They have no registry of plugin classes, so the library is the native part there. The Lua API loads it with `native.load(id, {init = '<id with underscores>_haylen_init'})`, which hands the init function the [C interface of the engine](../lua-api/native.md#the-c-interface-of-the-engine). Through that interface the library:
+The desktop part of a plugin is its [engine part](#engine-parts). The desktop player and the Windows and Linux apps have no registry of plugin classes in a language of their own, so the engine part answers the plugin there through services of the contract that every platform offers:
 
-- Registers the methods of the plugin with `registerHandler`, whose handlers run on the frame thread, and answers them from any thread with `resolve`, among them the check and the request of the [permissions](#permissions) that the plugin owns.
-- Sends events with `emit`.
-- Declares itself the native part of the plugin with `registerPlugin`, which turns `handle.native` on.
-- Hears the errors of the app with `registerErrorHandler`.
-- Feeds the [streams](#streams) of the plugin and opens its [screens](#desktop-screens) over the window of the app.
+- It adds a handler for each method of the plugin to `haylen.platform.BridgeHandlers` under an owner, and answers from any thread with `resolve` of `haylen.platform.NativeReplies`, among them the check and the request of the [permissions](#permissions) that the plugin owns. The `call` of a handler runs on the frame thread with the parameters, the buffers and the views of the call.
+- It sends events with `emit` of `haylen.platform.NativeReplies`, retained, batched or kept for the next app while no app runs.
+- It hears the errors of the app through the event `AppErrorRaised` of `haylen.core.Events`.
+- It feeds the [streams](#streams) of the plugin through `haylen.platform.Streams`, shares memory through `haylen.platform.DataViews` and opens its [screens](#desktop-screens) over the window of the app through `haylen.platform.ScreenOpeners`.
 
-Native libraries receive no parameters, since they have no context. So the Lua API passes what the library needs in its calls. The library and its handlers belong to the process, so the init function runs again after a restart and registers its handlers again. On Linux the frame thread dispatches the default main context of GLib once per frame without waiting, so a library that uses GLib or GTK 3 on the frame thread, such as for a dialog over the window of the app, receives their signals there. The [native code guide](native.md#libraries-that-talk-to-the-app) explains such libraries.
+The engine part runs on every platform, so it adds its handlers only where `getPlugins` of `haylen.platform.NativeCalls` lists no native part of the plugin in the language of the platform, such as the Swift part of the macOS app. The engine dispatches every call to the handlers of `haylen.platform.BridgeHandlers` first and to the native parts of the platform after them. The handlers end with the owner, which the engine part ends when the engine stops it, so it adds them again in the next engine after a restart. The engine part reads the parameters of the plugin through its Lua API, which passes what it needs in its calls. On Linux the frame thread dispatches the default main context of GLib once per frame without waiting, so an engine part that uses GLib or GTK 3 on the frame thread, such as for a dialog over the window of the app, receives their signals there.
 
-The library is a CMake project that finds the installed SDK of the engine with `find_package(haylen CONFIG REQUIRED)` and links `haylen::native`, which gives it `HaylenNative.h` and nlohmann/json. The backend builds the target named after the id of the plugin as a shared library against the SDK of the machine. The code is C++20: a class holds the plugin, and the init function, the only `extern "C"` symbol, forwards to it. Handlers read and write their JSON with nlohmann/json, and no exception crosses the C interface of the engine.
-
-```cmake
-# plugins/my-plugin/native/CMakeLists.txt
-cmake_minimum_required(VERSION 3.28...4.4)
-project(my-plugin LANGUAGES CXX)
-
-find_package(haylen CONFIG REQUIRED)
-
-add_library(my-plugin MyPlugin.cpp MyPluginPlugin.cpp)
-target_link_libraries(my-plugin PRIVATE haylen::native)
-target_compile_features(my-plugin PRIVATE cxx_std_20)
-set_target_properties(my-plugin PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
-```
+The engine part that `plugin new` writes answers `<id>.echo` this way. Its handler reads and writes its JSON with nlohmann/json, and no exception crosses the contract:
 
 ```cpp
-// plugins/my-plugin/native/MyPlugin.cpp
-#include "MyPluginPlugin.hpp"
-
-#include "haylen/contract/HaylenContract.h"
-
-extern "C" HAYLEN_PLUGIN_EXPORT int my_plugin_haylen_init(const HaylenNativeApi* api) {
-    return my_plugin::MyPluginPlugin::initialize(api);
-}
-```
-
-```cpp
-// plugins/my-plugin/native/MyPluginPlugin.cpp
-#include "MyPluginPlugin.hpp"
-
-namespace my_plugin {
-
-int MyPluginPlugin::initialize(const HaylenNativeApi* api) {
-    if (api->version != HAYLEN_NATIVE_API_VERSION) {
-        return 1;
-    }
-    auto* plugin = new MyPluginPlugin(*api);
-    api->registerHandler("my-plugin.echo", &MyPluginPlugin::handleEcho, nullptr, plugin);
-    api->registerPlugin("my-plugin");
-    return 0;
-}
-
-MyPluginPlugin::MyPluginPlugin(const HaylenNativeApi& engine) : api(engine) {}
-
-void MyPluginPlugin::handleEcho(void* user, std::uint64_t call, const char*, const char* paramsJson, const HaylenNativeBuffer*, std::size_t) {
-    const auto* plugin = static_cast<const MyPluginPlugin*>(user);
-    const nlohmann::json params = nlohmann::json::parse(paramsJson, nullptr, false);
-    plugin->echo(call, params);
-}
-
-void MyPluginPlugin::echo(std::uint64_t call, const nlohmann::json& params) const {
-    const auto message = params.find("message");
-    if (!params.is_object() || message == params.end() || !message->is_string()) {
-        const nlohmann::json failure = {{"message", "The method \"my-plugin.echo\" needs a \"message\" text."}, {"code", "invalidParams"}};
-        api.resolve(call, 0, failure.dump().c_str(), nullptr, 0);
-        return;
+// plugins/my-plugin/engine/MyPluginEngine.cpp
+HaylenResult MyPluginEngine::addHandler(HaylenError* error) {
+    HaylenCoreLifetimesOptions options{};
+    options.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
+    const HaylenResult created = static_cast<const HaylenCoreLifetimesTable*>(lifetimes.table)->create(lifetimes.self, &options, &owner, error);
+    if (created != HAYLEN_RESULT_OK) {
+        return created;
     }
 
-    const std::string text = nlohmann::json{{"message", *message}}.dump();
-    api.emit("my-plugin.echoed", text.c_str(), nullptr, 0, 0);
-    api.resolve(call, 1, text.c_str(), nullptr, 0);
+    HaylenHandle handle = 0;
+    const HaylenObject handler{&kHandlerTable, this};
+    return static_cast<const HaylenPlatformBridgeHandlersTable*>(handlers.table)->add(handlers.self, text("my-plugin.echo"), handler, owner, &handle, error);
 }
 
-} // namespace my_plugin
+void MyPluginEngine::resolve(std::uint64_t call, bool ok, std::string_view json) const {
+    HaylenPlatformNativeRepliesReply reply{};
+    reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
+    reply.id = call;
+    reply.ok = ok;
+    reply.value = text(json);
+    static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->resolve(replies.self, &reply, nullptr);
+}
 ```
-
-The plugin object lives as long as the process, since the engine may call its handlers until the process ends.
 
 ## Native views
 
@@ -1997,7 +1946,7 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_my_plugin(const HaylenKernel* ke
 }
 ```
 
-The engine part that `plugin new` writes is the class `<Name>Engine` in the C++ namespace of the plugin, the id with underscores. It requires the service `haylen.core.Log` and hooks the stage `haylen.stage.update`, where it writes a line to the log once the first frame of each engine updated, so a new plugin shows its engine part working from its first run.
+The engine part that `plugin new` writes is the class `<Name>Engine` in the C++ namespace of the plugin, the id with underscores. It requires the services `haylen.core.Log`, `haylen.core.Lifetimes`, `haylen.platform.BridgeHandlers` and `haylen.platform.NativeReplies`, and `haylen.platform.NativeCalls` as an optional one, answers `<id>.echo` as the [desktop part](#the-desktop-part) where no native part in the language of the platform runs, and hooks the stage `haylen.stage.update`, where it writes a line to the log once the first frame of each engine updated, so a new plugin shows its engine part working from its first run.
 
 ### Prebuilt engine parts
 
@@ -2041,7 +1990,7 @@ It also simulates the SDKs that real plugins bring, with the same APIs alone: a 
 
 ### Its Lua API
 
-The file `source/init.lua` wraps every method and event of the plugin in a function of its own, so apps never write method names. It reads `handle.native` to tell whether the native part runs. Apple platforms, Android and the web load their native parts before any Lua runs. The desktops run the C++ library: on macOS, Windows and Linux, when no other native part loaded, the module calls `native.load('native-demo', {init = 'native_demo_haylen_init'})`. The init function declares the library the native part of the plugin with `registerPlugin`. That happens once per process, since `handle.native` stays `true` after a restart. The macOS app built from the Apple template runs the Swift part instead.
+The file `source/init.lua` wraps every method and event of the plugin in a function of its own, so apps never write method names. It reads `handle.native` to tell whether the native part runs. Apple platforms, Android and the web load their native parts before any Lua runs. The desktop player and the Windows and Linux apps run the desktop half of its engine part, which adds its handlers as the engine starts it wherever no native part in the language of the platform answers the plugin, while the macOS app built from the Apple template runs the Swift part instead.
 
 The module then sends `start`. Every native part answers it by ending what an earlier app of the process left running, the ticks and the banner, and by sending the error that stopped that app as the retained event `lastError`. The engine restarts apps inside one process, so a plugin that needs to know when a new app starts uses such a call.
 
@@ -2049,25 +1998,25 @@ The module then sends `start`. Every native part answers it by ending what an ea
 
 | Capability | Apple, Swift | Android, Kotlin | Web | Desktops, C |
 | --- | --- | --- | --- | --- |
-| An answer on the main thread, `echo` | `context.addHandler` with a handler of the Objective-C API, which takes any JSON value. | `context.addHandler`, whose handlers run on the main thread. | `context.register`. | `registerHandler` of `HaylenNativeApi`, whose handlers run on the frame thread. |
-| Work off the main thread, `compute` | `context.addHandler` with `Decodable` parameters and an `Encodable` result, awaiting a global dispatch queue. | `context.addHandler` with `HaylenHandlerOptions.BACKGROUND`. | An async handler that yields to the page between slices. | A thread of the library that calls `resolve`. |
+| An answer on the main thread, `echo` | `context.addHandler` with a handler of the Objective-C API, which takes any JSON value. | `context.addHandler`, whose handlers run on the main thread. | `context.register`. | A handler of `haylen.platform.BridgeHandlers` in the engine part, whose `call` runs on the frame thread. |
+| Work off the main thread, `compute` | `context.addHandler` with `Decodable` parameters and an `Encodable` result, awaiting a global dispatch queue. | `context.addHandler` with `HaylenHandlerOptions.BACKGROUND`. | An async handler that yields to the page between slices. | A thread of the engine part that calls `resolve` of `haylen.platform.NativeReplies`. |
 | A typed failure, `fail` | A thrown `HaylenFailure` with a code and data. | `reply.failure(message, code, data)`, or a thrown `HaylenFailure`. | A thrown error with `code` and `data`. | `resolve` with `ok` 0 and an object with `message`, `code` and `data`. |
-| Cancellation, `wait` | The task of the call is cancelled, which ends `Task.sleep`. | `reply.onCancel`. | The `abort` event of the `signal` of the call. | The cancel function of `registerHandler`. |
+| Cancellation, `wait` | The task of the call is cancelled, which ends `Task.sleep`. | `reply.onCancel`. | The `abort` event of the `signal` of the call. | The `cancel` of the handler. |
 | An unsupported call | `HaylenFailure` with the code `unsupported`, for `pickFile`, the camera and `notify` on tvOS. | A thrown `HaylenFailure` with the code `unsupported`, for the camera of a device without one. | | `resolve` with the code `unsupported`, for the banner, the covering screen, the picker and the parameters. |
-| Bytes both ways, `echoBytes` | `addHandler` with a handler of the Objective-C API, whose parameters hold `Data` and whose answer returns it. | A `ByteArray` in the parameters, returned in a `JSONObject`. | A `Uint8Array` in the parameters, returned as it is. | The `HaylenNativeBuffer` of the handler, handed back to `resolve`. |
-| An image as bytes, `generatedImage` | The picture drawn in a `CGContext`, and `CGImageDestination` of ImageIO, which writes a PNG. | The picture drawn in a `Bitmap` with a `Canvas`, and `Bitmap.compress`, on the background thread. | The picture drawn in a `<canvas>`, and `toBlob`. | The picture drawn in memory, and a PNG encoder of the library with stored deflate blocks. |
+| Bytes both ways, `echoBytes` | `addHandler` with a handler of the Objective-C API, whose parameters hold `Data` and whose answer returns it. | A `ByteArray` in the parameters, returned in a `JSONObject`. | A `Uint8Array` in the parameters, returned as it is. | The `HaylenBytes` of the call, handed back to `resolve`. |
+| An image as bytes, `generatedImage` | The picture drawn in a `CGContext`, and `CGImageDestination` of ImageIO, which writes a PNG. | The picture drawn in a `Bitmap` with a `Canvas`, and `Bitmap.compress`, on the background thread. | The picture drawn in a `<canvas>`, and `toBlob`. | The picture drawn in memory, and a PNG encoder of the engine part with stored deflate blocks. |
 
 ### Events
 
-The event `burst` shows [batched events](platform-bridge.md#batched-events). The call `burst(count, ticks)` sends `count` events 30 times per second for `ticks` ticks, each marked batched, and then `burstDone`. So the Lua listener receives one list of the events of each frame. The events come from a `Timer` on Apple platforms, the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops.
+The event `burst` shows [batched events](platform-bridge.md#batched-events). The call `burst(count, ticks)` sends `count` events 30 times per second for `ticks` ticks, each marked batched, and then `burstDone`. So the Lua listener receives one list of the events of each frame. The events come from a `Timer` on Apple platforms, the main `Handler` on Android, `setInterval` on the web and a thread of the engine part on the desktops.
 
-The event `tick` comes from a `Timer` on the main run loop on Apple platforms, a `Runnable` posted to the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops. Each part sends it with `context.emit`, `HaylenNativeApi.emit` or their equivalent, from its thread. The event `loaded` goes out retained from `start(with:)`, `start(context)` on Android and the web and the init function, before any app listens. It waits for the first listener of the process, which the sample connects only when its Events test opens.
+The event `tick` comes from a `Timer` on the main run loop on Apple platforms, a `Runnable` posted to the main `Handler` on Android, `setInterval` on the web and a thread of the engine part on the desktops. Each part sends it with `context.emit`, `emit` of `haylen.platform.NativeReplies` or their equivalent, from its thread. The event `loaded` goes out retained from `start(with:)`, `start(context)` on Android and the web and the start of the engine part, before any app listens. It waits for the first listener of the process, which the sample connects only when its Events test opens.
 
 ### Streams
 
 The method `startVideo` opens the video stream `island`. It draws the picture of the plugin into it 30 times per second, with its waves moving and its sun floating. The method `startTone` opens the audio stream `tone`, and synthesizes a sine wave into it a tenth of a second ahead of the clock.
 
-- The C++ library draws BGRA frames of 320 by 180 pixels and 16-bit mono samples at 44100 Hz, on threads of its own. The engine turns the frames into RGBA and resamples the samples to the mixer.
+- The engine part draws BGRA frames of 320 by 180 pixels and 16-bit mono samples at 44100 Hz, on threads of its own. The engine turns the frames into RGBA and resamples the samples to the mixer.
 - The Swift part draws the picture with CoreGraphics into `CVPixelBuffer`s of a pool, and pushes them with `push(_:timestamp:)`. It pushes mono floats at 44100 Hz. Each stream has a dispatch queue of its own.
 - The web module animates a `<canvas>` that it pushes into `context.openVideoStream('island')`. It pushes `Float32Array` blocks into `context.openAudioStream('tone', {sampleRate = 44100, channels = 1})`, from timers of the page.
 - The Kotlin part draws the picture with a `Canvas` into an RGBA `Bitmap`, and pushes it with `push(bitmap, timestamp)`. It pushes mono floats at 44100 Hz with `push(samples, frames)`. Each stream has a `HandlerThread` of its own.
@@ -2078,14 +2027,14 @@ The Lua API returns the streams with `videoStream()` and `audioStream()`. The sa
 
 The method `captureFrame` fills a frame of RGBA pixels the way a camera would, in a data view that the native part makes, and answers with it. The method `checksumView` receives a view that the app made, sums its bytes in place and writes `NATIVE` into its first bytes, which the app reads back from its own view. The test `PLG-023` updates a texture with one frame after the other and checks both directions.
 
-- The C++ library makes the frame with `newView` of `HaylenNativeApi`, answers with the token that `viewToken` writes and releases its view after `resolve`. It reaches the view of the app with `acquireView` and the token of its parameters.
+- The engine part makes the frame with `allocate` of `haylen.platform.DataViews`, fills it with `write`, answers with the token that `getToken` gives and releases its view after `resolve`. It finds the view of the app among the views of its call by the token of its parameters and reads it with `read`.
 - The Swift part makes the frame with `VarnDataView(length:)`, which ARC releases after the reply, and reads the view of the app through its `bytes`.
 - The Kotlin part makes the frame with `VarnDataView.allocate`, fills it through its direct `buffer()` and closes it with `use` after the reply. It reads and marks the view of the app through its buffer.
 - The web module makes the frame with `context.VarnDataView.allocate`, fills its `bytes()` and returns it, which hands it over to the engine. It reads and marks the `bytes()` of the view of the app.
 
 ### Parameters
 
-The native parts read their parameters from the context, `context.parameters` on Apple platforms and the web, and `context.parameters()` on Android, with the defaults of `plugin.json` applied. The function `nativeParametersAsync` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `parameters` with the code `unsupported`.
+The native parts read their parameters from the context, `context.parameters` on Apple platforms and the web, and `context.parameters()` on Android, with the defaults of `plugin.json` applied. The function `nativeParametersAsync` answers with them. The Lua API passes what the engine part needs in its calls, such as the interval of `ticks`, and the engine part fails `parameters` with the code `unsupported`.
 
 ### Views over the app
 
