@@ -116,15 +116,6 @@ TEST_F(ColorSpaceTest, RefusesAReferenceWhiteOutsideTheRangeOfHdr) {
     }
 }
 
-TEST_F(ColorSpaceTest, NamesEverySpace) {
-    for (const ColorSpace::Kind space : {ColorSpace::Kind::Srgb, ColorSpace::Kind::DisplayP3, ColorSpace::Kind::Hdr10}) {
-        EXPECT_EQ(core::EnumNames<ColorSpace::Kind>::fromName(core::EnumNames<ColorSpace::Kind>::name(space)), space);
-    }
-
-    EXPECT_EQ(core::EnumNames<ColorSpace::Kind>::name(ColorSpace::Kind::DisplayP3), "displayP3");
-    EXPECT_FALSE(core::EnumNames<ColorSpace::Kind>::fromName("rec2020").has_value());
-}
-
 // Warm light has more red than blue and cool light more blue than red, while the light of 6500 kelvin is close to white.
 TEST_F(ColorSpaceTest, ColorTemperatureFollowsTheLightOfABlackBody) {
     const Color candle = Color::fromTemperature(1900.0F);

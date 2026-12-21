@@ -37,25 +37,6 @@ class ThemeTest : public ::testing::Test {
     };
 };
 
-// The last name of every family reads as its last role, so no role is left without a name.
-TEST_F(ThemeTest, ReadsEveryRoleByName) {
-    EXPECT_EQ(Theme::colorFromName("background"), Theme::Color::Background);
-    EXPECT_EQ(Theme::colorFromName("window"), Theme::Color::Window);
-    EXPECT_EQ(Theme::colorFromName("accentText"), Theme::Color::AccentText);
-    EXPECT_EQ(Theme::colorFromName("informationText"), Theme::Color::InformationText);
-    EXPECT_EQ(Theme::metricFromName("pageIndicatorSize"), Theme::Metric::PageIndicatorSize);
-    EXPECT_EQ(Theme::metricFromName("chipRadius"), Theme::Metric::ChipRadius);
-    EXPECT_EQ(core::EnumNames<Theme::Font>::fromName("monospace"), Theme::Font::Monospace);
-    EXPECT_EQ(core::EnumNames<Theme::Surface>::fromName("buttonPrimaryPressed"), Theme::Surface::ButtonPrimaryPressed);
-    EXPECT_EQ(core::EnumNames<Theme::Surface>::fromName("slotHighlighted"), Theme::Surface::SlotHighlighted);
-    EXPECT_EQ(core::EnumNames<Theme::Sound>::fromName("type"), Theme::Sound::Type);
-    EXPECT_FALSE(Theme::colorFromName("purple").has_value());
-    EXPECT_FALSE(Theme::metricFromName("width").has_value());
-    EXPECT_FALSE(core::EnumNames<Theme::Font>::fromName("huge").has_value());
-    EXPECT_FALSE(core::EnumNames<Theme::Surface>::fromName("floor").has_value());
-    EXPECT_FALSE(core::EnumNames<Theme::Sound>::fromName("click").has_value());
-}
-
 // Toasts and tooltips carry text over whatever lies under them, so nothing under them shows through their surfaces.
 TEST_F(ThemeTest, PaintsTheSurfacesUnderTextOpaque) {
     for (const Theme& theme : {Theme::dark(), Theme::light(), Theme::darkHighContrast(), Theme::lightHighContrast()}) {

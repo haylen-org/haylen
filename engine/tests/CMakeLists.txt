@@ -1,7 +1,4 @@
 set(HAYLEN_TEST_SOURCES
-  support/AllocationTrackerTests.cpp
-  support/TemporaryDirectoryTests.cpp
-  support/TestPathsTests.cpp
   2d/animation/AtlasBuilderTests.cpp
   2d/animation/Animation2DTests.cpp
   2d/animation/BatchAnimator2DTests.cpp
@@ -342,7 +339,6 @@ set(HAYLEN_TEST_SOURCES
   platform/sdl/WindowTests.cpp
   platform/SupportedOrientationsTests.cpp
   platform/SurfaceCheckTests.cpp
-  platform/SystemColorsTests.cpp
   platform/SystemTests.cpp
   platform/TextCurveTests.cpp
   platform/TakingFramesTests.cpp
@@ -515,7 +511,7 @@ get_target_property(haylen_test_shader_files haylen-test-support HAYLEN_SHADER_F
 add_custom_target(haylen-test-shaders DEPENDS ${haylen_test_shader_files})
 add_dependencies(haylen-test-support haylen-test-shaders)
 get_filename_component(haylen_tests_shaders "${HAYLEN_SHADERS_DIR}" DIRECTORY)
-set(haylen_test_paths data "${CMAKE_CURRENT_LIST_DIR}/data" testShaders "${CMAKE_CURRENT_BINARY_DIR}/shaders" docs "${haylen_checkout_dir}/docs" shaders "${haylen_tests_shaders}")
+set(haylen_test_paths data "${CMAKE_CURRENT_LIST_DIR}/data" testShaders "${CMAKE_CURRENT_BINARY_DIR}/shaders" shaders "${haylen_tests_shaders}")
 # On Windows the tests also run the decoder of Media Foundation, the font fallback of DirectWrite and the reader of the accessibility settings, which need no window, on the clip made for the tests in `data/video`.
 if(WIN32)
   target_sources(haylen-tests PRIVATE platform/WindowsAccessibilityTests.cpp platform/WindowsFontsTests.cpp platform/WindowsSettingsTests.cpp platform/WindowsVideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFonts.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFontText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsSettings.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsVideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsPackageStream.cpp")

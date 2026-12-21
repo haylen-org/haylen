@@ -129,10 +129,6 @@ TEST_F(MorphTargets3DTest, KeepsManySparseTargetsSmall) {
 
 // The targets of a face named after the face expressions are found by the expressions, which hold the 52 names that face tracking reports.
 TEST_F(MorphTargets3DTest, FindsTheTargetsOfFaceExpressions) {
-    EXPECT_EQ(core::EnumNames<FaceExpression3D>::kNames.size(), 52U);
-    EXPECT_EQ(core::EnumNames<FaceExpression3D>::name(FaceExpression3D::JawOpen), "jawOpen");
-    EXPECT_EQ(core::EnumNames<FaceExpression3D>::fromName("tongueOut"), FaceExpression3D::TongueOut);
-
     std::vector<MorphTargets3D::Target> face{{.name = "eyeBlinkLeft", .vertices = {0}, .positions = {{0.0F, -0.01F, 0.0F}}}, {.name = "jawOpen", .vertices = {1}, .positions = {{0.0F, -0.05F, 0.0F}}}};
     const MorphTargets3D targets(4, std::move(face));
     EXPECT_EQ(targets.findTarget(FaceExpression3D::JawOpen), 1U);

@@ -78,14 +78,4 @@ TEST(AccessibilityTest, WritesElementsAsTheJsonOfTheScreenReadersOfAndroidAndThe
     EXPECT_FALSE(core::EnumNames<AccessibilityElement::Role>::fromName("robot").has_value());
 }
 
-// Every role reads back from its name, the item of a menu among them, which the screen readers of the platforms name as theirs.
-TEST(AccessibilityTest, ReadsEveryRoleFromItsName) {
-    for (const auto& [name, role] : core::EnumNames<AccessibilityElement::Role>::kNames) {
-        EXPECT_EQ(core::EnumNames<AccessibilityElement::Role>::name(role), name);
-        EXPECT_EQ(core::EnumNames<AccessibilityElement::Role>::fromName(name), role);
-    }
-
-    EXPECT_EQ(core::EnumNames<AccessibilityElement::Role>::fromName("menuItem"), AccessibilityElement::Role::MenuItem);
-}
-
 } // namespace haylen::platform

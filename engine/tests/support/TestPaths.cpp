@@ -44,10 +44,6 @@ std::filesystem::path TestPaths::getTestShaders() {
     return get("testShaders");
 }
 
-std::filesystem::path TestPaths::getDocs() {
-    return get("docs");
-}
-
 std::filesystem::path TestPaths::getNativeTestLibrary() {
     return get("nativeTestLibrary");
 }

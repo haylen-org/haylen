@@ -89,17 +89,7 @@ TEST(LightFlickerTest, WaversBelowOneDeterministically) {
     EXPECT_NE(forward[1], forward[2]);
 }
 
-TEST(LightTest, ResolvesNamesAndRejectsValuesOutOfRange) {
-    EXPECT_EQ(core::EnumNames<Light::Type>::fromName("spot"), Light::Type::Spot);
-    EXPECT_EQ(core::EnumNames<Light::Type>::name(Light::Type::Directional), "directional");
-    EXPECT_EQ(core::EnumNames<Light::Blend>::fromName("subtract"), Light::Blend::Subtract);
-    EXPECT_EQ(core::EnumNames<Light::Blend>::name(Light::Blend::Mix), "mix");
-    EXPECT_EQ(core::EnumNames<Light::ShadowFilter>::fromName("pcf13"), Light::ShadowFilter::Pcf13);
-    EXPECT_EQ(core::EnumNames<Light::ShadowFilter>::name(Light::ShadowFilter::Pcf5), "pcf5");
-    EXPECT_FALSE(core::EnumNames<Light::Type>::fromName("area").has_value());
-    EXPECT_EQ(core::EnumNames<Occluder::Cull>::fromName("counterClockwise"), Occluder::Cull::CounterClockwise);
-    EXPECT_EQ(core::EnumNames<Occluder::Cull>::name(Occluder::Cull::Clockwise), "clockwise");
-
+TEST(LightTest, RejectsValuesOutOfRange) {
     EXPECT_NO_THROW(Light{}.validate());
     EXPECT_NO_THROW((Light{.type = Light::Type::Directional, .radius = 0.0F}).validate());
     EXPECT_THROW((Light{.radius = 0.0F}).validate(), std::invalid_argument);

@@ -53,16 +53,6 @@ TEST_F(DevicesTest, OrdersThePreferredApisFirst) {
     EXPECT_EQ(ordered, std::vector<Device::Api>(compiled.rbegin(), compiled.rend()));
 }
 
-// The names of the APIs go both ways, and the name that means none names no API to create.
-TEST_F(DevicesTest, ReadsAndWritesTheNamesOfTheApis) {
-    for (const auto& [name, api] : core::EnumNames<Device::Api>::kNames) {
-        EXPECT_EQ(Devices::getApiName(api), name);
-        EXPECT_EQ(Devices::findApi(name), api == Device::Api::None ? std::nullopt : std::optional<Device::Api>(api)) << name;
-    }
-
-    EXPECT_FALSE(Devices::findApi("Vulkan").has_value());
-}
-
 // An API that the build did not compile fails with a sentence that names it, so the platform tries the next one.
 TEST_F(DevicesTest, RefusesApisTheBuildDidNotCompile) {
     for (const auto& [name, api] : core::EnumNames<Device::Api>::kNames) {

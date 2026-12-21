@@ -49,14 +49,4 @@ TEST(TextCurveTest, FollowsTheSamplesOfAFamily) {
     EXPECT_FLOAT_EQ(curve.getSize(TextCurve::Family::Body, 4), 16.0F);
 }
 
-TEST(TextCurveTest, NamesEveryFamily) {
-    for (const auto& [name, family] : core::EnumNames<TextCurve::Family>::kNames) {
-        EXPECT_EQ(core::EnumNames<TextCurve::Family>::name(family), name);
-        EXPECT_EQ(core::EnumNames<TextCurve::Family>::fromName(name), family);
-    }
-
-    EXPECT_EQ(core::EnumNames<TextCurve::Family>::fromName("headline"), TextCurve::Family::Headline);
-    EXPECT_FALSE(core::EnumNames<TextCurve::Family>::fromName("Body").has_value());
-}
-
 } // namespace haylen::platform

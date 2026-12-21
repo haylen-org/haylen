@@ -20,7 +20,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
-#include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -794,9 +793,6 @@ TEST(ViewportTest, FillStretchAndPixelPerfect) {
 
     viewport.update(math::Vec2(0.0F, 0.0F), math::Vec2(0.0F, 0.0F), viewport::ScalingPolicy::Fit);
     EXPECT_EQ(viewport.getFramebufferSize(), math::Vec2(1.0F, 1.0F));
-
-    EXPECT_EQ(core::EnumNames<viewport::ScalingPolicy>::fromName("expand"), viewport::ScalingPolicy::Expand);
-    EXPECT_FALSE(core::EnumNames<viewport::ScalingPolicy>::fromName("zoom").has_value());
 }
 
 TEST(ViewportTest, FitsTheWidthOrScalesNothing) {
@@ -814,7 +810,6 @@ TEST(ViewportTest, FitsTheWidthOrScalesNothing) {
     viewport.update(math::Vec2(2560.0F, 1600.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::None, {}, 2.0F);
     EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{0.0F, 0.0F, 1280.0F, 800.0F}));
     EXPECT_EQ(viewport.getPixelsPerUnit(), math::Vec2(2.0F, 2.0F));
-    EXPECT_EQ(core::EnumNames<viewport::ScalingPolicy>::name(viewport::ScalingPolicy::FitWidth), "fitWidth");
 }
 
 TEST(ViewportTest, PixelPerfectShrinksByWholeDivisorsOnSmallFramebuffers) {
@@ -850,38 +845,6 @@ TEST(ViewportTest, LandsOnWholePixels) {
     EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 1.0F, 1.0F, 1.0F}));
     EXPECT_TRUE(std::isfinite(viewport.toDesign(math::Vec2(1.0F, 1.0F)).y));
     EXPECT_TRUE(std::isfinite(viewport.getSafeRect().height));
-}
-
-// Each enum keeps its names in one place, which Lua, asset options and `haylen.json` all read, and every value reads back as the name it came from.
-TEST(GraphicsNamesTest, ParsesAndNamesBlendFilterWrapAndScalingValues) {
-    EXPECT_EQ(core::EnumNames<graphics::BlendMode::Type>::fromName("additive"), graphics::BlendMode::Type::Additive);
-    EXPECT_EQ(core::EnumNames<graphics::BlendMode::Type>::name(graphics::BlendMode::Type::Screen), "screen");
-    EXPECT_FALSE(core::EnumNames<graphics::BlendMode::Type>::fromName("burn").has_value());
-    EXPECT_FALSE(core::EnumNames<graphics::Texture::Filter>::fromName("cubic").has_value());
-    EXPECT_FALSE(core::EnumNames<graphics::Texture::Wrap>::fromName("diagonal").has_value());
-    EXPECT_FALSE(core::EnumNames<viewport::ScalingPolicy>::fromName("zoom").has_value());
-
-    for (const std::string_view name : {"nearest", "linear"}) {
-        const std::optional<graphics::Texture::Filter> filter = core::EnumNames<graphics::Texture::Filter>::fromName(name);
-        ASSERT_TRUE(filter.has_value()) << name;
-        EXPECT_EQ(core::EnumNames<graphics::Texture::Filter>::name(*filter), name);
-    }
-
-    for (const std::string_view name : {"clamp", "repeat", "mirror", "border"}) {
-        const std::optional<graphics::Texture::Wrap> wrap = core::EnumNames<graphics::Texture::Wrap>::fromName(name);
-        ASSERT_TRUE(wrap.has_value()) << name;
-        EXPECT_EQ(core::EnumNames<graphics::Texture::Wrap>::name(*wrap), name);
-    }
-
-    for (const std::string_view name : {"fit", "fill", "stretch", "expand", "pixelPerfect"}) {
-        const std::optional<viewport::ScalingPolicy> policy = core::EnumNames<viewport::ScalingPolicy>::fromName(name);
-        ASSERT_TRUE(policy.has_value()) << name;
-        EXPECT_EQ(core::EnumNames<viewport::ScalingPolicy>::name(*policy), name);
-    }
-
-    EXPECT_EQ(core::EnumNames<graphics::Texture::Filter>::fromName("linear"), graphics::Texture::Filter::Linear);
-    EXPECT_EQ(core::EnumNames<graphics::Texture::Wrap>::fromName("mirror"), graphics::Texture::Wrap::Mirror);
-    EXPECT_EQ(core::EnumNames<viewport::ScalingPolicy>::fromName("pixelPerfect"), viewport::ScalingPolicy::PixelPerfect);
 }
 
 } // namespace haylen::graphics

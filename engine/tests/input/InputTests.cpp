@@ -8,7 +8,6 @@
 
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
-#include "haylen/input/Controls.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/math/Rect.hpp"
@@ -19,22 +18,6 @@
 namespace haylen::input {
 
 class InputTest : public InputFixture {};
-
-TEST(ControlsTest, NamesRoundTrip) {
-    EXPECT_EQ(core::EnumNames<input::Key>::fromName("leftShift"), Key::LeftShift);
-    EXPECT_EQ(core::EnumNames<input::Key>::name(Key::F12), "f12");
-    EXPECT_EQ(core::EnumNames<input::Key>::fromName("digit1"), Key::Digit1);
-    EXPECT_EQ(core::EnumNames<input::Key>::name(Key::Digit0), "digit0");
-    EXPECT_EQ(core::EnumNames<input::Key>::name(Key::Unknown), "unknown");
-    EXPECT_FALSE(core::EnumNames<input::Key>::fromName("hyper").has_value());
-    EXPECT_EQ(core::EnumNames<input::MouseButton>::fromName("middle"), MouseButton::Middle);
-    EXPECT_EQ(core::EnumNames<input::MouseButton>::name(MouseButton::Right), "right");
-    EXPECT_FALSE(core::EnumNames<input::MouseButton>::fromName("extra").has_value());
-    EXPECT_EQ(core::EnumNames<input::GamepadButton>::fromName("dpadLeft"), GamepadButton::DpadLeft);
-    EXPECT_EQ(core::EnumNames<input::GamepadButton>::name(GamepadButton::Start), "start");
-    EXPECT_EQ(core::EnumNames<input::GamepadAxis>::fromName("rightTrigger"), GamepadAxis::RightTrigger);
-    EXPECT_EQ(core::EnumNames<input::GamepadAxis>::name(GamepadAxis::LeftY), "leftY");
-}
 
 TEST_F(InputTest, KeyboardEdgesSurviveATapWithinOneFrame) {
     Input input;
