@@ -272,8 +272,7 @@ void WindowsDesktop::followPointer(math::Vec2 pixel, bool inside) {
 }
 
 LRESULT CALLBACK WindowsDesktop::windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    const auto* desktop = static_cast<const WindowsDesktop*>(GetPropW(window, kProperty));
-    return BoundaryGuard::run(__func__, 0, [&] { return desktop->handle(window, message, wParam, lParam); });
+    return BoundaryGuard::run(__func__, 0, [&] { return static_cast<const WindowsDesktop*>(GetPropW(window, kProperty))->handle(window, message, wParam, lParam); });
 }
 
 LRESULT WindowsDesktop::handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam) const {
