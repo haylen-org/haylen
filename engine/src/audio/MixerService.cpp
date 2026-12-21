@@ -24,7 +24,7 @@ MixerService::SharedSound::~SharedSound() {
     client.release();
 }
 
-template <typename Call> decltype(auto) MixerService::refuseInvalid(Call&& call) {
+template <typename Call> auto MixerService::refuseInvalid(Call&& call) {
     try {
         return std::forward<Call>(call)();
     } catch (const std::invalid_argument& failure) {

@@ -129,7 +129,7 @@ class MixerService final : public MixerProvider {
     };
 
     // Runs a call of the mixer and turns the values that it refuses into `invalid`.
-    template <typename Call> static decltype(auto) refuseInvalid(Call&& call);
+    template <typename Call> static auto refuseInvalid(Call&& call);
 
     [[nodiscard]] Mixer& getMixer() const;
     [[nodiscard]] Sound toSound(SoundClient sound);
