@@ -22,7 +22,7 @@ namespace haylen::io {
 class Package;
 }
 
-namespace haylen::plugins {
+namespace haylen::tiled {
 
 // Registers the `tiled` asset type for `.tmj` maps, the `tiledWorld` type for `.world` files and the `tiledRules` type for automapping rules.
 class TiledPlugin final : public core::Plugin {
@@ -40,10 +40,10 @@ class TiledPlugin final : public core::Plugin {
     static void applyColorKey(graphics::Image& image, math::Color key);
 
     // Decodes the keyed images of the tilesets and image layers of a map on a worker thread, names the others as dependencies, and hands the map its textures on the frame thread.
-    [[nodiscard]] static std::vector<tiled::Map2D::Image> getDrawnImages(const tiled::Map2D& map);
-    static void decodeKeyedImages(const tiled::Map2D& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images);
-    static void addImageDependencies(const tiled::Map2D& map, const core::Json& textureJson, std::vector<assets::Manager::Dependency>& needed);
-    static void attachImages(tiled::Map2D& map, const std::map<std::string, graphics::TextureImage>& keyed, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson);
+    [[nodiscard]] static std::vector<Map2D::Image> getDrawnImages(const Map2D& map);
+    static void decodeKeyedImages(const Map2D& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images);
+    static void addImageDependencies(const Map2D& map, const core::Json& textureJson, std::vector<assets::Manager::Dependency>& needed);
+    static void attachImages(Map2D& map, const std::map<std::string, graphics::TextureImage>& keyed, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson);
 
     // The options of a map: those of its textures and the `project` whose property types it reads.
     [[nodiscard]] static std::vector<std::string> getMapOptions();
@@ -52,4 +52,4 @@ class TiledPlugin final : public core::Plugin {
     [[nodiscard]] static core::Json getTextureOptions(const core::Json& options);
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::tiled

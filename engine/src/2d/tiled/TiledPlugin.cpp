@@ -1,4 +1,4 @@
-#include "plugins/TiledPlugin.hpp"
+#include "2d/tiled/TiledPlugin.hpp"
 
 #include <algorithm>
 #include <map>
@@ -25,7 +25,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 
-namespace haylen::plugins {
+namespace haylen::tiled {
 
 void TiledPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.tiled");
@@ -34,12 +34,12 @@ void TiledPlugin::define(core::PluginDefinition& definition) {
 }
 
 struct TiledPlugin::DecodedMap {
-    tiled::Map2D map;
+    Map2D map;
     std::map<std::string, graphics::TextureImage> keyed;
 };
 
 struct TiledPlugin::DecodedRules {
-    std::shared_ptr<tiled::AutoMapper> mapper;
+    std::shared_ptr<AutoMapper> mapper;
     std::map<std::string, graphics::TextureImage> keyed;
 };
 
@@ -55,13 +55,13 @@ void TiledPlugin::applyColorKey(graphics::Image& image, math::Color key) {
 }
 
 // The images of the tilesets of special automapping tiles never draw, so they stay unread, since the tileset Tiled adds for them names an image of the editor.
-std::vector<tiled::Map2D::Image> TiledPlugin::getDrawnImages(const tiled::Map2D& map) {
+std::vector<Map2D::Image> TiledPlugin::getDrawnImages(const Map2D& map) {
     std::set<std::string> skipped;
-    for (const tiled::Map2D::TilesetReference& reference : map.tilesets) {
-        const tiled::Tileset& tileset = *reference.tileset;
+    for (const Map2D::TilesetReference& reference : map.tilesets) {
+        const Tileset& tileset = *reference.tileset;
         // clang-format off
         const bool special = tileset.tileCount > 0 && std::ranges::all_of(std::views::iota(0, tileset.tileCount), [&tileset](int id) {
-            const tiled::Tile* tile = tileset.findTile(static_cast<std::uint32_t>(id));
+            const Tile* tile = tileset.findTile(static_cast<std::uint32_t>(id));
             return tile != nullptr && tile->properties.has("MatchType");
         });
         // clang-format on
@@ -73,14 +73,14 @@ std::vector<tiled::Map2D::Image> TiledPlugin::getDrawnImages(const tiled::Map2D&
         }
     }
 
-    std::vector<tiled::Map2D::Image> drawn = map.getImages();
-    std::erase_if(drawn, [&skipped](const tiled::Map2D::Image& entry) { return skipped.contains(entry.path); });
+    std::vector<Map2D::Image> drawn = map.getImages();
+    std::erase_if(drawn, [&skipped](const Map2D::Image& entry) { return skipped.contains(entry.path); });
     return drawn;
 }
 
 // Only the images with a color key decode with the map, since their pixels differ from the file, and the others load through the texture cache as dependencies.
-void TiledPlugin::decodeKeyedImages(const tiled::Map2D& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images) {
-    for (const tiled::Map2D::Image& entry : getDrawnImages(map)) {
+void TiledPlugin::decodeKeyedImages(const Map2D& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images) {
+    for (const Map2D::Image& entry : getDrawnImages(map)) {
         if (!entry.transparentColor || images.contains(entry.path)) {
             continue;
         }
@@ -95,8 +95,8 @@ void TiledPlugin::decodeKeyedImages(const tiled::Map2D& map, const io::Package& 
     }
 }
 
-void TiledPlugin::addImageDependencies(const tiled::Map2D& map, const core::Json& textureJson, std::vector<assets::Manager::Dependency>& needed) {
-    for (const tiled::Map2D::Image& entry : getDrawnImages(map)) {
+void TiledPlugin::addImageDependencies(const Map2D& map, const core::Json& textureJson, std::vector<assets::Manager::Dependency>& needed) {
+    for (const Map2D::Image& entry : getDrawnImages(map)) {
         const bool listed = std::ranges::any_of(needed, [&entry](const assets::Manager::Dependency& dependency) { return dependency.path == entry.path; });
         if (!entry.transparentColor && !listed) {
             needed.push_back({.type = "texture", .path = entry.path, .options = textureJson});
@@ -105,12 +105,12 @@ void TiledPlugin::addImageDependencies(const tiled::Map2D& map, const core::Json
 }
 
 // Images without a color key share the texture cache, which loaded them as dependencies, and keyed images stay private to the map. The skipped images of special tiles have no texture.
-void TiledPlugin::attachImages(tiled::Map2D& map, const std::map<std::string, graphics::TextureImage>& keyed, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson) {
+void TiledPlugin::attachImages(Map2D& map, const std::map<std::string, graphics::TextureImage>& keyed, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson) {
     const graphics::Texture::Options options = graphics::TextureAssetOptions::read(textureJson);
-    const std::vector<tiled::Map2D::Image> drawn = getDrawnImages(map);
+    const std::vector<Map2D::Image> drawn = getDrawnImages(map);
     // clang-format off
     map.attachTextures([&](const std::string& path) {
-        const auto image = std::ranges::find(drawn, path, &tiled::Map2D::Image::path);
+        const auto image = std::ranges::find(drawn, path, &Map2D::Image::path);
         if (image == drawn.end()) {
             return graphics::Texture();
         }
@@ -139,7 +139,7 @@ core::Json TiledPlugin::getTextureOptions(const core::Json& options) {
 
 void TiledPlugin::start(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<tiled::Map2D>, std::shared_ptr<DecodedMap>, tiled::Map2D>({
+    engine.getAssets().addType<std::shared_ptr<Map2D>, std::shared_ptr<DecodedMap>, Map2D>({
         .name = "tiled",
         .extensions = {".tmj"},
         .options = getMapOptions(),
@@ -161,9 +161,9 @@ void TiledPlugin::start(core::Engine& engine) {
             const auto reader = [&package](const std::string& path) { return core::JsonValidator::parse(package.readAssetText(path), path); };
             auto decoded = std::make_shared<DecodedMap>();
             const graphics::Texture::Options options = graphics::TextureAssetOptions::read(getTextureOptions(request.options));
-            decoded->map = tiled::Map2D::parse(core::Json::parse(request.bytes.begin(), request.bytes.end()), request.path, reader);
+            decoded->map = Map2D::parse(core::Json::parse(request.bytes.begin(), request.bytes.end()), request.path, reader);
             if (request.options.contains("project")) {
-                decoded->map.applyPropertyTypes(tiled::PropertyTypes::parse(reader(request.options.at("project").get<std::string>())));
+                decoded->map.applyPropertyTypes(PropertyTypes::parse(reader(request.options.at("project").get<std::string>())));
             }
 
             decodeKeyedImages(decoded->map, package, options, decoded->keyed);
@@ -171,7 +171,7 @@ void TiledPlugin::start(core::Engine& engine) {
         },
         .finalize = [&manager = engine.getAssets(), &device = engine.getGraphics()](std::shared_ptr<DecodedMap> decoded, const assets::Manager::Request& request) {
             attachImages(decoded->map, decoded->keyed, manager, device, getTextureOptions(request.options));
-            return std::make_shared<tiled::Map2D>(std::move(decoded->map));
+            return std::make_shared<Map2D>(std::move(decoded->map));
         },
         .dependencies = [](const std::shared_ptr<DecodedMap>& decoded, const assets::Manager::Request& request) {
             std::vector<assets::Manager::Dependency> needed;
@@ -179,7 +179,7 @@ void TiledPlugin::start(core::Engine& engine) {
             return needed;
         },
     }, getLifetime());
-    engine.getAssets().addType<std::shared_ptr<tiled::AutoMapper>, std::shared_ptr<DecodedRules>, tiled::AutoMapper>({
+    engine.getAssets().addType<std::shared_ptr<AutoMapper>, std::shared_ptr<DecodedRules>, AutoMapper>({
         .name = "tiledRules",
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
         .normalize = [&manager = engine.getAssets()](const core::Json& options) { return manager.normalizeOptions("texture", options); },
@@ -188,16 +188,16 @@ void TiledPlugin::start(core::Engine& engine) {
             const auto readText = [&package](const std::string& path) { return package.readAssetText(path); };
             const auto readJson = [&package](const std::string& path) { return core::JsonValidator::parse(package.readAssetText(path), path); };
             auto decoded = std::make_shared<DecodedRules>();
-            decoded->mapper = std::make_shared<tiled::AutoMapper>(tiled::AutoMapper::load(request.path, readText, readJson));
+            decoded->mapper = std::make_shared<AutoMapper>(AutoMapper::load(request.path, readText, readJson));
             const graphics::Texture::Options options = graphics::TextureAssetOptions::read(request.options);
-            for (const tiled::AutoMapper::RuleMap& ruleMap : decoded->mapper->getRuleMaps()) {
+            for (const AutoMapper::RuleMap& ruleMap : decoded->mapper->getRuleMaps()) {
                 decodeKeyedImages(*ruleMap.map, package, options, decoded->keyed);
             }
 
             return decoded;
         },
         .finalize = [&manager = engine.getAssets(), &device = engine.getGraphics()](std::shared_ptr<DecodedRules> decoded, const assets::Manager::Request& request) {
-            for (const tiled::AutoMapper::RuleMap& ruleMap : decoded->mapper->getRuleMaps()) {
+            for (const AutoMapper::RuleMap& ruleMap : decoded->mapper->getRuleMaps()) {
                 attachImages(*ruleMap.map, decoded->keyed, manager, device, request.options);
             }
 
@@ -205,24 +205,24 @@ void TiledPlugin::start(core::Engine& engine) {
         },
         .dependencies = [](const std::shared_ptr<DecodedRules>& decoded, const assets::Manager::Request& request) {
             std::vector<assets::Manager::Dependency> needed;
-            for (const tiled::AutoMapper::RuleMap& ruleMap : decoded->mapper->getRuleMaps()) {
+            for (const AutoMapper::RuleMap& ruleMap : decoded->mapper->getRuleMaps()) {
                 addImageDependencies(*ruleMap.map, request.options, needed);
             }
 
             return needed;
         },
     }, getLifetime());
-    engine.getAssets().addType<std::shared_ptr<tiled::World>, std::shared_ptr<tiled::World>, tiled::World>({
+    engine.getAssets().addType<std::shared_ptr<World>, std::shared_ptr<World>, World>({
         .name = "tiledWorld",
         .extensions = {".world"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) {
             const std::vector<std::string> files = request.package->listAssets(io::Path::directory(request.path));
-            return std::make_shared<tiled::World>(tiled::World::parse(core::Json::parse(request.bytes.begin(), request.bytes.end()), request.path, files));
+            return std::make_shared<World>(World::parse(core::Json::parse(request.bytes.begin(), request.bytes.end()), request.path, files));
         },
-        .finalize = [](std::shared_ptr<tiled::World> world, const assets::Manager::Request&) { return world; },
+        .finalize = [](std::shared_ptr<World> world, const assets::Manager::Request&) { return world; },
     }, getLifetime());
     // clang-format on
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::tiled

@@ -223,6 +223,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/tiled/ObjectFactories.cpp
   src/2d/tiled/Properties.cpp
   src/2d/tiled/PropertyTypes.cpp
+  src/2d/tiled/TiledPlugin.cpp
   src/2d/tiled/Tileset.cpp
   src/2d/tiled/WangSet.cpp
   src/2d/tiled/World.cpp
@@ -864,7 +865,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Nodes2DPlugin.cpp
   src/plugins/Nodes3DPlugin.cpp
   src/plugins/Physics3DPlugin.cpp
-  src/plugins/TiledPlugin.cpp
   src/scenes/PluginScene.cpp
   src/scenes/SceneTypesService.cpp
   src/scenes/ScenesPlugin.cpp

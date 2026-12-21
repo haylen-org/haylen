@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "2d/tiled/TiledPlugin.hpp"
 #include "content/ContentPlugin.hpp"
 #include "content/HttpTransportPlugin.hpp"
 #include "conversation/ConversationPlugin.hpp"
@@ -33,7 +34,6 @@
 #include "platform/LaunchStack.hpp"
 #include "platform/ReturnHoldPlugin.hpp"
 #include "platform/RuntimeServices.hpp"
-#include "plugins/TiledPlugin.hpp"
 #include "scenes/ScenesPlugin.hpp"
 #include "timers/TimersPlugin.hpp"
 #include "tweens/TweensPlugin.hpp"
@@ -57,7 +57,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<particles2d::Particles2DPlugin>());
     set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(setup)));
     set.addBuiltIn(std::make_unique<graphics::VideoPlugin>());
-    set.addBuiltIn(std::make_unique<TiledPlugin>());
+    set.addBuiltIn(std::make_unique<tiled::TiledPlugin>());
     set.addBuiltIn(std::make_unique<Nodes2DPlugin>());
     set.addBuiltIn(std::make_unique<GltfPlugin>());
     set.addBuiltIn(std::make_unique<Nodes3DPlugin>());
