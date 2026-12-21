@@ -13,7 +13,7 @@
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {

@@ -14,9 +14,9 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "platform/ConsoleRelay.hpp"
-#include "platform/Player.hpp"
-#include "platform/Process.hpp"
-#include "platform/headless/HeadlessPlayer.hpp"
+#include "runtime/Player.hpp"
+#include "runtime/Process.hpp"
+#include "runtime/headless/Player.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLoop.hpp"
 #include "support/LogListener.hpp"
@@ -181,7 +181,7 @@ TEST(DevelopmentConnectionTest, PlaysALaunchedAppInDevelopmentWithTheServerItNam
     // clang-format on
 
     const test::TemporaryDirectory data;
-    EXPECT_EQ(haylen::platform::HeadlessPlayer::run({.package = launcher.getPath(), .frames = 600, .dataDirectory = data.getPath()}), 7);
+    EXPECT_EQ(haylen::platform::headless::Player::run({.package = launcher.getPath(), .frames = 600, .dataDirectory = data.getPath()}), 7);
     const std::vector<haylen::core::Json> messages = server.getMessages();
     EXPECT_TRUE(std::ranges::any_of(messages, [](const haylen::core::Json& message) { return message.at("type") == "hello"; }));
 }

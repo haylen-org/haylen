@@ -30,10 +30,10 @@
 #include "platform/ContractScreen.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/NativeViews.hpp"
-#include "platform/NativeWindow.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "platform/SystemStateService.hpp"
+#include "runtime/NativeWindow.hpp"
 
 namespace haylen::platform {
 

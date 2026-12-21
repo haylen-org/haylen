@@ -1,0 +1,175 @@
+#include "runtime/windows/Services.hpp"
+
+#include <windows.h>
+
+#include <knownfolders.h>
+#include <shlobj.h>
+
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "content/FolderStoreFiles.hpp"
+#include "haylen/content/Bootstrap.hpp"
+#include "haylen/content/BundledPackage.hpp"
+#include "haylen/io/Package.hpp"
+#include "io/CompositePackage.hpp"
+#include "platform/ClipboardService.hpp"
+#include "platform/DesktopService.hpp"
+#include "platform/GamepadsService.hpp"
+#include "platform/OutputsService.hpp"
+#include "platform/SystemDisplaysService.hpp"
+#include "platform/SystemService.hpp"
+#include "platform/TextInputService.hpp"
+#include "platform/VideoDecodersService.hpp"
+#include "runtime/AccessibilityService.hpp"
+#include "runtime/CrashReportsService.hpp"
+#include "runtime/NativeWindow.hpp"
+#include "runtime/SystemFontReader.hpp"
+#include "runtime/SystemFontsService.hpp"
+#include "runtime/UserDataService.hpp"
+#include "runtime/sdl/Clipboard.hpp"
+#include "runtime/sdl/Runtime.hpp"
+#include "runtime/sdl/WindowService.hpp"
+#include "runtime/windows/Accessibility.hpp"
+#include "runtime/windows/AccessibilitySettings.hpp"
+#include "runtime/windows/Battery.hpp"
+#include "runtime/windows/Desktop.hpp"
+#include "runtime/windows/Fonts.hpp"
+#include "runtime/windows/Languages.hpp"
+#include "runtime/windows/Links.hpp"
+#include "runtime/windows/Memory.hpp"
+#include "runtime/windows/Messages.hpp"
+#include "runtime/windows/Network.hpp"
+#include "runtime/windows/PowerSaving.hpp"
+#include "runtime/windows/System.hpp"
+#include "runtime/windows/Theme.hpp"
+#include "runtime/windows/TimeZone.hpp"
+#include "runtime/windows/VideoDecoder.hpp"
+
+namespace haylen::platform::windows {
+
+void Services::provide(RuntimePlugin& runtime) {
+    CrashReportsService::install(runtime);
+    // clang-format off
+    const auto system = std::make_shared<SystemService>("windows", &System::getInfo, [] { return true; }, [] { return true; });
+    // clang-format on
+    const auto userData = std::make_shared<UserDataService>(&Services::getUserDataDirectory, nullptr, nullptr);
+    const auto displays = std::make_shared<SystemDisplaysService>(&Desktop::getDisplays, &Desktop::getWindowDisplayId, &Desktop::getFrame);
+    const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &Desktop::setStyle});
+    runtime.addCapability(window);
+    const auto accessibility = std::make_shared<Accessibility>();
+    const auto windowsDesktop = std::make_shared<Desktop>(accessibility);
+    // clang-format off
+    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{
+        .style = [window](const WindowStyle& value) { window->setStyle(value); },
+        .background = &Services::setWindowBackground,
+        .frame = &Desktop::setFrame,
+        .passthrough = [windowsDesktop](Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions) { windowsDesktop->setPassthrough(mode, regions); },
+        .drag = &Desktop::startDrag,
+        .watch = [windowsDesktop] { windowsDesktop->watch(); },
+        .update = [windowsDesktop] { windowsDesktop->update(); },
+        .nativeWindow = &Services::getNativeWindow});
+    // clang-format on
+    const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
+    const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});
+    const auto textInput = std::make_shared<TextInputService>(&sdl::Runtime::getPlayingTextInput);
+    const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport});
+    runtime.provide(port::Provision::of(window));
+    runtime.provide(port::Provision::of(clipboard));
+    runtime.provide(port::Provision::of(gamepads));
+    runtime.provide(port::Provision::of(textInput));
+    runtime.provide(port::Provision::of(outputs));
+    runtime.provide(port::Provision::of(system));
+    runtime.provide(port::Provision::of(desktop));
+    runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(displays));
+    runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&Services::openVideo)));
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(
+        [accessibility] { return accessibility->isWanted(); },
+        [accessibility](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { accessibility->update(elements, changes); },
+        [accessibility](std::string_view text, bool interrupt) { accessibility->announce(text, interrupt); },
+        AccessibilityService::LiveRegions::Platform)));
+    // clang-format on
+    runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&Fonts::find, &SystemFontReader::read)));
+    runtime.provide(port::Provision::of(std::make_shared<Links>()));
+
+    const auto messages = std::make_shared<Messages>();
+    runtime.addObserver(std::make_unique<Languages>(messages));
+    runtime.addObserver(std::make_unique<TimeZone>(messages));
+    runtime.addObserver(std::make_unique<Battery>(messages));
+    runtime.addObserver(std::make_unique<PowerSaving>(messages));
+    runtime.addObserver(std::make_unique<Theme>(messages));
+    runtime.addObserver(std::make_unique<AccessibilitySettings>(messages));
+    runtime.addObserver(std::make_unique<Network>());
+    runtime.addObserver(std::make_unique<Memory>());
+}
+
+std::shared_ptr<io::Package> Services::openBundledPackage() {
+    std::wstring executable(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
+        if (length < executable.size()) {
+            executable.resize(length);
+            break;
+        }
+
+        executable.resize(executable.size() * 2);
+    }
+
+    const std::filesystem::path directory = std::filesystem::path(executable).parent_path();
+    // A release build plays only the release next to it, while a development build may also ship its package as a zip.
+    const content::Bootstrap* bootstrap = content::Bootstrap::find();
+    if (bootstrap != nullptr || std::filesystem::is_directory(directory / "app")) {
+        // The shards of the packs that a store installs on their own, such as the expansions of a desktop game, land in `packs` next to the release.
+        std::shared_ptr<io::Package> files = io::Package::openDirectory(directory / "app");
+        if (std::filesystem::is_directory(directory / "packs")) {
+            files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{files, io::Package::openDirectory(directory / "packs")});
+        }
+
+        return content::BundledPackage::open(std::move(files), bootstrap, [](std::string_view identifier) { return std::make_unique<content::FolderStoreFiles>(getContentStoreDirectory(identifier)); });
+    }
+
+    return io::Package::open(directory / "app.zip");
+}
+
+std::filesystem::path Services::getUserDataDirectory(std::string_view identifier) {
+    PWSTR folder = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &folder))) {
+        CoTaskMemFree(folder);
+        throw std::runtime_error("The application data folder could not be found.");
+    }
+
+    std::filesystem::path path(folder);
+    CoTaskMemFree(folder);
+    return path / std::string(identifier);
+}
+
+// Downloaded content is large and comes back with a download, so it stays on the machine instead of roaming with the profile.
+std::filesystem::path Services::getContentStoreDirectory(std::string_view identifier) {
+    PWSTR folder = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &folder))) {
+        CoTaskMemFree(folder);
+        throw std::runtime_error("The local application data folder could not be found.");
+    }
+
+    std::filesystem::path path(folder);
+    CoTaskMemFree(folder);
+    return path / std::string(identifier) / "Content";
+}
+
+// Windows shows the frames that the app drew, so the window needs no color of its own.
+void Services::setWindowBackground(const math::Color&) {}
+
+std::unique_ptr<NativeVideoDecoder> Services::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
+    return std::make_unique<VideoDecoder>(std::move(file), path);
+}
+
+HaylenNativeWindow Services::getNativeWindow() {
+    return {.handle = NativeWindow::getHandle(), .display = nullptr};
+}
+
+} // namespace haylen::platform::windows

@@ -5,9 +5,9 @@ from haylen.core.repository import Repository
 
 
 class SdlConditionsTest:
-    """The SDL layer holds only SDL, so a condition on the system in a source of `engine/src/platform/sdl` only chooses what SDL itself offers on that system, such as its hints, its subsystems, the properties of its windows or the context of OpenGL that it makes. What a platform does around SDL reaches the layer as a service or as a part that the entry of the platform hands the runtime, and lives in the folders of the platforms, such as `sdl/apple` and `sdl/linux`."""
+    """The SDL layer holds only SDL, so a condition on the system in a source of `engine/src/runtime/sdl` only chooses what SDL itself offers on that system, such as its hints, its subsystems, the properties of its windows or the context of OpenGL that it makes. What a platform does around SDL reaches the layer as a service or as a part that the entry of the platform hands the runtime, and lives in the folders of the platforms, such as `sdl/apple` and `sdl/linux`."""
 
-    FOLDER = Repository.ENGINE / "src" / "platform" / "sdl"
+    FOLDER = Repository.ENGINE / "src" / "runtime" / "sdl"
     CONDITION = re.compile(r"^\s*#\s*(?:if|ifdef|ifndef|elif)\b\s*(.*?)\s*$", re.MULTILINE)
     SYSTEM_MACRO = re.compile(r"\b(?:_WIN32|_WIN64|__APPLE__|__MACH__|TARGET_OS_\w+|__ANDROID__|__EMSCRIPTEN__|__linux__|__unix__)\b")
     # Each condition that a source may hold, with the resource of SDL that it chooses.

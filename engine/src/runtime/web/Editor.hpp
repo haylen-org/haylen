@@ -1,0 +1,121 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "haylen/core/EmbeddingClient.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/io/Package.hpp"
+
+namespace haylen::core {} // namespace haylen::core
+
+namespace haylen::platform {
+class Engine;
+}
+
+namespace haylen::platform::web {
+
+// The editor contract of the page, which the `HaylenEditorHost` of `platform/web/haylen-runtime.js` makes its requests through, each with the id of its request where it answers later. The editor learns when apps start and stop and how their frames perform, and it edits the files of the package that plays, under its overlay, as atomic batches that each make a new revision of the package. The requests that answer a number answer -1 when they fail, with the error kept for `getLastError`. The runtime of a release, which carries the bootstrap of its app, plays only its protected release and refuses every request that edits or runs a package.
+class Editor final {
+  public:
+    // The empty package that a page fills file by file, which a page of the editor plays from its start until its first project, under the identifier of the location of the editor.
+    [[nodiscard]] static std::shared_ptr<io::Package> createEditorPackage();
+
+    // The player reports without a data pointer, so these reach the editor of the process through the process.
+    static void hearPlayer(const core::EmbeddingClient::Report& report);
+    static void hearReload(const core::Json& report);
+
+    // Hears the reports of the player, which tell the page when an app starts, with the error that stopped its start, or failed to start, and when it stops, pass it frame statistics about once per second and answer the requests of the editor to apply changes once a frame applied them. A start answers the request of the editor that ran the app.
+    void hear(const core::EmbeddingClient::Report& report);
+
+    // Passes the report of every batch of changes that hot reload applied to the page.
+    void reportReloaded(const core::Json& report);
+
+    // The last error of a request, as the JSON `{code, message}`, which the page rejects the request with.
+    [[nodiscard]] const char* getLastError() const noexcept;
+
+    // The edits are a JSON list of operations whose bytes are buffers of the table. The `applyChanges` request hands the paths that the batches touched to hot reload in development, or restarts the app otherwise.
+    int edit(const char* operations, const std::uint32_t* buffers, int count);
+    int clearFiles();
+    int applyChanges(double request);
+    int runFiles(double request);
+    int loadZip(double request, const std::uint8_t* bytes, int size);
+    int stopApp();
+    void inspect(double request, const char* path);
+
+    // Queues a line of the developer console from the page, whose result reaches the page in the next frame.
+    void runConsoleLine(double id, const char* line);
+
+  private:
+    static constexpr double kStatsInterval = 1000.0;
+
+    // A request whose answer waits for a frame or a start, with the revision of the package it applies.
+    struct PendingRequest {
+        double request = 0.0;
+        int revision = 0;
+    };
+
+    // One step of a batch of edits, checked before any of them applies.
+    struct Edit {
+        enum class Kind : std::uint8_t {
+            Write,
+            Remove,
+            Rename,
+        };
+
+        Kind kind = Kind::Write;
+        std::string path{};
+        std::string target{};
+        std::vector<std::uint8_t> bytes{};
+    };
+
+    // The edits by the `op` that the requests of the editor contract name them with.
+    class EditOperations final : public core::EnumTable<Edit::Kind, EditOperations> {
+      public:
+        static constexpr std::array<Entry, 3> kNames{{{"write", Value::Write}, {"remove", Value::Remove}, {"rename", Value::Rename}}};
+    };
+
+    // The sizes of the files of a package by their paths.
+    using FileSizes = std::map<std::string, std::uint64_t, std::less<>>;
+
+    void reportStarted(core::Engine& engine);
+    void reportStartFailed(const core::Json& error);
+    static void reportStopped() noexcept;
+    void reportFrame(core::Engine& engine);
+
+    // Answers the requests of the editor to apply changes once a frame applied them, with what hot reload did in that frame. A frame that runs while changes still wait answers nothing.
+    void finishFrame();
+    [[nodiscard]] core::Json findReport(int applied) const;
+
+    [[nodiscard]] static std::vector<Edit> readEdits(const char* operations, std::span<const std::vector<std::byte>> contents);
+    [[nodiscard]] static std::string readPath(const core::Json& operation, const char* key);
+    [[nodiscard]] static std::string editorLocation();
+    static void checkEdits(const std::vector<Edit>& edits);
+    [[nodiscard]] static FileSizes measure(const io::Package& package);
+
+    // Refuses a package that would hold more files or bytes than the project budget of the page, `Module.haylen.projectBudget`.
+    static void checkBudget(const FileSizes& files);
+    static void completeRequest(double request, bool ok, const core::Json& result);
+    static void requireEditable();
+    static void requirePlaying();
+    [[nodiscard]] static core::Json getFrameStatistics(core::Engine& engine);
+
+    // The paths the page changed since its last `applyChanges`, the revision of the package, the requests that wait for their answer and the reports of hot reload of the frame that runs.
+    std::vector<std::string> touched;
+    int revision = 0;
+    std::vector<PendingRequest> pendingApplies;
+    std::vector<PendingRequest> pendingRuns;
+    std::vector<core::Json> frameReports;
+    std::string lastError;
+    double lastStats = 0.0;
+};
+
+} // namespace haylen::platform::web

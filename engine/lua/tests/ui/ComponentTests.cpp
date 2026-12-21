@@ -25,7 +25,7 @@
 #include "haylen/ui/CollectionSource.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaComponentFixture.hpp"
 #include "support/LuaFixture.hpp"

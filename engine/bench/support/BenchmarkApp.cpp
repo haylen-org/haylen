@@ -8,8 +8,8 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
-#include "platform/EmbeddingService.hpp"
-#include "platform/Player.hpp"
+#include "runtime/EmbeddingService.hpp"
+#include "runtime/Player.hpp"
 
 namespace haylen::bench {
 

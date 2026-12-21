@@ -241,7 +241,7 @@ function(haylen_add_app target)
   if(WIN32)
     list(APPEND sources "${HAYLEN_ENGINE_DIR}/src/gpu/windows/GpuPreferenceExports.cpp")
   elseif(APPLE)
-    list(APPEND sources "${HAYLEN_ENGINE_DIR}/src/platform/apple/AppleProgram.cpp")
+    list(APPEND sources "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Program.cpp")
   endif()
 
   # The generator expression keeps multi-config generators such as Xcode and Visual Studio from adding a folder per configuration.

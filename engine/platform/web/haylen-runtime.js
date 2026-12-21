@@ -393,7 +393,7 @@ class HaylenPluginLibraries {
     }
 }
 
-// The WebTransport sessions that the app opened through `haylen.net`, by the id that `BrowserWebTransports.cpp` gave them, which the runtime opens itself on the page as in the Worker mode, since browsers offer WebTransport to workers too. Each session opens two bidirectional streams once it is ready, in the order of `WebTransportConnection.Stream` of the plugin contract, the first for the messages that keep their order and the second for those that need not wait for them, and sends the rest as datagrams. Their events reach the app on its next frame.
+// The WebTransport sessions that the app opened through `haylen.net`, by the id that `WebTransports.cpp` gave them, which the runtime opens itself on the page as in the Worker mode, since browsers offer WebTransport to workers too. Each session opens two bidirectional streams once it is ready, in the order of `WebTransportConnection.Stream` of the plugin contract, the first for the messages that keep their order and the second for those that need not wait for them, and sends the rest as datagrams. Their events reach the app on its next frame.
 class HaylenWebTransports {
     static kStatsMilliseconds = 1000;
 
@@ -913,7 +913,7 @@ class HaylenUserData {
     }
 }
 
-// The mixer of the audio outputs that `BrowserAudioOutput.cpp` drives, one per audio device of the engine, which mixes blocks of interleaved samples and posts them to the processor of the output through the port that the page hands it. The processor answers with the frames it played and the buffers of the blocks it copied, and the mixer mixes new blocks until the audio queued ahead of the output is back at its target, so neither shared memory nor threads are needed. The page side owns the audio context and the node of each output. A context or a processor that the browser refuses reaches the engine through `haylen_web_audio_failed`, which leaves the app without sound with the reason in its log, on the page and in the Worker mode alike.
+// The mixer of the audio outputs that `AudioOutput.cpp` drives, one per audio device of the engine, which mixes blocks of interleaved samples and posts them to the processor of the output through the port that the page hands it. The processor answers with the frames it played and the buffers of the blocks it copied, and the mixer mixes new blocks until the audio queued ahead of the output is back at its target, so neither shared memory nor threads are needed. The page side owns the audio context and the node of each output. A context or a processor that the browser refuses reaches the engine through `haylen_web_audio_failed`, which leaves the app without sound with the reason in its log, on the page and in the Worker mode alike.
 class HaylenMixer {
     constructor(runtime) {
         this.runtime = runtime;
@@ -1025,7 +1025,7 @@ class HaylenMixer {
     }
 }
 
-// The videos of the engine that `WebVideoDecoder.cpp` reads, which play in elements of the page side. On the page the engine reads their pictures and sound from the elements, and in the Worker mode from what the page posts: the newest picture of each video as an `ImageBitmap`, which the worker draws into a canvas of the size the engine asks for, what the element knows and its sound.
+// The videos of the engine that `VideoDecoder.cpp` reads, which play in elements of the page side. On the page the engine reads their pictures and sound from the elements, and in the Worker mode from what the page posts: the newest picture of each video as an `ImageBitmap`, which the worker draws into a canvas of the size the engine asks for, what the element knows and its sound.
 class HaylenVideoDecoder {
     constructor(runtime) {
         this.runtime = runtime;

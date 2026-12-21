@@ -5,8 +5,8 @@
 #include <utility>
 
 #include "haylen/platform/DevelopmentSession.hpp"
-#include "platform/Player.hpp"
-#include "platform/Process.hpp"
+#include "runtime/Player.hpp"
+#include "runtime/Process.hpp"
 
 namespace haylen::test {
 

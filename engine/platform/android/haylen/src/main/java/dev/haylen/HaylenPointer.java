@@ -5,7 +5,7 @@ import android.view.MotionEvent;
 import android.view.PointerIcon;
 import android.view.View;
 
-// The pointer of a mouse over the app, which `AndroidPointer` of the native side runs: the cursor through `PointerIcon`, the mode `hidden` through the empty icon and the mode `locked` through the pointer capture of the surface. Android holds the capture only while the window has the focus, so the activity captures the pointer again once its window gets the focus back.
+// The pointer of a mouse over the app, which `android::Pointer` of the native side runs: the cursor through `PointerIcon`, the mode `hidden` through the empty icon and the mode `locked` through the pointer capture of the surface. Android holds the capture only while the window has the focus, so the activity captures the pointer again once its window gets the focus back.
 final class HaylenPointer {
     // The icons of `Window::Cursor`, in the order of its values, where the default cursor of Android is the arrow.
     private static final int[] ICONS = {PointerIcon.TYPE_ARROW, PointerIcon.TYPE_ARROW, PointerIcon.TYPE_TEXT, PointerIcon.TYPE_CROSSHAIR, PointerIcon.TYPE_HAND, PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW, PointerIcon.TYPE_VERTICAL_DOUBLE_ARROW, PointerIcon.TYPE_TOP_LEFT_DIAGONAL_DOUBLE_ARROW, PointerIcon.TYPE_TOP_RIGHT_DIAGONAL_DOUBLE_ARROW, PointerIcon.TYPE_ALL_SCROLL, PointerIcon.TYPE_NO_DROP};

@@ -570,7 +570,7 @@ elseif(APPLE)
     target_link_libraries(haylen-miniaudio PUBLIC "-framework AVFoundation")
   endif()
 elseif(HAYLEN_PLATFORM STREQUAL "web")
-  # Browsers play through the AudioWorklet output of the engine, `src/platform/web/BrowserAudioOutput`, so miniaudio keeps only its custom backend there.
+  # Browsers play through the AudioWorklet output of the engine, `src/runtime/web/AudioOutput`, so miniaudio keeps only its custom backend there.
   target_compile_definitions(haylen-miniaudio PUBLIC MA_ENABLE_ONLY_SPECIFIC_BACKENDS MA_ENABLE_CUSTOM)
 elseif(HAYLEN_PLATFORM STREQUAL "linux")
   target_link_libraries(haylen-miniaudio PUBLIC ${CMAKE_DL_LIBS} m pthread)

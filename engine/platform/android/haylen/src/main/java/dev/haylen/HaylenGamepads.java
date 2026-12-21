@@ -9,7 +9,7 @@ import android.os.VibratorManager;
 import android.util.Log;
 import android.view.InputDevice;
 
-// The vibrators of controllers, which `AndroidGamepads` of the native side runs.
+// The vibrators of controllers, which `android::Gamepads` of the native side runs.
 final class HaylenGamepads {
     private HaylenGamepads() {}
 

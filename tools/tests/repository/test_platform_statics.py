@@ -8,29 +8,29 @@ from haylen.core.repository import Repository
 class PlatformStaticsTest:
     """Every capability of a platform is an instance that holds its state, which the runtime or the process keeps, so no source of the platform folders holds a mutable static, neither a static data member nor a static inside a function. The only ones are the root of the process, which the calls of the system without a data pointer reach the instances through, the states of the guards, which the handlers of fatal signals and realtime threads reach without a lock or the root, and the bridge handlers that the native code of an Apple app registers before `haylen_main` starts the process. A static is constant when it is `constexpr`, or `const` itself without a reference, and a constant pointer to a mutable Objective-C class, whose names hold `Mutable`, holds mutable state."""
 
-    FOLDERS = (Repository.ENGINE / "src" / "platform", Repository.ENGINE / "include" / "haylen" / "platform")
+    FOLDERS = (Repository.ENGINE / "src" / "platform", Repository.ENGINE / "src" / "runtime", Repository.ENGINE / "include" / "haylen" / "platform")
     SUFFIXES = frozenset({".h", ".hpp", ".c", ".cpp", ".m", ".mm"})
     # The clients and providers that the contract generator writes keep the descriptions of their types, which the generator owns.
     GENERATED = '// The command "haylen engine contract" generates this file'
     ALLOWED: ClassVar[dict[str, dict[str, str]]] = {
-        "engine/src/platform/Process.hpp": {"current": "The root of the process, which the calls of the system without a data pointer reach the instances of the process through."},
+        "engine/src/runtime/Process.hpp": {"current": "The root of the process, which the calls of the system without a data pointer reach the instances of the process through."},
         "engine/src/platform/BoundaryGuard.hpp": {
             "realtimeFailure": "The failure of a realtime thread, which the guard keeps without a lock until the frame logs it.",
             "droppedFailures": "The failures of realtime threads that the guard drops while one waits for the frame.",
         },
-        "engine/src/platform/CrashGuard.hpp": {
+        "engine/src/runtime/CrashGuard.hpp": {
             "contexts": "The context of a report, which a handler of a fatal signal reads without a lock.",
             "path": "The file of a report, which a handler of a fatal signal writes without a lock.",
             "published": "The context that a handler of a fatal signal reads.",
             "installed": "Whether the handlers of fatal signals are installed.",
             "crashing": "Whether a crash is being reported, which drops a crash during the report.",
         },
-        "engine/src/platform/posix/PosixCrashHandlers.hpp": {
+        "engine/src/runtime/posix/SignalHandlers.hpp": {
             "previousActions": "The actions of the fatal signals before the engine, which a handler of a fatal signal goes on to.",
             "alternateStack": "The stack of the handlers of fatal signals, which a stack overflow leaves them.",
         },
-        "engine/src/platform/windows/WindowsCrashHandlers.hpp": {"previousFilter": "The filter of unhandled exceptions before the engine, which the filter of the engine goes on to."},
-        "engine/src/platform/apple/AppleBridge.hpp": {
+        "engine/src/runtime/windows/ExceptionHandler.hpp": {"previousFilter": "The filter of unhandled exceptions before the engine, which the filter of the engine goes on to."},
+        "engine/src/runtime/apple/Bridge.hpp": {
             "handlers": "The bridge handlers that an app registers before `haylen_main`.",
             "calls": "The calls of those handlers, which they answer from any thread.",
         },

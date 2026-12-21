@@ -14,7 +14,7 @@
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Presentation.hpp"
 #include "platform/NativeViews.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/RecordingScreen.hpp"
 #include "support/UiFixture.hpp"

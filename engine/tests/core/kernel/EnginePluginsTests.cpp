@@ -27,7 +27,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
-#include "platform/Player.hpp"
+#include "runtime/Player.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"

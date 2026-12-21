@@ -11,8 +11,8 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
-#include "platform/Process.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/Process.hpp"
+#include "runtime/headless/Device.hpp"
 
 namespace haylen::bench {
 
@@ -25,7 +25,7 @@ class BenchmarkApp final {
     explicit BenchmarkApp(std::filesystem::path dataDirectory);
 
     // The device, which takes its GPU device maker before the app plays.
-    [[nodiscard]] platform::HeadlessDevice& getDevice() noexcept {
+    [[nodiscard]] platform::headless::Device& getDevice() noexcept {
         return device;
     }
 
@@ -37,7 +37,7 @@ class BenchmarkApp final {
     [[nodiscard]] static std::span<const core::AppPlugins::Entry> getAppPlugins();
     static void addNativeLibraries(platform::NativeLibraries& libraries);
 
-    platform::HeadlessDevice device;
+    platform::headless::Device device;
     std::unique_ptr<platform::Process> process;
 };
 

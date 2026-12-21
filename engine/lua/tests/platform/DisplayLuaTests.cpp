@@ -10,8 +10,8 @@
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Outputs.hpp"
-#include "platform/Process.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/Process.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -226,7 +226,7 @@ TEST_F(DisplayLuaTest, ShowsAnOutputOnAnotherDisplay) {
     test::LuaFixture fixture;
     showOutput(fixture, 1280, 1024);
     ASSERT_EQ(fixture.device().getOutputRequests().size(), 1U);
-    const haylen::platform::HeadlessDevice::OutputRequest& request = fixture.device().getOutputRequests().front();
+    const haylen::platform::headless::Device::OutputRequest& request = fixture.device().getOutputRequests().front();
     EXPECT_EQ(request.display, "side-id");
     EXPECT_FALSE(request.options.fullscreen);
     EXPECT_EQ(request.options.size, (haylen::math::Vec2{800.0F, 600.0F}));

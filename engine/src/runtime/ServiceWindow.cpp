@@ -1,0 +1,273 @@
+#include "runtime/ServiceWindow.hpp"
+
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+#include "haylen/platform/FullscreenTarget.hpp"
+#include "platform/ContractAnswers.hpp"
+#include "platform/ContractDisplays.hpp"
+#include "platform/ContractScreen.hpp"
+#include "platform/ContractWindow.hpp"
+#include "platform/LaunchStack.hpp"
+#include "platform/RuntimeServices.hpp"
+#include "runtime/Player.hpp"
+
+namespace haylen::platform {
+
+bool ServiceWindow::isResizable() const noexcept {
+    return style.resizable;
+}
+
+void ServiceWindow::setResizable(bool value) {
+    style.resizable = value;
+    applyStyle();
+}
+
+void ServiceWindow::setKeyboardVisible(bool value) {
+    textInput.setKeyboardVisible(value);
+}
+
+math::Vec2 ServiceWindow::getFramebufferSize() const noexcept {
+    return window.getFramebufferSize();
+}
+
+float ServiceWindow::getDpiScale() const noexcept {
+    return window.getDpiScale();
+}
+
+bool ServiceWindow::isFullscreen() const noexcept {
+    return window.isFullscreen();
+}
+
+// The window fills the display that shows it, in the mode that the system picks.
+void ServiceWindow::applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) {
+    if (!value) {
+        window.leaveFullscreen(ContractAnswers::make(std::move(callback)));
+        return;
+    }
+
+    applyFullscreenTarget({}, std::move(callback));
+}
+
+// The engine finds the display and the mode among the displays of the platform, and the platform answers whether its window can take them.
+void ServiceWindow::applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) {
+    const FullscreenTarget target = FullscreenTarget::resolve(ContractDisplays::read(systemDisplays), systemDisplays.getWindowDisplayId(), value);
+    window.enterFullscreen(ContractWindow::write(target), ContractAnswers::make(std::move(callback)));
+}
+
+void ServiceWindow::setTitle(std::string_view value) {
+    window.setTitle(value);
+}
+
+void ServiceWindow::setCursor(Cursor value) {
+    window.setCursor(ContractWindow::write(value));
+}
+
+void ServiceWindow::applyMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback) {
+    window.setMouseMode(ContractWindow::write(value), ContractAnswers::make(std::move(callback)));
+}
+
+bool ServiceWindow::canBeTransparent() const noexcept {
+    return window.canBeTransparent();
+}
+
+void ServiceWindow::closeWindow() {
+    window.close();
+}
+
+void ServiceWindow::endSplashScreen(float fadeOutSeconds) {
+    window.endSplashScreen(fadeOutSeconds);
+}
+
+// A launched app quits back to the app that launched it, which takes over the same window.
+void ServiceWindow::requestQuit() {
+    if (!launchStack.isLaunched()) {
+        window.requestClose();
+    }
+}
+
+// An app that another app launched quits back to that app on every platform.
+bool ServiceWindow::canQuit() const noexcept {
+    return launchStack.isLaunched() || window.canQuit();
+}
+
+Orientation ServiceWindow::getOrientation() const {
+    return ContractScreen::read(deviceScreen.getOrientation());
+}
+
+// A screen without the service answers with the sentence of its description.
+void ServiceWindow::applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) {
+    if (!deviceScreen.isPresent()) {
+        callback({.state = SystemAnswer::State::Unsupported, .message = std::string(DeviceScreenClient::kAbsent)});
+        return;
+    }
+
+    deviceScreen.lockOrientation(ContractScreen::write(value), ContractAnswers::make(std::move(callback)));
+}
+
+std::optional<Fold> ServiceWindow::getFold() const {
+    return ContractScreen::read(deviceScreen.getFold());
+}
+
+void ServiceWindow::getCutouts(std::vector<math::Rect2D>& cutouts) const {
+    ContractScreen::read(deviceScreen.getCutouts(), cutouts);
+}
+
+Window::StatusBar ServiceWindow::getStatusBar() const noexcept {
+    return statusBar;
+}
+
+void ServiceWindow::setStatusBar(StatusBar value) {
+    statusBar = value;
+    deviceScreen.setStatusBar(ContractScreen::write(value));
+}
+
+Window::SystemGestures ServiceWindow::getSystemGestures() const noexcept {
+    return systemGestures;
+}
+
+void ServiceWindow::setSystemGestures(SystemGestures value) {
+    systemGestures = value;
+    deviceScreen.setSystemGestures(ContractScreen::write(value));
+}
+
+ServiceWindow::ServiceWindow(core::Kernel& kernel, const LaunchStack& launches) : launchStack(launches), system(RuntimeServices::require<SystemClient>(kernel)), window(RuntimeServices::require<WindowClient>(kernel)), windowSize(RuntimeServices::find<WindowSizeClient>(kernel)), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(kernel)), deviceScreen(RuntimeServices::find<DeviceScreenClient>(kernel)), desktop(RuntimeServices::find<DesktopClient>(kernel)), platformText(RuntimeServices::find<TextInputClient>(kernel)) {}
+
+bool ServiceWindow::hasPointerDevice() const noexcept {
+    return system.hasPointerDevice();
+}
+
+bool ServiceWindow::hasKeyRepeats() const noexcept {
+    return system.hasKeyRepeats();
+}
+
+bool ServiceWindow::isScreenKeptOn() const noexcept {
+    return screenKeptOn;
+}
+
+void ServiceWindow::applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) {
+    screenKeptOn = value;
+    if (value) {
+        window.suspendScreenSaver(ContractAnswers::make(std::move(callback)));
+        return;
+    }
+
+    window.resumeScreenSaver(ContractAnswers::make(std::move(callback)));
+}
+
+int ServiceWindow::getFrameRate() const noexcept {
+    return frameRate;
+}
+
+void ServiceWindow::setFrameRate(int value) {
+    requireFrameRate(value);
+    frameRate = value;
+    window.setFrameRate(value);
+}
+
+float ServiceWindow::getMaxPixelDensity() const noexcept {
+    return maxPixelDensity;
+}
+
+void ServiceWindow::setMaxPixelDensity(float value) {
+    requireMaxPixelDensity(value);
+
+    if (value == maxPixelDensity) {
+        return;
+    }
+
+    maxPixelDensity = value;
+    window.setMaxPixelDensity(value);
+    Player::followSurface();
+}
+
+bool ServiceWindow::isTransparent() const noexcept {
+    return style.transparent;
+}
+
+void ServiceWindow::setTransparent(bool value) {
+    if (value && !canBeTransparent()) {
+        throw std::logic_error("The window opened opaque, so it cannot turn transparent. Set \"window.transparent\" in \"haylen.json\" to open a window that can.");
+    }
+
+    style.transparent = value;
+    applyStyle();
+}
+
+bool ServiceWindow::isDecorated() const noexcept {
+    return style.decorated;
+}
+
+void ServiceWindow::setDecorated(bool value) {
+    style.decorated = value;
+    applyStyle();
+}
+
+bool ServiceWindow::isAlwaysOnTop() const noexcept {
+    return style.alwaysOnTop;
+}
+
+void ServiceWindow::setAlwaysOnTop(bool value) {
+    style.alwaysOnTop = value;
+    applyStyle();
+}
+
+bool ServiceWindow::isShownInTaskbar() const noexcept {
+    return style.shownInTaskbar;
+}
+
+void ServiceWindow::setShowInTaskbar(bool value) {
+    style.shownInTaskbar = value;
+    applyStyle();
+}
+
+bool ServiceWindow::isFocusable() const noexcept {
+    return focusable;
+}
+
+void ServiceWindow::setFocusable(bool value) {
+    focusable = value;
+    window.setFocusable(value);
+}
+
+math::Rect2D ServiceWindow::getFrame() const {
+    return systemDisplays.getWindowFrame();
+}
+
+// A window without a desktop to place it on, such as a window of visionOS in the space around the person, takes the size alone where the platform lets the app ask for one.
+void ServiceWindow::setFrame(const math::Rect2D& value) {
+    if (desktop.isPresent()) {
+        desktop.setWindowFrame(value);
+        return;
+    }
+
+    windowSize.requestSize(value.getSize());
+}
+
+Window::Passthrough ServiceWindow::getMousePassthrough() const noexcept {
+    return passthrough;
+}
+
+// A window without a desktop, such as the screen of a phone, takes every touch and stays where the system shows it.
+void ServiceWindow::setMousePassthrough(Passthrough mode, std::span<const math::Polygon2D::Outline> regions) {
+    passthrough = mode;
+    if (desktop.isPresent()) {
+        desktop.setMousePassthrough(ContractDesktop::write(mode), passthroughRegions.write(regions));
+    }
+}
+
+void ServiceWindow::startDrag() {
+    if (desktop.isPresent()) {
+        desktop.startWindowDrag();
+    }
+}
+
+// A window without a desktop fills its screen or the place that the system gives it, so it takes no style of its own.
+void ServiceWindow::applyStyle() {
+    if (desktop.isPresent()) {
+        desktop.setWindowStyle(ContractDesktop::write(style));
+    }
+}
+
+} // namespace haylen::platform

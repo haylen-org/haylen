@@ -10,9 +10,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Accessibility.hpp"
-#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/Process.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::ui {
@@ -28,7 +28,7 @@ class AccessibilityTreeTest : public ::testing::Test {
 
     // Returns the element of the last tree the platform received whose label is the text.
     [[nodiscard]] const Element* find(std::string_view label) {
-        const std::vector<haylen::platform::HeadlessDevice::AccessibilityTree>& trees = fixture.device().getAccessibilityTrees();
+        const std::vector<haylen::platform::headless::Device::AccessibilityTree>& trees = fixture.device().getAccessibilityTrees();
         if (trees.empty()) {
             return nullptr;
         }
@@ -83,8 +83,8 @@ class AccessibilityTreeTest : public ::testing::Test {
         throw std::runtime_error("The element \"" + child.label + "\" has no parent in the last accessibility tree.");
     }
 
-    [[nodiscard]] const haylen::platform::HeadlessDevice::AccessibilityTree& getLastTree() {
-        const std::vector<haylen::platform::HeadlessDevice::AccessibilityTree>& trees = fixture.device().getAccessibilityTrees();
+    [[nodiscard]] const haylen::platform::headless::Device::AccessibilityTree& getLastTree() {
+        const std::vector<haylen::platform::headless::Device::AccessibilityTree>& trees = fixture.device().getAccessibilityTrees();
         if (trees.empty()) {
             throw std::runtime_error("The platform received no accessibility tree.");
         }
@@ -476,7 +476,7 @@ TEST_F(AccessibilityTreeTest, ReadsTheAnswersOfADialogInTheOrderOfTheRow) {
     // clang-format on
     fixture.frames(3);
 
-    const std::vector<haylen::platform::HeadlessDevice::AccessibilityTree>& trees = fixture.device().getAccessibilityTrees();
+    const std::vector<haylen::platform::headless::Device::AccessibilityTree>& trees = fixture.device().getAccessibilityTrees();
     ASSERT_FALSE(trees.empty());
     std::vector<std::string> answers;
     for (const Element& element : trees.back().elements) {
@@ -635,7 +635,7 @@ TEST_F(AccessibilityTreeTest, ReadsElementsAndAnnouncesFromLua) {
     // clang-format on
 
     fixture.runLua("accessibility.announce('Level 3 is ready.') accessibility.announce('Game over.', {interrupt = true})");
-    const std::vector<haylen::platform::HeadlessDevice::Announcement>& announcements = fixture.device().getAnnouncements();
+    const std::vector<haylen::platform::headless::Device::Announcement>& announcements = fixture.device().getAnnouncements();
     ASSERT_EQ(announcements.size(), 2U);
     EXPECT_EQ(announcements[0].text, "Level 3 is ready.");
     EXPECT_FALSE(announcements[0].interrupt);

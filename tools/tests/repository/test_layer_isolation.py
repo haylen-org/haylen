@@ -12,7 +12,7 @@ class LayerIsolationTest:
 
     def test_only_the_platform_layer_of_sdl_reaches_sdl(self):
         library = re.compile(r'#\s*(include|import)\s*[<"]SDL3/|\bSDL_\w+\s*\(')
-        reaching = [name for name, text in EngineSources.read().items() if not re.match(r"engine/(src|tests)/platform/sdl/", name) and library.search(text)]
+        reaching = [name for name, text in EngineSources.read().items() if not re.match(r"engine/(src|tests)/runtime/sdl/", name) and library.search(text)]
         assert reaching == []
 
     def test_only_the_gpu_devices_include_the_headers_of_their_graphics_apis(self):
@@ -22,7 +22,9 @@ class LayerIsolationTest:
 
     def test_the_lua_bindings_know_no_host(self):
         binding = re.compile(r"engine/lua/(include|src)/")
-        host = re.compile(r'#\s*include\s*"(gpu/NullDevice|platform/(ServiceWindow|NativeWindow|Player|Services)\.hpp|platform/(sdl|worker|apple|android|web|windows|linux|posix|headless)/)')
+        host = re.compile(
+            r'#\s*include\s*"(gpu/NullDevice|runtime/(ServiceWindow|NativeWindow|Player|Process|RuntimePlugin)|runtime/(sdl|worker|apple|android|web|windows|linux|posix|headless|native)/)'
+        )
         knowing = [name for name, text in EngineSources.read().items() if binding.match(name) and host.search(text)]
         assert knowing == []
 

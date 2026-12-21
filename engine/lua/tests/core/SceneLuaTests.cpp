@@ -15,7 +15,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/RecordingScene.hpp"
 #include "support/TestFiles.hpp"

@@ -9,7 +9,7 @@
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "net/WebSocketFixture.hpp"
-#include "platform/Player.hpp"
+#include "runtime/Player.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 

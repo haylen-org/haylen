@@ -32,7 +32,7 @@
 #include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/ui/Ui.hpp"
-#include "platform/Player.hpp"
+#include "runtime/Player.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
 #include "support/LogListener.hpp"

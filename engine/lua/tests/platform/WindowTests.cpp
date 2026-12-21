@@ -11,7 +11,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::platform {

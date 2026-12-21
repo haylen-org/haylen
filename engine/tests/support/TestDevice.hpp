@@ -10,14 +10,14 @@
 #include <utility>
 #include <vector>
 
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 
 namespace haylen::test {
 
 // The headless device of the engine tests, which changes what the platform reports, such as the safe area, the battery or the displays, holds and settles the answers of the system and reads back what the engine asked of the platform, such as the calls of plugins, the rumbles of gamepads and the trees of screen readers.
-class TestDevice final : public platform::HeadlessDevice {
+class TestDevice final : public platform::headless::Device {
   public:
-    using HeadlessDevice::HeadlessDevice;
+    using platform::headless::Device::Device;
 
     // Sets the pixels per window point of the headless screen, as a dense screen would, which the framebuffer keeps unless the pixel density cap lowers it.
     void setDpiScale(float value) noexcept {
@@ -306,13 +306,13 @@ class TestDevice final : public platform::HeadlessDevice {
         nativeTextInput = value;
     }
 
-    [[nodiscard]] platform::HeadlessTextInput& getPlatformTextInput() noexcept {
+    [[nodiscard]] platform::headless::TextInput& getPlatformTextInput() noexcept {
         return platformInput;
     }
     [[nodiscard]] bool isKeyboardVisible() const noexcept;
 
     // The report file and the context that the engine handed the reports of native crashes.
-    [[nodiscard]] const platform::HeadlessCrashReports& getCrashReports() const noexcept {
+    [[nodiscard]] const platform::headless::CrashReports& getCrashReports() const noexcept {
         return crashReports;
     }
 };

@@ -25,7 +25,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/Outputs.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"

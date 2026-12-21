@@ -8,7 +8,7 @@ class SystemMacrosTest:
     """The portable code of the engine never asks which system it compiles for and includes no header of a system, so a port of any system builds it as it is. What differs between systems lives in the folders of the platforms, in the folders `posix` and `windows` of the system interfaces that CMake picks one of, in the folders of the GPU devices and their helpers, and in the public headers of Apple plugins."""
 
     PLATFORM_FOLDERS = frozenset({"android", "apple", "headless", "linux", "posix", "sdl", "web", "windows", "worker"})
-    SYSTEM_FOLDERS = frozenset({"posix", "windows"})
+    SYSTEM_FOLDERS = frozenset({"posix", "web", "windows"})
     SOURCE_SUFFIXES = frozenset({".c", ".cpp", ".h", ".hpp", ".in", ".mm"})
     CONDITION = re.compile(r"^\s*#\s*(?:if|ifdef|ifndef|elif)\b(.*)$", re.MULTILINE)
     # The headers of the systems and their frameworks, by their names or their folders, which portable code never includes or asks for.
@@ -22,7 +22,7 @@ class SystemMacrosTest:
         """Whether a source lives where code of one system belongs."""
         relative = path.relative_to(Repository.ENGINE)
         parts = relative.parts
-        if parts[:2] == ("src", "platform") and len(parts) > 3 and parts[2] in SystemMacrosTest.PLATFORM_FOLDERS:
+        if parts[:2] == ("src", "runtime") and len(parts) > 3 and parts[2] in SystemMacrosTest.PLATFORM_FOLDERS:
             return True
         if parts[:4] == ("include", "haylen", "platform", "apple"):
             return True

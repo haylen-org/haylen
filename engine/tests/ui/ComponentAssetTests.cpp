@@ -32,7 +32,7 @@
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ComponentFixture.hpp"
 #include "support/EngineFixture.hpp"

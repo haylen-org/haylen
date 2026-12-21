@@ -9,7 +9,7 @@ class TextInputTest:
 
     def test_only_the_text_input_of_windows_and_linux_starts_the_text_input_of_sdl(self):
         starting = [name for name, text in EngineSources.read().items() if re.search(r"\bSDL_StartTextInput\w*\s*\(", text)]
-        assert starting == ["engine/src/platform/sdl/TextInput.cpp"]
+        assert starting == ["engine/src/runtime/sdl/TextInput.cpp"]
         build = (Repository.ENGINE / "CMakeLists.txt").read_text(encoding="utf-8")
-        assert re.search(r'if\(HAYLEN_PLATFORM MATCHES "\^\(windows\|linux\)\$"\)\n\s*list\(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/TextInput\.cpp\)', build)
-        assert build.count("src/platform/sdl/TextInput.cpp") == 1
+        assert re.search(r'if\(HAYLEN_PLATFORM MATCHES "\^\(windows\|linux\)\$"\)\n\s*list\(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/TextInput\.cpp\)', build)
+        assert build.count("src/runtime/sdl/TextInput.cpp") == 1

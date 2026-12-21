@@ -8,7 +8,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/ReturnHold.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::platform {

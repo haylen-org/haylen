@@ -15,7 +15,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 

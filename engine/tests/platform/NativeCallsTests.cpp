@@ -16,8 +16,8 @@
 #include "haylen/platform/NativeRepliesClient.hpp"
 #include "haylen/platform/Screens.hpp"
 #include "platform/EnginePlatform.hpp"
-#include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
+#include "runtime/Process.hpp"
 #include "support/EngineFixture.hpp"
 #include "varn/dataview/DataView.h"
 #include "varn/dataview/DataViewJson.h"
@@ -61,7 +61,7 @@ TEST_F(NativeCallsTest, HandsACallToTheNativePartsWithItsBuffersAndViews) {
     (void)fixture.engine().getPlatform().call("camera.show", {.json = params, .buffers = {header}}, {});
 
     ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
-    const HeadlessDevice::PlatformCall& received = fixture.device().getPlatformCalls().front();
+    const headless::Device::PlatformCall& received = fixture.device().getPlatformCalls().front();
     EXPECT_EQ(received.method, "camera.show");
     EXPECT_EQ(core::Json::parse(received.paramsJson), params);
     ASSERT_EQ(received.buffers.size(), 1U);

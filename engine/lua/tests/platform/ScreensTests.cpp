@@ -21,9 +21,9 @@
 #include "haylen/platform/Screens.hpp"
 #include "haylen/platform/native/HaylenNative.h"
 #include "haylen/platform/native/NativeApi.hpp"
-#include "platform/Process.hpp"
 #include "platform/ScreenRelay.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/Process.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::platform {

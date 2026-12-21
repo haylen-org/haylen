@@ -13,8 +13,8 @@ namespace haylen::core {
 class Engine;
 }
 
-namespace haylen::platform {
-class HeadlessDevice;
+namespace haylen::platform::headless {
+class Device;
 }
 
 namespace haylen::bench {
@@ -49,7 +49,7 @@ class BenchmarkGpu final {
     static int run(int argc, char** argv, const std::function<int(BenchmarkGpu&)>& benchmark);
 
     // Makes the apps that the headless device plays draw through the device of the API, when the arguments named one, and keeps the null device otherwise.
-    void install(platform::HeadlessDevice& headless);
+    void install(platform::headless::Device& headless);
 
     // Prints the line that names the graphics API and the GPU that the frames of the engine draw through.
     void printDevice(core::Engine& engine) const;

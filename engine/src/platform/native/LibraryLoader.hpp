@@ -7,7 +7,7 @@
 
 namespace haylen::platform {
 
-// Loads native libraries at run time through the dynamic linker of the system of the build: the one of POSIX in `posix/LibraryLoader.cpp`, the one of Windows in `windows/LibraryLoader.cpp`, the one of Emscripten in `web/LibraryLoader.cpp`, which only the dynamic runtime of the web SDK builds, or none in `native/unavailable/LibraryLoader.cpp`, where a platform does not allow `dynamicLibraries` and the app reaches only the libraries it links.
+// Loads native libraries at run time through the dynamic linker of the system of the build: the one of POSIX in `posix/LibraryLoader.cpp`, the one of Windows in `windows/LibraryLoader.cpp`, the one of Emscripten in `web/LibraryLoader.cpp`, which only the dynamic runtime of the web SDK builds, or none in `unavailable/LibraryLoader.cpp`, where a platform does not allow `dynamicLibraries` and the app reaches only the libraries it links.
 class LibraryLoader final {
   public:
     // Whether the platform loads libraries at run time.

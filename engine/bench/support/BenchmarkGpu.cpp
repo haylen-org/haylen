@@ -8,7 +8,7 @@
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/OffscreenSwapchain.hpp"
 
 namespace haylen::bench {
@@ -49,7 +49,7 @@ int BenchmarkGpu::run(int argc, char** argv, const std::function<int(BenchmarkGp
     }
 }
 
-void BenchmarkGpu::install(platform::HeadlessDevice& headless) {
+void BenchmarkGpu::install(platform::headless::Device& headless) {
     if (!api) {
         return;
     }

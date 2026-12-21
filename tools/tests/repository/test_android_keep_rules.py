@@ -8,10 +8,10 @@ from tests.support.engine_sources import EngineSources
 class AndroidKeepRulesTest:
     """The capabilities of the Android runtime find the Java classes and static methods of the `haylen` library by name while `JNI_OnLoad` provides them, which fails the start of the app when one is missing, so the R8 rules that the library hands to apps keep every class and method that the C++ of the runtime looks up, as it looks them up."""
 
-    FOLDER = "engine/src/platform/android/"
+    FOLDER = "engine/src/runtime/android/"
     RULES = Repository.ENGINE / "platform" / "android" / "haylen" / "consumer-rules.pro"
     ENGINE_PACKAGE = "dev/haylen/"
-    # The helpers of `AndroidJni` through which each capability looks up its class and its methods of the library.
+    # The helpers of `android::Jni` through which each capability looks up its class and its methods of the library.
     CLASS_LOOKUP = re.compile(r'(\w+)\s*=\s*jni->findClass\("([^"]+)"\)')
     METHOD_LOOKUP = re.compile(r'jni->findMethod\((\w+),\s*"([^"]+)",\s*"([^"]+)"\)')
     # A lookup of JNI with a literal name, which must name no class of the library outside the helpers.

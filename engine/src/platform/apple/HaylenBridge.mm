@@ -1,7 +1,7 @@
 #import "haylen/platform/apple/HaylenBridge.h"
 
 #include "platform/BoundaryGuard.hpp"
-#include "platform/apple/AppleBridge.hpp"
+#include "runtime/apple/Bridge.hpp"
 
 using haylen::platform::BoundaryGuard;
 
@@ -13,27 +13,27 @@ using haylen::platform::BoundaryGuard;
       handler(params, reply);
       return nil;
     };
-    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::setHandler(method, cancellable); });
+    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::setHandler(method, cancellable); });
 }
 
 + (void)registerCancellableHandler:(NSString*)method handler:(HaylenCancellableHandler)handler {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::setHandler(method, handler); });
+    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::setHandler(method, handler); });
 }
 
 + (void)removeHandler:(NSString*)method {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::removeHandler(method); });
+    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::removeHandler(method); });
 }
 
 + (void)emit:(NSString*)event payload:(nullable id)payload {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::emit(event, payload, {}); });
+    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::emit(event, payload, {}); });
 }
 
 + (void)emit:(NSString*)event payload:(nullable id)payload retain:(BOOL)retain {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::emit(event, payload, {.retain = retain == YES}); });
+    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::emit(event, payload, {.retain = retain == YES}); });
 }
 
 + (void)emit:(NSString*)event payload:(nullable id)payload retain:(BOOL)retain batched:(BOOL)batched {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::emit(event, payload, {.retain = retain == YES, .batched = batched == YES}); });
+    BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::emit(event, payload, {.retain = retain == YES, .batched = batched == YES}); });
 }
 
 @end

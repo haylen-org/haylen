@@ -22,7 +22,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "platform/SystemStateService.hpp"
-#include "platform/headless/HeadlessTextInput.hpp"
+#include "runtime/headless/TextInput.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/ImmediateGuiPlugin.hpp"
 #include "support/TestApplication.hpp"
@@ -104,7 +104,7 @@ TEST_F(ImmediateGuiTest, EditsItsFieldInTheNativeFieldOfThePlatform) {
     frames(2);
     click(Plugin::kField.getCenter());
     ASSERT_TRUE(getState().editing);
-    const platform::HeadlessTextInput& input = getFixture().device().getPlatformTextInput();
+    const platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
     ASSERT_FALSE(input.getPublished().empty());
     const platform::TextInput::Field field = input.getPublished().back();
     EXPECT_EQ(field.id, Plugin::kFieldId);

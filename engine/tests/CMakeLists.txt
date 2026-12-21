@@ -309,42 +309,42 @@ set(HAYLEN_TEST_SOURCES
   net/WebSocketTests.cpp
   net/quic/WebTransportWireTests.cpp
   nodes/NodeSerializerTests.cpp
-  platform/AccessibilityServiceTests.cpp
+  runtime/AccessibilityServiceTests.cpp
   platform/AccessibilityTests.cpp
-  platform/AndroidAccessibilityTests.cpp
-  platform/AndroidBatteryStatusTests.cpp
-  platform/AndroidDeviceInfoTests.cpp
-  platform/AndroidFramePacerTests.cpp
-  platform/AndroidThermalStatusTests.cpp
-  platform/CrashGuardTests.cpp
-  platform/CrashReportsServiceTests.cpp
+  runtime/android/AccessibilityTests.cpp
+  runtime/android/BatteryStatusTests.cpp
+  runtime/android/DeviceInfoTests.cpp
+  runtime/android/FramePacerTests.cpp
+  runtime/android/ThermalStatusTests.cpp
+  runtime/CrashGuardTests.cpp
+  runtime/CrashReportsServiceTests.cpp
   platform/FoldTests.cpp
   platform/LaunchStackTests.cpp
   platform/NativeViewsTests.cpp
   platform/StreamTests.cpp
-  platform/SystemFontReaderTests.cpp
-  platform/FrameCallbackGateTests.cpp
-  platform/FrameRateGateTests.cpp
-  platform/ProcessorCheckTests.cpp
+  runtime/SystemFontReaderTests.cpp
+  runtime/FrameCallbackGateTests.cpp
+  runtime/FrameRateGateTests.cpp
+  runtime/ProcessorCheckTests.cpp
   platform/PixelDensityCapTests.cpp
-  platform/AndroidGamepadStatesTests.cpp
-  platform/AndroidGlesVersionTests.cpp
-  platform/AndroidHandledMessagesTests.cpp
-  platform/AndroidKeyClaimsTests.cpp
-  platform/AndroidYuvImageTests.cpp
-  platform/EventQueueServiceTests.cpp
-  platform/FrameTimerTests.cpp
-  platform/GraphicsStartupTests.cpp
-  platform/GraphicsApiOrderTests.cpp
+  runtime/android/GamepadStatesTests.cpp
+  runtime/android/GlesVersionTests.cpp
+  runtime/android/HandledMessagesTests.cpp
+  runtime/android/KeyClaimsTests.cpp
+  runtime/android/YuvImageTests.cpp
+  runtime/EventQueueServiceTests.cpp
+  runtime/FrameTimerTests.cpp
+  runtime/GraphicsStartupTests.cpp
+  runtime/GraphicsApiOrderTests.cpp
   platform/KeptEventsTests.cpp
   platform/LaunchOptionsTests.cpp
-  platform/LinuxBatteryReaderTests.cpp
-  platform/LinuxLanguagesReaderTests.cpp
-  platform/LinuxSystemReaderTests.cpp
-  platform/LinuxTextOffsetsTests.cpp
-  platform/LinuxTimeZoneReaderTests.cpp
-  platform/WaylandInputRegionTests.cpp
-  platform/LinuxVisualColorTests.cpp
+  runtime/linux/BatteryReaderTests.cpp
+  runtime/linux/LanguagesReaderTests.cpp
+  runtime/linux/SystemReaderTests.cpp
+  runtime/linux/TextOffsetsTests.cpp
+  runtime/linux/TimeZoneReaderTests.cpp
+  runtime/linux/WaylandInputRegionTests.cpp
+  runtime/linux/VisualColorTests.cpp
   platform/NativeCallsTests.cpp
   platform/SystemDisplaysTests.cpp
   platform/BackgroundHoldsServiceTests.cpp
@@ -360,25 +360,25 @@ set(HAYLEN_TEST_SOURCES
   platform/PlatformTests.cpp
   platform/PluginManifestTests.cpp
   platform/PluginScenesTests.cpp
-  platform/PlayerTests.cpp
+  runtime/PlayerTests.cpp
   platform/ReturnHoldTests.cpp
-  platform/RuntimePluginTests.cpp
+  runtime/RuntimePluginTests.cpp
   platform/SdkShadersTests.cpp
   platform/SafeAreaTests.cpp
-  platform/ProcessTests.cpp
-  platform/SharedTextInputTests.cpp
-  platform/sdl/EventsTests.cpp
-  platform/sdl/GamepadsTests.cpp
-  platform/sdl/HintsTests.cpp
-  platform/sdl/PostedEventsTests.cpp
-  platform/sdl/MouseMotionTests.cpp
-  platform/sdl/OutputPlacementTests.cpp
-  platform/sdl/FullscreenRequestTests.cpp
-  platform/sdl/TextInputTests.cpp
-  platform/sdl/linux/WaylandDisplaysTests.cpp
-  platform/sdl/WindowTests.cpp
-  platform/SupportedOrientationsTests.cpp
-  platform/SurfaceCheckTests.cpp
+  runtime/ProcessTests.cpp
+  runtime/SharedTextInputTests.cpp
+  runtime/sdl/EventsTests.cpp
+  runtime/sdl/GamepadsTests.cpp
+  runtime/sdl/HintsTests.cpp
+  runtime/sdl/PostedEventsTests.cpp
+  runtime/sdl/MouseMotionTests.cpp
+  runtime/sdl/OutputPlacementTests.cpp
+  runtime/sdl/FullscreenRequestTests.cpp
+  runtime/sdl/TextInputTests.cpp
+  runtime/sdl/linux/WaylandDisplaysTests.cpp
+  runtime/sdl/WindowTests.cpp
+  runtime/SupportedOrientationsTests.cpp
+  runtime/SurfaceCheckTests.cpp
   platform/SystemTests.cpp
   platform/TextCurveTests.cpp
   platform/TakingFramesTests.cpp
@@ -389,10 +389,10 @@ set(HAYLEN_TEST_SOURCES
   platform/WindowPlacementTests.cpp
   platform/DisplayTests.cpp
   platform/DisplaysTests.cpp
-  platform/WindowsPowerStatusTests.cpp
-  platform/worker/EventsTests.cpp
-  platform/worker/GamepadsTests.cpp
-  platform/worker/KeysTests.cpp
+  runtime/windows/PowerStatusTests.cpp
+  runtime/worker/EventsTests.cpp
+  runtime/worker/GamepadsTests.cpp
+  runtime/worker/KeysTests.cpp
   scenes/ScenesTests.cpp
   storage/AsyncStorageTests.cpp
   storage/StoragePluginTests.cpp
@@ -546,7 +546,7 @@ target_include_directories(haylen-test-support PUBLIC "${CMAKE_CURRENT_LIST_DIR}
 haylen_enable_warnings(haylen-test-support)
 haylen_enable_coverage(haylen-test-support)
 
-add_executable(haylen-tests ${HAYLEN_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Events.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/FullscreenRequest.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Gamepads.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/GlContext.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Hints.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Keys.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/OutputPlacement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/PostedEvents.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/TextInput.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/linux/WaylandDisplays.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Window.cpp")
+add_executable(haylen-tests ${HAYLEN_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Events.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/FullscreenRequest.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Gamepads.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/GlContext.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Hints.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Keys.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/OutputPlacement.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/PostedEvents.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/TextInput.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/linux/WaylandDisplays.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Window.cpp")
 set_target_properties(haylen-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
 # The tests export the variables that the drivers of a laptop with two GPUs read, like the player and the apps.
 if(WIN32)
@@ -573,23 +573,23 @@ get_filename_component(haylen_tests_shaders "${HAYLEN_SHADERS_DIR}" DIRECTORY)
 set(haylen_test_paths data "${CMAKE_CURRENT_LIST_DIR}/data" testShaders "${CMAKE_CURRENT_BINARY_DIR}/shaders" shaders "${haylen_tests_shaders}")
 # On Windows the tests also convert text to the UTF-16 of the system, run the decoder of Media Foundation, the font fallback of DirectWrite and the reader of the accessibility settings, which need no window, on the clip made for the tests in `data/video`.
 if(WIN32)
-  target_sources(haylen-tests PRIVATE core/WideTextTests.cpp platform/WindowsAccessibilityTests.cpp platform/WindowsFontsTests.cpp platform/WindowsAccessibilitySettingsTests.cpp platform/WindowsVideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityTextRange.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFonts.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFontText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilitySettings.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsMessages.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsSettings.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsVideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsPackageStream.cpp")
+  target_sources(haylen-tests PRIVATE core/WideTextTests.cpp runtime/windows/AccessibilityTests.cpp runtime/windows/FontsTests.cpp runtime/windows/AccessibilitySettingsTests.cpp runtime/windows/VideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityTextRange.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/Fonts.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/FontText.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilitySettings.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/Messages.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/Settings.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/VideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/PackageStream.cpp")
   target_link_libraries(haylen-tests PRIVATE advapi32 dwrite ole32 oleaut32 mfplat mfreadwrite mfuuid uiautomationcore)
 endif()
 # On Linux the tests also find the fonts of the system through fontconfig, where the system has it, tell the changes of the accessible elements as the assistive technologies of AT-SPI hear them, and drive the desktop of a Wayland session on the compositor that "HAYLEN_TEST_WAYLAND_DISPLAY" names.
 if(HAYLEN_PLATFORM STREQUAL "linux")
-  target_sources(haylen-tests PRIVATE platform/LinuxFontsTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/linux/LinuxFonts.cpp" platform/LinuxToldElementsTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/linux/LinuxToldElements.cpp" platform/sdl/linux/WaylandDesktopTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/sdl/linux/WaylandDesktop.cpp")
+  target_sources(haylen-tests PRIVATE runtime/linux/FontsTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/linux/Fonts.cpp" runtime/linux/ToldElementsTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/linux/ToldElements.cpp" runtime/sdl/linux/WaylandDesktopTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/linux/WaylandDesktop.cpp")
   target_link_libraries(haylen-tests PRIVATE ${CMAKE_DL_LIBS})
 endif()
 # On Apple platforms the tests also read the list of the plugins of an app, find the fonts of the system through CoreText, turn the text of apps into strings of Foundation and push the frames of a plugin through its video stream.
 if(APPLE)
-  target_sources(haylen-tests PRIVATE platform/ApplePluginListTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/apple/ApplePluginList.cpp")
-  target_sources(haylen-tests PRIVATE platform/AppleFontsTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/AppleFonts.mm")
-  set_source_files_properties(platform/AppleFontsTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/AppleFonts.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-  target_sources(haylen-tests PRIVATE platform/AppleStringsTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/AppleStrings.mm")
-  set_source_files_properties(platform/AppleStringsTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/AppleStrings.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-  target_sources(haylen-tests PRIVATE platform/HaylenVideoStreamTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/HaylenVideoStream.mm")
-  set_source_files_properties(platform/HaylenVideoStreamTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/HaylenVideoStream.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_sources(haylen-tests PRIVATE runtime/apple/PluginListTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/apple/PluginList.cpp")
+  target_sources(haylen-tests PRIVATE runtime/apple/FontsTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Fonts.mm")
+  set_source_files_properties(runtime/apple/FontsTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Fonts.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_sources(haylen-tests PRIVATE runtime/apple/StringsTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Strings.mm")
+  set_source_files_properties(runtime/apple/StringsTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Strings.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_sources(haylen-tests PRIVATE runtime/apple/HaylenVideoStreamTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/HaylenVideoStream.mm")
+  set_source_files_properties(runtime/apple/HaylenVideoStreamTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/HaylenVideoStream.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_link_libraries(haylen-tests PRIVATE "-framework CoreText" "-framework CoreVideo" "-framework Foundation")
 endif()
 haylen_enable_warnings(haylen-tests)

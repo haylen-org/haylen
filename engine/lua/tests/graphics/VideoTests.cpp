@@ -16,7 +16,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Video.hpp"
 #include "haylen/graphics/VideoPlugin.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/FakeVideoDecoder.hpp"
 #include "support/LuaFixture.hpp"
 

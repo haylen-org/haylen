@@ -24,7 +24,7 @@
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
 
@@ -104,7 +104,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
   private:
     [[nodiscard]] std::vector<haylen::platform::AccessibilityElement> getAlerts() {
         std::vector<haylen::platform::AccessibilityElement> alerts;
-        const std::vector<haylen::platform::HeadlessDevice::AccessibilityTree>& trees = getFixture().device().getAccessibilityTrees();
+        const std::vector<haylen::platform::headless::Device::AccessibilityTree>& trees = getFixture().device().getAccessibilityTrees();
         if (trees.empty()) {
             return alerts;
         }
@@ -491,7 +491,7 @@ TEST_F(MessageTest, AnnouncesEveryMessageThatComesOnScreen) {
     static_cast<void>(show(R"({"style": "banner", "title": "Ana", "text": "See you at six", "priority": "high", "duration": 0})"));
     frames(getTransitionFrames());
 
-    const std::vector<haylen::platform::HeadlessDevice::Announcement>& announcements = getFixture().device().getAnnouncements();
+    const std::vector<haylen::platform::headless::Device::Announcement>& announcements = getFixture().device().getAnnouncements();
     ASSERT_EQ(announcements.size(), 2U);
     EXPECT_EQ(announcements[0].text, "Saved");
     EXPECT_FALSE(announcements[0].interrupt);

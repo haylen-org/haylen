@@ -326,7 +326,7 @@ object ProfilePlugin {
 
 ## Apple platforms
 
-The file `engine/include/haylen/platform/apple/HaylenBridge.h` declares the registry for macOS, iOS and tvOS. The file `engine/src/platform/apple/HaylenBridge.mm` implements it on top of `AppleBridge`, the table of handlers of `engine/src/platform/apple/AppleBridge.mm`.
+The file `engine/include/haylen/platform/apple/HaylenBridge.h` declares the registry for macOS, iOS and tvOS. The file `engine/src/platform/apple/HaylenBridge.mm` implements it on top of `apple::Bridge`, the table of handlers of `engine/src/runtime/apple/Bridge.mm`.
 
 ```objc
 typedef void (^HaylenReply)(BOOL ok, id _Nullable result);

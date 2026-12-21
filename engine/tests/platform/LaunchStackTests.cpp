@@ -11,8 +11,8 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/ReturnOverlayStyle.hpp"
 #include "platform/LaunchStack.hpp"
-#include "platform/Player.hpp"
-#include "platform/Process.hpp"
+#include "runtime/Player.hpp"
+#include "runtime/Process.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::platform {

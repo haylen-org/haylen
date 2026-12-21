@@ -11,7 +11,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {

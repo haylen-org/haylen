@@ -31,7 +31,7 @@
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/LuaUiFixture.hpp"
@@ -64,7 +64,7 @@ class TextInputTest : public ::testing::Test {
     haylen::ui::Ui& getUi() {
         return getEngine().getService<haylen::ui::Ui>();
     }
-    haylen::platform::HeadlessTextInput& getInput() {
+    haylen::platform::headless::TextInput& getInput() {
         return fixture.device().getPlatformTextInput();
     }
     // The last event that a field reported, which throws before any field reported one.
@@ -135,7 +135,7 @@ class TextInputTest : public ::testing::Test {
 
     // Returns the element of the last accessibility tree whose label is the text, such as a command of the edit menu of the UI, which throws when there is none.
     haylen::platform::AccessibilityElement findElement(std::string_view label) {
-        const std::vector<haylen::platform::HeadlessDevice::AccessibilityTree>& trees = fixture.device().getAccessibilityTrees();
+        const std::vector<haylen::platform::headless::Device::AccessibilityTree>& trees = fixture.device().getAccessibilityTrees();
         if (trees.empty()) {
             throw std::runtime_error("The platform received no accessibility tree.");
         }

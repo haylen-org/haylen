@@ -35,10 +35,10 @@ TEST_F(LaunchOptionsTest, ReadsTheOptionsOfThePlayer) {
 
 // An app launched with the language of the system, as the iOS simulator and Xcode do, has no package on its command line, so the value of the option never becomes one.
 TEST_F(LaunchOptionsTest, LeavesTheOptionsOfTheSystemWithTheirValues) {
-    EXPECT_EQ(parse({"-AppleLanguages", "(pt-BR)"}).package, "");
-    EXPECT_EQ(parse({"-AppleLanguages", "(pt-BR)", "-NSDocumentRevisionsDebugMode", "YES", "app"}).package, "app");
-    EXPECT_EQ(parse({"app", "-AppleLanguages", "(es-419,en)", "--dev"}).package, "app");
-    EXPECT_TRUE(parse({"app", "-AppleLanguages", "(es-419,en)", "--dev"}).development);
+    EXPECT_EQ(parse({"-apple::Languages", "(pt-BR)"}).package, "");
+    EXPECT_EQ(parse({"-apple::Languages", "(pt-BR)", "-NSDocumentRevisionsDebugMode", "YES", "app"}).package, "app");
+    EXPECT_EQ(parse({"app", "-apple::Languages", "(es-419,en)", "--dev"}).package, "app");
+    EXPECT_TRUE(parse({"app", "-apple::Languages", "(es-419,en)", "--dev"}).development);
     EXPECT_EQ(parse({"--unknown", "app"}).package, "app");
 }
 

@@ -15,7 +15,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/LuaUiFixture.hpp"
 

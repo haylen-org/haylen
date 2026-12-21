@@ -9,8 +9,8 @@ from tests.support.exported_entries import ExportedEntries
 class BoundaryEntriesTest:
     """Every entry that code of another language calls runs through the one guard of the entries, `platform::BoundaryGuard`, so no C++ exception crosses into a language that cannot carry it: the body of each function of the engine with C linkage, the JNI functions, the functions that the page calls and the entry points of the platforms, is one call of its class through the guard, and so is the body of every callback that the engine hands to a C library or a system, while the functions of the tables of the plugin contract run through `core::ContractGuard`, which answers a failure as the result of the call. The JNI functions and their registration live in the one file of the exports of Android, and the calls into Java in the bridge to Java alone."""
 
-    EXPORTS = "engine/src/platform/android/AndroidJniExports.cpp"
-    JAVA_CALLS = "engine/src/platform/android/AndroidJni.cpp"
+    EXPORTS = "engine/src/runtime/android/JniExports.cpp"
+    JAVA_CALLS = "engine/src/runtime/android/Jni.cpp"
     JNI_FUNCTION = re.compile(r"\bJava_\w+\s*\(|\bRegisterNatives\b")
     JAVA_CALL = re.compile(r"(?:->|\.)(?:Call\w*Method\w*|NewObject\w*)\s*\(")
     # The callbacks with the signature of a C callback that C++ code calls, with the reason.
@@ -23,7 +23,7 @@ class BoundaryEntriesTest:
         "TypesService::invokeEntry": "The type registry of the engine, C++ that carries the errors of the plugin of the type to the tween, the inspector or the plugin that reached the object, calls it.",
         "TypesService::readEntry": "The type registry of the engine, C++ that carries the errors of the plugin of the type to the tween, the inspector or the plugin that reached the object, calls it.",
         "TypesService::validityEntry": "The type registry of the engine, C++ that carries the errors of the plugin of the type to the tween, the inspector or the plugin that reached the object, calls it.",
-        "PosixCrashHandlers::handleSignal": "A handler of a fatal signal runs only what a signal handler may run, which logging is not.",
+        "SignalHandlers::handleSignal": "A handler of a fatal signal runs only what a signal handler may run, which logging is not.",
     }
 
     @staticmethod
@@ -43,8 +43,8 @@ class BoundaryEntriesTest:
 
     def test_the_callbacks_of_c_are_found(self):
         sources = {name: text for name, text in EngineSources.read().items() if name.startswith(("engine/src/", "engine/include/"))}
-        found = set(CallbackEntries(sources).c_callbacks())
-        assert {"Device::onData", "Runtime::onIterate", "WindowsDesktop::windowProcedure", "LinuxNetwork::changed", "OneWayFilter::preSolve", *BoundaryEntriesTest.OUTSIDE} <= found
+        found = {CallbackEntries.display(callback) for callback in CallbackEntries(sources).c_callbacks()}
+        assert {"Device::onData", "Runtime::onIterate", "Desktop::windowProcedure", "Network::changed", "OneWayFilter::preSolve", *BoundaryEntriesTest.OUTSIDE} <= found
 
     def test_the_callback_scan_finds_what_the_rule_forbids(self):
         header = """
@@ -93,6 +93,34 @@ class BoundaryEntriesTest:
             'the callback "Sound::stop" of engine/src/audio/Sound.cpp does not run its body through the guard',
             "engine/src/audio/Sound.cpp hands a lambda to a C interface instead of a static member function",
         ]
+
+    def test_the_callback_scan_keeps_classes_of_one_name_in_their_namespaces(self):
+        linux = """
+            namespace haylen::platform::linux {
+            class Battery final {
+                static void report(void* proxy);
+            };
+            void Battery::start() {
+                watch(&Battery::report);
+            }
+            void Battery::report(void* proxy) {
+                BoundaryGuard::run(__func__, [&] { read(proxy); });
+            }
+            }
+        """
+        apple = """
+            namespace haylen::platform::apple {
+            class Battery final {
+                static void report();
+            };
+            void Battery::report() {
+                publish();
+            }
+            }
+        """
+        entries = CallbackEntries({"engine/src/runtime/linux/Battery.cpp": linux, "engine/src/runtime/apple/Battery.mm": apple})
+        assert set(entries.c_callbacks()) == {"haylen::platform::linux::Battery::report"}
+        assert entries.problems({}) == []
 
     def test_the_engine_has_entries_to_check(self):
         names = {entry for text in BoundaryEntriesTest.sources().values() for entry, _ in ExportedEntries.definitions(text)}

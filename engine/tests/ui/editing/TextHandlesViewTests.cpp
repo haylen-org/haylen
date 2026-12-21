@@ -12,7 +12,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Ui.hpp"
-#include "platform/headless/HeadlessTextInput.hpp"
+#include "runtime/headless/TextInput.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/editing/TextHandles.hpp"
 #include "ui/editing/TextSession.hpp"
@@ -48,7 +48,7 @@ class TextHandlesViewTest : public ::testing::Test {
         return ui.getUi().getBackend().getTextSession().getHandles();
     }
 
-    platform::HeadlessTextInput& getInput() {
+    platform::headless::TextInput& getInput() {
         return ui.getFixture().device().getPlatformTextInput();
     }
 
@@ -102,7 +102,7 @@ TEST_F(TextHandlesViewTest, SelectsAWordAndDragsItsEndWithTheLoupe) {
 TEST_F(TextHandlesViewTest, OpensTheEditMenuOfTheSystemOverTheWordAFingerHolds) {
     hold({field.x + 24.0F, field.getCenter().y});
     ASSERT_TRUE(getInput().isEditing());
-    const std::optional<platform::HeadlessTextInput::EditMenu>& menu = getInput().getEditMenu();
+    const std::optional<platform::headless::TextInput::EditMenu>& menu = getInput().getEditMenu();
     ASSERT_TRUE(menu.has_value());
     const std::vector<platform::TextInput::EditCommand> all{platform::TextInput::EditCommand::Cut, platform::TextInput::EditCommand::Copy, platform::TextInput::EditCommand::Paste, platform::TextInput::EditCommand::SelectAll};
     EXPECT_EQ(menu->commands, all);

@@ -871,6 +871,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/DevelopmentConnection.cpp
   src/platform/DevelopmentSession.cpp
   src/platform/KeptEvents.cpp
+  src/platform/LaunchStack.cpp
+  src/platform/MemoryWarning.cpp
+  src/platform/PixelDensityCap.cpp
   src/platform/native/NativeApi.cpp
   src/platform/native/NativeCallback.cpp
   src/platform/native/NativeLibraries.cpp
@@ -1189,7 +1192,7 @@ endif()
 
 # Native libraries load at run time through the dynamic linker of the system where the platform allows `dynamicLibraries`, and only the libraries linked into the app load elsewhere.
 if("dynamicLibraries" IN_LIST HAYLEN_CAPABILITIES AND HAYLEN_SYSTEM_API MATCHES "^(posix|windows|web)$")
-  list(APPEND HAYLEN_ENGINE_SOURCES src/platform/${HAYLEN_SYSTEM_API}/LibraryLoader.cpp)
+  list(APPEND HAYLEN_ENGINE_SOURCES src/platform/native/${HAYLEN_SYSTEM_API}/LibraryLoader.cpp)
 else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/native/unavailable/LibraryLoader.cpp)
 endif()
@@ -1214,11 +1217,6 @@ if(HAYLEN_SYSTEM_API STREQUAL "windows")
   list(APPEND HAYLEN_ENGINE_SOURCES src/content/windows/StoreFile.cpp src/core/windows/WideText.cpp src/localization/windows/LocalTime.cpp)
 else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/content/posix/StoreFile.cpp src/localization/posix/LocalTime.cpp)
-endif()
-
-# The browser build plays audio through the page.
-if(EMSCRIPTEN)
-  list(APPEND HAYLEN_ENGINE_SOURCES src/platform/web/BrowserAudioOutput.cpp)
 endif()
 
 set(HAYLEN_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/include")
@@ -1387,68 +1385,65 @@ haylen_enable_coverage(haylen-content-writer)
 
 # Portable pieces of the runtime, which the tests link without an app entry point: the process, the player with its service window and launch stack, which every runtime plays apps through, the headless runtime of the tests included, and the services of the platform. The readers of the platform folders compile everywhere, so every host tests them.
 add_library(haylen-platform STATIC
-  src/platform/EmbeddingService.cpp
-  src/platform/EventQueueService.cpp
-  src/platform/LaunchStack.cpp
-  src/platform/ServiceWindow.cpp
-  src/platform/Player.cpp
-  src/platform/Process.cpp
-  src/platform/NativeWindow.cpp
-  src/platform/native/NativeEntries.cpp
-  src/platform/native/PluginLibraries.cpp
-  src/platform/SystemFontReader.cpp
-  src/platform/SystemFontsService.cpp
-  src/platform/AccessibilityService.cpp
-  src/platform/UserDataService.cpp
-  src/platform/GamepadSlots.cpp
-  src/platform/GamepadVendors.cpp
-  src/platform/FrameCallbackGate.cpp
-  src/platform/FrameRateGate.cpp
-  src/platform/FrameTimer.cpp
-  src/platform/GraphicsApiOrder.cpp
-  src/platform/GraphicsStartup.cpp
-  src/platform/KeyboardTranslator.cpp
-  src/platform/PixelDensityCap.cpp
-  src/platform/ProcessorCheck.cpp
-  src/platform/RuntimePlugin.cpp
-  src/platform/SharedTextInput.cpp
-  src/platform/android/AndroidAccessibility.cpp
-  src/platform/android/AndroidBatteryStatus.cpp
-  src/platform/android/AndroidThermalStatus.cpp
-  src/platform/android/AndroidDeviceInfo.cpp
-  src/platform/android/AndroidFramePacer.cpp
-  src/platform/android/AndroidGamepadStates.cpp
-  src/platform/android/AndroidGlesVersion.cpp
-  src/platform/android/AndroidHandledMessages.cpp
-  src/platform/android/AndroidKeyClaims.cpp
-  src/platform/android/AndroidYuvImage.cpp
-  src/platform/linux/LinuxBatteryReader.cpp
-  src/platform/linux/LinuxLanguagesReader.cpp
-  src/platform/linux/LinuxSystemReader.cpp
-  src/platform/linux/LinuxTextOffsets.cpp
-  src/platform/linux/LinuxTimeZoneReader.cpp
-  src/platform/linux/LinuxVisualColor.cpp
-  src/platform/linux/WaylandInputRegion.cpp
-  src/platform/MemoryWarning.cpp
-  src/platform/ReportedState.cpp
-  src/platform/SupportedOrientations.cpp
-  src/platform/SurfaceCheck.cpp
-  src/platform/Touches.cpp
-  src/platform/windows/WindowsPowerStatus.cpp
-  src/platform/worker/Events.cpp
-  src/platform/worker/Gamepads.cpp
-  src/platform/worker/Keys.cpp
+  src/runtime/EmbeddingService.cpp
+  src/runtime/EventQueueService.cpp
+  src/runtime/ServiceWindow.cpp
+  src/runtime/Player.cpp
+  src/runtime/Process.cpp
+  src/runtime/NativeWindow.cpp
+  src/runtime/native/NativeEntries.cpp
+  src/runtime/native/PluginLibraries.cpp
+  src/runtime/SystemFontReader.cpp
+  src/runtime/SystemFontsService.cpp
+  src/runtime/AccessibilityService.cpp
+  src/runtime/UserDataService.cpp
+  src/runtime/GamepadSlots.cpp
+  src/runtime/GamepadVendors.cpp
+  src/runtime/FrameCallbackGate.cpp
+  src/runtime/FrameRateGate.cpp
+  src/runtime/FrameTimer.cpp
+  src/runtime/GraphicsApiOrder.cpp
+  src/runtime/GraphicsStartup.cpp
+  src/runtime/KeyboardTranslator.cpp
+  src/runtime/ProcessorCheck.cpp
+  src/runtime/RuntimePlugin.cpp
+  src/runtime/SharedTextInput.cpp
+  src/runtime/android/Accessibility.cpp
+  src/runtime/android/BatteryStatus.cpp
+  src/runtime/android/ThermalStatus.cpp
+  src/runtime/android/DeviceInfo.cpp
+  src/runtime/android/FramePacer.cpp
+  src/runtime/android/GamepadStates.cpp
+  src/runtime/android/GlesVersion.cpp
+  src/runtime/android/HandledMessages.cpp
+  src/runtime/android/KeyClaims.cpp
+  src/runtime/android/YuvImage.cpp
+  src/runtime/linux/BatteryReader.cpp
+  src/runtime/linux/LanguagesReader.cpp
+  src/runtime/linux/SystemReader.cpp
+  src/runtime/linux/TextOffsets.cpp
+  src/runtime/linux/TimeZoneReader.cpp
+  src/runtime/linux/VisualColor.cpp
+  src/runtime/linux/WaylandInputRegion.cpp
+  src/runtime/ReportedState.cpp
+  src/runtime/SupportedOrientations.cpp
+  src/runtime/SurfaceCheck.cpp
+  src/runtime/Touches.cpp
+  src/runtime/windows/PowerStatus.cpp
+  src/runtime/worker/Events.cpp
+  src/runtime/worker/Gamepads.cpp
+  src/runtime/worker/Keys.cpp
 )
 add_library(haylen::platform ALIAS haylen-platform)
 # Apps see only the public API, so the private headers stay private to the engine libraries.
 # The handlers of native crashes are the signals of POSIX and the unhandled exceptions of Windows, while a browser catches no native crash for a page, so its runtime provides no crash reports.
 if(HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
-  target_sources(haylen-platform PRIVATE src/platform/CrashGuard.cpp src/platform/CrashReportsService.cpp)
+  target_sources(haylen-platform PRIVATE src/runtime/CrashGuard.cpp src/runtime/CrashReportsService.cpp)
 endif()
 if(HAYLEN_SYSTEM_API STREQUAL "posix")
-  target_sources(haylen-platform PRIVATE src/platform/posix/CrashHandlers.cpp src/platform/posix/PosixCrashHandlers.cpp)
+  target_sources(haylen-platform PRIVATE src/runtime/posix/CrashHandlers.cpp src/runtime/posix/SignalHandlers.cpp)
 elseif(HAYLEN_SYSTEM_API STREQUAL "windows")
-  target_sources(haylen-platform PRIVATE src/platform/windows/CrashHandlers.cpp src/platform/windows/WindowsCrashHandlers.cpp)
+  target_sources(haylen-platform PRIVATE src/runtime/windows/CrashHandlers.cpp src/runtime/windows/ExceptionHandler.cpp)
 endif()
 target_include_directories(haylen-platform PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
 target_link_libraries(haylen-platform PUBLIC haylen-engine haylen-gpu)
@@ -1462,120 +1457,120 @@ if(HAYLEN_PORT_PLATFORM)
   list(APPEND HAYLEN_RUNTIME_SOURCES src/port/CheckingDevice.cpp src/port/Process.cpp ${HAYLEN_PORT_RUNTIME_SOURCES})
 elseif(APPLE)
   set(HAYLEN_APPLE_SOURCES
-    src/platform/apple/AppleAccessibility.mm
-    src/platform/apple/AppleAccessibilitySettings.mm
-    src/platform/apple/AppleBackgroundAudio.mm
-    src/platform/apple/AppleBackgroundTime.mm
-    src/platform/apple/AppleBattery.mm
-    src/platform/apple/AppleBridge.mm
-    src/platform/apple/AppleDesktop.mm
-    src/platform/apple/AppleDisplayFrames.mm
-    src/platform/apple/AppleDisplays.mm
-    src/platform/apple/AppleCutouts.mm
-    src/platform/apple/AppleFold.mm
-    src/platform/apple/AppleFonts.mm
-    src/platform/apple/AppleOutputs.mm
-    src/platform/apple/AppleLanguages.mm
-    src/platform/apple/AppleMemory.mm
-    src/platform/apple/AppleMain.cpp
-    src/platform/apple/AppleNetwork.mm
-    src/platform/apple/AppleNotifications.mm
-    src/platform/apple/AppleOrientation.mm
-    src/platform/apple/ApplePluginList.cpp
-    src/platform/apple/ApplePlugins.mm
-    src/platform/apple/ApplePointer.mm
-    src/platform/apple/ApplePowerSaving.mm
-    src/platform/apple/AppleThermalState.mm
-    src/platform/apple/ApplePresenter.mm
-    src/platform/apple/AppleScroll.mm
-    src/platform/apple/AppleScenes.mm
-    src/platform/apple/AppleScreens.mm
-    src/platform/apple/AppleServices.mm
-    src/platform/apple/AppleSplash.mm
-    src/platform/apple/AppleStatusBar.mm
-    src/platform/apple/AppleStrings.mm
-    src/platform/apple/AppleSystemGestures.mm
-    src/platform/apple/AppleSystem.mm
-    src/platform/apple/AppleTextInput.mm
-    src/platform/apple/AppleTheme.mm
-    src/platform/apple/AppleTimeZone.mm
-    src/platform/apple/AppleTurnScreen.mm
-    src/platform/apple/AppleVideoDecoder.mm
-    src/platform/apple/AppleWindowSize.mm
-    src/platform/apple/CatalystWindow.mm
-    src/platform/apple/HaylenAccessibilityElement.mm
-    src/platform/apple/HaylenAccessibilityView.mm
-    src/platform/apple/HaylenAudioStream.mm
+    src/runtime/apple/Accessibility.mm
+    src/runtime/apple/AccessibilitySettings.mm
+    src/runtime/apple/BackgroundAudio.mm
+    src/runtime/apple/BackgroundTime.mm
+    src/runtime/apple/Battery.mm
+    src/runtime/apple/Bridge.mm
+    src/runtime/apple/Desktop.mm
+    src/runtime/apple/DisplayFrames.mm
+    src/runtime/apple/Displays.mm
+    src/runtime/apple/Cutouts.mm
+    src/runtime/apple/Fold.mm
+    src/runtime/apple/Fonts.mm
+    src/runtime/apple/Outputs.mm
+    src/runtime/apple/Languages.mm
+    src/runtime/apple/Memory.mm
+    src/runtime/apple/Main.cpp
+    src/runtime/apple/Network.mm
+    src/runtime/apple/Notifications.mm
+    src/runtime/apple/Orientation.mm
+    src/runtime/apple/PluginList.cpp
+    src/runtime/apple/Plugins.mm
+    src/runtime/apple/Pointer.mm
+    src/runtime/apple/PowerSaving.mm
+    src/runtime/apple/ThermalState.mm
+    src/runtime/apple/Presenter.mm
+    src/runtime/apple/Scroll.mm
+    src/runtime/apple/Scenes.mm
+    src/runtime/apple/Screens.mm
+    src/runtime/apple/Services.mm
+    src/runtime/apple/Splash.mm
+    src/runtime/apple/StatusBar.mm
+    src/runtime/apple/Strings.mm
+    src/runtime/apple/SystemGestures.mm
+    src/runtime/apple/System.mm
+    src/runtime/apple/TextInput.mm
+    src/runtime/apple/Theme.mm
+    src/runtime/apple/TimeZone.mm
+    src/runtime/apple/TurnScreen.mm
+    src/runtime/apple/VideoDecoder.mm
+    src/runtime/apple/WindowSize.mm
+    src/runtime/apple/CatalystWindow.mm
+    src/runtime/apple/HaylenAccessibilityElement.mm
+    src/runtime/apple/HaylenAccessibilityView.mm
+    src/runtime/apple/HaylenAudioStream.mm
     src/platform/apple/HaylenBridge.mm
-    src/platform/apple/HaylenDisplay.mm
-    src/platform/apple/HaylenDisplaySceneDelegate.mm
-    src/platform/apple/HaylenDisplayView.mm
-    src/platform/apple/HaylenEngineHold.mm
-    src/platform/apple/HaylenFieldEditor.mm
-    src/platform/apple/HaylenFormFields.mm
-    src/platform/apple/HaylenOverlay.mm
-    src/platform/apple/HaylenOverlayItem.mm
-    src/platform/apple/HaylenOutputView.mm
-    src/platform/apple/HaylenOverlayLayer.mm
+    src/runtime/apple/HaylenDisplay.mm
+    src/runtime/apple/HaylenDisplaySceneDelegate.mm
+    src/runtime/apple/HaylenDisplayView.mm
+    src/runtime/apple/HaylenEngineHold.mm
+    src/runtime/apple/HaylenFieldEditor.mm
+    src/runtime/apple/HaylenFormFields.mm
+    src/runtime/apple/HaylenOverlay.mm
+    src/runtime/apple/HaylenOverlayItem.mm
+    src/runtime/apple/HaylenOutputView.mm
+    src/runtime/apple/HaylenOverlayLayer.mm
     src/platform/apple/HaylenPlacement.mm
-    src/platform/apple/HaylenPluginContext.mm
-    src/platform/apple/HaylenRequirement.mm
-    src/platform/apple/HaylenRequirements.mm
-    src/platform/apple/HaylenScreen.mm
-    src/platform/apple/HaylenScreenController.mm
-    src/platform/apple/HaylenScreenSceneDelegate.mm
-    src/platform/apple/HaylenScrollGesture.mm
-    src/platform/apple/HaylenTextEditor.mm
-    src/platform/apple/HaylenTextField.mm
-    src/platform/apple/HaylenTextView.mm
-    src/platform/apple/HaylenVideoLoader.mm
-    src/platform/apple/HaylenThemeView.mm
-    src/platform/apple/HaylenVideoStream.mm
+    src/runtime/apple/HaylenPluginContext.mm
+    src/runtime/apple/HaylenRequirement.mm
+    src/runtime/apple/HaylenRequirements.mm
+    src/runtime/apple/HaylenScreen.mm
+    src/runtime/apple/HaylenScreenController.mm
+    src/runtime/apple/HaylenScreenSceneDelegate.mm
+    src/runtime/apple/HaylenScrollGesture.mm
+    src/runtime/apple/HaylenTextEditor.mm
+    src/runtime/apple/HaylenTextField.mm
+    src/runtime/apple/HaylenTextView.mm
+    src/runtime/apple/HaylenVideoLoader.mm
+    src/runtime/apple/HaylenThemeView.mm
+    src/runtime/apple/HaylenVideoStream.mm
   )
   # Apple TV has no pasteboard, so its apps keep the clipboard of SDL inside the app.
   if(NOT HAYLEN_PLATFORM STREQUAL "tvos")
-    list(APPEND HAYLEN_APPLE_SOURCES src/platform/apple/ApplePasteboard.mm)
+    list(APPEND HAYLEN_APPLE_SOURCES src/runtime/apple/Pasteboard.mm)
   endif()
   # UIKit apps read their controllers through GameController, while SDL reads the controllers of macOS.
   if(NOT HAYLEN_PLATFORM STREQUAL "macos")
-    list(APPEND HAYLEN_APPLE_SOURCES src/platform/apple/AppleGamepads.mm src/platform/apple/AppleRemote.mm)
+    list(APPEND HAYLEN_APPLE_SOURCES src/runtime/apple/Gamepads.mm src/runtime/apple/Remote.mm)
   endif()
   list(APPEND HAYLEN_RUNTIME_SOURCES ${HAYLEN_APPLE_SOURCES})
   set_source_files_properties(${HAYLEN_APPLE_SOURCES} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 elseif(WIN32)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/windows/WindowsAccessibility.cpp src/platform/windows/WindowsAccessibilityElement.cpp src/platform/windows/WindowsAccessibilityRoot.cpp src/platform/windows/WindowsAccessibilitySettings.cpp src/platform/windows/WindowsAccessibilityTextRange.cpp src/platform/windows/WindowsAccessibilityTree.cpp src/platform/windows/WindowsBattery.cpp src/platform/windows/WindowsDesktop.cpp src/platform/windows/WindowsFonts.cpp src/platform/windows/WindowsFontText.cpp src/platform/windows/WindowsLanguages.cpp src/platform/windows/WindowsLinks.cpp src/platform/windows/WindowsMain.cpp src/platform/windows/WindowsMemory.cpp src/platform/windows/WindowsMessages.cpp src/platform/windows/WindowsNetwork.cpp src/platform/windows/WindowsPowerSaving.cpp src/platform/windows/WindowsServices.cpp src/platform/windows/WindowsSettings.cpp src/platform/windows/WindowsSystem.cpp src/platform/windows/WindowsTheme.cpp src/platform/windows/WindowsTimeZone.cpp src/platform/windows/WindowsPackageStream.cpp src/platform/windows/WindowsVideoDecoder.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/windows/Accessibility.cpp src/runtime/windows/AccessibilityElement.cpp src/runtime/windows/AccessibilityRoot.cpp src/runtime/windows/AccessibilitySettings.cpp src/runtime/windows/AccessibilityTextRange.cpp src/runtime/windows/AccessibilityTree.cpp src/runtime/windows/Battery.cpp src/runtime/windows/Desktop.cpp src/runtime/windows/Fonts.cpp src/runtime/windows/FontText.cpp src/runtime/windows/Languages.cpp src/runtime/windows/Links.cpp src/runtime/windows/Main.cpp src/runtime/windows/Memory.cpp src/runtime/windows/Messages.cpp src/runtime/windows/Network.cpp src/runtime/windows/PowerSaving.cpp src/runtime/windows/Services.cpp src/runtime/windows/Settings.cpp src/runtime/windows/System.cpp src/runtime/windows/Theme.cpp src/runtime/windows/TimeZone.cpp src/runtime/windows/PackageStream.cpp src/runtime/windows/VideoDecoder.cpp)
 elseif(ANDROID)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/android/AndroidAccessibilityTree.cpp src/platform/android/AndroidActivity.cpp src/platform/android/AndroidAssetPackage.cpp src/platform/android/AndroidAssetReader.cpp src/platform/android/AndroidBackgroundAudio.cpp src/platform/android/AndroidBackgroundTime.cpp src/platform/android/AndroidBridge.cpp src/platform/android/AndroidClipboard.cpp src/platform/android/AndroidContext.cpp src/platform/android/AndroidDisplays.cpp src/platform/android/AndroidEglContext.cpp src/platform/android/AndroidFonts.cpp src/platform/android/AndroidGamepads.cpp src/platform/android/AndroidGraphics.cpp src/platform/android/AndroidInputEvents.cpp src/platform/android/AndroidJni.cpp src/platform/android/AndroidJniExports.cpp src/platform/android/AndroidKeys.cpp src/platform/android/AndroidMessageQueue.cpp src/platform/android/AndroidMouseWheel.cpp src/platform/android/AndroidNetwork.cpp src/platform/android/AndroidOutputs.cpp src/platform/android/AndroidPluginDisplays.cpp src/platform/android/AndroidPlugins.cpp src/platform/android/AndroidPointer.cpp src/platform/android/AndroidRuntime.cpp src/platform/android/AndroidScreens.cpp src/platform/android/AndroidServices.cpp src/platform/android/AndroidStreams.cpp src/platform/android/AndroidSystem.cpp src/platform/android/AndroidTextInput.cpp src/platform/android/AndroidTurnScreen.cpp src/platform/android/AndroidVideoDecoder.cpp src/platform/android/AndroidWindow.cpp src/platform/android/AndroidWindowService.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/android/AccessibilityTree.cpp src/runtime/android/Activity.cpp src/runtime/android/AssetPackage.cpp src/runtime/android/AssetReader.cpp src/runtime/android/BackgroundAudio.cpp src/runtime/android/BackgroundTime.cpp src/runtime/android/Bridge.cpp src/runtime/android/Clipboard.cpp src/runtime/android/Context.cpp src/runtime/android/Displays.cpp src/runtime/android/EglContext.cpp src/runtime/android/Fonts.cpp src/runtime/android/Gamepads.cpp src/runtime/android/Graphics.cpp src/runtime/android/InputEvents.cpp src/runtime/android/Jni.cpp src/runtime/android/JniExports.cpp src/runtime/android/Keys.cpp src/runtime/android/MessageQueue.cpp src/runtime/android/MouseWheel.cpp src/runtime/android/Network.cpp src/runtime/android/Outputs.cpp src/runtime/android/PluginDisplays.cpp src/runtime/android/Plugins.cpp src/runtime/android/Pointer.cpp src/runtime/android/Runtime.cpp src/runtime/android/Screens.cpp src/runtime/android/Services.cpp src/runtime/android/Streams.cpp src/runtime/android/System.cpp src/runtime/android/TextInput.cpp src/runtime/android/TurnScreen.cpp src/runtime/android/VideoDecoder.cpp src/runtime/android/Window.cpp src/runtime/android/WindowService.cpp)
   # The video decoder references the functions of Android 9 that it needs weakly, so the runtime links `mediandk` and runs on older versions, which decode no video.
-  set_source_files_properties(src/platform/android/AndroidVideoDecoder.cpp PROPERTIES COMPILE_DEFINITIONS "__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__")
+  set_source_files_properties(src/runtime/android/VideoDecoder.cpp PROPERTIES COMPILE_DEFINITIONS "__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__")
 elseif(EMSCRIPTEN)
-  # The web runs on the page through the platform layer of SDL, or in a dedicated worker through the worker layer, which `platform::WebMain` picks as the page asks.
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/web/BrowserPeerConnections.cpp src/platform/web/BrowserWebSockets.cpp src/platform/web/BrowserWebTransports.cpp src/platform/web/WebAccessibilitySettings.cpp src/platform/web/WebBattery.cpp src/platform/web/WebBridge.cpp src/platform/web/WebDisplays.cpp src/platform/web/WebEditor.cpp src/platform/web/WebExports.cpp src/platform/web/WebGlContextLoss.cpp src/platform/web/WebLanguages.cpp src/platform/web/WebMain.cpp src/platform/web/WebNetwork.cpp src/platform/web/WebOutputs.cpp src/platform/web/WebPage.cpp src/platform/web/WebServices.cpp src/platform/web/WebStoreFiles.cpp src/platform/web/WebStreams.cpp src/platform/web/WebSystemObserver.cpp src/platform/web/WebTextInput.cpp src/platform/web/WebTheme.cpp src/platform/web/WebTimeZone.cpp src/platform/web/WebVideoDecoder.cpp src/platform/worker/GlContext.cpp src/platform/worker/Runtime.cpp src/platform/worker/Window.cpp src/platform/worker/WindowService.cpp)
+  # The web runs on the page through the platform layer of SDL, or in a dedicated worker through the worker layer, which `platform::web::Main` picks as the page asks.
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/web/AudioOutput.cpp src/runtime/web/PeerConnections.cpp src/runtime/web/WebSockets.cpp src/runtime/web/WebTransports.cpp src/runtime/web/AccessibilitySettings.cpp src/runtime/web/Battery.cpp src/runtime/web/Bridge.cpp src/runtime/web/Displays.cpp src/runtime/web/Editor.cpp src/runtime/web/Exports.cpp src/runtime/web/GlContextLoss.cpp src/runtime/web/Languages.cpp src/runtime/web/Main.cpp src/runtime/web/Network.cpp src/runtime/web/Outputs.cpp src/runtime/web/Page.cpp src/runtime/web/Services.cpp src/runtime/web/StoreFiles.cpp src/runtime/web/Streams.cpp src/runtime/web/SystemObserver.cpp src/runtime/web/TextInput.cpp src/runtime/web/Theme.cpp src/runtime/web/TimeZone.cpp src/runtime/web/VideoDecoder.cpp src/runtime/worker/GlContext.cpp src/runtime/worker/Runtime.cpp src/runtime/worker/Window.cpp src/runtime/worker/WindowService.cpp)
 else()
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/linux/LinuxAccessibility.cpp src/platform/linux/LinuxAccessibilitySettings.cpp src/platform/linux/LinuxBattery.cpp src/platform/linux/X11Desktop.cpp src/platform/linux/LinuxFonts.cpp src/platform/linux/LinuxGlib.cpp src/platform/linux/LinuxLanguages.cpp src/platform/linux/LinuxLinks.cpp src/platform/linux/LinuxMain.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxNetwork.cpp src/platform/linux/LinuxPowerSaving.cpp src/platform/linux/LinuxServices.cpp src/platform/linux/LinuxSessionBus.cpp src/platform/linux/LinuxSignal.cpp src/platform/linux/LinuxSystem.cpp src/platform/linux/LinuxTheme.cpp src/platform/linux/LinuxTimeZone.cpp src/platform/linux/LinuxToldElements.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/linux/Accessibility.cpp src/runtime/linux/AccessibilitySettings.cpp src/runtime/linux/Battery.cpp src/runtime/linux/X11Desktop.cpp src/runtime/linux/Fonts.cpp src/runtime/linux/Glib.cpp src/runtime/linux/Languages.cpp src/runtime/linux/Links.cpp src/runtime/linux/Main.cpp src/runtime/linux/Memory.cpp src/runtime/linux/Network.cpp src/runtime/linux/PowerSaving.cpp src/runtime/linux/Services.cpp src/runtime/linux/SessionBus.cpp src/runtime/linux/Signal.cpp src/runtime/linux/System.cpp src/runtime/linux/Theme.cpp src/runtime/linux/TimeZone.cpp src/runtime/linux/ToldElements.cpp)
 endif()
 
 # Every platform but Android runs apps through the platform layer of SDL, which the web replaces with the worker layer in a dedicated worker. The application delegate of macOS is the runtime's own, so SDL leaves the menus, the quit requests and the events of plugins to it, the scene delegate of UIKit derives from the one of SDL, which runs the app in its scene, and the view controller of the window answers UIKit with the status bar of the app.
 if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Events.cpp src/platform/sdl/FullscreenRequest.cpp src/platform/sdl/GlContext.cpp src/platform/sdl/Hints.cpp src/platform/sdl/Keys.cpp src/platform/sdl/OutputPlacement.cpp src/platform/sdl/OutputWindows.cpp src/platform/sdl/PostedEvents.cpp src/platform/sdl/Runtime.cpp src/platform/sdl/Window.cpp src/platform/sdl/WindowService.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/Events.cpp src/runtime/sdl/FullscreenRequest.cpp src/runtime/sdl/GlContext.cpp src/runtime/sdl/Hints.cpp src/runtime/sdl/Keys.cpp src/runtime/sdl/OutputPlacement.cpp src/runtime/sdl/OutputWindows.cpp src/runtime/sdl/PostedEvents.cpp src/runtime/sdl/Runtime.cpp src/runtime/sdl/Window.cpp src/runtime/sdl/WindowService.cpp)
   # Windows and Linux type through the text events of SDL, while the other platforms edit text in a native field of their own.
   if(HAYLEN_PLATFORM MATCHES "^(windows|linux)$")
-    list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/TextInput.cpp)
+    list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/TextInput.cpp)
   endif()
   # Linux picks the desktop of X11 or of Wayland as SDL chose the window system, reads the displays of a Wayland session through SDL and paces the frames of its window by the frame callbacks of its surface, through the library of Wayland that SDL loads.
   if(HAYLEN_PLATFORM STREQUAL "linux")
-    list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/linux/LinuxDesktop.cpp src/platform/sdl/linux/LinuxDisplays.cpp src/platform/sdl/linux/WaylandDesktop.cpp src/platform/sdl/linux/WaylandDisplays.cpp src/platform/sdl/linux/WaylandFramePacer.cpp)
+    list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/linux/Desktop.cpp src/runtime/sdl/linux/Displays.cpp src/runtime/sdl/linux/WaylandDesktop.cpp src/runtime/sdl/linux/WaylandDisplays.cpp src/runtime/sdl/linux/WaylandFramePacer.cpp)
   endif()
-  # UIKit apps read their controllers through `platform::AppleGamepads`, and the other platforms through the gamepads of SDL.
+  # UIKit apps read their controllers through `platform::apple::Gamepads`, and the other platforms through the gamepads of SDL.
   if(NOT HAYLEN_PLATFORM MATCHES "^(ios|tvos)$")
-    list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Gamepads.cpp)
+    list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/Gamepads.cpp)
   endif()
   # The desktops and Apple platforms keep the clipboard of SDL, while a page keeps the clipboard of the browser.
   if(NOT EMSCRIPTEN)
-    list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Clipboard.cpp)
+    list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/Clipboard.cpp)
   endif()
   if(APPLE)
-    set(HAYLEN_SDL_APPLE_SOURCES src/platform/sdl/apple/AppleApplication.mm src/platform/sdl/apple/AppleControllerInput.mm src/platform/sdl/apple/AppleFramePacer.mm src/platform/sdl/apple/HaylenAppDelegate.mm src/platform/sdl/apple/HaylenFramePacer.mm src/platform/sdl/apple/HaylenRootViewController.mm src/platform/sdl/apple/HaylenSceneDelegate.mm)
+    set(HAYLEN_SDL_APPLE_SOURCES src/runtime/sdl/apple/Application.mm src/runtime/sdl/apple/ControllerInput.mm src/runtime/sdl/apple/FramePacer.mm src/runtime/sdl/apple/HaylenAppDelegate.mm src/runtime/sdl/apple/HaylenFramePacer.mm src/runtime/sdl/apple/HaylenRootViewController.mm src/runtime/sdl/apple/HaylenSceneDelegate.mm)
     list(APPEND HAYLEN_RUNTIME_SOURCES ${HAYLEN_SDL_APPLE_SOURCES})
     set_source_files_properties(${HAYLEN_SDL_APPLE_SOURCES} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   endif()
@@ -1615,8 +1610,8 @@ endif()
 # The headless runtime plays apps through the player on a device without a screen, whose window draws through the null GPU device, which checks every call of the engine against the contract of the device and draws nothing, and the GPU tests of the platforms that build them alone run the engine on it with a real device.
 if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS))
   add_library(haylen-headless-runtime OBJECT
-    src/platform/headless/HeadlessDevice.cpp
-    src/platform/headless/HeadlessWindowService.cpp
+    src/runtime/headless/Device.cpp
+    src/runtime/headless/WindowService.cpp
   )
   add_library(haylen::headless ALIAS haylen-headless-runtime)
   target_include_directories(haylen-headless-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
@@ -1637,7 +1632,7 @@ if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM
   endif()
   # The runtime of a port holds the entry point of its platform, while the Apple player starts from a main function of its own.
   if(APPLE AND NOT HAYLEN_PORT_PLATFORM)
-    target_sources(haylen PRIVATE src/platform/apple/AppleProgram.cpp)
+    target_sources(haylen PRIVATE src/runtime/apple/Program.cpp)
   elseif(WIN32 AND NOT HAYLEN_PORT_PLATFORM)
     set_target_properties(haylen PROPERTIES WIN32_EXECUTABLE ON)
     target_sources(haylen PRIVATE platform/windows/haylen.manifest src/gpu/windows/GpuPreferenceExports.cpp)
@@ -1662,7 +1657,7 @@ endif()
 
 # The headless player runs a package without a window, GPU or audio device on the headless platform that the engine tests play on, with the application that `core::Application::create` of the program makes, which suits automatic runs of apps in continuous integration. The `haylen-headless` program runs any package with the app of the Lua player, such as the test project, and a C++ app that adds the engine from its sources links the headless player next to its own sources. The player is a static library with the headless platform, whose `main` the link of a program takes from it, as the program defines none of its own.
 if(HAYLEN_DESKTOP)
-  add_library(haylen-headless-player STATIC src/platform/headless/HeadlessMain.cpp src/platform/headless/HeadlessPlayer.cpp)
+  add_library(haylen-headless-player STATIC src/runtime/headless/Main.cpp src/runtime/headless/Player.cpp)
   add_library(haylen::headless-player ALIAS haylen-headless-player)
   target_include_directories(haylen-headless-player PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-headless-player PUBLIC haylen::headless)

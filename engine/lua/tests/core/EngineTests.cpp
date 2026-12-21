@@ -43,13 +43,13 @@
 #include "haylen/storage/UserStorage.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Ui.hpp"
-#include "platform/EmbeddingService.hpp"
 #include "platform/LaunchStack.hpp"
 #include "platform/NativeViews.hpp"
-#include "platform/Process.hpp"
-#include "platform/ServiceWindow.hpp"
 #include "platform/SystemStateService.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/EmbeddingService.hpp"
+#include "runtime/Process.hpp"
+#include "runtime/ServiceWindow.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EventLog.hpp"
@@ -867,7 +867,7 @@ TEST_F(EngineTest, QuitStopsFramesAndAsksTheHost) {
 // The engine checks its parts before anything, in a process where no other engine runs.
 TEST_F(EngineTest, ConstructorRejectsMissingParts) {
     const test::TemporaryDirectory directory;
-    haylen::platform::HeadlessDevice device(directory.getPath());
+    haylen::platform::headless::Device device(directory.getPath());
     haylen::platform::Process process(device.getRuntime());
     haylen::platform::EmbeddingService& embedding = process.getEmbedding();
     ASSERT_TRUE(embedding.launch(haylen::core::EmbeddingClient::Phase::Early));

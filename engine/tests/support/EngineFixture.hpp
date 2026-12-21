@@ -19,7 +19,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
-#include "platform/Process.hpp"
+#include "runtime/Process.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestDevice.hpp"
 

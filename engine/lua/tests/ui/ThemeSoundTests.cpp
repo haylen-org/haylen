@@ -14,7 +14,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/TestFiles.hpp"

@@ -1,6 +1,6 @@
 #include "support/ConsoleRequests.hpp"
 
-#include "platform/Process.hpp"
+#include "runtime/Process.hpp"
 
 #include <utility>
 

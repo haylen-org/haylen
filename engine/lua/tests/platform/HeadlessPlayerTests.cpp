@@ -11,7 +11,7 @@
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/native/AppNativeLibraries.hpp"
-#include "platform/headless/HeadlessPlayer.hpp"
+#include "runtime/headless/Player.hpp"
 #include "support/LogListener.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
@@ -28,7 +28,7 @@ class HeadlessPlayerTest : public ::testing::Test {
     // Plays the app with the source of its main module and the launch arguments, and returns the exit status of the player.
     int play(const std::string& main, long long frames = 60, std::vector<std::string> arguments = {}) {
         app.write("source/main.lua", main);
-        return haylen::platform::HeadlessPlayer::run({.package = app.getPath(), .frames = frames, .dataDirectory = data.getPath(), .arguments = std::move(arguments)});
+        return haylen::platform::headless::Player::run({.package = app.getPath(), .frames = frames, .dataDirectory = data.getPath(), .arguments = std::move(arguments)});
     }
 
     // Plays an app that quits at once with the plugins of the list, as "haylen app run" writes it into the build folder of the app, and returns the exit status of the player with the lines that it logged.
@@ -41,7 +41,7 @@ class HeadlessPlayerTest : public ::testing::Test {
             lines.emplace_back(line);
         });
         // clang-format on
-        const int status = haylen::platform::HeadlessPlayer::run({.package = app.getPath(), .frames = 60, .plugins = build.getPath() / "haylen-plugins.json", .dataDirectory = data.getPath()});
+        const int status = haylen::platform::headless::Player::run({.package = app.getPath(), .frames = 60, .plugins = build.getPath() / "haylen-plugins.json", .dataDirectory = data.getPath()});
         listener.stop();
         return {status, std::move(lines)};
     }

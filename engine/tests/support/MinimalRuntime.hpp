@@ -14,11 +14,11 @@
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/port/Provision.hpp"
-#include "platform/Process.hpp"
-#include "platform/RuntimePlugin.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
-#include "platform/UserDataService.hpp"
+#include "runtime/Process.hpp"
+#include "runtime/RuntimePlugin.hpp"
+#include "runtime/UserDataService.hpp"
 
 namespace haylen::test {
 

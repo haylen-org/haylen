@@ -1,0 +1,349 @@
+#include "runtime/sdl/Window.hpp"
+
+#include <cmath>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_properties.h>
+
+#include "haylen/platform/PixelDensityCap.hpp"
+
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#elif defined(__EMSCRIPTEN__)
+#include "runtime/web/Page.hpp"
+#endif
+
+namespace haylen::platform::sdl {
+
+Window::~Window() {
+    close();
+}
+
+void Window::open(const core::AppConfig::Window& options, gpu::Device::Api value) {
+    close();
+    api = value;
+    sampleCount = options.sampleCount;
+    vsync = options.vsync;
+    transparent = options.transparent;
+    describeGl(options, api);
+
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, options.title.c_str());
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, options.width);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, options.height);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, static_cast<std::int64_t>(getFlags(options, api)));
+    window = SDL_CreateWindowWithProperties(properties);
+    SDL_DestroyProperties(properties);
+
+    if (window == nullptr) {
+        throw std::runtime_error("The window could not open, since the window system refused its size, its place or its graphics API.");
+    }
+
+    // Desktops whose window coordinates are pixels, as on Windows and X11, open the window as large in points as on the others.
+    const float points = SDL_GetWindowDisplayScale(window) / SDL_GetWindowPixelDensity(window);
+    if (points != 1.0F) {
+        SDL_SetWindowSize(window, static_cast<int>(std::lround(static_cast<float>(options.width) * points)), static_cast<int>(std::lround(static_cast<float>(options.height) * points)));
+    }
+
+    try {
+        attachApi();
+    } catch (...) {
+        close();
+        throw;
+    }
+
+    readHandles();
+    refresh();
+    opened.store(true);
+}
+
+void Window::close() noexcept {
+    if (window == nullptr) {
+        return;
+    }
+
+    opened.store(false);
+    handle.store(nullptr);
+    display.store(nullptr);
+    gl.reset();
+
+    if (metalView != nullptr) {
+        SDL_Metal_DestroyView(metalView);
+        metalView = nullptr;
+    }
+
+    SDL_DestroyWindow(window);
+    window = nullptr;
+    api = gpu::Device::Api::None;
+}
+
+void Window::show() {
+    SDL_ShowWindow(window);
+}
+
+gpu::Surface Window::getSurface() const {
+    gpu::Surface surface = getNativeSurface();
+    surface.size = getSurfaceSize();
+    surface.sampleCount = sampleCount;
+    surface.vsync = vsync;
+    surface.transparent = transparent;
+    return surface;
+}
+
+bool Window::isGlContextLost() const {
+#if defined(__EMSCRIPTEN__)
+    return gl != nullptr && gl->isLost();
+#else
+    return false;
+#endif
+}
+
+void Window::renewGlContext() {
+    if (gl == nullptr) {
+        return;
+    }
+
+#if defined(__EMSCRIPTEN__)
+    gl->restore();
+#else
+    gl.reset();
+    gl = std::make_unique<GlContext>(window);
+#endif
+}
+
+// The window always takes every pixel of its display, so its pixels per point are the scale of the display, and the drawable shrinks from there to the cap, with the scales after it. SDL measures the scales from the size of the window, so a window without pixels, such as a canvas that its page hides, keeps the scales it last had until it has pixels again.
+void Window::refresh() noexcept {
+    int pixelWidth = 0;
+    int pixelHeight = 0;
+    SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
+    const float displayScale = SDL_GetWindowDisplayScale(window);
+    const gpu::Surface::Size size = PixelDensityCap::apply(pixelWidth, pixelHeight, displayScale, maxPixelDensity);
+
+    windowWidth.store(pixelWidth);
+    windowHeight.store(pixelHeight);
+    width.store(size.width);
+    height.store(size.height);
+#if defined(__EMSCRIPTEN__)
+    platform::web::Page::setDrawableWidth(size.width);
+#endif
+
+    if (pixelWidth <= 0 || pixelHeight <= 0) {
+        return;
+    }
+
+    const float share = PixelDensityCap::getShare(size);
+    scale.store(SDL_GetWindowPixelDensity(window) * share);
+    dpiScale.store(displayScale * share);
+}
+
+math::Vec2 Window::getPixelSize() const noexcept {
+    return {static_cast<float>(width.load()), static_cast<float>(height.load())};
+}
+
+float Window::getPixelDensity() const noexcept {
+    return scale.load();
+}
+
+float Window::getDpiScale() const noexcept {
+    return dpiScale.load();
+}
+
+gpu::Surface::Size Window::getSurfaceSize() const noexcept {
+    return {.width = width.load(), .height = height.load(), .windowWidth = windowWidth.load(), .windowHeight = windowHeight.load()};
+}
+
+bool Window::queryOpen() const noexcept {
+    return opened.load();
+}
+
+void* Window::queryHandle() const noexcept {
+    return handle.load();
+}
+
+void* Window::queryDisplay() const noexcept {
+    return display.load();
+}
+
+math::Vec2 Window::queryFramebufferSize() const noexcept {
+    return getPixelSize();
+}
+
+float Window::queryScale() const noexcept {
+    return scale.load();
+}
+
+// The window opens hidden, so it first shows with the style that the app gives it as it starts, and UIKit replaces the root view controller of a window that SDL gives its Metal view without a transition of its appearance.
+SDL_WindowFlags Window::getFlags(const core::AppConfig::Window& options, gpu::Device::Api api) noexcept {
+    SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    if (options.fullscreen) {
+        flags |= SDL_WINDOW_FULLSCREEN;
+    }
+
+    // The page decides the size of the canvas, so the window of a page follows it whatever `window.resizable` says, as the windows that always fill the screen of a phone do, and SDL follows the size of the page only for a window that it may resize.
+#if defined(__EMSCRIPTEN__)
+    flags |= SDL_WINDOW_RESIZABLE;
+#else
+    if (options.resizable) {
+        flags |= SDL_WINDOW_RESIZABLE;
+    }
+#endif
+
+    if (!options.decorated) {
+        flags |= SDL_WINDOW_BORDERLESS;
+    }
+
+    if (options.transparent) {
+        flags |= SDL_WINDOW_TRANSPARENT;
+    }
+
+    if (options.alwaysOnTop) {
+        flags |= SDL_WINDOW_ALWAYS_ON_TOP;
+    }
+
+    if (!options.focusable) {
+        flags |= SDL_WINDOW_NOT_FOCUSABLE;
+    }
+
+    switch (api) {
+    case gpu::Device::Api::Metal:
+        return flags | SDL_WINDOW_METAL;
+    case gpu::Device::Api::Vulkan:
+        return flags | SDL_WINDOW_VULKAN;
+    case gpu::Device::Api::OpenGl:
+    case gpu::Device::Api::OpenGlEs:
+    case gpu::Device::Api::WebGl2:
+        return flags | SDL_WINDOW_OPENGL;
+    default:
+        return flags;
+    }
+}
+
+// The pixel format of a window of OpenGL is chosen before it opens: the version of the context, the samples of the window and the depth, stencil and alpha of its framebuffer, which the swapchain passes of the device draw into.
+void Window::describeGl(const core::AppConfig::Window& options, gpu::Device::Api api) {
+    SDL_GL_ResetAttributes();
+
+    if (api == gpu::Device::Api::OpenGl) {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    } else if (api == gpu::Device::Api::OpenGlEs || api == gpu::Device::Api::WebGl2) {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    } else {
+        return;
+    }
+
+    // A robust context reports a reset of the GPU as a lost context, which the device answers with isLost.
+#if defined(NDEBUG)
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_ROBUST_ACCESS_FLAG);
+#else
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_ROBUST_ACCESS_FLAG | SDL_GL_CONTEXT_DEBUG_FLAG);
+#endif
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_RESET_NOTIFICATION, SDL_GL_CONTEXT_RESET_LOSE_CONTEXT);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, options.transparent ? 8 : 0);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, options.sampleCount > 1 ? 1 : 0);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, options.sampleCount > 1 ? options.sampleCount : 0);
+}
+
+void Window::attachApi() {
+    switch (api) {
+    case gpu::Device::Api::Metal:
+        metalView = SDL_Metal_CreateView(window);
+        if (metalView == nullptr) {
+            throw std::runtime_error("The window could not create the Metal layer that the GPU device draws into.");
+        }
+
+        break;
+    case gpu::Device::Api::OpenGl:
+    case gpu::Device::Api::OpenGlEs:
+    case gpu::Device::Api::WebGl2:
+        gl = std::make_unique<GlContext>(window);
+        break;
+    default:
+        break;
+    }
+}
+
+// Services read the window of the system: an `NSWindow` on macOS, a `UIWindow` on the other Apple platforms, an `HWND` on Windows and an X11 window with its display on Linux. A Wayland window and the canvas of the web have no handle that they read.
+void Window::readHandles() noexcept {
+    [[maybe_unused]] const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+#if defined(__APPLE__) && TARGET_OS_OSX
+    handle.store(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr));
+#elif defined(__APPLE__)
+    handle.store(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr));
+#elif defined(_WIN32)
+    handle.store(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+#elif defined(__linux__)
+    if (std::string_view(SDL_GetCurrentVideoDriver()) == "x11") {
+        handle.store(reinterpret_cast<void*>(static_cast<std::uintptr_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0))));
+        display.store(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr));
+    }
+#endif
+}
+
+gpu::Surface Window::getNativeSurface() const {
+    if (gl != nullptr) {
+        return {.kind = gpu::Surface::Kind::Gl, .gl = gl.get()};
+    }
+
+    return describe(window, metalView);
+}
+
+gpu::Surface Window::describe([[maybe_unused]] SDL_Window* described, SDL_MetalView view) {
+    if (view != nullptr) {
+        return {.kind = gpu::Surface::Kind::MetalLayer, .layer = SDL_Metal_GetLayer(view)};
+    }
+
+#if defined(_WIN32)
+    const SDL_PropertiesID properties = SDL_GetWindowProperties(described);
+    return {.kind = gpu::Surface::Kind::Win32, .window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER, nullptr)};
+#elif defined(__EMSCRIPTEN__)
+    const SDL_PropertiesID properties = SDL_GetWindowProperties(described);
+    return {.kind = gpu::Surface::Kind::WebCanvas, .canvas = SDL_GetStringProperty(properties, SDL_PROP_WINDOW_EMSCRIPTEN_CANVAS_ID_STRING, "")};
+#elif defined(__linux__)
+    const SDL_PropertiesID properties = SDL_GetWindowProperties(described);
+    if (std::string_view(SDL_GetCurrentVideoDriver()) == "wayland") {
+        return {.kind = gpu::Surface::Kind::Wayland, .window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr)};
+    }
+
+    return {.kind = gpu::Surface::Kind::Xlib, .window = reinterpret_cast<void*>(static_cast<std::uintptr_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0))), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr)};
+#else
+    throw std::runtime_error("The window has no surface for the graphics API.");
+#endif
+}
+
+Display::Mode Window::describeMode(const SDL_DisplayMode& mode) noexcept {
+    const auto width = static_cast<int>(std::lround(static_cast<float>(mode.w) * mode.pixel_density));
+    const auto height = static_cast<int>(std::lround(static_cast<float>(mode.h) * mode.pixel_density));
+    return {.width = width, .height = height, .refreshRate = mode.refresh_rate, .scale = mode.pixel_density};
+}
+
+// SDL counts the desktop of macOS in points, like the engine, and the desktops of Windows and X11 in pixels, which are desktop points times the scale of the primary display.
+SDL_DisplayID Window::findDisplay(const Display& display) {
+#if defined(__APPLE__)
+    const float units = 1.0F;
+#else
+    const float units = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+#endif
+    const math::Vec2 center = display.bounds.getCenter() * units;
+    const SDL_Point point{.x = static_cast<int>(std::lround(center.x)), .y = static_cast<int>(std::lround(center.y))};
+    const SDL_DisplayID found = SDL_GetDisplayForPoint(&point);
+    if (found == 0) {
+        throw std::runtime_error("The window system knows no display at the place of the display \"" + display.id + "\".");
+    }
+
+    return found;
+}
+
+} // namespace haylen::platform::sdl

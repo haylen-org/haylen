@@ -20,7 +20,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Ui.hpp"
-#include "platform/headless/HeadlessTextInput.hpp"
+#include "runtime/headless/TextInput.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/UiFixture.hpp"
 
@@ -145,7 +145,7 @@ TEST_F(ThemeTokenTest, KeepsTheFocusAndTheScrollWhenTheThemeReloads) {
 // A theme read again from its file keeps the field being edited with the range of its text that the person selected, which it still shows and hands the platform.
 TEST_F(ThemeTokenTest, KeepsTheSelectionOfAFieldWhenTheThemeReloads) {
     getFixture().device().setNativeTextInput(true);
-    platform::HeadlessTextInput& input = getFixture().device().getPlatformTextInput();
+    platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
     addTheme(R"({"name": "edited", "colors": {"accent": "#FFC80000", "selection": "#803366CC"}})");
     getUi().setTheme("edited");
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "textField", "id": "name", "value": "Hello world", "width": 300}]})");

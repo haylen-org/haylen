@@ -13,7 +13,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextInput.hpp"
-#include "platform/headless/HeadlessTextInput.hpp"
+#include "runtime/headless/TextInput.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
@@ -38,7 +38,7 @@ class TextSessionTest : public ::testing::Test {
         return published.back();
     }
 
-    platform::HeadlessTextInput& getInput() {
+    platform::headless::TextInput& getInput() {
         return ui.getFixture().device().getPlatformTextInput();
     }
 
@@ -199,7 +199,7 @@ TEST_F(TextSessionTest, OpensTheEditMenuOfTheSystemAtARightClick) {
     ui.frames(4);
 
     ASSERT_TRUE(getInput().isEditing());
-    const std::optional<platform::HeadlessTextInput::EditMenu>& menu = getInput().getEditMenu();
+    const std::optional<platform::headless::TextInput::EditMenu>& menu = getInput().getEditMenu();
     ASSERT_TRUE(menu.has_value());
     EXPECT_EQ(menu->field, getInput().getPublished().back().id);
     EXPECT_EQ(menu->commands, (std::vector{platform::TextInput::EditCommand::Paste, platform::TextInput::EditCommand::SelectAll}));

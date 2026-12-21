@@ -46,7 +46,7 @@ class SharedHelpersTest:
     def test_the_rule_finds_the_copies(self):
         sources = {
             "engine/src/save/Slots.cpp": "std::uint64_t hash = 14695981039346656037ULL;\n",
-            "engine/src/platform/windows/Title.cpp": "MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);\n",
+            "engine/src/runtime/windows/Title.cpp": "MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);\n",
             "engine/src/ui/Board.cpp": "math::Color Board::readColor(const core::Json& value, const std::string& context) {\n",
             "engine/src/ui/Style.cpp": "float Style::readNumber(const PropertyReader& reader, const core::Json& value) {\n",
             "engine/src/3d/gltf/DocumentParser.cpp": "double DocumentParser::readNumber(const core::Json& value, std::string_view key) const {\n",
@@ -54,7 +54,7 @@ class SharedHelpersTest:
             "engine/src/core/JsonReader.cpp": "const JsonReader& JsonReader::requireObject(const core::Json& value) const {\n",
         }
         assert SharedHelpersTest.copies(sources) == [
-            "engine/src/platform/windows/Title.cpp converts wide text",
+            "engine/src/runtime/windows/Title.cpp converts wide text",
             "engine/src/save/Slots.cpp holds a constant of FNV-1a",
             "engine/src/ui/Board.cpp defines readColor",
         ]

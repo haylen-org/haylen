@@ -10,8 +10,9 @@ class SourceLayoutTest:
     """The sources sit where a reader looks for them and reach only what their layer allows: the source of a public header mirrors its folder, the source of a header of the Lua toolkit sits in `toolkit/` or in the folder of its header, the engine names no folder of the samples or the templates, apps include only the public headers of the engine, and a macro only configures a dependency."""
 
     # The folders that hold one implementation of a capability among others, of which the build picks one by the system interface or by what the platform allows.
-    VARIANTS = frozenset({"libffi", "posix", "unavailable", "windows"})
+    VARIANTS = frozenset({"libffi", "posix", "unavailable", "web", "windows"})
     OWN_HEADER = re.compile(r'#\s*(?:include|import)\s*"haylen/([^"]+\.(?:hpp|h))"')
+    FIRST_HEADER = re.compile(r'#\s*(?:include|import)\s*"([^"]+\.(?:hpp|h))"')
     APP_SUFFIXES = (".c", ".cpp", ".h", ".hpp", ".m", ".mm")
     QUOTED_INCLUDE = re.compile(r'^\s*#\s*(?:include|import)\s*"([^"]+)"', re.MULTILINE)
     DEFINE = re.compile(r"^\s*#\s*define\s+([^\s(]+)", re.MULTILINE)
@@ -20,16 +21,19 @@ class SourceLayoutTest:
 
     @staticmethod
     def misplaced_source(name: str, text: str) -> str | None:
-        """The public header that a source of `engine/src` implements when the source lies outside the folder that mirrors the header, or nothing. A source implements the header of its own name that it includes first."""
-        own = SourceLayoutTest.OWN_HEADER.search(text)
+        """The public header that a source of `engine/src` implements when the source lies outside the folder that mirrors the header, or nothing. A source implements the header of its own name that it includes first, so a source of a platform that includes its own header first, such as `runtime/web/Battery.hpp`, implements that header and only uses the public header of the same name."""
+        first = SourceLayoutTest.FIRST_HEADER.search(text)
         source = PurePosixPath(name).relative_to("engine/src")
-        if not own or PurePosixPath(own.group(1)).stem != source.stem:
+        if not first or not first.group(1).startswith("haylen/"):
             return None
-        header = PurePosixPath(own.group(1)).parent
+        own = PurePosixPath(first.group(1)).relative_to("haylen")
+        if own.stem != source.stem:
+            return None
+        header = own.parent
         folder = source.parent
         if folder == header or (folder.parent == header and folder.name in SourceLayoutTest.VARIANTS):
             return None
-        return f"haylen/{own.group(1)}"
+        return f"haylen/{own}"
 
     @staticmethod
     def misplaced_toolkit_source(name: str, text: str) -> str | None:
@@ -88,6 +92,7 @@ class SourceLayoutTest:
         assert SourceLayoutTest.misplaced_source("engine/src/platform/native/libffi/NativeCallback.cpp", '#include "haylen/platform/native/NativeCallback.hpp"') is None
         assert SourceLayoutTest.misplaced_source("engine/src/ui/Gui.cpp", '#include "haylen/ui/Gui.hpp"') is None
         assert SourceLayoutTest.misplaced_source("engine/src/ui/Backend.cpp", '#include "haylen/ui/Context.hpp"') is None
+        assert SourceLayoutTest.misplaced_source("engine/src/runtime/web/Battery.cpp", '#include "runtime/web/Battery.hpp"\n#include "haylen/platform/Battery.hpp"') is None
 
     def test_the_engine_names_no_folder_of_the_samples_or_the_templates(self):
         folders = SourceLayoutTest.repository_folders()

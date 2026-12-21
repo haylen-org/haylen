@@ -7,7 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.json.JSONObject;
 
-// The clipboard of the system, which `AndroidClipboard` of the native side reads and writes through the activity that shows the app.
+// The clipboard of the system, which `android::Clipboard` of the native side reads and writes through the activity that shows the app.
 final class HaylenClipboard {
     private HaylenClipboard() {}
 

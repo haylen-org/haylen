@@ -7,9 +7,9 @@
 #include <utility>
 
 #include "core/kernel/ServiceRegistry.hpp"
-#include "platform/CrashReportsService.hpp"
-#include "platform/Process.hpp"
-#include "platform/RuntimePlugin.hpp"
+#include "runtime/CrashReportsService.hpp"
+#include "runtime/Process.hpp"
+#include "runtime/RuntimePlugin.hpp"
 
 namespace haylen::port {
 

@@ -19,7 +19,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaApplication.hpp"
 #include "support/LuaFixture.hpp"

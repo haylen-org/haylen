@@ -10,7 +10,7 @@
 #include "haylen/platform/TextInputClient.hpp"
 #include "platform/ContractTextInput.hpp"
 #include "platform/TextInputService.hpp"
-#include "platform/headless/HeadlessTextInput.hpp"
+#include "runtime/headless/TextInput.hpp"
 
 namespace haylen::platform {
 
@@ -23,7 +23,7 @@ class TextInputServiceTest : public ::testing::Test {
     }
 
     bool native = false;
-    HeadlessTextInput system{native};
+    headless::TextInput system{native};
     TextInputService service{[this]() -> TextInput& { return system; }};
     ContractTextInput input{service.getClient()};
 };
