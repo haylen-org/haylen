@@ -1,0 +1,23 @@
+{
+    "name": "Haylen Retro",
+    "identifier": "com.haylen.app.retro",
+    "version": "1.0.0",
+    "category": "developer",
+    "kind": "cpp",
+    "cpp": {"sources": ["src"]},
+    "window": {
+        "title": "Haylen Retro",
+        "width": 960,
+        "height": 540,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "fit"
+    },
+    "clearColor": "#FF1B1E2B",
+    "graphics3d": {
+        "features": ["shadows"]
+    }
+}

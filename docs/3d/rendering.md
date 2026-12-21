@@ -758,6 +758,8 @@ graphics3d.addPostEffect('scanlines', scanlines, {owner = self})
 camera.post = {effects = {'scanlines'}, scanlines = {strength = 0.3}}
 ```
 
+In C++, a `graphics3d::PostMaterial3D` takes the shader and the stage in its options, and `Renderer3D::addPostEffect` offers it to the views under a name, with an owner that ends it. The sample `samples/cpp/retro-screen` adds one from a plugin of the app in C++, so its scene draws through a pass of its own.
+
 ### Masks of effects
 
 An effect may change only some pixels of a view, such as a glow on the lamps alone or a palette on everything but the player. The camera gives it a `mask` next to its settings in its `post`: the `layers` and the `stencil` of the instances it covers, or every other pixel with `invert`. Each instance carries a `stencil` from 0 to 255 next to its `layers`, so a mask picks instances by both without moving them to other layers, which the cameras read to see them. A pixel belongs to a mask when its nearest opaque or masked surface is an instance of the mask, so a wall in front of a lamp keeps the glow off.
