@@ -24,6 +24,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/SnapshotSubjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -492,16 +493,42 @@ void TweenBinding::finishTracks(Builder& builder) {
     }
 }
 
-// Shared by `to`, `from`, `by` and `fromTo`: `tween.to(target, seconds, values, options)` and `tween.fromTo(target, seconds, from, to, options)`.
-void TweenBinding::checkTarget(lua_State* L) {
-    const int type = lua_type(L, 1);
+void TweenBinding::checkTarget(lua_State* L, int index) {
+    const int type = lua_type(L, index);
     if (type != LUA_TTABLE && type != LUA_TUSERDATA) {
-        luaL_error(L, "A tween target must be a table or a userdata, not %s.", luaL_typename(L, 1));
+        luaL_error(L, "A tween target must be a table or a userdata, not %s.", luaL_typename(L, index));
     }
 }
 
+// Makes the property of the field from the given value on top of the stack, which it pops, and for `fromTo` from the end value of the field in the table at `ends`.
+haylen::core::TweenProperty TweenBinding::makeProperty(lua_State* L, haylen::core::TweenProperty::Mode mode, const std::string& name, const haylen::core::Variant& current, int ends) {
+    const haylen::core::Variant given = readLike(L, -1, current, name);
+    lua_pop(L, 1);
+
+    switch (mode) {
+    case haylen::core::TweenProperty::Mode::To:
+        break;
+    case haylen::core::TweenProperty::Mode::From:
+        return haylen::core::TweenProperty::from(given);
+    case haylen::core::TweenProperty::Mode::By:
+        return haylen::core::TweenProperty::by(given);
+    case haylen::core::TweenProperty::Mode::FromTo: {
+        if (lua_getfield(L, ends, name.c_str()) == LUA_TNIL) {
+            luaL_error(L, "A \"tween.fromTo\" call needs an end value for the field \"%s\".", name.c_str());
+        }
+
+        const haylen::core::Variant end = readLike(L, -1, current, name);
+        lua_pop(L, 1);
+        return haylen::core::TweenProperty::fromTo(given, end);
+    }
+    }
+
+    return haylen::core::TweenProperty::to(given);
+}
+
+// Shared by `to`, `from`, `by` and `fromTo`: `tween.to(target, seconds, values, options)` and `tween.fromTo(target, seconds, from, to, options)`.
 int TweenBinding::startValues(lua_State* L, haylen::core::TweenProperty::Mode mode) {
-    checkTarget(L);
+    checkTarget(L, 1);
     const bool pair = mode == haylen::core::TweenProperty::Mode::FromTo;
     const int values = 3;
     const int ends = pair ? 4 : 0;
@@ -530,23 +557,7 @@ int TweenBinding::startValues(lua_State* L, haylen::core::TweenProperty::Mode mo
         const std::string name = lua_tostring(L, -2);
         const std::vector<std::string> names{name};
         const haylen::core::Variant current = readCurrent(builder, names);
-        const haylen::core::Variant given = readLike(L, -1, current, name);
-        lua_pop(L, 1);
-
-        haylen::core::TweenProperty property = haylen::core::TweenProperty::to(given);
-        if (mode == haylen::core::TweenProperty::Mode::From) {
-            property = haylen::core::TweenProperty::from(given);
-        } else if (mode == haylen::core::TweenProperty::Mode::By) {
-            property = haylen::core::TweenProperty::by(given);
-        } else if (pair) {
-            if (lua_getfield(L, ends, name.c_str()) == LUA_TNIL) {
-                luaL_error(L, "A \"tween.fromTo\" call needs an end value for the field \"%s\".", name.c_str());
-            }
-
-            property = haylen::core::TweenProperty::fromTo(given, readLike(L, -1, current, name));
-            lua_pop(L, 1);
-        }
-
+        haylen::core::TweenProperty property = makeProperty(L, mode, name, current, ends);
         property.setInterpolation(getInterpolation(L, fields, options, name, current.getKind()));
         addProperty(builder, names, std::move(property));
     }
@@ -613,7 +624,7 @@ std::vector<haylen::math::Vec2> TweenBinding::readPoints(lua_State* L, int index
 
 // Shared by the ready-made tweens, which take the target, the seconds, one value of their own and the options. The `make` function turns that value into the property of the fields the tween animates.
 int TweenBinding::startReadyMade(lua_State* L, std::initializer_list<lua::Table::FieldNames> extra, std::vector<std::string> defaults, const std::function<haylen::core::TweenProperty(Builder&, const haylen::core::Variant&)>& make) {
-    checkTarget(L);
+    checkTarget(L, 1);
     const auto seconds = lua::Stack::read<float>(L, 2);
     luaL_checkany(L, 3);
     int options = 0;
@@ -968,9 +979,172 @@ int TweenBinding::removeEasing(lua_State* L) {
     return 0;
 }
 
+// Shared by `to`, `from`, `by` and `fromTo` of a scheduler: `scheduler:to(target, seconds, values, options)` and `scheduler:fromTo(target, seconds, from, to, options)`. The fields animate in the order of their names, so every player begins them alike, and a tween without an owner belongs to the scheduler, so it ends once nothing holds the scheduler.
+int TweenBinding::startStep(lua_State* L, haylen::core::TweenProperty::Mode mode) {
+    haylen::core::TweenScheduler& scheduler = lua::Userdata::check<haylen::core::TweenScheduler>(L, 1);
+    const int target = 2;
+    checkTarget(L, target);
+    const bool pair = mode == haylen::core::TweenProperty::Mode::FromTo;
+    const int values = 4;
+    const int ends = pair ? 5 : 0;
+    const auto seconds = lua::Stack::read<float>(L, 3);
+    luaL_checktype(L, values, LUA_TTABLE);
+    if (pair) {
+        luaL_checktype(L, ends, LUA_TTABLE);
+    }
+
+    const int optionsArgument = pair ? 6 : 5;
+    const std::optional<lua::Options> fields = lua::Options::find(L, optionsArgument, {kStepFields});
+    const int options = fields ? optionsArgument : 0;
+    int owner = lua::Owners::pushOwner(L, fields);
+    if (owner == 0) {
+        lua_pushvalue(L, 1);
+        owner = lua_gettop(L);
+    }
+
+    haylen::core::TweenScheduler::Options stepOptions;
+    stepOptions.owner = lua::Owners::getLifetime(L, owner);
+    if (fields) {
+        fields->read("delay", stepOptions.delay);
+        fields->read("repeatCount", stepOptions.repeatCount);
+        fields->read("loopMode", stepOptions.loopMode);
+        stepOptions.ease = readEase(L, options, owner);
+        haylen::core::Tween::Callbacks callbacks;
+        readCallbacks(L, options, owner, callbacks);
+        stepOptions.complete = std::move(callbacks.complete);
+    }
+
+    std::vector<std::string> names;
+    lua_pushnil(L);
+    while (lua_next(L, values) != 0) {
+        luaL_argcheck(L, lua_type(L, -2) == LUA_TSTRING, values, "tween fields are named by strings");
+        names.emplace_back(lua_tostring(L, -2));
+        lua_pop(L, 1);
+    }
+
+    std::ranges::sort(names);
+    Builder builder{.state = L, .target = target, .options = options, .fields = fields};
+    std::vector<haylen::core::TweenScheduler::Value> stepValues;
+    for (const std::string& name : names) {
+        const std::vector<std::string> path{name};
+        const haylen::core::Variant current = readCurrent(builder, path);
+        lua_getfield(L, values, name.c_str());
+        haylen::core::TweenProperty property = makeProperty(L, mode, name, current, ends);
+        property.setInterpolation(getInterpolation(L, fields, options, name, current.getKind()));
+        stepValues.push_back({.access = accessFields(L, target, path), .property = std::move(property)});
+    }
+
+    haylen::core::Connection connection = scheduler.add(lua::Owners::getLifetime(L, target), std::move(stepValues), seconds, std::move(stepOptions));
+    lua::Owners::add(L, owner, connection);
+    lua::Userdata::emplace<StepTween>(L, StepTween{.connection = std::move(connection)});
+    return 1;
+}
+
+haylen::core::PropertyTrack::Access TweenBinding::accessFields(lua_State* L, int target, const std::vector<std::string>& names) {
+    if (std::optional<std::vector<NativeField>> found = findNativeFields(L, target, names)) {
+        // clang-format off
+        return {
+            .read = [fields = *found] { return readNative(fields); },
+            .write = [fields = *found](const haylen::core::Variant& value) { return writeNative(fields, value); },
+        };
+        // clang-format on
+    }
+
+    auto reference = std::make_shared<lua::WeakReference>(L, target);
+    lua_State* main = lua::Runtime::getMainThread(L);
+    // clang-format off
+    return {
+        .read = [reference, paths = ScriptedTrack::split(names), main] { return readFields(main, *reference, paths); },
+        .write = [reference, paths = ScriptedTrack::split(names), main](const haylen::core::Variant& value) { return writeFields(main, *reference, paths, value); },
+    };
+    // clang-format on
+}
+
+haylen::core::Variant TweenBinding::readFields(lua_State* main, const lua::WeakReference& target, const std::vector<std::vector<std::string>>& paths) {
+    haylen::core::Variant current;
+    // clang-format off
+    lua::Runtime::protectedRun(main, [&target, &paths, &current](lua_State* L) {
+        if (target.push(L)) {
+            current = ScriptedTrack::read(L, -1, paths);
+            lua_pop(L, 1);
+        }
+    });
+    // clang-format on
+    return current;
+}
+
+// Returns whether the target still lives, so a tween of a target that the collector took ends.
+bool TweenBinding::writeFields(lua_State* main, const lua::WeakReference& target, const std::vector<std::vector<std::string>>& paths, const haylen::core::Variant& value) {
+    bool reached = false;
+    // clang-format off
+    lua::Runtime::protectedRun(main, [&target, &paths, &value, &reached](lua_State* L) {
+        if (!target.push(L)) {
+            return;
+        }
+
+        reached = true;
+        ScriptedTrack::write(L, lua_gettop(L), paths, value);
+        lua_pop(L, 1);
+    });
+    // clang-format on
+    return reached;
+}
+
+// Makes the scheduler of a simulation with `tween.newScheduler()`, whose tweens run only when `scheduler:advance(seconds)` counts a step.
+int TweenBinding::newScheduler(lua_State* L) {
+    lua::Userdata::emplace<haylen::core::TweenScheduler>(L);
+    return 1;
+}
+
+int TweenBinding::schedulerTo(lua_State* L) {
+    return startStep(L, haylen::core::TweenProperty::Mode::To);
+}
+
+int TweenBinding::schedulerFrom(lua_State* L) {
+    return startStep(L, haylen::core::TweenProperty::Mode::From);
+}
+
+int TweenBinding::schedulerBy(lua_State* L) {
+    return startStep(L, haylen::core::TweenProperty::Mode::By);
+}
+
+int TweenBinding::schedulerFromTo(lua_State* L) {
+    return startStep(L, haylen::core::TweenProperty::Mode::FromTo);
+}
+
+int TweenBinding::schedulerAdvance(lua_State* L) {
+    lua::Userdata::check<haylen::core::TweenScheduler>(L, 1).advance(lua::Stack::read<float>(L, 2));
+    return 0;
+}
+
+int TweenBinding::schedulerSize(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::core::TweenScheduler>(L, 1).size());
+    return 1;
+}
+
+int TweenBinding::stepCancel(lua_State* L) {
+    lua::Userdata::check<StepTween>(L, 1).connection.disconnect();
+    return 0;
+}
+
+int TweenBinding::stepPaused(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<StepTween>(L, 1).connection.isBlocked());
+    return 1;
+}
+
+int TweenBinding::stepSetPaused(lua_State* L) {
+    lua::Userdata::check<StepTween>(L, 1).connection.setBlocked(lua::Stack::read<bool>(L, 3));
+    return 0;
+}
+
+int TweenBinding::stepActive(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<StepTween>(L, 1).connection.isConnected());
+    return 1;
+}
+
 int TweenBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"cancelTag", &lua::Binding::native<&cancelTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTimeScale", &lua::Binding::native<&setTimeScale>}, {"timeScale", &lua::Binding::native<&getTimeScale>}, {"cancelTarget", &lua::Binding::native<&cancelTarget>}, {"cancelAll", &lua::Binding::native<&cancelAll>}, {"size", &size}, {"addEasing", &lua::Binding::native<&addEasing>}, {"removeEasing", &lua::Binding::native<&removeEasing>}, {nullptr, nullptr},
+        {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"cancelTag", &lua::Binding::native<&cancelTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTimeScale", &lua::Binding::native<&setTimeScale>}, {"timeScale", &lua::Binding::native<&getTimeScale>}, {"cancelTarget", &lua::Binding::native<&cancelTarget>}, {"cancelAll", &lua::Binding::native<&cancelAll>}, {"size", &size}, {"addEasing", &lua::Binding::native<&addEasing>}, {"removeEasing", &lua::Binding::native<&removeEasing>}, {"newScheduler", &lua::Binding::native<&newScheduler>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -1233,6 +1407,9 @@ template <typename T> void TweenBinding::installHandle(lua_State* L, bool withTi
 void TweenBinding::install(lua_State* L) {
     installHandle<haylen::core::Tween>(L, false);
     installHandle<haylen::core::Timeline>(L, true);
+    lua::ClassBuilder<StepTween>(L).function("cancel", &lua::Binding::native<&stepCancel>).property("paused", &stepPaused, &lua::Binding::native<&stepSetPaused>).property("active", &stepActive).install();
+    lua::ClassBuilder<haylen::core::TweenScheduler>(L).function("to", &lua::Binding::native<&schedulerTo>).function("from", &lua::Binding::native<&schedulerFrom>).function("by", &lua::Binding::native<&schedulerBy>).function("fromTo", &lua::Binding::native<&schedulerFromTo>).function("advance", &lua::Binding::native<&schedulerAdvance>).property("size", &lua::Binding::native<&schedulerSize>).install();
+    lua::SnapshotSubjects::add<haylen::core::TweenScheduler>(L);
     lua::Binding::preload(L, "haylen.tween", &open);
 }
 

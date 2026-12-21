@@ -18,21 +18,29 @@ PropertyTrack::PropertyTrack(Lifetime owner, std::vector<std::string> names, Get
 }
 
 std::unique_ptr<PropertyTrack> PropertyTrack::forProperty(const TypeDescriptor& type, void* object, std::string_view name, Lifetime owner, TweenProperty value) {
+    Access access = accessProperty(type, object, name);
+    return std::make_unique<PropertyTrack>(std::move(owner), std::vector<std::string>{std::string(name)}, std::move(access.read), std::move(access.write), std::move(value));
+}
+
+PropertyTrack::Access PropertyTrack::accessProperty(const TypeDescriptor& type, void* object, std::string_view name) {
     const TypeDescriptor::Property* property = type.findProperty(name);
     if (property == nullptr || !property->getFlags().animate) {
         throw std::invalid_argument(std::format("The type \"{}\" has no property \"{}\" that tweens animate. Mark a property with \"animate\" when its type registers.", type.getName(), name));
     }
 
+    Access access;
+    access.read = [&type, object, property] { return type.read(object, *property); };
     // clang-format off
-    return std::make_unique<PropertyTrack>(std::move(owner), std::vector<std::string>{property->getName()}, [&type, object, property] { return type.read(object, *property); }, [&type, object, property](const Variant& current) {
+    access.write = [&type, object, property](const Variant& current) {
         if (!type.isValid(object)) {
             return false;
         }
 
         type.write(object, *property, current);
         return true;
-    }, std::move(value));
+    };
     // clang-format on
+    return access;
 }
 
 void PropertyTrack::begin() {

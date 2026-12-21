@@ -460,7 +460,7 @@ A network model decides how the players of a match share one simulation, such as
 - The snapshots of `core::Snapshots`, `haylen.snapshots` in Lua, save the state of the simulation by the number of its step, take a step back and forget the steps that no restore needs. The state belongs to parts with names, and each part keeps its own states, so a part may hold objects in memory, such as a physics world, while a script marks plain tables of its game.
 - The hash of a step joins the hashes of its parts in the order of their names. Two players that send each other the hashes of a step find a desync, and `compare` names the parts that differ, so the report points at the physics, the score or the state of a plugin.
 - The command history of `net::CommandHistory`, `haylen.CommandHistory` in Lua, keeps the commands of every player by step in a window that it reserves once. A step without the command of a player predicts the newest command of that player, and a late command that differs marks the step from which the model plays again.
-- The timers of the simulation run on a scheduler of its own, `core::TimerScheduler` with `advance` or `timer.newScheduler` in Lua, which counts the seconds of each step instead of the frames. The scheduler joins the snapshots as a part, so a restore brings back the timers of a step.
+- The timers and the tweens of the simulation run on schedulers of their own, `core::TimerScheduler` and `core::TweenScheduler` with `advance`, or `timer.newScheduler` and `tween.newScheduler` in Lua, which count the seconds of each step instead of the frames. Each scheduler joins the snapshots as a part, so a restore brings back the timers and the tweens of a step with the values the tweens started from. The simulation uses the timers and tweens of its schedulers, while what only shows it, such as the HUD, the camera and the effects, keeps the timers and tweens of the frames, since the frames of two players never match.
 - The objects of the simulation that keep their own state join the snapshots as parts the same way: a 3D physics world saves every body, joint, vehicle, character and articulation exact to the bit, and the animators of 2D and 3D save the clips, times, fades and weights of their layers.
 - While the model plays steps again, it marks them through `setResimulating`. The engine publishes `Snapshots::ResimulationChanged`, and the audio plugin holds the plays of sounds until the steps catch up, so a jump sounds once. A plugin with other effects that cannot be taken back, such as particles, listens to the same event.
 
@@ -548,7 +548,7 @@ void MatchPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
-An object that copies its whole state into a value, such as a timer scheduler or a world of physics, joins through `core::StatePart` instead of a class of its own. The object declares a `State` and three methods: `save(State&) const` fills a state, `restore(const State&)` takes it back and `computeStateHash() const` mixes every field into a `core::Fnv1a<std::uint64_t>` in a fixed order, with floats by their bits. The part keeps one state for each step and reuses the states of the discarded steps, so it allocates nothing once every state grew. The Lua binding of such an object calls `lua::SnapshotSubjects::add<T>` when it installs, and `snapshots.add` then takes the object itself.
+An object that copies its whole state into a value, such as a timer scheduler, a tween scheduler or a world of physics, joins through `core::StatePart` instead of a class of its own. The object declares a `State` and three methods: `save(State&) const` fills a state, `restore(const State&)` takes it back and `computeStateHash() const` mixes every field into a `core::Fnv1a<std::uint64_t>` in a fixed order, with floats by their bits. The part keeps one state for each step and reuses the states of the discarded steps, so it allocates nothing once every state grew. The Lua binding of such an object calls `lua::SnapshotSubjects::add<T>` when it installs, and `snapshots.add` then takes the object itself.
 
 ```cpp
 #include "haylen/core/StatePart.hpp"
@@ -566,7 +566,7 @@ void MatchPlugin::step() {
 }
 ```
 
-The tests `SnapshotsTest` and `CommandHistoryTest` roll two machines back with commands that arrive late and reach the same hash on both, the tests `TimerSchedulerTest` bring back the timers of a step, and the Lua tests check that the steps that play again hold their sounds.
+The tests `SnapshotsTest` and `CommandHistoryTest` roll two machines back with commands that arrive late and reach the same hash on both, the tests `TimerSchedulerTest` and `TweenSchedulerTest` bring back the timers and the tweens of a step, and the Lua tests check that the steps that play again hold their sounds.
 
 ## Transports of plugins
 

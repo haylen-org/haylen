@@ -10,10 +10,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
 #include "haylen/core/Timeline.hpp"
 #include "haylen/core/Tween.hpp"
 #include "haylen/core/TweenProperty.hpp"
+#include "haylen/core/TweenScheduler.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/core/VariantMath.hpp"
 #include "haylen/lua/NativeProperty.hpp"
@@ -21,8 +24,10 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
+#include "haylen/lua/Type.hpp"
 #include "haylen/math/EasingCurve.hpp"
 #include "runtime/Owners.hpp"
+#include "toolkit/WeakReference.hpp"
 
 struct lua_State;
 
@@ -30,15 +35,21 @@ namespace haylen::lua::core {
 
 class ScriptedTrack;
 
-// Installs `haylen.tween`: tweens of table fields and object properties, ready-made tweens, timelines and staggers, and the `Tween` and `Timeline` handles that control them. Properties of engine objects that their binding records as native tween without running Lua every frame.
+// Installs `haylen.tween`: tweens of table fields and object properties, ready-made tweens, timelines and staggers, the `Tween` and `Timeline` handles that control them, and the `haylen.TweenScheduler` of a simulation, whose tweens run by the steps that the simulation advances and roll back with its snapshots. Properties of engine objects that their binding records as native tween without running Lua every frame.
 class TweenBinding final {
   public:
+    // The handle of a tween of a scheduler, which cancels and pauses it through the connection of the tween.
+    struct StepTween {
+        haylen::core::Connection connection;
+    };
+
     static void install(lua_State* L);
 
   private:
     static constexpr std::array<std::string_view, 18> kCommonFields{"delay", "repeatCount", "loopMode", "repeatDelay", "timeScale", "tag", "owner", "processMode", "reducedMotion", "unscaled", "fixedStep", "autoRemove", "paused", "onStart", "onUpdate", "onLoop", "onComplete", "onCancel"};
     static constexpr std::array<std::string_view, 6> kTweenFields{"ease", "overwrite", "speedBased", "angles", "integers", "colorSpace"};
     static constexpr std::array<std::string_view, 1> kTimelineFields{"onStep"};
+    static constexpr std::array<std::string_view, 9> kStepFields{"delay", "repeatCount", "loopMode", "ease", "owner", "onComplete", "angles", "integers", "colorSpace"};
     static constexpr std::array<std::string_view, 1> kEasingFields{"owner"};
     static constexpr std::array<std::string_view, 1> kStaggerFields{"origin"};
     static constexpr std::array<std::string_view, 1> kFieldFields{"field"};
@@ -103,8 +114,14 @@ class TweenBinding final {
     [[nodiscard]] static haylen::core::Variant readNative(const std::vector<NativeField>& fields);
     [[nodiscard]] static bool writeNativeNumber(const NativeField& field, float number);
     [[nodiscard]] static bool writeNative(const std::vector<NativeField>& fields, const haylen::core::Variant& value);
-    static void checkTarget(lua_State* L);
+    static void checkTarget(lua_State* L, int index);
+    [[nodiscard]] static haylen::core::TweenProperty makeProperty(lua_State* L, haylen::core::TweenProperty::Mode mode, const std::string& name, const haylen::core::Variant& current, int ends);
     static int startValues(lua_State* L, haylen::core::TweenProperty::Mode mode);
+    static int startStep(lua_State* L, haylen::core::TweenProperty::Mode mode);
+    // The getter and the setter of the fields of the target at index, which run no Lua for native properties.
+    [[nodiscard]] static haylen::core::PropertyTrack::Access accessFields(lua_State* L, int target, const std::vector<std::string>& names);
+    [[nodiscard]] static haylen::core::Variant readFields(lua_State* main, const lua::WeakReference& target, const std::vector<std::vector<std::string>>& paths);
+    [[nodiscard]] static bool writeFields(lua_State* main, const lua::WeakReference& target, const std::vector<std::vector<std::string>>& paths, const haylen::core::Variant& value);
     static void requireVector(lua_State* L, const haylen::core::Variant& current, const char* kind);
     static void requireNumberOrVector(lua_State* L, const haylen::core::Variant& current, const char* kind);
     static void rememberOwner(lua_State* L, int timeline, int owner);
@@ -141,6 +158,17 @@ class TweenBinding final {
     static int cancelAll(lua_State* L);
     static int size(lua_State* L);
     static int addEasing(lua_State* L);
+    static int newScheduler(lua_State* L);
+    static int schedulerTo(lua_State* L);
+    static int schedulerFrom(lua_State* L);
+    static int schedulerBy(lua_State* L);
+    static int schedulerFromTo(lua_State* L);
+    static int schedulerAdvance(lua_State* L);
+    static int schedulerSize(lua_State* L);
+    static int stepCancel(lua_State* L);
+    static int stepPaused(lua_State* L);
+    static int stepSetPaused(lua_State* L);
+    static int stepActive(lua_State* L);
     static int removeEasing(lua_State* L);
     static int open(lua_State* L);
 
@@ -179,3 +207,17 @@ class TweenBinding final {
 };
 
 } // namespace haylen::lua::core
+
+namespace haylen::lua {
+
+template <> struct Type<lua::core::TweenBinding::StepTween> {
+    static constexpr const char* kName = "haylen.StepTween";
+    using Storage = lua::core::TweenBinding::StepTween;
+};
+
+template <> struct Type<haylen::core::TweenScheduler> {
+    static constexpr const char* kName = "haylen.TweenScheduler";
+    using Storage = haylen::core::TweenScheduler;
+};
+
+} // namespace haylen::lua

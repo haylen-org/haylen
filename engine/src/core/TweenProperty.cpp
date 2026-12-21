@@ -50,6 +50,13 @@ void TweenProperty::begin(const Variant& current) {
     begun = true;
 }
 
+void TweenProperty::restore(const TweenProperty& state) {
+    *this = state;
+    if (begun && motion) {
+        motion->prepare(start, end);
+    }
+}
+
 Variant TweenProperty::evaluate(float progress, int loops) const {
     if (loops > 0 && start.getKind() != Variant::Kind::String) {
         const Variant offset = VariantMath::difference(end, start);

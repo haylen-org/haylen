@@ -41,8 +41,23 @@ class TweenProperty final {
         return mode;
     }
 
+    [[nodiscard]] bool isBegun() const noexcept {
+        return begun;
+    }
+
+    // The start and end values, which the modes other than `FromTo` resolve when the property begins.
+    [[nodiscard]] const Variant& getStart() const noexcept {
+        return start;
+    }
+    [[nodiscard]] const Variant& getEnd() const noexcept {
+        return end;
+    }
+
     // Resolves the start and end from the current value of the target, once.
     void begin(const Variant& current);
+
+    // Takes back the values of a copy of the property, such as one that a snapshot of a simulation kept, and measures its motion again for them.
+    void restore(const TweenProperty& state);
 
     // Computes the value at the eased progress. The parameter `loops` is the number of completed loops of an incremental tween, which shifts the range forward so every loop continues from where the previous one ended. Texts start over on every loop.
     [[nodiscard]] Variant evaluate(float progress, int loops) const;

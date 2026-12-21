@@ -603,6 +603,18 @@ if tween.size() > 0 then
 end
 ```
 
+### tween.newScheduler()
+
+Makes a [`TweenScheduler`](#tweenscheduler), the tweens of a simulation that runs its own steps, such as a match between players. Its tweens count only the seconds that [`scheduler:advance`](#scheduleradvanceseconds) hands them in each step, never the frames, so the tweens of every player write the same values in the same step. The scheduler joins the snapshots with [`snapshots.add`](snapshots.md#snapshotsaddname-part-options), so a restore of a step brings its tweens back with the values they started from, also the ones that completed or were cancelled since then. The simulation uses the tweens of its scheduler, and what only shows the simulation, such as the HUD and the camera, keeps the tweens of the frames.
+
+```lua
+local tween = require('haylen.tween')
+local snapshots = require('haylen.snapshots')
+
+local tweens = tween.newScheduler()
+snapshots.add('tweens', tweens)
+```
+
 ## Tween
 
 A `Tween`, named `haylen.Tween` in messages, is the handle that every tween function returns. Dropping the handle does not stop the tween. The control methods return the handle, so calls chain, such as `handle:restart():pause()`. Reading a member that it does not have raises `The type "haylen.Tween" has no member "<name>".`, and writing a property that is read-only raises `The type "haylen.Tween" has no writable property "<name>".`.
@@ -871,6 +883,96 @@ local line = tween.timeline():append(tween.to(box, 1, {x = 10})):append(0.5):app
 print(line.size, line.duration) -- 3 1.5
 ```
 
+## TweenScheduler
+
+A `TweenScheduler`, named `haylen.TweenScheduler` in messages, holds the tweens of a simulation that [`tween.newScheduler`](#tweennewscheduler) makes. Its tweens take the values of [Values](#values) and the options `delay`, `repeatCount`, `loopMode`, `ease`, `owner`, `onComplete`, `angles`, `integers` and `colorSpace` of [Options](#options), and any other option raises `Unknown option "<key>".`. A tween without an `owner` belongs to the scheduler, so it ends once nothing holds the scheduler. The fields of a tween begin in the order of their names, so every player reads them alike, and the properties of engine objects animate without running Lua. A tween offers no `waitAsync`, since the snapshots cannot take back the place where a coroutine waits, and calls its `onComplete` again when a step that it completed in plays again after a restore.
+
+### scheduler:to(target, seconds, values, options)
+
+Animates the fields of `target` to the values of `values` over the `seconds` of the steps, as [`tween.to`](#tweentotarget-seconds-values-options) does on frames. Returns the [`StepTween`](#steptween) handle of the tween. The tween reads the values it starts from in the step that its delay runs out in.
+
+```lua
+tweens:to(match.state.door, 0.5, {height = 3}, {ease = 'quadOut', onComplete = function()
+    match.state.doorOpen = true
+end})
+```
+
+### scheduler:from(target, seconds, values, options)
+
+Animates the fields from the values of `values` to the values they have now, as [`tween.from`](#tweenfromtarget-seconds-values-options) does, and writes the start values at once. Returns the [`StepTween`](#steptween) handle of the tween.
+
+```lua
+tweens:from(match.state.crate, 0.3, {y = -2})
+```
+
+### scheduler:by(target, seconds, offsets, options)
+
+Animates the fields by the offsets of `offsets`, as [`tween.by`](#tweenbytarget-seconds-offsets-options) does. Returns the [`StepTween`](#steptween) handle of the tween.
+
+```lua
+tweens:by(match.state.platform, 2, {x = 4}, {loopMode = 'yoyo', repeatCount = -1})
+```
+
+### scheduler:fromTo(target, seconds, from, to, options)
+
+Animates the fields from the values of `from` to the values of `to`, as [`tween.fromTo`](#tweenfromtotarget-seconds-from-to-options) does. Returns the [`StepTween`](#steptween) handle of the tween.
+
+```lua
+tweens:fromTo(match.state.lift, 1, {y = 0}, {y = 6})
+```
+
+### scheduler:advance(seconds)
+
+Counts the seconds of one step, writes the values of the tweens that run in the order they were added and calls the `onComplete` of each one that reaches its end. Call it once in each step of the simulation, also in the steps that play again after a restore. A restore writes no value, so the step after it writes them again. Seconds that are negative or not finite raise an error.
+
+```lua
+function match:step(inputs)
+    self.tweens:advance(1 / 60)
+    self:move(inputs)
+end
+```
+
+### Properties
+
+#### scheduler.size
+
+Read-only integer with the tweens of the scheduler that have not ended yet.
+
+```lua
+print(tweens.size)
+```
+
+## StepTween
+
+A `StepTween`, named `haylen.StepTween` in messages, is the handle that the methods of a [`TweenScheduler`](#tweenscheduler) return. Dropping the handle does not stop the tween.
+
+### handle:cancel()
+
+Ends the tween where it is, without its `onComplete`. A restore of a step from before the cancel brings it back.
+
+```lua
+local lift = tweens:to(match.state.lift, 1, {y = 6})
+lift:cancel()
+```
+
+### Properties
+
+#### handle.paused
+
+Boolean that pauses the tween while it is `true`, so the steps leave it where it is.
+
+```lua
+lift.paused = true
+```
+
+#### handle.active
+
+Read-only boolean that is `true` until the tween completes, is cancelled or loses its target or its owner.
+
+```lua
+print(lift.active)
+```
+
 ## Errors
 
 These messages come from the functions and methods when they are called.
@@ -933,6 +1035,9 @@ These messages come from the functions and methods when they are called.
 | `calling 'seek' on bad self (haylen.Timeline expected, got haylen.Tween)` | The method `seek` got a label on a tween that is not a timeline. |
 | `The type "haylen.Tween" has no member "<name>".` | The code read a member that a tween does not have, or `haylen.Timeline` for a timeline. |
 | `The type "haylen.Tween" has no writable property "<name>".` | The code wrote a property that is read-only, or `haylen.Timeline` for a timeline. |
+| `A tween of a step scheduler needs a value to animate.` | The table of values of a method of a `TweenScheduler` is empty. |
+| `A tween scheduler advances by a finite number of seconds of 0 or more.` | The `seconds` of `scheduler:advance` is negative, NaN or infinite. |
+| `A tween scheduler saves and restores its tweens between its steps, never from the completion of a tween.` | An `onComplete` of a tween of a scheduler called `snapshots.save` or `snapshots.restore`. |
 
 These messages stop the app and show the error screen, because they happen while the tween plays.
 

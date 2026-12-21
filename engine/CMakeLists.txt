@@ -641,6 +641,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/TweenManager.cpp
   src/core/TweenMotion.cpp
   src/core/TweenProperty.cpp
+  src/core/TweenScheduler.cpp
   src/core/VariantMath.cpp
   src/core/TypeDescriptor.cpp
   src/core/TypeRegistry.cpp

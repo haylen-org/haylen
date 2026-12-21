@@ -29,6 +29,9 @@ class ScriptedTrack final : public haylen::core::TweenTrack {
     [[nodiscard]] static haylen::core::Variant read(lua_State* L, int object, const std::vector<Path>& paths);
     [[nodiscard]] static std::vector<Path> split(const std::vector<std::string>& names);
 
+    // Writes a value to the fields of the target at index, a `Vec2` to two number fields.
+    static void write(lua_State* L, int object, const std::vector<Path>& paths, const haylen::core::Variant& value);
+
     void begin() override;
     void render(float progress, int loops) override;
     [[nodiscard]] bool isAlive() const override;
@@ -49,7 +52,7 @@ class ScriptedTrack final : public haylen::core::TweenTrack {
 
     static void pushPath(lua_State* L, int object, const Path& path);
     [[nodiscard]] static haylen::core::Variant toValue(lua_State* L, int index, const Path& path);
-    static void write(lua_State* L, int object, const Path& path, const haylen::core::Variant& value);
+    static void writePath(lua_State* L, int object, const Path& path, const haylen::core::Variant& value);
     static void checkIndexable(lua_State* L, int index, const Path& path);
     [[nodiscard]] static std::string join(const Path& path);
 

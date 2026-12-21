@@ -100,6 +100,37 @@ TEST_F(SnapshotsLuaTest, RollsBackTheTimersOfTheSchedulerOfASimulation) {
     EXPECT_NE(fixture.lua("snapshots.add('handle', timer.after(1, function() end))").find("a table of methods or an object that keeps its own states expected"), std::string::npos);
 }
 
+// The tweens of a scheduler write the fields of the state of the simulation by its steps, and a restore of both plays them again alike with their completion.
+TEST_F(SnapshotsLuaTest, RollsBackTheTweensOfTheSchedulerOfASimulation) {
+    // clang-format off
+    fixture.runLua(R"(
+        tween = require('haylen.tween')
+        scheduler = tween.newScheduler()
+        state = {x = 0}
+        snapshots.addTable('state', state)
+        snapshots.add('tweens', scheduler)
+        done = 0
+        moving = scheduler:to(state, 1, {x = 8}, {onComplete = function() done = done + 1 end})
+        snapshots.save(0)
+        function play()
+            local seen = {}
+            for _ = 1, 4 do
+                scheduler:advance(0.25)
+                seen[#seen + 1] = string.format('%g', state.x)
+            end
+            return table.concat(seen, ' ')
+        end
+        first = play()
+        snapshots.restore(0)
+        active = moving.active
+        second = play()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return first .. ', ' .. second .. ', ' .. tostring(active) .. ', ' .. done .. ', ' .. scheduler.size"), "2 4 6 8, 2 4 6 8, true, 2, 0");
+    EXPECT_NE(fixture.lua("scheduler:to(state, 1, {x = 1}, {tag = 'hud'})").find("Unknown option \"tag\"."), std::string::npos);
+}
+
 TEST_F(SnapshotsLuaTest, HoldsTheSoundsOfTheStepsThatPlayAgain) {
     // clang-format off
     fixture.runLua(R"(

@@ -124,7 +124,7 @@ haylen::core::Variant ScriptedTrack::read(lua_State* L, int object, const std::v
 }
 
 // A path that ends inside a `Vec2`, a `Vec3` or a `Color`, such as `position.x`, writes a changed copy back to the field that holds it, since those values are copies in Lua and changing one in place would change every field that shares it.
-void ScriptedTrack::write(lua_State* L, int object, const Path& path, const haylen::core::Variant& value) {
+void ScriptedTrack::writePath(lua_State* L, int object, const Path& path, const haylen::core::Variant& value) {
     if (path.size() == 1) {
         lua::VariantConverter::push(L, value);
         lua_setfield(L, object, path.front().c_str());
@@ -188,6 +188,17 @@ void ScriptedTrack::write(lua_State* L, int object, const Path& path, const hayl
     lua_settop(L, holder - 1);
 }
 
+void ScriptedTrack::write(lua_State* L, int object, const std::vector<Path>& paths, const haylen::core::Variant& value) {
+    if (paths.size() == 1) {
+        writePath(L, object, paths.front(), value);
+        return;
+    }
+
+    const haylen::math::Vec2 components = value.getVec2();
+    writePath(L, object, paths[0], haylen::core::Variant::fromNumber(components.x));
+    writePath(L, object, paths[1], haylen::core::Variant::fromNumber(components.y));
+}
+
 void ScriptedTrack::begin() {
     // clang-format off
     lua::Runtime::protectedRun(state, [this](lua_State* L) {
@@ -218,15 +229,7 @@ void ScriptedTrack::render(float progress, int loops) {
                 continue;
             }
 
-            const haylen::core::Variant value = field.property.evaluate(progress, loops);
-            if (field.paths.size() == 1) {
-                write(L, index, field.paths.front(), value);
-                continue;
-            }
-
-            const haylen::math::Vec2 components = value.getVec2();
-            write(L, index, field.paths[0], haylen::core::Variant::fromNumber(components.x));
-            write(L, index, field.paths[1], haylen::core::Variant::fromNumber(components.y));
+            write(L, index, field.paths, field.property.evaluate(progress, loops));
         }
 
         lua_pop(L, 1);
