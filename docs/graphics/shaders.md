@@ -482,7 +482,7 @@ scene.push({
 
 ## Game shaders
 
-The test project keeps a library of forty-five material shaders of games under `samples/tests/content/shaders/library/`. Test `SHD-008` shows them by category, with a slider for each of their numbers. Each one is an ordinary source that an app copies into its own `content/shaders/` together with `common.glsl` and compiles with `haylen app shaders`. The file `common.glsl` holds the hashes, noise and helpers they share. Among them, `library_glow` spreads the coverage of a shape like the bloom of a bright light, for the glows of neon, plasma and teleports.
+The test project keeps a library of forty-five material shaders of games under `samples/tests/content/shaders/library/`. Each one is an ordinary source that an app copies into its own `content/shaders/` together with `common.glsl` and compiles with `haylen app shaders`. The file `common.glsl` holds the hashes, noise and helpers they share. Among them, `library_glow` spreads the coverage of a shape like the bloom of a bright light, for the glows of neon, plasma and teleports.
 
 | Category | Shaders | Drawn on |
 | --- | --- | --- |

@@ -323,7 +323,7 @@ A `Chain` animates with code alone, so a creature needs no images or keys for it
 
 The `maxBend` limits the bend between two segments in a row, which keeps a body from folding onto itself as it turns. The method `chain:setPoint` places one point, such as a point of a body pushed out of a wall, and the next `reach` or `follow` fixes the lengths from there.
 
-A walking creature keeps its feet planted. It moves a foot only when the body has carried the hip too far from it, a few feet at a time, which makes a gait without a walk cycle. Both ways of bending run in C++ without allocating, so many creatures cost one call per chain in each frame. The test project shows a spider and a centipede that climb the walls of a cave this way.
+A walking creature keeps its feet planted. It moves a foot only when the body has carried the hip too far from it, a few feet at a time, which makes a gait without a walk cycle. Both ways of bending run in C++ without allocating, so many creatures cost one call per chain in each frame. The critters of the test project step this way.
 
 ```lua
 local animation2d = require('haylen.animation2d')

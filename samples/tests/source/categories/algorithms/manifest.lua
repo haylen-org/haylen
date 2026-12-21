@@ -16,7 +16,6 @@ return {
         {code = 'ALG-010', dimension = '2d', title = 'Field of view', description = 'Symmetric shadowcasting on a grid, Bresenham lines and circles, and a visibility polygon.', module = 'field-of-view'},
         {code = 'ALG-011', dimension = '2d', title = 'Flood fill and regions', description = 'The paint bucket and the connected regions of a map, with union-find joining islands.', module = 'flood-fill'},
         {code = 'ALG-012', dimension = '2d', title = 'Scatter', description = 'Objects spread by area and density inside polygons, with exclusions, biomes and weights.', module = 'scatter'},
-        {code = 'ALG-013', dimension = '2d', title = 'Poisson disk', description = 'Evenly spread points whose spacing follows a density map.', module = 'poisson'},
         {code = 'ALG-014', dimension = '2d', title = 'Cellular caves', description = 'Caves grown by a cellular automaton, or dug by drunkard walkers, on a worker thread.', module = 'caves'},
         {code = 'ALG-015', dimension = '2d', title = 'Wave Function Collapse', description = 'Tile maps that follow adjacency rules, with tiles you pin in place.', module = 'wfc'},
         {code = 'ALG-016', dimension = '2d', title = 'Dungeons', description = 'Rooms and corridors from binary space partitioning or from random placement.', module = 'dungeon'},

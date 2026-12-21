@@ -78,7 +78,6 @@
             }
         },
         "native-sample": {},
-        "native-test": {},
-        "platform-sample": {}
+        "native-test": {}
     }
 }
