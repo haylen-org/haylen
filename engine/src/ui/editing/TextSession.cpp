@@ -122,13 +122,13 @@ void TextSession::addField(ItemStack::Id id, const math::Rect2D& fieldBounds, fl
     }
 }
 
-void TextSession::placeHandles(ItemStack::Id id, const TextHandles::Field& field, const EditableText::Look& look) {
+void TextSession::placeHandles(ItemStack::Id id, const TextHandles::Field& field, const LoupeSource& source) {
     if (id != active) {
         return;
     }
 
     handles.place(field);
-    handleLook = &look;
+    loupeSource = &source;
 }
 
 void TextSession::setFieldText(ItemStack::Id id, std::string_view value) {
@@ -169,9 +169,7 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
         compositionStart = -1;
         compositionEnd = -1;
         caretRect = entry->bounds;
-        const text::Document& document = editing.getDocument();
-        original.clear();
-        document.appendText(0, document.size(), original);
+        original = editing.getDocument();
     }
 
     options = entry->options;
@@ -187,7 +185,7 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
         if (!activated && !changed && pending->revision == revision) {
             const auto start = static_cast<std::size_t>(std::max(0, pending->selectionStart));
             const auto end = static_cast<std::size_t>(std::max(0, pending->selectionEnd));
-            result = editing.take(pending->text, start, end, time);
+            result = editing.take(pending->text, start, end, window, time);
             compositionStart = pending->compositionStart;
             compositionEnd = pending->compositionEnd;
             applied = true;
@@ -197,9 +195,11 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
     }
 
     // Cancelling brings back the text the field had when it took the focus, before the field lets the editing go.
-    if (action == platform::TextInput::Action::Cancel) {
-        const std::size_t end = core::Utf8::countCodePoints(original);
-        result.merge(editing.take(original, end, end, time));
+    const bool cancelled = action == platform::TextInput::Action::Cancel;
+    if (cancelled) {
+        const std::string restored = original.getText(0, original.size());
+        const std::size_t end = core::Utf8::countCodePoints(restored);
+        result.merge(editing.take(restored, end, end, time));
         applied = true;
     }
 
@@ -214,22 +214,51 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
         hideEditMenus();
     }
 
-    if (activated || moved || applied) {
-        keepText(editing);
+    if (activated || moved || cancelled) {
+        keepText(editing, true);
+    } else if (applied) {
+        keepText(editing, false);
     }
 
     return result;
 }
 
-// The platform counts the selection in code points, from its start to its end whichever way the person selected.
-void TextSession::keepText(const TextEditing& editing) {
+// The platform counts the selection in code points from the start of the window, from its start to its end whichever way the person selected. A window that the edits of the platform brought near the main range moves around it once no composition runs, with a revision of its own, so the platform takes the moved text whole.
+void TextSession::keepText(const TextEditing& editing, bool placed) {
+    using Unit = text::Document::Unit;
     const text::Document& document = editing.getDocument();
-    text.clear();
-    document.appendText(0, document.size(), text);
-
     const text::Selection::Range& range = editing.getSelection().getMain();
-    selectionStart = static_cast<int>(document.convert(range.getFrom(), text::Document::Unit::Byte, text::Document::Unit::CodePoint));
-    selectionEnd = static_cast<int>(document.convert(range.getTo(), text::Document::Unit::Byte, text::Document::Unit::CodePoint));
+    const bool composing = compositionStart >= 0 && compositionEnd > compositionStart;
+    if (placed) {
+        window = TextWindow::find(document, range.getFrom(), range.getTo());
+    } else {
+        window = TextWindow(window.getBegin(), window.getEnd() + document.size() - windowedSize);
+        if (!composing && isNearWindowEdge(document, range)) {
+            window = TextWindow::find(document, range.getFrom(), range.getTo());
+            revision = ++lastRevision;
+        }
+    }
+
+    windowedSize = document.size();
+    text.clear();
+    document.appendText(window.getBegin(), window.getEnd(), text);
+
+    const std::size_t start = document.convert(window.getBegin(), Unit::Byte, Unit::CodePoint);
+    windowStart = static_cast<int>(start);
+    selectionStart = static_cast<int>(document.convert(range.getFrom(), Unit::Byte, Unit::CodePoint) - start);
+    selectionEnd = static_cast<int>(document.convert(range.getTo(), Unit::Byte, Unit::CodePoint) - start);
+    selectsAll = range.getFrom() == 0 && range.getTo() == document.size();
+}
+
+bool TextSession::isNearWindowEdge(const text::Document& document, const text::Selection::Range& range) const {
+    using Unit = text::Document::Unit;
+    const std::size_t from = document.convert(range.getFrom(), Unit::Byte, Unit::CodePoint);
+    const std::size_t to = document.convert(range.getTo(), Unit::Byte, Unit::CodePoint);
+    const std::size_t begin = document.convert(window.getBegin(), Unit::Byte, Unit::CodePoint);
+    const std::size_t end = document.convert(window.getEnd(), Unit::Byte, Unit::CodePoint);
+    const bool nearStart = window.getBegin() > 0 && from < begin + kWindowMargin;
+    const bool nearEnd = window.getEnd() < document.size() && to + kWindowMargin > end;
+    return nearStart || nearEnd;
 }
 
 void TextSession::receivePaste(std::uint64_t field, std::string value) {
@@ -321,8 +350,7 @@ void TextSession::showEditMenu() {
     }
 
     commands.push_back(platform::TextInput::EditCommand::Paste);
-    const auto length = static_cast<int>(core::Utf8::countCodePoints(text));
-    if (length > 0 && (selectionStart > 0 || selectionEnd < length)) {
+    if (!selectsAll) {
         commands.push_back(platform::TextInput::EditCommand::SelectAll);
     }
 
@@ -360,7 +388,7 @@ std::optional<std::pair<int, int>> TextSession::getComposition(ItemStack::Id id)
         return std::nullopt;
     }
 
-    return std::pair{compositionStart, compositionEnd};
+    return std::pair{windowStart + compositionStart, windowStart + compositionEnd};
 }
 
 void TextSession::publish() {
@@ -393,10 +421,10 @@ void TextSession::publish() {
         // The field compares with the one the platform has in place, so a field that did not change costs no copy of its text.
         const math::Rect2D fieldBounds = toFramebuffer(bounds);
         const math::Rect2D caret = toFramebuffer(caretRect);
-        const bool sameText = published && published->id == active && published->revision == revision && published->text == text && published->selectionStart == selectionStart && published->selectionEnd == selectionEnd;
+        const bool sameText = published && published->id == active && published->revision == revision && published->text == text && published->selectionStart == selectionStart && published->selectionEnd == selectionEnd && published->windowStart == windowStart;
         const bool same = sameText && published->bounds == fieldBounds && published->caret == caret && published->options == options && published->form == form;
         if (!same) {
-            platform::TextInput::Field field{.id = active, .revision = revision, .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .bounds = fieldBounds, .caret = caret, .options = options, .form = form};
+            platform::TextInput::Field field{.id = active, .revision = revision, .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .bounds = fieldBounds, .caret = caret, .options = options, .form = form, .windowStart = windowStart};
             input.edit(field);
             published = std::move(field);
         }
@@ -414,11 +442,11 @@ void TextSession::publish() {
     // A value for a field that did not draw since the system filled it answers a field that is gone, as does a focus for a field that did not draw, and the handles go with a field that stopped editing or drawing.
     autofills.clear();
     focusTarget = 0;
-    if (handleLook == nullptr) {
+    if (loupeSource == nullptr) {
         handles.hide();
     }
 
-    handleLook = nullptr;
+    loupeSource = nullptr;
 }
 
 // A field that the accept of a keyboard, a gamepad or a remote opens reaches the platform once the press ends, as native controls act on the release, so the release never types into the keyboard of the system, such as the key under the focus of the keyboard of the Apple TV.

@@ -8,16 +8,23 @@
 #include <string_view>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Utf8.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemInfo.hpp"
+#include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "runtime/headless/TextInput.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
+#include "ui/editing/TextHandles.hpp"
+#include "ui/editing/TextSession.hpp"
+#include "ui/editing/TextWindow.hpp"
 
 namespace haylen::ui {
 
@@ -66,6 +73,20 @@ class TextEditorTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] bool isMac() {
         return getUi().getBackend().getSystem().getInfo().os == platform::SystemInfo::Os::MacOs;
+    }
+
+    // Turns the wheel over the editor a few pages down and back up, letting each glide settle.
+    void sweep(math::Vec2 point) {
+        for (int step = 0; step < 6; ++step) {
+            wheel(point, -3.0F);
+        }
+
+        frames(30);
+        for (int step = 0; step < 6; ++step) {
+            wheel(point, 3.0F);
+        }
+
+        frames(30);
     }
 
     // The lines of the document that the last frame drew.
@@ -179,6 +200,18 @@ TEST_F(TextEditorTest, DrawsALongDocumentWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
+// Scrolling a long document over lines that it showed before allocates nothing, since the lines keep their storage and the layouts of their text.
+TEST_F(TextEditorTest, ScrollsOverLinesItShowedWithoutAllocating) {
+    auto gui = mountEditor({{"value", makeLines(100000)}});
+    frames(2);
+    const math::Vec2 center = getBounds(*gui, "editor").getCenter();
+    sweep(center);
+
+    const test::AllocationTracker tracker;
+    sweep(center);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
 // The search marks every match, replaces them all in one step of undo, and reports how many it found.
 TEST_F(TextEditorTest, ReplacesEveryMatchInOneStep) {
     auto gui = mountEditor({{"value", "cat cat dog\nconcat"}, {"search", {{"query", "cat"}, {"wholeWord", true}}}});
@@ -243,6 +276,112 @@ TEST_F(TextEditorTest, SelectsARectangleThatTypesOnEveryLine) {
     frames();
     type(U"X");
     EXPECT_EQ(getValue(*gui), "X\nX\nX");
+}
+
+// A finger held still on a word selects it with a handle at each end, and dragging the end handle along the line extends the selection with the loupe, which shows the editor magnified.
+TEST_F(TextEditorTest, DragsTheEndOfASelectionWithTheHandlesOfTouchEditing) {
+    auto gui = mountEditor({{"value", "Island tide\nSecond line"}, {"wrap", false}});
+    frames(2);
+    TextHandles& handles = getUi().getBackend().getTextSession().getHandles();
+    handles.setStyle(TextHandles::Style::Standard);
+    const DrawListPlayer::DrawnText first = findDrawnText(getUi(), "Island tide");
+    const DrawListPlayer::DrawnText second = findDrawnText(getUi(), "Second line");
+    const math::Vec2 word{first.origin.x + 12.0F, first.origin.y + ((second.origin.y - first.origin.y) * 0.5F)};
+    touch(platform::Event::Type::TouchBegan, 1, word);
+    frames(static_cast<int>(getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+    touch(platform::Event::Type::TouchEnded, 1, word);
+    frames(3);
+    ASSERT_EQ(handles.getShapes().size(), 2U);
+
+    const math::Vec2 knob = handles.getShapes()[1].center;
+    touch(platform::Event::Type::TouchBegan, 2, knob);
+    frames(2);
+    for (int step = 1; step <= 4; ++step) {
+        touch(platform::Event::Type::TouchMoved, 2, knob + math::Vec2{60.0F * static_cast<float>(step), 0.0F});
+        frames(2);
+    }
+
+    EXPECT_EQ(handles.getDragged(), TextHandles::Handle::End);
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
+    EXPECT_EQ(std::ranges::count_if(drawn.texts, [](const DrawListPlayer::DrawnText& text) { return text.content == "Island tide"; }), 2);
+    touch(platform::Event::Type::TouchEnded, 2, knob + math::Vec2{240.0F, 0.0F});
+    frames(3);
+    type(U"X");
+    EXPECT_EQ(getValue(*gui), "X\nSecond line");
+}
+
+// The native field of the platform holds a window of a long document around the caret, never the whole document, and what the platform types there lands in the document at the window.
+TEST_F(TextEditorTest, HandsTheNativeFieldAWindowOfALongDocument) {
+    getFixture().device().setNativeTextInput(true);
+    auto gui = mountEditor({{"value", makeLines(100000)}});
+    frames(2);
+    run(*gui, "focus");
+    run(*gui, "goToLine", {{"line", 50000}});
+    platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
+    ASSERT_TRUE(input.isEditing());
+    ASSERT_FALSE(input.getPublished().empty());
+
+    const platform::TextInput::Field published = input.getPublished().back();
+    EXPECT_LE(core::Utf8::countCodePoints(published.text), TextWindow::kMaxCodePoints);
+    const std::size_t caret = core::Utf8::getOffset(published.text, static_cast<std::size_t>(published.selectionStart));
+    ASSERT_TRUE(published.text.substr(caret).starts_with("Line 50000\n"));
+
+    std::string typed = published.text;
+    typed.insert(caret, "X");
+    getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = published.id, .revision = published.revision, .text = typed, .selectionStart = published.selectionStart + 1, .selectionEnd = published.selectionStart + 1}});
+    frames(2);
+    const std::string value = getValue(*gui);
+    EXPECT_NE(value.find("\nLine 49999\nXLine 50000\nLine 50001\n"), std::string::npos);
+    EXPECT_EQ(value.size(), makeLines(100000).size() + 1);
+}
+
+// An input method composes at the caret of a long document through the window of the native field: the composed text shows as it grows, the field is not published again while the composition runs, and the committed text takes its place.
+TEST_F(TextEditorTest, ComposesWithAnInputMethodInsideTheWindowOfALongDocument) {
+    getFixture().device().setNativeTextInput(true);
+    auto gui = mountEditor({{"value", makeLines(100000)}});
+    run(*gui, "focus");
+    run(*gui, "goToLine", {{"line", 50000}});
+    platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
+    ASSERT_FALSE(input.getPublished().empty());
+    const platform::TextInput::Field published = input.getPublished().back();
+    const std::size_t sent = input.getPublished().size();
+    const int start = published.selectionStart;
+    const std::size_t caret = core::Utf8::getOffset(published.text, static_cast<std::size_t>(start));
+
+    std::string composing = published.text;
+    composing.insert(caret, "かな");
+    getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = published.id, .revision = published.revision, .text = composing, .selectionStart = start + 2, .selectionEnd = start + 2, .compositionStart = start, .compositionEnd = start + 2}});
+    frames(2);
+    EXPECT_NE(getValue(*gui).find("\nかなLine 50000\n"), std::string::npos);
+    EXPECT_EQ(input.getPublished().size(), sent);
+
+    std::string committed = published.text;
+    committed.insert(caret, "仮名");
+    getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = published.id, .revision = published.revision, .text = committed, .selectionStart = start + 2, .selectionEnd = start + 2, .compositionStart = -1, .compositionEnd = -1}});
+    frames(2);
+    EXPECT_NE(getValue(*gui).find("\n仮名Line 50000\n"), std::string::npos);
+    EXPECT_EQ(input.getPublished().back().text, committed);
+}
+
+// The arrows and the backspace step over a whole emoji with its skin tone, as one character on screen.
+TEST_F(TextEditorTest, StepsOverAWholeEmoji) {
+    auto gui = mountEditor({{"value", "a\U0001F44D\U0001F3FDb"}});
+    run(*gui, "focus");
+    run(*gui, "goToLine", {{"line", 1}});
+    press(input::Key::Right, {});
+    press(input::Key::Right, {});
+    press(input::Key::Backspace, {});
+    EXPECT_EQ(getValue(*gui), "ab");
+}
+
+// The arrows move the caret on screen through a line that reads right to left, so the left arrow from its start goes on to its next letter.
+TEST_F(TextEditorTest, MovesTheCaretOnScreenThroughALineThatReadsRightToLeft) {
+    auto gui = mountEditor({{"value", "\u05E9\u05DC\u05D5\u05DD"}});
+    run(*gui, "focus");
+    run(*gui, "goToLine", {{"line", 1}});
+    press(input::Key::Left, {});
+    type(U"X");
+    EXPECT_EQ(getValue(*gui), "\u05E9X\u05DC\u05D5\u05DD");
 }
 
 } // namespace haylen::ui

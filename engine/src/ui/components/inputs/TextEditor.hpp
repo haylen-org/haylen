@@ -25,6 +25,7 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/editing/EditableText.hpp"
+#include "ui/editing/LoupeSource.hpp"
 #include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextEditorView.hpp"
 
@@ -33,7 +34,7 @@ namespace haylen::ui {
 class TextSession;
 
 // An editor of long documents: only the lines that show are laid out, the person edits with several carets at once, the lines wrap at the width of the editor or run past it, an optional gutter numbers them, and the editor keeps the text, the carets, the history and the scroll of every document it showed, so a document that shows again comes back as it was. The document is the source of its text, which the `change` event reports without the text, and the property `value` reads it whole.
-class TextEditor final : public Component {
+class TextEditor final : public Component, public LoupeSource {
   public:
     // The person changed the text, and whether the text is the one that the command `markSaved` last marked.
     struct Changed {
@@ -76,6 +77,12 @@ class TextEditor final : public Component {
 
     // The commands `undo`, `redo`, `selectAll`, `markSaved`, `addCaretAbove`, `addCaretBelow`, `goToLine`, which takes the number of a line from one, `findNext`, `findPrevious` and `selectMatches`, which follow the search, and `replace` and `replaceAll`, which take the text that replaces a match.
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
+
+    // The loupe of touch editing magnifies the editor as it shows, with its selection and its carets.
+    [[nodiscard]] math::Vec2 getLoupeOffset() const noexcept override {
+        return look.offset;
+    }
+    void paintLoupe(Painter& painter, Context& context) const override;
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
@@ -132,7 +139,7 @@ class TextEditor final : public Component {
         math::Rect2D box;
     };
 
-    // What the editor shows: its surface, the area that fades its lines while they continue past it, the gutter with the numbers of the lines, the box that clips the lines beside it, the lines, the boxes of the selections, the carets that show and the underlines of what an input method composes.
+    // What the editor shows: its surface, the area that fades its lines while they continue past it, the gutter with the numbers of the lines, the box that clips the lines beside it, the lines, the boxes of the selections, the carets that show, the underlines of what an input method composes and where the coordinates it paints in lie in UI coordinates.
     struct Look {
         Theme::Surface surface = Theme::Surface::Field;
         bool focused = false;
@@ -154,6 +161,7 @@ class TextEditor final : public Component {
         float compositionWidth = 0.0F;
         bool barShown = false;
         Scrollbar::Look bar;
+        math::Vec2 offset;
     };
 
     // Where the parts of the editor lie inside its bounds: the frame of its surface and the area of its scroll bar, the inner box that leaves the lane of the bar, the gutter, the box of the lines beside it and the area its lines lay out in.
@@ -208,8 +216,10 @@ class TextEditor final : public Component {
     [[nodiscard]] TextEditing::Result selectMatches();
     [[nodiscard]] TextEditing::Result replaceMatch(std::string_view replacement);
     [[nodiscard]] TextEditing::Result replaceMatches(std::string_view replacement);
+
     // Returns the query of the search, and throws for a command that needs one while the editor has none.
     const Query& requireQuery(std::string_view command) const;
+
     [[nodiscard]] bool keepCarets(Context& context, math::Vec2 offset);
     [[nodiscard]] bool keepComposition(Context& context, const TextSession& session, math::Vec2 offset);
 
@@ -219,6 +229,13 @@ class TextEditor final : public Component {
     [[nodiscard]] std::size_t hitTest(math::Vec2 point) const;
     [[nodiscard]] math::Vec2 getOrigin() const noexcept;
 
+    // Places the handles of touch editing at the ends of the main range, or at the main caret, inside the box of the lines.
+    void placeHandles(TextSession& session, const Geometry& geometry) const;
+
+    // Paints the editor with the layers of its node, or alone with its selection and its carets in the same list.
+    void paintEditor(Painter& painter, Context& context, bool alone) const;
+    void paintSelection(Painter& painter, Context& context) const;
+    void paintCarets(Painter& painter, Context& context) const;
     void recordSelection(Context& context);
     void recordCaret(Context& context);
 

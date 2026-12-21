@@ -518,14 +518,14 @@ void EditableText::placeHandles(TextSession& session, ItemStack::Id id, const Ge
     const text::Selection::Range& range = editing.getSelection().getMain();
     const math::Rect2D caret = session.getCaretRect();
     if (range.empty()) {
-        session.placeHandles(id, {.start = caret, .end = caret, .moving = caret, .clip = geometry.inner}, look);
+        session.placeHandles(id, {.start = caret, .end = caret, .moving = caret, .clip = geometry.inner}, *this);
         return;
     }
 
     const math::Rect2D start = view.getCaret(toView(range.getFrom())).main.translated(origin);
     const math::Rect2D end = view.getCaret(toView(range.getTo())).main.translated(origin);
     const math::Rect2D moving = view.getCaret(toView(range.head)).main.translated(origin);
-    session.placeHandles(id, {.start = start, .end = end, .moving = moving, .clip = geometry.inner}, look);
+    session.placeHandles(id, {.start = start, .end = end, .moving = moving, .clip = geometry.inner}, *this);
 }
 
 math::Rect2D EditableText::getMenuTarget(const Look& shown, const math::Rect2D& caret) {
@@ -744,8 +744,8 @@ void EditableText::paintBar(Painter& painter, Context& context) const {
     Scrollbar::paintLook(painter, context, look.bar);
 }
 
-void EditableText::paintLook(Painter& painter, Context& context, const Look& shown) {
-    paintField(painter, context, shown, true);
+void EditableText::paintLoupe(Painter& painter, Context& context) const {
+    paintField(painter, context, look, true);
 }
 
 // The selection lies under the text and the caret over it, in the layers of the node or, for a field alone, in the same list, and the lines that continue past the area fade out along its edges.

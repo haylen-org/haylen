@@ -23,6 +23,7 @@
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
 #include "ui/ClampedScroll.hpp"
+#include "ui/editing/LoupeSource.hpp"
 #include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextHandles.hpp"
 #include "ui/editing/TextView.hpp"
@@ -34,7 +35,7 @@ class Painter;
 class TextSession;
 
 // A themed text field of one line, or of many lines that wrap at its width, over the document of `TextEditing` and the view of `TextView`, which the place that shows the field keeps for as long as the field lives. The keys and the text that the field hears while it edits wait until it draws next, where it applies them in the order they came, together with the presses of the mouse and the finger, the edits of the native field of the platform through the text session, and the commands of an edit menu. What the field shows lands in a look that its node paints: the field and its text into the paint of the node, the selection and the caret into their layers and the scroll bar into its highlight, so a caret that blinks records only its layer.
-class EditableText final {
+class EditableText final : public LoupeSource {
   public:
     // The scroll of the lines of a field of many lines, and its scroll bar, which shows while its text is taller than its area when the app asks for it.
     struct Scrolling {
@@ -148,8 +149,11 @@ class EditableText final {
     // Paints the scroll bar of a field of many lines while it shows.
     void paintBar(Painter& painter, Context& context) const;
 
-    // Paints a look the way `paintAlone` does, such as the copy of the field that the loupe of touch editing magnifies.
-    static void paintLook(Painter& painter, Context& context, const Look& shown);
+    // The loupe of touch editing magnifies the field as `paintAlone` paints it.
+    [[nodiscard]] math::Vec2 getLoupeOffset() const noexcept override {
+        return look.offset;
+    }
+    void paintLoupe(Painter& painter, Context& context) const override;
 
     // Returns the distance from the top of a field of the size to the baseline of its first line, which follows the font and not the text, so the baseline stays while the person types.
     [[nodiscard]] static float getBaseline(Context& context, math::Vec2 size, const Options& options);

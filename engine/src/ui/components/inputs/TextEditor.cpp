@@ -336,6 +336,7 @@ void TextEditor::note(Context& context, TextEditing::Result result) {
 
     textChanged = true;
     viewStale = true;
+    context.getBackend().getTextSession().getHandles().hide();
     if (result.changes && query) {
         mapMatches(*result.changes);
     }
@@ -357,11 +358,13 @@ void TextEditor::refresh(Context& context) {
     viewStale = false;
 }
 
-// A right click or a finger held still opens the edit menu of the editor. A press puts the caret under the pointer, or extends the selection to it with shift, two clicks select the word there and three its line, and a drag of the mouse extends the selection by the unit of its press. The Option key of Apple platforms and the Alt key of the others add a caret where the mouse presses instead, and with Shift too the drag selects the rectangle between the press and the pointer.
+// A right click or a finger held still opens the edit menu of the editor. A press puts the caret under the pointer, or extends the selection to it with shift, two clicks select the word there and three its line, and a drag of the mouse extends the selection by the unit of its press. The Option key of Apple platforms and the Alt key of the others add a caret where the mouse presses instead, and with Shift too the drag selects the rectangle between the press and the pointer. A finger shows the handles of touch editing, and the mouse hides them.
 void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::optional<EditableText::EditingPress>& pressed, std::optional<math::Vec2> menuPoint) {
     TextSession& session = context.getBackend().getTextSession();
     const PointerFrame& frame = context.getBackend().getPointer();
+    TextHandles& handles = session.getHandles();
     if (menuPoint && !readOnly) {
+        handles.hide();
         session.notePress();
         const std::size_t at = hitTest(*menuPoint);
         const text::Selection::Range& range = editing.getSelection().getMain();
@@ -370,6 +373,17 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
         }
 
         session.requestEditMenu(*menuPoint);
+        return;
+    }
+
+    // A handle that a finger drags moves the end of the main range that it holds, or the caret, which then stays the one range.
+    if (const std::optional<TextHandles::Target> target = handles.takeTarget()) {
+        const std::size_t at = hitTest(target->point);
+        const text::Selection::Range& range = editing.getSelection().getMain();
+        const bool start = target->handle == TextHandles::Handle::Start;
+        const std::size_t stays = start ? range.getTo() : range.getFrom();
+        const std::size_t anchor = target->handle == TextHandles::Handle::Caret ? at : (target->first ? stays : range.anchor);
+        note(context, editing.select(text::Selection({{.anchor = anchor, .head = at}})));
         return;
     }
 
@@ -383,6 +397,12 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     if (pressed || framePressed) {
         session.notePress();
         const bool finger = pressed ? pressed->finger : frame.isFingerLike();
+        if (finger && !readOnly) {
+            handles.show();
+        } else {
+            handles.hide();
+        }
+
         const bool word = pressed && pressed->word;
         const math::Vec2 point = pressed ? pressed->position : frame.getLastPosition();
         const int clicks = word ? 2 : (pressed ? pressed->clicks : std::max(1, button.clicks));
@@ -417,6 +437,7 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
         return;
     }
 
+    handles.hide();
     const std::size_t at = hitTest(frame.getLastPosition());
     if (!rectangleAnchor) {
         note(context, editing.drag(at));
@@ -470,6 +491,7 @@ void TextEditor::applySteps(Context& context) {
             refresh(context);
         }
 
+        context.getBackend().getTextSession().getHandles().hide();
         if (step.kind == Step::Kind::Collapse) {
             const text::Selection& selection = editing.getSelection();
             if (selection.size() > 1) {
@@ -679,6 +701,8 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         invalidateHighlight();
     }
 
+    look.offset = offset;
+
     fieldChanged = keepLines(context, geometry, offset) || fieldChanged;
     fieldChanged = keepComposition(context, session, offset) || fieldChanged;
     if (fieldChanged) {
@@ -692,6 +716,10 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
 
     if (keepCarets(context, offset)) {
         recordCaret(context);
+    }
+
+    if (editingNow && !readOnly) {
+        placeHandles(session, geometry);
     }
 
     if (editingNow && !readOnly && session.isEditMenuRequested(id)) {
@@ -1005,9 +1033,36 @@ bool TextEditor::keepComposition(Context& context, const TextSession& session, m
     return true;
 }
 
+// The handles follow the ends of the main range as the lines show them, or the main caret without a selection.
+void TextEditor::placeHandles(TextSession& session, const Geometry& geometry) const {
+    const text::Selection::Range& range = editing.getSelection().getMain();
+    const math::Rect2D caret = session.getCaretRect();
+    if (range.empty()) {
+        session.placeHandles(item, {.start = caret, .end = caret, .moving = caret, .clip = geometry.text}, *this);
+        return;
+    }
+
+    const math::Vec2 origin = getOrigin();
+    const math::Rect2D start = view.getCaretBox(toView(range.getFrom())).translated(origin);
+    const math::Rect2D end = view.getCaretBox(toView(range.getTo())).translated(origin);
+    const math::Rect2D moving = view.getCaretBox(toView(range.head)).translated(origin);
+    session.placeHandles(item, {.start = start, .end = end, .moving = moving, .clip = geometry.text}, *this);
+}
+
 // The selection lies under the lines and the carets over them, in the layers of the node, the lines keep beside the gutter as they scroll across, and the lines and their numbers that continue past the area fade out along its edges.
 void TextEditor::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
+    paintEditor(painter, context, false);
+    painter.drawLayer(PaintLayer::Highlight);
+    recordSelection(context);
+    recordCaret(context);
+}
+
+void TextEditor::paintLoupe(Painter& painter, Context& context) const {
+    paintEditor(painter, context, true);
+}
+
+void TextEditor::paintEditor(Painter& painter, Context& context, bool alone) const {
     const Theme::Color border = look.focused ? Theme::Color::Focus : Theme::Color::Border;
     Surfaces::draw(painter, context, look.surface, look.bounds, context.getColor(Theme::Color::Raised), context.getColor(border));
     painter.pushClip(look.inner);
@@ -1022,13 +1077,23 @@ void TextEditor::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     painter.pushClip(look.text);
-    painter.drawLayer(PaintLayer::Selection);
+    if (alone) {
+        paintSelection(painter, context);
+    } else {
+        painter.drawLayer(PaintLayer::Selection);
+    }
+
     for (std::size_t index = 0; index < look.lineCount; ++index) {
         const ShownLine& line = look.lines[index];
         Typography::drawLayout(painter, context, look.font, line.text, look.style, line.at);
     }
 
-    painter.drawLayer(PaintLayer::Caret);
+    if (alone) {
+        paintCarets(painter, context);
+    } else {
+        painter.drawLayer(PaintLayer::Caret);
+    }
+
     const math::Color underline = context.getColor(Theme::Color::Text);
     for (const math::Rect2D& box : look.composition) {
         Widgets::line(painter, {box.x, box.getBottom() - 1.0F}, {box.getRight(), box.getBottom() - 1.0F}, look.compositionWidth, underline);
@@ -1040,9 +1105,6 @@ void TextEditor::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     painter.popClip();
-    painter.drawLayer(PaintLayer::Highlight);
-    recordSelection(context);
-    recordCaret(context);
 }
 
 void TextEditor::paintHighlight(PaintContext& paintContext, Painter& painter) {
@@ -1052,6 +1114,10 @@ void TextEditor::paintHighlight(PaintContext& paintContext, Painter& painter) {
 // The matches of the search lie under the selection, so a selected match shows as selected.
 void TextEditor::recordSelection(Context& context) {
     Painter painter(beginLayer(PaintLayer::Selection));
+    paintSelection(painter, context);
+}
+
+void TextEditor::paintSelection(Painter& painter, Context& context) const {
     const math::Color found = context.getColor(Theme::Color::WarningBackground);
     for (const math::Rect2D& box : look.matches) {
         Surfaces::fill(painter, box, found, 0.0F);
@@ -1065,6 +1131,10 @@ void TextEditor::recordSelection(Context& context) {
 
 void TextEditor::recordCaret(Context& context) {
     Painter painter(beginLayer(PaintLayer::Caret));
+    paintCarets(painter, context);
+}
+
+void TextEditor::paintCarets(Painter& painter, Context& context) const {
     const math::Color color = context.getColor(Theme::Color::Caret);
     for (const math::Rect2D& caret : look.carets) {
         Surfaces::fill(painter, caret, color, 0.0F);

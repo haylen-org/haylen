@@ -14,7 +14,7 @@
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
-#include "ui/editing/EditableText.hpp"
+#include "ui/editing/LoupeSource.hpp"
 #include "ui/editing/TextSession.hpp"
 
 namespace haylen::ui {
@@ -36,8 +36,7 @@ TextHandles::Style TextHandlesView::findStyle(platform::SystemInfo::Os system) n
 // The handles draw over the GUIs in the window that the GUIs draw in, so a popup over the field covers them as it covers the field.
 void TextHandlesView::draw(const math::Rect2D& screen) {
     TextHandles& handles = session.getHandles();
-    const EditableText::Look* look = session.getHandleLook();
-    if (look == nullptr || handles.getShapes().empty()) {
+    if (session.getLoupeSource() == nullptr || handles.getShapes().empty()) {
         return;
     }
 
@@ -99,7 +98,7 @@ void TextHandlesView::paintHandle(Painter& painter, const TextHandles::Shape& sh
 
 // The loupe shows the field as it draws, magnified around the point it names, clipped to its frame between its shadow and its border. The field draws in its own coordinates, which the loupe maps so the point lands in its middle.
 void TextHandlesView::drawLoupe(const TextHandles::Loupe& loupe) {
-    const EditableText::Look& look = *session.getHandleLook();
+    const LoupeSource& source = *session.getLoupeSource();
     const math::Rect2D& frame = loupe.frame;
 
     DrawList& under = context.getFrameDrawList();
@@ -109,12 +108,12 @@ void TextHandlesView::drawLoupe(const TextHandles::Loupe& loupe) {
     context.play(under);
 
     const float zoom = loupe.zoom;
-    const math::Vec2 shift = (look.offset - loupe.focus) * zoom + frame.getCenter();
+    const math::Vec2 shift = (source.getLoupeOffset() - loupe.focus) * zoom + frame.getCenter();
     const math::Rect2D clip = math::Rect2D::fromMinMax((frame.getMin() - shift) / zoom, (frame.getMax() - shift) / zoom);
     DrawList& magnified = context.getFrameDrawList();
     Painter field(magnified);
     field.pushClip(clip, loupe.radius / zoom);
-    EditableText::paintLook(field, context, look);
+    source.paintLoupe(field, context);
     field.popClip();
     context.pushReshape({.scale = {zoom, zoom}}, {}, shift);
     context.play(magnified);

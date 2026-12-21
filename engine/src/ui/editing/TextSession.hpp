@@ -13,13 +13,14 @@
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/input/KeyState.hpp"
-#include "ui/editing/EditableText.hpp"
+#include "ui/editing/LoupeSource.hpp"
 #include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextHandles.hpp"
+#include "ui/editing/TextWindow.hpp"
 
 namespace haylen::ui {
 
-// Keeps the focused text field of the UI in step with the native field of the platform. The UI publishes the field with a revision that grows only when the UI itself changes the text or the selection, and the field applies an edit of the native field as it draws when the edit answers the current revision. Nothing is published while the input method composes, so a composition is never interrupted. Rectangles are in UI coordinates unless they cross to the platform, which works in framebuffer pixels.
+// Keeps the focused text field of the UI in step with the native field of the platform. The UI publishes the field with a revision that grows only when the UI itself changes the text or the selection, and the field applies an edit of the native field as it draws when the edit answers the current revision. Nothing is published while the input method composes, so a composition is never interrupted. The native field holds a window of the text around the main range, the whole text of a field of usual length, so a long document never crosses to the platform whole: the window follows the main range when the UI moves it, grows and shrinks with the edits of the platform, and moves between compositions once the main range nears an edge of the window inside the text. Rectangles are in UI coordinates unless they cross to the platform, which works in framebuffer pixels.
 class TextSession final {
   public:
     // The edit menu that the UI shows itself where the system has none: the field it edits, the selection or the point it opens at in UI coordinates, whether a mouse opened it at that point, and its commands.
@@ -181,12 +182,12 @@ class TextSession final {
         return handles;
     }
 
-    // Places the handles of the field being edited as it draws in this frame, with the look that the loupe shows magnified, which lasts until the frame ends.
-    void placeHandles(ItemStack::Id id, const TextHandles::Field& field, const EditableText::Look& look);
+    // Places the handles of the field being edited as it draws in this frame, with the field that the loupe shows magnified, which lasts until the frame ends.
+    void placeHandles(ItemStack::Id id, const TextHandles::Field& field, const LoupeSource& source);
 
-    // The look of the field whose handles show in this frame, or null.
-    [[nodiscard]] const EditableText::Look* getHandleLook() const noexcept {
-        return handleLook;
+    // The field whose handles show in this frame, or null.
+    [[nodiscard]] const LoupeSource* getLoupeSource() const noexcept {
+        return loupeSource;
     }
 
     // Whether a press at a point goes to a handle or to the edit menu of the UI, so it neither ends nor moves the editing.
@@ -216,12 +217,17 @@ class TextSession final {
     // Hands the editor of a field the action waiting for it. A cancel already brought back the text the field had when it took the focus.
     [[nodiscard]] std::optional<platform::TextInput::Action> takeAction(ItemStack::Id id);
 
-    // Returns the code point range the input method composes in the field, or nothing when it composes nothing there.
+    // Returns the code point range of the text of the field that the input method composes, or nothing when it composes nothing there.
     [[nodiscard]] std::optional<std::pair<int, int>> getComposition(ItemStack::Id id) const;
 
-    // Returns the code point where the caret of the focused field stands.
+    // Returns the code point of the text of the focused field where its caret stands.
     [[nodiscard]] int getCaret() const noexcept {
-        return selectionEnd;
+        return windowStart + selectionEnd;
+    }
+
+    // The part of the text that the native field holds.
+    [[nodiscard]] const TextWindow& getWindow() const noexcept {
+        return window;
     }
 
     // How far up the UI moves so the focused field stays above the on-screen keyboard.
@@ -253,6 +259,9 @@ class TextSession final {
     static constexpr float kKeyboardMargin = 16.0F;
     static constexpr float kKeyboardSpeed = 14.0F;
 
+    // The code points that the window keeps on each side of the main range where the text goes on past the window, so the person reaches past its edge through the native field without waiting for the UI.
+    static constexpr std::size_t kWindowMargin = TextWindow::kMaxCodePoints / 4;
+
     // Every session of the process draws its revisions from one sequence, so an edit made for an app that restarted never matches the field of the new one.
     static std::uint64_t lastRevision;
 
@@ -260,7 +269,9 @@ class TextSession final {
 
     // Carries out the paste and the command of an edit menu that wait for the field being edited.
     [[nodiscard]] TextEditing::Result runCommand(TextEditing& editing, double time);
-    void keepText(const TextEditing& editing);
+    // Keeps the window around the main range, at once when `placed` tells that the UI moved the text or the selection, and otherwise after the edit of the platform, which changed only the window.
+    void keepText(const TextEditing& editing, bool placed);
+    [[nodiscard]] bool isNearWindowEdge(const text::Document& document, const text::Selection::Range& range) const;
     void showEditMenu();
     void hideEditMenus();
 
@@ -285,7 +296,7 @@ class TextSession final {
     std::optional<Replacement> replacement;
     std::vector<platform::TextInput::Edit> autofills;
     TextHandles handles;
-    const EditableText::Look* handleLook = nullptr;
+    const LoupeSource* loupeSource = nullptr;
     std::optional<platform::TextInput::Action> action;
     std::optional<platform::TextInput::EditCommand> command;
     std::optional<std::string> pasted;
@@ -302,7 +313,11 @@ class TextSession final {
     bool pressed = false;
     std::uint64_t revision = 0;
     std::string text;
-    std::string original;
+    text::Document original;
+    TextWindow window;
+    std::size_t windowedSize = 0;
+    int windowStart = 0;
+    bool selectsAll = false;
     int selectionStart = 0;
     int selectionEnd = 0;
     int compositionStart = -1;

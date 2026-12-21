@@ -15,6 +15,7 @@
 #include "haylen/text/Selection.hpp"
 #include "haylen/text/Transaction.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
+#include "ui/editing/TextWindow.hpp"
 
 namespace haylen::ui {
 
@@ -158,6 +159,9 @@ class TextEditing final {
 
     // Takes the whole text that the native field of the platform or the system reports for the field, with its selection from `selectionStart` to `selectionEnd` in code points, within the length limit of the field. The change between the document and the text is one edit, so undo steps back by what the platform changed alone.
     Result take(std::string_view value, std::size_t selectionStart, std::size_t selectionEnd, double time);
+
+    // Takes the text that the native field reports for the window of the document that it holds, with its selection in code points from the start of the window, within the length limit of the field, which counts the text outside the window too.
+    Result take(std::string_view value, std::size_t selectionStart, std::size_t selectionEnd, const TextWindow& window, double time);
 
     // Places the selection, as a screen reader or the edit menu of the system does. Ranges outside the document or inside a character are refused with an exception.
     Result select(const text::Selection& value);

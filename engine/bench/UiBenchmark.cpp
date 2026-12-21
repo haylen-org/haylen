@@ -19,6 +19,7 @@
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionItems.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "support/BenchmarkApp.hpp"
@@ -28,7 +29,7 @@
 
 namespace haylen::bench {
 
-// Flings collections of a hundred thousand items of three types on the headless platform, in a list and in a grid, through its null device or offscreen through the device that `--graphics-api` names, and prints the CPU time of a frame and the time of the GPU where the device measures it, with the items bound, the binder calls and the cells created, then the same counts for frames at rest.
+// Flings collections of a hundred thousand items of three types on the headless platform, in a list and in a grid, through its null device or offscreen through the device that `--graphics-api` names, and prints the CPU time of a frame and the time of the GPU where the device measures it, with the items bound, the binder calls and the cells created, then the same counts for frames at rest. Then it opens an editor of a hundred thousand lines, flings its lines and types into it.
 class UiBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
@@ -46,6 +47,7 @@ class UiBenchmark final {
         BenchmarkTable::printTitles("Layout and phase", kColumns);
         measure(engine, gpu, "list", kList, [](std::size_t index) { return index % 50 == 0 ? "header" : index % 3 == 0 ? "detail" : "plain"; }, "detail");
         measure(engine, gpu, "grid", kGrid, [](std::size_t index) { return index % 40 == 0 ? "header" : index % 7 == 0 ? "wide" : "tile"; }, "tile");
+        measureEditor(engine, gpu);
         const bool failed = engine.getError() != nullptr;
         engine.stop();
         return failed ? 1 : 0;
@@ -72,6 +74,9 @@ class UiBenchmark final {
     static constexpr int kWarmupFrames = 30;
     static constexpr int kSettleFrames = 300;
     static constexpr float kFrameSeconds = 1.0F / 60.0F;
+    static constexpr std::size_t kEditorLines = 100000;
+    static constexpr int kOpenRuns = 10;
+    static constexpr int kTypeFrames = 300;
 
     static constexpr const char* kList = R"({"kind": "collection", "id": "items", "grow": 1, "padding": 24, "types": {
         "header": {"template": {"kind": "sectionTitle", "part": "title", "bind": {"text": "title"}}, "sticky": true},
@@ -128,6 +133,67 @@ class UiBenchmark final {
         engine.frame(kFrameSeconds);
     }
 
+    // Opens the editor again for every run, flings its lines as a finger does and types a character in every frame, timing the frame of each step.
+    static void measureEditor(core::Engine& engine, BenchmarkGpu& gpu) {
+        std::string source;
+        for (std::size_t index = 1; index <= kEditorLines; ++index) {
+            source += std::format("local tide{} = harbor:skiff({}, {}) -- Line {}\n", index, index % 60, index % 24, index);
+        }
+
+        const core::Json editor{{"kind", "textEditor"}, {"id", "editor"}, {"grow", 1}, {"lineNumbers", true}, {"wrap", false}, {"font", "monospace"}, {"value", std::move(source)}};
+        const core::Json definition{{"kind", "column"}, {"children", core::Json::array({editor})}};
+        auto& plugin = engine.getService<ui::Ui>();
+        BenchmarkTable::printTitles("Editor of 100000 lines", std::array{kColumns[0]});
+
+        gpu.resetFrames();
+        for (int run = 0; run < kOpenRuns; ++run) {
+            const auto started = std::chrono::steady_clock::now();
+            const std::shared_ptr<ui::Gui> opened = plugin.createGui(definition, ui::Placement::Screen);
+            plugin.mount(opened);
+            engine.frame(kFrameSeconds);
+            gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+            plugin.unmount(*opened);
+            engine.frame(kFrameSeconds);
+        }
+
+        BenchmarkTable::addRow("editor, open", gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+        const std::shared_ptr<ui::Gui> gui = plugin.createGui(definition, ui::Placement::Screen);
+        plugin.mount(gui);
+        for (int frame = 0; frame < kWarmupFrames; ++frame) {
+            engine.frame(kFrameSeconds);
+        }
+
+        const ui::Component* shown = gui->find("editor");
+        const math::Rect2D area = shown != nullptr ? shown->getBounds() : math::Rect2D{};
+        gpu.resetFrames();
+        for (int frame = 0; frame < kFlingFrames; ++frame) {
+            fling(engine, area, frame % kFlingEvery);
+            timeFrame(engine, gpu);
+        }
+
+        BenchmarkTable::addRow("editor, scroll", gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+        gui->command(plugin.getContext(), "editor", "focus", core::Json::object());
+        engine.frame(kFrameSeconds);
+        gpu.resetFrames();
+        for (int frame = 0; frame < kTypeFrames; ++frame) {
+            platform::Event typed;
+            typed.type = platform::Event::Type::Character;
+            typed.character = frame % 40 == 39 ? U'\n' : static_cast<char32_t>(U'a' + static_cast<char32_t>(frame % 26));
+            engine.handleEvent(typed);
+            timeFrame(engine, gpu);
+        }
+
+        BenchmarkTable::addRow("editor, type", gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+        plugin.unmount(*gui);
+        engine.frame(kFrameSeconds);
+    }
+
+    static void timeFrame(core::Engine& engine, BenchmarkGpu& gpu) {
+        const auto started = std::chrono::steady_clock::now();
+        engine.frame(kFrameSeconds);
+        gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+    }
+
     template <typename Step> static void report(core::Engine& engine, BenchmarkGpu& gpu, const char* name, const char* phase, int count, const CountingItems& source, const std::uint64_t& binderCalls, Step step) {
         const debug::ObjectCounter::Snapshot cellsBefore = *debug::ObjectCounter::find("UiCell");
         const std::uint64_t bindsBefore = source.binds;
@@ -136,9 +202,7 @@ class UiBenchmark final {
 
         for (int frame = 0; frame < count; ++frame) {
             step(frame);
-            const auto started = std::chrono::steady_clock::now();
-            engine.frame(kFrameSeconds);
-            gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+            timeFrame(engine, gpu);
         }
 
         const debug::ObjectCounter::Snapshot cells = *debug::ObjectCounter::find("UiCell");

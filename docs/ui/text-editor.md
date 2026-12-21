@@ -33,6 +33,8 @@ The editor holds the text as one document and shows it line by line. Each frame,
 
 An edit changes only the lines it touches. The editor maps the heights of every other line through the edit, so typing in a line of a long file never measures the file again. Another font, size or width of the lines estimates every height again, since each line may wrap differently.
 
+The lines keep their storage and the layouts of their text from frame to frame, so scrolling back over lines that showed before allocates nothing. The UI benchmark, which `haylen engine bench --suite ui` runs, opens an editor of a hundred thousand lines, flings its lines and types into it, and prints the time of the frames of each.
+
 ## Several carets
 
 Every caret of the editor takes every command: typing, deleting, moving by characters, words and lines, selecting and the clipboard. One undo takes back what every caret did in one step, and brings the carets back where they stood.
@@ -96,6 +98,12 @@ gui:command('code', 'markSaved')
 ## Typing
 
 The editor types through the native text input of the platform, as every text field does, so input methods, composition, dictation and on-screen keyboards work as the [text input guide](text-input.md) explains. A `readOnly` editor opens no on-screen keyboard and takes only the keys that move the carets, select and copy.
+
+The native field of the platform holds a window of the document around the main caret, the paragraphs around it up to 4096 characters, and never the whole document, so a long file never crosses to the system at every edit. The window follows the caret when the person moves it in the editor, grows and shrinks with what the system types, and moves between compositions once the caret comes near one of its edges, so an input method never sees its text change under it.
+
+A finger edits the document as it edits a text field. A tap places the caret with its handle, a finger held still on a word selects it and opens the edit menu, and the handles drag the ends of the selection, with the loupe over the line under the finger, in the look of the system. The handles move the main caret and leave it the only one.
+
+Apple TV types into a field through a keyboard screen of the system, which suits a short field and not a document of many lines, so an editor of long documents is not a tool of Apple TV. The editor still shows and scrolls its document there, and a `readOnly` editor suits a viewer of logs or of code.
 
 ## Parts
 
