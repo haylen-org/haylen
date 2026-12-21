@@ -8,13 +8,13 @@
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextCurve.hpp"
 
-#include "platform/windows/WindowsSettings.hpp"
+#include "platform/windows/WindowsAccessibilitySettings.hpp"
 
 namespace haylen::platform {
 
 // The settings of the user who runs the tests are whatever they are, so the test checks that the reader turns them into values the engine accepts and agrees with what Windows answers directly.
-TEST(WindowsSettingsTest, ReadsTheAccessibilitySettingsOfTheUser) {
-    const AccessibilitySettings settings = WindowsSettings::readAccessibility();
+TEST(WindowsAccessibilitySettingsTest, ReadsTheAccessibilitySettingsOfTheUser) {
+    const AccessibilitySettings settings = WindowsAccessibilitySettings::read();
     EXPECT_GE(settings.textScale, 1.0F);
     EXPECT_LE(settings.textScale, 2.25F);
 

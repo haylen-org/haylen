@@ -16,7 +16,7 @@
 
 namespace haylen::platform {
 
-// The desktop window of Windows. Desktop points are pixels divided by the scale of the primary display, which sizes the window of `haylen.json` too. Only a layered window lets clicks through, so passthrough follows the mouse every frame and makes the window transparent to clicks outside the regions, while the app keeps hearing the mouse move. The window procedure of SDL gets a procedure in front of it that reports moves, display changes, the app theme and the power status, and starts drags between frames.
+// The desktop window of Windows. Desktop points are pixels divided by the scale of the primary display, which sizes the window of `haylen.json` too. Only a layered window lets clicks through, so passthrough follows the mouse every frame and makes the window transparent to clicks outside the regions, while the app keeps hearing the mouse move. The window procedure of SDL gets a procedure in front of it that reports moves and display changes, answers the screen readers and starts drags between frames, while the changes of the system reach the observers through `WindowsMessages`.
 class WindowsDesktop final {
   public:
     static void setStyle(const WindowStyle& value);
@@ -31,9 +31,6 @@ class WindowsDesktop final {
 
   private:
     static constexpr UINT kStartDragMessage = WM_APP + 1;
-
-    // The power setting `GUID_POWER_SAVING_STATUS`, which tells whether the battery saver is on.
-    static constexpr GUID kPowerSavingStatus{0xe00958c0, 0xc213, 0x4ace, {0xac, 0x77, 0xfe, 0xcc, 0xed, 0x2e, 0xee, 0xa5}};
 
     struct DisplayList {
         std::vector<Display> displays{};

@@ -4,22 +4,26 @@
 
 #include <mutex>
 
+#include "platform/SystemObserver.hpp"
+
 namespace haylen::platform {
 
-// Follows the memory resource notifications of Windows, which signal when the available physical memory falls below the low threshold of the system and when it rises above the high one. Each fall raises one memory warning, and the next warning waits until the memory recovered, on the thread pool of the system, for the life of the process. Windows tells no critical level.
-class WindowsMemory final {
+// Follows the memory resource notifications of Windows, which signal when the available physical memory falls below the low threshold of the system and when it rises above the high one. Each fall raises one memory warning, and the next warning waits until the memory recovered, on the thread pool of the system. Windows tells no critical level.
+class WindowsMemory final : public SystemObserver {
   public:
-    static void observe();
+    void observe() override;
+    void stop() override;
 
   private:
     static void CALLBACK lowReached(void* context, BOOLEAN timedOut);
     static void CALLBACK recovered(void* context, BOOLEAN timedOut);
-    static void waitFor(HANDLE notification, WAITORTIMERCALLBACK callback);
+    void waitFor(HANDLE notification, WAITORTIMERCALLBACK callback);
 
-    static std::mutex& mutex;
-    static HANDLE low;
-    static HANDLE high;
-    static HANDLE wait;
+    std::mutex mutex;
+    HANDLE low = nullptr;
+    HANDLE high = nullptr;
+    HANDLE wait = nullptr;
+    bool observing = false;
 };
 
 } // namespace haylen::platform

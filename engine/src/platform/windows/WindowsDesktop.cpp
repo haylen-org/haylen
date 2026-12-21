@@ -16,7 +16,6 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/windows/WindowsAccessibility.hpp"
-#include "platform/windows/WindowsSystem.hpp"
 
 namespace haylen::platform {
 
@@ -227,11 +226,8 @@ void WindowsDesktop::startDrag() {
     PostMessageW(getWindow(), kStartDragMessage, 0, 0);
 }
 
-// The battery saver announces itself as a power setting, which reaches only the windows that register for it, for as long as the window lives.
 void WindowsDesktop::watch() {
-    const HWND window = getWindow();
-    sdlProcedure = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&windowProcedure)));
-    RegisterPowerSettingNotification(window, &kPowerSavingStatus, DEVICE_NOTIFY_WINDOW_HANDLE);
+    sdlProcedure = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(getWindow(), GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&windowProcedure)));
 }
 
 void WindowsDesktop::update() {
@@ -307,37 +303,12 @@ LRESULT CALLBACK WindowsDesktop::windowProcedure(HWND window, UINT message, WPAR
                 Player::postEvent({.type = Event::Type::DisplaysChanged});
             }
 
-            // Windows names the colors of the personalization settings, the app theme among them, as the immersive color set.
-            if (lParam != 0 && std::wstring_view(reinterpret_cast<const wchar_t*>(lParam)) == L"ImmersiveColorSet") {
-                WindowsSystem::reportTheme();
-            }
-
-            // Windows names the regional and language settings as the international settings.
-            if (lParam != 0 && std::wstring_view(reinterpret_cast<const wchar_t*>(lParam)) == L"intl") {
-                WindowsSystem::reportLanguages();
-            }
-
-            // The accessibility settings change with several of the settings that Windows announces, so every announcement reads them again.
-            WindowsSystem::reportAccessibility();
-            break;
-        case WM_SYSCOLORCHANGE:
-            // The colors that a contrast theme forces change with the system colors, which a person may edit while the theme stays on.
-            WindowsSystem::reportAccessibility();
             break;
         case WM_GETOBJECT:
             if (const std::optional<LRESULT> answered = WindowsAccessibility::answer(window, wParam, lParam)) {
                 return *answered;
             }
 
-            break;
-        case WM_POWERBROADCAST:
-            if (wParam == PBT_APMPOWERSTATUSCHANGE || wParam == PBT_POWERSETTINGCHANGE) {
-                WindowsSystem::reportPowerStatus();
-            }
-
-            break;
-        case WM_TIMECHANGE:
-            WindowsSystem::reportTimeZone();
             break;
         default:
             break;

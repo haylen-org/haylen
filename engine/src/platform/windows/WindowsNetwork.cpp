@@ -2,23 +2,24 @@
 
 #include <ocidl.h>
 
+#include <utility>
+
 #include "haylen/platform/Event.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
 
 namespace haylen::platform {
 
 using Microsoft::WRL::ComPtr;
 
-ComPtr<INetworkListManager>& WindowsNetwork::manager = *new ComPtr<INetworkListManager>();
-ComPtr<IConnectionPoint>& WindowsNetwork::point = *new ComPtr<IConnectionPoint>();
-
-// The thread of the window is a single-threaded apartment, whose messages deliver the changes. A system without the manager leaves the network state unknown.
+// The thread that observes is a single-threaded apartment, whose messages deliver the changes.
 void WindowsNetwork::observe() {
     const HRESULT started = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(started) && started != RPC_E_CHANGED_MODE) {
         return;
     }
 
+    initialized = SUCCEEDED(started);
     if (FAILED(CoCreateInstance(__uuidof(NetworkListManager), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&manager)))) {
         return;
     }
@@ -28,9 +29,9 @@ void WindowsNetwork::observe() {
         return;
     }
 
-    const ComPtr<WindowsNetwork> sink = Microsoft::WRL::Make<WindowsNetwork>();
-    DWORD cookie = 0;
+    const ComPtr<Sink> sink = Microsoft::WRL::Make<Sink>();
     if (FAILED(point->Advise(sink.Get(), &cookie))) {
+        cookie = 0;
         return;
     }
 
@@ -40,8 +41,21 @@ void WindowsNetwork::observe() {
     }
 }
 
-HRESULT STDMETHODCALLTYPE WindowsNetwork::ConnectivityChanged(NLM_CONNECTIVITY connectivity) {
-    report(connectivity);
+void WindowsNetwork::stop() {
+    if (cookie != 0) {
+        point->Unadvise(cookie);
+        cookie = 0;
+    }
+
+    point.Reset();
+    manager.Reset();
+    if (std::exchange(initialized, false)) {
+        CoUninitialize();
+    }
+}
+
+HRESULT STDMETHODCALLTYPE WindowsNetwork::Sink::ConnectivityChanged(NLM_CONNECTIVITY connectivity) {
+    BoundaryGuard::run(__func__, [&] { report(connectivity); });
     return S_OK;
 }
 

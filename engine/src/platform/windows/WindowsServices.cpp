@@ -32,12 +32,19 @@
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/WindowService.hpp"
 #include "platform/windows/WindowsAccessibility.hpp"
+#include "platform/windows/WindowsAccessibilitySettings.hpp"
+#include "platform/windows/WindowsBattery.hpp"
 #include "platform/windows/WindowsDesktop.hpp"
 #include "platform/windows/WindowsFonts.hpp"
+#include "platform/windows/WindowsLanguages.hpp"
 #include "platform/windows/WindowsLinks.hpp"
 #include "platform/windows/WindowsMemory.hpp"
+#include "platform/windows/WindowsMessages.hpp"
 #include "platform/windows/WindowsNetwork.hpp"
+#include "platform/windows/WindowsPowerSaving.hpp"
 #include "platform/windows/WindowsSystem.hpp"
+#include "platform/windows/WindowsTheme.hpp"
+#include "platform/windows/WindowsTimeZone.hpp"
 #include "platform/windows/WindowsVideoDecoder.hpp"
 
 namespace haylen::platform {
@@ -50,7 +57,7 @@ void WindowsServices::provide(RuntimePlugin& runtime) {
     const auto userData = std::make_shared<UserDataService>(&WindowsServices::getUserDataDirectory, nullptr, nullptr);
     const auto displays = std::make_shared<SystemDisplaysService>(&WindowsDesktop::getDisplays, &WindowsDesktop::getWindowDisplayId, &WindowsDesktop::getFrame);
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &WindowsDesktop::setStyle});
-    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = [window](const WindowStyle& value) { window->setStyle(value); }, .background = &WindowsServices::setWindowBackground, .frame = &WindowsDesktop::setFrame, .passthrough = &WindowsDesktop::setPassthrough, .drag = &WindowsDesktop::startDrag, .watch = &WindowsServices::watchWindow, .update = &WindowsDesktop::update, .nativeWindow = &WindowsServices::getNativeWindow});
+    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = [window](const WindowStyle& value) { window->setStyle(value); }, .background = &WindowsServices::setWindowBackground, .frame = &WindowsDesktop::setFrame, .passthrough = &WindowsDesktop::setPassthrough, .drag = &WindowsDesktop::startDrag, .watch = &WindowsDesktop::watch, .update = &WindowsDesktop::update, .nativeWindow = &WindowsServices::getNativeWindow});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});
     const auto textInput = std::make_shared<TextInputService>(&sdl::Runtime::getPlayingTextInput);
@@ -68,16 +75,16 @@ void WindowsServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce, AccessibilityService::LiveRegions::Platform)));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<WindowsLinks>()));
-    runtime.setPhases({.launch = &WindowsServices::launchPlatform, .end = {}});
-}
 
-void WindowsServices::launchPlatform() {
-    WindowsSystem::reportTheme();
-    WindowsSystem::reportLanguages();
-    WindowsSystem::reportAccessibility();
-    WindowsSystem::reportPowerStatus();
-    WindowsSystem::reportTimeZone();
-    WindowsMemory::observe();
+    const auto messages = std::make_shared<WindowsMessages>();
+    runtime.addObserver(std::make_unique<WindowsLanguages>(messages));
+    runtime.addObserver(std::make_unique<WindowsTimeZone>(messages));
+    runtime.addObserver(std::make_unique<WindowsBattery>(messages));
+    runtime.addObserver(std::make_unique<WindowsPowerSaving>(messages));
+    runtime.addObserver(std::make_unique<WindowsTheme>(messages));
+    runtime.addObserver(std::make_unique<WindowsAccessibilitySettings>(messages));
+    runtime.addObserver(std::make_unique<WindowsNetwork>());
+    runtime.addObserver(std::make_unique<WindowsMemory>());
 }
 
 std::shared_ptr<io::Package> WindowsServices::openBundledPackage() {
@@ -135,11 +142,6 @@ std::filesystem::path WindowsServices::getContentStoreDirectory(std::string_view
 
 // Windows shows the frames that the app drew, so the window needs no color of its own.
 void WindowsServices::setWindowBackground(const math::Color&) {}
-
-void WindowsServices::watchWindow() {
-    WindowsDesktop::watch();
-    WindowsNetwork::observe();
-}
 
 std::unique_ptr<NativeVideoDecoder> WindowsServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return std::make_unique<WindowsVideoDecoder>(std::move(file), path);
