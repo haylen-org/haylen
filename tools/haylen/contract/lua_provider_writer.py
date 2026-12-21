@@ -155,7 +155,11 @@ class LuaProviderWriter:
         head = f"    {nodiscard}{result_type} {name}({', '.join(parameters)}){qualifier} override {{"
 
         statements = [values.push(context, owner, LuaValues.parse(parameter["type"]), parameter["name"], "lent" if lends else None) for parameter in function["parameters"]]
-        statements.append(f"callMethod(L, {len(function['parameters'])}, {0 if returned is None else 1});")
+        completes = returned is None and bool(function["parameters"]) and LuaValues.parse(function["parameters"][-1]["type"]).kind == "callback"
+        if completes:
+            statements.append(f"callCompleting(L, {len(function['parameters'])});")
+        else:
+            statements.append(f"callMethod(L, {len(function['parameters'])}, {0 if returned is None else 1});")
         local = None
         if returned is not None:
             storage = "objects" if returned.kind == "object" else "results"

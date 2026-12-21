@@ -20,6 +20,7 @@
 #include "haylen/ui/ComponentKindsClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
+#include "haylen/ui/LanguageProvidersClient.hpp"
 #include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
@@ -38,6 +39,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.provide(ComponentKindsClient::kName, componentKindsService.getObject());
     definition.provide(LayersClient::kName, layersService.getObject());
     definition.provide(AccessibilityProvidersClient::kName, accessibilityProvidersService.getObject());
+    definition.provide(LanguageProvidersClient::kName, languageProvidersService.getObject());
     definition.provide(TextInputSessionsClient::kName, textInputSessionsService.getObject());
     definition.require(platform::NativeViewsClient::kName, nativeViewsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&UiPlugin::requestFrames>(core::Stages::kPlatform);
@@ -54,6 +56,7 @@ void UiPlugin::start(core::Engine& engine) {
     componentKindsService.start(engine);
     layersService.start(engine);
     accessibilityProvidersService.start(engine);
+    languageProvidersService.start(engine);
     ui.start(engine, getLifetime(), platform::NativeViewsClient(nativeViewsObject));
     textInputSessionsService.start(engine, getLifetime());
     addThemeType(engine);

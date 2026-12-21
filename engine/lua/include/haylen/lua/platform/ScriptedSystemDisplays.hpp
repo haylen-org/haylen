@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `56d543e661163fea33a5b02d59f5540968350806d0dee82d40374dfb7e44ee03`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bc32d5d9cdad2cbc04fa7ae1864935260560ac4038b5758b6162c23c2841d18b`.
 #pragma once
 
 #include <cstddef>
@@ -73,7 +73,7 @@ class ScriptedSystemDisplays final : public haylen::platform::SystemDisplaysProv
         // clang-format off
         runMethod("requestEveryScreen", [&](lua_State* L) {
             haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-            callMethod(L, 1, 0);
+            callCompleting(L, 1);
         });
         // clang-format on
     }

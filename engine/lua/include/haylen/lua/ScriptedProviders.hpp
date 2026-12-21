@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3a31b54659f21376b3f7b825e21b2fb9b7b740cae1ecafc2349bd2939bbbb6aa`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5a8491a6068cd7a604737feb073747423f055e6b88cef8059299883166520905`.
 #pragma once
 
 #include <array>
@@ -63,6 +63,7 @@
 #include "haylen/lua/ui/ScriptedAccessibilityProviders.hpp"
 #include "haylen/lua/ui/ScriptedComponentKinds.hpp"
 #include "haylen/lua/ui/ScriptedGuis.hpp"
+#include "haylen/lua/ui/ScriptedLanguageProviders.hpp"
 #include "haylen/lua/ui/ScriptedLayers.hpp"
 #include "haylen/lua/ui/ScriptedNavigation.hpp"
 #include "haylen/lua/ui/ScriptedTextInputSessions.hpp"
@@ -255,6 +256,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.ui.TextInputSessions") {
             return std::make_unique<haylen::lua::ui::ScriptedTextInputSessions>();
+        }
+        if (service == "haylen.ui.LanguageProviders") {
+            return std::make_unique<haylen::lua::ui::ScriptedLanguageProviders>();
         }
         if (service == "haylen.viewport.Viewport") {
             return std::make_unique<haylen::lua::viewport::ScriptedViewport>();

@@ -773,6 +773,544 @@
           "parameters": []
         }
       ]
+    },
+    {
+      "name": "LanguageProvider",
+      "documentation": "A source of the language services of the code editors of a language, such as a client of the Language Server Protocol that a plugin brings: the suggestions that complete the word at the caret, the hint of a word, the signature of a call, the code actions of a selection, the edits that format the text and the diagnostics of the text. The editor asks it only for the services that its capabilities name, each request with an id, the revision of the text and the whole text, and the provider answers each request once through its callback on the frame thread, in the call or in a later frame. The editor cancels a request that a newer one or an edit left behind and drops its answer.",
+      "lua": {"module": "haylen.ui"},
+      "enums": [
+        {
+          "name": "Service",
+          "documentation": "A service that a provider may offer.",
+          "values": [
+            {
+              "name": "suggestions",
+              "documentation": "The suggestions that complete the word at the caret."
+            },
+            {
+              "name": "hover",
+              "documentation": "The hint of the word under a resting pointer."
+            },
+            {
+              "name": "signature",
+              "documentation": "The signature of the call around the caret."
+            },
+            {
+              "name": "actions",
+              "documentation": "The code actions of the selection."
+            },
+            {
+              "name": "formatting",
+              "documentation": "The edits that format the text."
+            },
+            {
+              "name": "diagnostics",
+              "documentation": "The diagnostics of the text."
+            }
+          ]
+        },
+        {
+          "name": "SuggestionKind",
+          "documentation": "What a suggestion stands for, which sets the mark beside it in the list.",
+          "values": [
+            {
+              "name": "text",
+              "documentation": "Plain text."
+            },
+            {
+              "name": "keyword",
+              "documentation": "A keyword of the language."
+            },
+            {
+              "name": "function",
+              "documentation": "A function."
+            },
+            {
+              "name": "method",
+              "documentation": "A method."
+            },
+            {
+              "name": "field",
+              "documentation": "A field."
+            },
+            {
+              "name": "variable",
+              "documentation": "A variable."
+            },
+            {
+              "name": "constant",
+              "documentation": "A constant."
+            },
+            {
+              "name": "module",
+              "documentation": "A module."
+            },
+            {
+              "name": "type",
+              "documentation": "A type."
+            },
+            {
+              "name": "snippet",
+              "documentation": "A piece of code with several parts."
+            }
+          ]
+        },
+        {
+          "name": "Severity",
+          "documentation": "How much a diagnostic matters, which sets its color: an error, a warning or an information underlines its columns and marks its line, and a hint only shows its message.",
+          "values": [
+            {
+              "name": "error",
+              "documentation": "An error."
+            },
+            {
+              "name": "warning",
+              "documentation": "A warning."
+            },
+            {
+              "name": "information",
+              "documentation": "An information."
+            },
+            {
+              "name": "hint",
+              "documentation": "A hint."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Capabilities",
+          "documentation": "What a provider offers, which the registry takes with it.",
+          "fields": [
+            {
+              "name": "services",
+              "type": "list<enum<Service>>",
+              "documentation": "The services that the provider answers, which the editor asks and no other."
+            },
+            {
+              "name": "suggestionTriggers",
+              "type": "string",
+              "documentation": "The characters whose typing asks for suggestions, such as a dot after a name."
+            },
+            {
+              "name": "signatureTriggers",
+              "type": "string",
+              "documentation": "The characters whose typing asks for the signature of the call, such as an opening parenthesis or a comma."
+            },
+            {
+              "name": "cancels",
+              "type": "bool",
+              "documentation": "Whether the provider hears through `cancel` the requests that the editor no longer wants."
+            }
+          ]
+        },
+        {
+          "name": "Position",
+          "documentation": "A place in the text, its line and its column both counted from 1, the column in code points.",
+          "fields": [
+            {
+              "name": "line",
+              "type": "u32",
+              "documentation": "The line."
+            },
+            {
+              "name": "column",
+              "type": "u32",
+              "documentation": "The column."
+            }
+          ]
+        },
+        {
+          "name": "Request",
+          "documentation": "What the editor asks about.",
+          "fields": [
+            {
+              "name": "id",
+              "type": "u64",
+              "documentation": "The id of the request, which `cancel` names."
+            },
+            {
+              "name": "revision",
+              "type": "u64",
+              "documentation": "The revision of the text, which every edit moves on."
+            },
+            {
+              "name": "document",
+              "type": "string",
+              "documentation": "The name of the document, such as `main.lua`."
+            },
+            {
+              "name": "language",
+              "type": "string",
+              "documentation": "The language of the editor."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The whole text, valid during the call."
+            },
+            {
+              "name": "position",
+              "type": "struct<Position>",
+              "documentation": "The caret, or the start of the selection."
+            },
+            {
+              "name": "end",
+              "type": "struct<Position>",
+              "documentation": "The end of the selection, the caret without one."
+            },
+            {
+              "name": "trigger",
+              "type": "u32",
+              "documentation": "The code point whose typing asked, or 0 when a key or a command asked."
+            }
+          ]
+        },
+        {
+          "name": "Suggestion",
+          "documentation": "A suggestion that completes the word at the caret.",
+          "fields": [
+            {
+              "name": "label",
+              "type": "string",
+              "documentation": "The text that the list shows and matches what the person types with."
+            },
+            {
+              "name": "kind",
+              "type": "enum<SuggestionKind>",
+              "documentation": "What the suggestion stands for."
+            },
+            {
+              "name": "detail",
+              "type": "string",
+              "documentation": "A short detail at the end of its row, such as a signature, or empty."
+            },
+            {
+              "name": "documentation",
+              "type": "string",
+              "documentation": "The documentation that shows beside the list while the suggestion is chosen, or empty."
+            },
+            {
+              "name": "insert",
+              "type": "string",
+              "documentation": "The text that replaces the word, or empty for the label."
+            }
+          ]
+        },
+        {
+          "name": "Edit",
+          "documentation": "An edit of the text of the request it answers, from one place to another.",
+          "fields": [
+            {
+              "name": "from",
+              "type": "struct<Position>",
+              "documentation": "The start of the range that the edit replaces."
+            },
+            {
+              "name": "to",
+              "type": "struct<Position>",
+              "documentation": "The end of the range."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The text that replaces the range."
+            }
+          ]
+        },
+        {
+          "name": "Action",
+          "documentation": "A change that the provider offers for the selection, such as the fix of a diagnostic.",
+          "fields": [
+            {
+              "name": "title",
+              "type": "string",
+              "documentation": "The title that the list shows."
+            },
+            {
+              "name": "edits",
+              "type": "list<struct<Edit>>",
+              "documentation": "The edits of the action."
+            }
+          ]
+        },
+        {
+          "name": "Diagnostic",
+          "documentation": "A diagnostic of a line over its columns, or of the whole line.",
+          "fields": [
+            {
+              "name": "line",
+              "type": "u32",
+              "documentation": "The line, counted from 1."
+            },
+            {
+              "name": "from",
+              "type": "u32",
+              "documentation": "The first column, counted from 1, or 0 for the whole line."
+            },
+            {
+              "name": "to",
+              "type": "u32",
+              "documentation": "The column after the last one, or 0 for the whole line."
+            },
+            {
+              "name": "severity",
+              "type": "enum<Severity>",
+              "documentation": "How much the diagnostic matters."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The message that shows after the line."
+            }
+          ]
+        },
+        {
+          "name": "SuggestionsAnswer",
+          "documentation": "The answer to `suggest`.",
+          "fields": [
+            {
+              "name": "suggestions",
+              "type": "list<struct<Suggestion>>",
+              "documentation": "The suggestions, which the list ranks by the word at the caret."
+            }
+          ]
+        },
+        {
+          "name": "HoverAnswer",
+          "documentation": "The answer to `hover`.",
+          "fields": [
+            {
+              "name": "found",
+              "type": "bool",
+              "documentation": "Whether the provider has a hint for the place."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The text of the hint."
+            },
+            {
+              "name": "from",
+              "type": "struct<Position>",
+              "documentation": "The start of the range that the hint describes."
+            },
+            {
+              "name": "to",
+              "type": "struct<Position>",
+              "documentation": "The end of the range, equal to its start for the word at the place."
+            }
+          ]
+        },
+        {
+          "name": "SignatureAnswer",
+          "documentation": "The answer to `signature`.",
+          "fields": [
+            {
+              "name": "found",
+              "type": "bool",
+              "documentation": "Whether the caret stands in a call that the provider knows."
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "documentation": "The signature, such as `move(x, y)`."
+            },
+            {
+              "name": "parameters",
+              "type": "list<string>",
+              "documentation": "The text of each parameter as the label holds it."
+            },
+            {
+              "name": "active",
+              "type": "u32",
+              "documentation": "The parameter that the caret stands in, counted from 0."
+            },
+            {
+              "name": "documentation",
+              "type": "string",
+              "documentation": "The documentation of the call, or empty."
+            }
+          ]
+        },
+        {
+          "name": "ActionsAnswer",
+          "documentation": "The answer to `findActions`.",
+          "fields": [
+            {
+              "name": "actions",
+              "type": "list<struct<Action>>",
+              "documentation": "The actions, which show in a list at the caret."
+            }
+          ]
+        },
+        {
+          "name": "EditsAnswer",
+          "documentation": "The answer to `format`.",
+          "fields": [
+            {
+              "name": "edits",
+              "type": "list<struct<Edit>>",
+              "documentation": "The edits, which apply as one step of undo and must not overlap."
+            }
+          ]
+        },
+        {
+          "name": "DiagnosticsAnswer",
+          "documentation": "The answer to `diagnose`.",
+          "fields": [
+            {
+              "name": "diagnostics",
+              "type": "list<struct<Diagnostic>>",
+              "documentation": "The diagnostics of the text, which replace those of the answer before."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "suggest",
+          "documentation": "Answers with the suggestions that complete the word at the caret. The provider calls the callback once on the frame thread, in the call or in a later frame.",
+          "thread": "frame",
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "request",
+              "type": "struct<Request>",
+              "documentation": "The request."
+            },
+            {
+              "name": "done",
+              "type": "callback<SuggestionsAnswer>",
+              "documentation": "The callback that receives the answer."
+            }
+          ]
+        },
+        {
+          "name": "hover",
+          "documentation": "Answers with the hint of the place. The provider calls the callback once on the frame thread, in the call or in a later frame.",
+          "thread": "frame",
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "request",
+              "type": "struct<Request>",
+              "documentation": "The request."
+            },
+            {
+              "name": "done",
+              "type": "callback<HoverAnswer>",
+              "documentation": "The callback that receives the answer."
+            }
+          ]
+        },
+        {
+          "name": "signature",
+          "documentation": "Answers with the signature of the call around the caret. The provider calls the callback once on the frame thread, in the call or in a later frame.",
+          "thread": "frame",
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "request",
+              "type": "struct<Request>",
+              "documentation": "The request."
+            },
+            {
+              "name": "done",
+              "type": "callback<SignatureAnswer>",
+              "documentation": "The callback that receives the answer."
+            }
+          ]
+        },
+        {
+          "name": "findActions",
+          "documentation": "Answers with the code actions of the selection. The provider calls the callback once on the frame thread, in the call or in a later frame.",
+          "thread": "frame",
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "request",
+              "type": "struct<Request>",
+              "documentation": "The request."
+            },
+            {
+              "name": "done",
+              "type": "callback<ActionsAnswer>",
+              "documentation": "The callback that receives the answer."
+            }
+          ]
+        },
+        {
+          "name": "format",
+          "documentation": "Answers with the edits that format the text. The provider calls the callback once on the frame thread, in the call or in a later frame.",
+          "thread": "frame",
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "request",
+              "type": "struct<Request>",
+              "documentation": "The request."
+            },
+            {
+              "name": "done",
+              "type": "callback<EditsAnswer>",
+              "documentation": "The callback that receives the answer."
+            }
+          ]
+        },
+        {
+          "name": "diagnose",
+          "documentation": "Answers with the diagnostics of the text. The provider calls the callback once on the frame thread, in the call or in a later frame.",
+          "thread": "frame",
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "request",
+              "type": "struct<Request>",
+              "documentation": "The request."
+            },
+            {
+              "name": "done",
+              "type": "callback<DiagnosticsAnswer>",
+              "documentation": "The callback that receives the answer."
+            }
+          ]
+        },
+        {
+          "name": "cancel",
+          "documentation": "Hears that the editor no longer wants the answer to a request, so the provider may stop its work, which the editor calls only for a provider whose capabilities say that it cancels.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "id",
+              "type": "u64",
+              "documentation": "The id of the request."
+            }
+          ]
+        }
+      ]
     }
   ],
   "services": [
@@ -1262,6 +1800,65 @@
               "name": "session",
               "type": "handle<TextInputSession>",
               "documentation": "The handle of the session."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "LanguageProviders",
+      "kind": "registry",
+      "documentation": "The providers of the language services of the code editors, each for the name of a language that the editors take from their `language` or the extension of their document. The provider added last for a language answers, and the one before it answers again once it leaves.",
+      "lua": {"module": "haylen.ui"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a provider for a language under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "language",
+              "type": "string",
+              "documentation": "The name of the language, such as `lua`."
+            },
+            {
+              "name": "provider",
+              "type": "object<LanguageProvider>",
+              "documentation": "The provider."
+            },
+            {
+              "name": "capabilities",
+              "type": "struct<LanguageProvider.Capabilities>",
+              "documentation": "What the provider offers."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the provider, or 0 for a provider that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<LanguageProvider>",
+            "documentation": "The handle of the provider, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a provider, so the editors of its language ask the one added before it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "provider",
+              "type": "handle<LanguageProvider>",
+              "documentation": "The handle of the provider."
             }
           ]
         }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `124f88ded457acb77ef445bf21b7d09420f24d1d08b281d861e0a699c389324e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7afb48c03b954c660a282687164bb218db8cb7deb3978040c952d2581eb7a7dd`.
 #pragma once
 
 #include <array>
@@ -112,6 +112,8 @@
 #include "haylen/lua/ui/ComponentKindClientBinding.hpp"
 #include "haylen/lua/ui/ComponentKindsClientBinding.hpp"
 #include "haylen/lua/ui/GuisClientBinding.hpp"
+#include "haylen/lua/ui/LanguageProviderClientBinding.hpp"
+#include "haylen/lua/ui/LanguageProvidersClientBinding.hpp"
 #include "haylen/lua/ui/LayerClientBinding.hpp"
 #include "haylen/lua/ui/LayersClientBinding.hpp"
 #include "haylen/lua/ui/NavigationClientBinding.hpp"
@@ -238,12 +240,14 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ui::LayersClientBinding::kMetatable, haylen::lua::ui::LayersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityProvidersClientBinding::kMetatable, haylen::lua::ui::AccessibilityProvidersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::TextInputSessionsClientBinding::kMetatable, haylen::lua::ui::TextInputSessionsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ui::LanguageProvidersClientBinding::kMetatable, haylen::lua::ui::LanguageProvidersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::PainterClientBinding::kMetatable, haylen::lua::ui::PainterClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::ComponentKindClientBinding::kMetatable, haylen::lua::ui::ComponentKindClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::LayerClientBinding::kMetatable, haylen::lua::ui::LayerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityElementsClientBinding::kMetatable, haylen::lua::ui::AccessibilityElementsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityProviderClientBinding::kMetatable, haylen::lua::ui::AccessibilityProviderClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::TextInputSessionClientBinding::kMetatable, haylen::lua::ui::TextInputSessionClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ui::LanguageProviderClientBinding::kMetatable, haylen::lua::ui::LanguageProviderClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::viewport::ViewportClientBinding::kMetatable, haylen::lua::viewport::ViewportClientBinding::getMethods());
     }
 
@@ -321,6 +325,9 @@ class ContractClients final {
         if (registry == "haylen.ui.TextInputSessions") {
             return Contribution{.parameters = kUiTextInputSessions, .owner = 2};
         }
+        if (registry == "haylen.ui.LanguageProviders") {
+            return Contribution{.parameters = kUiLanguageProviders, .owner = 3};
+        }
         return std::nullopt;
     }
 
@@ -349,6 +356,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 3> kUiLayers{"layer", "order", "owner"};
     static constexpr std::array<std::string_view, 3> kUiAccessibilityProviders{"label", "provider", "owner"};
     static constexpr std::array<std::string_view, 3> kUiTextInputSessions{"field", "session", "owner"};
+    static constexpr std::array<std::string_view, 4> kUiLanguageProviders{"language", "provider", "capabilities", "owner"};
 };
 
 } // namespace haylen::lua

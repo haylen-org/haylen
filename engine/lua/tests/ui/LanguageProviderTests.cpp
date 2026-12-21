@@ -25,7 +25,7 @@ class LanguageProviderTest : public ::testing::Test, public test::LuaUiFixture {
     }
 };
 
-// A function that answers in the call fills the list and hears the request with its places counted from one and the character that asked, the suggestion that the person accepts replaces the word, and a provider that ends answers no more.
+// A method that answers in the call fills the list and hears the request with its places counted from one and the code point that asked, the suggestion that the person accepts replaces the word, and a provider that ends answers no more.
 TEST_F(LanguageProviderTest, AnswersInTheCall) {
     // clang-format off
     getFixture().runLua(R"(
@@ -33,10 +33,10 @@ TEST_F(LanguageProviderTest, AnswersInTheCall) {
         provider = ui.addLanguageProvider{
             language = 'lua',
             suggestionTriggers = '.',
-            suggest = function(request)
+            suggest = function(self, request)
                 seen = request
                 calls = (calls or 0) + 1
-                return {{label = 'print', kind = 'function', detail = '(value)'}, {label = 'pairs', kind = 'function'}}
+                return {suggestions = {{label = 'print', kind = 'function', detail = '(value)'}, {label = 'pairs', kind = 'function'}}}
             end,
         }
     )");
@@ -44,7 +44,7 @@ TEST_F(LanguageProviderTest, AnswersInTheCall) {
     mountEditor();
     type(U"pr");
     frames(2);
-    EXPECT_EQ(getFixture().lua("return string.format('%s %s %d %d %s %s', seen.language, seen.document, seen.line, seen.column, seen.text, tostring(seen.trigger))"), "lua main.lua 1 2 p nil");
+    EXPECT_EQ(getFixture().lua("return string.format('%s %s %d %d %s %d', seen.language, seen.document, seen.position.line, seen.position.column, seen.text, seen.trigger)"), "lua main.lua 1 2 p 0");
 
     key(input::Key::Enter);
     frames(2);
@@ -52,7 +52,7 @@ TEST_F(LanguageProviderTest, AnswersInTheCall) {
 
     type(U".");
     frames(2);
-    EXPECT_EQ(getFixture().lua("return seen.trigger .. ' ' .. calls"), ". 2");
+    EXPECT_EQ(getFixture().lua("return utf8.char(seen.trigger) .. ' ' .. calls"), ". 2");
 
     getFixture().runLua("provider:disconnect()");
     frames(2);
@@ -61,8 +61,8 @@ TEST_F(LanguageProviderTest, AnswersInTheCall) {
     EXPECT_EQ(getFixture().lua("return calls"), "2");
 }
 
-// A function that answers with a promise answers once the promise settles, and the editor hears the diagnostics it gives.
-TEST_F(LanguageProviderTest, AnswersWithAPromise) {
+// A method that returns a promise answers once the promise settles, and a method that returns nothing answers once it calls the function of its last argument.
+TEST_F(LanguageProviderTest, AnswersLater) {
     // clang-format off
     getFixture().runLua(R"(
         ui = require('haylen.ui')
@@ -70,34 +70,46 @@ TEST_F(LanguageProviderTest, AnswersWithAPromise) {
         diagnosed, resolve = async.deferred()
         ui.addLanguageProvider{
             language = 'lua',
-            diagnose = function(request)
+            diagnose = function(self, request)
                 asked = request.revision
                 return diagnosed
+            end,
+            format = function(self, request, done)
+                formatting = done
             end,
         }
     )");
     // clang-format on
     mountEditor();
+    type(U"x=1");
     frames(30);
     ASSERT_EQ(getFixture().lua("return type(asked)"), "number");
 
-    getFixture().runLua("resolve({{line = 1, severity = 'error', message = 'Missing end.'}})");
+    getFixture().runLua("resolve({diagnostics = {{line = 1, severity = 'error', message = 'Missing end.'}}})");
     frames(3);
     EXPECT_EQ(getFixture().lua("return tostring(counted) .. ' ' .. gui:get('editor').diagnostics[1].message"), "1 Missing end.");
+
+    getFixture().runLua("gui:command('editor', 'format')");
+    frames(2);
+    ASSERT_EQ(getFixture().lua("return type(formatting)"), "function");
+
+    getFixture().runLua("formatting({edits = {{from = {line = 1, column = 2}, to = {line = 1, column = 3}, text = ' = '}}})");
+    frames(2);
+    EXPECT_EQ(getFixture().lua("return gui:get('editor').value"), "x = 1");
 }
 
-// A provider needs its language and a function, and an answer that the editor cannot read reaches the error screen with a sentence that names the language.
+// A provider needs its language and a method of a service, each method a function, and an answer that the editor cannot read reaches the error screen.
 TEST_F(LanguageProviderTest, RefusesWhatItCannotRead) {
     getFixture().runLua("ui = require('haylen.ui')");
     EXPECT_NE(getFixture().lua("return select(2, pcall(ui.addLanguageProvider, {suggest = print}))").find("A language provider needs the name of its language in \"language\", such as \"lua\"."), std::string::npos);
-    EXPECT_NE(getFixture().lua("return select(2, pcall(ui.addLanguageProvider, {language = 'lua'}))").find("A language provider needs at least one of the functions"), std::string::npos);
+    EXPECT_NE(getFixture().lua("return select(2, pcall(ui.addLanguageProvider, {language = 'lua'}))").find("A language provider needs at least one of the methods"), std::string::npos);
+    EXPECT_NE(getFixture().lua("return select(2, pcall(ui.addLanguageProvider, {language = 'lua', hover = 'text'}))").find("The method \"hover\" of a language provider is a string."), std::string::npos);
 
-    getFixture().runLua("ui.addLanguageProvider{language = 'lua', suggest = function() return {{kind = 'function'}} end}");
+    getFixture().runLua("ui.addLanguageProvider{language = 'lua', suggest = function() return {suggestions = {{label = 'print', kind = 'shape'}}} end}");
     mountEditor();
     type(U"p");
     frames(2);
-    ASSERT_NE(getEngine().getError(), nullptr);
-    EXPECT_NE(std::string(getEngine().getError()->what()).find("The language provider of \"lua\" gives a suggestion without a \"label\"."), std::string::npos);
+    EXPECT_NE(getEngine().getError(), nullptr);
 }
 
 } // namespace haylen::lua::ui

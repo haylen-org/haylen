@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `739d7a30d40618dcba969051f3a13115d0d6e8495ae57a7961395e0361a37765`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ed3b8d4226523011d0f7c6c60f370a301ccdc4798ec0f0ddfc3c79f96108f211`.
 #pragma once
 
 #include <cstddef>
@@ -62,7 +62,7 @@ class ScriptedMatchmaker final : public haylen::net::MatchmakerProvider, public 
         runMethod("findLobbies", [&](lua_State* L) {
             haylen::lua::VariantConverter::push(L, filter);
             haylen::lua::ContractValues::pushCallback(L, done, &callNetMatchmakerFound);
-            callMethod(L, 2, 0);
+            callCompleting(L, 2);
         });
         // clang-format on
     }

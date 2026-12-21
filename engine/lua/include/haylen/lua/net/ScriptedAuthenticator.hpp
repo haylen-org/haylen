@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5acc8a2980042ce4fe408bbce66d1cc9d1a3b9d64157c841474233a6a72725d1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a93fe17f1815ec449fd890356a4ab3270e56fb586106b556bb367a3e9950dc71`.
 #pragma once
 
 #include <lua.hpp>
@@ -30,7 +30,7 @@ class ScriptedAuthenticator final : public haylen::net::AuthenticatorProvider, p
         runMethod("signIn", [&](lua_State* L) {
             haylen::lua::VariantConverter::push(L, options);
             haylen::lua::ContractValues::pushCallback(L, done, &callNetAuthenticatorSignIn);
-            callMethod(L, 2, 0);
+            callCompleting(L, 2);
         });
         // clang-format on
     }

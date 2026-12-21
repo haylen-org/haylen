@@ -1073,31 +1073,33 @@ end})
 
 #### ui.addLanguageProvider(definition)
 
-Adds a provider of the language services of code editors for a language, and returns a [`Connection`](signal.md#connection) that removes it. Every `codeEditor` whose `language`, or the extension of whose `document`, names the language asks it, as the [language services section of the text editor guide](../ui/text-editor.md#language-services) explains. The provider lasts until the connection disconnects or its owner ends, and the provider added last for a language answers.
+Adds the definition table as a provider of the language services of code editors for a language, and returns a [`Connection`](signal.md#connection) that removes it. Every `codeEditor` whose `language`, or the extension of whose `document`, names the language asks it, as the [language services section of the text editor guide](../ui/text-editor.md#language-services) explains. The table joins the registry `haylen.ui.LanguageProviders` of the [plugin contract](../tools/contract.md), the same list that plugins of C++ and prebuilt plugins add to, so the provider added last for a language answers, whatever language it was written in. The provider lasts until the connection disconnects or its owner ends.
 
-The definition takes these keys, with at least one of the functions:
+The definition takes these keys, with at least one of the methods of a service:
 
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `language` | string | The name of the language, such as `'lua'`. |
-| `suggest` | function | Answers a request with the list of suggestions that complete the word at the caret, each `{label, kind, detail, documentation, insert}`. The `label` shows in the list and matches what the person types, the `kind` is `'text'`, the default, `'keyword'`, `'function'`, `'method'`, `'field'`, `'variable'`, `'constant'`, `'module'`, `'type'` or `'snippet'`, the `detail` shows at the end of the row, the `documentation` shows beside the list while the row is chosen, and `insert` replaces the word, the label without it. |
-| `hover` | function | Answers with the hint of the place, `{text, line, column, endLine, endColumn}`, or `nil`. The hint describes the range from `line` and `column` to `endLine` and `endColumn`, or the word at the place when they stay out, and closes once the pointer leaves it. |
-| `signature` | function | Answers with the signature of the call around the caret, `{label, parameters, active, documentation}`, with `parameters` the texts of the parameters as `label` holds them and `active` the parameter of the caret counted from 1, or `nil`. |
-| `actions` | function | Answers with the code actions of the selection, each `{title, edits}`. |
-| `format` | function | Answers with the edits that format the text. |
-| `diagnose` | function | Answers with the diagnostics of the text, each `{line, from, to, severity, message}` as `decorations` takes them. |
+| `suggest` | function | Answers with `{suggestions}`, the suggestions that complete the word at the caret, each `{label, kind, detail, documentation, insert}`. The `label` shows in the list and matches what the person types, the `kind` is `'text'`, the default, `'keyword'`, `'function'`, `'method'`, `'field'`, `'variable'`, `'constant'`, `'module'`, `'type'` or `'snippet'`, the `detail` shows at the end of the row, the `documentation` shows beside the list while the row is chosen, and `insert` replaces the word, the label without it. |
+| `hover` | function | Answers with `{found, text, from, to}`, the hint of the place when `found` is `true`. The hint describes the range from the position `from` to the position `to`, or the word at the place when they stay out, and closes once the pointer leaves it. |
+| `signature` | function | Answers with `{found, label, parameters, active, documentation}`, the signature of the call around the caret when `found` is `true`, with `parameters` the texts of the parameters as `label` holds them and `active` the parameter of the caret counted from 0. |
+| `findActions` | function | Answers with `{actions}`, the code actions of the selection, each `{title, edits}`. |
+| `format` | function | Answers with `{edits}`, the edits that format the text. |
+| `diagnose` | function | Answers with `{diagnostics}`, the diagnostics of the text, each `{line, from, to, severity, message}` as `decorations` takes them. |
 | `cancel` | function | Optional. Called with the `id` of a request that the editor no longer wants, so the provider stops its work. |
 | `suggestionTriggers` | string | Optional. The characters whose typing asks for suggestions, such as `'.:'`. |
 | `signatureTriggers` | string | Optional. The characters whose typing asks for the signature, such as `'(,'`. |
 | `owner` | table or userdata | Optional. The owner that the provider ends with, the [default owner](events.md#owners) without it. |
 
-Each function is called with a request, `{id, revision, document, language, text, line, column, endLine, endColumn, trigger}`, with the whole text, the caret or the start of the selection in `line` and `column` and its end in `endLine` and `endColumn`, counted from 1 with columns in characters, and the character that asked in `trigger`, or `nil` when a key or a command asked. It returns its answer, or a promise that settles with it, and runs as a task of its owner, so it may await. An edit is `{line, column, endLine, endColumn, text}` in the text of the request, and an answer of `nil` is an empty one.
+The editors call each method with the table as `self`, a request and a function that takes the answer, so a method is written as `function(self, request, done)`. The request is `{id, revision, document, language, text, position, end, trigger}`, with the whole text, the caret or the start of the selection in `position` and its end in `end`, each a position `{line, column}` counted from 1 with columns in characters, and the code point of the character that asked in `trigger`, or `0` when a key or a command asked, which `utf8.char` turns into the character. A method answers in one of three ways: it returns the answer, it returns a promise that resolves with it, or it returns nothing and calls `done` with the answer once it has it, in the call or in a later frame. An edit is `{from, to, text}` with two positions in the text of the request.
 
 These errors can happen:
 
 - A definition without a language raises `A language provider needs the name of its language in "language", such as "lua".`.
-- A definition without a function raises `A language provider needs at least one of the functions "suggest", "hover", "signature", "actions", "format" and "diagnose".`.
-- An answer that the editor cannot read, such as a suggestion without a `label`, shows a sentence that starts with `The language provider of "<language>"` on the error screen, and so does a function that fails.
+- A definition without a method of a service raises `A language provider needs at least one of the methods "suggest", "hover", "signature", "findActions", "format" and "diagnose".`.
+- A method that is not a function raises `The method "<name>" of a language provider is a <type>. Give a function or leave it out.`.
+- A method that returns anything but a table, a promise or nothing raises `A function that answers through its last argument returned a <type>. Return the table of the answer, a promise of it, or nothing once it calls the last argument itself.`.
+- An answer that the editor cannot read, such as a suggestion of a kind that it does not know, reaches the error screen, and so does a method that fails.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1105,11 +1107,12 @@ local ui = require('haylen.ui')
 local provider = ui.addLanguageProvider{
     language = 'lua',
     suggestionTriggers = '.',
-    suggest = function(request)
-        return {{label = 'print', kind = 'function', detail = 'print(...)'}}
+    suggest = function(self, request)
+        return {suggestions = {{label = 'print', kind = 'function', detail = 'print(...)'}}}
     end,
-    format = function(request)
-        return {{line = 1, column = 1, endLine = 1, endColumn = 1, text = '-- Formatted.\n'}}
+    format = function(self, request, done)
+        local start = {line = 1, column = 1}
+        done({edits = {{from = start, to = start, text = '-- Formatted.\n'}}})
     end,
 }
 ```
@@ -6474,7 +6477,8 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The template of a property editor binds the field "<field>", which belongs to the row of the tool around it.` | Raised by `ui.addPropertyEditor`, as its section explains. |
 | `The "show" function of the property editor of "<name>" must return a table of the fields of its cell.` | Raised by `ui.addPropertyEditor`, as its section explains. |
 | `A language provider needs the name of its language in "language", such as "lua".` | Raised by `ui.addLanguageProvider`, as its section explains. |
-| `A language provider needs at least one of the functions "suggest", "hover", "signature", "actions", "format" and "diagnose".` | Raised by `ui.addLanguageProvider`, as its section explains. |
+| `A language provider needs at least one of the methods "suggest", "hover", "signature", "findActions", "format" and "diagnose".` | Raised by `ui.addLanguageProvider`, as its section explains. |
+| `The method "<name>" of a language provider is a <type>. Give a function or leave it out.` | Raised by `ui.addLanguageProvider`, as its section explains. |
 | `The property "diagnostics" of a "codeEditor" is read-only, since it holds what the provider of the language answered, so show the diagnostics of the app with "decorations".` | Raised by `ui.codeEditor`, since only its language provider sets its diagnostics. |
 | `The property "buttons" of a "dialog" must hold objects with an id.` | Raised by `ui.dialog`, as its section explains. |
 | `The property "buttons" of a "dialog" uses the id "<id>" more than once.` | Raised by `ui.dialog`, as its section explains. |

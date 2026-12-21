@@ -2,24 +2,28 @@
 
 #include <lua.hpp>
 
+#include <cstdint>
+#include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/Connection.hpp"
-#include "haylen/core/Lifetime.hpp"
-#include "haylen/core/Utf8.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Reference.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/ui/LanguageProviders.hpp"
-#include "haylen/ui/Ui.hpp"
+#include "haylen/lua/ui/ScriptedLanguageProvider.hpp"
+#include "haylen/ui/LanguageProviderClient.hpp"
+#include "haylen/ui/LanguageProvidersClient.hpp"
 #include "runtime/Owners.hpp"
-#include "ui/ScriptedLanguageProvider.hpp"
-#include "ui/UiBinding.hpp"
 
 namespace haylen::lua::ui {
 
-// A provider offers the services whose functions it gives, and the triggers are strings whose every character asks for the suggestions or the signature when the person types it.
+// The table becomes the provider of the contract, whose methods the code editors call with the table as `self`, so the registry serves scripts, plugins of C++ and prebuilt plugins alike. The capabilities name the services whose methods the table holds.
 int LanguageProviderBinding::add(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options optionFields(L, 1, {kFields});
@@ -33,28 +37,51 @@ int LanguageProviderBinding::add(lua_State* L) {
         return luaL_error(L, "A language provider needs the name of its language in \"language\", such as \"lua\".");
     }
 
-    const int owner = lua::Owners::pushOwner(L, optionFields);
-    ScriptedLanguageProvider::Functions functions;
-    bool offered = false;
-    for (std::size_t index = 0; index < kServiceFields.size(); ++index) {
-        functions[index] = lua::Owners::readFunction(L, 1, kServiceFields[index], owner);
-        offered = offered || functions[index] != nullptr;
+    std::vector<std::uint32_t> services;
+    for (std::size_t index = 0; index < kServiceMethods.size(); ++index) {
+        if (hasMethod(L, 1, kServiceMethods[index])) {
+            services.push_back(static_cast<std::uint32_t>(index));
+        }
     }
 
-    if (!offered) {
-        return luaL_error(L, "A language provider needs at least one of the functions \"suggest\", \"hover\", \"signature\", \"actions\", \"format\" and \"diagnose\".");
+    if (services.empty()) {
+        return luaL_error(L, "A language provider needs at least one of the methods \"suggest\", \"hover\", \"signature\", \"findActions\", \"format\" and \"diagnose\".");
     }
 
-    const haylen::ui::LanguageProvider::Triggers triggers{.suggestions = core::Utf8::decode(suggestionTriggers), .signature = core::Utf8::decode(signatureTriggers)};
-    auto provider = std::make_shared<ScriptedLanguageProvider>(L, language, std::move(functions), lua::Owners::readFunction(L, 1, "cancel", owner), triggers, owner);
-    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
-    haylen::core::Connection connection = UiBinding::getUi(L).getLanguageProviders().add(std::move(language), std::move(provider), lifetime);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
+    const haylen::ui::LanguageProviderClient::Capabilities capabilities{.services = services, .suggestionTriggers = suggestionTriggers, .signatureTriggers = signatureTriggers, .cancels = hasMethod(L, 1, "cancel")};
+
+    HaylenOwner owner = 0;
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, optionFields), owner);
+    auto provider = std::make_unique<ScriptedLanguageProvider>();
+    provider->bindTable(lua::Reference(L, 1));
+    const haylen::ui::LanguageProviderClient object(provider->getProvidedObject());
+
+    lua::ContractValues::Storage storage;
+    storage.keepProvider(std::move(provider));
+    storage.keepUntilEnd(L, owner);
+    try {
+        (void)lua::Runtime::getEngine(L).getClient<haylen::ui::LanguageProvidersClient>().add(language, object, capabilities, owner);
+    } catch (...) {
+        connection.disconnect();
+        throw;
     }
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;
+}
+
+bool LanguageProviderBinding::hasMethod(lua_State* L, int index, const char* name) {
+    const int type = lua_getfield(L, index, name);
+    lua_pop(L, 1);
+    if (type == LUA_TNIL) {
+        return false;
+    }
+
+    if (type != LUA_TFUNCTION) {
+        luaL_error(L, "The method \"%s\" of a language provider is a %s. Give a function or leave it out.", name, lua_typename(L, type));
+    }
+
+    return true;
 }
 
 } // namespace haylen::lua::ui

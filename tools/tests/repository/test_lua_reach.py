@@ -68,6 +68,7 @@ class LuaReachTest:
             "haylen/text/TrueTypeFont.hpp": "Lua holds a font as its asset.",
             "haylen/ui/AnchoredLayout.hpp": "The GUIs lay themselves out with it, and Lua places a GUI with its anchor.",
             "haylen/ui/CollectionItems.hpp": "It holds the items of a collection in C++, and Lua gives a collection its items through a source of its own.",
+            "haylen/ui/LanguageProvider.hpp": "The language providers of C++ answer the code editors with it, and Lua adds a table of methods that the registry `haylen.ui.LanguageProviders` of the plugin contract takes.",
             "haylen/ui/Scrollbar.hpp": "The areas that scroll draw their bars with it, which Lua asks for with the property `scrollbar`.",
             "haylen/ui/accessibility/AccessibilityProvider.hpp": "A part of the UI that C++ draws without nodes describes itself to screen readers with it.",
             "haylen/ui/input/InputContext.hpp": "The component kinds of C++ hear the pointer with it.",

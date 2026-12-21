@@ -1144,6 +1144,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/CollectionSource.cpp
   src/ui/Context.cpp
   src/ui/ContractAccessibility.cpp
+  src/ui/ContractLanguageProvider.cpp
   src/ui/ContractComponent.cpp
   src/ui/ContractLayer.cpp
   src/ui/ContractPainter.cpp
@@ -1181,6 +1182,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/KindDescriptor.cpp
   src/ui/LanguageProvider.cpp
   src/ui/LanguageProviders.cpp
+  src/ui/LanguageProvidersService.cpp
   src/ui/layers/DebugLayer.cpp
   src/ui/layers/GuiLayer.cpp
   src/ui/layers/Layer.cpp

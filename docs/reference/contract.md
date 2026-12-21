@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 113 of the contract.
+The engine follows version 114 of the contract.
 
 ## The context content
 
@@ -4231,6 +4231,196 @@ In Lua: the module `haylen.plugins` reaches it.
 | `submit()` | Nothing | `frame` | `failed` | Hears that the person pressed the return key of a field of one line. |
 | `end()` | Nothing | `frame` | `failed` | Hears that the editing ended without the plugin, such as when the person pressed escape, closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field. |
 
+### `haylen.ui.LanguageProvider`
+
+An interface. A source of the language services of the code editors of a language, such as a client of the Language Server Protocol that a plugin brings: the suggestions that complete the word at the caret, the hint of a word, the signature of a call, the code actions of a selection, the edits that format the text and the diagnostics of the text. The editor asks it only for the services that its capabilities name, each request with an id, the revision of the text and the whole text, and the provider answers each request once through its callback on the frame thread, in the call or in a later frame. The editor cancels a request that a newer one or an edit left behind and drops its answer. The C++ layer calls it through `ui::LanguageProviderClient` and implements it through `ui::LanguageProviderProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `suggest(request: struct<Request>, done: callback<SuggestionsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the suggestions that complete the word at the caret. The provider calls the callback once on the frame thread, in the call or in a later frame. |
+| `hover(request: struct<Request>, done: callback<HoverAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the hint of the place. The provider calls the callback once on the frame thread, in the call or in a later frame. |
+| `signature(request: struct<Request>, done: callback<SignatureAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the signature of the call around the caret. The provider calls the callback once on the frame thread, in the call or in a later frame. |
+| `findActions(request: struct<Request>, done: callback<ActionsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the code actions of the selection. The provider calls the callback once on the frame thread, in the call or in a later frame. |
+| `format(request: struct<Request>, done: callback<EditsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the edits that format the text. The provider calls the callback once on the frame thread, in the call or in a later frame. |
+| `diagnose(request: struct<Request>, done: callback<DiagnosticsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the diagnostics of the text. The provider calls the callback once on the frame thread, in the call or in a later frame. |
+| `cancel(id: u64)` | Nothing | `frame` | `failed` | Hears that the editor no longer wants the answer to a request, so the provider may stop its work, which the editor calls only for a provider whose capabilities say that it cancels. |
+
+#### The enum `LanguageProvider.Service` of ui
+
+A service that a provider may offer.
+
+| Value | Description |
+| --- | --- |
+| `suggestions` | The suggestions that complete the word at the caret. |
+| `hover` | The hint of the word under a resting pointer. |
+| `signature` | The signature of the call around the caret. |
+| `actions` | The code actions of the selection. |
+| `formatting` | The edits that format the text. |
+| `diagnostics` | The diagnostics of the text. |
+
+#### The enum `LanguageProvider.SuggestionKind` of ui
+
+What a suggestion stands for, which sets the mark beside it in the list.
+
+| Value | Description |
+| --- | --- |
+| `text` | Plain text. |
+| `keyword` | A keyword of the language. |
+| `function` | A function. |
+| `method` | A method. |
+| `field` | A field. |
+| `variable` | A variable. |
+| `constant` | A constant. |
+| `module` | A module. |
+| `type` | A type. |
+| `snippet` | A piece of code with several parts. |
+
+#### The enum `LanguageProvider.Severity` of ui
+
+How much a diagnostic matters, which sets its color: an error, a warning or an information underlines its columns and marks its line, and a hint only shows its message.
+
+| Value | Description |
+| --- | --- |
+| `error` | An error. |
+| `warning` | A warning. |
+| `information` | An information. |
+| `hint` | A hint. |
+
+#### The struct `LanguageProvider.Capabilities` of ui
+
+What a provider offers, which the registry takes with it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `services` | `list<enum<Service>>` | The services that the provider answers, which the editor asks and no other. |
+| `suggestionTriggers` | `string` | The characters whose typing asks for suggestions, such as a dot after a name. |
+| `signatureTriggers` | `string` | The characters whose typing asks for the signature of the call, such as an opening parenthesis or a comma. |
+| `cancels` | `bool` | Whether the provider hears through `cancel` the requests that the editor no longer wants. |
+
+#### The struct `LanguageProvider.Position` of ui
+
+A place in the text, its line and its column both counted from 1, the column in code points.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `line` | `u32` | The line. |
+| `column` | `u32` | The column. |
+
+#### The struct `LanguageProvider.Request` of ui
+
+What the editor asks about.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the request, which `cancel` names. |
+| `revision` | `u64` | The revision of the text, which every edit moves on. |
+| `document` | `string` | The name of the document, such as `main.lua`. |
+| `language` | `string` | The language of the editor. |
+| `text` | `string` | The whole text, valid during the call. |
+| `position` | `struct<Position>` | The caret, or the start of the selection. |
+| `end` | `struct<Position>` | The end of the selection, the caret without one. |
+| `trigger` | `u32` | The code point whose typing asked, or 0 when a key or a command asked. |
+
+#### The struct `LanguageProvider.Suggestion` of ui
+
+A suggestion that completes the word at the caret.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `label` | `string` | The text that the list shows and matches what the person types with. |
+| `kind` | `enum<SuggestionKind>` | What the suggestion stands for. |
+| `detail` | `string` | A short detail at the end of its row, such as a signature, or empty. |
+| `documentation` | `string` | The documentation that shows beside the list while the suggestion is chosen, or empty. |
+| `insert` | `string` | The text that replaces the word, or empty for the label. |
+
+#### The struct `LanguageProvider.Edit` of ui
+
+An edit of the text of the request it answers, from one place to another.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `from` | `struct<Position>` | The start of the range that the edit replaces. |
+| `to` | `struct<Position>` | The end of the range. |
+| `text` | `string` | The text that replaces the range. |
+
+#### The struct `LanguageProvider.Action` of ui
+
+A change that the provider offers for the selection, such as the fix of a diagnostic.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `title` | `string` | The title that the list shows. |
+| `edits` | `list<struct<Edit>>` | The edits of the action. |
+
+#### The struct `LanguageProvider.Diagnostic` of ui
+
+A diagnostic of a line over its columns, or of the whole line.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `line` | `u32` | The line, counted from 1. |
+| `from` | `u32` | The first column, counted from 1, or 0 for the whole line. |
+| `to` | `u32` | The column after the last one, or 0 for the whole line. |
+| `severity` | `enum<Severity>` | How much the diagnostic matters. |
+| `message` | `string` | The message that shows after the line. |
+
+#### The struct `LanguageProvider.SuggestionsAnswer` of ui
+
+The answer to `suggest`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `suggestions` | `list<struct<Suggestion>>` | The suggestions, which the list ranks by the word at the caret. |
+
+#### The struct `LanguageProvider.HoverAnswer` of ui
+
+The answer to `hover`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the provider has a hint for the place. |
+| `text` | `string` | The text of the hint. |
+| `from` | `struct<Position>` | The start of the range that the hint describes. |
+| `to` | `struct<Position>` | The end of the range, equal to its start for the word at the place. |
+
+#### The struct `LanguageProvider.SignatureAnswer` of ui
+
+The answer to `signature`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the caret stands in a call that the provider knows. |
+| `label` | `string` | The signature, such as `move(x, y)`. |
+| `parameters` | `list<string>` | The text of each parameter as the label holds it. |
+| `active` | `u32` | The parameter that the caret stands in, counted from 0. |
+| `documentation` | `string` | The documentation of the call, or empty. |
+
+#### The struct `LanguageProvider.ActionsAnswer` of ui
+
+The answer to `findActions`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `actions` | `list<struct<Action>>` | The actions, which show in a list at the caret. |
+
+#### The struct `LanguageProvider.EditsAnswer` of ui
+
+The answer to `format`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `edits` | `list<struct<Edit>>` | The edits, which apply as one step of undo and must not overlap. |
+
+#### The struct `LanguageProvider.DiagnosticsAnswer` of ui
+
+The answer to `diagnose`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `diagnostics` | `list<struct<Diagnostic>>` | The diagnostics of the text, which replace those of the answer before. |
+
 ### `haylen.ui.Guis`
 
 A singleton service. The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player. The C++ layer calls it through `ui::GuisClient` and implements it through `ui::GuisProvider`.
@@ -4331,6 +4521,17 @@ In Lua: the module `haylen.plugins` reaches it.
 | `add(field: struct<platform.TextInput.Field>, session: object<TextInputSession>, owner: owner)` | `handle<TextInputSession>` | `frame` | `invalid`, `stale`, `unsupported` | Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does. |
 | `update(session: handle<TextInputSession>, field: struct<platform.TextInput.Field>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Tells the platform what changed of the field of a session, such as its text that the plugin changed itself, with a revision that grew, or its place. |
 | `remove(session: handle<TextInputSession>)` | Nothing | `frame` | `stale` | Ends a session, which closes the text input of the platform while the field of the session still holds it. |
+
+### `haylen.ui.LanguageProviders`
+
+A registry service. The providers of the language services of the code editors, each for the name of a language that the editors take from their `language` or the extension of their document. The provider added last for a language answers, and the one before it answers again once it leaves. The C++ layer calls it through `ui::LanguageProvidersClient` and implements it through `ui::LanguageProvidersProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(language: string, provider: object<LanguageProvider>, capabilities: struct<LanguageProvider.Capabilities>, owner: owner)` | `handle<LanguageProvider>` | `frame` | `invalid`, `unsupported`, `stale` | Adds a provider for a language under an owner whose end removes it. |
+| `remove(provider: handle<LanguageProvider>)` | Nothing | `frame` | `stale` | Removes a provider, so the editors of its language ask the one added before it. |
 
 ## The context viewport
 

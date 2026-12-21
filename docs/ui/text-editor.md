@@ -180,38 +180,39 @@ ui.addLanguageProvider{
     language = 'lua',
     suggestionTriggers = '.:',
     signatureTriggers = '(,',
-    suggest = function(request)
-        return {
+    suggest = function(self, request)
+        return {suggestions = {
             {label = 'print', kind = 'function', detail = 'print(...)', documentation = 'Writes its values to the log.'},
             {label = 'pairs', kind = 'function', detail = 'pairs(table)'},
-        }
+        }}
     end,
-    diagnose = function(request)
+    diagnose = function(self, request, done)
         if not request.text:find('end') then
-            return {{line = 1, severity = 'error', message = 'The function needs its "end".'}}
+            done({diagnostics = {{line = 1, severity = 'error', message = 'The function needs its "end".'}}})
+            return
         end
-        return {}
+        done({diagnostics = {}})
     end,
 }
 ```
 
-Every function hears one request, a table with the `id` of the request, the `revision` of the text, the `document`, the `language`, the whole `text`, the place of the caret or of the start of the selection in `line` and `column`, its end in `endLine` and `endColumn`, all counted from 1 with columns in characters, and the `trigger` that the person typed. A function answers at once with its result, or returns a promise that settles with it, so a provider that asks a server or a worker answers in a later frame. Each request is answered once, and the editor drops an answer that comes too late:
+Every method hears the table of the provider as `self`, one request and the function that takes its answer. The request holds the `id` of the request, the `revision` of the text, the `document`, the `language`, the whole `text`, the place of the caret or of the start of the selection in `position` and its end in `end`, each `{line, column}` counted from 1 with columns in characters, and the code point of the `trigger` that the person typed. A method returns its answer, returns a promise that resolves with it, or calls the function with it, so a provider that asks a server or a worker answers in a later frame. Each request is answered once, and the editor drops an answer that comes too late:
 
 - An edit cancels every request still waiting and moves the revision on, so an answer never applies to a text it was not made for.
-- A newer request of a service cancels the one before it. The function `cancel` hears the id of each request that the editor no longer wants, so the provider stops its work.
+- A newer request of a service cancels the one before it. The method `cancel` hears the id of each request that the editor no longer wants, so the provider stops its work.
 
 The services show the way editors of code show them:
 
 - Suggestions show in a list under the caret. The first letters of a word ask for them, and so does a character of `suggestionTriggers`, Control and the space bar on every system, or the command `suggest`. The list keeps the suggestions whose labels hold the letters of the word in order, the best match first, with the matched letters in the accent color, and ranks them again as the word grows, without asking the provider again. The arrow keys move through the list, Enter or Tab accept the chosen suggestion, Escape closes the list, and a press on a row accepts it. The suggestion replaces the word before the caret with its `insert`, or its `label`, as one step of undo. The documentation of the chosen suggestion shows in a card beside the list.
 - A hint shows in a card above the word under a mouse pointer that rests on it for half a second, and closes once the pointer leaves the word.
-- The signature shows in a card above the caret once the person types a character of `signatureTriggers`, such as an opening parenthesis, with the parameter that the caret stands in, counted from 1 in `active`, in the accent color. It closes at the closing parenthesis, on another line or when the editing ends.
+- The signature shows in a card above the caret once the person types a character of `signatureTriggers`, such as an opening parenthesis, with the parameter that the caret stands in, counted from 0 in `active`, in the accent color. It closes at the closing parenthesis, on another line or when the editing ends.
 - The command `codeActions` asks for the actions of the selection, which show in the same list, and the action that the person accepts applies its edits as one step of undo.
 - The command `format` applies the edits of the provider to the whole text as one step of undo.
 - Diagnostics come by themselves after a pause of 0.3 seconds in the edits, and the command `diagnose` asks at once. The editor shows them as it shows the `decorations` of the app, with waves under their columns, their messages after their lines and dots of their severity in the gutter, keeps them in the property `diagnostics` and reports the event `diagnostics` with how many of each severity it holds. The commands `nextDiagnostic` and `previousDiagnostic` move the caret to the next or the previous one.
 
 The native text field of a platform keeps typing while the list shows. The editor tells it that the person chooses, so the arrow keys, Enter and Tab of a hardware keyboard move through the list and accept on macOS, iOS, iPadOS, Android and the web, as the keys do on Windows and Linux.
 
-A plugin brings a language in full through a client of the Language Server Protocol, which runs the server of the language and turns its answers into the tables above. On a desktop, the client starts the server as a process through the `process` module. iOS, iPadOS, tvOS and the web start no processes, so there the client reaches a server on another machine through the network, such as a socket of the `socket` module. A C++ plugin adds a `ui::LanguageProvider` through the `ui::LanguageProviders` of `Ui::getLanguageProviders`, which the Lua function uses too.
+A plugin brings a language in full through a client of the Language Server Protocol, which runs the server of the language and turns its answers into the tables above. On a desktop, the client starts the server as a process through the `process` module. iOS, iPadOS, tvOS and the web start no processes, so there the client reaches a server on another machine through the network, such as a socket of the `socket` module. Every provider joins one list, whatever language it is written in. A C++ plugin adds a `ui::LanguageProvider` through the `ui::LanguageProviders` of `Ui::getLanguageProviders`, and a plugin of any language, a prebuilt one included, adds an object of the interface `haylen.ui.LanguageProvider` with its capabilities through the registry `haylen.ui.LanguageProviders` of the [plugin contract](../tools/contract.md), which `ui.addLanguageProvider` uses too. The capabilities name the services that the provider offers, the characters of its triggers and whether it hears cancels, and each request carries a callback that the provider invokes once with its answer.
 
 ## Rich text
 

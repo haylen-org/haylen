@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f97e70745f6c72386b1266d6f190bcd27cd8d33fb5e8f2626a57bb1acf9c9869`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0d036646fbd9ebf8e7c4ed08b3410e744f30f0e5c9ec068757a52e7cf2ce7615`.
 #pragma once
 
 #include <cstddef>
@@ -34,7 +34,7 @@ class ScriptedClipboard final : public haylen::platform::ClipboardProvider, publ
         runMethod("setText", [&](lua_State* L) {
             haylen::lua::Stack::push(L, text);
             haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-            callMethod(L, 2, 0);
+            callCompleting(L, 2);
         });
         // clang-format on
     }
@@ -59,7 +59,7 @@ class ScriptedClipboard final : public haylen::platform::ClipboardProvider, publ
         // clang-format off
         runMethod("readText", [&](lua_State* L) {
             haylen::lua::ContractValues::pushCallback(L, contents, &callPlatformClipboardContents);
-            callMethod(L, 1, 0);
+            callCompleting(L, 1);
         });
         // clang-format on
     }

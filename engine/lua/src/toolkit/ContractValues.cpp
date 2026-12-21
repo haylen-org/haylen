@@ -156,15 +156,32 @@ HaylenOwner ContractValues::readOwner(lua_State* L, int index) {
         Owners::checkOwner(L, absolute);
     }
 
-    const haylen::core::LifetimesClient lifetimes = Runtime::getEngine(L).getService<ScriptPlugin>().getLifetimes();
-    const HaylenOwner made = lifetimes.create({});
-
-    Owners::add(L, owner, std::make_shared<OwnerEnding>(lifetimes, made));
+    HaylenOwner made = 0;
+    (void)makeOwner(L, owner, made);
     if (owner != absolute) {
         lua_pop(L, 1);
     }
 
     return made;
+}
+
+haylen::core::Connection ContractValues::makeOwner(lua_State* L, int owner, HaylenOwner& made) {
+    const haylen::core::LifetimesClient lifetimes = Runtime::getEngine(L).getService<ScriptPlugin>().getLifetimes();
+    made = lifetimes.create({});
+
+    auto ending = std::make_shared<OwnerEnding>(lifetimes, made);
+    const haylen::core::Connection connection(ending);
+    if (owner != 0) {
+        Owners::add(L, owner, std::move(ending));
+        return connection;
+    }
+
+    // Without an owner of scripts, the kernel keeps the link until the owner ends, so the connection still ends it.
+    // clang-format off
+    const HaylenCallback keeping = haylen::core::ContractCallback::make<haylen::core::LifetimesClient::Ended>([ending](const haylen::core::LifetimesClient::Ended&) {});
+    // clang-format on
+    (void)lifetimes.addEndAction(made, keeping);
+    return connection;
 }
 
 void ContractValues::OwnerEnding::disconnect() {

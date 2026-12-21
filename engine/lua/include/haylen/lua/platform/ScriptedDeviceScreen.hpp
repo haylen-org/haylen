@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `246e6af94072746509fbb8d141e6be05a03a07ba7478362e4d7673f1153ce5ae`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `252b6c2db9a0b525e3472d0cf2aea6209acbafb6207319e881795d6e4a463fbf`.
 #pragma once
 
 #include <cstddef>
@@ -67,7 +67,7 @@ class ScriptedDeviceScreen final : public haylen::platform::DeviceScreenProvider
         runMethod("lockOrientation", [&](lua_State* L) {
             haylen::lua::Stack::push(L, orientation);
             haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-            callMethod(L, 2, 0);
+            callCompleting(L, 2);
         });
         // clang-format on
     }

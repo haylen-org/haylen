@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `fa11e3445f8398d0b0cdab0a2b02bce13aab81192c52e978d9b6b03abc9fe113`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a087b5af74f32f28292c5f176e0de5c830fe535b301ffd04035cea71e7dcff95`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -71,6 +71,168 @@ typedef struct HaylenUiLayerAction {
 
 // The id of the type of `HaylenUiLayerAction`, the hash of `haylen.ui.Layer.Action`.
 static const uint64_t HAYLEN_UI_LAYER_ACTION_TYPE = 0x46D6C1A26379A1DDULL;
+
+// A service that a provider may offer.
+enum HaylenUiLanguageProviderService { HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_SUGGESTIONS = 0, HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_HOVER = 1, HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_SIGNATURE = 2, HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_ACTIONS = 3, HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_FORMATTING = 4, HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_DIAGNOSTICS = 5 };
+
+// What a suggestion stands for, which sets the mark beside it in the list.
+enum HaylenUiLanguageProviderSuggestionKind { HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_KIND_TEXT = 0, HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_KIND_KEYWORD = 1, HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_KIND_FUNCTION = 2, HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_KIND_METHOD = 3, HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_KIND_FIELD = 4, HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_KIND_VARIABLE = 5, HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_KIND_CONSTANT = 6, HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_KIND_MODULE = 7, HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_KIND_TYPE = 8, HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_KIND_SNIPPET = 9 };
+
+// How much a diagnostic matters, which sets its color: an error, a warning or an information underlines its columns and marks its line, and a hint only shows its message.
+enum HaylenUiLanguageProviderSeverity { HAYLEN_UI_LANGUAGE_PROVIDER_SEVERITY_ERROR = 0, HAYLEN_UI_LANGUAGE_PROVIDER_SEVERITY_WARNING = 1, HAYLEN_UI_LANGUAGE_PROVIDER_SEVERITY_INFORMATION = 2, HAYLEN_UI_LANGUAGE_PROVIDER_SEVERITY_HINT = 3 };
+
+// What a provider offers, which the registry takes with it.
+typedef struct HaylenUiLanguageProviderCapabilities {
+    HaylenStruct header;
+    const uint32_t* services;
+    size_t servicesCount;
+    HaylenString suggestionTriggers;
+    HaylenString signatureTriggers;
+    bool cancels;
+} HaylenUiLanguageProviderCapabilities;
+
+// The id of the type of `HaylenUiLanguageProviderCapabilities`, the hash of `haylen.ui.LanguageProvider.Capabilities`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_CAPABILITIES_TYPE = 0xB894E50389EAF2DFULL;
+
+// A place in the text, its line and its column both counted from 1, the column in code points.
+typedef struct HaylenUiLanguageProviderPosition {
+    HaylenStruct header;
+    uint32_t line;
+    uint32_t column;
+} HaylenUiLanguageProviderPosition;
+
+// The id of the type of `HaylenUiLanguageProviderPosition`, the hash of `haylen.ui.LanguageProvider.Position`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_POSITION_TYPE = 0x0AA92474C8423E0AULL;
+
+// What the editor asks about.
+typedef struct HaylenUiLanguageProviderRequest {
+    HaylenStruct header;
+    uint64_t id;
+    uint64_t revision;
+    HaylenString document;
+    HaylenString language;
+    HaylenString text;
+    HaylenUiLanguageProviderPosition position;
+    HaylenUiLanguageProviderPosition end;
+    uint32_t trigger;
+} HaylenUiLanguageProviderRequest;
+
+// The id of the type of `HaylenUiLanguageProviderRequest`, the hash of `haylen.ui.LanguageProvider.Request`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE = 0x311D5C3DEABA6C72ULL;
+
+// A suggestion that completes the word at the caret.
+typedef struct HaylenUiLanguageProviderSuggestion {
+    HaylenStruct header;
+    HaylenString label;
+    uint32_t kind;
+    HaylenString detail;
+    HaylenString documentation;
+    HaylenString insert;
+} HaylenUiLanguageProviderSuggestion;
+
+// The id of the type of `HaylenUiLanguageProviderSuggestion`, the hash of `haylen.ui.LanguageProvider.Suggestion`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_TYPE = 0x99EE5429FF6F4CADULL;
+
+// An edit of the text of the request it answers, from one place to another.
+typedef struct HaylenUiLanguageProviderEdit {
+    HaylenStruct header;
+    HaylenUiLanguageProviderPosition from;
+    HaylenUiLanguageProviderPosition to;
+    HaylenString text;
+} HaylenUiLanguageProviderEdit;
+
+// The id of the type of `HaylenUiLanguageProviderEdit`, the hash of `haylen.ui.LanguageProvider.Edit`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_EDIT_TYPE = 0xFA0DF20B3FF837B1ULL;
+
+// A change that the provider offers for the selection, such as the fix of a diagnostic.
+typedef struct HaylenUiLanguageProviderAction {
+    HaylenStruct header;
+    HaylenString title;
+    const HaylenUiLanguageProviderEdit* edits;
+    size_t editsCount;
+} HaylenUiLanguageProviderAction;
+
+// The id of the type of `HaylenUiLanguageProviderAction`, the hash of `haylen.ui.LanguageProvider.Action`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_ACTION_TYPE = 0x7CDC36853158DA9FULL;
+
+// A diagnostic of a line over its columns, or of the whole line.
+typedef struct HaylenUiLanguageProviderDiagnostic {
+    HaylenStruct header;
+    uint32_t line;
+    uint32_t from;
+    uint32_t to;
+    uint32_t severity;
+    HaylenString message;
+} HaylenUiLanguageProviderDiagnostic;
+
+// The id of the type of `HaylenUiLanguageProviderDiagnostic`, the hash of `haylen.ui.LanguageProvider.Diagnostic`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_DIAGNOSTIC_TYPE = 0x08638A32F92BED1EULL;
+
+// The answer to `suggest`.
+typedef struct HaylenUiLanguageProviderSuggestionsAnswer {
+    HaylenStruct header;
+    const HaylenUiLanguageProviderSuggestion* suggestions;
+    size_t suggestionsCount;
+} HaylenUiLanguageProviderSuggestionsAnswer;
+
+// The id of the type of `HaylenUiLanguageProviderSuggestionsAnswer`, the hash of `haylen.ui.LanguageProvider.SuggestionsAnswer`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTIONS_ANSWER_TYPE = 0xF193FA03799005DCULL;
+
+// The answer to `hover`.
+typedef struct HaylenUiLanguageProviderHoverAnswer {
+    HaylenStruct header;
+    bool found;
+    HaylenString text;
+    HaylenUiLanguageProviderPosition from;
+    HaylenUiLanguageProviderPosition to;
+} HaylenUiLanguageProviderHoverAnswer;
+
+// The id of the type of `HaylenUiLanguageProviderHoverAnswer`, the hash of `haylen.ui.LanguageProvider.HoverAnswer`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_HOVER_ANSWER_TYPE = 0xB6025EED5AF99E37ULL;
+
+// The answer to `signature`.
+typedef struct HaylenUiLanguageProviderSignatureAnswer {
+    HaylenStruct header;
+    bool found;
+    HaylenString label;
+    const HaylenString* parameters;
+    size_t parametersCount;
+    uint32_t active;
+    HaylenString documentation;
+} HaylenUiLanguageProviderSignatureAnswer;
+
+// The id of the type of `HaylenUiLanguageProviderSignatureAnswer`, the hash of `haylen.ui.LanguageProvider.SignatureAnswer`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_SIGNATURE_ANSWER_TYPE = 0xBEFFADCD6E692297ULL;
+
+// The answer to `findActions`.
+typedef struct HaylenUiLanguageProviderActionsAnswer {
+    HaylenStruct header;
+    const HaylenUiLanguageProviderAction* actions;
+    size_t actionsCount;
+} HaylenUiLanguageProviderActionsAnswer;
+
+// The id of the type of `HaylenUiLanguageProviderActionsAnswer`, the hash of `haylen.ui.LanguageProvider.ActionsAnswer`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_ACTIONS_ANSWER_TYPE = 0x06DF7F85943D8336ULL;
+
+// The answer to `format`.
+typedef struct HaylenUiLanguageProviderEditsAnswer {
+    HaylenStruct header;
+    const HaylenUiLanguageProviderEdit* edits;
+    size_t editsCount;
+} HaylenUiLanguageProviderEditsAnswer;
+
+// The id of the type of `HaylenUiLanguageProviderEditsAnswer`, the hash of `haylen.ui.LanguageProvider.EditsAnswer`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_EDITS_ANSWER_TYPE = 0x4849D93BCAC9D520ULL;
+
+// The answer to `diagnose`.
+typedef struct HaylenUiLanguageProviderDiagnosticsAnswer {
+    HaylenStruct header;
+    const HaylenUiLanguageProviderDiagnostic* diagnostics;
+    size_t diagnosticsCount;
+} HaylenUiLanguageProviderDiagnosticsAnswer;
+
+// The id of the type of `HaylenUiLanguageProviderDiagnosticsAnswer`, the hash of `haylen.ui.LanguageProvider.DiagnosticsAnswer`.
+static const uint64_t HAYLEN_UI_LANGUAGE_PROVIDER_DIAGNOSTICS_ANSWER_TYPE = 0x101049F6CACF6C91ULL;
 
 // How a GUI mounts.
 typedef struct HaylenUiGuisMount {
@@ -166,6 +328,24 @@ typedef struct HaylenUiTextInputSessionTable {
     HaylenResult (*end)(void* self, HaylenError* error);
 } HaylenUiTextInputSessionTable;
 
+// A source of the language services of the code editors of a language, such as a client of the Language Server Protocol that a plugin brings: the suggestions that complete the word at the caret, the hint of a word, the signature of a call, the code actions of a selection, the edits that format the text and the diagnostics of the text. The editor asks it only for the services that its capabilities name, each request with an id, the revision of the text and the whole text, and the provider answers each request once through its callback on the frame thread, in the call or in a later frame. The editor cancels a request that a newer one or an edit left behind and drops its answer.
+typedef struct HaylenUiLanguageProviderTable {
+    // Answers with the suggestions that complete the word at the caret. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    HaylenResult (*suggest)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
+    // Answers with the hint of the place. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    HaylenResult (*hover)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
+    // Answers with the signature of the call around the caret. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    HaylenResult (*signature)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
+    // Answers with the code actions of the selection. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    HaylenResult (*findActions)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
+    // Answers with the edits that format the text. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    HaylenResult (*format)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
+    // Answers with the diagnostics of the text. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    HaylenResult (*diagnose)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
+    // Hears that the editor no longer wants the answer to a request, so the provider may stop its work, which the editor calls only for a provider whose capabilities say that it cancels.
+    HaylenResult (*cancel)(void* self, uint64_t id, HaylenError* error);
+} HaylenUiLanguageProviderTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiGuisTable`.
 static const char HAYLEN_UI_GUIS_SERVICE[] = "haylen.ui.Guis";
 
@@ -254,6 +434,17 @@ typedef struct HaylenUiTextInputSessionsTable {
     // Ends a session, which closes the text input of the platform while the field of the session still holds it.
     HaylenResult (*remove)(void* self, HaylenHandle session, HaylenError* error);
 } HaylenUiTextInputSessionsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiLanguageProvidersTable`.
+static const char HAYLEN_UI_LANGUAGE_PROVIDERS_SERVICE[] = "haylen.ui.LanguageProviders";
+
+// The providers of the language services of the code editors, each for the name of a language that the editors take from their `language` or the extension of their document. The provider added last for a language answers, and the one before it answers again once it leaves.
+typedef struct HaylenUiLanguageProvidersTable {
+    // Adds a provider for a language under an owner whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString language, HaylenObject provider, const HaylenUiLanguageProviderCapabilities* capabilities, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a provider, so the editors of its language ask the one added before it.
+    HaylenResult (*remove)(void* self, HaylenHandle provider, HaylenError* error);
+} HaylenUiLanguageProvidersTable;
 
 #ifdef __cplusplus
 }

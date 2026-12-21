@@ -11,6 +11,7 @@
 #include "ui/AccessibilityProvidersService.hpp"
 #include "ui/ComponentKindsService.hpp"
 #include "ui/GuisService.hpp"
+#include "ui/LanguageProvidersService.hpp"
 #include "ui/LayersService.hpp"
 #include "ui/NavigationService.hpp"
 #include "ui/TextInputSessionsService.hpp"
@@ -18,7 +19,7 @@
 
 namespace haylen::ui {
 
-// The built-in plugin `haylen.ui`, which owns the UI of an engine and runs it in the stages of the frame. C++ reaches the UI as the source-only service `ui::Ui`, and plugins of every language reach the GUIs, the themes, the navigation, the kinds of nodes, the layers, the accessibility providers and the fields they draw themselves through `haylen.ui.Guis`, `haylen.ui.Themes`, `haylen.ui.Navigation`, `haylen.ui.ComponentKinds`, `haylen.ui.Layers`, `haylen.ui.AccessibilityProviders` and `haylen.ui.TextInputSessions`. The `nativeView` nodes show their views through `haylen.platform.NativeViews` where the platform provides it.
+// The built-in plugin `haylen.ui`, which owns the UI of an engine and runs it in the stages of the frame. C++ reaches the UI as the source-only service `ui::Ui`, and plugins of every language reach the GUIs, the themes, the navigation, the kinds of nodes, the layers, the accessibility providers, the language providers of code editors and the fields they draw themselves through `haylen.ui.Guis`, `haylen.ui.Themes`, `haylen.ui.Navigation`, `haylen.ui.ComponentKinds`, `haylen.ui.Layers`, `haylen.ui.AccessibilityProviders`, `haylen.ui.LanguageProviders` and `haylen.ui.TextInputSessions`. The `nativeView` nodes show their views through `haylen.platform.NativeViews` where the platform provides it.
 class UiPlugin final : public core::Plugin {
   public:
     void define(core::PluginDefinition& definition) override;
@@ -48,6 +49,7 @@ class UiPlugin final : public core::Plugin {
     ComponentKindsService componentKindsService{ui};
     LayersService layersService{ui};
     AccessibilityProvidersService accessibilityProvidersService{ui};
+    LanguageProvidersService languageProvidersService{ui};
     TextInputSessionsService textInputSessionsService{ui};
 };
 

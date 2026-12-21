@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <exception>
 #include <memory>
@@ -11,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/input/Key.hpp"
@@ -19,7 +22,10 @@
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/LanguageProvider.hpp"
+#include "haylen/ui/LanguageProviderClient.hpp"
+#include "haylen/ui/LanguageProviderProvider.hpp"
 #include "haylen/ui/LanguageProviders.hpp"
+#include "haylen/ui/LanguageProvidersClient.hpp"
 #include "runtime/headless/TextInput.hpp"
 #include "support/UiFixture.hpp"
 
@@ -75,6 +81,34 @@ class LanguageServicesTest : public ::testing::Test, public test::UiFixture {
         }
         void cancel(std::uint64_t id) override {
             cancelled.push_back(id);
+        }
+    };
+
+    // A provider of a plugin that offers suggestions through the plugin contract, which keeps the callback of each request until the test answers it.
+    class Plugin final : public LanguageProviderProvider {
+      public:
+        std::vector<std::pair<std::uint64_t, std::string>> requests;
+        std::vector<core::ContractCallback> waiting;
+        std::vector<std::uint64_t> cancelled;
+
+        void suggest(const LanguageProviderClient::Request& request, HaylenCallback done) override {
+            requests.emplace_back(request.id, std::string(request.text));
+            waiting.emplace_back(done);
+        }
+        void hover(const LanguageProviderClient::Request&, HaylenCallback) override {}
+        void signature(const LanguageProviderClient::Request&, HaylenCallback) override {}
+        void findActions(const LanguageProviderClient::Request&, HaylenCallback) override {}
+        void format(const LanguageProviderClient::Request&, HaylenCallback) override {}
+        void diagnose(const LanguageProviderClient::Request&, HaylenCallback) override {}
+        void cancel(std::uint64_t id) override {
+            cancelled.push_back(id);
+        }
+
+        // Answers the request that waits at the index with one suggestion of a function.
+        void answer(std::size_t index, std::string_view label) {
+            const std::array suggestions{LanguageProviderClient::Suggestion::toC({.label = label, .kind = LanguageProviderClient::SuggestionKind::Function})};
+            const HaylenUiLanguageProviderSuggestionsAnswer answered = LanguageProviderClient::SuggestionsAnswer::toC({.suggestions = suggestions});
+            waiting[index].invoke(answered.header);
         }
     };
 
@@ -289,6 +323,31 @@ TEST_F(LanguageServicesTest, AsksTheProviderAddedLast) {
     run(*gui, "suggest");
     EXPECT_TRUE(isDrawn("print"));
     EXPECT_THROW(static_cast<void>(getUi().getLanguageProviders().add("", provider, lifetimes.getLifetime())), std::invalid_argument);
+}
+
+// A provider of a plugin answers through the registry of the plugin contract in a later frame, hears the cancel of a request that an edit left behind, and the registry refuses a provider that offers nothing.
+TEST_F(LanguageServicesTest, AnswersThroughThePluginContract) {
+    const auto providers = getEngine().getClient<LanguageProvidersClient>();
+    Plugin plugin;
+    const std::array services{static_cast<std::uint32_t>(LanguageProviderClient::Service::Suggestions)};
+    const HaylenHandle handle = providers.add("lua", plugin.getClient(), {.services = services, .suggestionTriggers = ".", .cancels = true}, 0);
+    auto gui = mountEditor("");
+    run(*gui, "focus");
+    type(U"p");
+    type(U"r");
+    ASSERT_EQ(plugin.requests.size(), 2U);
+    EXPECT_EQ(plugin.requests[1].second, "pr");
+    EXPECT_NE(std::ranges::find(plugin.cancelled, plugin.requests[0].first), plugin.cancelled.end());
+
+    plugin.answer(0, "prompt");
+    plugin.answer(1, "print");
+    frames(2);
+    EXPECT_FALSE(isDrawn("prompt"));
+    EXPECT_TRUE(isDrawn("print"));
+    EXPECT_TRUE(provider->suggested.empty());
+
+    EXPECT_THROW(static_cast<void>(providers.add("lua", plugin.getClient(), {}, 0)), core::ContractError);
+    providers.remove(handle);
 }
 
 } // namespace haylen::ui

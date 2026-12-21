@@ -44,10 +44,16 @@ class ScriptedProvider {
     // Calls the method that `runMethod` pushed, with the table as its first argument before the arguments that the body pushed.
     static void callMethod(lua_State* L, int arguments, int results);
 
+    // Calls the method like `callMethod` when its last argument is the completion of the call, which what the method returns completes: a table at once, a promise once it resolves, while `nil` leaves the completion to the method.
+    static void callCompleting(lua_State* L, int arguments);
+
     // Reports the failure of a function that answers its caller no error, which the error screen shows as a failure of the plugin, while the function answers the empty value of its result.
     void reportFailure(const std::exception& failure) const noexcept;
 
   private:
+    // Completes the completion of its upvalue with the value that a promise resolved with.
+    static int complete(lua_State* L);
+
     [[nodiscard]] lua_State* requireState(const char* function) const;
     void pushMethod(lua_State* L, const char* function) const;
 
