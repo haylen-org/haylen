@@ -27,6 +27,7 @@ struct SceneView;
 
 namespace haylen::ui {
 
+class AccessibilityProviders;
 class Backend;
 class Context;
 class DebugLayer;
@@ -87,6 +88,7 @@ class GuiHost final {
         TextEditMenuView& textEditMenuView;
         MessageView& messageView;
         LayerStack& layers;
+        AccessibilityProviders& accessibilityProviders;
         GuiLayer& guiLayer;
         DebugLayer& debugLayer;
     };
@@ -167,6 +169,7 @@ class GuiHost final {
     TextEditMenuView& textEditMenuView;
     MessageView& messageView;
     LayerStack& layers;
+    AccessibilityProviders& accessibilityProviders;
     GuiLayer& guiLayer;
     DebugLayer& debugLayer;
     std::vector<Mounted> guis;

@@ -1,0 +1,96 @@
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `bd1fab5b43bd29aa22650a642d0db081bfe74978ffcd3e48252ad79f70995832`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/ui/LayerClient.hpp"
+#include "haylen/ui/PainterClient.hpp"
+
+namespace haylen::ui {
+
+// The base of an implementation of `haylen.ui.Layer`, whose object fills the table of the contract with the functions of the class.
+class LayerProvider {
+  public:
+    virtual ~LayerProvider() = default;
+
+    LayerProvider(const LayerProvider&) = delete;
+    LayerProvider& operator=(const LayerProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] LayerClient getClient() noexcept {
+        return LayerClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual bool hitTest(math::Vec2 point) noexcept = 0;
+    [[nodiscard]] virtual bool handlePointer(const LayerClient::Pointer& event) = 0;
+    [[nodiscard]] virtual bool handleKey(const LayerClient::Key& event) = 0;
+    [[nodiscard]] virtual bool handleAction(const LayerClient::Action& event) = 0;
+    virtual void draw(PainterClient painter) = 0;
+    [[nodiscard]] virtual bool isAnimating() noexcept = 0;
+
+  protected:
+    LayerProvider() = default;
+
+  private:
+    static bool hitTestEntry(void* self, HaylenVec2 point) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, LayerClient::kName, "hitTest", {}}, [&]() noexcept { return static_cast<LayerProvider*>(self)->hitTest(core::ContractValues::fromC(point)); });
+    }
+
+    static HaylenResult handlePointerEntry(void* self, const HaylenUiLayerPointer* event, bool* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LayerClient::kName, "handlePointer", {{event == nullptr ? nullptr : &event->header, HAYLEN_UI_LAYER_POINTER_TYPE, "haylen.ui.Layer.Pointer"}}}, [&] {
+            core::ContractChain::requireKnown(event->header.next, static_cast<LayerProvider*>(self)->getKnownChains(), LayerClient::kName, "handlePointer");
+            *result = static_cast<LayerProvider*>(self)->handlePointer(LayerClient::Pointer::fromC(*event));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult handleKeyEntry(void* self, const HaylenUiLayerKey* event, bool* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LayerClient::kName, "handleKey", {{event == nullptr ? nullptr : &event->header, HAYLEN_UI_LAYER_KEY_TYPE, "haylen.ui.Layer.Key"}}}, [&] {
+            core::ContractChain::requireKnown(event->header.next, static_cast<LayerProvider*>(self)->getKnownChains(), LayerClient::kName, "handleKey");
+            *result = static_cast<LayerProvider*>(self)->handleKey(LayerClient::Key::fromC(*event));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult handleActionEntry(void* self, const HaylenUiLayerAction* event, bool* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LayerClient::kName, "handleAction", {{event == nullptr ? nullptr : &event->header, HAYLEN_UI_LAYER_ACTION_TYPE, "haylen.ui.Layer.Action"}}}, [&] {
+            core::ContractChain::requireKnown(event->header.next, static_cast<LayerProvider*>(self)->getKnownChains(), LayerClient::kName, "handleAction");
+            *result = static_cast<LayerProvider*>(self)->handleAction(LayerClient::Action::fromC(*event));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult drawEntry(void* self, HaylenObject painter, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LayerClient::kName, "draw", {}}, [&] { static_cast<LayerProvider*>(self)->draw(PainterClient(painter)); });
+    }
+
+    static bool isAnimatingEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, LayerClient::kName, "isAnimating", {}}, [&]() noexcept { return static_cast<LayerProvider*>(self)->isAnimating(); });
+    }
+
+    [[nodiscard]] static const HaylenUiLayerTable& getTable() noexcept {
+        static constexpr HaylenUiLayerTable table{.hitTest = &LayerProvider::hitTestEntry, .handlePointer = &LayerProvider::handlePointerEntry, .handleKey = &LayerProvider::handleKeyEntry, .handleAction = &LayerProvider::handleActionEntry, .draw = &LayerProvider::drawEntry, .isAnimating = &LayerProvider::isAnimatingEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::ui

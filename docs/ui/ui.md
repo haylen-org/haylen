@@ -1527,6 +1527,31 @@ C++ code reaches the same system through `haylen::ui::Ui` (`haylen/ui/Ui.hpp`), 
 
 A plugin of any language reaches the GUIs, the themes and the navigation through the services `haylen.ui.Guis`, `haylen.ui.Themes` and `haylen.ui.Navigation` of the [plugin contract](../tools/contract.md), whose C++ clients are `haylen::ui::GuisClient`, `ThemesClient` and `NavigationClient`. A GUI mounts from a tree of nodes as a variant map, as a GUI file holds it, and its handle goes stale once it unmounts. The [reference of the contract](../reference/contract.md) lists every function.
 
+Three registries of the contract let a plugin of any language extend the UI with what it draws itself. Each entry leaves once the plugin removes it or its owner ends, and its handle then goes stale.
+
+- `haylen.ui.ComponentKinds` adds a kind of nodes. The kind names a type that the plugin registered through `haylen.core.Types`, whose properties are the properties of the kind: a node reads them from its JSON or Lua table, `gui:get` writes them back, and tools such as tweens and the inspector write them through the type registry. Each node asks the plugin for an object of that type, and the plugin measures, arranges and paints it through the `haylen.ui.Painter` it receives. A color takes the forms of every color of the UI, an enum the name of a value and a vector a list of numbers.
+- `haylen.ui.Layers` adds a layer above or below the GUIs by its order. The layer hears the pointer, the keys and the navigation actions that the layers above it leave and paints through a `haylen.ui.Painter` in its turn.
+- `haylen.ui.AccessibilityProviders` adds what screen readers read for what a plugin draws without nodes, such as a game in a play area. The tree grafts the elements of the provider under a group with its label, and the actions of screen readers on them reach the provider by the ids it gave them.
+
+```cpp
+#include "haylen/ui/ComponentKindProvider.hpp"
+#include "haylen/ui/ComponentKindsClient.hpp"
+
+class DialKind final : public haylen::ui::ComponentKindProvider {
+  public:
+    HaylenInstance create(const haylen::ui::ComponentKindClient::Node&) override;
+    void destroy(HaylenInstance node) noexcept override;
+    haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available) override;
+    void arrange(HaylenInstance node, haylen::math::Rect2D bounds) override;
+    void paint(HaylenInstance node, haylen::ui::PainterClient painter, haylen::math::Rect2D bounds) override {
+        painter.fillRect(bounds, 4.0F, haylen::math::Color::white());
+    }
+};
+
+const auto kinds = engine.getClient<haylen::ui::ComponentKindsClient>();
+const HaylenHandle dial = kinds.add("dial", dialType, dialKind.getClient(), owner);
+```
+
 ```cpp
 #include "haylen/core/Names.hpp"
 #include "haylen/ui/GuisClient.hpp"
@@ -1538,9 +1563,10 @@ guis.set(hud, "score", scoreProperties);
 
 - GUIs: `createGui` builds a `haylen::ui::Gui` from JSON, and `mount` shows it and publishes `guiMounted` on the event bus of the engine. The method `unmount` publishes `guiUnmounted`. The plugin publishes every event of a GUI through its `events` signal as a `haylen::ui::NodeEvent`.
 - Themes: the plugin loads and switches themes, `haylen::ui::Theme` in `haylen/ui/Theme.hpp`. The plugin follows the families of `haylen::text::FontLibrary`, whose TrueType faces and fallbacks reach the backend as `Backend::FontFiles` when a name starts answering, another family covers it or its fonts reload.
-- Components: `Ui::getComponents()` returns the `haylen::ui::ComponentRegistry`, where a C++ plugin registers its own component kinds once the UI started. A kind is a subclass of `haylen::ui::Component` that describes itself, runs its items through the `haylen::ui::Context` it receives and records what it paints through a `haylen::ui::Painter`, as [Properties and events in C++](#properties-and-events-in-c) and [how the GUI paints](#how-the-gui-paints) show. Lua then builds it with `ui.<kind>{...}`, like the built-in kinds.
+- Components: `Ui::getComponents()` returns the `haylen::ui::ComponentRegistry`, where a C++ plugin registers its own component kinds once the UI started. A kind is a subclass of `haylen::ui::Component` that describes itself, runs its items through the `haylen::ui::Context` it receives and records what it paints through a `haylen::ui::Painter`, as [Properties and events in C++](#properties-and-events-in-c) and [how the GUI paints](#how-the-gui-paints) show. Lua then builds it with `ui.<kind>{...}`, like the built-in kinds. A kind whose nodes hold objects of a type of the type registry, such as the kinds of `haylen.ui.ComponentKinds`, joins through `ComponentRegistry::add` with a `ComponentRegistry::Kind`, which names the type and makes the nodes, and leaves when its connection or its owner ends, which frees its name for a kind that a module adds again as it reloads.
 - Drawing: `Ui::getBackend()` returns the `haylen::ui::Backend`, which owns the pointer, the keys, the text editing, the scroll arbiter and the panes of the UI, for C++ code that draws into the panes. A `haylen::ui::Painter` records shapes, glass, boxes, polygons, texts, rich texts, pictures, nine-slices, clips and fades into a `haylen::ui::DrawList`. The GUIs paint into the panes of `haylen::ui::Panes`: the GUIs of the app, the GUIs under a modal presentation, a sheet that is not modal, each popup, tooltip, message, floating window and flight of a shared element, and the GUIs of the debug tools. A pane stacks among the others, clips its paint to its area and takes the pointer there. The backend begins a pane with `Backend::beginPane`, and `Context::beginPane` does the same for a node whose overlay keeps its look whatever the transforms around it. The panes of the frame replay in their stacking order at the end of the frame, and the panes of a group replay with `Backend::renderPanes`, such as the GUIs of a view that leaves, which draw into the image of their view. The `haylen::ui::DrawListPlayer` replays every list through the 2D renderer. A component replays its own list with each frame it draws, and chrome that changes every frame, such as the surface of a popup, records into `Context::getFrameDrawList` and replays with `Context::play`. The method `Backend::inspect` returns what the lists of the frame draw in UI coordinates, for tests and tools.
 - Layers: `Ui::addLayer` puts a `haylen::ui::Layer` of a plugin above or below the GUIs, and `Ui::getInputRouter()` returns the `haylen::ui::InputRouter` that hands the input to the layers, as [layers of the UI](../core/architecture.md#layers-of-the-ui) describes.
+- Screen readers: `Ui::getAccessibilityProviders()` returns the `haylen::ui::AccessibilityProviders`, whose `add` grafts the elements of a `haylen::ui::AccessibilityProvider` at the root of the tree, after the layers, until its connection ends or its owner ends.
 - Long lists: a `haylen::ui::Collection` node (`haylen/ui/Collection.hpp`) is what `Gui::getCollection(id)` finds. A C++ app gives it items through a `haylen::ui::CollectionSource`, such as the ready `haylen::ui::CollectionItems`. It binds cells with `Collection::setBinder` and a `haylen::ui::CollectionCell`, and the `layout` property of the collection places the items as a list or a grid.
 - Focus: `Ui::getFocus()` returns the `haylen::ui::FocusNavigator`, which tells which GUI and node hold the focus and whether the ring shows. `Gui::setSharedFocus` joins a GUI to the navigation space of the GUIs that share the focus. `Ui::getNavigationInput()` returns the `haylen::ui::NavigationInput` with the navigation actions. A C++ component makes an item a focus target with `FocusNavigator::addTarget` while it draws, and keeps a direction for itself by overriding `Component::usesFocusDirection`.
 - Screen: the methods `core::Engine::setSafeAreaSimulation`, `setFoldSimulation` and `setBackLeavesApp` are the C++ side of the safe area simulation, the [fold simulation](../lua-api/window.md#folds-and-dual-screens) and the back button. The methods `setScaling` and `setDesignSize` change the mapping of design space that the UI lays out in, while the app runs.

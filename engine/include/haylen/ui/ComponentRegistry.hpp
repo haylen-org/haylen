@@ -1,12 +1,16 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -16,9 +20,17 @@
 
 namespace haylen::ui {
 
-// Holds the kinds of nodes that trees name, each with the description of its properties, parts, states and events, and creates their nodes, so a kind nobody registered is refused by name rather than drawn as nothing. Registering a kind registers its C++ type and its events in the type registry of the engine, where the inspector and tweens find its properties.
+// Holds the kinds of nodes that trees name, each with the description of its properties, parts, states and events, and creates their nodes, so a kind nobody registered is refused by name rather than drawn as nothing. Registering a kind of C++ registers its C++ type and its events in the type registry of the engine, where the inspector and tweens find its properties, and a kind that a plugin or a script adds while the app runs takes its properties from a type that the type registry already holds.
 class ComponentRegistry final {
   public:
+    // A kind that a plugin or a script adds while the app runs: the registered type whose properties its nodes take, read and written through its accessors on the object that `Component::getTarget` of each node returns, the function that makes a node, and the parts and states that its styles name.
+    struct Kind {
+        const core::TypeDescriptor* type = nullptr;
+        std::function<std::unique_ptr<Component>()> create;
+        std::vector<std::string> parts;
+        std::vector<std::string> states;
+    };
+
     explicit ComponentRegistry(core::TypeRegistry& typeRegistry);
 
     ComponentRegistry(const ComponentRegistry&) = delete;
@@ -26,7 +38,7 @@ class ComponentRegistry final {
 
     // Registers the kind of the given name, such as `slider`, whose class `T` describes it with its static method `describe(KindBuilder<T>&)`.
     template <typename T> void add(std::string kind) {
-        auto descriptor = std::make_unique<KindDescriptor>(checkName(kind), common.get());
+        auto descriptor = std::make_shared<KindDescriptor>(checkName(kind), common.get());
         descriptor->parts = common->parts;
         KindBuilder<T> builder(*descriptor, types);
         T::describe(builder);
@@ -34,6 +46,9 @@ class ComponentRegistry final {
         Entry entry{.descriptor = std::move(descriptor), .create = &createNode<T>};
         kinds.emplace(std::move(kind), std::move(entry));
     }
+
+    // Adds a kind of the given name until its owner ends or the connection disconnects, after which trees no longer build it while the nodes it made keep their description. Every property of the type becomes a property of the kind that lays the node out again when it changes. Throws `std::invalid_argument` for a name that a kind holds, the name of a built-in kind among them, for a kind without its type or the function that makes its nodes, and for a property of the type that a kind of the UI already takes, such as `width`.
+    [[nodiscard]] core::Connection add(std::string kind, Kind description, core::Lifetime lifetime);
 
     [[nodiscard]] std::unique_ptr<Component> create(std::string_view kind) const;
     [[nodiscard]] bool contains(std::string_view kind) const;
@@ -62,19 +77,49 @@ class ComponentRegistry final {
     void changeTheme(const Theme::Changes& changes, std::uint64_t revision);
 
   private:
-    struct Entry {
-        std::unique_ptr<KindDescriptor> descriptor;
-        std::unique_ptr<Component> (*create)() = nullptr;
+    // The connection of a kind added while the app runs, which ends the kind once disconnected or once its owner ended.
+    struct Added final : core::Connection::Link {
+        core::Lifetime owner;
+        bool connected = true;
+
+        void disconnect() override {
+            connected = false;
+        }
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return connected && !owner.isEnded();
+        }
+        void setBlocked(bool value) override;
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return false;
+        }
     };
+
+    struct Entry {
+        std::shared_ptr<KindDescriptor> descriptor;
+        std::function<std::unique_ptr<Component>()> create;
+        std::shared_ptr<Added> added;
+
+        [[nodiscard]] bool isLive() const noexcept {
+            return added == nullptr || added->isConnected();
+        }
+    };
+
+    // Reads and writes a property of a kind added while the app runs through the property of its type, which the description of the property holds as its context.
+    static void readTyped(const KindDescriptor::Property& property, PropertyReader& reader, Component& component);
+    static void writeTyped(const KindDescriptor::Property& property, const Component& component, core::Json& values);
+    [[nodiscard]] static core::Variant readValue(const core::TypeDescriptor::Property& typed, const KindDescriptor::Property& property, PropertyReader& reader);
+
+    // Returns the entry of a kind whose connection still holds, or null.
+    [[nodiscard]] const Entry* findLive(std::string_view kind) const;
 
     template <typename T> [[nodiscard]] static std::unique_ptr<Component> createNode() {
         return std::make_unique<T>();
     }
 
-    [[nodiscard]] const std::string& checkName(const std::string& kind) const;
+    [[nodiscard]] const std::string& checkName(const std::string& kind);
 
     core::TypeRegistry& types;
-    std::unique_ptr<KindDescriptor> common;
+    std::shared_ptr<KindDescriptor> common;
     std::map<std::string, Entry, std::less<>> kinds;
     PropertyEditors propertyEditors;
 };

@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `53987c44e5ad274a1a9836ef3780078138ade3a2f3c1d773ecfe9809d1756775`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f4756c35734469a7fc3e887291a2746e4183f525c64741605575b3675584f1dd`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenPlatform.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -12,6 +13,64 @@ extern "C" {
 
 // Where a GUI lays out its root: inside the safe area, over the whole visible screen, or inside the area of a node of another GUI, such as the middle between the bars of an app.
 enum HaylenUiPlacement { HAYLEN_UI_PLACEMENT_SAFE = 0, HAYLEN_UI_PLACEMENT_SCREEN = 1, HAYLEN_UI_PLACEMENT_REGION = 2 };
+
+// What the UI tells of a node that a kind makes.
+typedef struct HaylenUiComponentKindNode {
+    HaylenStruct header;
+    HaylenString kind;
+} HaylenUiComponentKindNode;
+
+// The id of the type of `HaylenUiComponentKindNode`, the hash of `haylen.ui.ComponentKind.Node`.
+static const uint64_t HAYLEN_UI_COMPONENT_KIND_NODE_TYPE = 0x6FD20FC3CEE9A74FULL;
+
+// What a pointer did.
+enum HaylenUiLayerPointerPhase { HAYLEN_UI_LAYER_POINTER_PHASE_DOWN = 0, HAYLEN_UI_LAYER_POINTER_PHASE_MOVE = 1, HAYLEN_UI_LAYER_POINTER_PHASE_UP = 2, HAYLEN_UI_LAYER_POINTER_PHASE_CANCEL = 3, HAYLEN_UI_LAYER_POINTER_PHASE_WHEEL = 4, HAYLEN_UI_LAYER_POINTER_PHASE_ENTER = 5, HAYLEN_UI_LAYER_POINTER_PHASE_LEAVE = 6 };
+
+// The device of a pointer.
+enum HaylenUiLayerPointerDevice { HAYLEN_UI_LAYER_POINTER_DEVICE_MOUSE = 0, HAYLEN_UI_LAYER_POINTER_DEVICE_TOUCH = 1, HAYLEN_UI_LAYER_POINTER_DEVICE_PEN = 2 };
+
+// The bits of the modifier keys held with a key.
+enum HaylenUiLayerModifier { HAYLEN_UI_LAYER_MODIFIER_SHIFT = 0, HAYLEN_UI_LAYER_MODIFIER_CONTROL = 1, HAYLEN_UI_LAYER_MODIFIER_ALT = 2, HAYLEN_UI_LAYER_MODIFIER_SUPER = 3 };
+
+// The actions that move through the UI and use what has the focus.
+enum HaylenUiLayerNavigationAction { HAYLEN_UI_LAYER_NAVIGATION_ACTION_ACCEPT = 0, HAYLEN_UI_LAYER_NAVIGATION_ACTION_CANCEL = 1, HAYLEN_UI_LAYER_NAVIGATION_ACTION_LEFT = 2, HAYLEN_UI_LAYER_NAVIGATION_ACTION_RIGHT = 3, HAYLEN_UI_LAYER_NAVIGATION_ACTION_UP = 4, HAYLEN_UI_LAYER_NAVIGATION_ACTION_DOWN = 5, HAYLEN_UI_LAYER_NAVIGATION_ACTION_MENU = 6, HAYLEN_UI_LAYER_NAVIGATION_ACTION_FOCUS = 7, HAYLEN_UI_LAYER_NAVIGATION_ACTION_PAGE_PREVIOUS = 8, HAYLEN_UI_LAYER_NAVIGATION_ACTION_PAGE_NEXT = 9, HAYLEN_UI_LAYER_NAVIGATION_ACTION_FIRST = 10, HAYLEN_UI_LAYER_NAVIGATION_ACTION_LAST = 11 };
+
+// An event of a pointer over the UI.
+typedef struct HaylenUiLayerPointer {
+    HaylenStruct header;
+    uint32_t phase;
+    uint64_t id;
+    uint32_t device;
+    HaylenVec2 position;
+    HaylenVec2 scroll;
+} HaylenUiLayerPointer;
+
+// The id of the type of `HaylenUiLayerPointer`, the hash of `haylen.ui.Layer.Pointer`.
+static const uint64_t HAYLEN_UI_LAYER_POINTER_TYPE = 0xBB9019F91B7D8E54ULL;
+
+// A key that went down, repeated or came up.
+typedef struct HaylenUiLayerKey {
+    HaylenStruct header;
+    HaylenString key;
+    bool down;
+    bool repeat;
+    uint32_t modifiers;
+    bool cancelled;
+} HaylenUiLayerKey;
+
+// The id of the type of `HaylenUiLayerKey`, the hash of `haylen.ui.Layer.Key`.
+static const uint64_t HAYLEN_UI_LAYER_KEY_TYPE = 0xA5CAE541EA17AA1EULL;
+
+// An action of the navigation of the UI that a key, a gamepad or a remote pressed or released.
+typedef struct HaylenUiLayerAction {
+    HaylenStruct header;
+    uint32_t action;
+    bool down;
+    bool cancelled;
+} HaylenUiLayerAction;
+
+// The id of the type of `HaylenUiLayerAction`, the hash of `haylen.ui.Layer.Action`.
+static const uint64_t HAYLEN_UI_LAYER_ACTION_TYPE = 0x46D6C1A26379A1DDULL;
 
 // How a GUI mounts.
 typedef struct HaylenUiGuisMount {
@@ -32,6 +91,70 @@ typedef struct HaylenUiThemesChange {
 
 // The id of the type of `HaylenUiThemesChange`, the hash of `haylen.ui.Themes.Change`.
 static const uint64_t HAYLEN_UI_THEMES_CHANGE_TYPE = 0x8565ADC308768722ULL;
+
+// What a kind of node or a layer of a plugin draws with, in units of the UI, which the UI hands it for the duration of the call that paints. The UI records what it draws and replays it in the place of the node or the layer, inside the clips of the areas that scroll around it.
+typedef struct HaylenUiPainterTable {
+    // Fills a rectangle whose corners round by a radius.
+    void (*fillRect)(void* self, HaylenRect bounds, float radius, HaylenColor color);
+    // Draws the outline of a rectangle whose corners round by a radius, inside its edge.
+    void (*strokeRect)(void* self, HaylenRect bounds, float radius, float width, HaylenColor color);
+    // Fills a circle.
+    void (*fillCircle)(void* self, HaylenVec2 center, float radius, HaylenColor color);
+    // Draws a straight line.
+    void (*drawLine)(void* self, HaylenVec2 from, HaylenVec2 to, float width, HaylenColor color);
+    // Draws a line of text in the body font of the theme, from the left of the bounds and centered between their top and bottom, cut with an ellipsis where it is wider than them.
+    HaylenResult (*drawText)(void* self, HaylenRect bounds, HaylenString text, HaylenColor color, HaylenError* error);
+    // Draws an image of the package of the app stretched over a rectangle, which the UI loads in the background and draws once it arrived.
+    HaylenResult (*drawImage)(void* self, HaylenString path, HaylenRect bounds, HaylenColor tint, HaylenError* error);
+    // Clips what the painter draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`.
+    void (*pushClip)(void* self, HaylenRect bounds, float radius);
+    // Ends the clip that the last `pushClip` began.
+    HaylenResult (*popClip)(void* self, HaylenError* error);
+} HaylenUiPainterTable;
+
+// A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.
+typedef struct HaylenUiComponentKindTable {
+    // Makes the object of a new node.
+    HaylenResult (*create)(void* self, const HaylenUiComponentKindNode* options, HaylenInstance* result, HaylenError* error);
+    // Destroys the object of a node that left its GUI.
+    void (*destroy)(void* self, HaylenInstance node);
+    // Returns the size that the content of the node takes within the room that the layout offers.
+    HaylenResult (*measure)(void* self, HaylenInstance node, HaylenVec2 available, HaylenVec2* result, HaylenError* error);
+    // Hears where the content of the node lies once the layout placed it.
+    HaylenResult (*arrange)(void* self, HaylenInstance node, HaylenRect bounds, HaylenError* error);
+    // Paints the content of the node, which the UI records again only after a property of the node changed or its layout moved it.
+    HaylenResult (*paint)(void* self, HaylenInstance node, HaylenObject painter, HaylenRect bounds, HaylenError* error);
+} HaylenUiComponentKindTable;
+
+// A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.
+typedef struct HaylenUiLayerTable {
+    // Returns whether what the layer drew in the last frame covers a point, which is what the person saw.
+    bool (*hitTest)(void* self, HaylenVec2 point);
+    // Hears an event of a pointer and returns whether the layer takes it. A layer that lets a press pass sends it on to the layers below.
+    HaylenResult (*handlePointer)(void* self, const HaylenUiLayerPointer* event, bool* result, HaylenError* error);
+    // Hears a key and returns whether the layer takes it.
+    HaylenResult (*handleKey)(void* self, const HaylenUiLayerKey* event, bool* result, HaylenError* error);
+    // Hears an action of the navigation and returns whether the layer takes it.
+    HaylenResult (*handleAction)(void* self, const HaylenUiLayerAction* event, bool* result, HaylenError* error);
+    // Draws the layer in its turn, after the layers under it.
+    HaylenResult (*draw)(void* self, HaylenObject painter, HaylenError* error);
+    // Returns whether what the layer shows still moves, so an app that redraws on change keeps drawing frames.
+    bool (*isAnimating)(void* self);
+} HaylenUiLayerTable;
+
+// Where an accessibility provider adds the elements that screen readers read for what it draws, which the UI hands it for the duration of the call.
+typedef struct HaylenUiAccessibilityElementsTable {
+    // Adds an element, whose id the provider gives and keeps from frame to frame, so the platform follows it.
+    HaylenResult (*add)(void* self, const HaylenPlatformAccessibilityElement* element, HaylenError* error);
+} HaylenUiAccessibilityElementsTable;
+
+// What screen readers read for something that a plugin draws without nodes of the UI, such as a layer of its own or a game in a play area, and how it answers their actions.
+typedef struct HaylenUiAccessibilityProviderTable {
+    // Adds the elements of this frame, which the UI asks for only while the platform or the app wants the tree and compares with those of the last frame, so the platform hears only what changed.
+    HaylenResult (*describe)(void* self, HaylenObject elements, HaylenError* error);
+    // Performs an action that a screen reader asked of an element of the provider, and returns whether it did.
+    HaylenResult (*perform)(void* self, uint64_t element, uint32_t action, bool* result, HaylenError* error);
+} HaylenUiAccessibilityProviderTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiGuisTable`.
 static const char HAYLEN_UI_GUIS_SERVICE[] = "haylen.ui.Guis";
@@ -75,6 +198,39 @@ typedef struct HaylenUiNavigationTable {
     // Shows a toast, a snackbar or a banner above every GUI, from a map of the properties of the message, such as `text` and `style`.
     HaylenResult (*showMessage)(void* self, HaylenVariant properties, HaylenError* error);
 } HaylenUiNavigationTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiComponentKindsTable`.
+static const char HAYLEN_UI_COMPONENT_KINDS_SERVICE[] = "haylen.ui.ComponentKinds";
+
+// The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`.
+typedef struct HaylenUiComponentKindsTable {
+    // Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes.
+    HaylenResult (*add)(void* self, HaylenString kind, uint32_t type, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a kind.
+    HaylenResult (*remove)(void* self, HaylenHandle component, HaylenError* error);
+} HaylenUiComponentKindsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiLayersTable`.
+static const char HAYLEN_UI_LAYERS_SERVICE[] = "haylen.ui.Layers";
+
+// The layers that plugins add to the layer stack of the UI.
+typedef struct HaylenUiLayersTable {
+    // Adds a layer at an order under an owner whose end removes it.
+    HaylenResult (*add)(void* self, HaylenObject layer, int32_t order, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a layer.
+    HaylenResult (*remove)(void* self, HaylenHandle layer, HaylenError* error);
+} HaylenUiLayersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiAccessibilityProvidersTable`.
+static const char HAYLEN_UI_ACCESSIBILITY_PROVIDERS_SERVICE[] = "haylen.ui.AccessibilityProviders";
+
+// The providers of what screen readers read for what plugins draw without nodes of the UI.
+typedef struct HaylenUiAccessibilityProvidersTable {
+    // Adds a provider under an owner whose end removes it, whose elements join the tree of the UI as a group.
+    HaylenResult (*add)(void* self, HaylenString label, HaylenObject provider, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a provider.
+    HaylenResult (*remove)(void* self, HaylenHandle provider, HaylenError* error);
+} HaylenUiAccessibilityProvidersTable;
 
 #ifdef __cplusplus
 }

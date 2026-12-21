@@ -1,0 +1,82 @@
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c7283b8d7dab069c96c7f4ca858b8af930427e3228c78c8b2949d729c28c10d6`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/ui/ComponentKindClient.hpp"
+#include "haylen/ui/PainterClient.hpp"
+
+namespace haylen::ui {
+
+// The base of an implementation of `haylen.ui.ComponentKind`, whose object fills the table of the contract with the functions of the class.
+class ComponentKindProvider {
+  public:
+    virtual ~ComponentKindProvider() = default;
+
+    ComponentKindProvider(const ComponentKindProvider&) = delete;
+    ComponentKindProvider& operator=(const ComponentKindProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] ComponentKindClient getClient() noexcept {
+        return ComponentKindClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenInstance create(const ComponentKindClient::Node& options) = 0;
+    virtual void destroy(HaylenInstance node) noexcept = 0;
+    [[nodiscard]] virtual math::Vec2 measure(HaylenInstance node, math::Vec2 available) = 0;
+    virtual void arrange(HaylenInstance node, math::Rect2D bounds) = 0;
+    virtual void paint(HaylenInstance node, PainterClient painter, math::Rect2D bounds) = 0;
+
+  protected:
+    ComponentKindProvider() = default;
+
+  private:
+    static HaylenResult createEntry(void* self, const HaylenUiComponentKindNode* options, HaylenInstance* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_UI_COMPONENT_KIND_NODE_TYPE, "haylen.ui.ComponentKind.Node"}}}, [&] {
+            core::ContractChain::requireKnown(options->header.next, static_cast<ComponentKindProvider*>(self)->getKnownChains(), ComponentKindClient::kName, "create");
+            *result = static_cast<ComponentKindProvider*>(self)->create(ComponentKindClient::Node::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static void destroyEntry(void* self, HaylenInstance node) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "destroy", {}}, [&]() noexcept { static_cast<ComponentKindProvider*>(self)->destroy(node); });
+    }
+
+    static HaylenResult measureEntry(void* self, HaylenInstance node, HaylenVec2 available, HaylenVec2* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "measure", {}}, [&] { *result = core::ContractValues::toC(static_cast<ComponentKindProvider*>(self)->measure(node, core::ContractValues::fromC(available))); });
+    }
+
+    static HaylenResult arrangeEntry(void* self, HaylenInstance node, HaylenRect bounds, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "arrange", {}}, [&] { static_cast<ComponentKindProvider*>(self)->arrange(node, core::ContractValues::fromC(bounds)); });
+    }
+
+    static HaylenResult paintEntry(void* self, HaylenInstance node, HaylenObject painter, HaylenRect bounds, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "paint", {}}, [&] { static_cast<ComponentKindProvider*>(self)->paint(node, PainterClient(painter), core::ContractValues::fromC(bounds)); });
+    }
+
+    [[nodiscard]] static const HaylenUiComponentKindTable& getTable() noexcept {
+        static constexpr HaylenUiComponentKindTable table{.create = &ComponentKindProvider::createEntry, .destroy = &ComponentKindProvider::destroyEntry, .measure = &ComponentKindProvider::measureEntry, .arrange = &ComponentKindProvider::arrangeEntry, .paint = &ComponentKindProvider::paintEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::ui

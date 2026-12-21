@@ -55,14 +55,14 @@ const haylen::core::TypeDescriptor::Property& NodeBinding::checkProperty(lua_Sta
 int NodeBinding::get(lua_State* L) {
     const haylen::ui::Component& component = checkComponent(L);
     const haylen::core::TypeDescriptor::Property& property = checkProperty(L, component);
-    lua::VariantConverter::pushProperty(L, property, property.read(&component));
+    lua::VariantConverter::pushProperty(L, property, property.read(component.getTarget()));
     return 1;
 }
 
 int NodeBinding::set(lua_State* L) {
     haylen::ui::Component& component = checkComponent(L);
     const haylen::core::TypeDescriptor::Property& property = checkProperty(L, component);
-    property.write(&component, lua::VariantConverter::read(L, 3, property.getKind()));
+    component.writeProperty(property, lua::VariantConverter::read(L, 3, property.getKind()));
     return 0;
 }
 

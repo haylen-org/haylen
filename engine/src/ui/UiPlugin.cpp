@@ -4,7 +4,10 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/ui/AccessibilityProvidersClient.hpp"
+#include "haylen/ui/ComponentKindsClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
+#include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/ThemesClient.hpp"
 
@@ -17,6 +20,9 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.provide(GuisClient::kName, guisService.getObject());
     definition.provide(ThemesClient::kName, themesService.getObject());
     definition.provide(NavigationClient::kName, navigationService.getObject());
+    definition.provide(ComponentKindsClient::kName, componentKindsService.getObject());
+    definition.provide(LayersClient::kName, layersService.getObject());
+    definition.provide(AccessibilityProvidersClient::kName, accessibilityProvidersService.getObject());
     definition.hook<&UiPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&UiPlugin::handleInput>(core::Stages::kInput);
     definition.hook<&UiPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -28,6 +34,9 @@ void UiPlugin::define(core::PluginDefinition& definition) {
 
 void UiPlugin::start(core::Engine& engine) {
     guisService.start(engine.getKernel().getLifetimes());
+    componentKindsService.start(engine);
+    layersService.start(engine);
+    accessibilityProvidersService.start(engine);
     ui.start(engine, getLifetime());
 }
 

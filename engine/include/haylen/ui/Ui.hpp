@@ -37,6 +37,7 @@
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/accessibility/AccessibilityProviders.hpp"
 #include "haylen/ui/input/InputRouter.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "haylen/ui/layers/LayerStack.hpp"
@@ -146,6 +147,10 @@ class Ui final {
     [[nodiscard]] ui::Navigation& getNavigation();
     // The kinds of nodes, which a plugin adds its own kinds to once the UI started.
     [[nodiscard]] ui::ComponentRegistry& getComponents() const;
+    // The providers of what screen readers read for what plugins draw without nodes, such as a game in a play area.
+    [[nodiscard]] ui::AccessibilityProviders& getAccessibilityProviders() noexcept {
+        return accessibilityProviders;
+    }
 
     [[nodiscard]] std::shared_ptr<ui::Gui> createGui(const core::Json& tree, ui::Placement placement = ui::Placement::Safe) const;
 
@@ -349,6 +354,7 @@ class Ui final {
     std::unique_ptr<ui::MessageView> messageView;
 
     ui::LayerStack layers;
+    ui::AccessibilityProviders accessibilityProviders;
     ui::InputRouter router{layers};
     std::shared_ptr<ui::GuiLayer> guiLayer;
     std::shared_ptr<ui::DebugLayer> debugLayer;

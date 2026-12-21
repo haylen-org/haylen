@@ -17,6 +17,8 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -445,6 +447,17 @@ class Component {
     [[nodiscard]] const KindDescriptor& getKindDescriptor() const noexcept {
         return *kindDescriptor;
     }
+
+    // The object that the accessors of the registered type of the kind read and write, which is the node itself for a kind of C++ and the object of a plugin or a script for a kind that one adds while the app runs.
+    [[nodiscard]] virtual void* getTarget() noexcept {
+        return this;
+    }
+    [[nodiscard]] virtual const void* getTarget() const noexcept {
+        return this;
+    }
+
+    // Writes a property of the registered type of the kind on the target of the node, as the Lua handles of nodes do, and lets the node take the change as a change of its GUI does.
+    void writeProperty(const core::TypeDescriptor::Property& property, const core::Variant& value);
 
     // Ends with the node, so a tween of one of its properties stops when the node goes away.
     [[nodiscard]] core::Lifetime getLifetime() const noexcept {
@@ -928,7 +941,8 @@ class Component {
     // Marks what changed, where a change of layout repaints and a change of style or of the children lays out again, and lists the node as changed in its GUI the first time.
     void invalidate(Invalidation what);
 
-    const KindDescriptor* kindDescriptor = nullptr;
+    // The registry and the nodes of a kind share its description, so a kind that leaves while its nodes still show stays described until the last one goes.
+    std::shared_ptr<const KindDescriptor> kindDescriptor;
     std::string id;
     CommonProperties common;
     std::vector<std::unique_ptr<Component>> children;

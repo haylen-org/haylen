@@ -980,12 +980,15 @@ set(HAYLEN_ENGINE_SOURCES
   src/tweens/EasingsService.cpp
   src/tweens/TweensPlugin.cpp
   src/tweens/TweensService.cpp
+  src/ui/accessibility/AccessibilityProviders.cpp
   src/ui/accessibility/AccessibilityTree.cpp
+  src/ui/AccessibilityProvidersService.cpp
   src/ui/AlertScreen.cpp
   src/ui/Anchor.cpp
   src/ui/AnchoredLayout.cpp
   src/ui/Backend.cpp
   src/ui/Component.cpp
+  src/ui/ComponentKindsService.cpp
   src/ui/ComponentRegistry.cpp
   src/ui/components/BuiltInComponents.cpp
   src/ui/components/buttons/Button.cpp
@@ -1080,6 +1083,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/CollectionItems.cpp
   src/ui/CollectionSource.cpp
   src/ui/Context.cpp
+  src/ui/ContractAccessibility.cpp
+  src/ui/ContractComponent.cpp
+  src/ui/ContractLayer.cpp
+  src/ui/ContractPainter.cpp
   src/ui/DisplayList.cpp
   src/ui/DragSession.cpp
   src/ui/editing/EditableText.cpp
@@ -1113,6 +1120,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/layers/GuiLayer.cpp
   src/ui/layers/Layer.cpp
   src/ui/layers/LayerStack.cpp
+  src/ui/LayersService.cpp
   src/ui/layout/Constraints.cpp
   src/ui/layout/DirectionalInsets.cpp
   src/ui/layout/LayoutCache.cpp

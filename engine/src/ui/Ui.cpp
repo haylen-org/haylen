@@ -173,6 +173,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value) {
         .textEditMenuView = *textEditMenuView,
         .messageView = *messageView,
         .layers = layers,
+        .accessibilityProviders = accessibilityProviders,
         .guiLayer = *guiLayer,
         .debugLayer = *debugLayer,
     });

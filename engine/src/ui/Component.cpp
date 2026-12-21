@@ -388,6 +388,17 @@ core::Json Component::getProperties() const {
     return kindDescriptor->write(*this);
 }
 
+// The properties of a kind of C++ settle as the accessors of their type write them, and those of a kind added while the app runs settle here, since their accessors write an object of a plugin or a script.
+void Component::writeProperty(const core::TypeDescriptor::Property& property, const core::Variant& value) {
+    property.write(getTarget(), value);
+    for (const KindDescriptor::Property& described : kindDescriptor->getProperties()) {
+        if (described.getContext() == &property) {
+            settleChange(described);
+            return;
+        }
+    }
+}
+
 void Component::settleChange(const KindDescriptor::Property& property) {
     const PropertyReader changed(getKind(), property.getName());
     completeProperties(changed);

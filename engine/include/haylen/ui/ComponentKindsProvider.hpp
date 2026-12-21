@@ -1,0 +1,60 @@
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6d57f3e4c3eea2abdcfccd15f7165c30c410977865700f170c87d059d89ae715`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/ui/ComponentKindClient.hpp"
+#include "haylen/ui/ComponentKindsClient.hpp"
+
+namespace haylen::ui {
+
+// The base of an implementation of `haylen.ui.ComponentKinds`, whose object fills the table of the contract with the functions of the class.
+class ComponentKindsProvider {
+  public:
+    virtual ~ComponentKindsProvider() = default;
+
+    ComponentKindsProvider(const ComponentKindsProvider&) = delete;
+    ComponentKindsProvider& operator=(const ComponentKindsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] ComponentKindsClient getClient() noexcept {
+        return ComponentKindsClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(std::string_view kind, std::uint32_t type, ComponentKindClient component, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle component) = 0;
+
+  protected:
+    ComponentKindsProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenString kind, uint32_t type, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "add", {}}, [&] { *result = static_cast<ComponentKindsProvider*>(self)->add(core::ContractValues::fromC(kind), type, ComponentKindClient(component), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle component, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "remove", {}}, [&] { static_cast<ComponentKindsProvider*>(self)->remove(component); });
+    }
+
+    [[nodiscard]] static const HaylenUiComponentKindsTable& getTable() noexcept {
+        static constexpr HaylenUiComponentKindsTable table{.add = &ComponentKindsProvider::addEntry, .remove = &ComponentKindsProvider::removeEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::ui

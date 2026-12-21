@@ -25,6 +25,7 @@
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Transform.hpp"
+#include "haylen/ui/accessibility/AccessibilityProviders.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/layers/LayerStack.hpp"
@@ -40,7 +41,7 @@
 
 namespace haylen::ui {
 
-GuiHost::GuiHost(const Parts& parts) : context(parts.context), backend(parts.backend), focus(parts.focus), navigation(parts.navigation), images(parts.images), presentationView(parts.presentationView), textHandlesView(parts.textHandlesView), textEditMenuView(parts.textEditMenuView), messageView(parts.messageView), layers(parts.layers), guiLayer(parts.guiLayer), debugLayer(parts.debugLayer) {}
+GuiHost::GuiHost(const Parts& parts) : context(parts.context), backend(parts.backend), focus(parts.focus), navigation(parts.navigation), images(parts.images), presentationView(parts.presentationView), textHandlesView(parts.textHandlesView), textEditMenuView(parts.textEditMenuView), messageView(parts.messageView), layers(parts.layers), accessibilityProviders(parts.accessibilityProviders), guiLayer(parts.guiLayer), debugLayer(parts.debugLayer) {}
 
 void GuiHost::add(Mounted entry) {
     entry.order = nextOrder++;
@@ -486,6 +487,7 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
     messageView.draw(navigation.getMessages(), getMessageArea());
     if (context.getAccessibility().isEnabled()) {
         layers.describeAccessibility(context.getAccessibility(), context);
+        accessibilityProviders.describe(context.getAccessibility(), context, backend.getDisplayRect());
     }
 
     // The GUIs that no view shows, such as those of a covered scene, hear that they stopped backend.

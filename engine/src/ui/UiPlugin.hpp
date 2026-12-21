@@ -3,13 +3,16 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "ui/AccessibilityProvidersService.hpp"
+#include "ui/ComponentKindsService.hpp"
 #include "ui/GuisService.hpp"
+#include "ui/LayersService.hpp"
 #include "ui/NavigationService.hpp"
 #include "ui/ThemesService.hpp"
 
 namespace haylen::ui {
 
-// The built-in plugin `haylen.ui`, which owns the UI of an engine and runs it in the stages of the frame. C++ reaches the UI as the source-only service `ui::Ui`, and plugins of every language reach the GUIs, the themes and the navigation through `haylen.ui.Guis`, `haylen.ui.Themes` and `haylen.ui.Navigation`.
+// The built-in plugin `haylen.ui`, which owns the UI of an engine and runs it in the stages of the frame. C++ reaches the UI as the source-only service `ui::Ui`, and plugins of every language reach the GUIs, the themes, the navigation, the kinds of nodes, the layers and the accessibility providers through `haylen.ui.Guis`, `haylen.ui.Themes`, `haylen.ui.Navigation`, `haylen.ui.ComponentKinds`, `haylen.ui.Layers` and `haylen.ui.AccessibilityProviders`.
 class UiPlugin final : public core::Plugin {
   public:
     void define(core::PluginDefinition& definition) override;
@@ -29,6 +32,9 @@ class UiPlugin final : public core::Plugin {
     GuisService guisService{ui};
     ThemesService themesService{ui};
     NavigationService navigationService{ui};
+    ComponentKindsService componentKindsService{ui};
+    LayersService layersService{ui};
+    AccessibilityProvidersService accessibilityProvidersService{ui};
 };
 
 } // namespace haylen::ui

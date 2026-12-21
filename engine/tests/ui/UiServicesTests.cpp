@@ -1,25 +1,185 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <deque>
 #include <functional>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "core/VariantJson.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/TypeAccessorsProvider.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/TypesClient.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/AccessibilityClient.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/ui/AccessibilityElementsClient.hpp"
+#include "haylen/ui/AccessibilityProviderProvider.hpp"
+#include "haylen/ui/AccessibilityProvidersClient.hpp"
+#include "haylen/ui/ComponentKindProvider.hpp"
+#include "haylen/ui/ComponentKindsClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
+#include "haylen/ui/LayerProvider.hpp"
+#include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
+#include "haylen/ui/PainterClient.hpp"
 #include "haylen/ui/ThemesClient.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "runtime/Process.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
 
+// Plugins of every language reach the GUIs, the themes, the navigation, the kinds of nodes, the layers and what screen readers read through the services of the contract.
 class UiServicesTest : public ::testing::Test, public test::UiFixture {
   protected:
+    // The object of a node of the dial kind, whose level its plugin keeps.
+    struct Dial {
+        double level = 0.0;
+        math::Rect2D arranged{};
+    };
+
+    // The accessors of the type `test.Dial`, which read and write the level of a dial.
+    class DialAccessors final : public core::TypeAccessorsProvider {
+      public:
+        [[nodiscard]] const core::Variant& read(HaylenInstance target, std::uint32_t) override {
+            value = core::Variant::fromNumber(static_cast<const Dial*>(target.pointer)->level);
+            return value;
+        }
+        void write(HaylenInstance target, std::uint32_t, const core::Variant& written) override {
+            static_cast<Dial*>(target.pointer)->level = written.getNumber();
+        }
+        [[nodiscard]] const core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
+            return value;
+        }
+        [[nodiscard]] bool isValid(HaylenInstance) noexcept override {
+            return true;
+        }
+
+      private:
+        core::Variant value;
+    };
+
+    // A kind of nodes that a plugin draws itself: a bar as wide as its level, which keeps the dials it made.
+    class DialKind final : public ComponentKindProvider {
+      public:
+        explicit DialKind(std::uint32_t dialType) noexcept : type(dialType) {}
+
+        [[nodiscard]] HaylenInstance create(const ComponentKindClient::Node&) override {
+            dials.emplace_back();
+            return {.type = type, .pointer = &dials.back()};
+        }
+        void destroy(HaylenInstance) noexcept override {
+            ++destroyed;
+        }
+        [[nodiscard]] math::Vec2 measure(HaylenInstance node, math::Vec2) override {
+            return {static_cast<float>(static_cast<const Dial*>(node.pointer)->level) * 20.0F, 30.0F};
+        }
+        void arrange(HaylenInstance node, math::Rect2D bounds) override {
+            static_cast<Dial*>(node.pointer)->arranged = bounds;
+        }
+        void paint(HaylenInstance, PainterClient painter, math::Rect2D bounds) override {
+            painter.fillRect(bounds, 4.0F, kColor);
+        }
+
+        static constexpr math::Color kColor{0.2F, 0.6F, 0.9F, 1.0F};
+        std::uint32_t type = 0;
+        std::deque<Dial> dials;
+        int destroyed = 0;
+    };
+
+    // A layer of a plugin over an area, which takes the pointer there, keeps the phases it heard and paints its area.
+    class Cover final : public LayerProvider {
+      public:
+        explicit Cover(const math::Rect2D& coverArea) noexcept : area(coverArea) {}
+
+        [[nodiscard]] bool hitTest(math::Vec2 point) noexcept override {
+            return area.contains(point);
+        }
+        [[nodiscard]] bool handlePointer(const LayerClient::Pointer& event) override {
+            phases.push_back(event.phase);
+            return area.contains(event.position);
+        }
+        [[nodiscard]] bool handleKey(const LayerClient::Key&) override {
+            return false;
+        }
+        [[nodiscard]] bool handleAction(const LayerClient::Action&) override {
+            return false;
+        }
+        void draw(PainterClient painter) override {
+            painter.fillRect(area, 0.0F, kColor);
+            ++draws;
+        }
+        [[nodiscard]] bool isAnimating() noexcept override {
+            return false;
+        }
+
+        static constexpr math::Color kColor{0.9F, 0.3F, 0.1F, 1.0F};
+        math::Rect2D area;
+        std::vector<LayerClient::PointerPhase> phases;
+        int draws = 0;
+    };
+
+    // What screen readers read of a radar that a plugin draws, one blip, and the actions they asked of it.
+    class Radar final : public AccessibilityProviderProvider {
+      public:
+        void describe(AccessibilityElementsClient elements) override {
+            elements.add({.id = 7, .bounds = {20.0F, 20.0F, 40.0F, 40.0F}, .role = platform::AccessibilityClient::Role::Button, .label = "Blip", .actions = platform::AccessibilityElement::Activate});
+        }
+        [[nodiscard]] bool perform(std::uint64_t element, platform::AccessibilityClient::Action action) override {
+            performed.emplace_back(element, action);
+            return true;
+        }
+
+        std::vector<std::pair<std::uint64_t, platform::AccessibilityClient::Action>> performed;
+    };
+
+    // Registers the type of the dials with the level as a property that tools write.
+    [[nodiscard]] std::uint32_t addDialType() {
+        const std::array<HaylenCoreTypesProperty, 1> properties{core::TypesClient::Property::toC({.name = "level", .kind = core::TypesClient::Kind::Number, .access = core::TypesClient::Access::ReadWrite})};
+        const core::TypesClient types = getEngine().getClient<core::TypesClient>();
+        return types.add({.name = "test.Dial", .category = core::TypesClient::Category::Object, .properties = properties}, accessors.getClient());
+    }
+
+    [[nodiscard]] bool drewColor(math::Color color) {
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        return std::ranges::any_of(drawn.shapes, [&](const graphics2d::Shape& shape) { return shape.color == color; });
+    }
+
+    [[nodiscard]] const platform::AccessibilityElement& getElement(std::string_view label) {
+        const auto& trees = getFixture().device().getAccessibilityTrees();
+        if (trees.empty()) {
+            throw std::runtime_error("The platform received no accessibility tree.");
+        }
+
+        const std::vector<platform::AccessibilityElement>& elements = trees.back().elements;
+        const auto found = std::ranges::find(elements, label, &platform::AccessibilityElement::label);
+        if (found == elements.end()) {
+            throw std::runtime_error("The accessibility tree has no element \"" + std::string(label) + "\".");
+        }
+
+        return *found;
+    }
+
     void SetUp() override {
         guis = GuisClient(getEngine().findObject(core::Names::intern(GuisClient::kName)));
         themes = ThemesClient(getEngine().findObject(core::Names::intern(ThemesClient::kName)));
@@ -43,6 +203,7 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
     GuisClient guis;
     ThemesClient themes;
     NavigationClient navigation;
+    DialAccessors accessors;
 };
 
 // A plugin mounts a GUI from a tree of nodes, sets the properties of a node, reads where it lies and unmounts it, after which its handle is stale.
@@ -90,6 +251,102 @@ TEST_F(UiServicesTest, ShowsAMessageAndGoesBackThroughTheNavigation) {
     navigation.showMessage(toVariant(R"({"text": "Saved."})"));
     EXPECT_EQ(getUi().getNavigation().getMessages().size(), 1U);
     EXPECT_EQ(resultOf([&] { navigation.showMessage(toVariant(R"({"style": "toast"})")); }), HAYLEN_RESULT_INVALID);
+}
+
+// A node of a kind of a plugin takes its typed properties from its JSON and from tools, measures and paints through the plugin, and the kind leaves with its owner.
+TEST_F(UiServicesTest, AddsAKindOfNodesThatAPluginMeasuresAndPaints) {
+    frames(1);
+    const auto lifetimes = getEngine().getClient<core::LifetimesClient>();
+    const auto kinds = getEngine().getClient<ComponentKindsClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    DialKind kind(addDialType());
+    const HaylenHandle handle = kinds.add("dial", kind.type, kind.getClient(), owner);
+
+    auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "dial", "id": "volume", "level": 3}]})");
+    frames(2);
+    ASSERT_EQ(kind.dials.size(), 1U);
+    EXPECT_DOUBLE_EQ(kind.dials.front().level, 3.0);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "volume").width, 60.0F);
+    EXPECT_FLOAT_EQ(kind.dials.front().arranged.width, 60.0F);
+    EXPECT_TRUE(drewColor(DialKind::kColor));
+
+    // A change of the property, from the GUI or from a tool through the type registry, lays the node out again.
+    gui->set("volume", {{"level", 5}});
+    frames(2);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "volume").width, 100.0F);
+    const std::optional<core::Json> properties = gui->getProperties("volume");
+    ASSERT_TRUE(properties);
+    EXPECT_EQ((*properties)["level"], 5.0);
+    EXPECT_THROW(gui->set("volume", {{"level", "loud"}}), std::invalid_argument);
+
+    const core::TypeDescriptor* type = getEngine().getTypes().find("test.Dial");
+    ASSERT_NE(type, nullptr);
+    const core::TypeDescriptor::Property* level = type->findProperty("level");
+    ASSERT_NE(level, nullptr);
+    getComponent(*gui, "volume").writeProperty(*level, core::Variant::fromNumber(1.0));
+    frames(2);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "volume").width, 20.0F);
+
+    EXPECT_TRUE(getUi().unmount(*gui));
+    gui.reset();
+    frames(2);
+    EXPECT_EQ(kind.destroyed, 1);
+
+    lifetimes.end(owner);
+    EXPECT_THROW((void)mount(R"({"kind": "dial"})"), std::invalid_argument);
+    EXPECT_EQ(resultOf([&] { kinds.remove(handle); }), HAYLEN_RESULT_STALE);
+}
+
+TEST_F(UiServicesTest, RefusesAKindThatTakesTheNameOfAnotherOrNamesNoType) {
+    frames(1);
+    const auto kinds = getEngine().getClient<ComponentKindsClient>();
+    DialKind kind(addDialType());
+    EXPECT_EQ(resultOf([&] { (void)kinds.add("button", kind.type, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)kinds.add("gauge", 1'000'000U, kind.getClient(), 0); }), HAYLEN_RESULT_NOT_FOUND);
+}
+
+// A layer of a plugin takes the pointer from the GUIs under it and paints over them until it is removed.
+TEST_F(UiServicesTest, AddsALayerThatTakesThePointerAndPaints) {
+    auto gui = mount(R"({"kind": "stack", "children": [{"kind": "button", "id": "play", "text": "Play", "width": 300, "height": 120, "align": "start"}]})");
+    frames(2);
+    const auto layers = getEngine().getClient<LayersClient>();
+    Cover cover(getBounds(*gui, "play"));
+    const HaylenHandle handle = layers.add(cover.getClient(), 10, 0);
+    frames(1);
+    EXPECT_GT(cover.draws, 0);
+
+    click(cover.area.getCenter());
+    EXPECT_EQ(std::ranges::count(getEventNames(), std::string("play:click")), 0);
+    EXPECT_TRUE(std::ranges::find(cover.phases, LayerClient::PointerPhase::Down) != cover.phases.end());
+    EXPECT_TRUE(std::ranges::find(cover.phases, LayerClient::PointerPhase::Up) != cover.phases.end());
+
+    layers.remove(handle);
+    EXPECT_EQ(resultOf([&] { layers.remove(handle); }), HAYLEN_RESULT_STALE);
+    click(cover.area.getCenter());
+    EXPECT_EQ(std::ranges::count(getEventNames(), std::string("play:click")), 1);
+}
+
+// The elements of a provider lie under a group with its label, and the actions of a screen reader on them reach the provider by the ids it gave them.
+TEST_F(UiServicesTest, GraftsTheElementsOfAnAccessibilityProvider) {
+    getFixture().device().setAccessibilityTreeWanted(true);
+    frames(1);
+    const auto providers = getEngine().getClient<AccessibilityProvidersClient>();
+    Radar radar;
+    const HaylenHandle handle = providers.add("Radar", radar.getClient(), 0);
+    frames(2);
+    const platform::AccessibilityElement& blip = getElement("Blip");
+    EXPECT_EQ(blip.parent, getElement("Radar").id);
+    EXPECT_EQ(blip.role, platform::AccessibilityElement::Role::Button);
+
+    platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = blip.id, .action = platform::AccessibilityElement::Activate});
+    frames(2);
+    ASSERT_EQ(radar.performed.size(), 1U);
+    EXPECT_EQ(radar.performed.front(), std::make_pair(std::uint64_t{7}, platform::AccessibilityClient::Action::Activate));
+
+    EXPECT_EQ(resultOf([&] { (void)providers.add("", radar.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    providers.remove(handle);
+    frames(2);
+    EXPECT_THROW((void)getElement("Blip"), std::runtime_error);
 }
 
 } // namespace haylen::ui

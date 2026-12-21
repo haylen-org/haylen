@@ -21,6 +21,705 @@
       ]
     }
   ],
+  "interfaces": [
+    {
+      "name": "Painter",
+      "documentation": "What a kind of node or a layer of a plugin draws with, in units of the UI, which the UI hands it for the duration of the call that paints. The UI records what it draws and replays it in the place of the node or the layer, inside the clips of the areas that scroll around it.",
+      "functions": [
+        {
+          "name": "fillRect",
+          "documentation": "Fills a rectangle whose corners round by a radius.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "The rectangle."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "The radius of the corners, at most half the shorter side."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color."
+            }
+          ]
+        },
+        {
+          "name": "strokeRect",
+          "documentation": "Draws the outline of a rectangle whose corners round by a radius, inside its edge.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "The rectangle."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "The radius of the corners."
+            },
+            {
+              "name": "width",
+              "type": "f32",
+              "documentation": "The width of the outline."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color."
+            }
+          ]
+        },
+        {
+          "name": "fillCircle",
+          "documentation": "Fills a circle.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "center",
+              "type": "vec2",
+              "documentation": "The center of the circle."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "The radius of the circle."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color."
+            }
+          ]
+        },
+        {
+          "name": "drawLine",
+          "documentation": "Draws a straight line.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "from",
+              "type": "vec2",
+              "documentation": "Where the line starts."
+            },
+            {
+              "name": "to",
+              "type": "vec2",
+              "documentation": "Where the line ends."
+            },
+            {
+              "name": "width",
+              "type": "f32",
+              "documentation": "The width of the line."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color."
+            }
+          ]
+        },
+        {
+          "name": "drawText",
+          "documentation": "Draws a line of text in the body font of the theme, from the left of the bounds and centered between their top and bottom, cut with an ellipsis where it is wider than them.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "Where the text draws."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The text."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color."
+            }
+          ]
+        },
+        {
+          "name": "drawImage",
+          "documentation": "Draws an image of the package of the app stretched over a rectangle, which the UI loads in the background and draws once it arrived.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "path",
+              "type": "string",
+              "documentation": "The path of the image in the package, such as `icons/star.png`."
+            },
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "Where the image draws."
+            },
+            {
+              "name": "tint",
+              "type": "color",
+              "documentation": "The color that multiplies the image, white to draw it as it is."
+            }
+          ]
+        },
+        {
+          "name": "pushClip",
+          "documentation": "Clips what the painter draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "The rectangle of the clip."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "The radius of the corners."
+            }
+          ]
+        },
+        {
+          "name": "popClip",
+          "documentation": "Ends the clip that the last `pushClip` began.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "ComponentKind",
+      "documentation": "A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.",
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes the object of a new node.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Node>",
+              "documentation": "The node that the object belongs to."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object of the node, of the registered type of the kind."
+          }
+        },
+        {
+          "name": "destroy",
+          "documentation": "Destroys the object of a node that left its GUI.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "instance",
+              "documentation": "The object of the node."
+            }
+          ]
+        },
+        {
+          "name": "measure",
+          "documentation": "Returns the size that the content of the node takes within the room that the layout offers.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "instance",
+              "documentation": "The object of the node."
+            },
+            {
+              "name": "available",
+              "type": "vec2",
+              "documentation": "The room for the content, where a negative side leaves that side open."
+            }
+          ],
+          "returns": {
+            "type": "vec2",
+            "documentation": "The size of the content."
+          }
+        },
+        {
+          "name": "arrange",
+          "documentation": "Hears where the content of the node lies once the layout placed it.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "instance",
+              "documentation": "The object of the node."
+            },
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "The area of the content in units of the UI."
+            }
+          ]
+        },
+        {
+          "name": "paint",
+          "documentation": "Paints the content of the node, which the UI records again only after a property of the node changed or its layout moved it.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "instance",
+              "documentation": "The object of the node."
+            },
+            {
+              "name": "painter",
+              "type": "object<Painter>",
+              "documentation": "What the node draws with, valid during the call."
+            },
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "The area of the content in units of the UI."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Node",
+          "documentation": "What the UI tells of a node that a kind makes.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "string",
+              "documentation": "The name of the kind of the node, which tells the kinds apart when one object of a plugin serves several."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Layer",
+      "documentation": "A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.",
+      "structs": [
+        {
+          "name": "Pointer",
+          "documentation": "An event of a pointer over the UI.",
+          "fields": [
+            {
+              "name": "phase",
+              "type": "enum<PointerPhase>",
+              "documentation": "What the pointer did."
+            },
+            {
+              "name": "id",
+              "type": "u64",
+              "documentation": "The pointer, which keeps its id from its press to its release."
+            },
+            {
+              "name": "device",
+              "type": "enum<PointerDevice>",
+              "documentation": "The device of the pointer."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "Where the pointer is, in units of the UI."
+            },
+            {
+              "name": "scroll",
+              "type": "vec2",
+              "documentation": "How far a wheel or a trackpad scrolls, in points of the screen, for the phase `wheel`."
+            }
+          ]
+        },
+        {
+          "name": "Key",
+          "documentation": "A key that went down, repeated or came up.",
+          "fields": [
+            {
+              "name": "key",
+              "type": "string",
+              "documentation": "The name of the key, such as `enter` or `a`, as `haylen.input` names it."
+            },
+            {
+              "name": "down",
+              "type": "bool",
+              "documentation": "Whether the key went down or repeated, rather than came up."
+            },
+            {
+              "name": "repeat",
+              "type": "bool",
+              "documentation": "Whether the key repeats while it is held."
+            },
+            {
+              "name": "modifiers",
+              "type": "u32",
+              "documentation": "The modifier keys held, the bits of `Modifier`."
+            },
+            {
+              "name": "cancelled",
+              "type": "bool",
+              "documentation": "Whether a press that the layer took ended without its release, such as when the window lost the focus."
+            }
+          ]
+        },
+        {
+          "name": "Action",
+          "documentation": "An action of the navigation of the UI that a key, a gamepad or a remote pressed or released.",
+          "fields": [
+            {
+              "name": "action",
+              "type": "enum<NavigationAction>",
+              "documentation": "The action."
+            },
+            {
+              "name": "down",
+              "type": "bool",
+              "documentation": "Whether the action was pressed, rather than released."
+            },
+            {
+              "name": "cancelled",
+              "type": "bool",
+              "documentation": "Whether a press that the layer took ended without its release, such as when the window lost the focus."
+            }
+          ]
+        }
+      ],
+      "enums": [
+        {
+          "name": "PointerPhase",
+          "documentation": "What a pointer did.",
+          "values": [
+            {
+              "name": "down",
+              "documentation": "It pressed."
+            },
+            {
+              "name": "move",
+              "documentation": "It moved, pressed or not."
+            },
+            {
+              "name": "up",
+              "documentation": "It released."
+            },
+            {
+              "name": "cancel",
+              "documentation": "Its press ended without a release, such as when a layer above took it."
+            },
+            {
+              "name": "wheel",
+              "documentation": "A wheel or a trackpad scrolled under it."
+            },
+            {
+              "name": "enter",
+              "documentation": "It came over the UI, such as a mouse that entered the window or a pen that came near the screen."
+            },
+            {
+              "name": "leave",
+              "documentation": "It left the UI."
+            }
+          ]
+        },
+        {
+          "name": "PointerDevice",
+          "documentation": "The device of a pointer.",
+          "values": [
+            {
+              "name": "mouse",
+              "documentation": "A mouse or a trackpad."
+            },
+            {
+              "name": "touch",
+              "documentation": "A finger."
+            },
+            {
+              "name": "pen",
+              "documentation": "A pen."
+            }
+          ]
+        },
+        {
+          "name": "Modifier",
+          "documentation": "The bits of the modifier keys held with a key.",
+          "values": [
+            {
+              "name": "shift",
+              "documentation": "The shift key, the bit 1."
+            },
+            {
+              "name": "control",
+              "documentation": "The control key, the bit 2."
+            },
+            {
+              "name": "alt",
+              "documentation": "The alt or option key, the bit 4."
+            },
+            {
+              "name": "super",
+              "documentation": "The command, Windows or super key, the bit 8."
+            }
+          ]
+        },
+        {
+          "name": "NavigationAction",
+          "documentation": "The actions that move through the UI and use what has the focus.",
+          "values": [
+            {
+              "name": "accept",
+              "documentation": "Uses what has the focus."
+            },
+            {
+              "name": "cancel",
+              "documentation": "Goes back or closes."
+            },
+            {
+              "name": "left",
+              "documentation": "Moves the focus left."
+            },
+            {
+              "name": "right",
+              "documentation": "Moves the focus right."
+            },
+            {
+              "name": "up",
+              "documentation": "Moves the focus up."
+            },
+            {
+              "name": "down",
+              "documentation": "Moves the focus down."
+            },
+            {
+              "name": "menu",
+              "documentation": "Opens the menu."
+            },
+            {
+              "name": "focus",
+              "documentation": "Moves the focus between the game and the UI."
+            },
+            {
+              "name": "pagePrevious",
+              "documentation": "Goes to the previous page or tab."
+            },
+            {
+              "name": "pageNext",
+              "documentation": "Goes to the next page or tab."
+            },
+            {
+              "name": "first",
+              "documentation": "Goes to the first item."
+            },
+            {
+              "name": "last",
+              "documentation": "Goes to the last item."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "hitTest",
+          "documentation": "Returns whether what the layer drew in the last frame covers a point, which is what the person saw.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "point",
+              "type": "vec2",
+              "documentation": "The point in units of the UI."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the layer covers the point."
+          }
+        },
+        {
+          "name": "handlePointer",
+          "documentation": "Hears an event of a pointer and returns whether the layer takes it. A layer that lets a press pass sends it on to the layers below.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "event",
+              "type": "struct<Pointer>",
+              "documentation": "The event."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the layer takes the event."
+          }
+        },
+        {
+          "name": "handleKey",
+          "documentation": "Hears a key and returns whether the layer takes it.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "event",
+              "type": "struct<Key>",
+              "documentation": "The event."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the layer takes the event."
+          }
+        },
+        {
+          "name": "handleAction",
+          "documentation": "Hears an action of the navigation and returns whether the layer takes it.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "event",
+              "type": "struct<Action>",
+              "documentation": "The event."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the layer takes the event."
+          }
+        },
+        {
+          "name": "draw",
+          "documentation": "Draws the layer in its turn, after the layers under it.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "painter",
+              "type": "object<Painter>",
+              "documentation": "What the layer draws with, valid during the call."
+            }
+          ]
+        },
+        {
+          "name": "isAnimating",
+          "documentation": "Returns whether what the layer shows still moves, so an app that redraws on change keeps drawing frames.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the layer moves."
+          }
+        }
+      ]
+    },
+    {
+      "name": "AccessibilityElements",
+      "documentation": "Where an accessibility provider adds the elements that screen readers read for what it draws, which the UI hands it for the duration of the call.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an element, whose id the provider gives and keeps from frame to frame, so the platform follows it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "element",
+              "type": "struct<platform.Accessibility.Element>",
+              "documentation": "The element, in units of the UI, whose `parent` is 0 for an element at the root of the provider and whose `order` is unused."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AccessibilityProvider",
+      "documentation": "What screen readers read for something that a plugin draws without nodes of the UI, such as a layer of its own or a game in a play area, and how it answers their actions.",
+      "functions": [
+        {
+          "name": "describe",
+          "documentation": "Adds the elements of this frame, which the UI asks for only while the platform or the app wants the tree and compares with those of the last frame, so the platform hears only what changed.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "elements",
+              "type": "object<AccessibilityElements>",
+              "documentation": "Where the elements go, valid during the call."
+            }
+          ]
+        },
+        {
+          "name": "perform",
+          "documentation": "Performs an action that a screen reader asked of an element of the provider, and returns whether it did.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "element",
+              "type": "u64",
+              "documentation": "The id of the element."
+            },
+            {
+              "name": "action",
+              "type": "enum<platform.Accessibility.Action>",
+              "documentation": "The action."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the provider performed the action."
+          }
+        }
+      ]
+    }
+  ],
   "services": [
     {
       "name": "Guis",
@@ -264,6 +963,168 @@
               "name": "properties",
               "type": "variant",
               "documentation": "The properties of the message."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ComponentKinds",
+      "kind": "registry",
+      "documentation": "The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{\"kind\": \"gauge\", \"level\": 0.5}`.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "kind",
+              "type": "string",
+              "documentation": "The name of the kind in `camelCase`, which no other kind takes, such as `gauge`."
+            },
+            {
+              "name": "type",
+              "type": "u32",
+              "documentation": "The id of the registered type of the objects of the nodes, which `haylen.core.Types` gave."
+            },
+            {
+              "name": "component",
+              "type": "object<ComponentKind>",
+              "documentation": "The kind."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<ComponentKind>",
+            "documentation": "The handle of the kind, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a kind.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "component",
+              "type": "handle<ComponentKind>",
+              "documentation": "The handle of the kind."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Layers",
+      "kind": "registry",
+      "documentation": "The layers that plugins add to the layer stack of the UI.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a layer at an order under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "layer",
+              "type": "object<Layer>",
+              "documentation": "The layer."
+            },
+            {
+              "name": "order",
+              "type": "i32",
+              "documentation": "The place of the layer, under the GUIs of the app below 0 and over them above 0, where layers of the same order draw in the order they were added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the layer, or 0 for a layer that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Layer>",
+            "documentation": "The handle of the layer, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a layer.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "layer",
+              "type": "handle<Layer>",
+              "documentation": "The handle of the layer."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AccessibilityProviders",
+      "kind": "registry",
+      "documentation": "The providers of what screen readers read for what plugins draw without nodes of the UI.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a provider under an owner whose end removes it, whose elements join the tree of the UI as a group.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "label",
+              "type": "string",
+              "documentation": "The label of the group of the elements, such as `Map`."
+            },
+            {
+              "name": "provider",
+              "type": "object<AccessibilityProvider>",
+              "documentation": "The provider."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the provider, or 0 for a provider that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<AccessibilityProvider>",
+            "documentation": "The handle of the provider, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a provider.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "provider",
+              "type": "handle<AccessibilityProvider>",
+              "documentation": "The handle of the provider."
             }
           ]
         }

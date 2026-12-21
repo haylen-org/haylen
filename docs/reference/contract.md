@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 80 of the contract.
+The engine follows version 83 of the contract.
 
 ## The context content
 
@@ -3220,6 +3220,159 @@ Where a GUI lays out its root: inside the safe area, over the whole visible scre
 | `screen` | Over the whole visible screen. |
 | `region` | Inside the area of a node of another GUI, such as the middle between the bars of an app, where only the navigation mounts the GUI of a screen. |
 
+### `haylen.ui.Painter`
+
+An interface. What a kind of node or a layer of a plugin draws with, in units of the UI, which the UI hands it for the duration of the call that paints. The UI records what it draws and replays it in the place of the node or the layer, inside the clips of the areas that scroll around it. The C++ layer calls it through `ui::PainterClient` and implements it through `ui::PainterProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `fillRect(bounds: rect, radius: f32, color: color)` | Nothing | `frame` | None | Fills a rectangle whose corners round by a radius. |
+| `strokeRect(bounds: rect, radius: f32, width: f32, color: color)` | Nothing | `frame` | None | Draws the outline of a rectangle whose corners round by a radius, inside its edge. |
+| `fillCircle(center: vec2, radius: f32, color: color)` | Nothing | `frame` | None | Fills a circle. |
+| `drawLine(from: vec2, to: vec2, width: f32, color: color)` | Nothing | `frame` | None | Draws a straight line. |
+| `drawText(bounds: rect, text: string, color: color)` | Nothing | `frame` | `failed` | Draws a line of text in the body font of the theme, from the left of the bounds and centered between their top and bottom, cut with an ellipsis where it is wider than them. |
+| `drawImage(path: string, bounds: rect, tint: color)` | Nothing | `frame` | `failed` | Draws an image of the package of the app stretched over a rectangle, which the UI loads in the background and draws once it arrived. |
+| `pushClip(bounds: rect, radius: f32)` | Nothing | `frame` | None | Clips what the painter draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`. |
+| `popClip()` | Nothing | `frame` | `invalid` | Ends the clip that the last `pushClip` began. |
+
+### `haylen.ui.ComponentKind`
+
+An interface. A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made. The C++ layer calls it through `ui::ComponentKindClient` and implements it through `ui::ComponentKindProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(options: struct<Node>)` | `instance` | `frame` | `failed`, `unsupported` | Makes the object of a new node. |
+| `destroy(node: instance)` | Nothing | `frame` | None | Destroys the object of a node that left its GUI. |
+| `measure(node: instance, available: vec2)` | `vec2` | `frame` | `failed` | Returns the size that the content of the node takes within the room that the layout offers. |
+| `arrange(node: instance, bounds: rect)` | Nothing | `frame` | `failed` | Hears where the content of the node lies once the layout placed it. |
+| `paint(node: instance, painter: object<Painter>, bounds: rect)` | Nothing | `frame` | `failed` | Paints the content of the node, which the UI records again only after a property of the node changed or its layout moved it. |
+
+#### The struct `ComponentKind.Node` of ui
+
+What the UI tells of a node that a kind makes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `string` | The name of the kind of the node, which tells the kinds apart when one object of a plugin serves several. |
+
+### `haylen.ui.Layer`
+
+An interface. A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released. The C++ layer calls it through `ui::LayerClient` and implements it through `ui::LayerProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `hitTest(point: vec2)` | `bool` | `frame` | None | Returns whether what the layer drew in the last frame covers a point, which is what the person saw. |
+| `handlePointer(event: struct<Pointer>)` | `bool` | `frame` | `failed`, `unsupported` | Hears an event of a pointer and returns whether the layer takes it. A layer that lets a press pass sends it on to the layers below. |
+| `handleKey(event: struct<Key>)` | `bool` | `frame` | `failed`, `unsupported` | Hears a key and returns whether the layer takes it. |
+| `handleAction(event: struct<Action>)` | `bool` | `frame` | `failed`, `unsupported` | Hears an action of the navigation and returns whether the layer takes it. |
+| `draw(painter: object<Painter>)` | Nothing | `frame` | `failed` | Draws the layer in its turn, after the layers under it. |
+| `isAnimating()` | `bool` | `frame` | None | Returns whether what the layer shows still moves, so an app that redraws on change keeps drawing frames. |
+
+#### The enum `Layer.PointerPhase` of ui
+
+What a pointer did.
+
+| Value | Description |
+| --- | --- |
+| `down` | It pressed. |
+| `move` | It moved, pressed or not. |
+| `up` | It released. |
+| `cancel` | Its press ended without a release, such as when a layer above took it. |
+| `wheel` | A wheel or a trackpad scrolled under it. |
+| `enter` | It came over the UI, such as a mouse that entered the window or a pen that came near the screen. |
+| `leave` | It left the UI. |
+
+#### The enum `Layer.PointerDevice` of ui
+
+The device of a pointer.
+
+| Value | Description |
+| --- | --- |
+| `mouse` | A mouse or a trackpad. |
+| `touch` | A finger. |
+| `pen` | A pen. |
+
+#### The enum `Layer.Modifier` of ui
+
+The bits of the modifier keys held with a key.
+
+| Value | Description |
+| --- | --- |
+| `shift` | The shift key, the bit 1. |
+| `control` | The control key, the bit 2. |
+| `alt` | The alt or option key, the bit 4. |
+| `super` | The command, Windows or super key, the bit 8. |
+
+#### The enum `Layer.NavigationAction` of ui
+
+The actions that move through the UI and use what has the focus.
+
+| Value | Description |
+| --- | --- |
+| `accept` | Uses what has the focus. |
+| `cancel` | Goes back or closes. |
+| `left` | Moves the focus left. |
+| `right` | Moves the focus right. |
+| `up` | Moves the focus up. |
+| `down` | Moves the focus down. |
+| `menu` | Opens the menu. |
+| `focus` | Moves the focus between the game and the UI. |
+| `pagePrevious` | Goes to the previous page or tab. |
+| `pageNext` | Goes to the next page or tab. |
+| `first` | Goes to the first item. |
+| `last` | Goes to the last item. |
+
+#### The struct `Layer.Pointer` of ui
+
+An event of a pointer over the UI.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `phase` | `enum<PointerPhase>` | What the pointer did. |
+| `id` | `u64` | The pointer, which keeps its id from its press to its release. |
+| `device` | `enum<PointerDevice>` | The device of the pointer. |
+| `position` | `vec2` | Where the pointer is, in units of the UI. |
+| `scroll` | `vec2` | How far a wheel or a trackpad scrolls, in points of the screen, for the phase `wheel`. |
+
+#### The struct `Layer.Key` of ui
+
+A key that went down, repeated or came up.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `key` | `string` | The name of the key, such as `enter` or `a`, as `haylen.input` names it. |
+| `down` | `bool` | Whether the key went down or repeated, rather than came up. |
+| `repeat` | `bool` | Whether the key repeats while it is held. |
+| `modifiers` | `u32` | The modifier keys held, the bits of `Modifier`. |
+| `cancelled` | `bool` | Whether a press that the layer took ended without its release, such as when the window lost the focus. |
+
+#### The struct `Layer.Action` of ui
+
+An action of the navigation of the UI that a key, a gamepad or a remote pressed or released.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `action` | `enum<NavigationAction>` | The action. |
+| `down` | `bool` | Whether the action was pressed, rather than released. |
+| `cancelled` | `bool` | Whether a press that the layer took ended without its release, such as when the window lost the focus. |
+
+### `haylen.ui.AccessibilityElements`
+
+An interface. Where an accessibility provider adds the elements that screen readers read for what it draws, which the UI hands it for the duration of the call. The C++ layer calls it through `ui::AccessibilityElementsClient` and implements it through `ui::AccessibilityElementsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(element: struct<platform.Accessibility.Element>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds an element, whose id the provider gives and keeps from frame to frame, so the platform follows it. |
+
+### `haylen.ui.AccessibilityProvider`
+
+An interface. What screen readers read for something that a plugin draws without nodes of the UI, such as a layer of its own or a game in a play area, and how it answers their actions. The C++ layer calls it through `ui::AccessibilityProviderClient` and implements it through `ui::AccessibilityProviderProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `describe(elements: object<AccessibilityElements>)` | Nothing | `frame` | `failed` | Adds the elements of this frame, which the UI asks for only while the platform or the app wants the tree and compares with those of the last frame, so the platform hears only what changed. |
+| `perform(element: u64, action: enum<platform.Accessibility.Action>)` | `bool` | `frame` | `failed` | Performs an action that a screen reader asked of an element of the provider, and returns whether it did. |
+
 ### `haylen.ui.Guis`
 
 A singleton service. The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player. The C++ layer calls it through `ui::GuisClient` and implements it through `ui::GuisProvider`.
@@ -3269,6 +3422,33 @@ A singleton service. The navigation between the screens of the app: its stacks, 
 | `canGoBack()` | `bool` | `frame` | `failed` | Tells whether a back of the system would act inside the app, such as popping a stack or dismissing a presentation, instead of leaving it. |
 | `goBack()` | `bool` | `frame` | `failed` | Goes back through the layers from the top, as the back of the system does. A failure of the `back` hook of a screen fails the call. |
 | `showMessage(properties: variant)` | Nothing | `frame` | `invalid` | Shows a toast, a snackbar or a banner above every GUI, from a map of the properties of the message, such as `text` and `style`. |
+
+### `haylen.ui.ComponentKinds`
+
+A registry service. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`. The C++ layer calls it through `ui::ComponentKindsClient` and implements it through `ui::ComponentKindsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(kind: string, type: u32, component: object<ComponentKind>, owner: owner)` | `handle<ComponentKind>` | `frame` | `invalid`, `notFound`, `stale` | Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes. |
+| `remove(component: handle<ComponentKind>)` | Nothing | `frame` | `stale` | Removes a kind. |
+
+### `haylen.ui.Layers`
+
+A registry service. The layers that plugins add to the layer stack of the UI. The C++ layer calls it through `ui::LayersClient` and implements it through `ui::LayersProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(layer: object<Layer>, order: i32, owner: owner)` | `handle<Layer>` | `frame` | `invalid`, `stale` | Adds a layer at an order under an owner whose end removes it. |
+| `remove(layer: handle<Layer>)` | Nothing | `frame` | `stale` | Removes a layer. |
+
+### `haylen.ui.AccessibilityProviders`
+
+A registry service. The providers of what screen readers read for what plugins draw without nodes of the UI. The C++ layer calls it through `ui::AccessibilityProvidersClient` and implements it through `ui::AccessibilityProvidersProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(label: string, provider: object<AccessibilityProvider>, owner: owner)` | `handle<AccessibilityProvider>` | `frame` | `invalid`, `stale` | Adds a provider under an owner whose end removes it, whose elements join the tree of the UI as a group. |
+| `remove(provider: handle<AccessibilityProvider>)` | Nothing | `frame` | `stale` | Removes a provider. |
 
 ## The context viewport
 
