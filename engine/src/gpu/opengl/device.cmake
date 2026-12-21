@@ -45,6 +45,7 @@ else()
     "${HAYLEN_ENGINE_DIR}/tests/gpu/opengl/StateCacheTests.cpp"
     "${HAYLEN_ENGINE_DIR}/tests/gpu/opengl/UniformRingTests.cpp"
     "${HAYLEN_ENGINE_DIR}/tests/gpu/opengl/UploadRingTests.cpp"
+    "${HAYLEN_ENGINE_DIR}/tests/gpu/opengl/XrSessionTests.cpp"
   )
   if(WIN32)
     list(APPEND HAYLEN_GPU_OFFSCREEN_SOURCES "${HAYLEN_ENGINE_DIR}/tests/support/windows/OffscreenGlContext.cpp")

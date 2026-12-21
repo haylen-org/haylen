@@ -16,18 +16,23 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/platform/GpuApi.hpp"
 #include "haylen/xr/RuntimeProvider.hpp"
 #include "haylen/xr/SessionProvider.hpp"
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
-    // The handles of the color and the depth of the image that both views draw into.
-    static constexpr std::uint64_t kColor = 0x7E57'0001;
-    static constexpr std::uint64_t kDepth = 0x7E57'0002;
     static constexpr std::uint64_t kLayerColor = 0x7E57'1000;
+
+    // The image that both views draw into, by its graphics API and the handles of its color and its depth, which the null device takes as they come.
+    struct Image {
+        platform::GpuApi api = platform::GpuApi::None;
+        std::uint64_t color = 0x7E57'0001;
+        std::uint64_t depth = 0x7E57'0002;
+    };
 
     // A source of input that the sessions list, with the profile of its controller.
     struct Input {
@@ -72,7 +77,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             }
 
             const float left = index == 0 ? 0.0F : 1024.0F;
-            return {.kind = xr::SessionClient::TargetKind::Texture, .color = kColor, .depth = kDepth, .colorFormat = xr::SessionClient::ColorFormat::Rgba8Srgb, .depthFormat = xr::SessionClient::DepthFormat::Depth32Float, .width = 2048, .height = 1024, .layers = 1, .viewport = {left, 0.0F, 1024.0F, 1024.0F}};
+            return {.kind = xr::SessionClient::TargetKind::Texture, .api = runtime.image.api, .color = runtime.image.color, .depth = runtime.image.depth, .colorFormat = xr::SessionClient::ColorFormat::Rgba8Srgb, .depthFormat = xr::SessionClient::DepthFormat::Depth32Float, .width = 2048, .height = 1024, .layers = 1, .viewport = {left, 0.0F, 1024.0F, 1024.0F}};
         }
 
         [[nodiscard]] xr::SessionClient::Location locate(xr::SessionClient::Space target, xr::SessionClient::Space) override {
@@ -287,6 +292,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     int missed = 0;
     std::uint64_t layerCount = 0;
     bool closed = false;
+    Image image;
 
     // The sources of input of the sessions in every frame, and the pulses of their motors.
     std::vector<Input> inputs;
