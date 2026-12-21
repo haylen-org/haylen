@@ -156,11 +156,30 @@ The platform shows native views through the service `haylen.platform.NativeViews
 
 | Platform | Native views |
 | --- | --- |
-| macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS | Not provided yet, so every node shows its placeholder. |
+| macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS | Provided, with the views that the Apple parts of plugins add through `context.views`, as [Apple platforms](#apple-platforms) describes. |
 | Android | Not provided yet, so every node shows its placeholder. |
 | Web | Provided, with the views that the web modules of plugins add through `context.views.add`, as [the web](#the-web) describes. |
 | Windows and Linux | Not provided yet, so every node shows its placeholder. |
 | Headless | Not provided. The tests of the engine provide views that record their frames. |
+
+## Apple platforms
+
+On Apple platforms a view is a `UIView` or an `NSView` that the Apple part of its plugin makes, as [Apple native views](../platform/plugins.md#apple-native-views) describes. The runtime holds the views in a layer over the view of the app, clips each one to the clip of its node, rounds its corners with a mask and gives it the transform and the opacity of its node, and places every view of a frame in one transaction of Core Animation without its animations. Every Apple platform draws the app with Metal, so the stacking is `overlays`, and the overlay of each view is a view backed by a Metal layer of its own right over it, which takes no pointer.
+
+| Platform | The pointer over a view |
+| --- | --- |
+| iOS, iPadOS, Mac Catalyst and visionOS | With `cooperative`, a touch that lands on the view reaches the GUI too, and a drag that passes the slop along an axis that an area of the GUI moves goes to the GUI and cancels the touches of the view, while the gestures of the view wait until the drag is decided. A touch that lands on content of the GUI over the view goes to the GUI. |
+| macOS | AppKit hands every event of a press of the mouse to the view under it and cancels none of them, so the view keeps every click and drag that lands on it with `cooperative` as with `nativeFirst`. A click that lands on content of the GUI over the view goes to the GUI. |
+| tvOS | The remote moves the focus of the system, so the view takes the presses while its controls hold the focus. |
+
+On iOS, iPadOS, Mac Catalyst, tvOS and visionOS the focus of the system moves into a `focusable` view, and the focus that leaves its controls tells which way it left, so the focus of the GUI goes on from the node. On macOS a view that is not focused by itself stands in the key view loop between two empty views, so the Tab that leaves its last control or the Shift and Tab that leave its first control give the keyboard back to the view of the app and move the focus of the GUI on. The view of a node joins the elements of the screen reader right after the element of its node on iOS, iPadOS, tvOS, visionOS and Mac Catalyst, and inside it as its last child on macOS.
+
+A view of the `texture` mode fails, since UIKit and AppKit draw the views of the system only into the window, so a picture of a view on Apple platforms is a view of the `stream` mode, whose frames the plugin draws. Apple platforms have these limits too:
+
+| Limit | Why |
+| --- | --- |
+| A view may lie a frame apart from the GUI around it while its node moves. | The Metal layer of the app presents its frames apart from the transaction of Core Animation that moves the views. |
+| Apple TV has no web view. | The SDK of tvOS holds no `WKWebView`. |
 
 ## The web
 

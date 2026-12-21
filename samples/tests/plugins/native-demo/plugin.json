@@ -28,6 +28,7 @@
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "AVFoundation.framework"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "CoreLocation.framework"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "MapKit.framework"},
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "visionos", "macos"], "name": "WebKit.framework"},
         {"type": "apple.framework", "platforms": ["ios"], "name": "GameController.framework"},
         {
             "type": "apple.infoPlist",

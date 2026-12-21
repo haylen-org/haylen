@@ -23,10 +23,11 @@
 #import "haylen/platform/apple/HaylenScreen.h"
 #import "haylen/platform/apple/HaylenVideoStream.h"
 #import "haylen/platform/apple/HaylenVideoStreamOptions.h"
+#import "haylen/platform/apple/HaylenViews.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
-// What the runtime gives the native part of a plugin, once per plugin: its id, its parameters from `haylen.json` with the defaults of `plugin.json`, its overlay, the requirements it checks in the project of the app and the app's window. Methods, events, screens and streams take the id of the plugin in front of their names, so `addHandler("show")` answers `<id>.show`. Adding handlers and screens, emitting, covering, checking requirements and opening streams work from any thread, while the window, the view controller and the overlay belong to the main thread.
+// What the runtime gives the native part of a plugin, once per plugin: its id, its parameters from `haylen.json` with the defaults of `plugin.json`, its overlay, its native views, the requirements it checks in the project of the app and the app's window. Methods, events, screens and streams take the id of the plugin in front of their names, so `addHandler("show")` answers `<id>.show`. Adding handlers and screens, emitting, covering, checking requirements and opening streams work from any thread, while the window, the view controller, the overlay and the native views belong to the main thread.
 NS_SWIFT_SENDABLE
 @interface HaylenPluginContext : NSObject
 
@@ -34,6 +35,9 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly, copy) NSDictionary<NSString*, id>* parameters;
 @property(nonatomic, readonly) HaylenOverlay* overlay;
 @property(nonatomic, readonly) HaylenRequirements* requirements;
+
+// The native views of the plugin, which the `nativeView` nodes of the GUIs show.
+@property(nonatomic, readonly) HaylenViews* views NS_SWIFT_UI_ACTOR;
 #if TARGET_OS_OSX
 @property(nonatomic, readonly, nullable) NSWindow* window NS_SWIFT_UI_ACTOR;
 #else

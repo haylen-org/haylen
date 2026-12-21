@@ -37,7 +37,7 @@
 
 namespace haylen::platform::sdl::apple {
 
-Application::Application(std::shared_ptr<platform::apple::Accessibility> screenReaders, std::shared_ptr<platform::apple::Plugins> nativePlugins) : accessibility(std::move(screenReaders)), plugins(std::move(nativePlugins)) {}
+Application::Application(std::shared_ptr<platform::apple::Accessibility> screenReaders, std::shared_ptr<platform::apple::NativeViews> views, std::shared_ptr<platform::apple::Plugins> nativePlugins) : accessibility(std::move(screenReaders)), nativeViews(std::move(views)), plugins(std::move(nativePlugins)) {}
 
 // The parts reach the application, which lives as long as the process that keeps it among the capabilities of its runtime. The application of macOS reads the scrolls of trackpads with their phases on its own. UIKit apps take their typed text from the native field alone, and the runtime reads the scrolls of a pointer that the scene does not lock from UIKit, so the wheel of SDL reports only the scrolls of a locked pointer and of the mice of tvOS there.
 Runtime::Parts Application::getRuntimeParts() {
@@ -63,7 +63,8 @@ void Application::coverContent(NSView* content) {
 #else
 void Application::coverContent(UIView* content) {
 #endif
-    accessibility->attach(content);
+    nativeViews->attach(content);
+    accessibility->attach(content, nativeViews->getLayer());
     [plugins->getOverlay() attachToView:content];
 }
 

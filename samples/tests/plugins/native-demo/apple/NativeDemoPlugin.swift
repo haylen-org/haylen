@@ -188,6 +188,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         registerNotifications(context)
         registerRequirements(context)
         registerDependency(context)
+        NativeDemoViews.add(context)
         context.emit("loaded", payload: ["language": Self.language, "platform": Self.platform], options: .retain)
     }
 

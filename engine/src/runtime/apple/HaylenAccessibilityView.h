@@ -15,6 +15,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class HaylenNativeViewsLayer;
+
 // The view over the view of the app whose accessibility elements are the elements of the UI, which lets every touch and click through to the app. An assistive technology that asks the view for its elements, such as VoiceOver or Accessibility Inspector, makes the engine build the tree from then on.
 #if TARGET_OS_OSX
 @interface HaylenAccessibilityView : NSView
@@ -25,10 +27,11 @@ NS_ASSUME_NONNULL_BEGIN
 // Whether an assistive technology asked for the elements since the process started, or VoiceOver runs.
 @property(nonatomic, readonly) BOOL wanted;
 
+// Lies over the view of the app, and places the host of each native view of the layer right after the element of its node, so a screen reader moves from the elements of the GUI into the view and on in the order of the GUI.
 #if TARGET_OS_OSX
-- (void)attachToView:(NSView*)host;
+- (void)attachToView:(NSView*)host nativeViews:(HaylenNativeViewsLayer*)nativeViews;
 #else
-- (void)attachToView:(UIView*)host;
+- (void)attachToView:(UIView*)host nativeViews:(HaylenNativeViewsLayer*)nativeViews;
 #endif
 
 // Takes what an update of the elements of the UI changed, on the main thread, and keeps the elements, which every element object reads its frame from when a screen reader asks for it.

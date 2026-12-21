@@ -17,6 +17,7 @@
 #import "runtime/apple/HaylenOverlay+Runtime.h"
 #import "runtime/apple/HaylenRequirements+Runtime.h"
 #import "runtime/apple/HaylenVideoStream+Runtime.h"
+#import "runtime/apple/HaylenViews+Runtime.h"
 #import "runtime/apple/Screens.hpp"
 
 #if !TARGET_OS_OSX
@@ -39,6 +40,7 @@ using haylen::platform::VideoStream;
 @property(nonatomic, readwrite, copy) NSDictionary<NSString*, id>* parameters;
 @property(nonatomic, readwrite) HaylenOverlay* overlay;
 @property(nonatomic, readwrite) HaylenRequirements* requirements;
+@property(nonatomic, readwrite) HaylenViews* views;
 
 @end
 
@@ -54,6 +56,7 @@ using haylen::platform::VideoStream;
     self.parameters = values;
     self.overlay = [[HaylenOverlay alloc] initWithIdentifier:plugin layer:layer];
     self.requirements = [[HaylenRequirements alloc] initWithOwner:[NSString stringWithFormat:@"The plugin \"%@\"", plugin]];
+    self.views = [[HaylenViews alloc] initWithPlugin:plugin];
     return self;
 }
 

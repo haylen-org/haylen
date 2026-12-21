@@ -25,6 +25,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property(nonatomic, readonly) std::uint64_t identifier;
 
+// The number of the native view that the element shows, or 0, whose host the screen readers reach inside the element.
+@property(nonatomic, readonly) std::uint64_t nativeView;
+
 - (instancetype)initWithIdentifier:(std::uint64_t)identifier view:(HaylenAccessibilityView*)view;
 
 // Takes what the element is, says and can do, and answers whether its bounds, the place of its content or its clip changed since the update before, which moves the frames that the screen reader reads of it or of its children.

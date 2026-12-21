@@ -1193,6 +1193,7 @@ The same plugin in Objective-C:
 | `openVideoStream:options:`, `openAudioStream:options:` | Open the video or audio [stream](#streams) of a name, or return the one that is open. They return `nil` and log why for arguments that the stream cannot take. |
 | `emit:payload:options:`, `emit(_:payload:options:)` | Sends the event `<id>.<event>` with the `HaylenEmitOptions` `HaylenEmitOptionRetain` and `HaylenEmitOptionBatched`, `.retain` and `.batched` in Swift, which send it retained, batched or both, or none. A payload is `nil` or any value that `NSJSONSerialization` accepts, with `NSData` values that cross as bytes. |
 | `overlay` | The overlay that places native views of the plugin over the app, as [Apple overlays](#apple-overlays) describes. |
+| `views` | The native views of the plugin, which the `nativeView` nodes of the GUIs show, as [Apple native views](#apple-native-views) describes. |
 | `requirements` | The `HaylenRequirements` of the plugin, as [Apple requirements](#apple-requirements) describes. |
 | `coverApp`, `uncoverApp` | Cover the app while native UI of the plugin covers it, and end the cover, as [covering the app](#covering-the-app) describes. The covers of a plugin end when the window of the app goes away. An `uncoverApp` without a cover of the plugin is logged as an error. |
 | `viewController`, `windowScene` | The topmost view controller that the window of the app presents, or the root view controller while nothing is presented, and the window scene of the app, on iOS, tvOS and Mac Catalyst. SDKs that present UI or need a scene take them. Both are `nil` until the scene connects. |
@@ -1362,6 +1363,71 @@ let banner = context.overlay.add(bannerView, placement: placement)
 banner.update(HaylenPlacement(anchor: .top))
 banner.remove()
 ```
+
+### Apple native views
+
+The property `context.views` holds the views that the `nativeView` nodes of the GUIs show, as the [native views guide](../ui/native-views.md) describes. Its method `add:factory:`, `add(_:factory:)` in Swift, adds the view `name` and returns a `HaylenConnection` whose `disconnect` removes it, which a later factory of the name replaces too. For every node that names the plugin and `name`, the runtime calls the factory on the main thread with a `HaylenViewRequest`, and the factory returns an object of the protocol `HaylenView`, or `nil` after it failed the request with the reason. The request has these members:
+
+| Member | Meaning |
+| --- | --- |
+| `viewId`, `id` in Swift | The number of the view, which the calls of the bridge name it by in `view`. |
+| `params` | The parameters of the node as an `NSDictionary`. |
+| `mode` | How the GUI shows the view: `layered` or `stream`. |
+| `interaction` | Who takes the pointer over the view: `cooperative`, `nativeFirst` or `none`. |
+| `focusable` | Whether the view takes the focus of the keyboard. |
+| `send:data:`, `send(_:data:)` in Swift | Sends the event of the plugin with the JSON of the data, which the app hears on the node. |
+| `setPreferredSize:` | Tells the size in points that the content prefers, which a node that fits its content takes. |
+| `showStream:` | In the `stream` mode, names the video stream of the plugin that `openVideoStream:options:` opened, whose frames the node draws, and shows the view. |
+| `fail:` | Fails the view with the sentence that says why, so the node shows its placeholder. |
+
+Every member of `HaylenView` is optional, and the runtime calls them on the main thread:
+
+| Member | Meaning |
+| --- | --- |
+| `view` | The `UIView` or `NSView` of the `layered` mode, which the runtime sizes to the node and places, clips, rounds, fades and transforms with it. |
+| `setParams:` | Takes the parameters that the node holds now. |
+| `focus:` | Takes the focus of the keyboard at the first control of the view for `first` or at its last control for `last`. Without it, the runtime moves the focus of the system into the view. |
+| `setVisible:` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
+| `pointer:`, `key:`, `text:` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
+| `dispose` | Lets the view go, once its node leaves the GUI. |
+
+```swift
+// Shows a web page in every node that names the view "page" of the plugin.
+context.views.add("page") { request in
+    let page = PageView(request: request)
+    page.load(request.params["url"] as? String ?? "about:blank")
+    return page
+}
+
+@MainActor
+final class PageView: NSObject, HaylenView {
+    private let request: HaylenViewRequest
+    private let web = WKWebView(frame: .zero)
+
+    init(request: HaylenViewRequest) {
+        self.request = request
+    }
+
+    var view: UIView {
+        web
+    }
+
+    func load(_ url: String) {
+        guard let address = URL(string: url) else {
+            request.fail("The page \"\(url)\" is no address.")
+            return
+        }
+        web.load(URLRequest(url: address))
+        request.send("loaded", data: ["url": url])
+    }
+
+    func setParams(_ params: [String: Any]) {
+        load(params["url"] as? String ?? "about:blank")
+    }
+}
+```
+
+The keys that the person types while a control of a view holds the focus stay with the view, so the app does not hear them. The pointer over a part of a view that content of the GUI covers goes to the GUI.
 
 ### Info.plist keys, entitlements and resources
 

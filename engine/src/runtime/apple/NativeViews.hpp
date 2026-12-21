@@ -1,0 +1,100 @@
+#pragma once
+
+#include <TargetConditionals.h>
+
+#include <cstdint>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/platform/GpuSurface.hpp"
+#include "haylen/platform/NativeOverlayClient.hpp"
+#include "haylen/platform/NativeOverlayProvider.hpp"
+#include "haylen/platform/NativeViewClient.hpp"
+#include "haylen/platform/NativeViewProvider.hpp"
+#include "haylen/platform/NativeViewsClient.hpp"
+#include "haylen/platform/NativeViewsProvider.hpp"
+#import "haylen/platform/apple/HaylenViews.h"
+#import "runtime/apple/HaylenNativeOverlayView.h"
+#import "runtime/apple/HaylenNativeViewHost.h"
+#import "runtime/apple/HaylenNativeViewsLayer.h"
+
+namespace haylen::platform::apple {
+
+// The native views of Apple platforms, which the runtime provides as `haylen.platform.NativeViews`. Each view of the `layered` mode is the view that the factory of a plugin makes, held by a host in a layer that lies right over the content of the window of the app and under the elements of screen readers and the overlays of plugins, so the view takes the place, the clip, the rounded corners, the opacity and the transform of its node. The Metal device draws the content of the GUIs over a view into a Metal layer right over it, and a view of the `stream` mode shows only as the picture that its node draws from the video stream that its plugin names. Everything runs on the main thread, which is the frame thread.
+class NativeViews final : public NativeViewsProvider {
+  public:
+    // The distance in points that a drag travels on a `cooperative` view before an area of the GUI around it takes it, the slop of the scroll areas of the UI.
+    static constexpr double kSlop = 12.0;
+
+    [[nodiscard]] NativeViewsClient::Stacking getStacking() noexcept override;
+    [[nodiscard]] NativeOverlayClient openOverlay() override;
+    [[nodiscard]] NativeViewClient create(HaylenCallback events, const NativeViewsClient::Options& options) override;
+
+    // Returns the copy of the factory that the views keep, which names it to `removeFactory`.
+    HaylenViewFactory addFactory(NSString* plugin, NSString* name, HaylenViewFactory factory);
+
+    // Removes the factory of the view while it is the one that `addFactory` kept, so a later factory of the view stays.
+    void removeFactory(NSString* plugin, NSString* name, HaylenViewFactory factory);
+
+    // Lies over the content of the window from now on, right over the view that the GPU device draws into, before the runtime lays anything else over it.
+#if TARGET_OS_OSX
+    void attach(NSView* content);
+#else
+    void attach(UIView* content);
+#endif
+
+    // The layer that holds the hosts of the views, which the screen readers reach inside the elements of their nodes.
+    [[nodiscard]] HaylenNativeViewsLayer* getLayer() const noexcept {
+        return layer;
+    }
+
+  private:
+    // One view of a node, which ends once the node releases it.
+    class HostView final : public NativeViewProvider {
+      public:
+        explicit HostView(HaylenNativeViewHost* value);
+        ~HostView() override;
+
+        HostView(const HostView&) = delete;
+        HostView& operator=(const HostView&) = delete;
+
+        void update(const NativeViewClient::Frame& frame) override;
+        void setParams(std::string_view params) noexcept override;
+        void pointer(const NativeViewClient::Pointer& pointer) override;
+        void key(const NativeViewClient::Key& key) override;
+        void text(std::string_view text) noexcept override;
+        void focus(NativeViewClient::FocusEntry entry) noexcept override;
+        void blur() noexcept override;
+        void release() noexcept override;
+
+      private:
+        [[nodiscard]] static NSMutableDictionary<NSString*, id>* describe(const NativeViewClient::Modifiers& held);
+
+        HaylenNativeViewHost* host;
+    };
+
+    // One overlay, a Metal layer right over the view of its layer.
+    class HostOverlay final : public NativeOverlayProvider {
+      public:
+        HostOverlay(HaylenNativeOverlayView* value, HaylenNativeViewsLayer* views);
+        ~HostOverlay() override;
+
+        HostOverlay(const HostOverlay&) = delete;
+        HostOverlay& operator=(const HostOverlay&) = delete;
+
+        void update(const NativeOverlayClient::Frame& frame) override;
+        [[nodiscard]] GpuSurface getSurface() noexcept override;
+        void release() noexcept override;
+
+      private:
+        HaylenNativeOverlayView* view;
+        HaylenNativeViewsLayer* layer;
+        std::int32_t width = 1;
+        std::int32_t height = 1;
+    };
+
+    HaylenNativeViewsLayer* layer = [[HaylenNativeViewsLayer alloc] initWithFrame:CGRectZero];
+    NSMutableDictionary<NSArray<NSString*>*, HaylenViewFactory>* factories = [NSMutableDictionary dictionary];
+};
+
+} // namespace haylen::platform::apple

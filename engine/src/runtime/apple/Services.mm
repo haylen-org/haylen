@@ -58,6 +58,7 @@
 #import "runtime/apple/Gamepads.hpp"
 #import "runtime/apple/Languages.hpp"
 #import "runtime/apple/Memory.hpp"
+#import "runtime/apple/NativeViews.hpp"
 #import "runtime/apple/Network.hpp"
 #import "runtime/apple/Orientation.hpp"
 #import "runtime/apple/Plugins.hpp"
@@ -110,7 +111,10 @@ void Services::provide(RuntimePlugin& runtime) {
     const auto plugins = std::make_shared<Plugins>(bridge);
     runtime.addCapability(plugins);
     const auto accessibility = std::make_shared<Accessibility>();
-    const auto application = std::make_shared<platform::sdl::apple::Application>(accessibility, plugins);
+    const auto nativeViews = std::make_shared<NativeViews>();
+    runtime.addCapability(nativeViews);
+    runtime.provide(port::Provision::of(nativeViews));
+    const auto application = std::make_shared<platform::sdl::apple::Application>(accessibility, nativeViews, plugins);
     runtime.addCapability(application);
     runtime.addCapability(std::make_shared<sdl::Layer>(sdl::Layer{.parts = application->getRuntimeParts()}));
     const auto nativeCalls = std::make_shared<NativeCallsService>([plugins] { return plugins->getIds(); }, std::bind_front(&Bridge::dispatch, bridge), std::bind_front(&Bridge::cancel, bridge), &Plugins::reportError);

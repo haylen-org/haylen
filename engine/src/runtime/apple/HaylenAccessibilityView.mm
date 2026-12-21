@@ -6,13 +6,16 @@
 #include "haylen/math/Rect2D.hpp"
 #include "runtime/NativeWindow.hpp"
 #import "runtime/apple/HaylenAccessibilityElement.h"
+#import "runtime/apple/HaylenNativeViewHost.h"
+#import "runtime/apple/HaylenNativeViewsLayer.h"
 
 using haylen::platform::AccessibilityElements;
 
 @implementation HaylenAccessibilityView {
     std::shared_ptr<const AccessibilityElements> elements;
     NSMutableDictionary<NSNumber*, HaylenAccessibilityElement*>* known;
-    NSArray<HaylenAccessibilityElement*>* shown;
+    NSArray* shown;
+    __weak HaylenNativeViewsLayer* nativeViews;
     std::uint64_t focusedId;
     BOOL asked;
 }
@@ -30,10 +33,11 @@ using haylen::platform::AccessibilityElements;
 }
 
 #if TARGET_OS_OSX
-- (void)attachToView:(NSView*)host {
+- (void)attachToView:(NSView*)host nativeViews:(HaylenNativeViewsLayer*)views {
 #else
-- (void)attachToView:(UIView*)host {
+- (void)attachToView:(UIView*)host nativeViews:(HaylenNativeViewsLayer*)views {
 #endif
+    nativeViews = views;
     [host addSubview:self];
     [NSLayoutConstraint activateConstraints:@[
         [self.leftAnchor constraintEqualToAnchor:host.leftAnchor],
@@ -104,31 +108,44 @@ using haylen::platform::AccessibilityElements;
 }
 
 #if TARGET_OS_OSX
-// The objects of the children of an element, or of the roots for 0, in the order that a reader moves through them. Each object holds the objects of its own children and names its parent, or the view for a root, so AppKit reads lists, menus, areas that scroll and dialogs as the containers of their items. An element that no update named since the view took the elements gets its object here.
-- (NSArray<HaylenAccessibilityElement*>*)objectsOfChildrenOf:(std::uint64_t)parent {
+// The objects of the children of an element, or of the roots for 0, in the order that a reader moves through them, with the host of the native view that an element shows as its last child. Each object holds the objects of its own children and names its parent, or the view for a root, so AppKit reads lists, menus, areas that scroll and dialogs as the containers of their items. An element that no update named since the view took the elements gets its object here.
+- (NSArray*)objectsOfChildrenOf:(std::uint64_t)parent {
     id parentObject = parent != 0 ? known[@(parent)] : self;
     const std::vector<std::uint64_t> children = elements->getChildren(parent);
-    NSMutableArray<HaylenAccessibilityElement*>* objects = [NSMutableArray arrayWithCapacity:children.size()];
+    NSMutableArray* objects = [NSMutableArray arrayWithCapacity:children.size()];
     for (const std::uint64_t id : children) {
         HaylenAccessibilityElement* object = [self knownObjectOf:id];
         object.accessibilityParent = parentObject;
-        object.accessibilityChildren = [self objectsOfChildrenOf:id];
+        NSMutableArray* inside = [[self objectsOfChildrenOf:id] mutableCopy];
+        HaylenNativeViewHost* host = object.nativeView != 0 ? [nativeViews findHost:object.nativeView] : nil;
+        if (host != nil) {
+            host.accessibilityParent = object;
+            [inside addObject:host];
+        }
+
+        object.accessibilityChildren = inside;
         [objects addObject:object];
     }
 
     return objects;
 }
 #else
-// The objects of the descendants of an element, or of the whole tree for 0, in the order that a reader moves through them, each element before its children, since UIKit reads the elements of one container as a flat list. An element that no update named since the view took the elements gets its object here.
-- (NSArray<HaylenAccessibilityElement*>*)objectsOfChildrenOf:(std::uint64_t)parent {
-    NSMutableArray<HaylenAccessibilityElement*>* ordered = [NSMutableArray arrayWithCapacity:known.count];
+// The objects of the descendants of an element, or of the whole tree for 0, in the order that a reader moves through them, each element before the host of the native view that it shows and before its children, since UIKit reads the elements of one container as a flat list. An element that no update named since the view took the elements gets its object here.
+- (NSArray*)objectsOfChildrenOf:(std::uint64_t)parent {
+    NSMutableArray* ordered = [NSMutableArray arrayWithCapacity:known.count];
     [self appendChildrenOf:parent to:ordered];
     return ordered;
 }
 
-- (void)appendChildrenOf:(std::uint64_t)parent to:(NSMutableArray<HaylenAccessibilityElement*>*)ordered {
+- (void)appendChildrenOf:(std::uint64_t)parent to:(NSMutableArray*)ordered {
     for (const std::uint64_t id : elements->getChildren(parent)) {
-        [ordered addObject:[self knownObjectOf:id]];
+        HaylenAccessibilityElement* object = [self knownObjectOf:id];
+        [ordered addObject:object];
+        HaylenNativeViewHost* host = object.nativeView != 0 ? [nativeViews findHost:object.nativeView] : nil;
+        if (host != nil) {
+            [ordered addObject:host];
+        }
+
         [self appendChildrenOf:id to:ordered];
     }
 }

@@ -63,6 +63,7 @@ using haylen::platform::BoundaryGuard;
     [self describe:entry.element];
 
     textValue = entry.element.value;
+    _nativeView = entry.element.nativeView;
     const bool moved = !placed || entry.element.bounds != bounds || entry.offset != offset || entry.clipsChildren != clipsChildren;
     placed = true;
     bounds = entry.element.bounds;

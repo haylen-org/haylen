@@ -5,11 +5,11 @@
 namespace haylen::platform::apple {
 
 #if TARGET_OS_OSX
-void Accessibility::attach(NSView* host) {
+void Accessibility::attach(NSView* host, HaylenNativeViewsLayer* nativeViews) {
 #else
-void Accessibility::attach(UIView* host) {
+void Accessibility::attach(UIView* host, HaylenNativeViewsLayer* nativeViews) {
 #endif
-    [view attachToView:host];
+    [view attachToView:host nativeViews:nativeViews];
 }
 
 bool Accessibility::isTreeWanted() const noexcept {

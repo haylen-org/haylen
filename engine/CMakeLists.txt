@@ -1660,6 +1660,7 @@ elseif(APPLE)
     src/runtime/apple/Outputs.mm
     src/runtime/apple/Languages.mm
     src/runtime/apple/Memory.mm
+    src/runtime/apple/NativeViews.mm
     src/runtime/apple/Main.cpp
     src/runtime/apple/Network.mm
     src/runtime/apple/Notifications.mm
@@ -1698,6 +1699,11 @@ elseif(APPLE)
     src/runtime/apple/HaylenEngineHold.mm
     src/runtime/apple/HaylenFieldEditor.mm
     src/runtime/apple/HaylenFormFields.mm
+    src/runtime/apple/HaylenNativeOverlayView.mm
+    src/runtime/apple/HaylenNativeViewDrag.mm
+    src/runtime/apple/HaylenNativeViewHost.mm
+    src/runtime/apple/HaylenNativeViewSentinel.mm
+    src/runtime/apple/HaylenNativeViewsLayer.mm
     src/runtime/apple/HaylenOverlay.mm
     src/runtime/apple/HaylenOverlayItem.mm
     src/runtime/apple/HaylenOutputView.mm
@@ -1716,6 +1722,8 @@ elseif(APPLE)
     src/runtime/apple/HaylenVideoLoader.mm
     src/runtime/apple/HaylenThemeView.mm
     src/runtime/apple/HaylenVideoStream.mm
+    src/runtime/apple/HaylenViewRequest.mm
+    src/runtime/apple/HaylenViews.mm
     src/platform/apple/HaylenVideoStreamOptions.mm
   )
   # Apple TV has no pasteboard, so its apps keep the clipboard of SDL inside the app.

@@ -1,4 +1,4 @@
--- Views of "native-demo" in "nativeView" nodes of the layered mode inside a list that scrolls: the moving island drawn into a canvas, with a button of the GUI over its corner that takes the pointer there, and a page of the plugin in a frame, whose taps and keys stay with the page. A platform that shows no native views inside a GUI yet shows every placeholder with the sentence that says so.
+-- Views of "native-demo" in "nativeView" nodes of the layered mode inside a list that scrolls: the moving island drawn into a canvas, with a button of the GUI over its corner that takes the pointer there, and a web page of the plugin, whose taps and keys stay with the page. A platform that shows no native views inside a GUI yet shows every placeholder with the sentence that says so.
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -18,7 +18,7 @@ ui.stack{height = 260, align = 'stretch',
 
 NativeLayers.views = {
     {id = 'island', view = 'video', title = 'The island in a canvas', name = 'The canvas of the plugin shows in its node'},
-    {id = 'page', view = 'page', title = 'A page in a frame', name = 'The page of the plugin shows in its node'},
+    {id = 'page', view = 'page', title = 'A web page', name = 'The page of the plugin shows in its node'},
 }
 NativeLayers.buttonName = 'A button over a view takes the pointer there'
 NativeLayers.tapName = 'A tap on a view reaches the plugin'
