@@ -9869,6 +9869,7 @@ O `gpu::Device::Api` fica com o [KB-372](#kb-372), e o `nodes3d::ComponentType3D
 - **Complexity:** 9
 - **Dependencies:** a varredura de vocabulário do physics3d ([KB-173](#kb-173), [KB-176](#kb-176), [KB-177](#kb-177)), que fixa as palavras; [KB-367](#kb-367), pelas camadas do 2D; [KB-373](#kb-373), pelas tabelas de enum. O commit dos componentes 2D do [KB-357](#kb-357) espera este cartão, porque o componente de corpo nasce no modelo novo.
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
+- **Progress:** Os nomes com a dimensão (`World2D`, `Body2D`, `Character2D`) e a etapa 1, formas 2D como valores (`CollisionShape2D`, `Material2D`, filhos de um composto com material, filtro e sensor próprios, raios que pulam sensores), estão no `main` (0fff7433e). Faltam as etapas 2 a 7: filtro das consultas, `ContactListener2D` com a seção `physics2d`, `Backend2D`, os nomes das juntas, o componente `body2d`, os valores de matemática em Lua e o teste do vocabulário.
 
 #### Description
 
