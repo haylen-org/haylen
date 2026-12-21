@@ -4,23 +4,27 @@
 #include <stdexcept>
 #include <string>
 
-#include "haylen/2d/physics/Raycaster.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/QueryFilter2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/math/Ray2D.hpp"
 
 namespace haylen::physics2d {
 
-PathPredictor2D::Path PathPredictor2D::predict(const World2D& world, math::Vec2 position, math::Vec2 velocity, const Options& options) {
+PathPredictor2D::Path PathPredictor2D::predict(World2D& world, math::Vec2 position, math::Vec2 velocity, const Options& options) {
     if (!(options.step > 0.0F) || options.steps < 1 || options.steps > kMaxSteps || !(options.radius >= 0.0F) || !(options.linearDamping >= 0.0F)) {
         throw std::invalid_argument("A path prediction needs a positive step, from 1 to " + std::to_string(kMaxSteps) + " steps, and a radius and damping of zero or more.");
     }
 
-    const Raycaster raycaster(world);
     const int subSteps = world.getSubSteps();
     const float subStep = options.step / static_cast<float>(subSteps);
     const math::Vec2 gravity = world.getGravity() * (options.gravityScale * subStep);
     const float damping = 1.0F / (1.0F + subStep * options.linearDamping);
     const float maxSpeed = world.getMaxSpeed();
 
+    // A ray sweeps a point, and a radius sweeps a circle of that radius.
+    const std::optional<CollisionShape2D> circle = options.radius > 0.0F ? std::optional<CollisionShape2D>(CollisionShape2D::Circle{options.radius}) : std::nullopt;
+    const QueryFilter2D filter{.mask = options.mask, .sensors = options.sensors, .ignore = options.ignore};
     Path path;
     path.points.reserve(static_cast<std::size_t>(options.steps) + 1);
     path.points.push_back(position);
@@ -34,10 +38,9 @@ PathPredictor2D::Path PathPredictor2D::predict(const World2D& world, math::Vec2 
             position += velocity * subStep;
         }
 
-        const Raycaster::Filter filter{.collision = options.filter};
-        path.hit = options.radius > 0.0F ? raycaster.castCircle(start, options.radius, position - start, filter) : raycaster.castRay(start, position, filter);
+        path.hit = circle ? world.castShape(*circle, {.position = start}, position - start, filter) : world.raycast(math::Ray2D::between(start, position), filter);
         if (path.hit) {
-            path.points.push_back(options.radius > 0.0F ? start + (position - start) * path.hit->fraction : path.hit->point);
+            path.points.push_back(circle ? start + (position - start) * path.hit->hit.fraction : path.hit->hit.point);
             return path;
         }
 

@@ -20,7 +20,7 @@ class DestructionBinding final {
 
   private:
     static constexpr std::array<std::string_view, 10> kTerrainFields{"columns", "rows", "cellSize", "x", "y", "chunkSize", "simplifyTolerance", "category", "mask", "group"};
-    static constexpr std::array<std::string_view, 8> kExplosionFields{"x", "y", "radius", "impulse", "falloff", "occlusion", "category", "mask"};
+    static constexpr std::array<std::string_view, 7> kExplosionFields{"x", "y", "radius", "impulse", "falloff", "occlusion", "mask"};
     static constexpr std::array<std::string_view, 4> kFractureFields{"pieces", "impact", "seed", "minimumArea"};
 
     // Reads the fields of an explosion table over the given options.

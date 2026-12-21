@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -32,9 +33,12 @@ class CollisionShape2DBinding final {
     static void push(lua_State* L, std::shared_ptr<const haylen::physics2d::CollisionShape2D> shape);
     [[nodiscard]] static const std::shared_ptr<const haylen::physics2d::CollisionShape2D>& check(lua_State* L, int index);
 
-    // Reads the keys of a filter or a material of an options table over the values given.
-    [[nodiscard]] static haylen::physics2d::CollisionFilter2D readFilter(const lua::Options& fields, haylen::physics2d::CollisionFilter2D filter);
+    // Reads the keys of a filter of the options table at the index or of a material over the values given.
+    [[nodiscard]] static haylen::physics2d::CollisionFilter2D readFilter(lua_State* L, int index, const lua::Options& fields, haylen::physics2d::CollisionFilter2D filter);
     [[nodiscard]] static haylen::physics2d::Material2D readMaterial(const lua::Options& fields, haylen::physics2d::Material2D material);
+
+    // Reads the categories of an option at the index, a whole number of 32 bits or a list of them, which the option `option` of `subject` takes, such as the `mask` of a 2D physics query. Throws `std::invalid_argument` with a sentence that names the option for another value.
+    [[nodiscard]] static std::uint32_t readCategories(lua_State* L, int index, std::string_view subject, std::string_view option);
 
     // Reads the placement of a child from the table at index, and a material or a filter of its own when the table holds any of its keys, whose other keys take their defaults. The table may hold no other keys than these and `extra`.
     [[nodiscard]] static haylen::physics2d::CollisionShape2D::Child readChild(lua_State* L, int index, std::shared_ptr<const haylen::physics2d::CollisionShape2D> shape, std::span<const std::string_view> extra = {});
@@ -43,6 +47,7 @@ class CollisionShape2DBinding final {
     static void pushOutline(lua_State* L, const haylen::physics2d::Body2D::Outline& outline);
 
   private:
+    [[nodiscard]] static std::uint32_t readBits(lua_State* L, int index, std::string_view subject, std::string_view option);
     static constexpr std::array<std::string_view, 1> kChainFields{"loop"};
     static constexpr std::array<std::string_view, 1> kShapeFields{"shape"};
 

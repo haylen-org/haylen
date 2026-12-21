@@ -20,9 +20,9 @@ class Hearing2D final {
         std::shared_ptr<ai::Perception> perception{};
         float range = 500.0F;
         math::Vec2 ear{};
-        std::uint64_t mask = ~std::uint64_t{0};
+        std::uint32_t mask = ~std::uint32_t{0};
         float occlusion = 0.0F;
-        std::uint64_t occluders = ~std::uint64_t{0};
+        std::uint32_t occluders = ~std::uint32_t{0};
         bool enabled = true;
     };
 
@@ -50,9 +50,9 @@ class Hearing2D final {
     void setEnabled(bool value);
     void setRange(float value);
     void setEar(math::Vec2 value);
-    void setMask(std::uint64_t value);
+    void setMask(std::uint32_t value);
     void setOcclusion(float value);
-    void setOccluders(std::uint64_t value);
+    void setOccluders(std::uint32_t value);
 
   private:
     friend class Senses2D;

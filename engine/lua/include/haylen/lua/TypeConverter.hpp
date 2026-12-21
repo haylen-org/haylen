@@ -52,6 +52,7 @@
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/math/Ray2D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Segment2D.hpp"
@@ -150,6 +151,11 @@ template <> struct Type<haylen::math::Transform3D> {
 template <> struct Type<haylen::math::DualQuat> {
     static constexpr const char* kName = "haylen.DualQuat";
     using Storage = haylen::math::DualQuat;
+};
+
+template <> struct Type<haylen::math::Ray2D> {
+    static constexpr const char* kName = "haylen.Ray2D";
+    using Storage = haylen::math::Ray2D;
 };
 
 template <> struct Type<haylen::math::Ray3D> {

@@ -29,4 +29,15 @@ TEST(Raycast2DLuaTest, CastsRaysFromLua) {
     EXPECT_NE(fixture.lua("m.bounceRay({0, 0}, {1, 0}, 10, -1, mirrors)").find("must not be negative"), std::string::npos);
 }
 
+// A ray keeps a unit direction, so the distances along it are lengths in world units, and a ray without a length has no end.
+TEST(Raycast2DLuaTest, MakesRaysWithAUnitDirection) {
+    test::LuaFixture fixture;
+    fixture.runLua("m = require('haylen.math')");
+
+    EXPECT_EQ(fixture.lua("local ray = m.ray2d({10, 0}, {0, 4}, 20) return tostring(ray.origin) .. ' ' .. tostring(ray.direction) .. ' ' .. ray.length .. ' ' .. tostring(ray:at(5)) .. ' ' .. tostring(ray:endPoint()) .. ' ' .. ray:fractionAt(5)"), "Vec2(10.0, 0.0) Vec2(0.0, 1.0) 20.0 Vec2(10.0, 5.0) Vec2(10.0, 20.0) 0.25");
+    EXPECT_EQ(fixture.lua("local ray = m.ray2dBetween({2, 2}, {2, 10}) local open = m.ray2d({0, 0}, {-3, 0}) return tostring(ray.direction) .. ' ' .. ray.length .. ' ' .. tostring(open.direction) .. ' ' .. tostring(open.length == math.huge) .. ' ' .. open:fractionAt(5)"), "Vec2(0.0, 1.0) 8.0 Vec2(-1.0, 0.0) true 0.0");
+    EXPECT_NE(fixture.lua("local ray = m.ray2d({0, 0}, {1, 0}) ray.direction = {2, 0}").find("The direction of a ray must have a length of one. Make the ray with \"ray2d\" of \"haylen.math\", which scales its direction."), std::string::npos);
+    EXPECT_NE(fixture.lua("return m.ray2d({0, 0}, {0, 0})").find("The vector has no direction, because its length is zero."), std::string::npos);
+}
+
 } // namespace haylen::lua::math

@@ -1,5 +1,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 
+#include <optional>
+
 #include "2d/physics/AssemblyBinding.hpp"
 #include "2d/physics/BodyBinding.hpp"
 #include "2d/physics/Character2DBinding.hpp"
@@ -81,35 +83,24 @@ void Physics2DBinding::setNumber(lua_State* L, const char* name, float value) {
 int Physics2DBinding::newWorld(lua_State* L) {
     haylen::physics2d::Physics2DPlugin& physics = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>();
     haylen::physics2d::WorldSettings2D settings = physics.getDefaultSettings();
-    int owner = 0;
-    if (!lua_isnoneornil(L, 1)) {
-        luaL_checktype(L, 1, LUA_TTABLE);
-        const lua::Options fields(L, 1, {kWorldFields});
-        fields.read("gravity", settings.gravity);
-        fields.read("pixelsPerMeter", settings.pixelsPerMeter);
-        fields.read("subSteps", settings.subSteps);
-        fields.read("threads", settings.threads);
-        fields.read("continuous", settings.continuous);
-        fields.read("sleepEnabled", settings.sleepEnabled);
-        fields.read("interpolate", settings.interpolate);
-        fields.read("contactHertz", settings.contactHertz);
-        fields.read("contactDampingRatio", settings.contactDampingRatio);
-        fields.read("contactPushSpeed", settings.contactPushSpeed);
-        fields.read("maxSpeed", settings.maxSpeed);
-        fields.read("restitutionThreshold", settings.restitutionThreshold);
-        fields.read("hitThreshold", settings.hitThreshold);
-        if (lua_getfield(L, 1, "owner") == LUA_TNIL) {
-            lua_pop(L, 1);
-        } else {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kWorldFields});
+    if (fields) {
+        fields->read("gravity", settings.gravity);
+        fields->read("pixelsPerMeter", settings.pixelsPerMeter);
+        fields->read("subSteps", settings.subSteps);
+        fields->read("threads", settings.threads);
+        fields->read("continuous", settings.continuous);
+        fields->read("sleepEnabled", settings.sleepEnabled);
+        fields->read("interpolate", settings.interpolate);
+        fields->read("contactHertz", settings.contactHertz);
+        fields->read("contactDampingRatio", settings.contactDampingRatio);
+        fields->read("contactPushSpeed", settings.contactPushSpeed);
+        fields->read("maxSpeed", settings.maxSpeed);
+        fields->read("restitutionThreshold", settings.restitutionThreshold);
+        fields->read("hitThreshold", settings.hitThreshold);
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
-
+    const int owner = lua::Owners::pushOwner(L, fields);
     const std::shared_ptr<haylen::physics2d::World2D> world = physics.createWorld(settings);
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::physics2d::Physics2DPlugin::OwnedWorld>(world));

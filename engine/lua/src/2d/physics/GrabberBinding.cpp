@@ -25,7 +25,7 @@ template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Grabber
 
 namespace haylen::lua::physics2d {
 
-// Creates a grabber with `newGrabber(world, {pickRadius, strength, hertz, dampingRatio, category, mask})`. Its user value is the world object.
+// Creates a grabber with `newGrabber(world, {pickRadius, strength, hertz, dampingRatio, mask})`. Its user value is the world object.
 int GrabberBinding::newGrabber(lua_State* L) {
     const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Grabber2D::Options options;
@@ -36,7 +36,11 @@ int GrabberBinding::newGrabber(lua_State* L) {
         fields.read("strength", options.strength);
         fields.read("hertz", options.hertz);
         fields.read("dampingRatio", options.dampingRatio);
-        options.filter = CollisionShape2DBinding::readFilter(fields, {});
+        if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
+            options.mask = CollisionShape2DBinding::readCategories(L, -1, "a grabber", "mask");
+        }
+
+        lua_pop(L, 1);
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Grabber2D>>(L, world, options);

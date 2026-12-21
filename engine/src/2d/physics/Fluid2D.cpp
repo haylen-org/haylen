@@ -522,7 +522,7 @@ class Fluid2D::Collider final {
         // clang-format off
         return platform::BoundaryGuard::run(__func__, false, [&] {
             auto& [filter, shapes] = *static_cast<std::pair<const CollisionFilter2D*, std::vector<b2ShapeId>>*>(context);
-            if (!b2Shape_IsSensor(shape) && Box2DConverter::collides(*filter, b2Shape_GetFilter(shape))) {
+            if (!b2Shape_IsSensor(shape) && filter->canCollide(Box2DConverter::toCollisionFilter(b2Shape_GetFilter(shape)))) {
                 shapes.push_back(shape);
             }
 

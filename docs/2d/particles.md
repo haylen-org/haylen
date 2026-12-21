@@ -163,7 +163,7 @@ Particles can hit things. The `collision` option picks what:
 
 - A `floor` stops particles at a line below the emitter, for sparks that bounce on the ground.
 - The `bounds` keep particles inside a box, for confetti in a panel.
-- The `world` casts the move of each particle through the shapes of a physics world of [`haylen.physics2d`](physics.md), which `emitter:setCollisionWorld` gives the emitter.
+- The `world` casts the move of each particle through the shapes of a physics world of [`haylen.physics2d`](physics.md), which `emitter:setCollisionWorld` gives the emitter with an optional mask of the categories that particles hit.
 
 A particle that hits can bounce, stick where it hit or die. Particles touch a surface at their edge, half their size away from their center, so a ball rests on a floor and stays inside a box. The `sizeScale` of the collision changes that distance for a texture whose shape fills less of it. A scale of 0 collides at the center, for sparks and drops.
 

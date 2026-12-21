@@ -69,7 +69,6 @@ class Senses2DBinding final {
     // Turns the number of a target into its body of the world in the first upvalue, or `nil` once the body is gone, and a body into its number.
 
     // Reads a category or a mask, a whole number of 64 bits.
-    [[nodiscard]] static std::uint64_t readMask(lua_State* L, int index);
 
     static int resolve(lua_State* L);
 

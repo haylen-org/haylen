@@ -16,7 +16,7 @@ class GrabberBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 6> kGrabberFields{"pickRadius", "strength", "hertz", "dampingRatio", "category", "mask"};
+    static constexpr std::array<std::string_view, 5> kGrabberFields{"pickRadius", "strength", "hertz", "dampingRatio", "mask"};
 
     static int newGrabber(lua_State* L);
     static int grab(lua_State* L);

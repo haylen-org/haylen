@@ -19,7 +19,7 @@ Grabber2D::Grabber2D(World2D& owner, const Options& settings) : world(owner) {
     setStrength(settings.strength);
     setHertz(settings.hertz);
     setDampingRatio(settings.dampingRatio);
-    options.filter = settings.filter;
+    options.mask = settings.mask;
     anchor = world.addBody({.type = Body2D::Type::Static});
 }
 
@@ -88,7 +88,8 @@ std::optional<Body2D> Grabber2D::grab(math::Vec2 point) {
 
     const float scale = world.getPixelsPerMeter();
     const b2Vec2 location = Box2DConverter::toMeters(point, scale);
-    for (const Body2D& body : world.pick(point, options.pickRadius, options.filter)) {
+    world.pick(point, options.pickRadius, picked, {.mask = options.mask});
+    for (const Body2D& body : picked) {
         if (body.getType() != Body2D::Type::Dynamic) {
             continue;
         }

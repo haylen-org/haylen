@@ -131,14 +131,14 @@ TEST_F(TileLayerCollision2DTest, SplitsAndJoinsRegionsWhenCellsChange) {
     fillRow(4, 0, 9);
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 1U);
-    EXPECT_TRUE(world.raycast({5.5F * kCell, 3.0F * kCell}, {5.5F * kCell, 6.0F * kCell}).has_value());
+    EXPECT_TRUE(world.raycast(math::Ray2D::between({5.5F * kCell, 3.0F * kCell}, {5.5F * kCell, 6.0F * kCell})).has_value());
 
     // Digging a cell splits the floor into two loops and opens a gap that rays pass.
     collision.setCell(5, 4, {});
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 2U);
     EXPECT_EQ(floor.getOutlines().size(), 2U);
-    EXPECT_FALSE(world.raycast({5.5F * kCell, 3.0F * kCell}, {5.5F * kCell, 6.0F * kCell}).has_value());
+    EXPECT_FALSE(world.raycast(math::Ray2D::between({5.5F * kCell, 3.0F * kCell}, {5.5F * kCell, 6.0F * kCell})).has_value());
 
     // Filling it again joins them, and a cell on top grows the same loop.
     collision.setCell(5, 4, {.full = true});
@@ -165,7 +165,8 @@ TEST_F(TileLayerCollision2DTest, MergesSlopesWithTheGround) {
     collision.setCell(8, 0, {.outlines = {{{8.0F * kCell, kCell}, {9.0F * kCell, 0.0F}, {9.0F * kCell, kCell}}}});
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 2U);
-    const std::vector<Body2D> found = world.queryPoint({8.8F * kCell, 0.8F * kCell});
+    std::vector<Body2D> found;
+    world.queryPoint({8.8F * kCell, 0.8F * kCell}, found);
     ASSERT_EQ(found.size(), 1U);
     EXPECT_EQ(found.front(), floor);
     EXPECT_EQ(kinds(), (std::vector{CollisionShape2D::Kind::Chain, CollisionShape2D::Kind::Polygon}));

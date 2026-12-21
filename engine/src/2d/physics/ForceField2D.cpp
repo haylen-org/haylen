@@ -23,7 +23,7 @@ class ForceField2D::Overlap final {
         return platform::BoundaryGuard::run(__func__, false, [&] {
             auto& field = *static_cast<ForceField2D*>(context);
             const b2BodyId body = b2Shape_GetBody(shape);
-            if (!b2Shape_IsSensor(shape) && b2Body_GetType(body) == b2_dynamicBody && Box2DConverter::collides(field.options.filter, b2Shape_GetFilter(shape))) {
+            if (!b2Shape_IsSensor(shape) && b2Body_GetType(body) == b2_dynamicBody && field.options.filter.canCollide(Box2DConverter::toCollisionFilter(b2Shape_GetFilter(shape)))) {
                 field.targets.push_back({b2StoreBodyId(body), b2StoreShapeId(shape)});
             }
 

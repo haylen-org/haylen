@@ -203,24 +203,31 @@ TEST_F(World2DTest, SensesQueriesAndCastsRays) {
     EXPECT_EQ(left, 1U);
     EXPECT_TRUE(zone.isSensor());
 
-    const std::optional<RaycastHit2D> hit = world.raycast({0.0F, -100.0F}, {600.0F, -100.0F});
+    const math::Ray2D across = math::Ray2D::between({0.0F, -100.0F}, {600.0F, -100.0F});
+    const std::optional<RaycastHit2D> hit = world.raycast(across);
     ASSERT_TRUE(hit.has_value());
     EXPECT_EQ(hit->body, wall);
-    EXPECT_NEAR(hit->point.x, 290.0F, 0.5F);
-    EXPECT_NEAR(hit->normal.x, -1.0F, 0.001F);
-    EXPECT_FALSE(world.raycast({0.0F, -100.0F}, {600.0F, -100.0F}, {.mask = 1}).has_value());
-    EXPECT_FALSE(world.raycast({0.0F, -500.0F}, {10.0F, -500.0F}).has_value());
+    EXPECT_NEAR(hit->hit.point.x, 290.0F, 0.5F);
+    EXPECT_NEAR(hit->hit.normal.x, -1.0F, 0.001F);
+    EXPECT_FALSE(world.raycast(across, {.mask = 1}).has_value());
+    EXPECT_FALSE(world.raycast(math::Ray2D::between({0.0F, -500.0F}, {10.0F, -500.0F})).has_value());
 
-    EXPECT_EQ(world.queryRect({280.0F, -10.0F, 40.0F, 20.0F}).size(), 1U);
-    EXPECT_EQ(world.queryCircle({300.0F, 0.0F}, 5.0F).front(), wall);
-    EXPECT_EQ(world.queryPoint({300.0F, 0.0F}).size(), 1U);
-    EXPECT_TRUE(world.queryPoint({500.0F, 500.0F}).empty());
+    std::vector<Body2D> bodies;
+    world.queryRect({280.0F, -10.0F, 40.0F, 20.0F}, bodies);
+    EXPECT_EQ(bodies.size(), 1U);
+    world.queryCircle({.center = {300.0F, 0.0F}, .radius = 5.0F}, bodies);
+    EXPECT_EQ(bodies, std::vector<Body2D>{wall});
+    world.queryPoint({300.0F, 0.0F}, bodies);
+    EXPECT_EQ(bodies.size(), 1U);
+    world.queryPoint({500.0F, 500.0F}, bodies);
+    EXPECT_TRUE(bodies.empty());
     EXPECT_NEAR(wall.getBounds().width, 20.0F, 4.0F);
 
     wall.setFilter({.category = 4, .mask = 1});
     EXPECT_EQ(wall.getFilter().category, 4U);
     EXPECT_EQ(wall.getFilter().mask, 1U);
-    EXPECT_FALSE(world.raycast({0.0F, -100.0F}, {600.0F, -100.0F}, {.mask = 2}).has_value());
+    EXPECT_FALSE(world.raycast(across, {.mask = 2}).has_value());
+    EXPECT_TRUE(world.raycast(across, {.mask = 4}).has_value());
 }
 
 TEST_F(World2DTest, LocksBodiesAlongTheAxesOfTheWorld) {
@@ -290,9 +297,14 @@ TEST_F(World2DTest, FindsPointsOnTheDiagonalsOfAPolygon) {
     World2D world;
     const CollisionShape2D::Compound placed{{{.shape = box({8.0F, 8.0F}), .position = {-4.0F, 4.0F}}}};
     (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(placed), .sensor = true, .position = {100.0F, 100.0F}});
-    EXPECT_EQ(world.queryPoint({96.0F, 104.0F}).size(), 1U);
-    EXPECT_EQ(world.queryPoint({98.0F, 102.0F}).size(), 1U);
-    EXPECT_TRUE(world.queryPoint({91.0F, 104.0F}).empty());
+    const QueryFilter2D sensors{.sensors = true};
+    std::vector<Body2D> bodies;
+    world.queryPoint({96.0F, 104.0F}, bodies, sensors);
+    EXPECT_EQ(bodies.size(), 1U);
+    world.queryPoint({98.0F, 102.0F}, bodies, sensors);
+    EXPECT_EQ(bodies.size(), 1U);
+    world.queryPoint({91.0F, 104.0F}, bodies, sensors);
+    EXPECT_TRUE(bodies.empty());
 }
 
 // A body without a shape takes children one by one, each kind with its parts: one for a convex polygon, one for each convex piece of a concave one and one chain for each chain.
@@ -352,8 +364,10 @@ TEST_F(World2DTest, RejectsWhatBox2DCannotHoldBeforeCreatingIt) {
     EXPECT_THROW(world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, 0.0F}, {0.1F, 0.0F}})}), std::invalid_argument);
     EXPECT_EQ(world.getBodyCount(), 1U);
 
-    EXPECT_THROW((void)world.queryRect({0.0F, 0.0F, -10.0F, 10.0F}), std::invalid_argument);
-    EXPECT_EQ(world.queryRect({0.0F, 0.0F, 20.0F, 0.0F}).size(), 1U);
+    std::vector<Body2D> bodies;
+    EXPECT_THROW(world.queryRect({0.0F, 0.0F, -10.0F, 10.0F}, bodies), std::invalid_argument);
+    world.queryRect({0.0F, 0.0F, 20.0F, 0.0F}, bodies);
+    EXPECT_EQ(bodies.size(), 1U);
 }
 
 TEST_F(World2DTest, ReportsWhenBox2DHoldsTooManyWorlds) {
@@ -420,11 +434,12 @@ TEST_F(World2DTest, DestroysTheWorldBeforeItsObjectGoes) {
     EXPECT_FALSE(body.isValid() || joint.isValid());
     EXPECT_EQ(hookRuns, 0);
 
+    std::vector<Body2D> bodies;
     for (const auto& [use, message] : std::array<std::pair<std::function<void()>, std::string>, 6>{{
              {[&world] { world.step(1.0F / 60.0F); }, "The physics world was destroyed."},
              {[&world] { (void)world.addBody(); }, "The physics world was destroyed."},
-             {[&world] { (void)world.queryPoint({0.0F, 0.0F}); }, "The physics world was destroyed."},
-             {[&world] { (void)world.raycast({0.0F, 0.0F}, {10.0F, 0.0F}); }, "The physics world was destroyed."},
+             {[&world, &bodies] { world.queryPoint({0.0F, 0.0F}, bodies); }, "The physics world was destroyed."},
+             {[&world] { (void)world.raycast(math::Ray2D::between({0.0F, 0.0F}, {10.0F, 0.0F})); }, "The physics world was destroyed."},
              {[&world] { world.addStepHook(World2D::StepPhase::After, [](float) {}); }, "The physics world was destroyed."},
              {[&body] { (void)body.getPosition(); }, "The physics world of the body was destroyed."},
          }}) {

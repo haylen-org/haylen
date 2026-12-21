@@ -9,7 +9,7 @@ namespace haylen::lua::physics2d {
 class CollisionShape2DLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
-        fixture.runLua("physics2d = require('haylen.physics2d') world = physics2d.newWorld({gravity = {0, 0}}) function run(steps) for i = 1, steps do world:step(1 / 60) end end");
+        fixture.runLua("physics2d = require('haylen.physics2d') m = require('haylen.math') world = physics2d.newWorld({gravity = {0, 0}}) function run(steps) for i = 1, steps do world:step(1 / 60) end end");
     }
 
     std::string lua(const std::string& source) {
@@ -41,7 +41,7 @@ TEST_F(CollisionShape2DLuaTest, MakesSharedShapesOfEveryKind) {
 
     EXPECT_EQ(lua("return table.concat(kinds, ' ')"), "circle box capsule segment polygon chain compound");
     EXPECT_EQ(lua("return tostring(first.shape == second.shape) .. ' ' .. tostring(first.shape == crate) .. ' ' .. tostring(first.mass == second.mass)"), "true true true");
-    EXPECT_EQ(lua("return tostring(#notched:outlines() >= 2) .. ' ' .. #world:queryPoint(505, 5) .. ' ' .. #world:queryPoint(520, 30)"), "true 1 0");
+    EXPECT_EQ(lua("return tostring(#notched:outlines() >= 2) .. ' ' .. #world:queryPoint({505, 5}) .. ' ' .. #world:queryPoint({520, 30})"), "true 1 0");
 }
 
 // A shape hands back the geometry it was made of, which drawing code reads to dress the bodies that share it.
@@ -77,7 +77,7 @@ TEST_F(CollisionShape2DLuaTest, SetsTheShapeAndTheSettingsOfABody) {
 
     // A new shape gives the body the mass of its area, and a body without a shape has no part a ray could hit.
     EXPECT_EQ(lua("local mass = crate.mass crate.shape = physics2d.newCircle(20) return crate.shape.kind .. ' ' .. tostring(crate.mass > mass * 2) .. ' ' .. crate.density"), "circle true 2.0");
-    EXPECT_EQ(lua("crate.category = 1 crate.mask = 1 crate.group = 0 local hit = world:raycast(-100, 0, 0, 0) crate.shape = nil return tostring(hit.body == crate) .. ' ' .. tostring(crate.shape) .. ' ' .. tostring(world:raycast(-100, 0, 0, 0))"), "true nil nil");
+    EXPECT_EQ(lua("crate.category = 1 crate.mask = 1 crate.group = 0 local ray = m.ray2dBetween({-100, 0}, {0, 0}) local hit = world:raycast(ray) crate.shape = nil return tostring(hit.body == crate) .. ' ' .. tostring(crate.shape) .. ' ' .. tostring(world:raycast(ray))"), "true nil nil");
     EXPECT_EQ(lua("crate.sensor = true crate.shape = physics2d.newBox({20, 20}) return tostring(crate.sensor) .. ' ' .. crate.shape.kind"), "true box");
     EXPECT_NE(lua("crate.shape = physics2d.newChain({{0, 0}, {100, 0}})").find("A physics chain cannot be a sensor."), std::string::npos);
     EXPECT_NE(lua("plain.friction = -1").find("A physics material needs a finite density, friction, restitution and rolling resistance of zero or more."), std::string::npos);
@@ -99,8 +99,8 @@ TEST_F(CollisionShape2DLuaTest, GivesTheChildrenOfACompoundTheirOwnSettings) {
     )");
     // clang-format on
 
-    EXPECT_EQ(lua("return rack.childCount .. ' ' .. world:raycast(-100, 0, 300, 0).shape .. ' ' .. world:raycast(-100, 0, 300, 0, {mask = 2}).shape"), "3 1 2");
-    EXPECT_EQ(lua("local seen = world:raycastAll(50, 0, 300, 0) local all = world:raycastAll(50, 0, 300, 0, {sensors = true}) return #seen .. ' ' .. #all .. ' ' .. all[#all].shape .. ' ' .. tostring(all[#all].body == rack)"), "1 2 3 true");
+    EXPECT_EQ(lua("local ray = m.ray2dBetween({-100, 0}, {300, 0}) return rack.childCount .. ' ' .. world:raycast(ray).shape .. ' ' .. world:raycast(ray, {mask = 2}).shape"), "3 1 2");
+    EXPECT_EQ(lua("local ray = m.ray2dBetween({50, 0}, {300, 0}) local seen = world:raycastAll(ray) local all = world:raycastAll(ray, {sensors = true}) return #seen .. ' ' .. #all .. ' ' .. all[#all].shape .. ' ' .. tostring(all[#all].body == rack)"), "1 2 3 true");
     EXPECT_EQ(lua("local found = world:queryRect({-20, -20, 140, 40}) return #found .. ' ' .. tostring(found[1] == rack)"), "1 true");
     EXPECT_EQ(lua("return string.format('%.1f', heavy.mass / plain.mass)"), "4.0");
 
@@ -126,7 +126,7 @@ TEST_F(CollisionShape2DLuaTest, AddsAndRemovesChildrenWhoseIndicesHitsAndContact
             rack:addChild(physics2d.newCircle(10), {position = {300, 0}, group = 3}),
         }
         function shapeAt(x)
-            local hit = world:raycast(x, -100, x, 100)
+            local hit = world:raycast(m.ray2dBetween({x, -100}, {x, 100}))
             return tostring(hit and hit.shape)
         end
         world:on('contactBegin', function(first, second, contact) touched = first == rack and contact.firstShape or contact.secondShape end)
@@ -158,7 +158,7 @@ TEST_F(CollisionShape2DLuaTest, RefusesShapesThatCannotCollide) {
     EXPECT_NE(lua("physics2d.newCompound({{shape = physics2d.newCircle(1), density = -1}})").find("A physics material needs a finite density, friction, restitution and rolling resistance of zero or more."), std::string::npos);
     EXPECT_NE(lua("world:addBody({shape = physics2d.newChain({{0, 0}, {100, 0}}), sensor = true})").find("A physics chain cannot be a sensor."), std::string::npos);
     EXPECT_NE(lua("world:addBody({shape = physics2d.newBox({10, 10}), bounce = 1})").find("Unknown option \"bounce\"."), std::string::npos);
-    EXPECT_NE(lua("world:raycast(0, 0, 10, 0, {sensor = true})").find("Unknown option \"sensor\"."), std::string::npos);
+    EXPECT_NE(lua("world:raycast(m.ray2d({0, 0}, {1, 0}, 10), {sensor = true})").find("Unknown option \"sensor\"."), std::string::npos);
     EXPECT_EQ(lua("return world.bodyCount"), "0");
 }
 

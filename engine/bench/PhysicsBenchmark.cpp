@@ -18,7 +18,6 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Fluid2D.hpp"
 #include "haylen/2d/physics/Ragdoll2D.hpp"
-#include "haylen/2d/physics/Raycaster.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
@@ -466,17 +465,18 @@ class PhysicsBenchmark final {
             points.emplace_back(random.range(-1150.0F, 1150.0F), random.range(-800.0F, 0.0F));
         }
 
-        const physics2d::Raycaster raycaster(world);
         const auto start = std::chrono::steady_clock::now();
         int hits = 0;
         for (const math::Vec2 point : points) {
-            hits += raycaster.castRay(point, point + math::Vec2{0.0F, 600.0F}) ? 1 : 0;
+            hits += world.raycast({.origin = point, .direction = {0.0F, 1.0F}, .length = 600.0F}) ? 1 : 0;
         }
 
         const auto middle = std::chrono::steady_clock::now();
+        std::vector<physics2d::Body2D> bodies;
         std::size_t found = 0;
         for (const math::Vec2 point : points) {
-            found += world.queryCircle(point, 40.0F).size();
+            world.queryCircle({.center = point, .radius = 40.0F}, bodies);
+            found += bodies.size();
         }
 
         const auto end = std::chrono::steady_clock::now();

@@ -61,7 +61,7 @@ int ForceFieldBinding::newForceField(lua_State* L) {
     fields.read("lift", options.lift);
     fields.read("flow", options.flow);
     fields.read("enabled", options.enabled);
-    options.filter = CollisionShape2DBinding::readFilter(fields, {});
+    options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, {});
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::ForceField2D>>(L, world, options);
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);

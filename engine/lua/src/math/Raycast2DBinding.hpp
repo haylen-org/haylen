@@ -4,14 +4,18 @@
 
 #include <optional>
 
+#include "haylen/math/Ray2D.hpp"
 #include "haylen/math/RayHit2D.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::lua::math {
 
-// Adds the ray casts of `math::Raycast2D` to `haylen.math`. Hits cross into Lua as `{x, y, normalX, normalY, distance, fraction}` tables, which the ray casts of other modules extend with fields of their own.
+// Adds the `Ray2D` class and the ray casts of `math::Raycast2D` to `haylen.math`. Hits cross into Lua as `{x, y, normalX, normalY, distance, fraction}` tables.
 class Raycast2DBinding final {
   public:
-    // Sets the ray cast functions on the module table at the top of the stack.
+    static void install(lua_State* L);
+
+    // Sets the functions that make rays and cast them on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
     // Pushes a hit table for a ray of the given length. The fraction is the distance over that length, or zero for rays without an end.
@@ -23,6 +27,10 @@ class Raycast2DBinding final {
   private:
     // Pushes `nil` when there is no hit, and otherwise the hit with its index when the cast targets a list.
     static void pushResult(lua_State* L, const std::optional<haylen::math::RayHit2D>& hit, float length, bool indexed);
+
+    // A ray keeps a direction of length one, so its hits measure distances.
+    static void checkDirection(haylen::math::Vec2 direction);
+    [[nodiscard]] static haylen::math::Ray2D newRay(haylen::math::Vec2 origin, haylen::math::Vec2 direction, std::optional<float> length);
 
     static int raycastSegment(lua_State* L);
     static int raycastRect(lua_State* L);

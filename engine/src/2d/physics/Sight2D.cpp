@@ -110,11 +110,11 @@ void Sight2D::setForward(math::Vec2 value) {
     options.forward = value / value.getLength();
 }
 
-void Sight2D::setMask(std::uint64_t value) {
+void Sight2D::setMask(std::uint32_t value) {
     options.mask = value;
 }
 
-void Sight2D::setOccluders(std::uint64_t value) {
+void Sight2D::setOccluders(std::uint32_t value) {
     options.occluders = value;
 }
 

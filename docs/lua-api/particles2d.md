@@ -549,7 +549,7 @@ bolt:setShapePoints({{0, -300}, {40, -200}, {-20, -100}, {30, 0}})
 
 ### emitter:setCollisionWorld(world, filter)
 
-Gives the `world` collision type the shapes of a physics world of [`haylen.physics2d`](physics2d.md) that the optional filter `{category, mask}` lets through, as the queries of a world take it. The value `nil` removes the world. Each update casts the move of every particle through the world in one batch, on worker threads for large emitters. The emitter keeps the world alive while it uses it.
+Gives the `world` collision type the shapes of a physics world of [`haylen.physics2d`](physics2d.md). The optional table `filter` takes `mask`, the categories of the shapes that particles hit, every category by default, as the [query filters](physics2d.md#query-filters) of a world take it: a whole number of 32 bits, or a list of such numbers, which it joins into one mask. Another value raises `The option "mask" of the world collision of an emitter takes whole numbers of 32 bits.`, and another key raises `Unknown option "<key>".`. The value `nil` removes the world. Each update casts the move of every particle through the world in one batch, on the job system of the world for large emitters. The emitter keeps the world alive while it uses it.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -559,7 +559,7 @@ local physics2d = require('haylen.physics2d')
 local world = physics2d.newWorld()
 local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({2000, 40})})
 local water = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 200, speed = {600, 700}, direction = -0.6, spread = 0.06, gravity = {0, 1100}, collision = {type = 'world', result = 'die'}})
-water:setCollisionWorld(world)
+water:setCollisionWorld(world, {mask = 1})
 ```
 
 ### emitter:clear()

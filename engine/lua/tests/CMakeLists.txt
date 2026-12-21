@@ -28,7 +28,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   2d/physics/CollisionShape2DTests.cpp
   2d/physics/Physics2DTests.cpp
   2d/physics/PhysicsFeaturesLuaTests.cpp
-  2d/physics/RaycasterTests.cpp
+  2d/physics/QueryTests.cpp
   2d/physics/SensesTests.cpp
   2d/procedural/PlacementTests.cpp
   2d/procedural/Procedural2DLuaTests.cpp

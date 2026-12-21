@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -115,7 +116,7 @@ end
 -- The capsule stands when a short ray from its feet meets the ground.
 function SlopesSteps:capsuleGrounded()
     local x, y = self.capsule.x, self.capsule.y
-    return self.halves[1].world:raycast(x, y + SlopesSteps.height / 2 - 2, x, y + SlopesSteps.height / 2 + 6) ~= nil
+    return self.halves[1].world:raycast(m.ray2d({x, y + SlopesSteps.height / 2 - 2}, {0, 1}, 8)) ~= nil
 end
 
 function SlopesSteps:exit()

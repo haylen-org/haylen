@@ -9,10 +9,10 @@ local Grab = haylen.class('Grab')
 -- A press takes the nearest body within this many screen units, so a finger finds thin and small bodies.
 Grab.reach = 28
 
--- The table `options` takes the `strength` of the pull in multiples of the weight of the held bodies, and the `category` and `mask` that leave out bodies that should not be dragged.
+-- The table `options` takes the `strength` of the pull in multiples of the weight of the held bodies, and the `mask` of the categories it drags, which leaves out bodies that should not be dragged.
 function Grab:init(world, options)
     options = options or {}
-    self.grabber = physics2d.newGrabber(world, {strength = options.strength, category = options.category, mask = options.mask})
+    self.grabber = physics2d.newGrabber(world, {strength = options.strength, mask = options.mask})
 end
 
 function Grab:update(pointer, camera)

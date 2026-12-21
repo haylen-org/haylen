@@ -8,12 +8,16 @@
 
 #include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
+#include "2d/physics/ScriptedHandle.hpp"
+#include "2d/physics/WorldBinding.hpp"
+#include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
-#include "haylen/2d/physics/RayBatch2D.hpp"
+#include "haylen/2d/physics/PathPredictor2D.hpp"
 #include "haylen/2d/physics/RayDebugDraw2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -25,8 +29,10 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/Raycast2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::lua {
@@ -45,28 +51,62 @@ template <> struct Type<haylen::physics2d::RayDebugDraw2D> {
 
 namespace haylen::lua::physics2d {
 
-haylen::physics2d::Raycaster::Filter WorldRaycastBinding::readFilter(lua_State* L, int index, bool withLimit) {
-    haylen::physics2d::Raycaster::Filter filter;
-    if (lua_isnoneornil(L, index)) {
-        return filter;
+using haylen::physics2d::Body2D;
+using haylen::physics2d::RayBatch2D;
+using haylen::physics2d::RaycastHit2D;
+using haylen::physics2d::World2D;
+
+// The bodies are one body or a list of bodies.
+std::vector<Body2D> WorldRaycastBinding::readBodies(lua_State* L, int index) {
+    std::vector<Body2D> bodies;
+    const int type = lua_type(L, index);
+    if (type == LUA_TUSERDATA) {
+        bodies.push_back(lua::Userdata::check<ScriptedHandle<Body2D>>(L, index).handle);
+        return bodies;
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
-    const std::span<const std::string_view> limit = withLimit ? std::span<const std::string_view>(kLimitFields) : std::span<const std::string_view>();
-    const lua::Options fields(L, index, {kFilterFields, limit});
-    filter.collision = CollisionShape2DBinding::readFilter(fields, {});
-    fields.read("sensors", filter.sensors);
+    if (type != LUA_TTABLE) {
+        lua::Table::requireType(L, "ignore", LUA_TTABLE);
+    }
 
-    // The `accept` function stays on the stack while the cast runs, and it receives the hit tables of the world at index 1.
+    const int list = lua_absindex(L, index);
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, list));
+    for (lua_Integer item = 1; item <= count; ++item) {
+        lua_rawgeti(L, list, item);
+        lua::Table::requireItemType(L, "ignore", item, LUA_TUSERDATA);
+        bodies.push_back(lua::Userdata::check<ScriptedHandle<Body2D>>(L, -1).handle);
+        lua_pop(L, 1);
+    }
+
+    return bodies;
+}
+
+void WorldRaycastBinding::readFilterFields(lua_State* L, int index, const lua::Options& fields, Filter& filter, bool casts) {
+    if (lua_getfield(L, index, "mask") != LUA_TNIL) {
+        filter.mask = CollisionShape2DBinding::readCategories(L, -1, "a 2D physics query", "mask");
+    }
+
+    lua_pop(L, 1);
+    fields.read("sensors", filter.sensors);
+    if (lua_getfield(L, index, "ignore") != LUA_TNIL) {
+        filter.ignore = readBodies(L, -1);
+    }
+
+    lua_pop(L, 1);
+    if (!casts) {
+        return;
+    }
+
     if (lua_getfield(L, index, "accept") == LUA_TNIL) {
         lua_pop(L, 1);
-        return filter;
+        return;
     }
 
+    // The function stays on the stack while the cast runs.
     lua::Table::requireType(L, "accept", LUA_TFUNCTION);
     const int function = lua_gettop(L);
     // clang-format off
-    filter.accept = [L, function](const haylen::physics2d::RaycastHit2D& hit) {
+    filter.accept = [L, function](const RaycastHit2D& hit) {
         lua_pushvalue(L, function);
         pushHit(L, 1, hit);
         lua_call(L, 1, 1);
@@ -75,40 +115,52 @@ haylen::physics2d::Raycaster::Filter WorldRaycastBinding::readFilter(lua_State* 
         return accepted;
     };
     // clang-format on
+}
+
+WorldRaycastBinding::Filter WorldRaycastBinding::readFilter(lua_State* L, int index, bool casts) {
+    Filter filter;
+    if (lua_isnoneornil(L, index)) {
+        return filter;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    const std::span<const std::string_view> accept = casts ? std::span<const std::string_view>(kAcceptFields) : std::span<const std::string_view>();
+    const lua::Options fields(L, index, {kFilterFields, accept});
+    readFilterFields(L, index, fields, filter, casts);
     return filter;
 }
 
-std::size_t WorldRaycastBinding::readLimit(lua_State* L, int index) {
-    std::size_t limit = 0;
-    if (lua_istable(L, index)) {
-        lua::Options::unchecked(L, index).read("limit", limit);
+WorldRaycastBinding::ShapeOptions WorldRaycastBinding::readShapeOptions(lua_State* L, int index) {
+    ShapeOptions options;
+    if (lua_isnoneornil(L, index)) {
+        return options;
     }
 
-    return limit;
+    luaL_checktype(L, index, LUA_TTABLE);
+    const lua::Options fields(L, index, {kShapeFields, kFilterFields, kAcceptFields});
+    fields.read("rotation", options.rotation);
+    readFilterFields(L, index, fields, options.filter, true);
+    return options;
 }
 
-void WorldRaycastBinding::pushHit(lua_State* L, int worldIndex, const haylen::physics2d::RaycastHit2D& hit) {
+void WorldRaycastBinding::pushHit(lua_State* L, int worldIndex, const RaycastHit2D& hit) {
     const int world = lua_absindex(L, worldIndex);
-    lua_createtable(L, 0, 8);
+    lua_createtable(L, 0, 6);
+    lua::Stack::push(L, hit.hit.point);
+    lua_setfield(L, -2, "point");
+    lua::Stack::push(L, hit.hit.normal);
+    lua_setfield(L, -2, "normal");
+    lua::Stack::push(L, hit.hit.distance);
+    lua_setfield(L, -2, "distance");
+    lua::Stack::push(L, hit.hit.fraction);
+    lua_setfield(L, -2, "fraction");
     Physics2DBinding::push(L, world, hit.body);
     lua_setfield(L, -2, "body");
     Physics2DBinding::pushChild(L, hit.shape);
     lua_setfield(L, -2, "shape");
-    lua::Stack::push(L, hit.point.x);
-    lua_setfield(L, -2, "x");
-    lua::Stack::push(L, hit.point.y);
-    lua_setfield(L, -2, "y");
-    lua::Stack::push(L, hit.normal.x);
-    lua_setfield(L, -2, "normalX");
-    lua::Stack::push(L, hit.normal.y);
-    lua_setfield(L, -2, "normalY");
-    lua::Stack::push(L, hit.fraction);
-    lua_setfield(L, -2, "fraction");
-    lua::Stack::push(L, hit.distance);
-    lua_setfield(L, -2, "distance");
 }
 
-void WorldRaycastBinding::pushResult(lua_State* L, const std::optional<haylen::physics2d::RaycastHit2D>& hit) {
+void WorldRaycastBinding::pushResult(lua_State* L, const std::optional<RaycastHit2D>& hit) {
     if (!hit) {
         lua_pushnil(L);
         return;
@@ -117,151 +169,255 @@ void WorldRaycastBinding::pushResult(lua_State* L, const std::optional<haylen::p
     pushHit(L, 1, *hit);
 }
 
-void WorldRaycastBinding::record(lua_State* L, haylen::math::Vec2 from, haylen::math::Vec2 to, const std::optional<haylen::physics2d::RaycastHit2D>& hit) {
+int WorldRaycastBinding::beginResults(lua_State* L, int results, std::size_t count) {
+    if (lua_isnoneornil(L, results)) {
+        lua_createtable(L, static_cast<int>(count), 0);
+        return lua_gettop(L);
+    }
+
+    luaL_checktype(L, results, LUA_TTABLE);
+    lua_pushvalue(L, results);
+    return lua_gettop(L);
+}
+
+void WorldRaycastBinding::endResults(lua_State* L, int table, std::size_t count) {
+    const auto length = static_cast<std::size_t>(lua_rawlen(L, table));
+    for (std::size_t index = length; index > count; --index) {
+        lua_pushnil(L);
+        lua_rawseti(L, table, static_cast<lua_Integer>(index));
+    }
+}
+
+void WorldRaycastBinding::pushHits(lua_State* L, std::span<const RaycastHit2D> hits, int results) {
+    const int table = beginResults(L, results, hits.size());
+    for (std::size_t index = 0; index < hits.size(); ++index) {
+        pushHit(L, 1, hits[index]);
+        lua_rawseti(L, table, static_cast<lua_Integer>(index + 1));
+    }
+
+    endResults(L, table, hits.size());
+}
+
+void WorldRaycastBinding::pushBodies(lua_State* L, std::span<const Body2D> bodies, int results) {
+    const int table = beginResults(L, results, bodies.size());
+    for (std::size_t index = 0; index < bodies.size(); ++index) {
+        Physics2DBinding::push(L, 1, bodies[index]);
+        lua_rawseti(L, table, static_cast<lua_Integer>(index + 1));
+    }
+
+    endResults(L, table, bodies.size());
+}
+
+void WorldRaycastBinding::record(lua_State* L, haylen::math::Vec2 from, haylen::math::Vec2 to, const std::optional<RaycastHit2D>& hit) {
     lua_getiuservalue(L, 1, 1);
     if (lua_getfield(L, -1, "rayDebug") == LUA_TUSERDATA) {
-        const std::optional<haylen::physics2d::RayDebugDraw2D::Hit> mark = hit ? std::optional<haylen::physics2d::RayDebugDraw2D::Hit>{{.point = hit->point, .normal = hit->normal}} : std::nullopt;
+        const std::optional<haylen::physics2d::RayDebugDraw2D::Hit> mark = hit ? std::optional<haylen::physics2d::RayDebugDraw2D::Hit>{{.point = hit->hit.point, .normal = hit->hit.normal}} : std::nullopt;
         lua::Userdata::check<haylen::physics2d::RayDebugDraw2D>(L, -1).add(lua::Runtime::getEngine(L).getClock().getFrameIndex(), from, to, mark);
     }
 
     lua_pop(L, 2);
 }
 
-// Returns the closest hit with `raycast(x1, y1, x2, y2[, filter])`, where the filter takes `category`, `mask`, `group` and `accept`.
+int WorldRaycastBinding::castRay(lua_State* L, bool any) {
+    World2D& world = WorldBinding::check(L);
+    lua_settop(L, 3);
+    const auto& ray = lua::Userdata::check<haylen::math::Ray2D>(L, 2);
+    const Filter filter = readFilter(L, 3, true);
+    const std::optional<RaycastHit2D> hit = any ? world.raycastAny(ray, filter.get()) : world.raycast(ray, filter.get());
+    record(L, ray.origin, std::isfinite(ray.length) ? ray.getEndPoint() : ray.origin, hit);
+    pushResult(L, hit);
+    return 1;
+}
+
+// Returns the closest hit of a `Ray2D` with `raycast(ray[, filter])`, or `nil`.
 int WorldRaycastBinding::raycast(lua_State* L) {
-    const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    const haylen::math::Vec2 from{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const haylen::math::Vec2 to{lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)};
-    const std::optional<haylen::physics2d::RaycastHit2D> hit = haylen::physics2d::Raycaster(world).castRay(from, to, readFilter(L, 6));
-    record(L, from, to, hit);
-    pushResult(L, hit);
-    return 1;
+    return castRay(L, false);
 }
 
-// Lists the hits in order with `raycastAll(x1, y1, x2, y2[, filter])`, where the filter also takes a `limit` of hits.
+// Returns the first hit that the ray finds with `raycastAny(ray[, filter])`, or `nil`.
+int WorldRaycastBinding::raycastAny(lua_State* L) {
+    return castRay(L, true);
+}
+
+// Returns every hit of the ray with `raycastAll(ray[, filter[, results]])`, from its start.
 int WorldRaycastBinding::raycastAll(lua_State* L) {
-    const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    const haylen::math::Vec2 from{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const haylen::math::Vec2 to{lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)};
-    std::vector<haylen::physics2d::RaycastHit2D> hits;
-    haylen::physics2d::Raycaster(world).castRayAll(from, to, readFilter(L, 6, true), readLimit(L, 6), hits);
-    record(L, from, to, hits.empty() ? std::nullopt : std::optional<haylen::physics2d::RaycastHit2D>{hits.back()});
+    World2D& world = WorldBinding::check(L);
+    lua_settop(L, 4);
+    const auto& ray = lua::Userdata::check<haylen::math::Ray2D>(L, 2);
+    const Filter filter = readFilter(L, 3, true);
+    std::vector<RaycastHit2D> hits;
+    world.raycastAll(ray, hits, filter.get());
+    record(L, ray.origin, std::isfinite(ray.length) ? ray.getEndPoint() : ray.origin, hits.empty() ? std::nullopt : std::optional<RaycastHit2D>{hits.back()});
+    pushHits(L, hits, 4);
+    return 1;
+}
 
-    lua_createtable(L, static_cast<int>(hits.size()), 0);
-    for (std::size_t index = 0; index < hits.size(); ++index) {
-        pushHit(L, 1, hits[index]);
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+int WorldRaycastBinding::castShapeOnce(lua_State* L, bool any) {
+    World2D& world = WorldBinding::check(L);
+    lua_settop(L, 5);
+    const std::shared_ptr<const haylen::physics2d::CollisionShape2D>& shape = CollisionShape2DBinding::check(L, 2);
+    const auto position = lua::Stack::read<haylen::math::Vec2>(L, 3);
+    const auto motion = lua::Stack::read<haylen::math::Vec2>(L, 4);
+    const ShapeOptions options = readShapeOptions(L, 5);
+    const World2D::Transform start{.position = position, .rotation = options.rotation};
+    const std::optional<RaycastHit2D> hit = any ? world.castShapeAny(*shape, start, motion, options.filter.get()) : world.castShape(*shape, start, motion, options.filter.get());
+    record(L, position, position + motion, hit);
+    pushResult(L, hit);
+    return 1;
+}
+
+// Returns the closest hit of a shape that moves from a position by a motion with `castShape(shape, position, motion[, options])`, or `nil`.
+int WorldRaycastBinding::castShape(lua_State* L) {
+    return castShapeOnce(L, false);
+}
+
+int WorldRaycastBinding::castShapeAny(lua_State* L) {
+    return castShapeOnce(L, true);
+}
+
+// Returns every hit of the moving shape with `castShapeAll(shape, position, motion[, options[, results]])`, from its start.
+int WorldRaycastBinding::castShapeAll(lua_State* L) {
+    World2D& world = WorldBinding::check(L);
+    lua_settop(L, 6);
+    const std::shared_ptr<const haylen::physics2d::CollisionShape2D>& shape = CollisionShape2DBinding::check(L, 2);
+    const auto position = lua::Stack::read<haylen::math::Vec2>(L, 3);
+    const auto motion = lua::Stack::read<haylen::math::Vec2>(L, 4);
+    const ShapeOptions options = readShapeOptions(L, 5);
+    std::vector<RaycastHit2D> hits;
+    world.castShapeAll(*shape, {.position = position, .rotation = options.rotation}, motion, hits, options.filter.get());
+    record(L, position, position + motion, hits.empty() ? std::nullopt : std::optional<RaycastHit2D>{hits.back()});
+    pushHits(L, hits, 6);
+    return 1;
+}
+
+// Returns the bodies that a shape overlaps where it stands with `overlapShape(shape, position[, options[, results]])`.
+int WorldRaycastBinding::overlapShape(lua_State* L) {
+    World2D& world = WorldBinding::check(L);
+    const std::shared_ptr<const haylen::physics2d::CollisionShape2D>& shape = CollisionShape2DBinding::check(L, 2);
+    const auto position = lua::Stack::read<haylen::math::Vec2>(L, 3);
+    ShapeOptions options;
+    if (!lua_isnoneornil(L, 4)) {
+        luaL_checktype(L, 4, LUA_TTABLE);
+        const lua::Options fields(L, 4, {kShapeFields, kFilterFields});
+        fields.read("rotation", options.rotation);
+        readFilterFields(L, 4, fields, options.filter, false);
     }
 
+    std::vector<Body2D> bodies;
+    world.overlapShape(*shape, {.position = position, .rotation = options.rotation}, bodies, options.filter.get());
+    pushBodies(L, bodies, 5);
     return 1;
 }
 
-// Sweeps a circle with `castCircle(x, y, radius, dx, dy[, filter])`.
-int WorldRaycastBinding::castCircle(lua_State* L) {
-    const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    const haylen::math::Vec2 center{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const haylen::math::Vec2 translation{lua::Stack::read<float>(L, 5), lua::Stack::read<float>(L, 6)};
-    const std::optional<haylen::physics2d::RaycastHit2D> hit = haylen::physics2d::Raycaster(world).castCircle(center, lua::Stack::read<float>(L, 4), translation, readFilter(L, 7));
-    record(L, center, center + translation, hit);
-    pushResult(L, hit);
+int WorldRaycastBinding::queryPoint(lua_State* L) {
+    World2D& world = WorldBinding::check(L);
+    const auto point = lua::Stack::read<haylen::math::Vec2>(L, 2);
+    std::vector<Body2D> bodies;
+    world.queryPoint(point, bodies, readFilter(L, 3, false).get());
+    pushBodies(L, bodies, 4);
     return 1;
 }
 
-// Sweeps a box with `castBox(x, y, width, height, rotation, dx, dy[, filter])`.
-int WorldRaycastBinding::castBox(lua_State* L) {
-    const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    const haylen::math::Vec2 center{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const haylen::math::Vec2 size{lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)};
-    const haylen::math::Vec2 translation{lua::Stack::read<float>(L, 7), lua::Stack::read<float>(L, 8)};
-    const std::optional<haylen::physics2d::RaycastHit2D> hit = haylen::physics2d::Raycaster(world).castBox(center, size, lua::Stack::read<float>(L, 6), translation, readFilter(L, 9));
-    record(L, center, center + translation, hit);
-    pushResult(L, hit);
+int WorldRaycastBinding::queryCircle(lua_State* L) {
+    World2D& world = WorldBinding::check(L);
+    const auto circle = lua::Stack::read<haylen::math::Circle2D>(L, 2);
+    std::vector<Body2D> bodies;
+    world.queryCircle(circle, bodies, readFilter(L, 3, false).get());
+    pushBodies(L, bodies, 4);
     return 1;
 }
 
-// Sweeps a capsule with `castCapsule(x1, y1, x2, y2, radius, dx, dy[, filter])`.
-int WorldRaycastBinding::castCapsule(lua_State* L) {
-    const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    const haylen::math::Vec2 first{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const haylen::math::Vec2 second{lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)};
-    const haylen::math::Vec2 translation{lua::Stack::read<float>(L, 7), lua::Stack::read<float>(L, 8)};
-    const std::optional<haylen::physics2d::RaycastHit2D> hit = haylen::physics2d::Raycaster(world).castCapsule(first, second, lua::Stack::read<float>(L, 6), translation, readFilter(L, 9));
-    const haylen::math::Vec2 middle = (first + second) * 0.5F;
-    record(L, middle, middle + translation, hit);
-    pushResult(L, hit);
+int WorldRaycastBinding::queryRect(lua_State* L) {
+    World2D& world = WorldBinding::check(L);
+    const auto rect = lua::Stack::read<haylen::math::Rect2D>(L, 2);
+    std::vector<Body2D> bodies;
+    world.queryRect(rect, bodies, readFilter(L, 3, false).get());
+    pushBodies(L, bodies, 4);
     return 1;
 }
 
-// Sweeps a convex polygon with `castPolygon(points, dx, dy[, filter])`.
-int WorldRaycastBinding::castPolygon(lua_State* L) {
-    const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    const std::vector<haylen::math::Vec2> points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2);
-    const haylen::math::Vec2 translation{lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
-    const std::optional<haylen::physics2d::RaycastHit2D> hit = haylen::physics2d::Raycaster(world).castPolygon(points, translation, readFilter(L, 5));
-    haylen::math::Vec2 center;
-    for (const haylen::math::Vec2 point : points) {
-        center += point / static_cast<float>(points.size());
+// Lists the bodies at a point with `pick(point[, options[, results]])`, each once and nearest first, where the option `radius` finds thin bodies near the point too, such as under a finger.
+int WorldRaycastBinding::pick(lua_State* L) {
+    World2D& world = WorldBinding::check(L);
+    const auto point = lua::Stack::read<haylen::math::Vec2>(L, 2);
+    float radius = 0.0F;
+    Filter filter;
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        const lua::Options fields(L, 3, {kPickFields, kFilterFields});
+        fields.read("radius", radius);
+        readFilterFields(L, 3, fields, filter, false);
     }
 
-    record(L, center, center + translation, hit);
-    pushResult(L, hit);
+    std::vector<Body2D> bodies;
+    world.pick(point, radius, bodies, filter.get());
+    pushBodies(L, bodies, 4);
     return 1;
 }
 
-// Bounces a ray with `bounceRay(x, y, dx, dy, length, bounces[, filter])` and returns the bounce hits and the point where the path ends. Hit distances and fractions measure the whole path up to each bounce.
+// Bounces a ray with `bounceRay(ray, bounces[, filter])` and returns the hits of the bounces and the point where the path ends. The distance and the fraction of each hit measure the whole path up to it.
 int WorldRaycastBinding::bounceRay(lua_State* L) {
-    const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    const haylen::math::Vec2 origin{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const haylen::math::Vec2 aim{lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)};
-    luaL_argcheck(L, !aim.isZero(), 4, "the direction must not be zero");
-    const haylen::math::Vec2 direction = aim.getNormalized();
-    const auto length = lua::Stack::read<float>(L, 6);
-    const auto bounces = lua::Stack::read<int>(L, 7);
-    luaL_argcheck(L, bounces >= 0, 7, "the bounce count must not be negative");
+    World2D& world = WorldBinding::check(L);
+    const auto& ray = lua::Userdata::check<haylen::math::Ray2D>(L, 2);
+    luaL_argcheck(L, std::isfinite(ray.length), 2, "the ray must have an end");
+    const auto bounces = lua::Stack::read<int>(L, 3);
+    const Filter filter = readFilter(L, 4, true);
 
-    std::vector<haylen::physics2d::RaycastHit2D> hits;
-    const haylen::math::Ray2D last = haylen::physics2d::Raycaster(world).bounce({origin, direction, length}, bounces, readFilter(L, 8), hits);
-    haylen::math::Vec2 legStart = origin;
+    // The bounce follows the surfaces of the hits, and the hits of the world wait beside them for their bodies.
+    std::vector<RaycastHit2D> found;
+    std::vector<haylen::math::RayHit2D> legs;
+    // clang-format off
+    const haylen::math::Ray2D last = haylen::math::Raycast2D::bounce(ray, bounces, [&world, &filter, &found](const haylen::math::Ray2D& leg) -> std::optional<haylen::math::RayHit2D> {
+        const std::optional<RaycastHit2D> hit = world.raycast(leg, filter.get());
+        if (!hit) {
+            return std::nullopt;
+        }
+
+        found.push_back(*hit);
+        return hit->hit;
+    }, legs);
+    // clang-format on
+
+    haylen::math::Vec2 legStart = ray.origin;
     float traveled = 0.0F;
-    lua_createtable(L, static_cast<int>(hits.size()), 0);
-    for (std::size_t index = 0; index < hits.size(); ++index) {
-        record(L, legStart, hits[index].point, hits[index]);
-        legStart = hits[index].point;
-        traveled += hits[index].distance;
-        haylen::physics2d::RaycastHit2D along = hits[index];
-        along.distance = traveled;
-        along.fraction = length > 0.0F ? traveled / length : 0.0F;
+    lua_createtable(L, static_cast<int>(found.size()), 0);
+    for (std::size_t index = 0; index < found.size(); ++index) {
+        record(L, legStart, found[index].hit.point, found[index]);
+        legStart = found[index].hit.point;
+        traveled += found[index].hit.distance;
+        RaycastHit2D along = found[index];
+        along.hit.distance = traveled;
+        along.hit.fraction = ray.fractionAt(traveled);
         pushHit(L, 1, along);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
-    const haylen::math::Vec2 end = last.getEnd();
-    if (hits.empty() || end != hits.back().point) {
+    const haylen::math::Vec2 end = last.getEndPoint();
+    if (found.empty() || end != found.back().hit.point) {
         record(L, last.origin, end, std::nullopt);
     }
 
-    lua::Stack::push(L, end.x);
-    lua::Stack::push(L, end.y);
-    return 3;
+    lua::Stack::push(L, end);
+    return 2;
 }
 
-// Casts a fan of rays with `rayFan(x, y, angle, spread, count, length[, filter])`. Each entry is the hit of one ray, or `false` when that ray hit nothing.
+// Casts a fan of rays with `rayFan(origin, angle, spread, count, length[, filter])`. Each entry is the hit of one ray, or `false` when that ray hit nothing.
 int WorldRaycastBinding::rayFan(lua_State* L) {
-    const haylen::physics2d::Raycaster caster(lua::Userdata::check<haylen::physics2d::World2D>(L, 1));
-    const haylen::math::Vec2 origin{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const auto angle = lua::Stack::read<float>(L, 4);
-    const auto spread = lua::Stack::read<float>(L, 5);
-    const auto count = lua::Stack::read<std::size_t>(L, 6);
-    const auto length = lua::Stack::read<float>(L, 7);
-    luaL_argcheck(L, std::isfinite(length), 7, "the length must be finite");
-    const haylen::physics2d::Raycaster::Filter filter = readFilter(L, 8);
+    World2D& world = WorldBinding::check(L);
+    const auto origin = lua::Stack::read<haylen::math::Vec2>(L, 2);
+    const auto angle = lua::Stack::read<float>(L, 3);
+    const auto spread = lua::Stack::read<float>(L, 4);
+    const auto count = lua::Stack::read<std::size_t>(L, 5);
+    const auto length = lua::Stack::read<float>(L, 6);
+    luaL_argcheck(L, std::isfinite(length), 6, "the length must be finite");
+    const Filter filter = readFilter(L, 7, true);
 
     // The fan hands each ray to the cast, which records it with its hit.
-    std::vector<std::optional<haylen::physics2d::RaycastHit2D>> results;
+    std::vector<std::optional<RaycastHit2D>> results;
     // clang-format off
     haylen::math::Raycast2D::fan(origin, angle, spread, count, length, [&](const haylen::math::Ray2D& ray) {
-        std::optional<haylen::physics2d::RaycastHit2D> hit = caster.castRay(ray.origin, ray.getEnd(), filter);
-        record(L, ray.origin, ray.getEnd(), hit);
+        std::optional<RaycastHit2D> hit = world.raycast(ray, filter.get());
+        record(L, ray.origin, ray.getEndPoint(), hit);
         return hit;
     }, results);
     // clang-format on
@@ -280,58 +436,53 @@ int WorldRaycastBinding::rayFan(lua_State* L) {
     return 1;
 }
 
-int WorldRaycastBinding::lineOfSight(lua_State* L) {
-    const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    const haylen::math::Vec2 from{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const haylen::math::Vec2 to{lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)};
-    const std::optional<haylen::physics2d::RaycastHit2D> blocker = haylen::physics2d::Raycaster(world).castRay(from, to, readFilter(L, 6));
-    record(L, from, to, blocker);
-    lua::Stack::push(L, !blocker.has_value());
-    return 1;
-}
-
-// Casts every ray of a batch with `raycastBatch(batch[, filter])`, spread over the job system. Batches take `category`, `mask` and `group`, but no `accept` function.
+// Casts every ray of a batch with `raycastBatch(batch[, filter])`, spread over the job system, whose filter takes no `accept` function.
 int WorldRaycastBinding::raycastBatch(lua_State* L) {
-    const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    haylen::physics2d::RayBatch2D& batch = lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 2);
-    const haylen::physics2d::Raycaster::Filter filter = readFilter(L, 3);
-    if (filter.accept) {
-        return luaL_error(L, "Ray batches take no \"accept\" function, because their rays run on worker threads.");
-    }
-
-    haylen::physics2d::Raycaster(world).castBatch(batch, filter.collision, &lua::Runtime::getEngine(L).getJobs());
+    World2D& world = WorldBinding::check(L);
+    RayBatch2D& batch = lua::Userdata::check<RayBatch2D>(L, 2);
+    const Filter filter = readFilter(L, 3, false);
+    world.raycastBatch(batch, filter.get());
 
     // The batch keeps the world that cast it, which hands its bodies to Lua.
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, 2, 1);
-
     for (std::size_t index = 0; index < batch.size(); ++index) {
-        record(L, batch.getRay(index).start, batch.getRay(index).end, batch.getHit(index));
+        const haylen::math::Ray2D& ray = batch.getRay(index);
+        record(L, ray.origin, std::isfinite(ray.length) ? ray.getEndPoint() : ray.origin, batch.getHit(index));
     }
 
     return 0;
 }
 
-// Lists the bodies at a world point with `pick(x, y[, {radius, category, mask}])`, each once and nearest first, where the radius in world units finds thin bodies near the point too, such as under a finger.
-int WorldRaycastBinding::pick(lua_State* L) {
-    const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    const haylen::math::Vec2 point{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    haylen::physics2d::CollisionFilter2D filter;
-    float radius = 0.0F;
+// Predicts a throw with `predictPath(position, velocity[, options])` and returns the list of points and the hit or `nil`, whose options take `steps`, `step`, `radius`, `gravityScale` and `linearDamping` with the `mask`, `sensors` and `ignore` of a filter.
+int WorldRaycastBinding::predictPath(lua_State* L) {
+    World2D& world = WorldBinding::check(L);
+    haylen::physics2d::PathPredictor2D::Options options{.step = static_cast<float>(lua::Runtime::getEngine(L).getClock().getFixedStep())};
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        const lua::Options fields(L, 4, {kPickFields});
-        filter = CollisionShape2DBinding::readFilter(fields, {});
-        fields.read("radius", radius);
+        const lua::Options fields(L, 4, {kPredictFields, kFilterFields});
+        fields.read("steps", options.steps);
+        fields.read("step", options.step);
+        fields.read("radius", options.radius);
+        fields.read("gravityScale", options.gravityScale);
+        fields.read("linearDamping", options.linearDamping);
+        Filter filter;
+        readFilterFields(L, 4, fields, filter, false);
+        options.mask = filter.mask;
+        options.sensors = filter.sensors;
+        options.ignore = std::move(filter.ignore);
     }
 
-    luaL_argcheck(L, radius >= 0.0F, 4, "the radius must be zero or more");
-    Physics2DBinding::pushList(L, 1, world.pick(point, radius, filter));
-    return 1;
+    const auto position = lua::Stack::read<haylen::math::Vec2>(L, 2);
+    const auto velocity = lua::Stack::read<haylen::math::Vec2>(L, 3);
+    const haylen::physics2d::PathPredictor2D::Path path = haylen::physics2d::PathPredictor2D::predict(world, position, velocity, options);
+    lua::Stack::push(L, path.points);
+    pushResult(L, path.hit);
+    return 2;
 }
 
 int WorldRaycastBinding::isDebuggingRays(lua_State* L) {
-    (void)lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
+    (void)WorldBinding::check(L);
     lua_getiuservalue(L, 1, 1);
     lua::Stack::push(L, lua_getfield(L, -1, "rayDebug") == LUA_TUSERDATA);
     return 1;
@@ -339,7 +490,7 @@ int WorldRaycastBinding::isDebuggingRays(lua_State* L) {
 
 // Turns ray recording on or off with `world.debugRays = enabled`, which keeps a recorder in the world state table while on.
 int WorldRaycastBinding::setDebuggingRays(lua_State* L) {
-    (void)lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
+    (void)WorldBinding::check(L);
     const bool enabled = lua::Stack::read<bool>(L, 3);
     lua_getiuservalue(L, 1, 1);
     const bool active = lua_getfield(L, -1, "rayDebug") == LUA_TUSERDATA;
@@ -361,7 +512,7 @@ int WorldRaycastBinding::setDebuggingRays(lua_State* L) {
 
 // Draws the rays recorded since the last call with `debugDrawRays([order])` and clears them.
 int WorldRaycastBinding::debugDrawRays(lua_State* L) {
-    (void)lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
+    (void)WorldBinding::check(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 2));
     lua_getiuservalue(L, 1, 1);
@@ -374,73 +525,54 @@ int WorldRaycastBinding::debugDrawRays(lua_State* L) {
 
 std::size_t WorldRaycastBinding::readBatchIndex(lua_State* L, int index) {
     const auto position = lua::Stack::read<lua_Integer>(L, index);
-    const haylen::physics2d::RayBatch2D& batch = lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 1);
+    const RayBatch2D& batch = lua::Userdata::check<RayBatch2D>(L, 1);
     luaL_argcheck(L, position >= 1 && static_cast<std::size_t>(position) <= batch.size(), index, "the ray index is outside the batch");
     return static_cast<std::size_t>(position - 1);
 }
 
+// Makes a batch of rays of length zero with `newRayBatch([count])`.
 int WorldRaycastBinding::newRayBatch(lua_State* L) {
     const std::size_t count = lua_isnoneornil(L, 1) ? std::size_t{0} : lua::Stack::read<std::size_t>(L, 1);
-    lua::Userdata::emplace<haylen::physics2d::RayBatch2D>(L).resize(count);
+    lua::Userdata::emplace<RayBatch2D>(L).resize(count);
     return 1;
 }
 
 int WorldRaycastBinding::batchSize(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 1).size());
+    lua::Stack::push(L, lua::Userdata::check<RayBatch2D>(L, 1).size());
     return 1;
 }
 
 int WorldRaycastBinding::setBatchSize(lua_State* L) {
-    lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 1).resize(lua::Stack::read<std::size_t>(L, 3));
+    lua::Userdata::check<RayBatch2D>(L, 1).resize(lua::Stack::read<std::size_t>(L, 3));
     return 0;
 }
 
-// Sets ray `i` with `setRay(i, x1, y1, x2, y2)`, counting from 1.
+// Sets a ray of the batch to a `Ray2D` with `setRay(index, ray)`, counting from 1.
 int WorldRaycastBinding::batchSetRay(lua_State* L) {
-    haylen::physics2d::RayBatch2D& batch = lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 1);
-    batch.setRay(readBatchIndex(L, 2), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, {lua::Stack::read<float>(L, 5), lua::Stack::read<float>(L, 6)});
+    lua::Userdata::check<RayBatch2D>(L, 1).setRay(readBatchIndex(L, 2), lua::Userdata::check<haylen::math::Ray2D>(L, 3));
     return 0;
 }
 
 int WorldRaycastBinding::batchRay(lua_State* L) {
-    const haylen::math::Segment2D& ray = lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 1).getRay(readBatchIndex(L, 2));
-    lua::Stack::push(L, ray.start.x);
-    lua::Stack::push(L, ray.start.y);
-    lua::Stack::push(L, ray.end.x);
-    lua::Stack::push(L, ray.end.y);
-    return 4;
+    lua::Stack::push(L, lua::Userdata::check<RayBatch2D>(L, 1).getRay(readBatchIndex(L, 2)));
+    return 1;
 }
 
-// Returns `false` for a ray that hit nothing, and otherwise `true`, `x`, `y`, `normalX`, `normalY` and `fraction`, so reading results creates no tables.
+// Returns the hit table of a ray from the last cast with `hit(index)`, or `nil`.
 int WorldRaycastBinding::batchHit(lua_State* L) {
-    const std::optional<haylen::physics2d::RaycastHit2D>& hit = lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 1).getHit(readBatchIndex(L, 2));
-    if (!hit) {
-        lua::Stack::push(L, false);
-        return 1;
-    }
-
-    lua::Stack::push(L, true);
-    lua::Stack::push(L, hit->point.x);
-    lua::Stack::push(L, hit->point.y);
-    lua::Stack::push(L, hit->normal.x);
-    lua::Stack::push(L, hit->normal.y);
-    lua::Stack::push(L, hit->fraction);
-    return 6;
-}
-
-int WorldRaycastBinding::batchShape(lua_State* L) {
-    const std::optional<haylen::physics2d::RaycastHit2D>& hit = lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 1).getHit(readBatchIndex(L, 2));
-    if (!hit) {
+    const std::optional<RaycastHit2D>& hit = lua::Userdata::check<RayBatch2D>(L, 1).getHit(readBatchIndex(L, 2));
+    if (!hit || lua_getiuservalue(L, 1, 1) != LUA_TUSERDATA) {
         lua_pushnil(L);
         return 1;
     }
 
-    Physics2DBinding::pushChild(L, hit->shape);
+    pushHit(L, -1, *hit);
     return 1;
 }
 
+// Returns the body that a ray hit in the last cast with `body(index)`, or `nil`.
 int WorldRaycastBinding::batchBody(lua_State* L) {
-    const std::optional<haylen::physics2d::RaycastHit2D>& hit = lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 1).getHit(readBatchIndex(L, 2));
+    const std::optional<RaycastHit2D>& hit = lua::Userdata::check<RayBatch2D>(L, 1).getHit(readBatchIndex(L, 2));
     if (!hit || lua_getiuservalue(L, 1, 1) != LUA_TUSERDATA) {
         lua_pushnil(L);
         return 1;
@@ -450,23 +582,41 @@ int WorldRaycastBinding::batchBody(lua_State* L) {
     return 1;
 }
 
-// Draws one ray with `drawRay(x1, y1, x2, y2[, hit[, order]])`, where `hit` is a hit table of any cast, or `nil` or `false` for a miss.
+// Sets every ray from five floats each with `writeRays(buffer[, first])`, from the position `first` of the buffer.
+int WorldRaycastBinding::batchWriteRays(lua_State* L) {
+    RayBatch2D& batch = lua::Userdata::check<RayBatch2D>(L, 1);
+    const std::span<const float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2).getValues();
+    const lua_Integer first = luaL_optinteger(L, 3, 1);
+    luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 3, "the first position is outside the buffer");
+    batch.writeRays(values.subspan(static_cast<std::size_t>(first - 1)));
+    return 0;
+}
+
+// Copies the hit of every ray into six floats each with `readHits(buffer[, first])`, from the position `first` of the buffer.
+int WorldRaycastBinding::batchReadHits(lua_State* L) {
+    const RayBatch2D& batch = lua::Userdata::check<RayBatch2D>(L, 1);
+    const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2).getValues();
+    const lua_Integer first = luaL_optinteger(L, 3, 1);
+    luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 3, "the first position is outside the buffer");
+    batch.readHits(values.subspan(static_cast<std::size_t>(first - 1)));
+    return 0;
+}
+
+// Draws one ray with `drawRay(from, to[, hit[, order]])`, where `hit` is a hit table of any cast, or `nil` or `false` for a miss.
 int WorldRaycastBinding::drawRay(lua_State* L) {
-    const haylen::math::Vec2 from{lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)};
-    const haylen::math::Vec2 to{lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
+    const auto from = lua::Stack::read<haylen::math::Vec2>(L, 1);
+    const auto to = lua::Stack::read<haylen::math::Vec2>(L, 2);
     std::optional<haylen::physics2d::RayDebugDraw2D::Hit> hit;
-    if (lua_istable(L, 5)) {
+    if (lua_istable(L, 3)) {
         haylen::physics2d::RayDebugDraw2D::Hit mark;
-        const lua::Options fields = lua::Options::unchecked(L, 5);
-        fields.read("x", mark.point.x);
-        fields.read("y", mark.point.y);
-        fields.read("normalX", mark.normal.x);
-        fields.read("normalY", mark.normal.y);
+        const lua::Options fields = lua::Options::unchecked(L, 3);
+        fields.read("point", mark.point);
+        fields.read("normal", mark.normal);
         hit = mark;
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 6));
+    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 4));
     haylen::physics2d::RayDebugDraw2D::drawRay(drawing.getClient(), from, to, hit);
     return 0;
 }
@@ -481,7 +631,7 @@ void WorldRaycastBinding::addFunctions(lua_State* L) {
 }
 
 void WorldRaycastBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::physics2d::RayBatch2D>(L).property("size", &batchSize, &lua::Binding::native<&setBatchSize>).function("setRay", &lua::Binding::native<&batchSetRay>).function("ray", &lua::Binding::native<&batchRay>).function("hit", &lua::Binding::native<&batchHit>).function("shape", &lua::Binding::native<&batchShape>).function("body", &lua::Binding::native<&batchBody>).install();
+    lua::ClassBuilder<RayBatch2D>(L).property("size", &lua::Binding::native<&batchSize>, &lua::Binding::native<&setBatchSize>).function("setRay", &lua::Binding::native<&batchSetRay>).function("ray", &lua::Binding::native<&batchRay>).function("hit", &lua::Binding::native<&batchHit>).function("body", &lua::Binding::native<&batchBody>).function("writeRays", &lua::Binding::native<&batchWriteRays>).function("readHits", &lua::Binding::native<&batchReadHits>).install();
     lua::ClassBuilder<haylen::physics2d::RayDebugDraw2D>(L).install();
 }
 

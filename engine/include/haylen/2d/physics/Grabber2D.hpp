@@ -1,9 +1,10 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
-#include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -14,13 +15,13 @@ class World2D;
 // Drags dynamic bodies with a mouse, a finger or a cursor alike. It takes the body nearest to a point within its pick radius, holds it by the point it took, and pulls that point toward a target with a soft spring whose force grows with everything joined to the body, so one hand of a ragdoll drags the whole figure and a heavy chain follows as well as a pebble. The grabber owns a static anchor body and must go before its world.
 class Grabber2D final {
   public:
-    // The pick radius is in world units. The strength is the pull as a multiple of the weight under standard gravity, `math::Math::kStandardGravity`, of the bodies the held one is joined to, so the same strength drags a coin and a ragdoll alike.
+    // The pick radius is in world units, and the mask holds the categories of the bodies it takes. The strength is the pull as a multiple of the weight under standard gravity, `math::Math::kStandardGravity`, of the bodies the held one is joined to, so the same strength drags a coin and a ragdoll alike.
     struct Options {
         float pickRadius = 0.0F;
         float strength = 30.0F;
         float hertz = 5.0F;
         float dampingRatio = 0.7F;
-        CollisionFilter2D filter{};
+        std::uint32_t mask = ~std::uint32_t{0};
     };
 
     // Throws `std::invalid_argument` for a negative pick radius, or a strength, stiffness or damping that is not positive.
@@ -65,6 +66,7 @@ class Grabber2D final {
     math::Vec2 target{};
     // The held point in the space of the body, in meters.
     math::Vec2 handle{};
+    std::vector<Body2D> picked;
 };
 
 } // namespace haylen::physics2d

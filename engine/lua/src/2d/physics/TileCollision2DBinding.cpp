@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -9,8 +10,8 @@
 #include "2d/tiled/TiledBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
 
@@ -32,19 +33,7 @@ bool TileCollision2DBinding::OwnerLink::isConnected() const noexcept {
 int TileCollision2DBinding::addTileCollision(lua_State* L) {
     const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     const std::shared_ptr<haylen::tiled::Map2D>& map = lua::Userdata::checkShared<haylen::tiled::Map2D>(L, 2);
-    int owner = 0;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kOptionFields});
-        if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kOptionFields}));
 
     auto collision = std::make_shared<Scripted>(world, map);
     if (owner != 0) {

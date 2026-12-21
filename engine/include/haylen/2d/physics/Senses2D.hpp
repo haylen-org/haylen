@@ -24,7 +24,7 @@ class Senses2D final {
         float range = 300.0F;
         float loudness = 1.0F;
         std::optional<Body2D> source{};
-        std::optional<std::uint64_t> team{};
+        std::optional<std::uint32_t> team{};
     };
 
     // Throws `std::logic_error` for a destroyed world.
@@ -67,7 +67,7 @@ class Senses2D final {
         math::Vec2 position;
         float range = 0.0F;
         float loudness = 0.0F;
-        std::uint64_t team = 0;
+        std::uint32_t team = 0;
         std::optional<std::uint64_t> source{};
     };
 

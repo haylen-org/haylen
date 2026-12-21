@@ -67,7 +67,7 @@ TEST_F(CameraTest, GivesTheRayFromTheMiddleOfTheViewToAScreenPoint) {
     EXPECT_NEAR(aim.origin.y, 500.0F, 1e-3F);
     EXPECT_NEAR(aim.direction.x, 1.0F, 1e-5F);
     EXPECT_NEAR(aim.length, 50.0F, 1e-3F);
-    EXPECT_NEAR(aim.getEnd().x, camera.screenToWorld({700.0F, 300.0F}, screen).x, 1e-3F);
+    EXPECT_NEAR(aim.getEndPoint().x, camera.screenToWorld({700.0F, 300.0F}, screen).x, 1e-3F);
 }
 
 TEST_F(CameraTest, ZoomsWithinLimitsAroundPoints) {

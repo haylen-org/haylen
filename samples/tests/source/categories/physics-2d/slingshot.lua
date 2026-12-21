@@ -16,7 +16,7 @@ local Slingshot = haylen.class('Slingshot', PhysicsTest)
 Slingshot.code = [[
 local shot = world:addBody({type = 'kinematic', shape = physics2d.newCircle(22), x = pouchX + pullX, y = pouchY + pullY})
 local vx, vy = -pullX * 7.5, -pullY * 7.5
-local points, hit = world:predictPath(shot.x, shot.y, vx, vy, {steps = 150, radius = 22})
+local points, hit = world:predictPath(shot.position, {vx, vy}, {steps = 150, radius = 22, mask = {kWorld, kTargets}})
 shot.type = 'dynamic'
 shot.velocity = {vx, vy}  -- It follows the predicted path.
 world:on('hit', function(a, b, contact) if contact.speed > 260 then pop(a, b) end end)]]
@@ -166,7 +166,7 @@ function Slingshot:update(dt)
     self.pops:update(dt)
 
     local velocity = self.pull * -Slingshot.power
-    self.path, self.pathHit = self.world:predictPath(pouch[1] + self.pull.x, pouch[2] + self.pull.y, velocity.x, velocity.y, {steps = 150, radius = Slingshot.shotRadius, mask = Slingshot.worldCategory | Slingshot.targetCategory})
+    self.path, self.pathHit = self.world:predictPath({pouch[1] + self.pull.x, pouch[2] + self.pull.y}, velocity, {steps = 150, radius = Slingshot.shotRadius, mask = Slingshot.worldCategory | Slingshot.targetCategory})
     local aim = self.pathHit and (self.pathHit.body.data and self.pathHit.body.data.target and 'a critter' or 'the towers') or 'nothing'
     self:status(string.format('%d of %d critters popped with %d shots. The next shot leaves at %d per second and its path meets %s.', self.popped, #self.critters, self.launched, math.floor(velocity:length() + 0.5), aim))
 end
@@ -218,14 +218,15 @@ function Slingshot:drawPath()
     if hit then
         local pulse = 1 + 0.12 * math.sin(haylen.elapsed() * 6)
         local radius = 24 * pulse
-        graphics2d.drawRing(hit.x, hit.y, radius, 9 * unit, Look.ink, {layer = 1})
-        graphics2d.drawRing(hit.x, hit.y, radius, 5 * unit, '#FFFFC93C', {layer = 1})
+        local x, y = hit.point.x, hit.point.y
+        graphics2d.drawRing(x, y, radius, 9 * unit, Look.ink, {layer = 1})
+        graphics2d.drawRing(x, y, radius, 5 * unit, '#FFFFC93C', {layer = 1})
         for tick = 0, 3 do
             local angle = tick * math.pi / 2 + math.pi / 4
             local cos, sin = math.cos(angle), math.sin(angle)
-            Look.line(hit.x + cos * (radius + 6), hit.y + sin * (radius + 6), hit.x + cos * (radius + 16), hit.y + sin * (radius + 16), 4 * unit, '#FFFFC93C', 1)
+            Look.line(x + cos * (radius + 6), y + sin * (radius + 6), x + cos * (radius + 16), y + sin * (radius + 16), 4 * unit, '#FFFFC93C', 1)
         end
-        graphics2d.drawCircle(hit.x, hit.y, 4 * unit, '#FFFFC93C', {layer = 1})
+        graphics2d.drawCircle(x, y, 4 * unit, '#FFFFC93C', {layer = 1})
     end
 end
 

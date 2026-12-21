@@ -42,15 +42,14 @@ class WorldBinding final {
     // Gives the world object at `index` a new state table, without listeners, step hooks or data of its bodies.
     static void resetState(lua_State* L, int index);
 
+    // Returns the live world at index 1, and raises an error once it was destroyed.
+    [[nodiscard]] static haylen::physics2d::World2D& check(lua_State* L);
+
   private:
     static constexpr std::array<std::string_view, 23> kBodyFields{"type", "shape", "sensor", "contactEvents", "hitEvents", "sensorEvents", "x", "y", "rotation", "vx", "vy", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "lockX", "lockY", "lockRotation", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepThreshold"};
     static constexpr std::array<std::string_view, 22> kJointFields{"ax", "ay", "bx", "by", "collideConnected", "enableLimit", "lower", "upper", "enableMotor", "motorSpeed", "maxMotorForce", "maxMotorTorque", "enableSpring", "hertz", "dampingRatio", "targetAngle", "targetTranslation", "axisX", "axisY", "length", "breakForce", "breakTorque"};
-    static constexpr std::array<std::string_view, 2> kFilterFields{"category", "mask"};
-    static constexpr std::array<std::string_view, 6> kPredictFields{"steps", "step", "radius", "gravityScale", "linearDamping", "group"};
 
-    [[nodiscard]] static haylen::physics2d::World2D& check(lua_State* L);
     [[nodiscard]] static haylen::physics2d::Joint2D::Options readJointOptions(lua_State* L, int index);
-    [[nodiscard]] static haylen::physics2d::CollisionFilter2D readQueryFilter(lua_State* L, int index);
     static void pushBodyOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Body2D& body);
     [[nodiscard]] static lua::ObjectEvents& getEvents(lua_State* L, int worldIndex);
     static void releaseDestroyedData(lua_State* L, int worldIndex);
@@ -94,10 +93,6 @@ class WorldBinding final {
     static int isDestroyed(lua_State* L);
     static int stats(lua_State* L);
     static int stateHash(lua_State* L);
-    static int predictPath(lua_State* L);
-    static int queryRect(lua_State* L);
-    static int queryCircle(lua_State* L);
-    static int queryPoint(lua_State* L);
     static int debugDraw(lua_State* L);
     static int getGravity(lua_State* L);
     static int setGravity(lua_State* L);

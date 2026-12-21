@@ -267,8 +267,8 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     EXPECT_EQ(lua("tuned:wakeAll() return crate.awake"), "true");
 
     // A predicted throw ends at the floor it would hit.
-    EXPECT_EQ(lua("local points, hit = tuned:predictPath(0, -200, 100, 0, {steps = 120, radius = 4}) return tostring(#points > 2) .. ' ' .. tostring(hit.body == floor) .. ' ' .. tostring(points[#points].y < 90)"), "true true true");
-    EXPECT_EQ(lua("local points, hit = tuned:predictPath(0, -200, 0, -100, {steps = 5}) return #points .. ' ' .. tostring(hit)"), "6 nil");
+    EXPECT_EQ(lua("local points, hit = tuned:predictPath({0, -200}, {100, 0}, {steps = 120, radius = 4}) return tostring(#points > 2) .. ' ' .. tostring(hit.body == floor) .. ' ' .. tostring(points[#points].y < 90)"), "true true true");
+    EXPECT_EQ(lua("local points, hit = tuned:predictPath({0, -200}, {0, -100}, {steps = 5}) return #points .. ' ' .. tostring(hit)"), "6 nil");
 
     // A joint loaded beyond its break force breaks inside the step that loads it, and the callback receives it.
     // clang-format off
@@ -391,7 +391,7 @@ TEST_F(PhysicsFeaturesLuaTest, MovesCharactersAndDragsBodies) {
         rod = world:addBody({type = 'static', x = 1000, y = 0, shape = physics2d.newBox({4, 200})})
     )");
     // clang-format on
-    EXPECT_EQ(lua("return #world:pick(1010, 0) .. ' ' .. tostring(world:pick(1010, 0, {radius = 12})[1] == rod)"), "0 true");
+    EXPECT_EQ(lua("return #world:pick({1010, 0}) .. ' ' .. tostring(world:pick({1010, 0}, {radius = 12})[1] == rod)"), "0 true");
 }
 
 TEST_F(PhysicsFeaturesLuaTest, PushesBodiesWithFieldsAndDrivesTopDownCars) {

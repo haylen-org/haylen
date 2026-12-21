@@ -715,6 +715,7 @@ void MathBinding::installClasses(lua_State* L) {
     GerstnerWaves3DBinding::install(L);
     QuatBinding::install(L);
     Geometry3DBinding::install(L);
+    Raycast2DBinding::install(L);
     Transform3DBinding::install(L);
     Spline2DBinding::install(L);
     Curve3DBinding::install(L);

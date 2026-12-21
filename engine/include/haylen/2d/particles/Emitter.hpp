@@ -10,7 +10,6 @@
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/particles/EmitterConfig.hpp"
 #include "haylen/2d/particles/Ribbon.hpp"
-#include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
@@ -31,7 +30,7 @@ class Renderer2D;
 }
 
 namespace haylen::physics2d {
-class World;
+class World2D;
 }
 
 namespace haylen::particles2d {
@@ -93,8 +92,8 @@ class Emitter final {
     // Replaces the points of the polygon and polyline shapes, such as the path of a bolt that changes every frame.
     void setShapePoints(std::vector<math::Vec2> points);
 
-    // Gives world collision the shapes of a physics world that the filter lets through, or none, and keeps the world alive while it uses it.
-    void setCollisionWorld(std::shared_ptr<const physics2d::World2D> world, const physics2d::CollisionFilter2D& filter = {});
+    // Gives world collision the shapes of a physics world whose categories the mask holds, or none, and keeps the world alive while it uses it.
+    void setCollisionWorld(std::shared_ptr<physics2d::World2D> world, std::uint32_t mask = ~std::uint32_t{0});
 
     // The position, scale and rotation apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction, the spawn area and the particles.
     math::Vec2 position{};
@@ -186,7 +185,7 @@ class Emitter final {
     void simulate(float deltaSeconds, std::size_t begin, std::size_t end) noexcept;
     void collide(std::size_t index, math::Vec2 contact, math::Vec2 normal) noexcept;
     // Casts the moves of the particles from `begin` on, from the positions of `previousPositions`, which line up with them.
-    void collideWithWorld(std::size_t begin, core::JobSystem* jobs);
+    void collideWithWorld(std::size_t begin);
     void removeExpired();
     void runTriggers(float deltaSeconds);
     void trigger(std::size_t subEmitter, std::size_t index, float lived);
@@ -235,8 +234,8 @@ class Emitter final {
     // The positions before the step, which world collision casts rays from, and then the positions where the particles of the step were born.
     std::vector<math::Vec2> previousPositions;
     physics2d::RayBatch2D rays;
-    std::shared_ptr<const physics2d::World2D> collisionWorld;
-    physics2d::CollisionFilter2D collisionFilter{};
+    std::shared_ptr<physics2d::World2D> collisionWorld;
+    std::uint32_t collisionMask = ~std::uint32_t{0};
 
     bool usesTints = false;
     bool usesAspects = false;

@@ -45,11 +45,11 @@ set(HAYLEN_TEST_SOURCES
   2d/physics/FluidTests.cpp
   2d/physics/ForceFieldTests.cpp
   2d/physics/JointRuntimeTests.cpp
-  2d/physics/RaycasterTests.cpp
   2d/physics/SensesTests.cpp
   2d/physics/TileCollision2DTests.cpp
   2d/physics/TileLayerCollision2DTests.cpp
   2d/physics/VehicleTests.cpp
+  2d/physics/WorldQueries2DTests.cpp
   2d/physics/WorldTests.cpp
   2d/physics/WorldTuningTests.cpp
   2d/procedural/PlacementTests.cpp

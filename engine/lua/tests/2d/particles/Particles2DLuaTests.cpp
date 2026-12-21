@@ -131,7 +131,7 @@ TEST(Particles2DLuaTest, ReadsParticlesAndSteersEmitters) {
         world = physics2d.newWorld({gravity = {0, 0}})
         wall = world:addBody({type = 'static', x = 60, shape = physics2d.newBox({10, 200})})
         rain = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, lifetime = 5, speed = 300, direction = 0, spread = 0, collision = {type = 'world', result = 'die'}})
-        rain:setCollisionWorld(world, {category = 1, mask = 1})
+        rain:setCollisionWorld(world, {mask = 1})
         rain:burst(3)
         for step = 1, 10 do rain:update(0.05) end
     )");

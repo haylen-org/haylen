@@ -109,12 +109,12 @@ TEST(Raycast2DTest, BouncesAndFansAnyCast) {
     ASSERT_EQ(hits.size(), 4U);
     EXPECT_EQ(hits[0].index, 0U);
     EXPECT_EQ(hits[1].index, 1U);
-    EXPECT_NEAR(last.getEnd().x, 0.0F, 0.01F);
+    EXPECT_NEAR(last.getEndPoint().x, 0.0F, 0.01F);
 
     // A path that runs out of length ends in the open, where the last leg stops.
     const Ray2D shortPath = Raycast2D::bounce(Ray2D{{50.0F, 0.0F}, {1.0F, 0.0F}, 120.0F}, 5, cast, hits);
     EXPECT_EQ(hits.size(), 1U);
-    EXPECT_NEAR(shortPath.getEnd().x, 30.0F, 0.01F);
+    EXPECT_NEAR(shortPath.getEndPoint().x, 30.0F, 0.01F);
 
     std::vector<std::optional<RayHit2D>> fan;
     Raycast2D::fan({50.0F, 0.0F}, 0.0F, std::numbers::pi_v<float>, 3, 200.0F, cast, fan);

@@ -1,7 +1,9 @@
 -- Every cast of a physics world aimed from a laser turret at the pointer: closest and all hits, filters, piercing, bounces, fans, shape casts, batched rays on the job system and picking with line of sight. Until the pointer comes over the room, the turret sweeps across it by itself.
+local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
 local profiler = require('haylen.debug')
 local ui = require('haylen.ui')
@@ -13,11 +15,11 @@ local Scenery = require('categories.physics-2d.scenery')
 local Raycasts = haylen.class('Raycasts', PhysicsTest)
 
 Raycasts.code = [[
-local hit = world:raycast(x1, y1, x2, y2, {mask = kWalls | kCrates})
-local pierced = world:raycastAll(x1, y1, x2, y2, {limit = 3})
-local bounces, endX, endY = world:bounceRay(x, y, dx, dy, 4000, 8)
-local fan = world:rayFan(x, y, angle, math.rad(70), 31, 900)
-local swept = world:castCircle(x, y, 24, dx * 1500, dy * 1500)
+local hit = world:raycast(m.ray2d(origin, aim, 1500), {mask = {kWalls, kCrates}})
+local hits = world:raycastAll(m.ray2d(origin, aim, 1500))  -- Nearest first.
+local bounces, finish = world:bounceRay(m.ray2d(origin, aim, 4000), 8)
+local fan = world:rayFan(origin, angle, math.rad(70), 31, 900)
+local swept = world:castShape(physics2d.newCircle(24), origin, aim * 1500)
 world:raycastBatch(rays)]]
 
 Raycasts.walls, Raycasts.glass, Raycasts.crates = 2, 4, 8
@@ -54,6 +56,15 @@ function Raycasts:enter()
     }
     self.mode = 'closest'
     self.rays = physics2d.newRayBatch(720)
+    self.lanes = collections.newFloatBuffer(self.rays.size * 5)
+    self.hitValues = collections.newFloatBuffer(self.rays.size * 6)
+    self.pierced = {}
+    self.sweeps = {
+        circle = physics2d.newCircle(24),
+        box = physics2d.newBox({48, 32}),
+        capsule = physics2d.newCapsule({-20, 0}, {20, 0}, 16),
+        triangle = physics2d.newPolygon({{0, -26}, {26, 20}, {-26, 20}}),
+    }
     self.drawn = {summary = ''}
     self.time = 0
     self:build()
@@ -123,8 +134,18 @@ end
 function Raycasts:direction()
     local origin = Raycasts.origin
     local dx, dy = self.target[1] - origin[1], self.target[2] - origin[2]
-    local length = math.max(math.sqrt(dx * dx + dy * dy), 1)
+    local length = math.sqrt(dx * dx + dy * dy)
+    if length == 0 then
+        return 1, 0
+    end
     return dx / length, dy / length
+end
+
+-- Returns the ray of the laser from the middle of the turret toward where it aims, which starts lower by `drop` for the lower ray of the filter.
+function Raycasts:ray(drop, length)
+    local origin = Raycasts.origin
+    local dx, dy = self:direction()
+    return m.ray2d({origin[1], origin[2] + (drop or 0)}, {dx, dy}, length or Raycasts.length)
 end
 
 function Raycasts:ends()
@@ -139,48 +160,51 @@ end
 
 function casts.closest(test)
     local x1, y1, x2, y2 = test:ends()
-    local hit = test.world:raycast(x1, y1, x2, y2)
+    local hit = test.world:raycast(test:ray())
     return {rays = {{x1, y1, x2, y2, hit}}, normal = hit, summary = hit and string.format('The ray hits %s %d units away.', Raycasts.nameOf(hit.body), math.floor(hit.distance + 0.5)) or 'The ray hits nothing.'}
 end
 
 function casts.all(test)
     local x1, y1, x2, y2 = test:ends()
-    local hits = test.world:raycastAll(x1, y1, x2, y2)
+    local hits = test.world:raycastAll(test:ray())
     return {rays = {{x1, y1, x2, y2}}, points = hits, summary = string.format('The ray crosses %d bodies, numbered from the nearest.', #hits)}
 end
 
 function casts.filter(test)
     local x1, y1, x2, y2 = test:ends()
-    local blocked = test.world:raycast(x1, y1, x2, y2)
+    local blocked = test.world:raycast(test:ray())
     local walls, crates = Raycasts.walls, Raycasts.crates
-    local seeing = test.world:raycast(x1, y1 + 30, x2, y2 + 30, {mask = walls | crates, accept = function(hit) return hit.body.type ~= 'dynamic' or hit.distance > 200 end})
+    local seeing = test.world:raycast(test:ray(30), {mask = {walls, crates}, accept = function(hit) return hit.body.type ~= 'dynamic' or hit.distance > 200 end})
     return {rays = {{x1, y1, x2, y2, blocked}, {x1, y1 + 30, x2, y2 + 30, seeing}}, summary = 'The upper ray stops at anything, and the lower one passes the glass and the crates near the laser.'}
 end
 
 function casts.pierce(test)
     local x1, y1, x2, y2 = test:ends()
-    local hits = test.world:raycastAll(x1, y1, x2, y2, {limit = 3})
+    -- The shot keeps the first three hits of the ray, from the list that the test reuses.
+    local hits = test.world:raycastAll(test:ray(), nil, test.pierced)
+    for index = #hits, 4, -1 do
+        hits[index] = nil
+    end
     local last = hits[#hits]
-    return {rays = {{x1, y1, last and last.x or x2, last and last.y or y2}}, points = hits, summary = string.format('The ray pierces %d of 3 targets.', #hits)}
+    return {rays = {{x1, y1, last and last.point.x or x2, last and last.point.y or y2}}, points = hits, summary = string.format('The ray pierces %d of 3 targets.', #hits)}
 end
 
 function casts.bounce(test)
     local origin = Raycasts.origin
-    local dx, dy = test:direction()
-    local hits, endX, endY = test.world:bounceRay(origin[1], origin[2], dx, dy, 4000, 8)
+    local hits, finish = test.world:bounceRay(test:ray(0, 4000), 8)
     local rays, x, y = {}, origin[1], origin[2]
     for _, hit in ipairs(hits) do
-        rays[#rays + 1] = {x, y, hit.x, hit.y, hit}
-        x, y = hit.x, hit.y
+        rays[#rays + 1] = {x, y, hit.point.x, hit.point.y, hit}
+        x, y = hit.point.x, hit.point.y
     end
-    rays[#rays + 1] = {x, y, endX, endY}
+    rays[#rays + 1] = {x, y, finish.x, finish.y}
     return {rays = rays, summary = string.format('The laser bounces %d times.', #hits)}
 end
 
 function casts.fan(test)
     local origin = Raycasts.origin
     local dx, dy = test:direction()
-    local fan = test.world:rayFan(origin[1], origin[2], math.atan(dy, dx), math.rad(70), 31, 900)
+    local fan = test.world:rayFan(origin, math.atan(dy, dx), math.rad(70), 31, 900)
     local rays, count = {}, 0
     for index, hit in ipairs(fan) do
         local angle = math.atan(dy, dx) + math.rad(70) * ((index - 1) / 30 - 0.5)
@@ -195,37 +219,38 @@ function casts.shapes(test)
     local origin = Raycasts.origin
     local dx, dy = test:direction()
     local shapes, summary = {}, {}
-    local function sweep(name, y, cast, outline)
-        local tx, ty = dx * Raycasts.length, dy * Raycasts.length
-        local hit = cast(y, tx, ty)
+    local tx, ty = dx * Raycasts.length, dy * Raycasts.length
+    local function sweep(name, y, rotation, outline)
+        local hit = test.world:castShape(test.sweeps[name], {origin[1], y}, {tx, ty}, {rotation = rotation})
         local fraction = hit and hit.fraction or 1
         shapes[#shapes + 1] = {outline = outline, x = origin[1] + tx * fraction, y = y + ty * fraction, from = y}
         summary[#summary + 1] = string.format('the %s %s', name, hit and string.format('after %d', math.floor(hit.distance + 0.5)) or 'never')
     end
-    local world, x = test.world, origin[1]
-    sweep('circle', -150, function(y, tx, ty) return world:castCircle(x, y, 24, tx, ty) end, {radius = 24})
-    sweep('box', -50, function(y, tx, ty) return world:castBox(x, y, 48, 32, 0.3, tx, ty) end, {{-24, -16}, {24, -16}, {24, 16}, {-24, 16}, rotation = 0.3})
-    sweep('capsule', 50, function(y, tx, ty) return world:castCapsule(x - 20, y, x + 20, y, 16, tx, ty) end, {{-20, 0}, {20, 0}, capsule = 16})
-    sweep('triangle', 150, function(y, tx, ty) return world:castPolygon({{x, y - 26}, {x + 26, y + 20}, {x - 26, y + 20}}, tx, ty) end, {{0, -26}, {26, 20}, {-26, 20}})
+    sweep('circle', -150, 0, {radius = 24})
+    sweep('box', -50, 0.3, {{-24, -16}, {24, -16}, {24, 16}, {-24, 16}, rotation = 0.3})
+    sweep('capsule', 50, 0, {{-20, 0}, {20, 0}, capsule = 16})
+    sweep('triangle', 150, 0, {{0, -26}, {26, 20}, {-26, 20}})
     local text = table.concat(summary, ', ')
     return {shapes = shapes, summary = 'Swept toward the pointer, ' .. text .. ' units.'}
 end
 
--- A lidar of 720 rays around the pointer, cast together on the worker threads.
+-- A lidar of 720 rays around the pointer, written and read through float buffers and cast together on the job system.
 function casts.batch(test)
     local x, y = test.target[1], test.target[2]
-    local rays = test.rays
-    for index = 1, rays.size do
-        local angle = index / rays.size * math.pi * 2
-        rays:setRay(index, x, y, x + math.cos(angle) * 900, y + math.sin(angle) * 900)
+    local rays, lanes, values = test.rays, test.lanes, test.hitValues
+    for index = 0, rays.size - 1 do
+        local angle = (index + 1) / rays.size * math.pi * 2
+        lanes:set(index * 5 + 1, x, y, math.cos(angle), math.sin(angle), 900)
     end
+    rays:writeRays(lanes)
     test.world:raycastBatch(rays)
+    rays:readHits(values)
     local points, count = {}, 0
-    for index = 1, rays.size do
-        local hit, hx, hy = rays:hit(index)
-        if hit then
-            points[#points + 1] = {x = hx, y = hy}
+    for index = 0, rays.size - 1 do
+        local first = index * 6
+        if values[first + 1] == 1 then
             count = count + 1
+            points[count] = {x = values[first + 3], y = values[first + 4]}
         end
     end
     return {lidar = points, summary = string.format('%d of %d rays around the pointer hit something.', count, rays.size)}
@@ -233,8 +258,9 @@ end
 
 function casts.pick(test)
     local origin = Raycasts.origin
-    local picked = test.world:pick(test.camera:screenToWorld(test.pointer.x, test.pointer.y))
-    local visible = test.world:lineOfSight(origin[1], origin[2], test.target[1], test.target[2], {mask = Raycasts.walls})
+    local x, y = test.camera:screenToWorld(test.pointer.x, test.pointer.y)
+    local picked = test.world:pick({x, y})
+    local visible = test.world:raycastAny(m.ray2dBetween(origin, test.target), {mask = Raycasts.walls}) == nil
     local names = {}
     for _, body in ipairs(picked) do
         names[#names + 1] = Raycasts.nameOf(body)
@@ -262,22 +288,23 @@ function Raycasts:drawBeam(x1, y1, x2, y2, hit, thin)
     local unit = Look.pixel
     local width = (thin and 3 or 5) * unit
     if hit then
-        x2, y2 = hit.x, hit.y
+        x2, y2 = hit.point.x, hit.point.y
     end
     x1, y1 = Raycasts.fromBarrel(x1, y1, x2, y2)
     Look.line(x1, y1, x2, y2, width, Raycasts.laser, 30)
     graphics2d.drawLine(x1, y1, x2, y2, width * 3, '#40FF5A4E', {layer = 29, blend = 'additive'})
     if hit then
-        Look.pin(hit.x, hit.y, 7 * unit, 32, Raycasts.hitColor)
+        Look.pin(x2, y2, 7 * unit, 32, Raycasts.hitColor)
     end
 end
 
 -- The normal that the closest hit reports points out of the surface as a white arrow with its name.
 function Raycasts:drawNormal(hit)
     local unit = Look.pixel
-    local nx, ny = hit.normalX, hit.normalY
-    local tipX, tipY = hit.x + nx * 70, hit.y + ny * 70
-    Look.line(hit.x, hit.y, tipX, tipY, 4 * unit, '#FFFFFFFF', 31)
+    local x, y = hit.point.x, hit.point.y
+    local nx, ny = hit.normal.x, hit.normal.y
+    local tipX, tipY = x + nx * 70, y + ny * 70
+    Look.line(x, y, tipX, tipY, 4 * unit, '#FFFFFFFF', 31)
     local backX, backY = tipX - nx * 14, tipY - ny * 14
     Look.line(tipX, tipY, backX - ny * 10, backY + nx * 10, 4 * unit, '#FFFFFFFF', 31)
     Look.line(tipX, tipY, backX + ny * 10, backY - nx * 10, 4 * unit, '#FFFFFFFF', 31)
@@ -346,8 +373,9 @@ function Raycasts:draw(area)
         end
     end
     for index, hit in ipairs(drawn.points or {}) do
-        Look.pin(hit.x, hit.y, 9 * Look.pixel, 32, Raycasts.hitColor)
-        self:tag(tostring(index), hit.x + 16, hit.y - 22, {size = 20})
+        local point = hit.point
+        Look.pin(point.x, point.y, 9 * Look.pixel, 32, Raycasts.hitColor)
+        self:tag(tostring(index), point.x + 16, point.y - 22, {size = 20})
     end
     for _, shape in ipairs(drawn.shapes or {}) do
         self:drawShape(shape)

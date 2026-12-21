@@ -102,7 +102,7 @@ function Dragging:take(half, x, y, radius)
         half.hand.pickRadius = radius
         return half.hand:grab(x, y) ~= nil
     end
-    for _, body in ipairs(half.world:queryCircle(x, y, radius)) do
+    for _, body in ipairs(half.world:queryCircle({center = {x, y}, radius = radius})) do
         if body.type == 'dynamic' then
             local force = self.strength * body.mass * m.standardGravity * half.world.pixelsPerMeter
             half.joint = half.world:addJoint('mouse', half.anchor, body, {bx = x, by = y, maxMotorForce = force, hertz = 5, dampingRatio = 0.7})

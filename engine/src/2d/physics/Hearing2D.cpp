@@ -66,7 +66,7 @@ void Hearing2D::setEar(math::Vec2 value) {
     options.ear = value;
 }
 
-void Hearing2D::setMask(std::uint64_t value) {
+void Hearing2D::setMask(std::uint32_t value) {
     options.mask = value;
 }
 
@@ -75,7 +75,7 @@ void Hearing2D::setOcclusion(float value) {
     options.occlusion = value;
 }
 
-void Hearing2D::setOccluders(std::uint64_t value) {
+void Hearing2D::setOccluders(std::uint32_t value) {
     options.occluders = value;
 }
 

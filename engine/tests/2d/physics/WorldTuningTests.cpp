@@ -196,8 +196,8 @@ TEST_F(WorldTuningTest, ThreadedStepsMatchSingleThreadedSteps) {
 TEST_F(WorldTuningTest, PredictsTheFlightOfABody) {
     // The predicted points match the positions of a body thrown with the same speed, gravity scale and damping.
     World2D world;
-    const Body2D thrown = world.addBody({.shape = circle(4.0F), .filter = {.category = 2, .mask = 0}, .position = {0.0F, 0.0F}, .velocity = {400.0F, -600.0F}, .linearDamping = 0.2F, .gravityScale = 0.8F});
-    const PathPredictor2D::Path path = PathPredictor2D::predict(world, {0.0F, 0.0F}, {400.0F, -600.0F}, {.steps = 60, .gravityScale = 0.8F, .linearDamping = 0.2F});
+    const Body2D thrown = world.addBody({.shape = circle(4.0F), .position = {0.0F, 0.0F}, .velocity = {400.0F, -600.0F}, .linearDamping = 0.2F, .gravityScale = 0.8F});
+    const PathPredictor2D::Path path = PathPredictor2D::predict(world, {0.0F, 0.0F}, {400.0F, -600.0F}, {.steps = 60, .gravityScale = 0.8F, .linearDamping = 0.2F, .ignore = {thrown}});
     ASSERT_EQ(path.points.size(), 61U);
 
     for (std::size_t step = 1; step < path.points.size(); ++step) {
@@ -209,7 +209,7 @@ TEST_F(WorldTuningTest, PredictsTheFlightOfABody) {
 
     // A wall in the way ends the path at the hit.
     (void)world.addBody({.type = Body2D::Type::Static, .shape = box({20.0F, 2000.0F}), .position = {300.0F, 0.0F}});
-    const PathPredictor2D::Path blocked = PathPredictor2D::predict(world, {0.0F, 0.0F}, {400.0F, -600.0F}, {.steps = 120, .radius = 4.0F});
+    const PathPredictor2D::Path blocked = PathPredictor2D::predict(world, {0.0F, 0.0F}, {400.0F, -600.0F}, {.steps = 120, .radius = 4.0F, .ignore = {thrown}});
     ASSERT_TRUE(blocked.hit.has_value());
     EXPECT_NEAR(blocked.points.back().x, 286.0F, 1.0F);
     EXPECT_THROW((void)PathPredictor2D::predict(world, {}, {}, {.steps = 0}), std::invalid_argument);
@@ -219,8 +219,10 @@ TEST_F(WorldTuningTest, PicksTheNearestBodiesWithinARadius) {
     World2D world({.gravity = {}});
     const Body2D rod = world.addBody({.shape = box({4.0F, 100.0F}), .position = {10.0F, 0.0F}});
     const Body2D coin = world.addBody({.shape = circle(3.0F), .position = {-20.0F, 0.0F}});
-    EXPECT_TRUE(world.pick({0.0F, 0.0F}, 0.0F).empty());
-    const std::vector<Body2D> picked = world.pick({0.0F, 0.0F}, 25.0F);
+    std::vector<Body2D> picked;
+    world.pick({0.0F, 0.0F}, 0.0F, picked);
+    EXPECT_TRUE(picked.empty());
+    world.pick({0.0F, 0.0F}, 25.0F, picked);
     ASSERT_EQ(picked.size(), 2U);
     EXPECT_EQ(picked[0], rod);
     EXPECT_EQ(picked[1], coin);

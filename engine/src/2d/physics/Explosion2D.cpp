@@ -8,9 +8,9 @@
 
 #include "2d/physics/BodyParts2D.hpp"
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/Raycaster.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Ray2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -38,7 +38,9 @@ std::vector<Explosion2D::Hit> Explosion2D::apply(World2D& world, const Options& 
     const b2Vec2 center = Box2DConverter::toMeters(options.center, scale);
     std::vector<Hit> hits;
     std::vector<float> distances;
-    for (const Body2D& body : world.queryCircle(options.center, options.radius, options.filter)) {
+    std::vector<Body2D> bodies;
+    world.queryCircle({options.center, options.radius}, bodies, {.mask = options.mask});
+    for (const Body2D& body : bodies) {
         if (body.getType() != Body2D::Type::Dynamic) {
             continue;
         }
@@ -60,13 +62,12 @@ std::vector<Explosion2D::Hit> Explosion2D::apply(World2D& world, const Options& 
         }
     }
 
-    // Only solid parts that pass the filter of the blast shield the bodies behind them, since rays pass sensors.
-    const Raycaster::Filter shield{.collision = options.filter};
+    // Only solid parts of the categories of the blast shield the bodies behind them, since rays pass sensors.
     std::vector<Hit> pushed;
     for (std::size_t index = 0; index < hits.size(); ++index) {
         Hit& hit = hits[index];
         if (options.occlusion) {
-            const std::optional<RaycastHit2D> blocker = Raycaster(world).castRay(options.center, hit.point, shield);
+            const std::optional<RaycastHit2D> blocker = world.raycast(math::Ray2D::between(options.center, hit.point), {.mask = options.mask});
             if (blocker && !(blocker->body == hit.body)) {
                 continue;
             }

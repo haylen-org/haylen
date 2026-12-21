@@ -117,7 +117,7 @@ end
 
 -- Returns the dynamic body under the pointer, or nothing.
 function Playground:bodyAt(x, y)
-    for _, body in ipairs(self.world:queryPoint(x, y)) do
+    for _, body in ipairs(self.world:queryPoint({x, y})) do
         if body.type == 'dynamic' then
             return body
         end

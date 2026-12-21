@@ -2,6 +2,7 @@
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -108,7 +109,7 @@ function OneWay:ground()
     end
     local x, y = self.hero.x, self.hero.y + OneWay.height / 2
     for _, offset in ipairs({-14, 0, 14}) do
-        local hit = self.world:raycast(x + offset, y - 2, x + offset, y + 8, {mask = OneWay.solidCategory | OneWay.oneWayCategory})
+        local hit = self.world:raycast(m.ray2d({x + offset, y - 2}, {0, 1}, 10), {mask = {OneWay.solidCategory, OneWay.oneWayCategory}})
         if hit then
             return hit.body
         end

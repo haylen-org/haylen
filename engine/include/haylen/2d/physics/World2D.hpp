@@ -15,12 +15,16 @@
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/2d/physics/QueryFilter2D.hpp"
+#include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
 #include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
+#include "haylen/math/Circle2D.hpp"
+#include "haylen/math/Ray2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -35,6 +39,7 @@ class DebugDrawClient;
 namespace haylen::physics2d {
 
 class StepTasks2D;
+class WorldQueries2D;
 
 // Box2D world in world units. Events collected during `step` stay available until the next step.
 class World2D final {
@@ -177,16 +182,29 @@ class World2D final {
     // Moves the ids of the bodies destroyed since the last call into `ids`, which lets owners of per-body data release it without scanning every body.
     void takeDestroyedBodies(std::vector<std::uint64_t>& ids);
 
-    // Returns the closest hit of the ray, which `Raycaster` extends with every other kind of cast.
-    [[nodiscard]] std::optional<RaycastHit2D> raycast(math::Vec2 from, math::Vec2 to, const CollisionFilter2D& filter = {}) const;
+    // The closest hit of a ray, any hit, which stops at the first one it finds and suits a line of sight, or every hit in order from the start of the ray, such as the walls that a bullet passes through. A ray that starts inside a shape does not hit it, a ray without end reaches as far as a world holds bodies, and a ray of length zero hits nothing. Queries never change the world, and the ones that fill a list clear it first and allocate nothing once it grew. Every query throws `std::invalid_argument` with a sentence that names what to change for a value out of its range, such as a point that is not finite or lies past the hundred kilometers around the origin that a world holds, and for bodies to ignore that are not live bodies of this world, and `std::logic_error` once the world is destroyed.
+    [[nodiscard]] std::optional<RaycastHit2D> raycast(const math::Ray2D& ray, const QueryFilter2D& filter = {});
+    [[nodiscard]] std::optional<RaycastHit2D> raycastAny(const math::Ray2D& ray, const QueryFilter2D& filter = {});
+    void raycastAll(const math::Ray2D& ray, std::vector<RaycastHit2D>& hits, const QueryFilter2D& filter = {});
 
-    // Returns the bodies, each once, with a part whose bounds overlap the area, that overlaps the circle or that holds the point. Throws `std::invalid_argument` when the width or height of the area is negative.
-    [[nodiscard]] std::vector<Body2D> queryRect(const math::Rect2D& area, const CollisionFilter2D& filter = {}) const;
-    [[nodiscard]] std::vector<Body2D> queryCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter = {}) const;
-    [[nodiscard]] std::vector<Body2D> queryPoint(math::Vec2 point, const CollisionFilter2D& filter = {}) const;
+    // The hits of a shape that moves by `motion` from where it starts, the closest one, any one or every one, where a shape that overlaps a body where it starts hits it at the fraction 0 with a zero normal. A shape that does not move hits nothing, and `overlapShape` finds what it overlaps.
+    [[nodiscard]] std::optional<RaycastHit2D> castShape(const CollisionShape2D& shape, const Transform& start, math::Vec2 motion, const QueryFilter2D& filter = {});
+    [[nodiscard]] std::optional<RaycastHit2D> castShapeAny(const CollisionShape2D& shape, const Transform& start, math::Vec2 motion, const QueryFilter2D& filter = {});
+    void castShapeAll(const CollisionShape2D& shape, const Transform& start, math::Vec2 motion, std::vector<RaycastHit2D>& hits, const QueryFilter2D& filter = {});
 
-    // Returns the bodies with a part within `radius` of the point, each once and nearest first, where bodies that hold the point come first, which finds thin bodies under a finger.
-    [[nodiscard]] std::vector<Body2D> pick(math::Vec2 point, float radius, const CollisionFilter2D& filter = {}) const;
+    // The bodies that a shape overlaps where it stands, each once, such as the bodies in the swing of a sword.
+    void overlapShape(const CollisionShape2D& shape, const Transform& transform, std::vector<Body2D>& bodies, const QueryFilter2D& filter = {});
+
+    // The bodies with a part that holds the point or overlaps the circle, each once, such as what lies under a finger or in the blast of an explosion, and the bodies with a part whose bounds overlap the rectangle, which the broad phase alone answers, so it costs the least and finds bodies near the rectangle that a shape query would leave out.
+    void queryPoint(math::Vec2 point, std::vector<Body2D>& bodies, const QueryFilter2D& filter = {});
+    void queryCircle(const math::Circle2D& circle, std::vector<Body2D>& bodies, const QueryFilter2D& filter = {});
+    void queryRect(const math::Rect2D& rect, std::vector<Body2D>& bodies, const QueryFilter2D& filter = {});
+
+    // The bodies with a part within `radius` of the point, each once and nearest first, where bodies that hold the point come first, which finds thin bodies under a finger.
+    void pick(math::Vec2 point, float radius, std::vector<Body2D>& bodies, const QueryFilter2D& filter = {});
+
+    // Casts every ray of the batch and keeps the closest hit of each. The rays spread over the workers of the job system of the world, with the thread of the call taking its share. Throws as `raycast` does for a ray of the batch, and `std::invalid_argument` for a filter with an `accept` function, which the workers cannot run.
+    void raycastBatch(RayBatch2D& batch, const QueryFilter2D& filter = {});
 
     // Hashes the transforms and velocities of the bodies bit for bit, so two runs that should match can compare one number.
     [[nodiscard]] std::uint64_t computeStateHash(std::span<const Body2D> bodies) const;
@@ -212,8 +230,8 @@ class World2D final {
     friend class Character2D;
     friend class Joint2D;
     friend class Rope2D;
+    friend class WorldQueries2D;
     class OneWayFilter;
-    class OverlapQuery;
 
     struct Hook {
         std::uint64_t id = 0;
@@ -295,14 +313,6 @@ class World2D final {
     // Box2D keeps revolute limits within this many radians of zero.
     static const float kRevoluteLimit;
 
-    // Returns the Box2D parts whose bounds overlap the area, in world units.
-    [[nodiscard]] std::vector<std::uint64_t> overlapBounds(const math::Rect2D& area, const CollisionFilter2D& filter) const;
-
-    [[nodiscard]] std::vector<std::uint64_t> overlapCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter) const;
-
-    // Returns the bodies of the parts, each once, in the order of their first part.
-    [[nodiscard]] std::vector<Body2D> toBodies(std::span<const std::uint64_t> parts) const;
-
     // Throws `std::logic_error` once the world is destroyed.
     void checkLive() const;
 
@@ -336,6 +346,7 @@ class World2D final {
     float hookMilliseconds = 0.0F;
     core::JobSystem* jobs = nullptr;
     std::unique_ptr<StepTasks2D> tasks;
+    std::unique_ptr<WorldQueries2D> queries;
     mutable Events events;
     std::vector<JointBreak> jointBreaks;
     std::vector<std::uint64_t> destroyedBodies;

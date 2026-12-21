@@ -199,7 +199,7 @@ TEST_F(DestructionTest, ExplosionsSeeThroughSensorsAndBodiesTheirFilterSkips) {
     (void)world.addBody({.type = Body2D::Type::Static, .shape = pane, .sensor = true, .position = {0.0F, 40.0F}});
     (void)world.addBody({.type = Body2D::Type::Static, .shape = pane, .filter = {.category = 2}, .position = {0.0F, -40.0F}});
 
-    const std::vector<Explosion2D::Hit> hits = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true, .filter = {.mask = 1}});
+    const std::vector<Explosion2D::Hit> hits = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true, .mask = 1});
     EXPECT_EQ(hits.size(), 2U);
     EXPECT_GT(belowSensor.getVelocity().y, 0.0F);
     EXPECT_LT(aboveGlass.getVelocity().y, 0.0F);

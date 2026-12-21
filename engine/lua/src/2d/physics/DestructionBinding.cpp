@@ -39,7 +39,11 @@ haylen::physics2d::Explosion2D::Options DestructionBinding::readExplosion(lua_St
     fields.read("impulse", options.impulse);
     fields.read("falloff", options.falloff);
     fields.read("occlusion", options.occlusion);
-    options.filter = CollisionShape2DBinding::readFilter(fields, options.filter);
+    if (lua_getfield(L, index, "mask") != LUA_TNIL) {
+        options.mask = CollisionShape2DBinding::readCategories(L, -1, "an explosion", "mask");
+    }
+
+    lua_pop(L, 1);
     return options;
 }
 
@@ -77,7 +81,7 @@ int DestructionBinding::newTerrain(lua_State* L) {
         fields.read("chunkSize", options.chunkSize);
         fields.read("simplifyTolerance", options.simplifyTolerance);
         options.material = CollisionShape2DBinding::readMaterial(fields, options.material);
-        options.filter = CollisionShape2DBinding::readFilter(fields, {});
+        options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, world, options);

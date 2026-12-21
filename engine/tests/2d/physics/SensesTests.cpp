@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <memory>
 #include <numbers>
 #include <stdexcept>
@@ -26,7 +27,7 @@ namespace haylen::physics2d {
 class Senses2DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
-    static constexpr std::uint64_t kPlayers = 2;
+    static constexpr std::uint32_t kPlayers = 2;
 
     // A guard of 20 units, which looks along positive x by default.
     [[nodiscard]] static Body2D addGuard(World2D& world, math::Vec2 position = {}) {

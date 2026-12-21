@@ -853,14 +853,18 @@ int Particles2DBinding::emitterSetCollisionWorld(lua_State* L) {
     }
 
     const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 2);
-    haylen::physics2d::CollisionFilter2D filter;
+    std::uint32_t mask = ~std::uint32_t{0};
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        const lua::Options fields(L, 3, {kFilterFields});
-        filter = lua::physics2d::CollisionShape2DBinding::readFilter(fields, {});
+        lua::Table::checkFields(L, 3, {kFilterFields});
+        if (lua_getfield(L, 3, "mask") != LUA_TNIL) {
+            mask = lua::physics2d::CollisionShape2DBinding::readCategories(L, -1, "the world collision of an emitter", "mask");
+        }
+
+        lua_pop(L, 1);
     }
 
-    emitter.setCollisionWorld(world, filter);
+    emitter.setCollisionWorld(world, mask);
     return 0;
 }
 

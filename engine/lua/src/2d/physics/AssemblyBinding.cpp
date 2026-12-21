@@ -54,7 +54,7 @@ int AssemblyBinding::createRope(lua_State* L, bool bridge) {
     fields.read("pinStart", options.pinStart);
     fields.read("pinEnd", options.pinEnd);
     fields.read("limitLength", options.limitLength);
-    options.filter = CollisionShape2DBinding::readFilter(fields, {});
+    options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, {});
     if (lua_getfield(L, 2, "startBody") != LUA_TNIL) {
         options.startBody = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, -1).handle;
     }
@@ -142,7 +142,7 @@ int AssemblyBinding::newRagdoll(lua_State* L) {
         fields.read("density", options.density);
         fields.read("friction", options.friction);
         fields.read("stiffness", options.stiffness);
-        options.filter = CollisionShape2DBinding::readFilter(fields, options.filter);
+        options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, options.filter);
         fields.read("vx", options.velocity.x);
         fields.read("vy", options.velocity.y);
     }

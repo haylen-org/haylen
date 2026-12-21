@@ -173,7 +173,7 @@ void Senses2D::listen() {
     for (const Noise& noise : noises) {
         const bool sourced = noise.source && noise.source->isValid();
         const std::optional<std::uint64_t> source = sourced ? std::optional(noise.source->getId()) : std::nullopt;
-        const std::uint64_t team = noise.team.value_or(source ? SenseQueries2D::getCategory(*source) : ~std::uint64_t{0});
+        const std::uint32_t team = noise.team.value_or(source ? SenseQueries2D::getCategory(*source) : ~std::uint32_t{0});
         heard.push_back({.position = noise.position, .range = noise.range, .loudness = noise.loudness, .team = team, .source = source});
     }
     noises.clear();

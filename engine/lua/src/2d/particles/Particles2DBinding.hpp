@@ -70,7 +70,7 @@ class Particles2DBinding final {
     static constexpr std::array<std::string_view, 7> kLightFields{"type", "offset", "radius", "color", "intensity", "flicker", "fade"};
     static constexpr std::array<std::string_view, 2> kFlickerFields{"speed", "amount"};
     static constexpr std::array<std::string_view, 3> kParticleLightFields{"radius", "intensity", "max"};
-    static constexpr std::array<std::string_view, 2> kFilterFields{"category", "mask"};
+    static constexpr std::array<std::string_view, 1> kFilterFields{"mask"};
     static constexpr std::array<std::string_view, 7> kTrailOptionFields{"lifetime", "minDistance", "maxPoints", "widthStart", "widthEnd", "colors", "texture"};
     static constexpr std::array<std::string_view, 9> kTrailOrderFields{"layer", "depth", "sortOffset", "visibility", "blend", "material", "emission", "unshaded", "lightMask"};
 

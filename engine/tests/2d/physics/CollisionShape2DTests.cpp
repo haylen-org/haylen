@@ -187,14 +187,14 @@ TEST_F(CollisionShape2DTest, RenumbersTheChildrenThatContactsAndHitsReport) {
     ASSERT_EQ(ball.getContacts().size(), 1U);
     EXPECT_EQ(ball.getContacts()[0].firstShape, std::nullopt);
     EXPECT_EQ(ball.getContacts()[0].secondShape, 2U);
-    EXPECT_EQ(test::Physics2DHelper::requireHit(world.raycast({0.0F, 0.0F}, {0.0F, 200.0F})).shape, 1U);
+    EXPECT_EQ(test::Physics2DHelper::requireHit(world.raycast(math::Ray2D::between({0.0F, 0.0F}, {0.0F, 200.0F}))).shape, 1U);
 
     ground.removeChild(0);
     EXPECT_EQ(ground.getChildCount(), 2U);
     ASSERT_EQ(ball.getContacts().size(), 1U);
     EXPECT_EQ(ball.getContacts()[0].secondShape, 1U);
-    EXPECT_EQ(test::Physics2DHelper::requireHit(world.raycast({0.0F, 0.0F}, {0.0F, 200.0F})).shape, 0U);
-    EXPECT_FALSE(world.raycast({-200.0F, 0.0F}, {-200.0F, 200.0F}).has_value());
+    EXPECT_EQ(test::Physics2DHelper::requireHit(world.raycast(math::Ray2D::between({0.0F, 0.0F}, {0.0F, 200.0F}))).shape, 0U);
+    EXPECT_FALSE(world.raycast(math::Ray2D::between({-200.0F, 0.0F}, {-200.0F, 200.0F})).has_value());
 
     simulate(world, 10);
     ASSERT_EQ(ball.getContacts().size(), 1U);
@@ -203,7 +203,7 @@ TEST_F(CollisionShape2DTest, RenumbersTheChildrenThatContactsAndHitsReport) {
 
     // A new child takes the next index, and an index past the last child is refused.
     EXPECT_EQ(ground.addChild({.shape = box({100.0F, 20.0F}), .position = {-200.0F, 100.0F}}), 2U);
-    EXPECT_EQ(test::Physics2DHelper::requireHit(world.raycast({-200.0F, 0.0F}, {-200.0F, 200.0F})).shape, 2U);
+    EXPECT_EQ(test::Physics2DHelper::requireHit(world.raycast(math::Ray2D::between({-200.0F, 0.0F}, {-200.0F, 200.0F}))).shape, 2U);
     EXPECT_THROW(ground.removeChild(3), std::out_of_range);
 }
 
@@ -249,11 +249,18 @@ TEST_F(CollisionShape2DTest, ReportsEachBodyOnce) {
     const Body2D cross = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(crossed), .sensor = true});
     const Body2D coin = world.addBody({.shape = circle(3.0F), .position = {50.0F, 0.0F}});
 
-    EXPECT_EQ(world.queryRect({-25.0F, -25.0F, 50.0F, 50.0F}), std::vector<Body2D>{cross});
-    EXPECT_EQ(world.queryCircle({0.0F, 0.0F}, 20.0F), std::vector<Body2D>{cross});
-    EXPECT_EQ(world.queryPoint({2.0F, 2.0F}), std::vector<Body2D>{cross});
-    EXPECT_EQ(world.pick({20.0F, 0.0F}, 30.0F), (std::vector<Body2D>{cross, coin}));
-    EXPECT_EQ(world.pick({50.0F, 0.0F}, 30.0F), (std::vector<Body2D>{coin, cross}));
+    const QueryFilter2D sensors{.sensors = true};
+    std::vector<Body2D> bodies;
+    world.queryRect({-25.0F, -25.0F, 50.0F, 50.0F}, bodies, sensors);
+    EXPECT_EQ(bodies, std::vector<Body2D>{cross});
+    world.queryCircle({.center = {0.0F, 0.0F}, .radius = 20.0F}, bodies, sensors);
+    EXPECT_EQ(bodies, std::vector<Body2D>{cross});
+    world.queryPoint({2.0F, 2.0F}, bodies, sensors);
+    EXPECT_EQ(bodies, std::vector<Body2D>{cross});
+    world.pick({20.0F, 0.0F}, 30.0F, bodies, sensors);
+    EXPECT_EQ(bodies, (std::vector<Body2D>{cross, coin}));
+    world.pick({50.0F, 0.0F}, 30.0F, bodies, sensors);
+    EXPECT_EQ(bodies, (std::vector<Body2D>{coin, cross}));
 
     const Body2D visitor = world.addBody({.shape = circle(2.0F), .position = {18.0F, 0.0F}});
     world.step(kStep);

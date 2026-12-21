@@ -514,7 +514,7 @@ int BodyBinding::getCategory(lua_State* L) {
 int BodyBinding::setCategory(lua_State* L) {
     haylen::physics2d::Body2D& body = check(L);
     haylen::physics2d::CollisionFilter2D filter = body.getFilter();
-    filter.category = static_cast<std::uint64_t>(luaL_checkinteger(L, 3));
+    filter.category = CollisionShape2DBinding::readCategories(L, 3, "a 2D body", "category");
     body.setFilter(filter);
     return 0;
 }
@@ -527,7 +527,7 @@ int BodyBinding::getMask(lua_State* L) {
 int BodyBinding::setMask(lua_State* L) {
     haylen::physics2d::Body2D& body = check(L);
     haylen::physics2d::CollisionFilter2D filter = body.getFilter();
-    filter.mask = static_cast<std::uint64_t>(luaL_checkinteger(L, 3));
+    filter.mask = CollisionShape2DBinding::readCategories(L, 3, "a 2D body", "mask");
     body.setFilter(filter);
     return 0;
 }

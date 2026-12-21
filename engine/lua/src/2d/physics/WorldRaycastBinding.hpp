@@ -3,16 +3,24 @@
 #include <lua.hpp>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <optional>
+#include <span>
 #include <string_view>
+#include <vector>
 
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/QueryFilter2D.hpp"
+#include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/RaycastHit2D.hpp"
-#include "haylen/2d/physics/Raycaster.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::lua::physics2d {
 
-// Binds the casts of `physics2d::Raycaster` as methods of `World2D`, the `RayBatch2D` class and the ray debug drawing. Hits cross into Lua as `{body, shape, x, y, normalX, normalY, fraction, distance}` tables, whose `shape` is the index of the child of a compound that was hit, or nil.
+// Binds the queries and casts of `physics2d::World2D` as methods of `World2D`, the bounces and fans of rays over them, the prediction of a throw, the `RayBatch2D` class and the ray debug drawing. Hits cross into Lua as `{point, normal, distance, fraction, body, shape}` tables, whose `shape` is the index of the child of a compound that was hit, or nil.
 class WorldRaycastBinding final {
   public:
     static void install(lua_State* L);
@@ -21,35 +29,69 @@ class WorldRaycastBinding final {
     static void addFunctions(lua_State* L);
 
     static int raycast(lua_State* L);
+    static int raycastAny(lua_State* L);
     static int raycastAll(lua_State* L);
-    static int castCircle(lua_State* L);
-    static int castBox(lua_State* L);
-    static int castCapsule(lua_State* L);
-    static int castPolygon(lua_State* L);
+    static int castShape(lua_State* L);
+    static int castShapeAny(lua_State* L);
+    static int castShapeAll(lua_State* L);
+    static int overlapShape(lua_State* L);
+    static int queryPoint(lua_State* L);
+    static int queryCircle(lua_State* L);
+    static int queryRect(lua_State* L);
+    static int pick(lua_State* L);
     static int bounceRay(lua_State* L);
     static int rayFan(lua_State* L);
-    static int lineOfSight(lua_State* L);
     static int raycastBatch(lua_State* L);
-    static int pick(lua_State* L);
+    static int predictPath(lua_State* L);
     static int isDebuggingRays(lua_State* L);
     static int setDebuggingRays(lua_State* L);
     static int debugDrawRays(lua_State* L);
 
-    // Pushes a hit as `{body, shape, x, y, normalX, normalY, fraction, distance}` with the handles of the world at `worldIndex`.
+    // Pushes a hit as `{point, normal, distance, fraction, body, shape}` with the handles of the world at `worldIndex`.
     static void pushHit(lua_State* L, int worldIndex, const haylen::physics2d::RaycastHit2D& hit);
 
   private:
-    static constexpr std::array<std::string_view, 5> kFilterFields{"category", "mask", "group", "sensors", "accept"};
-    static constexpr std::array<std::string_view, 1> kLimitFields{"limit"};
-    static constexpr std::array<std::string_view, 3> kPickFields{"category", "mask", "radius"};
+    // The filter of a query as Lua gives it, which keeps the bodies to ignore while the query runs.
+    struct Filter {
+        std::uint32_t mask = ~std::uint32_t{0};
+        bool sensors = false;
+        std::vector<haylen::physics2d::Body2D> ignore;
+        std::function<bool(const haylen::physics2d::RaycastHit2D&)> accept;
 
-    // Reads the filter at `index`, whose `accept` function, when given, receives each candidate hit table of the world at index 1.
-    [[nodiscard]] static haylen::physics2d::Raycaster::Filter readFilter(lua_State* L, int index, bool withLimit = false);
-    [[nodiscard]] static std::size_t readLimit(lua_State* L, int index);
+        [[nodiscard]] haylen::physics2d::QueryFilter2D get() const {
+            return {.mask = mask, .sensors = sensors, .ignore = ignore, .accept = accept};
+        }
+    };
+
+    struct ShapeOptions {
+        float rotation = 0.0F;
+        Filter filter;
+    };
+
+    static constexpr std::array<std::string_view, 3> kFilterFields{"mask", "sensors", "ignore"};
+    static constexpr std::array<std::string_view, 1> kAcceptFields{"accept"};
+    static constexpr std::array<std::string_view, 1> kShapeFields{"rotation"};
+    static constexpr std::array<std::string_view, 1> kPickFields{"radius"};
+    static constexpr std::array<std::string_view, 5> kPredictFields{"steps", "step", "radius", "gravityScale", "linearDamping"};
+
+    // Reads the keys of a filter of the options table at `index`, which `fields` checked, and the `accept` function of a cast, which stays on the stack while the cast runs and receives the hit tables of the world at index 1.
+    static void readFilterFields(lua_State* L, int index, const lua::Options& fields, Filter& filter, bool casts);
+    [[nodiscard]] static Filter readFilter(lua_State* L, int index, bool casts);
+    [[nodiscard]] static ShapeOptions readShapeOptions(lua_State* L, int index);
+    [[nodiscard]] static std::vector<haylen::physics2d::Body2D> readBodies(lua_State* L, int index);
     static void pushResult(lua_State* L, const std::optional<haylen::physics2d::RaycastHit2D>& hit);
+
+    // Pushes the table of a list, the one at `results` when the call gave one, which the list fills from position 1 and clears past its end.
+    [[nodiscard]] static int beginResults(lua_State* L, int results, std::size_t count);
+    static void endResults(lua_State* L, int table, std::size_t count);
+    static void pushHits(lua_State* L, std::span<const haylen::physics2d::RaycastHit2D> hits, int results);
+    static void pushBodies(lua_State* L, std::span<const haylen::physics2d::Body2D> bodies, int results);
 
     // Records a cast of the world at index 1 for `debugDrawRays` when `debugRays` is on.
     static void record(lua_State* L, haylen::math::Vec2 from, haylen::math::Vec2 to, const std::optional<haylen::physics2d::RaycastHit2D>& hit);
+
+    [[nodiscard]] static int castRay(lua_State* L, bool any);
+    [[nodiscard]] static int castShapeOnce(lua_State* L, bool any);
 
     static int newRayBatch(lua_State* L);
     static int batchSize(lua_State* L);
@@ -57,8 +99,9 @@ class WorldRaycastBinding final {
     static int batchSetRay(lua_State* L);
     static int batchRay(lua_State* L);
     static int batchHit(lua_State* L);
-    static int batchShape(lua_State* L);
     static int batchBody(lua_State* L);
+    static int batchWriteRays(lua_State* L);
+    static int batchReadHits(lua_State* L);
     [[nodiscard]] static std::size_t readBatchIndex(lua_State* L, int index);
     static int drawRay(lua_State* L);
 };

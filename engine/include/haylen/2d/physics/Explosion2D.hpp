@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
-#include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -25,14 +24,14 @@ class Explosion2D final {
         Quadratic,
     };
 
-    // Each body takes the impulse, scaled by the falloff over its distance, at the point of its shapes closest to the center, so bodies hit off center spin. With occlusion, bodies behind other solid shapes that pass the filter, as seen from the center, are spared.
+    // Each body whose category shares a bit with the mask takes the impulse, scaled by the falloff over its distance, at the point of its shapes closest to the center, so bodies hit off center spin. With occlusion, bodies behind other solid shapes of those categories, as seen from the center, are spared.
     struct Options {
         math::Vec2 center{};
         float radius = 100.0F;
         float impulse = 500.0F;
         Falloff falloff = Falloff::Linear;
         bool occlusion = false;
-        CollisionFilter2D filter{};
+        std::uint32_t mask = ~std::uint32_t{0};
     };
 
     struct Hit {

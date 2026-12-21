@@ -79,21 +79,21 @@ b2BodyType Box2DConverter::toBodyType(Body2D::Type type) noexcept {
 b2Filter Box2DConverter::toFilter(const CollisionFilter2D& filter) noexcept {
     b2Filter result = b2DefaultFilter();
     result.categoryBits = filter.category;
-    result.maskBits = filter.mask;
+    result.maskBits = filter.mask | kQueryBit;
     result.groupIndex = filter.group;
     return result;
+}
+
+CollisionFilter2D Box2DConverter::toCollisionFilter(b2Filter filter) noexcept {
+    return {.category = static_cast<std::uint32_t>(filter.categoryBits), .mask = static_cast<std::uint32_t>(filter.maskBits), .group = filter.groupIndex};
 }
 
 b2QueryFilter Box2DConverter::toQueryFilter(const CollisionFilter2D& filter) noexcept {
     return {.categoryBits = filter.category, .maskBits = filter.mask};
 }
 
-bool Box2DConverter::collides(const CollisionFilter2D& filter, b2Filter shape) noexcept {
-    if (filter.group != 0 && filter.group == shape.groupIndex) {
-        return filter.group > 0;
-    }
-
-    return (filter.mask & shape.categoryBits) != 0 && (filter.category & shape.maskBits) != 0;
+b2QueryFilter Box2DConverter::toQueryFilter(std::uint32_t mask) noexcept {
+    return {.categoryBits = kQueryBit, .maskBits = mask};
 }
 
 bool Box2DConverter::isFiniteAndNotNegative(float value) noexcept {

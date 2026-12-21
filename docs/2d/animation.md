@@ -219,8 +219,11 @@ On each update, a player takes at most one transition. It tries the transitions 
 Conditions compare parameters with numbers and join them with `and`, `or` and `not`, which the player evaluates in C++ without a call of Lua. A condition that this grammar cannot express, such as whether a ray finds the ground, comes from a source of parameters: a listener of `player:on('update', ...)` that runs at the start of every update and sets a parameter that the condition reads. A source costs one call of Lua for each player in each update, never one for each animation, frame or bone, and it ends with its owner or its connection, so the conditions of the graph stay the fast path.
 
 ```lua
+local m = require('haylen.math')
+
+local feet = m.vec2(0, 1)
 player:on('update', function(seconds)
-    player:set('grounded', world:raycast(hero.x, hero.y, hero.x, hero.y + 4) ~= nil)
+    player:set('grounded', world:raycastAny(m.ray2d(hero.position, feet, 4), {ignore = hero}) ~= nil)
 end, {owner = self})
 ```
 

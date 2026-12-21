@@ -48,7 +48,7 @@ int FluidBinding::newFluid(lua_State* L) {
         fields.read("gravityScale", options.gravityScale);
         fields.read("maxSpeed", options.maxSpeed);
         fields.read("maxParticles", options.maxParticles);
-        options.filter = CollisionShape2DBinding::readFilter(fields, {});
+        options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, world, options);

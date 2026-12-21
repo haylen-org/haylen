@@ -16,7 +16,7 @@ Collision.code = [[
 local world = physics2d.newWorld({gravity = {0, 0}})
 local walls = world:addTileCollision(map)  -- Holds one static body per tile layer that collides and per object layer with collision.
 world:on('sensorBegin', function(sensor, visitor) visitor.data.wet = true end)  -- The pond and the pit are sensors.
-local ball = world:addBody({shape = physics2d.newCircle(10), restitution = 0.8, mask = ~2, x = x, y = y, vx = 320, linearDamping = 0.3})  -- Passes the fences of category 2.]]
+local ball = world:addBody({shape = physics2d.newCircle(10), restitution = 0.8, mask = 0xFFFFFFFF & ~2, x = x, y = y, vx = 320, linearDamping = 0.3})  -- Passes the fences of category 2.]]
 
 local kFenceCategory = 2
 local kMaxBalls = 60
@@ -73,7 +73,7 @@ end
 function Collision:throw(x, y)
     local blue = self.random:chance(0.5)
     local angle = self.random:range(0, math.pi * 2)
-    local ball = self.world:addBody({shape = Collision.ballShape, restitution = 0.8, friction = 0.1, mask = blue and ~kFenceCategory or -1, x = x, y = y, vx = math.cos(angle) * 320, vy = math.sin(angle) * 320, linearDamping = 0.3})
+    local ball = self.world:addBody({shape = Collision.ballShape, restitution = 0.8, friction = 0.1, mask = blue and 0xFFFFFFFF & ~kFenceCategory or 0xFFFFFFFF, x = x, y = y, vx = math.cos(angle) * 320, vy = math.sin(angle) * 320, linearDamping = 0.3})
     ball.data = {blue = blue, wet = 0}
     self.balls[#self.balls + 1] = ball
     if #self.balls > kMaxBalls then

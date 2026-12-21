@@ -37,10 +37,17 @@ class Box2DConverter final {
     // Returns the contact between two shapes as the last step solved it, which has no points once the contact is gone.
     [[nodiscard]] static ContactEvent2D toSolvedContact(World2D* world, b2ShapeId first, b2ShapeId second, b2ContactId contact, float scale);
     [[nodiscard]] static b2BodyType toBodyType(Body2D::Type type) noexcept;
+    // Box2D keeps 64 bits of categories, and the filters of the engine use the lower 32. Every part holds this bit in its mask besides its own mask, so a query that finds parts by their category alone takes it as its category and sees every part, even one whose mask is zero.
+    static constexpr std::uint64_t kQueryBit = std::uint64_t{1} << 32U;
+
     [[nodiscard]] static b2Filter toFilter(const CollisionFilter2D& filter) noexcept;
+    [[nodiscard]] static CollisionFilter2D toCollisionFilter(b2Filter filter) noexcept;
+
+    // The query filter of a part that moves through the world like a body with the filter, such as a character, which sees what the filter collides with.
     [[nodiscard]] static b2QueryFilter toQueryFilter(const CollisionFilter2D& filter) noexcept;
-    // Applies the rule of Box2D between a filter and the filter of a shape: a shared group above zero always collides and one below zero never does, and otherwise each category must be in the mask of the other.
-    [[nodiscard]] static bool collides(const CollisionFilter2D& filter, b2Filter shape) noexcept;
+
+    // The query filter that finds the parts whose category shares a bit with the mask.
+    [[nodiscard]] static b2QueryFilter toQueryFilter(std::uint32_t mask) noexcept;
 
     // Checks the material with `Material2D::validate` before converting it, with the tangent speed in meters per second.
     [[nodiscard]] static b2SurfaceMaterial toSurfaceMaterial(const Material2D& material, float scale);

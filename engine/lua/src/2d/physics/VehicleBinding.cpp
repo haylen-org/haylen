@@ -79,7 +79,7 @@ int VehicleBinding::newVehicle(lua_State* L) {
         fields.read("antiRoll", options.antiRoll);
         fields.read("drive", options.drive);
         fields.read("bullet", options.bullet);
-        options.filter = CollisionShape2DBinding::readFilter(fields, options.filter);
+        options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, options.filter);
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L, world, options);
@@ -192,7 +192,7 @@ int VehicleBinding::newTopDownVehicle(lua_State* L) {
         fields.read("angularDamping", options.angularDamping);
         fields.read("drive", options.drive);
         fields.read("bullet", options.bullet);
-        options.filter = CollisionShape2DBinding::readFilter(fields, options.filter);
+        options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, options.filter);
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L, world, options);

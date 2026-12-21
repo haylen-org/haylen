@@ -1,6 +1,9 @@
 #include "2d/physics/CollisionShape2DBinding.hpp"
 
 #include <cstdint>
+#include <format>
+#include <limits>
+#include <stdexcept>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -26,15 +29,46 @@ const std::shared_ptr<const CollisionShape2D>& CollisionShape2DBinding::check(lu
     return lua::Userdata::checkShared<const CollisionShape2D>(L, index);
 }
 
-haylen::physics2d::CollisionFilter2D CollisionShape2DBinding::readFilter(const lua::Options& fields, haylen::physics2d::CollisionFilter2D filter) {
-    auto category = static_cast<lua_Integer>(filter.category);
-    auto mask = static_cast<lua_Integer>(filter.mask);
-    fields.read("category", category);
-    fields.read("mask", mask);
+haylen::physics2d::CollisionFilter2D CollisionShape2DBinding::readFilter(lua_State* L, int index, const lua::Options& fields, haylen::physics2d::CollisionFilter2D filter) {
+    if (lua_getfield(L, index, "category") != LUA_TNIL) {
+        filter.category = readCategories(L, -1, "a 2D physics filter", "category");
+    }
+
+    lua_pop(L, 1);
+    if (lua_getfield(L, index, "mask") != LUA_TNIL) {
+        filter.mask = readCategories(L, -1, "a 2D physics filter", "mask");
+    }
+
+    lua_pop(L, 1);
     fields.read("group", filter.group);
-    filter.category = static_cast<std::uint64_t>(category);
-    filter.mask = static_cast<std::uint64_t>(mask);
     return filter;
+}
+
+std::uint32_t CollisionShape2DBinding::readBits(lua_State* L, int index, std::string_view subject, std::string_view option) {
+    int whole = 0;
+    const lua_Integer bits = lua_tointegerx(L, index, &whole);
+    if (whole == 0 || bits < 0 || bits > static_cast<lua_Integer>(std::numeric_limits<std::uint32_t>::max())) {
+        throw std::invalid_argument(std::format("The option \"{}\" of {} takes whole numbers of 32 bits.", option, subject));
+    }
+
+    return static_cast<std::uint32_t>(bits);
+}
+
+std::uint32_t CollisionShape2DBinding::readCategories(lua_State* L, int index, std::string_view subject, std::string_view option) {
+    const int value = lua_absindex(L, index);
+    if (lua_type(L, value) != LUA_TTABLE) {
+        return readBits(L, value, subject, option);
+    }
+
+    std::uint32_t bits = 0;
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, value));
+    for (lua_Integer item = 1; item <= count; ++item) {
+        lua_rawgeti(L, value, item);
+        bits |= readBits(L, -1, subject, option);
+        lua_pop(L, 1);
+    }
+
+    return bits;
 }
 
 haylen::physics2d::Material2D CollisionShape2DBinding::readMaterial(const lua::Options& fields, haylen::physics2d::Material2D material) {
@@ -76,7 +110,7 @@ CollisionShape2D::Child CollisionShape2DBinding::readChild(lua_State* L, int ind
     }
 
     if (hasAnyField(L, index, kFilterFields)) {
-        child.filter = readFilter(fields, {});
+        child.filter = readFilter(L, index, fields, {});
     }
 
     return child;

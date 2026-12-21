@@ -104,7 +104,7 @@ int CameraBinding::screenToWorld(lua_State* L) {
 // Returns the world ray from the center of the view to the point under a screen point with `screenRay(x, y)`, as `x1, y1, x2, y2`.
 int CameraBinding::screenRay(lua_State* L) {
     const haylen::math::Ray2D ray = lua::Userdata::check<haylen::graphics2d::Camera>(L, 1).screenRay(readPoint(L, 2), getScreen(L));
-    const haylen::math::Vec2 end = ray.getEnd();
+    const haylen::math::Vec2 end = ray.getEndPoint();
     pushPoint(L, ray.origin);
     pushPoint(L, end);
     return 4;

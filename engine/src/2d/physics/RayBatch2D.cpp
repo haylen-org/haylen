@@ -1,38 +1,71 @@
 #include "haylen/2d/physics/RayBatch2D.hpp"
 
+#include <algorithm>
 #include <stdexcept>
-#include <string>
 
 namespace haylen::physics2d {
 
 void RayBatch2D::requireIndex(std::size_t index) const {
     if (index >= rays.size()) {
-        throw std::out_of_range("Ray " + std::to_string(index) + " is outside the batch of " + std::to_string(rays.size()) + " rays.");
+        throw std::out_of_range("The ray batch holds no ray at that index.");
     }
 }
 
 void RayBatch2D::resize(std::size_t count) {
     if (count > kMaxRays) {
-        throw std::invalid_argument("A ray batch holds at most " + std::to_string(kMaxRays) + " rays.");
+        throw std::length_error("A ray batch holds at most 1048576 rays.");
     }
 
-    rays.resize(count);
-    results.resize(count);
+    rays.resize(count, math::Ray2D{.origin = {}, .direction = {1.0F, 0.0F}, .length = 0.0F});
+    hits.resize(count);
 }
 
-void RayBatch2D::setRay(std::size_t index, math::Vec2 from, math::Vec2 to) {
+void RayBatch2D::setRay(std::size_t index, const math::Ray2D& ray) {
     requireIndex(index);
-    rays[index] = {from, to};
+    rays[index] = ray;
 }
 
-const math::Segment2D& RayBatch2D::getRay(std::size_t index) const {
+const math::Ray2D& RayBatch2D::getRay(std::size_t index) const {
     requireIndex(index);
     return rays[index];
 }
 
+void RayBatch2D::writeRays(std::span<const float> values) {
+    if (values.size() < rays.size() * kRayFloats) {
+        throw std::invalid_argument("The rays of a ray batch take five floats for each ray: the origin, the direction and the length.");
+    }
+
+    for (std::size_t index = 0; index < rays.size(); ++index) {
+        const std::span<const float> source = values.subspan(index * kRayFloats, kRayFloats);
+        rays[index] = {.origin = {source[0], source[1]}, .direction = {source[2], source[3]}, .length = source[4]};
+    }
+}
+
 const std::optional<RaycastHit2D>& RayBatch2D::getHit(std::size_t index) const {
     requireIndex(index);
-    return results[index];
+    return hits[index];
+}
+
+void RayBatch2D::readHits(std::span<float> values) const {
+    if (values.size() < hits.size() * kHitFloats) {
+        throw std::invalid_argument("The hits of a ray batch take six floats for each ray: whether it hit, the distance, the point and the normal.");
+    }
+
+    for (std::size_t index = 0; index < hits.size(); ++index) {
+        const std::optional<RaycastHit2D>& hit = hits[index];
+        const std::span<float> target = values.subspan(index * kHitFloats, kHitFloats);
+        if (!hit) {
+            std::ranges::fill(target, 0.0F);
+            continue;
+        }
+
+        target[0] = 1.0F;
+        target[1] = hit->hit.distance;
+        target[2] = hit->hit.point.x;
+        target[3] = hit->hit.point.y;
+        target[4] = hit->hit.normal.x;
+        target[5] = hit->hit.normal.y;
+    }
 }
 
 } // namespace haylen::physics2d

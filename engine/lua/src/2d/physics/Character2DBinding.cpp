@@ -49,7 +49,7 @@ int Character2DBinding::addCharacter(lua_State* L) {
         fields.read("stepHeight", options.stepHeight);
         fields.read("floorDistance", options.floorDistance);
         fields.read("strength", options.strength);
-        options.filter = CollisionShape2DBinding::readFilter(fields, {});
+        options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Character2D>>(L, world, options);

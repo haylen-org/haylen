@@ -64,7 +64,7 @@ std::optional<RayHit2D> Raycast2D::segment(const Ray2D& ray, const Segment2D& ta
         return std::nullopt;
     }
 
-    return RayHit2D{.point = ray.at(*distance), .normal = facingNormal(target.end - target.start, ray.direction), .distance = *distance};
+    return RayHit2D{.point = ray.at(*distance), .normal = facingNormal(target.end - target.start, ray.direction), .distance = *distance, .fraction = ray.fractionAt(*distance)};
 }
 
 std::optional<RayHit2D> Raycast2D::rect(const Ray2D& ray, const Rect2D& target) noexcept {
@@ -106,7 +106,7 @@ std::optional<RayHit2D> Raycast2D::rect(const Ray2D& ray, const Rect2D& target) 
         return RayHit2D{.point = ray.origin};
     }
 
-    return RayHit2D{.point = ray.at(enter), .normal = normal, .distance = enter};
+    return RayHit2D{.point = ray.at(enter), .normal = normal, .distance = enter, .fraction = ray.fractionAt(enter)};
 }
 
 std::optional<RayHit2D> Raycast2D::circle(const Ray2D& ray, const Circle2D& target) noexcept {
@@ -130,7 +130,7 @@ std::optional<RayHit2D> Raycast2D::circle(const Ray2D& ray, const Circle2D& targ
     // A circle without a radius is a point, which faces the ray that strikes it.
     const Vec2 point = ray.at(distance);
     const Vec2 outward = point - target.center;
-    return RayHit2D{.point = point, .normal = outward.isZero() ? -ray.direction : outward.getNormalized(), .distance = distance};
+    return RayHit2D{.point = point, .normal = outward.isZero() ? -ray.direction : outward.getNormalized(), .distance = distance, .fraction = ray.fractionAt(distance)};
 }
 
 std::optional<RayHit2D> Raycast2D::polygon(const Ray2D& ray, std::span<const Vec2> points) noexcept {
@@ -157,7 +157,7 @@ std::optional<RayHit2D> Raycast2D::chain(const Ray2D& ray, std::span<const Vec2>
         const Vec2 end = points[(index + 1) % points.size()];
         const std::optional<float> distance = crossing(ray, start, end);
         if (distance && (!closest || *distance < closest->distance)) {
-            closest = RayHit2D{.point = ray.at(*distance), .normal = facingNormal(end - start, ray.direction), .distance = *distance, .index = index};
+            closest = RayHit2D{.point = ray.at(*distance), .normal = facingNormal(end - start, ray.direction), .distance = *distance, .fraction = ray.fractionAt(*distance), .index = index};
         }
     }
 
@@ -170,7 +170,7 @@ std::optional<RayHit2D> Raycast2D::segments(const Ray2D& ray, std::span<const Se
         const Segment2D& target = targets[index];
         const std::optional<float> distance = crossing(ray, target.start, target.end);
         if (distance && (!closest || *distance < closest->distance)) {
-            closest = RayHit2D{.point = ray.at(*distance), .normal = facingNormal(target.end - target.start, ray.direction), .distance = *distance, .index = index};
+            closest = RayHit2D{.point = ray.at(*distance), .normal = facingNormal(target.end - target.start, ray.direction), .distance = *distance, .fraction = ray.fractionAt(*distance), .index = index};
         }
     }
 
@@ -182,7 +182,7 @@ void Raycast2D::segmentsAll(const Ray2D& ray, std::span<const Segment2D> targets
     for (std::size_t index = 0; index < targets.size(); ++index) {
         const Segment2D& target = targets[index];
         if (const std::optional<float> distance = crossing(ray, target.start, target.end)) {
-            hits.push_back({.point = ray.at(*distance), .normal = facingNormal(target.end - target.start, ray.direction), .distance = *distance, .index = index});
+            hits.push_back({.point = ray.at(*distance), .normal = facingNormal(target.end - target.start, ray.direction), .distance = *distance, .fraction = ray.fractionAt(*distance), .index = index});
         }
     }
 

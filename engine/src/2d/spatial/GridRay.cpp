@@ -22,7 +22,7 @@ void GridRay::requireCastable(const math::Ray2D& ray, math::Vec2 cellSize) {
         throw std::invalid_argument("A ray across an unbounded grid needs a finite length.");
     }
 
-    const math::Vec2 end = ray.getEnd();
+    const math::Vec2 end = ray.getEndPoint();
 
     for (const float cell : {ray.origin.x / cellSize.x, ray.origin.y / cellSize.y, end.x / cellSize.x, end.y / cellSize.y}) {
         if (!(std::fabs(cell) < kCellLimit)) {

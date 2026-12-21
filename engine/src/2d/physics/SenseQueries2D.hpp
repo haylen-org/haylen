@@ -15,13 +15,13 @@ namespace haylen::physics2d {
 class SenseQueries2D final {
   public:
     // Fills `found` with each body other than `self` that has a shape whose category shares a bit with the mask and whose bounds reach within `reach` of the center, with the middle of its bounds and the category of the first such shape.
-    static void findBodies(b2WorldId world, float scale, math::Vec2 center, float reach, std::uint64_t mask, std::uint64_t self, std::vector<Sight2D::Candidate>& found);
+    static void findBodies(b2WorldId world, float scale, math::Vec2 center, float reach, std::uint32_t mask, std::uint64_t self, std::vector<Sight2D::Candidate>& found);
 
     // Returns the body of the first shape on the line from `from` to `to` whose category shares a bit with the mask, other than the shapes of the two bodies it skips, or nothing.
-    [[nodiscard]] static std::optional<std::uint64_t> castRay(b2WorldId world, float scale, math::Vec2 from, math::Vec2 to, std::uint64_t mask, std::uint64_t skipped, std::uint64_t alsoSkipped);
+    [[nodiscard]] static std::optional<std::uint64_t> castRay(b2WorldId world, float scale, math::Vec2 from, math::Vec2 to, std::uint32_t mask, std::uint64_t skipped, std::uint64_t alsoSkipped);
 
     // The category of the first shape of a body, or 0 for a body without shapes.
-    [[nodiscard]] static std::uint64_t getCategory(std::uint64_t body);
+    [[nodiscard]] static std::uint32_t getCategory(std::uint64_t body);
 
   private:
     struct Gather {

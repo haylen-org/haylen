@@ -21,7 +21,16 @@
 
 namespace haylen::physics2d {
 
-TEST(TileCollision2DTest, BuildsCollisionBodies) {
+class TileCollision2DTest : public ::testing::Test {
+  protected:
+    [[nodiscard]] static bool holdsBody(World2D& world, math::Vec2 point) {
+        std::vector<Body2D> bodies;
+        world.queryPoint(point, bodies);
+        return !bodies.empty();
+    }
+};
+
+TEST_F(TileCollision2DTest, BuildsCollisionBodies) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
     const auto data = fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj");
     World2D world({.gravity = {}});
@@ -42,12 +51,13 @@ TEST(TileCollision2DTest, BuildsCollisionBodies) {
         EXPECT_GT(math::Geometry2D::signedArea(outline.points), 0.0F);
     }
 
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({24.0F, -10.0F}, {24.0F, 30.0F})).point.y, 0.0F, 0.01F);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({70.0F, 40.0F}, {30.0F, 40.0F})).point.x, 64.0F, 0.01F);
-    EXPECT_FALSE(world.raycast({20.0F, 40.0F}, {28.0F, 40.0F}).has_value());
+    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast(math::Ray2D::between({24.0F, -10.0F}, {24.0F, 30.0F}))).hit.point.y, 0.0F, 0.01F);
+    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast(math::Ray2D::between({70.0F, 40.0F}, {30.0F, 40.0F}))).hit.point.x, 64.0F, 0.01F);
+    EXPECT_FALSE(world.raycast(math::Ray2D::between({20.0F, 40.0F}, {28.0F, 40.0F})).has_value());
 
     // The zone is a sensor child of the compound of its layer.
-    const std::vector<Body2D> zone = world.queryPoint({-4.0F, 4.0F});
+    std::vector<Body2D> zone;
+    world.queryPoint({-4.0F, 4.0F}, zone, {.sensors = true});
     ASSERT_EQ(zone.size(), 1U);
     EXPECT_FALSE(zone.front().isSensor());
     const std::shared_ptr<const CollisionShape2D> parts = zone.front().getShape();
@@ -57,7 +67,7 @@ TEST(TileCollision2DTest, BuildsCollisionBodies) {
     EXPECT_GE(bodies[3].getChildCount(), 5U);
 }
 
-TEST(TileCollision2DTest, TracesTileCollisionAgainAfterSetTile) {
+TEST_F(TileCollision2DTest, TracesTileCollisionAgainAfterSetTile) {
     // A tileset of a slope and a one-way ledge joins the terrain tiles.
     core::Json document = test::TiledMaps::orthogonalMap();
     // clang-format off
@@ -80,16 +90,17 @@ TEST(TileCollision2DTest, TracesTileCollisionAgainAfterSetTile) {
     map->setTile("ground", 1, 0, 0);
     collision.update();
     EXPECT_EQ(ground.getOutlines().size(), 2U);
-    EXPECT_FALSE(world.raycast({24.0F, -10.0F}, {24.0F, 15.0F}).has_value());
+    EXPECT_FALSE(world.raycast(math::Ray2D::between({24.0F, -10.0F}, {24.0F, 15.0F})).has_value());
 
     // A slope that stands on the last row merges into its loop, and a one-way ledge stays a child of its own.
     map->setTile("ground", 1, 1, 200);
     collision.update();
     EXPECT_EQ(ground.getOutlines().size(), 2U);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({31.0F, 2.0F}, {31.0F, 40.0F})).point.y, 17.0F, 0.01F);
+    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast(math::Ray2D::between({31.0F, 2.0F}, {31.0F, 40.0F}))).hit.point.y, 17.0F, 0.01F);
     map->setTile("ground", 0, 0, 201);
     collision.update();
-    const std::vector<Body2D> ledge = world.queryPoint({8.0F, 2.0F});
+    std::vector<Body2D> ledge;
+    world.queryPoint({8.0F, 2.0F}, ledge);
     ASSERT_EQ(ledge.size(), 1U);
     EXPECT_EQ(ledge.front(), ground);
     const std::shared_ptr<const CollisionShape2D> parts = ground.getShape();
@@ -107,7 +118,7 @@ TEST(TileCollision2DTest, TracesTileCollisionAgainAfterSetTile) {
     EXPECT_EQ(map->getTile("ground", 0, 0), 0U);
 }
 
-TEST(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
+TEST_F(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     const auto map = std::make_shared<tiled::Map2D>(tiled::Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader()));
     World2D world({.gravity = {}});
     TileCollision2D collision(world, map);
@@ -140,33 +151,33 @@ TEST(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     EXPECT_EQ(world.getStats().bodies, 0);
 }
 
-TEST(TileCollision2DTest, BuildsObliqueAndCapsuleCollision) {
+TEST_F(TileCollision2DTest, BuildsObliqueAndCapsuleCollision) {
     const auto map = std::make_shared<tiled::Map2D>(tiled::Map2D::parse(test::TiledMaps::obliqueMap(), "maps/oblique.tmj", test::TiledMaps::reader()));
     World2D world({.gravity = {}});
     const TileCollision2D collision(world, map);
     ASSERT_EQ(collision.getBodies().size(), 5U);
 
     // The solid tile in the second column of the first row hangs from the skewed corner of the cell below it.
-    EXPECT_FALSE(world.queryPoint({26.0F, 18.0F}).empty());
-    EXPECT_TRUE(world.queryPoint({18.0F, 2.0F}).empty());
+    EXPECT_TRUE(holdsBody(world, {26.0F, 18.0F}));
+    EXPECT_FALSE(holdsBody(world, {18.0F, 2.0F}));
 
     // The capsule keeps its round caps under the shear.
-    EXPECT_FALSE(world.queryPoint(map->objectToWorld({120.0F, 5.0F})).empty());
-    EXPECT_FALSE(world.queryPoint(map->objectToWorld({101.0F, 5.0F})).empty());
-    EXPECT_TRUE(world.queryPoint(map->objectToWorld({100.5F, 0.5F})).empty());
+    EXPECT_TRUE(holdsBody(world, map->objectToWorld({120.0F, 5.0F})));
+    EXPECT_TRUE(holdsBody(world, map->objectToWorld({101.0F, 5.0F})));
+    EXPECT_FALSE(holdsBody(world, map->objectToWorld({100.5F, 0.5F})));
 
     core::Json upright = test::TiledMaps::orthogonalMap();
     upright["layers"][4]["objects"] = core::Json::parse(R"([{"id": 1, "type": "collision", "x": 100, "y": 0, "width": 10, "height": 40, "capsule": true}, {"id": 2, "type": "collision", "x": 200, "y": 0, "width": 12, "height": 12, "capsule": true}])");
     World2D other({.gravity = {}});
     const TileCollision2D straight(other, std::make_shared<tiled::Map2D>(tiled::Map2D::parse(upright, "maps/upright.tmj", test::TiledMaps::reader())));
-    EXPECT_FALSE(other.queryPoint({105.0F, 1.0F}).empty());
-    EXPECT_FALSE(other.queryPoint({105.0F, 39.0F}).empty());
-    EXPECT_TRUE(other.queryPoint({100.5F, 0.5F}).empty());
-    EXPECT_FALSE(other.queryPoint({206.0F, 6.0F}).empty());
-    EXPECT_TRUE(other.queryPoint({200.5F, 0.5F}).empty());
+    EXPECT_TRUE(holdsBody(other, {105.0F, 1.0F}));
+    EXPECT_TRUE(holdsBody(other, {105.0F, 39.0F}));
+    EXPECT_FALSE(holdsBody(other, {100.5F, 0.5F}));
+    EXPECT_TRUE(holdsBody(other, {206.0F, 6.0F}));
+    EXPECT_FALSE(holdsBody(other, {200.5F, 0.5F}));
 }
 
-TEST(TileCollision2DTest, PlacesTileObjectCollisionLikeTheirImagesAndReadsLayerFilters) {
+TEST_F(TileCollision2DTest, PlacesTileObjectCollisionLikeTheirImagesAndReadsLayerFilters) {
     // The tree tileset aligns its objects by their bottom center, so the tree at 16, 48 covers 8 to 24 across and 16 to 48 down.
     core::Json document = test::TiledMaps::orthogonalMap();
     document["layers"][4]["objects"] = core::Json::parse(R"([{"id": 1, "type": "collision", "x": 16, "y": 48, "width": 16, "height": 32, "gid": 100}])");
@@ -176,12 +187,14 @@ TEST(TileCollision2DTest, PlacesTileObjectCollisionLikeTheirImagesAndReadsLayerF
     const std::vector<Body2D> bodies = collision.getBodies();
     ASSERT_EQ(bodies.size(), 5U);
 
-    const CollisionFilter2D probe{.category = 2};
-    const std::vector<Body2D> tree = world.queryPoint({10.0F, 24.0F}, probe);
+    const QueryFilter2D probe{.mask = 4};
+    std::vector<Body2D> tree;
+    world.queryPoint({10.0F, 24.0F}, tree, probe);
     ASSERT_EQ(tree.size(), 1U);
     EXPECT_EQ(tree.front().getFilter().category, 4U);
     EXPECT_EQ(tree.front().getFilter().mask, 6U);
-    EXPECT_TRUE(world.queryPoint({28.0F, 24.0F}, probe).empty());
+    world.queryPoint({28.0F, 24.0F}, tree, probe);
+    EXPECT_TRUE(tree.empty());
     EXPECT_EQ(bodies[0].getFilter().category, 1U);
 
     // Collision bits are integers of at least 0, which a negative mask is not.
@@ -199,7 +212,7 @@ TEST(TileCollision2DTest, PlacesTileObjectCollisionLikeTheirImagesAndReadsLayerF
     EXPECT_EQ(other.getStats().bodies, 0);
 }
 
-TEST(TileCollision2DTest, ScalesTheOffsetsAndCollisionShapesOfGridSizedTiles) {
+TEST_F(TileCollision2DTest, ScalesTheOffsetsAndCollisionShapesOfGridSizedTiles) {
     // Tiles painted at 32 pixels draw on a grid of 16, so their offset of 8 pixels moves them by 4 and their collision shapes shrink with them, as Tiled draws them.
     // clang-format off
     const core::Json document = core::Json::parse(R"({
@@ -218,10 +231,10 @@ TEST(TileCollision2DTest, ScalesTheOffsetsAndCollisionShapesOfGridSizedTiles) {
 
     // The two full tiles of the first row fill their cells and merge into one loop, and the half tile covers the lower half of its cell.
     EXPECT_EQ(ground.getOutlines().size(), 2U);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({-10.0F, 8.0F}, {50.0F, 8.0F})).point.x, 4.0F, 0.01F);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({50.0F, 8.0F}, {-10.0F, 8.0F})).point.x, 36.0F, 0.01F);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({44.0F, 17.0F}, {44.0F, 40.0F})).point.y, 24.0F, 0.01F);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({60.0F, 28.0F}, {30.0F, 28.0F})).point.x, 52.0F, 0.01F);
+    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast(math::Ray2D::between({-10.0F, 8.0F}, {50.0F, 8.0F}))).hit.point.x, 4.0F, 0.01F);
+    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast(math::Ray2D::between({50.0F, 8.0F}, {-10.0F, 8.0F}))).hit.point.x, 36.0F, 0.01F);
+    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast(math::Ray2D::between({44.0F, 17.0F}, {44.0F, 40.0F}))).hit.point.y, 24.0F, 0.01F);
+    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast(math::Ray2D::between({60.0F, 28.0F}, {30.0F, 28.0F}))).hit.point.x, 52.0F, 0.01F);
 }
 
 } // namespace haylen::physics2d

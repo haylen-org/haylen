@@ -14,7 +14,7 @@
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/LightFlicker.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
-#include "haylen/2d/physics/Raycaster.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -390,9 +390,9 @@ void Emitter::setShapePoints(std::vector<math::Vec2> points) {
     prepareShape();
 }
 
-void Emitter::setCollisionWorld(std::shared_ptr<const physics2d::World2D> world, const physics2d::CollisionFilter2D& filter) {
+void Emitter::setCollisionWorld(std::shared_ptr<physics2d::World2D> world, std::uint32_t mask) {
     collisionWorld = std::move(world);
-    collisionFilter = filter;
+    collisionMask = mask;
 }
 
 // World collision casts each new particle from where it was born, so the rays of its step start there.
@@ -650,7 +650,7 @@ void Emitter::step(float deltaSeconds, core::JobSystem* jobs) {
     }
 
     if (casts) {
-        collideWithWorld(0, jobs);
+        collideWithWorld(0);
     }
 
     runTriggers(deltaSeconds);
@@ -662,7 +662,7 @@ void Emitter::step(float deltaSeconds, core::JobSystem* jobs) {
     emit(deltaSeconds);
 
     if (casts && getCount() > firstBorn) {
-        collideWithWorld(firstBorn, jobs);
+        collideWithWorld(firstBorn);
     }
 
     sampleTrails(deltaSeconds);
@@ -789,8 +789,8 @@ void Emitter::collide(std::size_t index, math::Vec2 contact, math::Vec2 normal) 
     }
 }
 
-// Casts the move of every particle of the step through the physics world, on the job system when it is given. Each ray reaches the contact radius past the move, and a particle that hits stops that far from the surface.
-void Emitter::collideWithWorld(std::size_t begin, core::JobSystem* jobs) {
+// Casts the move of every particle of the step through the physics world, on the job system of the world. Each ray reaches the contact radius past the move, and a particle that hits stops that far from the surface.
+void Emitter::collideWithWorld(std::size_t begin) {
     const math::Vec2 origin = getOrigin();
     const std::size_t count = getCount();
     rays.resize(count - begin);
@@ -799,15 +799,15 @@ void Emitter::collideWithWorld(std::size_t begin, core::JobSystem* jobs) {
         const math::Vec2 move = particles.positions[index] - previousPositions[index - begin];
         const bool moving = (particles.flags[index] & kStuck) == 0 && !move.isZero();
         const float reach = moving ? getContactRadius(index, std::min(particles.ages[index] / particles.lifetimes[index], 1.0F)) : 0.0F;
-        rays.setRay(index - begin, from, moving ? from + move + move.getNormalized() * reach : from);
+        rays.setRay(index - begin, math::Ray2D::between(from, moving ? from + move + move.getNormalized() * reach : from));
     }
 
-    physics2d::Raycaster(*collisionWorld).castBatch(rays, collisionFilter, jobs);
+    collisionWorld->raycastBatch(rays, {.mask = collisionMask});
 
     for (std::size_t index = begin; index < count; ++index) {
         if (const std::optional<physics2d::RaycastHit2D>& hit = rays.getHit(index - begin)) {
             const float reach = getContactRadius(index, std::min(particles.ages[index] / particles.lifetimes[index], 1.0F));
-            collide(index, hit->point - origin + hit->normal * (reach + 0.01F), hit->normal);
+            collide(index, hit->hit.point - origin + hit->hit.normal * (reach + 0.01F), hit->hit.normal);
         }
     }
 }

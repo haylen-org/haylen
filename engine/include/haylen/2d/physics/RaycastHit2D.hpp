@@ -4,18 +4,15 @@
 #include <optional>
 
 #include "haylen/2d/physics/Body2D.hpp"
-#include "haylen/math/Vec2.hpp"
+#include "haylen/math/RayHit2D.hpp"
 
 namespace haylen::physics2d {
 
-// Where a ray or a swept shape meets a body of the world, with the index of the child of the compound of the body that it met as `shape`, which is nothing for a body of another shape. The fraction runs from 0 at the start of the cast to 1 at its end, and the distance measures the same span in world units. Shape casts that start overlapping a shape hit it at fraction 0 with a zero normal.
+// A hit of a ray cast or a shape cast of a 2D world, in world units: where the cast met the surface of the body, as `math::RayHit2D` describes it with the fraction of the cast and how far it traveled, the body it hit, and the index of the child of a compound that it hit as `shape`, which is nothing for a body of another shape. A shape cast that starts overlapping a body hits it at the fraction 0 with a zero normal.
 struct RaycastHit2D {
+    math::RayHit2D hit{};
     Body2D body;
     std::optional<std::uint32_t> shape{};
-    math::Vec2 point{};
-    math::Vec2 normal{};
-    float fraction = 0.0F;
-    float distance = 0.0F;
 };
 
 } // namespace haylen::physics2d

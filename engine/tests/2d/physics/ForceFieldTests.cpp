@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstdint>
 #include <stdexcept>
 
 #include "haylen/2d/physics/ForceField2D.hpp"
@@ -16,7 +17,7 @@ class ForceFieldTest : public ::testing::Test {
         }
     }
 
-    Body2D ball(World2D& world, math::Vec2 position, std::uint64_t category = 1) {
+    Body2D ball(World2D& world, math::Vec2 position, std::uint32_t category = 1) {
         Body2D body = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .filter = {.category = category}, .position = position});
         return body;
     }
@@ -49,7 +50,7 @@ TEST_F(ForceFieldTest, GroupsDecideLikeCollisions) {
     // A field leaves out the bodies of its own negative group even inside its mask and pulls those of its positive group even outside its mask, as shapes collide.
     for (const int group : {-1, 1}) {
         World2D space({.gravity = {}});
-        ForceField2D magnet(space, {.kind = ForceField2D::Kind::Radial, .radius = 500.0F, .strength = 2000.0F, .filter = {.mask = group > 0 ? std::uint64_t{2} : ~std::uint64_t{0}, .group = group}});
+        ForceField2D magnet(space, {.kind = ForceField2D::Kind::Radial, .radius = 500.0F, .strength = 2000.0F, .filter = {.mask = group > 0 ? std::uint32_t{2} : ~std::uint32_t{0}, .group = group}});
         Body2D member = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .filter = {.group = group}, .position = {300.0F, 0.0F}});
         simulate(space, 1.0F);
         EXPECT_EQ(member.getPosition().x < 290.0F, group > 0);

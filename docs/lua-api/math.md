@@ -4683,6 +4683,70 @@ local stars = m.poissonDisk3d({volume = m.box3d({-50, -50, -50}, {50, 50, 50}), 
 print(#stars > 100) -- true
 ```
 
+## Ray2D
+
+A `Ray2D`, named `haylen.Ray2D` in messages, is a 2D half-line from its `origin` along its `direction`, which stops after its `length`. The ray casts of a physics world of [`haylen.physics2d`](physics2d.md#queries-and-ray-casts) take one, and their hits measure their `distance` from its origin and their `fraction` of its length. The fields `origin`, `direction` and `length` read and write, so one ray serves every frame of a probe that moves. A direction of another length than `1` raises `The direction of a ray must have a length of one. Make the ray with "ray2d" of "haylen.math", which scales its direction.`
+
+```lua
+local m = require('haylen.math')
+
+local probe = m.ray2d({0, 0}, {0, 1}, 40)
+probe.origin = {120, 80}
+print(probe:endPoint()) -- Vec2(120.0, 120.0)
+```
+
+### m.ray2d(origin, direction, length)
+
+Returns a `Ray2D` from `origin` along `direction`, which it scales to a length of `1`, and that stops after `length`, `math.huge` by default, which makes a ray without end. A direction of length zero raises the errors of [`vec:normalized`](#vecnormalized).
+
+```lua
+local m = require('haylen.math')
+
+local sight = m.ray2d({0, 0}, {0, -5}, 50)
+print(sight.direction, sight.length) -- Vec2(0.0, -1.0) 50.0
+```
+
+### m.ray2dBetween(from, to)
+
+Returns the `Ray2D` from the point `from` to the point `to`, which stops at `to`. Two equal points give a ray of length zero that points along x.
+
+```lua
+local m = require('haylen.math')
+
+local shot = m.ray2dBetween({0, 0}, {0, 8})
+print(shot.direction, shot.length) -- Vec2(0.0, 1.0) 8.0
+```
+
+### ray2d:at(distance)
+
+Returns the point at `distance` along the ray.
+
+```lua
+local m = require('haylen.math')
+
+print(m.ray2d({0, 0}, {1, 0}):at(3)) -- Vec2(3.0, 0.0)
+```
+
+### ray2d:endPoint()
+
+Returns the point where the ray stops. A ray without end gives a point at infinity.
+
+```lua
+local m = require('haylen.math')
+
+print(m.ray2dBetween({0, 0}, {2, 0}):endPoint()) -- Vec2(2.0, 0.0)
+```
+
+### ray2d:fractionAt(distance)
+
+Returns the share of the length of the ray that `distance` covers, from `0` at the origin to `1` at the end, which is the `fraction` of a hit at that distance. A ray without end or without length gives `0`.
+
+```lua
+local m = require('haylen.math')
+
+print(m.ray2dBetween({0, 0}, {4, 0}):fractionAt(1)) -- 0.25
+```
+
 ## Ray casts
 
 A ray cast traces a straight line from one point to another and reports where it first meets a shape. These ray casts need no physics world. A point is a `Vec2` or a table `{x, y}`. A cast returns a hit table, or `nil` when the ray meets nothing.
@@ -6196,7 +6260,8 @@ These messages come from the functions and methods of the module. Messages that 
 | `The up direction needs a finite length above zero and must not run along the direction to look along, or it cannot choose how the view turns around that direction.` | The `up` of `m.lookRotation` or `m.lookAt` is zero or runs along the view. |
 | `The three points lie on one line, so they span no plane.` | The points of `m.plane3dFromPoints` lie on one line. |
 | `The normal of a plane must have a length of one. Make the plane with "plane" of "haylen.math", which scales its normal.` | The `normal` of a plane was set to a vector of another length. |
-| `The direction of a ray must have a length of one. Make the ray with "ray3d" of "haylen.math", which scales its direction.` | The `direction` of a ray was set to a vector of another length. |
+| `The direction of a ray must have a length of one. Make the ray with "ray3d" of "haylen.math", which scales its direction.` | The `direction` of a `Ray3D` was set to a vector of another length. |
+| `The direction of a ray must have a length of one. Make the ray with "ray2d" of "haylen.math", which scales its direction.` | The `direction` of a `Ray2D` was set to a vector of another length. |
 | `A ray casts against a Triangle3D, a Box3D, an Obb3D, a Sphere3D, a Plane3D or a Capsule3D, not a <type>.` | The shape of `ray:cast` has another type. |
 | `The bounds of points need at least one point.` | The list of `m.box3dBounds` is empty. |
 | `A box is placed only by an affine matrix, whose last row is 0, 0, 0 and 1.` | The matrix of `box:transformed` is not affine. |

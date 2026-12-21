@@ -185,10 +185,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/PathPredictor2D.cpp
   src/2d/physics/Physics2DPlugin.cpp
   src/2d/physics/PhysicsDebugDraw2D.cpp
+  src/2d/physics/QueryValidator2D.cpp
   src/2d/physics/Ragdoll2D.cpp
   src/2d/physics/RayBatch2D.cpp
   src/2d/physics/RayDebugDraw2D.cpp
-  src/2d/physics/Raycaster.cpp
   src/2d/physics/Rope2D.cpp
   src/2d/physics/SenseQueries2D.cpp
   src/2d/physics/Senses2D.cpp
@@ -200,6 +200,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/TopDownVehicle2D.cpp
   src/2d/physics/Vehicle2D.cpp
   src/2d/physics/World2D.cpp
+  src/2d/physics/WorldQueries2D.cpp
   src/2d/procedural/Autotile.cpp
   src/2d/procedural/CellularAutomaton.cpp
   src/2d/procedural/DrunkardWalk.cpp

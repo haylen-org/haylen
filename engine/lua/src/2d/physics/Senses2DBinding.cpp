@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ScriptedHandle.hpp"
 #include "ai/PerceptionBinding.hpp"
@@ -36,10 +37,6 @@ template <typename Sense> Sense& Senses2DBinding::check(lua_State* L) {
     }
 
     return scripted;
-}
-
-std::uint64_t Senses2DBinding::readMask(lua_State* L, int index) {
-    return static_cast<std::uint64_t>(luaL_checkinteger(L, index));
 }
 
 std::shared_ptr<ScriptedSenses2D> Senses2DBinding::pushSenses(lua_State* L, int worldIndex) {
@@ -142,11 +139,11 @@ int Senses2DBinding::newSight(lua_State* L) {
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-            options.mask = readMask(L, -1);
+            options.mask = CollisionShape2DBinding::readCategories(L, -1, "a 2D sense", "mask");
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 2, "occluders") != LUA_TNIL) {
-            options.occluders = readMask(L, -1);
+            options.occluders = CollisionShape2DBinding::readCategories(L, -1, "a 2D sense", "occluders");
         }
         lua_pop(L, 1);
     }
@@ -175,11 +172,11 @@ int Senses2DBinding::newHearing(lua_State* L) {
         fields.read("occlusion", options.occlusion);
         fields.read("enabled", options.enabled);
         if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-            options.mask = readMask(L, -1);
+            options.mask = CollisionShape2DBinding::readCategories(L, -1, "a 2D sense", "mask");
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 2, "occluders") != LUA_TNIL) {
-            options.occluders = readMask(L, -1);
+            options.occluders = CollisionShape2DBinding::readCategories(L, -1, "a 2D sense", "occluders");
         }
         lua_pop(L, 1);
     }
@@ -206,7 +203,7 @@ int Senses2DBinding::reportNoise(lua_State* L) {
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 4, "team") != LUA_TNIL) {
-            noise.team = readMask(L, -1);
+            noise.team = CollisionShape2DBinding::readCategories(L, -1, "a 2D noise", "team");
         }
         lua_pop(L, 1);
     }
@@ -282,7 +279,7 @@ template <typename Sense> int Senses2DBinding::getMask(lua_State* L) {
 }
 
 template <typename Sense> int Senses2DBinding::setMask(lua_State* L) {
-    check<Sense>(L).sense.setMask(readMask(L, 3));
+    check<Sense>(L).sense.setMask(CollisionShape2DBinding::readCategories(L, 3, "a 2D sense", "mask"));
     return 0;
 }
 
@@ -292,7 +289,7 @@ template <typename Sense> int Senses2DBinding::getOccluders(lua_State* L) {
 }
 
 template <typename Sense> int Senses2DBinding::setOccluders(lua_State* L) {
-    check<Sense>(L).sense.setOccluders(readMask(L, 3));
+    check<Sense>(L).sense.setOccluders(CollisionShape2DBinding::readCategories(L, 3, "a 2D sense", "occluders"));
     return 0;
 }
 

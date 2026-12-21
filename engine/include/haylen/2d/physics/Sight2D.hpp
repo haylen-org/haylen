@@ -28,8 +28,8 @@ class Sight2D final {
         std::optional<float> loseRange{};
         math::Vec2 eye{};
         math::Vec2 forward{1.0F, 0.0F};
-        std::uint64_t mask = ~std::uint64_t{0};
-        std::uint64_t occluders = ~std::uint64_t{0};
+        std::uint32_t mask = ~std::uint32_t{0};
+        std::uint32_t occluders = ~std::uint32_t{0};
         bool enabled = true;
     };
 
@@ -65,8 +65,8 @@ class Sight2D final {
     void setLoseRange(std::optional<float> value);
     void setEye(math::Vec2 value);
     void setForward(math::Vec2 value);
-    void setMask(std::uint64_t value);
-    void setOccluders(std::uint64_t value);
+    void setMask(std::uint32_t value);
+    void setOccluders(std::uint32_t value);
 
     // Draws into a debug drawing the cone as the eye stands now, its two edges and the arc of its range, and a line from the eye to each body in view, with lines that keep the same width on the screen at any zoom, such as to tune the sight. Throws `std::logic_error` once the body of the sight is gone.
     void debugDraw(const debug::DebugDrawClient& target) const;
@@ -79,7 +79,7 @@ class Sight2D final {
     struct Candidate {
         std::uint64_t id = 0;
         math::Vec2 point;
-        std::uint64_t team = 0;
+        std::uint32_t team = 0;
         bool visible = false;
     };
 

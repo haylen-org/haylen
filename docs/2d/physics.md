@@ -390,37 +390,62 @@ local shot = world:addBody({x = 30, vx = 900, bullet = true, shape = physics2d.n
 
 ## Finding bodies
 
-Besides events, the app can ask the world what lies somewhere. These questions never change the world.
+Besides events, the app can ask the world what lies somewhere. These questions never change the world, and they all take the same filter.
 
 | You want to | Use |
 | --- | --- |
-| Find the bodies in a rectangle, around a circle or under a point | [`world:queryRect`](../lua-api/physics2d.md#worldqueryrectrect-filter), `world:queryCircle` and `world:queryPoint` |
-| Select bodies with a tap or a click, with a margin for a finger | [`world:pick`](../lua-api/physics2d.md#worldpickx-y-filter) |
-| Find what a line hits first, or every hit along it | [`world:raycast`](../lua-api/physics2d.md#worldraycastx1-y1-x2-y2-filter) and `world:raycastAll` |
-| Move a circle, a box, a capsule or a polygon along a path and find its first hit | `world:castCircle`, `world:castBox`, `world:castCapsule` and `world:castPolygon` |
+| Find the bodies under a point, around a circle or in a rectangle | [`world:queryPoint`](../lua-api/physics2d.md#worldquerypointpoint-filter-results), `world:queryCircle` and `world:queryRect` |
+| Find the bodies that a shape overlaps, such as the swing of a sword | [`world:overlapShape`](../lua-api/physics2d.md#worldoverlapshapeshape-position-options-results) |
+| Select bodies with a tap or a click, with a margin for a finger | [`world:pick`](../lua-api/physics2d.md#worldpickpoint-options-results) |
+| Find what a ray hits first, or every hit along it | [`world:raycast`](../lua-api/physics2d.md#worldraycastray-filter) and `world:raycastAll` |
+| Check whether a guard sees the player | [`world:raycastAny`](../lua-api/physics2d.md#worldraycastanyray-filter), which stops at the first hit it finds |
+| Move a shape along a path and find what it hits | [`world:castShape`](../lua-api/physics2d.md#worldcastshapeshape-position-motion-options), `world:castShapeAny` and `world:castShapeAll` |
 | Bounce a laser between mirrors, or spread a cone of vision | `world:bounceRay` and `world:rayFan` |
-| Check whether a guard sees the player | `world:lineOfSight` |
 | Cast thousands of rays at once, such as the sensors of many agents | [`world:raycastBatch`](../lua-api/physics2d.md#worldraycastbatchbatch-filter) with a `RayBatch2D` |
-| Draw the aim of a throw that matches the real flight | [`world:predictPath`](../lua-api/physics2d.md#worldpredictpathx-y-vx-vy-options) |
+| Draw the aim of a throw that matches the real flight | [`world:predictPath`](../lua-api/physics2d.md#worldpredictpathposition-velocity-options) |
 | See the rays while you tune them | `world.debugRays` and `world:debugDrawRays` |
 
-Queries and `world:pick` return bodies, each one once, however many parts of a body the area holds. Ray casts and shape casts return hits with the body and the number of the child they met. Ray casts take filters with a category, a mask and a group, like bodies, and an `accept` function that can skip a hit. So a bullet can pass through glass, or a ragdoll can look past its own limbs.
+### Rays
 
-Ray casts pass through sensors, so a trigger zone never blocks a shot or the sight of a guard. A cast whose filter sets `sensors = true` sees them too, such as a probe that looks for the zones around a point.
+A ray cast takes a [`Ray2D`](../lua-api/math.md#ray2d) of `haylen.math`: a start point, a direction of length one and a length. Make one with `m.ray2d(origin, direction, length)`, which scales the direction for you, or with `m.ray2dBetween(from, to)`, which runs from one point to the other. A ray without a length has no end and reaches every body of the world. Hits report how far along the ray they lie, so the same ray serves a short probe at the feet of a character and a sniper shot across the level.
+
+### Filters
+
+Every body has a category, a bit of a whole number of 32 bits, so a world has up to 32 categories. A query finds a part of a body when the category of the part shares a bit with the `mask` of the query. The mask of the body and its group do not matter to a query, so a ray that looks for walls finds them whether or not the walls collide with the ray's owner. Three more keys complete the filter:
+
+- `sensors = true` finds sensors too. Without it, every query and cast passes through them, so a trigger zone never blocks a shot or the sight of a guard.
+- `ignore` names a body, or a list of bodies, that the query never finds, such as the character that casts the ray from inside its own shape.
+- `accept`, for casts alone, is a function that sees each hit in order from the start and takes it or skips it, so a bullet can pass through glass or a ragdoll can look past its own limbs.
+
+In C++, the same filter is the struct `physics2d::QueryFilter2D`, with the fields `mask`, `sensors`, `ignore` and `accept`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
+local m = require('haylen.math')
 
+local kWalls, kGlass = 1, 2
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
+local hero = world:addBody({x = 0, shape = physics2d.newCircle(16)})
+local glass = world:addBody({type = 'static', x = 150, shape = physics2d.newBox({10, 200}), category = kGlass})
+local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400}), category = kWalls})
+local zone = world:addBody({type = 'static', x = 220, y = 0, shape = physics2d.newBox({60, 100}), sensor = true})
 
-local zone = world:addBody({type = 'static', x = 150, y = 0, shape = physics2d.newBox({100, 100}), sensor = true})
-
-local hit = world:raycast(0, 0, 600, 0)
-local trigger = world:raycast(0, 0, 600, 0, {sensors = true})
-local nearby = world:queryCircle(280, 0, 40)
-print(hit.body == wall, trigger.body == zone, nearby[1] == wall)
+local ray = m.ray2d({0, 0}, {1, 0}, 600)
+local hit = world:raycast(ray, {ignore = hero})
+local solid = world:raycast(ray, {mask = kWalls, ignore = hero})
+local trigger = world:raycast(ray, {sensors = true, ignore = hero, accept = function(candidate)
+    return candidate.body ~= glass
+end})
+print(hit.body == glass, solid.body == wall, trigger.body == zone)
 ```
+
+### Lists without garbage
+
+Queries return bodies, each one once, however many parts of a body the area holds. Ray casts and shape casts return hit tables with the point, the normal, the distance, the fraction, the body and the number of the child they met. A query that returns a list takes an optional table as its last argument, which it fills from the first entry and clears past the end, so a query in every frame reuses one list.
+
+### Batches of rays
+
+A `RayBatch2D` holds many rays and the closest hit of each. The method `world:raycastBatch` casts them all at once on the workers of the job system of the world, and the rays and hits move in and out of the batch through float buffers in one call each. So a thousand lidar beams cost one Lua call to write, one to cast and one to read. A batch takes the filter of the queries without `accept`, since the workers cannot call Lua.
 
 ## Senses of agents
 
@@ -784,19 +809,19 @@ local breeze = physics2d.newForceField(world, {kind = 'wind', x = 600, y = 0, wi
 
 A trajectory drawn with the formula of a parabola misses where the body really lands. The solver integrates gravity, damping and the speed limit in sub-steps, and the formula does not.
 
-The method [`world:predictPath(x, y, vx, vy, options)`](../lua-api/physics2d.md#worldpredictpathx-y-vx-vy-options) follows the same integration as the solver, with the gravity scale and the damping of the thrown body. It sweeps a circle of the body's radius through the world. It returns the points the throw passes and the shape it would hit. So the aim of a slingshot matches the real throw.
+The method [`world:predictPath(position, velocity, options)`](../lua-api/physics2d.md#worldpredictpathposition-velocity-options) follows the same integration as the solver, with the gravity scale and the damping of the thrown body. It sweeps a circle of the body's radius through the world. It returns the points the throw passes and the shape it would hit. So the aim of a slingshot matches the real throw.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local points, hit = world:predictPath(-400, 200, 600, -700, {radius = 8})
-print(#points, hit and hit.body)
+local points, hit = world:predictPath({-400, 200}, {600, -700}, {radius = 8})
+print(#points, hit and hit.point)
 ```
 
 ### Picking thin or small bodies
 
-A tap or a click finds a body only when the point lies inside its shape. That misses a thin rope or a small coin under a finger. The filter of [`world:pick(x, y, filter)`](../lua-api/physics2d.md#worldpickx-y-filter) takes a `radius` in world units, and a radius in design coordinates divided by the zoom of the camera keeps the reach of a finger the same at every zoom. The pick then finds the shapes within that distance of the point too, nearest first, with the shapes that contain the point before the others. A grabber takes the same radius, as `pickRadius`. Every test that drags bodies uses it.
+A tap or a click finds a body only when the point lies inside its shape. That misses a thin rope or a small coin under a finger. The options of [`world:pick(point, options)`](../lua-api/physics2d.md#worldpickpoint-options-results) take a `radius` in world units, and a radius in design coordinates divided by the zoom of the camera keeps the reach of a finger the same at every zoom. The pick then finds the shapes within that distance of the point too, nearest first, with the shapes that contain the point before the others. A grabber takes the same radius, as `pickRadius`. Every test that drags bodies uses it.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -805,7 +830,7 @@ local graphics2d = require('haylen.graphics2d')
 local world = physics2d.newWorld()
 local camera = graphics2d.newCamera()
 local x, y = camera:screenToWorld(400, 300)
-local picked = world:pick(x, y, {radius = 16 / camera.zoom.x})
+local picked = world:pick({x, y}, {radius = 16 / camera.zoom.x})
 print(#picked)
 ```
 
@@ -926,8 +951,10 @@ The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 - A `World2D` takes its `WorldSettings2D` and, for more than one thread, the job system of the engine, as in `physics2d::World2D world({.threads = 4}, &engine.getJobs())`. The plugin `Physics2DPlugin` makes a world on the job system of the engine with `createWorld(settings)`, starting from `getDefaultSettings()`, and its debug drawing shows every world it made, while `Physics2DPlugin::OwnedWorld` is the `Connection` link that destroys a world when its owner ends. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
 - `Body2D` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes.
 - `CollisionShape2D` is a value that never changes, which `CollisionShape2D::make` returns as a `std::shared_ptr<const CollisionShape2D>` that bodies of any world share. Its `Geometry` is one of `Circle2D`, `Box3D`, `Capsule3D`, `Segment`, `Polygon2D`, `Chain` and `Compound`, whose `Child` holds the shape, its place and an optional `Material2D`, `CollisionFilter2D` and sensor flag. A body takes the shape, the material, the filter, the sensor flag and the events in its `Body2D::Options` and changes them with `setShape`, `setMaterial`, `setFilter`, `setSensor`, `setEvents`, `addChild` and `removeChild`.
-- Queries and `World2D::pick` return `Body2D` values, each once. A `RaycastHit2D`, a `ContactEvent2D` and a `SensorEvent2D` hold the index of the child of each compound that they met, counted from 0 in C++, and the `sensors` field of `Raycaster::Filter` lets a cast see sensors.
-- `Rope2D`, `Ragdoll2D`, `Vehicle2D`, `TopDownVehicle2D`, `Character2D`, `Grabber2D`, `ForceField2D`, `Fluid2D`, `Terrain2D`, `Explosion2D`, `Fracture2D`, `PathPredictor2D`, `Raycaster` and `RayBatch2D` are the helpers that the Lua module wraps, with the same options and errors.
+- The queries live in the world: `World2D::raycast`, `raycastAny` and `raycastAll` take a `math::Ray2D`, `castShape`, `castShapeAny` and `castShapeAll` take a shape, a `World2D::Transform` and a motion, and `overlapShape`, `queryPoint`, `queryCircle`, `queryRect` and `pick` fill a list of `Body2D` values, each body once. Each one takes a `QueryFilter2D` last, and `raycastBatch` casts a `RayBatch2D` on the job system of the world with a filter without `accept`. The lists are arguments that the query clears first and that allocate nothing once they grew, so a query in every frame costs no allocation.
+- A `RaycastHit2D` holds a `math::RayHit2D` with the point, the normal, the distance and the fraction, the body, and the index of the child of the compound it met as `shape`, counted from 0 in C++, as a `ContactEvent2D` and a `SensorEvent2D` do. A `CollisionFilter2D` holds a `category` and a `mask` of 32 bits and a `group`, with `canCollide` for two parts and `canFind` for a query.
+- A query throws `std::invalid_argument` with a sentence that names what to change for a point that is not finite or lies past the hundred kilometers that a world holds, for a ray whose direction is not of length one and for bodies to ignore that are not live bodies of the world.
+- `Rope2D`, `Ragdoll2D`, `Vehicle2D`, `TopDownVehicle2D`, `Character2D`, `Grabber2D`, `ForceField2D`, `Fluid2D`, `Terrain2D`, `Explosion2D`, `Fracture2D`, `PathPredictor2D` and `RayBatch2D` are the helpers that the Lua module wraps, with the same options and errors.
 - Code that acts on a world in every step adds a function with `World2D::addStepHook(World2D::StepPhase::Before, hook)`, which runs before Box2D advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
 - `World2D::getInterpolatedTransform` blends one body, `World2D::computeStateHash` hashes a list of bodies and `World2D::getStats` returns the counts and times of the last step.
 

@@ -244,7 +244,7 @@ function TwoWorlds:predict(x, y, vx, vy)
             vx, vy = vx + dx / distance * planet.pull * step, vy + dy / distance * planet.pull * step
             local keep = math.max(0, 1 - spec.drag * step)
             vx, vy = vx * keep, vy * keep
-            local hit = planet == self.moon and planet.world:castCircle(x, y, TwoWorlds.shotRadius, vx * step, vy * step)
+            local hit = planet == self.moon and planet.world:castShape(TwoWorlds.shotShape, {x, y}, {vx * step, vy * step})
             reach = hit and hit.fraction or 1
         end
         x, y = x + vx * step * reach, y + vy * step * reach

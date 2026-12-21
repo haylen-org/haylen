@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <thread>
@@ -18,7 +19,6 @@
 #include "haylen/2d/navigation/NavMesh.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
-#include "haylen/2d/physics/Raycaster.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/spatial/AabbTree.hpp"
 #include "haylen/2d/spatial/KdTree.hpp"
@@ -521,24 +521,26 @@ class AlgorithmBenchmark final {
     }
 
     static void measureRaycasts(core::JobSystem& jobs) {
-        physics2d::World2D world({.gravity = {}});
+        physics2d::World2D alone({.gravity = {}});
+        physics2d::World2D shared({.gravity = {}}, &jobs);
         math::Random random(15);
         for (int box = 0; box < 2000; ++box) {
             const math::Vec2 position{random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)};
             const math::Vec2 size{random.range(10.0F, 60.0F), random.range(10.0F, 60.0F)};
-            (void)world.addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{size}), .position = position});
+            const std::shared_ptr<const physics2d::CollisionShape2D> shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{size});
+            (void)alone.addBody({.type = physics2d::Body2D::Type::Static, .shape = shape, .position = position});
+            (void)shared.addBody({.type = physics2d::Body2D::Type::Static, .shape = shape, .position = position});
         }
 
         physics2d::RayBatch2D batch;
         batch.resize(100000);
         for (std::size_t ray = 0; ray < batch.size(); ++ray) {
             const math::Vec2 start{random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)};
-            batch.setRay(ray, start, start + math::Vec2::fromAngle(random.range(0.0F, 6.28F), 400.0F));
+            batch.setRay(ray, math::Ray2D::fromAngle(start, random.range(0.0F, 6.28F), 400.0F));
         }
 
-        const physics2d::Raycaster caster(world);
-        measure("Physics batch of 100000 rays, one thread", 5, [&] { caster.castBatch(batch); });
-        measure("Physics batch of 100000 rays, job system", 5, [&] { caster.castBatch(batch, {}, &jobs); });
+        measure("Physics batch of 100000 rays, one thread", 5, [&] { alone.raycastBatch(batch); });
+        measure("Physics batch of 100000 rays, job system", 5, [&] { shared.raycastBatch(batch); });
         std::printf("Job system workers: %zu, hardware threads: %u\n", jobs.getWorkerCount(), std::thread::hardware_concurrency());
     }
 

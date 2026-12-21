@@ -2,9 +2,13 @@
 
 #include <cmath>
 #include <cstddef>
+#include <limits>
+#include <optional>
+#include <stdexcept>
 #include <vector>
 
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Ray2D.hpp"
@@ -128,7 +132,7 @@ int Raycast2DBinding::bounceRay(lua_State* L) {
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
-    const haylen::math::Vec2 end = last.getEnd();
+    const haylen::math::Vec2 end = last.getEndPoint();
     lua::Stack::push(L, end.x);
     lua::Stack::push(L, end.y);
     return 3;
@@ -161,9 +165,25 @@ int Raycast2DBinding::rayFan(lua_State* L) {
     return 1;
 }
 
+void Raycast2DBinding::checkDirection(haylen::math::Vec2 direction) {
+    if (!(std::fabs(direction.getLength() - 1.0F) <= 1e-4F)) {
+        throw std::invalid_argument("The direction of a ray must have a length of one. Make the ray with \"ray2d\" of \"haylen.math\", which scales its direction.");
+    }
+}
+
+// A ray without a length has no end.
+haylen::math::Ray2D Raycast2DBinding::newRay(haylen::math::Vec2 origin, haylen::math::Vec2 direction, std::optional<float> length) {
+    return {origin, direction.getNormalized(), length.value_or(std::numeric_limits<float>::infinity())};
+}
+
+void Raycast2DBinding::install(lua_State* L) {
+    using haylen::math::Ray2D;
+    lua::ClassBuilder<Ray2D>(L).field<&Ray2D::origin>("origin").checkedField<&Ray2D::direction, &checkDirection>("direction").field<&Ray2D::length>("length").method<&Ray2D::at>("at").method<&Ray2D::getEndPoint>("endPoint").method<&Ray2D::fractionAt>("fractionAt").install();
+}
+
 void Raycast2DBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"raycastSegment", &lua::Binding::native<&raycastSegment>}, {"raycastRect", &lua::Binding::native<&raycastRect>}, {"raycastCircle", &lua::Binding::native<&raycastCircle>}, {"raycastPolygon", &lua::Binding::native<&raycastPolygon>}, {"raycastChain", &lua::Binding::native<&raycastChain>}, {"raycastSegments", &lua::Binding::native<&raycastSegments>}, {"raycastSegmentsAll", &lua::Binding::native<&raycastSegmentsAll>}, {"bounceRay", &lua::Binding::native<&bounceRay>}, {"rayFan", &lua::Binding::native<&rayFan>}, {nullptr, nullptr},
+        {"ray2d", &lua::Binding::function<&newRay>}, {"ray2dBetween", &lua::Binding::function<&haylen::math::Ray2D::between>}, {"raycastSegment", &lua::Binding::native<&raycastSegment>}, {"raycastRect", &lua::Binding::native<&raycastRect>}, {"raycastCircle", &lua::Binding::native<&raycastCircle>}, {"raycastPolygon", &lua::Binding::native<&raycastPolygon>}, {"raycastChain", &lua::Binding::native<&raycastChain>}, {"raycastSegments", &lua::Binding::native<&raycastSegments>}, {"raycastSegmentsAll", &lua::Binding::native<&raycastSegmentsAll>}, {"bounceRay", &lua::Binding::native<&bounceRay>}, {"rayFan", &lua::Binding::native<&rayFan>}, {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
 }
