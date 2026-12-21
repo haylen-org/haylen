@@ -16,6 +16,11 @@
 
 namespace haylen::physics2d {
 
+// Hits at the same fraction keep the order of their bodies and of the children of each body.
+bool Raycaster::isBefore(const RaycastHit2D& lhs, const RaycastHit2D& rhs) noexcept {
+    return lhs.body.getId() != rhs.body.getId() ? lhs.body.getId() < rhs.body.getId() : lhs.shape.value_or(0) < rhs.shape.value_or(0);
+}
+
 const Raycaster::Filter& Raycaster::kDefaultFilter = *new const Filter();
 
 // Collects the hits of one cast from inside Box2D, either the closest one alone or all of them.
@@ -23,6 +28,7 @@ struct Raycaster::Gather {
     World2D* world = nullptr;
     float scale = 1.0F;
     CollisionFilter2D filter{};
+    bool sensors = false;
     float length = 0.0F;
     bool closest = true;
     bool skipOverlap = true;
@@ -38,7 +44,7 @@ struct Raycaster::Gather {
         // clang-format off
         return platform::BoundaryGuard::run(__func__, 0.0F, [&]() -> float {
             auto& gather = *static_cast<Gather*>(context);
-            if (gather.skipOverlap && fraction == 0.0F) {
+            if ((gather.skipOverlap && fraction == 0.0F) || (!gather.sensors && b2Shape_IsSensor(shapeId))) {
                 return -1.0F;
             }
 
@@ -50,7 +56,7 @@ struct Raycaster::Gather {
                 }
             }
 
-            const RaycastHit2D hit{.shape = {gather.world, b2StoreShapeId(shapeId)}, .point = Box2DConverter::toPixels(point, gather.scale), .normal = {normal.x, normal.y}, .fraction = fraction, .distance = fraction * gather.length};
+            const RaycastHit2D hit{.body = {gather.world, b2StoreBodyId(b2Shape_GetBody(shapeId))}, .shape = Box2DConverter::toChild(shapeId), .point = Box2DConverter::toPixels(point, gather.scale), .normal = {normal.x, normal.y}, .fraction = fraction, .distance = fraction * gather.length};
             if (gather.closest) {
                 gather.best = hit;
                 return fraction;
@@ -64,7 +70,7 @@ struct Raycaster::Gather {
 };
 
 template <typename Cast> std::optional<RaycastHit2D> Raycaster::firstAccepted(const Filter& filter, Cast&& cast) const {
-    Gather gather{.filter = filter.collision, .closest = !filter.accept};
+    Gather gather{.filter = filter.collision, .sensors = filter.sensors, .closest = !filter.accept};
     cast(gather);
 
     if (!filter.accept) {
@@ -72,7 +78,7 @@ template <typename Cast> std::optional<RaycastHit2D> Raycaster::firstAccepted(co
     }
 
     // The `accept` function runs after Box2D finished, in order from the start of the cast, so it may even change the world.
-    std::ranges::sort(gather.hits, [](const RaycastHit2D& lhs, const RaycastHit2D& rhs) { return lhs.fraction != rhs.fraction ? lhs.fraction < rhs.fraction : lhs.shape.getId() < rhs.shape.getId(); });
+    std::ranges::sort(gather.hits, [](const RaycastHit2D& lhs, const RaycastHit2D& rhs) { return lhs.fraction != rhs.fraction ? lhs.fraction < rhs.fraction : isBefore(lhs, rhs); });
 
     for (const RaycastHit2D& hit : gather.hits) {
         if (filter.accept(hit)) {
@@ -95,9 +101,9 @@ std::optional<RaycastHit2D> Raycaster::castRay(math::Vec2 from, math::Vec2 to, c
 }
 
 void Raycaster::castRayAll(math::Vec2 from, math::Vec2 to, const Filter& filter, std::size_t limit, std::vector<RaycastHit2D>& hits) const {
-    Gather gather{.filter = filter.collision, .closest = false};
+    Gather gather{.filter = filter.collision, .sensors = filter.sensors, .closest = false};
     castRayInto(from, to, gather);
-    std::ranges::sort(gather.hits, [](const RaycastHit2D& lhs, const RaycastHit2D& rhs) { return lhs.fraction != rhs.fraction ? lhs.fraction < rhs.fraction : lhs.shape.getId() < rhs.shape.getId(); });
+    std::ranges::sort(gather.hits, [](const RaycastHit2D& lhs, const RaycastHit2D& rhs) { return lhs.fraction != rhs.fraction ? lhs.fraction < rhs.fraction : isBefore(lhs, rhs); });
 
     hits.clear();
     for (const RaycastHit2D& hit : gather.hits) {

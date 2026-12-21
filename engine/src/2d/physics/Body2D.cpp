@@ -3,15 +3,14 @@
 #include <box2d/box2d.h>
 
 #include <algorithm>
-#include <cmath>
-#include <ranges>
+#include <cstddef>
 #include <stdexcept>
+#include <utility>
 
+#include "2d/physics/BodyParts2D.hpp"
 #include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
-#include "haylen/math/Geometry2D.hpp"
-#include "haylen/math/Polygon2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -291,144 +290,158 @@ void Body2D::setEnabled(bool value) {
     b2Body_Disable(b2LoadBodyId(checkedId()));
 }
 
-Shape Body2D::addBox(math::Vec2 size, const Shape::Options& options) {
-    if (size.x <= 0.0F || size.y <= 0.0F) {
-        throw std::invalid_argument("A physics box needs a positive size.");
-    }
-
-    const float scale = world->getPixelsPerMeter();
-    const b2Polygon box = b2MakeOffsetBox(size.x * 0.5F / scale, size.y * 0.5F / scale, Box2DConverter::toMeters(options.offset, scale), b2MakeRot(options.rotation));
-    const b2ShapeDef def = Box2DConverter::toShapeDef(options);
-    return finishShape(b2StoreShapeId(b2CreatePolygonShape(b2LoadBodyId(checkedId()), &def, &box)), options);
+std::shared_ptr<const CollisionShape2D> Body2D::getShape() const {
+    return world->bodyShapes.at(checkedId()).shape;
 }
 
-Shape Body2D::addCircle(float radius, const Shape::Options& options) {
-    if (radius <= 0.0F) {
-        throw std::invalid_argument("A physics circle needs a positive radius.");
+void Body2D::setShape(std::shared_ptr<const CollisionShape2D> value) {
+    World2D::BodyShape& record = world->bodyShapes.at(checkedId());
+    if (value && record.sensor && value->getKind() == CollisionShape2D::Kind::Chain) {
+        throw std::invalid_argument("A physics chain cannot be a sensor.");
     }
 
-    const float scale = world->getPixelsPerMeter();
-    const b2Circle circle{.center = Box2DConverter::toMeters(options.offset, scale), .radius = radius / scale};
-    const b2ShapeDef def = Box2DConverter::toShapeDef(options);
-    return finishShape(b2StoreShapeId(b2CreateCircleShape(b2LoadBodyId(checkedId()), &def, &circle)), options);
+    // A shape that the world cannot build leaves the body with the shape it had.
+    std::shared_ptr<const CollisionShape2D> previous = std::exchange(record.shape, std::move(value));
+    try {
+        BodyParts2D(*world, id).build();
+    } catch (...) {
+        record.shape = std::move(previous);
+        BodyParts2D(*world, id).build();
+        throw;
+    }
 }
 
-Shape Body2D::addCapsule(math::Vec2 first, math::Vec2 second, float radius, const Shape::Options& options) {
-    if (radius <= 0.0F) {
-        throw std::invalid_argument("A physics capsule needs a positive radius.");
+CollisionShape2D::Compound Body2D::readCompound() const {
+    const std::shared_ptr<const CollisionShape2D>& shape = world->bodyShapes.at(checkedId()).shape;
+    if (!shape) {
+        return {};
     }
 
-    const std::array<math::Vec2, 2> ends{first, second};
-    const std::vector<b2Vec2> points = Box2DConverter::toLocalPoints(ends, options, world->getPixelsPerMeter());
-    const b2Capsule capsule{.center1 = points[0], .center2 = points[1], .radius = radius / world->getPixelsPerMeter()};
-    const b2ShapeDef def = Box2DConverter::toShapeDef(options);
-    return finishShape(b2StoreShapeId(b2CreateCapsuleShape(b2LoadBodyId(checkedId()), &def, &capsule)), options);
+    if (shape->getKind() != CollisionShape2D::Kind::Compound) {
+        throw std::logic_error("Only a body whose shape is a compound, or that has no shape, takes children.");
+    }
+
+    return std::get<CollisionShape2D::Compound>(shape->getGeometry());
 }
 
-Shape Body2D::addSegment(math::Vec2 first, math::Vec2 second, const Shape::Options& options) {
-    const std::array<math::Vec2, 2> ends{first, second};
-    const std::vector<b2Vec2> points = Box2DConverter::toLocalPoints(ends, options, world->getPixelsPerMeter());
-    if (!(b2Distance(points[0], points[1]) > Box2DConverter::kLinearSlop)) {
-        throw std::invalid_argument("A physics segment needs ends more than 0.005 meters apart.");
-    }
-
-    const b2Segment segment{.point1 = points[0], .point2 = points[1]};
-    const b2ShapeDef def = Box2DConverter::toShapeDef(options);
-    return finishShape(b2StoreShapeId(b2CreateSegmentShape(b2LoadBodyId(checkedId()), &def, &segment)), options);
+std::size_t Body2D::getChildCount() const {
+    return readCompound().children.size();
 }
 
-std::vector<Shape> Body2D::addPolygon(std::span<const math::Vec2> points, const Shape::Options& options) {
-    if (points.size() < 3) {
-        throw std::invalid_argument("A physics polygon needs at least three points.");
+// The parts of the other children stay, so their contacts go on.
+std::size_t Body2D::addChild(const CollisionShape2D::Child& child) {
+    CollisionShape2D::Compound compound = readCompound();
+    const std::size_t index = compound.children.size();
+    compound.children.push_back(child);
+    std::shared_ptr<const CollisionShape2D> shape = CollisionShape2D::make(std::move(compound));
+
+    const auto part = static_cast<std::uint32_t>(index);
+    BodyParts2D parts(*world, id);
+    try {
+        parts.buildChild(child, part);
+    } catch (...) {
+        parts.destroy(part);
+        throw;
     }
 
-    const std::vector<b2Vec2> local = Box2DConverter::toLocalPoints(points, options, world->getPixelsPerMeter());
-    const b2ShapeDef def = Box2DConverter::toShapeDef(options);
-    const b2BodyId body = b2LoadBodyId(checkedId());
-    std::vector<Shape> shapes;
-    if (points.size() <= B2_MAX_POLYGON_VERTICES && math::Geometry2D::isConvex(points)) {
-        const b2Polygon polygon = Box2DConverter::toHullPolygon(local);
-        shapes.push_back(finishShape(b2StoreShapeId(b2CreatePolygonShape(body, &def, &polygon)), options));
-        return shapes;
+    world->bodyShapes.at(id).shape = std::move(shape);
+    b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
+    return index;
+}
+
+// The parts of the children after the removed one move down by one index, so their contacts go on.
+void Body2D::removeChild(std::size_t index) {
+    CollisionShape2D::Compound compound = readCompound();
+    if (index >= compound.children.size()) {
+        throw std::out_of_range("The physics body has no child at that index.");
     }
 
-    const std::vector<std::vector<math::Vec2>> outline{{points.begin(), points.end()}};
-    for (const std::vector<math::Vec2>& piece : math::Polygon2D::decompose(outline, B2_MAX_POLYGON_VERTICES)) {
-        const std::vector<b2Vec2> corners = Box2DConverter::toLocalPoints(piece, options, world->getPixelsPerMeter());
-        const b2Hull hull = b2ComputeHull(corners.data(), static_cast<int>(corners.size()));
-        // Pieces thinner than the collision margin of Box2D add nothing to the collision.
-        if (hull.count == 0) {
+    compound.children.erase(compound.children.begin() + static_cast<std::ptrdiff_t>(index));
+    BodyParts2D parts(*world, id);
+    parts.destroy(static_cast<std::uint32_t>(index));
+    parts.renumber(static_cast<std::uint32_t>(index));
+
+    world->bodyShapes.at(id).shape = CollisionShape2D::make(std::move(compound));
+    b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
+}
+
+Material2D Body2D::getMaterial() const {
+    return world->bodyShapes.at(checkedId()).material;
+}
+
+void Body2D::setMaterial(const Material2D& value) {
+    value.validate();
+    world->bodyShapes.at(checkedId()).material = value;
+    BodyParts2D(*world, id).update();
+}
+
+CollisionFilter2D Body2D::getFilter() const {
+    return world->bodyShapes.at(checkedId()).filter;
+}
+
+void Body2D::setFilter(const CollisionFilter2D& value) {
+    world->bodyShapes.at(checkedId()).filter = value;
+    BodyParts2D(*world, id).update();
+}
+
+bool Body2D::isSensor() const {
+    return world->bodyShapes.at(checkedId()).sensor;
+}
+
+// Box2D makes a part a sensor only when it creates it, so the parts are built again.
+void Body2D::setSensor(bool value) {
+    World2D::BodyShape& record = world->bodyShapes.at(checkedId());
+    if (record.sensor == value) {
+        return;
+    }
+
+    if (value && record.shape && record.shape->getKind() == CollisionShape2D::Kind::Chain) {
+        throw std::invalid_argument("A physics chain cannot be a sensor.");
+    }
+
+    record.sensor = value;
+    try {
+        BodyParts2D(*world, id).build();
+    } catch (...) {
+        record.sensor = !value;
+        BodyParts2D(*world, id).build();
+        throw;
+    }
+}
+
+Body2D::Events Body2D::getEvents() const {
+    return world->bodyShapes.at(checkedId()).events;
+}
+
+void Body2D::setEvents(const Events& value) {
+    world->bodyShapes.at(checkedId()).events = value;
+    BodyParts2D(*world, id).update();
+}
+
+std::vector<Body2D> Body2D::getOverlaps() const {
+    std::vector<std::uint64_t> visitors;
+    for (const b2ShapeId part : BodyParts2D::read(checkedId())) {
+        if (!b2Shape_IsSensor(part)) {
             continue;
         }
 
-        const b2Polygon polygon = b2MakePolygon(&hull, 0.0F);
-        shapes.push_back(finishShape(b2StoreShapeId(b2CreatePolygonShape(body, &def, &polygon)), options));
-    }
-
-    if (shapes.empty()) {
-        throw std::invalid_argument("A physics polygon needs a non-degenerate outline.");
-    }
-
-    return shapes;
-}
-
-std::vector<Shape> Body2D::addChain(std::span<const math::Vec2> points, bool loop, const Shape::Options& options) {
-    // Box2D needs every segment of a chain longer than its linear slop, so a point that close to the one before it merges into it, and so does the end of a loop that closes on its start.
-    std::vector<b2Vec2> local;
-    for (const b2Vec2 point : Box2DConverter::toLocalPoints(points, options, world->getPixelsPerMeter())) {
-        if (local.empty() || b2Distance(local.back(), point) > Box2DConverter::kLinearSlop) {
-            local.push_back(point);
+        std::vector<b2ShapeId> found(static_cast<std::size_t>(b2Shape_GetSensorCapacity(part)));
+        found.resize(static_cast<std::size_t>(b2Shape_GetSensorData(part, found.data(), static_cast<int>(found.size()))));
+        for (const b2ShapeId visitor : found) {
+            if (b2Shape_IsValid(visitor)) {
+                visitors.push_back(b2StoreShapeId(visitor));
+            }
         }
     }
 
-    while (loop && local.size() > 1 && b2Distance(local.front(), local.back()) <= Box2DConverter::kLinearSlop) {
-        local.pop_back();
-    }
-
-    if (local.size() < (loop ? 4U : 2U)) {
-        throw std::invalid_argument("A physics chain needs at least four points for a loop and two for an open chain, each more than 0.005 meters from the one before it.");
-    }
-
-    // Box2D smooths the contacts at the ends of an open chain with ghost points, which continue its first and last segments.
-    const b2SurfaceMaterial material = Box2DConverter::toSurfaceMaterial(options);
-
-    b2ChainDef def = b2DefaultChainDef();
-    def.points = local.data();
-    def.pointCount = static_cast<int>(local.size());
-    if (!loop) {
-        def.ghost1 = b2Sub(b2MulSV(2.0F, local[0]), local[1]);
-        def.ghost2 = b2Sub(b2MulSV(2.0F, local[local.size() - 1]), local[local.size() - 2]);
-    }
-
-    def.materials = &material;
-    def.materialCount = 1;
-    def.filter = Box2DConverter::toFilter(options.filter);
-    def.isLoop = loop;
-    def.enableSensorEvents = options.sensorEvents;
-    const b2ChainId chain = b2CreateChain(b2LoadBodyId(checkedId()), &def);
-
-    std::vector<b2ShapeId> segments(static_cast<std::size_t>(b2Chain_GetSegmentCount(chain)));
-    b2Chain_GetSegments(chain, segments.data(), static_cast<int>(segments.size()));
-    std::vector<Shape> shapes;
-    for (const b2ShapeId segment : segments) {
-        b2Shape_EnableContactEvents(segment, options.contactEvents);
-        b2Shape_EnableHitEvents(segment, options.hitEvents);
-        shapes.push_back(finishShape(b2StoreShapeId(segment), options));
-    }
-
-    return shapes;
+    return world->toBodies(visitors);
 }
 
-std::vector<Shape> Body2D::getShapes() const {
-    const b2BodyId body = b2LoadBodyId(checkedId());
-    std::vector<b2ShapeId> ids(static_cast<std::size_t>(b2Body_GetShapeCount(body)));
-    b2Body_GetShapes(body, ids.data(), static_cast<int>(ids.size()));
-    std::vector<Shape> result;
-    for (const b2ShapeId shape : ids) {
-        result.emplace_back(world, b2StoreShapeId(shape));
-    }
-
-    return result;
+math::Rect2D Body2D::getBounds() const {
+    const b2AABB bounds = b2Body_ComputeBounds(b2LoadBodyId(checkedId()));
+    const math::Vec2 min = Box2DConverter::toPixels(bounds.lowerBound, world->getPixelsPerMeter());
+    const math::Vec2 max = Box2DConverter::toPixels(bounds.upperBound, world->getPixelsPerMeter());
+    return {min.x, min.y, max.x - min.x, max.y - min.y};
 }
 
 std::vector<ContactEvent2D> Body2D::getContacts() const {
@@ -457,110 +470,8 @@ std::vector<ContactEvent2D> Body2D::getContacts() const {
     return contacts;
 }
 
-std::vector<Shape::Outline> Body2D::getOutlines() const {
-    std::vector<Shape::Outline> outlines;
-    std::vector<std::uint64_t> chains;
-    for (const Shape& shape : getShapes()) {
-        if (shape.getKind() != Shape::Kind::ChainSegment) {
-            outlines.push_back(shape.getOutline());
-            continue;
-        }
-
-        const std::uint64_t chain = b2StoreChainId(b2Shape_GetParentChain(b2LoadShapeId(shape.getId())));
-        if (std::ranges::find(chains, chain) == chains.end()) {
-            chains.push_back(chain);
-            outlines.push_back(getChainOutline(chain));
-        }
-    }
-
-    return outlines;
-}
-
-// The segments of a chain follow each other, and those of a loop end where the first one starts.
-Shape::Outline Body2D::getChainOutline(std::uint64_t chainId) const {
-    const b2ChainId chain = b2LoadChainId(chainId);
-    std::vector<b2ShapeId> segments(static_cast<std::size_t>(b2Chain_GetSegmentCount(chain)));
-    b2Chain_GetSegments(chain, segments.data(), static_cast<int>(segments.size()));
-
-    Shape::Outline outline;
-    for (const b2ShapeId segment : segments) {
-        const std::vector<math::Vec2> ends = Shape(world, b2StoreShapeId(segment)).getWorldPoints();
-        if (outline.points.empty()) {
-            outline.points.push_back(ends[0]);
-        }
-
-        outline.points.push_back(ends[1]);
-    }
-
-    if (outline.points.size() > 2 && outline.points.front() == outline.points.back()) {
-        outline.points.pop_back();
-        outline.closed = true;
-    }
-
-    return outline;
-}
-
-// A loop ends where its first segment starts, and an open chain lists its ends without the points that Box2D keeps beyond them, which `addChain` adds again.
-std::pair<std::vector<math::Vec2>, bool> Body2D::getChainPoints(std::uint64_t chainId) const {
-    const b2ChainId chain = b2LoadChainId(chainId);
-    std::vector<b2ShapeId> segments(static_cast<std::size_t>(b2Chain_GetSegmentCount(chain)));
-    b2Chain_GetSegments(chain, segments.data(), static_cast<int>(segments.size()));
-
-    std::vector<math::Vec2> points;
-    for (const b2ShapeId segment : segments) {
-        const std::vector<math::Vec2> ends = Shape(world, b2StoreShapeId(segment)).getPoints();
-        if (points.empty()) {
-            points.push_back(ends[0]);
-        }
-
-        points.push_back(ends[1]);
-    }
-
-    const bool loop = points.size() > 2 && points.front() == points.back();
-    if (loop) {
-        points.pop_back();
-    }
-
-    return {points, loop};
-}
-
-Shape::Options Body2D::readShapeOptions(const Shape& shape) {
-    return {.density = shape.getDensity(), .friction = shape.getFriction(), .restitution = shape.getRestitution(), .rollingResistance = shape.getRollingResistance(), .filter = shape.getFilter(), .sensor = shape.isSensor(), .tangentSpeed = shape.getTangentSpeed(), .oneWay = shape.getOneWay(), .contactEvents = shape.hasContactEvents(), .hitEvents = shape.hasHitEvents(), .sensorEvents = shape.hasSensorEvents()};
-}
-
-// Every shape keeps its points in the space of the body in world units, so it lands the same in a world of another scale. The segments of a chain go over as one chain. Box2D lists the newest shape first, so the shapes go over from the last listed to keep their order.
-void Body2D::copyShapesTo(Body2D& target) const {
-    std::vector<std::uint64_t> chains;
-    const std::vector<Shape> shapes = getShapes();
-    for (const Shape& shape : std::views::reverse(shapes)) {
-        Shape::Options options = readShapeOptions(shape);
-        const std::vector<math::Vec2> points = shape.getPoints();
-        switch (shape.getKind()) {
-        case Shape::Kind::Circle:
-            options.offset = points[0];
-            (void)target.addCircle(shape.getRadius(), options);
-            break;
-        case Shape::Kind::Capsule:
-            (void)target.addCapsule(points[0], points[1], shape.getRadius(), options);
-            break;
-        case Shape::Kind::Segment:
-            (void)target.addSegment(points[0], points[1], options);
-            break;
-        case Shape::Kind::Polygon:
-            (void)target.addPolygon(points, options);
-            break;
-        case Shape::Kind::ChainSegment: {
-            const std::uint64_t chain = b2StoreChainId(b2Shape_GetParentChain(b2LoadShapeId(shape.getId())));
-            if (std::ranges::find(chains, chain) == chains.end()) {
-                chains.push_back(chain);
-                const auto [chainPoints, loop] = getChainPoints(chain);
-                (void)target.addChain(chainPoints, loop, options);
-            }
-
-            break;
-        }
-        }
-    }
+std::vector<Body2D::Outline> Body2D::getOutlines() const {
+    return BodyParts2D(*world, checkedId()).getOutlines();
 }
 
 Body2D Body2D::moveToWorld(World2D& target) {
@@ -570,11 +481,11 @@ Body2D Body2D::moveToWorld(World2D& target) {
         throw std::invalid_argument("A body moves only to another world.");
     }
 
-    Body2D moved = target.addBody({.type = getType(), .position = getPosition(), .rotation = getRotation(), .velocity = getVelocity(), .angularVelocity = getAngularVelocity(), .linearDamping = getLinearDamping(), .angularDamping = getAngularDamping(), .gravityScale = getGravityScale(), .locks = getMotionLocks(), .bullet = isBullet(), .continuousThreshold = getContinuousThreshold(), .fastRotation = world->fastBodies.contains(id), .sleepEnabled = isSleepEnabled(), .sleepThreshold = getSleepThreshold()});
+    const World2D::BodyShape& record = world->bodyShapes.at(id);
+    Body2D moved = target.addBody({.type = getType(), .shape = record.shape, .material = record.material, .filter = record.filter, .sensor = record.sensor, .events = record.events, .position = getPosition(), .rotation = getRotation(), .velocity = getVelocity(), .angularVelocity = getAngularVelocity(), .linearDamping = getLinearDamping(), .angularDamping = getAngularDamping(), .gravityScale = getGravityScale(), .locks = getMotionLocks(), .bullet = isBullet(), .continuousThreshold = getContinuousThreshold(), .fastRotation = world->fastBodies.contains(id), .sleepEnabled = isSleepEnabled(), .sleepThreshold = getSleepThreshold()});
     // The rotation goes over as the cosine and sine Box2D holds, since an angle read back and made into a rotation again drifts a little.
     b2Body_SetTransform(b2LoadBodyId(moved.getId()), Box2DConverter::toMeters(getPosition(), target.getPixelsPerMeter()), b2Body_GetRotation(b2LoadBodyId(id)));
-    copyShapesTo(moved);
-    // A mass, center or inertia set by hand goes along, and the shapes give the same values otherwise.
+    // A mass, center or inertia set by hand goes along, and the shape gives the same values otherwise.
     if (getType() == Type::Dynamic) {
         moved.setMassData(getMassData());
     }
@@ -583,19 +494,6 @@ Body2D Body2D::moveToWorld(World2D& target) {
     moved.setAwake(isAwake());
     destroy();
     return moved;
-}
-
-Shape Body2D::finishShape(std::uint64_t shapeId, const Shape::Options& options) {
-    Shape shape(world, shapeId);
-    if (options.tangentSpeed != 0.0F) {
-        shape.setTangentSpeed(options.tangentSpeed);
-    }
-
-    if (options.oneWay) {
-        shape.setOneWay(options.oneWay);
-    }
-
-    return shape;
 }
 
 void Body2D::destroy() {

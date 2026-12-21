@@ -57,8 +57,7 @@ function Joints:build()
     self.direction, self.cartDirection = 1, 1
     self.time = 0
 
-    local ground = self.world:addBody({type = 'static', x = 0, y = Joints.ground + 30})
-    ground:addBox(8000, 60)
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Joints.ground + 30})
     self.beam = self:static(0, Joints.beam, 1640, 24, 'darkWood')
     self:static(0, Joints.shelf, 1640, 24, 'darkWood')
     for _, x in ipairs({-800, -400, 0, 400, 800}) do
@@ -78,16 +77,15 @@ function Joints:build()
 end
 
 function Joints:static(x, y, width, height, material)
-    local body = self.world:addBody({type = 'static', x = x, y = y})
-    body:addBox(width, height)
+    local body = self.world:addBody({type = 'static', shape = physics2d.newBox({width, height}), x = x, y = y})
     Look.dress(body, material)
     self.statics[#self.statics + 1] = body
     return body
 end
 
-function Joints:dynamic(x, y, options)
+function Joints:dynamic(x, y, shape, options)
     options = options or {}
-    options.x, options.y = x, y
+    options.shape, options.x, options.y = shape, x, y
     local body = self.world:addBody(options)
     self.bodies[#self.bodies + 1] = body
     return body
@@ -99,14 +97,12 @@ end
 
 function Joints:distance(x, y)
     self:title('Distance', x, Joints.beam + 34)
-    local ball = self:dynamic(x - 120, y + 30)
-    ball:addCircle(26)
+    local ball = self:dynamic(x - 120, y + 30, physics2d.newCircle(26))
     Look.dress(ball, 'red')
     self.world:addJoint('distance', self.beam, ball, {ax = x - 120, ay = Joints.beam + 12, bx = x - 120, by = y + 30, enableSpring = true, hertz = 1.5, dampingRatio = 0.1})
     ball:applyImpulse(0, ball.mass * 320)
     self.springs[#self.springs + 1] = {x = x - 120, y = Joints.beam + 12, body = ball, kind = 'spring'}
-    local crate = self:dynamic(x + 120, y - 10)
-    crate:addBox(50, 50)
+    local crate = self:dynamic(x + 120, y - 10, physics2d.newBox({50, 50}))
     Look.dress(crate, 'woodCrate')
     self.world:addJoint('distance', self.beam, crate, {ax = x + 100, ay = Joints.beam + 12, bx = x + 120, by = y - 35, enableLimit = true, lower = 40, upper = 170, enableSpring = true})
     self.springs[#self.springs + 1] = {x = x + 100, y = Joints.beam + 12, body = crate, offset = {0, -25}, kind = 'rope'}
@@ -115,9 +111,7 @@ end
 function Joints:revoluteMotor(x, y)
     self:title('Revolute with a motor', x, Joints.beam + 34)
     local hub = self.world:addBody({type = 'static', x = x, y = y + 20})
-    local blades = self:dynamic(x, y + 20)
-    blades:addBox(250, 22)
-    blades:addBox(22, 250)
+    local blades = self:dynamic(x, y + 20, physics2d.newCompound({{shape = physics2d.newBox({250, 22})}, {shape = physics2d.newBox({22, 250})}}))
     Look.dress(blades, 'wood')
     self.windmill = self.world:addJoint('revolute', hub, blades, {ax = x, ay = y + 20, enableMotor = true, motorSpeed = 1.5, maxMotorTorque = 1e8})
     self.hub = {x = x, y = y + 20}
@@ -126,8 +120,7 @@ end
 function Joints:revoluteLimits(x, y)
     self:title('Revolute with limits', x, Joints.beam + 34)
     local hinge = self:static(x - 110, y, 26, 26, 'steel')
-    local door = self:dynamic(x, y, {angularVelocity = 3})
-    door:addBox(220, 24)
+    local door = self:dynamic(x, y, physics2d.newBox({220, 24}), {angularVelocity = 3})
     Look.dress(door, 'wood')
     self.world:addJoint('revolute', hinge, door, {ax = x - 110, ay = y, enableLimit = true, lower = -0.6, upper = 1.2})
     self.hinge = {x = x - 110, y = y, lower = -0.6, upper = 1.2}
@@ -136,13 +129,11 @@ end
 function Joints:prismatic(x, y)
     self:title('Prismatic with a motor', x, Joints.beam + 34)
     local rail = self:static(x - 70, y + 25, 16, Joints.shelf - Joints.beam - 110, 'steel')
-    local lift = self:dynamic(x - 10, Joints.liftBottom)
-    lift:addBox(140, 18)
+    local lift = self:dynamic(x - 10, Joints.liftBottom, physics2d.newBox({140, 18}))
     Look.dress(lift, 'steel')
     self.lift = lift
     self.piston = self.world:addJoint('prismatic', rail, lift, {ax = x - 10, ay = Joints.liftBottom, axisX = 0, axisY = 1, enableLimit = true, lower = Joints.liftTop - Joints.liftBottom - 10, upper = 10, enableMotor = true, motorSpeed = -120, maxMotorForce = 1e6})
-    local crate = self:dynamic(x + 10, Joints.liftBottom - 40)
-    crate:addBox(46, 46)
+    local crate = self:dynamic(x + 10, Joints.liftBottom - 40, physics2d.newBox({46, 46}))
     Look.dress(crate, 'woodCrate')
 end
 
@@ -153,9 +144,9 @@ function Joints:weld(x, y)
     local previous = wall
     local face = x - 155
     self.welds = {}
+    local plank = physics2d.newBox({56, 24})
     for index = 1, 5 do
-        local link = self:dynamic(face + (index - 0.5) * 56, y)
-        link:addBox(56, 24)
+        local link = self:dynamic(face + (index - 0.5) * 56, y, plank)
         Look.dress(link, 'wood')
         self.world:addJoint('weld', previous, link, {ax = face + (index - 1) * 56, ay = y, hertz = Joints.weldHertz[index], dampingRatio = 0.7})
         self.welds[index] = {a = previous, b = link}
@@ -165,19 +156,17 @@ end
 
 function Joints:wheel(x, y)
     self:title('Wheel on a spring', x, Joints.shelf + 46)
-    local cart = self:dynamic(x, Joints.ground - 104)
-    cart:addBox(170, 32)
+    local cart = self:dynamic(x, Joints.ground - 104, physics2d.newBox({170, 32}))
     Look.dress(cart, 'wood')
     self.cart, self.cartHome = cart, x
+    local tire = physics2d.newCircle(26)
     for _, side in ipairs({-58, 58}) do
-        local wheel = self:dynamic(x + side, Joints.ground - 27)
-        wheel:addCircle(26, {friction = 0.9})
+        local wheel = self:dynamic(x + side, Joints.ground - 27, tire, {friction = 0.9})
         Look.dress(wheel, 'wheel')
         local joint = self.world:addJoint('wheel', cart, wheel, {ax = x + side, ay = Joints.ground - 27, axisX = 0, axisY = 1, enableSpring = true, hertz = 3, dampingRatio = 0.4, enableLimit = true, lower = -30, upper = 30, enableMotor = true, motorSpeed = 3, maxMotorTorque = 2e6})
         self.wheels[#self.wheels + 1] = {joint = joint, body = wheel, side = side}
     end
-    local bump = self.world:addBody({type = 'static', x = x, y = Joints.ground})
-    bump:addPolygon({{-46, 0}, {0, -16}, {46, 0}})
+    local bump = self.world:addBody({type = 'static', shape = physics2d.newPolygon({{-46, 0}, {0, -16}, {46, 0}}), x = x, y = Joints.ground})
     Look.dress(bump, 'stone')
     self.statics[#self.statics + 1] = bump
 end
@@ -185,8 +174,7 @@ end
 -- A kinematic body circles around, and the motor joint pulls the block toward the offset it had, lagging behind with a limited force.
 function Joints:motor(x, y)
     self:title('Motor', x, Joints.shelf + 46)
-    self.leader = self.world:addBody({type = 'kinematic', x = x + 80, y = y + 20})
-    self.leader:addCircle(20)
+    self.leader = self.world:addBody({type = 'kinematic', shape = physics2d.newCircle(20), x = x + 80, y = y + 20})
     Look.dress(self.leader, 'gold')
     self.statics[#self.statics + 1] = self.leader
     self.leaderCenter = {x = x, y = y + 20}
@@ -196,8 +184,7 @@ function Joints:motor(x, y)
         self.leaderPath[#self.leaderPath + 1] = x + math.cos(angle) * 80
         self.leaderPath[#self.leaderPath + 1] = y + 20 + math.sin(angle) * 80
     end
-    self.follower = self:dynamic(x + 150, y + 20, {gravityScale = 0})
-    self.follower:addBox(54, 54)
+    self.follower = self:dynamic(x + 150, y + 20, physics2d.newBox({54, 54}), {gravityScale = 0})
     Look.dress(self.follower, 'purple')
     self.world:addJoint('motor', self.leader, self.follower, {maxMotorForce = 3000, maxMotorTorque = 30000})
 end
@@ -205,18 +192,15 @@ end
 -- The filtered pair falls through each other, while the plain pair stacks.
 function Joints:filter(x, y)
     self:title('Filter', x, Joints.shelf + 46)
-    local lower = self:dynamic(x - 85, Joints.ground - 30)
-    lower:addBox(60, 60)
+    local block = physics2d.newBox({60, 60})
+    local lower = self:dynamic(x - 85, Joints.ground - 30, block)
     Look.dress(lower, 'teal')
-    self.ghost = self:dynamic(x - 55, Joints.ground - 190)
-    self.ghost:addBox(60, 60)
+    self.ghost = self:dynamic(x - 55, Joints.ground - 190, block)
     Look.dress(self.ghost, Look.tint('teal', '#882FB3C4', '#881E8494', '#AA9BE9F2'))
     self.world:addJoint('filter', lower, self.ghost)
-    local plainLower = self:dynamic(x + 85, Joints.ground - 30)
-    plainLower:addBox(60, 60)
+    local plainLower = self:dynamic(x + 85, Joints.ground - 30, block)
     Look.dress(plainLower, 'orange')
-    local plainUpper = self:dynamic(x + 85, Joints.ground - 190)
-    plainUpper:addBox(60, 60)
+    local plainUpper = self:dynamic(x + 85, Joints.ground - 190, block)
     Look.dress(plainUpper, 'orange')
     self.filterCaptions = {{text = 'Passes through', x = x - 70}, {text = 'Stacks', x = x + 85}}
 end

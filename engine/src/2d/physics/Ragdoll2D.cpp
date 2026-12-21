@@ -57,18 +57,13 @@ Ragdoll2D Ragdoll2D::create(World2D& world, const Options& options) {
 
 void Ragdoll2D::build(World2D& world, const Options& options) {
     const float scale = options.height;
-    const Shape::Options shape{.density = options.density, .friction = options.friction, .filter = options.filter};
+    const Material2D material{.density = options.density, .friction = options.friction};
     for (std::size_t part = 0; part < kPartCount; ++part) {
         const Bone& bone = kBones[part];
         const float middle = (bone.top + bone.bottom) * 0.5F;
         const float reach = (bone.bottom - bone.top) * 0.5F * scale;
-        Body2D& body = bodies[part];
-        body = world.addBody({.position = options.position + math::Vec2{0.0F, middle * scale}, .velocity = options.velocity});
-        if (reach > 0.0F) {
-            body.addCapsule({0.0F, -reach}, {0.0F, reach}, bone.radius * scale, shape);
-        } else {
-            body.addCircle(bone.radius * scale, shape);
-        }
+        const std::shared_ptr<const CollisionShape2D> shape = reach > 0.0F ? CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, -reach}, .second = {0.0F, reach}, .radius = bone.radius * scale}) : CollisionShape2D::make(CollisionShape2D::Circle{.radius = bone.radius * scale});
+        bodies[part] = world.addBody({.shape = shape, .material = material, .filter = options.filter, .position = options.position + math::Vec2{0.0F, middle * scale}, .velocity = options.velocity});
     }
 
     // Each joint resists bending with the torque that holds the limb below it out against standard gravity, times the stiffness, as a motor that aims at no motion.

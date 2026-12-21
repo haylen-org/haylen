@@ -25,7 +25,7 @@ Terrain2D::Terrain2D(World2D& owner, const Options& settings) : world(owner), op
         throw std::invalid_argument("A terrain holds at most " + std::to_string(kMaxSamples) + " samples.");
     }
 
-    Box2DConverter::checkShapeOptions(settings.shape);
+    settings.material.validate();
     samples.assign(static_cast<std::size_t>(settings.columns) * static_cast<std::size_t>(settings.rows), 0);
     chunkColumns = (settings.columns - 2) / settings.chunkSize + 1;
     chunkRows = (settings.rows - 2) / settings.chunkSize + 1;
@@ -231,10 +231,12 @@ void Terrain2D::rebuild(std::size_t index) {
     chunk.body.destroy();
     chunk.body = {};
     if (!chunk.outlines.empty()) {
-        chunk.body = world.addBody({.type = Body2D::Type::Static});
+        CollisionShape2D::Compound compound;
         for (const std::vector<math::Vec2>& outline : chunk.outlines) {
-            chunk.body.addChain(outline, true, options.shape);
+            compound.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = outline, .loop = true})});
         }
+
+        chunk.body = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(std::move(compound)), .material = options.material, .filter = options.filter});
     }
 
     chunk.dirty = false;

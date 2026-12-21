@@ -17,6 +17,7 @@
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "support/AllocationTracker.hpp"
@@ -32,15 +33,32 @@ class World2DTest : public ::testing::Test {
             world.step(1.0F / 60.0F);
         }
     }
+
+    [[nodiscard]] static std::shared_ptr<const CollisionShape2D> box(math::Vec2 size) {
+        return CollisionShape2D::make(CollisionShape2D::Box{size});
+    }
+
+    [[nodiscard]] static std::shared_ptr<const CollisionShape2D> circle(float radius) {
+        return CollisionShape2D::make(CollisionShape2D::Circle{radius});
+    }
+
+    // Finds the outline with the number of points that only one part of the shape traces.
+    [[nodiscard]] static const Body2D::Outline& findOutline(const std::vector<Body2D::Outline>& outlines, std::size_t points) {
+        const auto found = std::ranges::find_if(outlines, [points](const Body2D::Outline& outline) { return outline.points.size() == points; });
+        if (found == outlines.end()) {
+            throw std::runtime_error("No outline has that number of points.");
+        }
+
+        return *found;
+    }
 };
 
 // A push that does not wake acts on an awake body without holding it awake, and leaves a sleeping body asleep.
 TEST_F(World2DTest, PushesWithoutWakingWhenTheForceOrTorqueSaysSo) {
     World2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});
-    Body2D ground = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 400.0F}});
-    ground.addBox({1000.0F, 20.0F});
-    Body2D crate = world.addBody({.position = {0.0F, 374.0F}});
-    crate.addBox({32.0F, 32.0F});
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 20.0F}), .position = {0.0F, 400.0F}});
+    Body2D crate = world.addBody({.shape = box({32.0F, 32.0F}), .position = {0.0F, 374.0F}});
+
     for (int step = 0; step < 180; ++step) {
         crate.applyForce({0.0F, crate.getMass() * 100.0F}, std::nullopt, false);
         world.step(1.0F / 60.0F);
@@ -59,13 +77,12 @@ TEST_F(World2DTest, PushesWithoutWakingWhenTheForceOrTorqueSaysSo) {
 
 TEST_F(World2DTest, DropsBodiesOntoGroundAndReportsContacts) {
     World2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});
-    Body2D ground = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 400.0F}});
-    ground.addBox({1000.0F, 20.0F});
-    Body2D crate = world.addBody({.position = {0.0F, 0.0F}});
-    crate.addBox({32.0F, 32.0F}, {.density = 2.0F, .friction = 0.4F});
+    const Body2D ground = world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 20.0F}), .position = {0.0F, 400.0F}});
+    Body2D crate = world.addBody({.shape = box({32.0F, 32.0F}), .material = {.density = 2.0F, .friction = 0.4F}, .position = {0.0F, 0.0F}});
 
     std::size_t begins = 0;
     std::size_t hits = 0;
+
     for (int step = 0; step < 120; ++step) {
         world.step(1.0F / 60.0F);
         begins += world.getContactBegins().size();
@@ -78,7 +95,8 @@ TEST_F(World2DTest, DropsBodiesOntoGroundAndReportsContacts) {
     EXPECT_EQ(world.getBodyCount(), 2U);
     EXPECT_GT(crate.getMass(), 0.0F);
     EXPECT_EQ(crate.getType(), Body2D::Type::Dynamic);
-    EXPECT_EQ(ground.getShapes().size(), 1U);
+    EXPECT_EQ(ground.getShape()->getKind(), CollisionShape2D::Kind::Box);
+    EXPECT_FLOAT_EQ(crate.getMaterial().friction, 0.4F);
     EXPECT_EQ(world.getGravity(), haylen::math::Vec2(0.0F, 980.0F));
 
     crate.destroy();
@@ -91,8 +109,7 @@ TEST_F(World2DTest, DropsBodiesOntoGroundAndReportsContacts) {
 
 TEST_F(World2DTest, MovesAndConfiguresBodies) {
     World2D world({.gravity = {}});
-    Body2D body = world.addBody({.position = {10.0F, 20.0F}, .rotation = 0.5F, .velocity = {64.0F, 0.0F}, .linearDamping = 0.5F, .angularDamping = 0.25F, .gravityScale = 2.0F, .locks = {.rotation = true}, .bullet = true});
-    body.addCircle(16.0F);
+    Body2D body = world.addBody({.shape = circle(16.0F), .position = {10.0F, 20.0F}, .rotation = 0.5F, .velocity = {64.0F, 0.0F}, .linearDamping = 0.5F, .angularDamping = 0.25F, .gravityScale = 2.0F, .locks = {.rotation = true}, .bullet = true});
     EXPECT_EQ(body.getPosition(), haylen::math::Vec2(10.0F, 20.0F));
     EXPECT_NEAR(body.getRotation(), 0.5F, 0.002F);
     EXPECT_EQ(body.getVelocity(), haylen::math::Vec2(64.0F, 0.0F));
@@ -139,20 +156,17 @@ TEST_F(World2DTest, UsesWorldUnitsForTorquesAndMotors) {
     // A disc spins and a slider moves by the same amounts at every scale, because inertia, torque and force all use world units.
     for (const float scale : {32.0F, 64.0F}) {
         World2D world({.gravity = {}, .pixelsPerMeter = scale});
-        Body2D disc = world.addBody();
-        disc.addCircle(32.0F);
+        Body2D disc = world.addBody({.shape = circle(32.0F)});
         const float discInertia = 0.5F * disc.getMass() * 32.0F * 32.0F;
         disc.applyAngularImpulse(discInertia * 2.0F);
         EXPECT_NEAR(disc.getAngularVelocity(), 2.0F, 0.01F);
         disc.applyTorque(discInertia * 4.0F);
 
         const Body2D anchor = world.addBody({.type = Body2D::Type::Static});
-        Body2D wheel = world.addBody({.position = {200.0F, 0.0F}});
-        wheel.addCircle(32.0F);
+        const Body2D wheel = world.addBody({.shape = circle(32.0F), .position = {200.0F, 0.0F}});
         const float wheelInertia = 0.5F * wheel.getMass() * 32.0F * 32.0F;
         world.addJoint(Joint2D::Type::Revolute, anchor, wheel, {.anchorA = {200.0F, 0.0F}, .enableMotor = true, .motorSpeed = 100.0F, .maxMotorTorque = wheelInertia * 4.0F});
-        Body2D slider = world.addBody({.position = {0.0F, 200.0F}});
-        slider.addBox({32.0F, 32.0F});
+        const Body2D slider = world.addBody({.shape = box({32.0F, 32.0F}), .position = {0.0F, 200.0F}});
         world.addJoint(Joint2D::Type::Prismatic, anchor, slider, {.anchorA = {0.0F, 200.0F}, .enableMotor = true, .motorSpeed = 10000.0F, .maxMotorForce = slider.getMass() * 60.0F});
 
         world.step(0.25F);
@@ -164,20 +178,19 @@ TEST_F(World2DTest, UsesWorldUnitsForTorquesAndMotors) {
 
 TEST_F(World2DTest, SensesQueriesAndCastsRays) {
     World2D world({.gravity = {0.0F, 980.0F}});
-    Body2D zone = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 200.0F}});
-    const Shape sensor = zone.addBox({200.0F, 40.0F}, {.sensor = true});
-    Body2D wall = world.addBody({.type = Body2D::Type::Static, .position = {300.0F, 0.0F}});
-    const Shape wallShape = wall.addBox({20.0F, 400.0F}, {.filter = {.category = 2}});
-    Body2D ball = world.addBody({.position = {0.0F, 0.0F}});
-    ball.addCircle(8.0F);
+    const Body2D zone = world.addBody({.type = Body2D::Type::Static, .shape = box({200.0F, 40.0F}), .sensor = true, .position = {0.0F, 200.0F}});
+    Body2D wall = world.addBody({.type = Body2D::Type::Static, .shape = box({20.0F, 400.0F}), .filter = {.category = 2}, .position = {300.0F, 0.0F}});
+    const Body2D ball = world.addBody({.shape = circle(8.0F), .position = {0.0F, 0.0F}});
 
     std::size_t sensed = 0;
     std::size_t left = 0;
+
     for (int step = 0; step < 120; ++step) {
         world.step(1.0F / 60.0F);
 
         for (const SensorEvent2D& event : world.getSensorBegins()) {
-            EXPECT_EQ(event.sensorShape, sensor);
+            EXPECT_EQ(event.sensor, zone);
+            EXPECT_EQ(event.sensorShape, std::nullopt);
             EXPECT_EQ(event.visitor, ball);
             ++sensed;
         }
@@ -187,39 +200,35 @@ TEST_F(World2DTest, SensesQueriesAndCastsRays) {
 
     EXPECT_EQ(sensed, 1U);
     EXPECT_EQ(left, 1U);
-    EXPECT_TRUE(sensor.isSensor());
+    EXPECT_TRUE(zone.isSensor());
 
     const std::optional<RaycastHit2D> hit = world.raycast({0.0F, -100.0F}, {600.0F, -100.0F});
     ASSERT_TRUE(hit.has_value());
-    EXPECT_EQ(hit->shape, wallShape);
+    EXPECT_EQ(hit->body, wall);
     EXPECT_NEAR(hit->point.x, 290.0F, 0.5F);
     EXPECT_NEAR(hit->normal.x, -1.0F, 0.001F);
     EXPECT_FALSE(world.raycast({0.0F, -100.0F}, {600.0F, -100.0F}, {.mask = 1}).has_value());
     EXPECT_FALSE(world.raycast({0.0F, -500.0F}, {10.0F, -500.0F}).has_value());
 
     EXPECT_EQ(world.queryRect({280.0F, -10.0F, 40.0F, 20.0F}).size(), 1U);
-    EXPECT_EQ(world.queryCircle({300.0F, 0.0F}, 5.0F).front(), wallShape);
+    EXPECT_EQ(world.queryCircle({300.0F, 0.0F}, 5.0F).front(), wall);
     EXPECT_EQ(world.queryPoint({300.0F, 0.0F}).size(), 1U);
     EXPECT_TRUE(world.queryPoint({500.0F, 500.0F}).empty());
-    EXPECT_NEAR(wallShape.getBounds().width, 20.0F, 4.0F);
+    EXPECT_NEAR(wall.getBounds().width, 20.0F, 4.0F);
 
-    Shape moved = wallShape;
-    moved.setFilter({.category = 4, .mask = 1});
-    EXPECT_EQ(moved.getFilter().category, 4U);
-    EXPECT_EQ(moved.getFilter().mask, 1U);
+    wall.setFilter({.category = 4, .mask = 1});
+    EXPECT_EQ(wall.getFilter().category, 4U);
+    EXPECT_EQ(wall.getFilter().mask, 1U);
+    EXPECT_FALSE(world.raycast({0.0F, -100.0F}, {600.0F, -100.0F}, {.mask = 2}).has_value());
 }
 
 TEST_F(World2DTest, LocksBodiesAlongTheAxesOfTheWorld) {
     // A body locked along x falls straight down whatever pushes it sideways, one locked along y floats at its height under gravity, and one locked in rotation keeps its angle when it is spun.
     World2D world;
-    Body2D lift = world.addBody({.velocity = {300.0F, 0.0F}, .locks = {.x = true}});
-    lift.addBox({20.0F, 20.0F});
-    Body2D sledge = world.addBody({.position = {100.0F, 0.0F}, .velocity = {300.0F, 0.0F}, .locks = {.y = true}});
-    sledge.addBox({20.0F, 20.0F});
-    Body2D turnstile = world.addBody({.position = {200.0F, -300.0F}, .locks = {.x = true, .y = true}});
-    turnstile.addBox({80.0F, 10.0F});
-    Body2D upright = world.addBody({.position = {300.0F, -600.0F}, .locks = {.rotation = true}});
-    upright.addBox({20.0F, 40.0F});
+    const Body2D lift = world.addBody({.shape = box({20.0F, 20.0F}), .velocity = {300.0F, 0.0F}, .locks = {.x = true}});
+    Body2D sledge = world.addBody({.shape = box({20.0F, 20.0F}), .position = {100.0F, 0.0F}, .velocity = {300.0F, 0.0F}, .locks = {.y = true}});
+    Body2D turnstile = world.addBody({.shape = box({80.0F, 10.0F}), .position = {200.0F, -300.0F}, .locks = {.x = true, .y = true}});
+    Body2D upright = world.addBody({.shape = box({20.0F, 40.0F}), .position = {300.0F, -600.0F}, .locks = {.rotation = true}});
     turnstile.applyAngularImpulse(turnstile.getInertia() * 3.0F);
     upright.applyAngularImpulse(upright.getInertia() * 3.0F + 1000.0F);
     simulate(world, 0.5F);
@@ -242,12 +251,11 @@ TEST_F(World2DTest, LocksBodiesAlongTheAxesOfTheWorld) {
 TEST_F(World2DTest, SweepsBodiesFromTheirContinuousThreshold) {
     // A thin sensor in the path of a fast body sees it cross, although the body stands on neither side of it at the end of any step.
     World2D world({.gravity = {}});
-    Body2D gate = world.addBody({.type = Body2D::Type::Static, .position = {200.0F, 0.0F}});
-    gate.addBox({4.0F, 200.0F}, {.sensor = true});
-    Body2D shot = world.addBody({.velocity = {6000.0F, 0.0F}, .bullet = false, .continuousThreshold = 0.1F});
-    shot.addCircle(4.0F);
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = box({4.0F, 200.0F}), .sensor = true, .position = {200.0F, 0.0F}});
+    Body2D shot = world.addBody({.shape = circle(4.0F), .velocity = {6000.0F, 0.0F}, .bullet = false, .continuousThreshold = 0.1F});
     EXPECT_FLOAT_EQ(shot.getContinuousThreshold(), 0.1F);
     std::size_t seen = 0;
+
     for (int step = 0; step < 10; ++step) {
         world.step(1.0F / 60.0F);
         seen += world.getSensorBegins().size();
@@ -263,74 +271,84 @@ TEST_F(World2DTest, SweepsBodiesFromTheirContinuousThreshold) {
 }
 
 TEST_F(World2DTest, MergesChainPointsCloserThanTheLinearSlop) {
-    // Points a tenth of a world unit apart merge, and so does a loop end that closes on its start, so the outline keeps one segment per side.
+    // Points a tenth of a world unit apart merge, and so does a loop end that closes on its start, so the outline keeps one segment per side. A chain that merges below four points leaves the body with the shape it had.
     World2D world;
-    Body2D ground = world.addBody({.type = Body2D::Type::Static});
     const std::vector<haylen::math::Vec2> square{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.1F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}, {0.0F, 0.1F}};
-    EXPECT_EQ(ground.addChain(square, true).size(), 4U);
+    Body2D ground = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{square, true})});
+    ASSERT_EQ(ground.getOutlines().size(), 1U);
+    EXPECT_EQ(ground.getOutlines()[0].points.size(), 4U);
     const std::vector<haylen::math::Vec2> speck{{0.0F, 0.0F}, {0.1F, 0.0F}, {0.1F, 0.1F}, {0.0F, 0.1F}};
-    EXPECT_THROW((void)ground.addChain(speck, true), std::invalid_argument);
+    EXPECT_THROW(ground.setShape(CollisionShape2D::make(CollisionShape2D::Chain{speck, true})), std::invalid_argument);
+    EXPECT_EQ(ground.getShape()->getKind(), CollisionShape2D::Kind::Chain);
+    ASSERT_EQ(ground.getOutlines().size(), 1U);
+    EXPECT_EQ(ground.getOutlines()[0].points.size(), 4U);
 }
 
 TEST_F(World2DTest, FindsPointsOnTheDiagonalsOfAPolygon) {
     // The middle of a small box away from the origin of its body lies on both diagonals of the box, where a search for the distance to the box loses its direction.
     World2D world;
-    Body2D holder = world.addBody({.type = Body2D::Type::Static, .position = {100.0F, 100.0F}});
-    holder.addBox({8.0F, 8.0F}, {.sensor = true, .offset = {-4.0F, 4.0F}});
+    const CollisionShape2D::Compound placed{{{.shape = box({8.0F, 8.0F}), .position = {-4.0F, 4.0F}}}};
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(placed), .sensor = true, .position = {100.0F, 100.0F}});
     EXPECT_EQ(world.queryPoint({96.0F, 104.0F}).size(), 1U);
     EXPECT_EQ(world.queryPoint({98.0F, 102.0F}).size(), 1U);
     EXPECT_TRUE(world.queryPoint({91.0F, 104.0F}).empty());
 }
 
+// A body without a shape takes children one by one, each kind with its parts: one for a convex polygon, one for each convex piece of a concave one and one chain for each chain.
 TEST_F(World2DTest, BuildsPolygonsChainsAndCapsules) {
     World2D world;
     Body2D body = world.addBody({.type = Body2D::Type::Static});
+    EXPECT_EQ(body.getShape(), nullptr);
+    EXPECT_EQ(body.getChildCount(), 0U);
 
     const std::vector<haylen::math::Vec2> square{{0.0F, 0.0F}, {32.0F, 0.0F}, {32.0F, 32.0F}, {0.0F, 32.0F}};
-    EXPECT_EQ(body.addPolygon(square).size(), 1U);
+    EXPECT_EQ(body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Polygon{square})}), 0U);
+    EXPECT_EQ(body.getOutlines().size(), 1U);
     const std::vector<haylen::math::Vec2> dent{{0.0F, 0.0F}, {40.0F, 0.0F}, {20.0F, 10.0F}, {40.0F, 40.0F}, {0.0F, 40.0F}};
-    EXPECT_EQ(body.addPolygon(dent, {.offset = {100.0F, 0.0F}, .rotation = 0.1F}).size(), 2U);
+    EXPECT_EQ(body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Polygon{dent}), .position = {100.0F, 0.0F}, .rotation = 0.1F}), 1U);
+    EXPECT_EQ(body.getOutlines().size(), 3U);
 
     const std::vector<haylen::math::Vec2> outline{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}};
-    const std::vector<Shape> chain = body.addChain(outline, true);
-    EXPECT_EQ(chain.size(), 4U);
-    EXPECT_EQ(body.addChain(std::vector<haylen::math::Vec2>{{0.0F, 200.0F}, {100.0F, 200.0F}}, false).size(), 1U);
+    (void)body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Chain{outline, true})});
+    (void)body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Chain{{{0.0F, 200.0F}, {100.0F, 200.0F}}, false})});
+    EXPECT_EQ(body.getOutlines().size(), 5U);
 
-    Shape capsule = body.addCapsule({0.0F, 0.0F}, {0.0F, 50.0F}, 10.0F);
-    Shape segment = body.addSegment({0.0F, 0.0F}, {50.0F, 0.0F});
-    EXPECT_TRUE(capsule.isValid());
-    capsule.destroy();
-    EXPECT_FALSE(capsule.isValid());
-    EXPECT_THROW((void)capsule.getBounds(), std::logic_error);
-    segment.destroy();
+    const std::size_t capsule = body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, 0.0F}, {0.0F, 50.0F}, 10.0F})});
+    (void)body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, 0.0F}, {50.0F, 0.0F}})});
+    EXPECT_EQ(body.getChildCount(), 6U);
+    EXPECT_EQ(body.getOutlines().size(), 7U);
 
-    EXPECT_THROW(body.addBox({0.0F, 10.0F}), std::invalid_argument);
-    EXPECT_THROW(body.addCircle(0.0F), std::invalid_argument);
-    EXPECT_THROW(body.addCapsule({}, {1.0F, 0.0F}, 0.0F), std::invalid_argument);
-    EXPECT_THROW(body.addPolygon(std::vector<haylen::math::Vec2>{{0.0F, 0.0F}, {1.0F, 0.0F}}), std::invalid_argument);
-    EXPECT_THROW(body.addPolygon(std::vector<haylen::math::Vec2>{{0.0F, 0.0F}, {1.0F, 0.0F}, {2.0F, 0.0F}}), std::invalid_argument);
-    EXPECT_THROW(body.addChain(std::vector<haylen::math::Vec2>{{0.0F, 0.0F}, {1.0F, 0.0F}, {2.0F, 0.0F}}, true), std::invalid_argument);
-    EXPECT_THROW(body.addChain(std::vector<haylen::math::Vec2>{{0.0F, 0.0F}}, false), std::invalid_argument);
+    body.removeChild(capsule);
+    EXPECT_EQ(body.getChildCount(), 5U);
+    EXPECT_EQ(body.getOutlines().size(), 6U);
+    EXPECT_EQ(std::get<CollisionShape2D::Compound>(body.getShape()->getGeometry()).children.back().shape->getKind(), CollisionShape2D::Kind::Segment);
+    EXPECT_THROW(body.removeChild(5), std::out_of_range);
     EXPECT_THROW(World2D({.pixelsPerMeter = 0.0F}), std::invalid_argument);
 }
 
+// What the world cannot build leaves the body as it was, and a body that cannot be made leaves nothing behind.
 TEST_F(World2DTest, RejectsWhatBox2DCannotHoldBeforeCreatingIt) {
     World2D world;
     Body2D body = world.addBody();
-    const std::vector<haylen::math::Vec2> outline{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}};
+    const std::shared_ptr<const CollisionShape2D> loop = CollisionShape2D::make(CollisionShape2D::Chain{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}}, true});
 
-    EXPECT_THROW(body.addSegment({10.0F, 0.0F}, {10.1F, 0.0F}), std::invalid_argument);
-    EXPECT_THROW(body.addBox({10.0F, 10.0F}, {.density = -1.0F}), std::invalid_argument);
-    EXPECT_THROW(body.addCircle(5.0F, {.friction = std::numeric_limits<float>::quiet_NaN()}), std::invalid_argument);
-    EXPECT_THROW(body.addBox({10.0F, 10.0F}, {.oneWay = haylen::math::Vec2{}}), std::invalid_argument);
-    EXPECT_THROW(body.addChain(outline, true, {.restitution = -0.5F}), std::invalid_argument);
-    EXPECT_THROW(body.addChain(outline, true, {.oneWay = haylen::math::Vec2{}}), std::invalid_argument);
-    EXPECT_TRUE(body.getShapes().empty());
-    EXPECT_TRUE(body.addSegment({10.0F, 0.0F}, {11.0F, 0.0F}).isValid());
+    EXPECT_THROW(body.setShape(CollisionShape2D::make(CollisionShape2D::Segment{{10.0F, 0.0F}, {10.1F, 0.0F}})), std::invalid_argument);
+    EXPECT_THROW(body.setMaterial({.density = -1.0F}), std::invalid_argument);
+    EXPECT_THROW(body.setMaterial({.friction = std::numeric_limits<float>::quiet_NaN()}), std::invalid_argument);
+    EXPECT_THROW(body.setMaterial({.oneWay = haylen::math::Vec2{}}), std::invalid_argument);
+    EXPECT_THROW((void)body.addChild({.shape = loop, .material = Material2D{.restitution = -0.5F}}), std::invalid_argument);
+    EXPECT_THROW((void)body.addChild({.shape = loop, .sensor = true}), std::invalid_argument);
+    EXPECT_EQ(body.getShape(), nullptr);
+    EXPECT_FLOAT_EQ(body.getMaterial().density, 1.0F);
+    body.setShape(CollisionShape2D::make(CollisionShape2D::Segment{{10.0F, 0.0F}, {11.0F, 0.0F}}));
+    EXPECT_EQ(body.getOutlines().size(), 1U);
 
     EXPECT_THROW(body.setLinearDamping(-1.0F), std::invalid_argument);
     EXPECT_THROW(body.setAngularDamping(std::numeric_limits<float>::infinity()), std::invalid_argument);
     EXPECT_THROW(world.addBody({.linearDamping = -0.1F}), std::invalid_argument);
+    EXPECT_THROW(world.addBody({.shape = box({10.0F, 10.0F}), .material = {.restitution = -1.0F}}), std::invalid_argument);
+    EXPECT_THROW(world.addBody({.shape = loop, .sensor = true}), std::invalid_argument);
+    EXPECT_THROW(world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, 0.0F}, {0.1F, 0.0F}})}), std::invalid_argument);
     EXPECT_EQ(world.getBodyCount(), 1U);
 
     EXPECT_THROW((void)world.queryRect({0.0F, 0.0F, -10.0F, 10.0F}), std::invalid_argument);
@@ -346,36 +364,30 @@ TEST_F(World2DTest, ReportsWhenBox2DHoldsTooManyWorlds) {
     EXPECT_NO_THROW(worlds.push_back(std::make_unique<World2D>()));
 }
 
-// A new world reuses the slot of a destroyed one and hands out the same body, shape and joint ids, so a handle checks the generation of its world as well.
+// A new world reuses the slot of a destroyed one and hands out the same body and joint ids, so a handle checks the generation of its world as well.
 TEST_F(World2DTest, DetectsHandlesOfADestroyedWorldWhoseSlotANewWorldReuses) {
     Body2D staleBody;
-    Shape staleShape;
     Joint2D staleJoint;
     {
         World2D old;
-        staleBody = old.addBody();
-        staleShape = staleBody.addBox({10.0F, 10.0F});
+        staleBody = old.addBody({.shape = box({10.0F, 10.0F})});
         staleJoint = old.addJoint(Joint2D::Type::Weld, staleBody, old.addBody({.position = {20.0F, 0.0F}}));
     }
 
     World2D reused;
-    Body2D body = reused.addBody();
-    const Shape shape = body.addBox({10.0F, 10.0F});
+    const Body2D body = reused.addBody({.shape = box({10.0F, 10.0F})});
     const Joint2D joint = reused.addJoint(Joint2D::Type::Weld, body, reused.addBody({.position = {20.0F, 0.0F}}));
     EXPECT_EQ(body.getId(), staleBody.getId());
-    EXPECT_EQ(shape.getId(), staleShape.getId());
     EXPECT_EQ(joint.getId(), staleJoint.getId());
 
     EXPECT_TRUE(body.isValid());
     EXPECT_FALSE(staleBody.isValid());
-    EXPECT_FALSE(staleShape.isValid());
     EXPECT_FALSE(staleJoint.isValid());
     EXPECT_NE(staleBody, body);
-    EXPECT_NE(staleShape, shape);
 
     for (const auto& [use, message] : std::array<std::pair<std::function<void()>, std::string>, 3>{{
              {[&staleBody] { (void)staleBody.getPosition(); }, "The physics world of the body was destroyed."},
-             {[&staleShape] { (void)staleShape.getBounds(); }, "The physics world of the shape was destroyed."},
+             {[&staleBody] { (void)staleBody.getOutlines(); }, "The physics world of the body was destroyed."},
              {[&staleJoint] { (void)staleJoint.getMotorSpeed(); }, "The physics world of the joint was destroyed."},
          }}) {
         try {
@@ -388,17 +400,15 @@ TEST_F(World2DTest, DetectsHandlesOfADestroyedWorldWhoseSlotANewWorldReuses) {
 
     // Destroying through a stale handle leaves the new world alone.
     staleBody.destroy();
-    staleShape.destroy();
     staleJoint.destroy();
-    EXPECT_TRUE(body.isValid() && shape.isValid() && joint.isValid());
+    EXPECT_TRUE(body.isValid() && joint.isValid());
     EXPECT_EQ(reused.getBodyCount(), 2U);
 }
 
-// A world destroyed before the object goes ends its bodies, shapes, joints and hooks at once, and every later use fails with a sentence instead of reaching Box2D.
+// A world destroyed before the object goes ends its bodies, joints and hooks at once, and every later use fails with a sentence instead of reaching Box2D.
 TEST_F(World2DTest, DestroysTheWorldBeforeItsObjectGoes) {
     World2D world;
-    Body2D body = world.addBody();
-    const Shape shape = body.addBox({10.0F, 10.0F});
+    Body2D body = world.addBody({.shape = box({10.0F, 10.0F})});
     const Joint2D joint = world.addJoint(Joint2D::Type::Weld, body, world.addBody({.position = {20.0F, 0.0F}}));
     int hookRuns = 0;
     world.addStepHook(World2D::StepPhase::Before, [&hookRuns](float) { ++hookRuns; });
@@ -406,7 +416,7 @@ TEST_F(World2DTest, DestroysTheWorldBeforeItsObjectGoes) {
     world.destroy();
     world.destroy();
     EXPECT_TRUE(world.isDestroyed());
-    EXPECT_FALSE(body.isValid() || shape.isValid() || joint.isValid());
+    EXPECT_FALSE(body.isValid() || joint.isValid());
     EXPECT_EQ(hookRuns, 0);
 
     for (const auto& [use, message] : std::array<std::pair<std::function<void()>, std::string>, 6>{{
@@ -441,6 +451,7 @@ TEST_F(World2DTest, RunsHooksThatAddAndRemoveHooks) {
         runs.emplace_back("first");
         world.removeStepHook(first);
         world.removeStepHook(second);
+
         for (int index = 0; index < 64; ++index) {
             world.addStepHook(World2D::StepPhase::Before, [&runs](float) { runs.emplace_back("added"); });
         }
@@ -470,9 +481,8 @@ TEST_F(World2DTest, RunsHooksThatAddAndRemoveHooks) {
     EXPECT_TRUE(world.isDestroyed());
 }
 
-TEST_F(World2DTest, ReportsTheGeometryAndOutlinesOfShapes) {
+TEST_F(World2DTest, ReportsTheOutlinesOfEveryPart) {
     World2D world;
-    Body2D body = world.addBody({.type = Body2D::Type::Static, .position = {100.0F, 50.0F}, .rotation = std::numbers::pi_v<float> * 0.5F});
     // clang-format off
     const auto expectInWorld = [](haylen::math::Vec2 local, haylen::math::Vec2 placed) {
         EXPECT_NEAR(placed.x, 100.0F - local.y, 1e-3F);
@@ -480,83 +490,74 @@ TEST_F(World2DTest, ReportsTheGeometryAndOutlinesOfShapes) {
     };
     // clang-format on
 
-    // A quarter turn maps the body point (x, y) to (100 - y, 50 + x) in the world.
-    const Shape box = body.addBox({40.0F, 20.0F}, {.offset = {10.0F, 0.0F}});
-    const std::vector<haylen::math::Vec2> corners = box.getPoints();
-    ASSERT_EQ(corners.size(), 4U);
-    EXPECT_EQ(box.getKind(), Shape::Kind::Polygon);
-    EXPECT_EQ(box.getRadius(), 0.0F);
+    // A quarter turn maps the body point (x, y) to (100 - y, 50 + x) in the world, and each kind of part traces its own number of points.
+    const CollisionShape2D::Compound parts{{
+        {.shape = box({40.0F, 20.0F}), .position = {10.0F, 0.0F}},
+        {.shape = circle(12.0F), .position = {0.0F, 30.0F}},
+        {.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, -10.0F}, {0.0F, 10.0F}, 6.0F})},
+        {.shape = CollisionShape2D::make(CollisionShape2D::Segment{{-50.0F, 0.0F}, {50.0F, 0.0F}})},
+    }};
+    const Body2D body = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(parts), .position = {100.0F, 50.0F}, .rotation = std::numbers::pi_v<float> * 0.5F});
+    const std::vector<Body2D::Outline> outlines = body.getOutlines();
+    ASSERT_EQ(outlines.size(), 4U);
+    EXPECT_EQ(body.getShape()->getKind(), CollisionShape2D::Kind::Compound);
 
-    for (std::size_t index = 0; index < corners.size(); ++index) {
-        EXPECT_NEAR(std::abs(corners[index].x - 10.0F), 20.0F, 1e-3F);
-        EXPECT_NEAR(std::abs(corners[index].y), 10.0F, 1e-3F);
-        expectInWorld(corners[index], box.getWorldPoints()[index]);
+    const Body2D::Outline& corners = findOutline(outlines, 4);
+    EXPECT_TRUE(corners.closed);
+
+    for (const haylen::math::Vec2 point : corners.points) {
+        EXPECT_NEAR(std::abs(point.y - 50.0F - 10.0F), 20.0F, 1e-3F);
+        EXPECT_NEAR(std::abs(100.0F - point.x), 10.0F, 1e-3F);
     }
 
-    EXPECT_TRUE(box.getOutline().closed);
-    EXPECT_EQ(box.getOutline().points.size(), 4U);
-
-    const Shape circle = body.addCircle(12.0F, {.offset = {0.0F, 30.0F}});
-    EXPECT_EQ(circle.getKind(), Shape::Kind::Circle);
-    EXPECT_EQ(circle.getPoints(), std::vector<haylen::math::Vec2>({{0.0F, 30.0F}}));
-    EXPECT_FLOAT_EQ(circle.getRadius(), 12.0F);
-    const Shape::Outline round = circle.getOutline();
+    const Body2D::Outline& round = findOutline(outlines, 16);
     EXPECT_TRUE(round.closed);
-    EXPECT_EQ(round.points.size(), 16U);
 
     for (const haylen::math::Vec2 point : round.points) {
         EXPECT_NEAR(haylen::math::Vec2::distance(point, {70.0F, 50.0F}), 12.0F, 1e-3F);
     }
 
-    const Shape capsule = body.addCapsule({0.0F, -10.0F}, {0.0F, 10.0F}, 6.0F);
-    EXPECT_EQ(capsule.getKind(), Shape::Kind::Capsule);
-    EXPECT_FLOAT_EQ(capsule.getRadius(), 6.0F);
-    expectInWorld({0.0F, 10.0F}, capsule.getWorldPoints()[1]);
-
     // Every point of the outline of a capsule lies its radius away from the segment between its centers, which runs from (90, 50) to (110, 50) in the world.
-    const Shape::Outline pill = capsule.getOutline();
+    const Body2D::Outline& pill = findOutline(outlines, 18);
     EXPECT_TRUE(pill.closed);
-    EXPECT_EQ(pill.points.size(), 18U);
 
     for (const haylen::math::Vec2 point : pill.points) {
         EXPECT_NEAR(haylen::math::Vec2::distance(point, {std::clamp(point.x, 90.0F, 110.0F), 50.0F}), 6.0F, 1e-3F);
     }
 
-    const Shape segment = body.addSegment({-50.0F, 0.0F}, {50.0F, 0.0F});
-    EXPECT_EQ(segment.getKind(), Shape::Kind::Segment);
-    EXPECT_FALSE(segment.getOutline().closed);
-    expectInWorld({50.0F, 0.0F}, segment.getOutline().points[1]);
-    EXPECT_EQ(body.getOutlines().size(), 4U);
+    const Body2D::Outline& line = findOutline(outlines, 2);
+    EXPECT_FALSE(line.closed);
+    expectInWorld({-50.0F, 0.0F}, line.points[0]);
+    expectInWorld({50.0F, 0.0F}, line.points[1]);
 
     // Chains join their segments into one outline, closed for a loop and from the first to the last point for an open chain.
-    Body2D ground = world.addBody({.type = Body2D::Type::Static});
-    const std::vector<Shape> loop = ground.addChain(std::vector<haylen::math::Vec2>{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}}, true);
-    (void)ground.addChain(std::vector<haylen::math::Vec2>{{0.0F, 200.0F}, {50.0F, 200.0F}, {100.0F, 210.0F}, {150.0F, 200.0F}, {200.0F, 200.0F}}, false);
-    EXPECT_EQ(loop.front().getKind(), Shape::Kind::ChainSegment);
-    EXPECT_EQ(loop.front().getPoints().size(), 2U);
-    const std::vector<Shape::Outline> outlines = ground.getOutlines();
-    ASSERT_EQ(outlines.size(), 2U);
-    const Shape::Outline& closed = outlines[0].closed ? outlines[0] : outlines[1];
-    const Shape::Outline& open = outlines[0].closed ? outlines[1] : outlines[0];
+    const CollisionShape2D::Compound chains{{
+        {.shape = CollisionShape2D::make(CollisionShape2D::Chain{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}}, true})},
+        {.shape = CollisionShape2D::make(CollisionShape2D::Chain{{{0.0F, 200.0F}, {50.0F, 200.0F}, {100.0F, 210.0F}, {150.0F, 200.0F}, {200.0F, 200.0F}}, false})},
+    }};
+    const Body2D ground = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(chains)});
+    const std::vector<Body2D::Outline> traced = ground.getOutlines();
+    ASSERT_EQ(traced.size(), 2U);
+    const Body2D::Outline& closed = traced[0].closed ? traced[0] : traced[1];
+    const Body2D::Outline& open = traced[0].closed ? traced[1] : traced[0];
     EXPECT_EQ(closed.points, std::vector<haylen::math::Vec2>({{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}}));
     EXPECT_FALSE(open.closed);
     EXPECT_EQ(open.points, std::vector<haylen::math::Vec2>({{0.0F, 200.0F}, {50.0F, 200.0F}, {100.0F, 210.0F}, {150.0F, 200.0F}, {200.0F, 200.0F}}));
 
-    EXPECT_EQ(core::EnumNames<Shape::Kind>::name(Shape::Kind::ChainSegment), "chainSegment");
-    EXPECT_EQ(core::EnumNames<Shape::Kind>::fromName("capsule"), Shape::Kind::Capsule);
-    EXPECT_FALSE(core::EnumNames<Shape::Kind>::fromName("triangle").has_value());
+    EXPECT_EQ(core::EnumNames<CollisionShape2D::Kind>::name(CollisionShape2D::Kind::Compound), "compound");
+    EXPECT_EQ(core::EnumNames<CollisionShape2D::Kind>::fromName("capsule"), CollisionShape2D::Kind::Capsule);
+    EXPECT_FALSE(core::EnumNames<CollisionShape2D::Kind>::fromName("triangle").has_value());
 }
 
 TEST_F(World2DTest, ConnectsBodiesWithJoints) {
     World2D world({.gravity = {0.0F, 980.0F}});
-    Body2D anchor = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
-    anchor.addCircle(4.0F);
+    const Body2D anchor = world.addBody({.type = Body2D::Type::Static, .shape = circle(4.0F), .position = {0.0F, 0.0F}});
 
     std::vector<Joint2D> joints;
     std::vector<Body2D> bobs;
+
     for (const Joint2D::Type type : {Joint2D::Type::Distance, Joint2D::Type::Revolute, Joint2D::Type::Prismatic, Joint2D::Type::Weld, Joint2D::Type::Wheel, Joint2D::Type::Mouse, Joint2D::Type::Motor}) {
-        Body2D bob = world.addBody({.position = {100.0F, 0.0F}});
-        bob.addCircle(8.0F, {.filter = {.group = -1}});
+        const Body2D bob = world.addBody({.shape = circle(8.0F), .filter = {.group = -1}, .position = {100.0F, 0.0F}});
         bobs.push_back(bob);
         const bool limited = type != Joint2D::Type::Distance && type != Joint2D::Type::Revolute;
         joints.push_back(world.addJoint(type, anchor, bob, {.anchorA = {0.0F, 0.0F}, .anchorB = {100.0F, 0.0F}, .enableLimit = limited, .lower = -1.0F, .upper = 1.0F, .enableMotor = limited, .maxMotorForce = 10.0F, .maxMotorTorque = 10.0F, .axis = {0.0F, 1.0F}}));
@@ -588,12 +589,9 @@ TEST_F(World2DTest, ConnectsBodiesWithJoints) {
     joints[0].destroy();
 
     // A filter joint lets a crate fall through the floor it would otherwise land on.
-    Body2D floor = world.addBody({.type = Body2D::Type::Static, .position = {500.0F, 200.0F}});
-    floor.addBox({200.0F, 20.0F});
-    Body2D ghost = world.addBody({.position = {500.0F, 100.0F}});
-    ghost.addBox({20.0F, 20.0F});
-    Body2D solid = world.addBody({.position = {560.0F, 100.0F}});
-    solid.addBox({20.0F, 20.0F});
+    const Body2D floor = world.addBody({.type = Body2D::Type::Static, .shape = box({200.0F, 20.0F}), .position = {500.0F, 200.0F}});
+    const Body2D ghost = world.addBody({.shape = box({20.0F, 20.0F}), .position = {500.0F, 100.0F}});
+    const Body2D solid = world.addBody({.shape = box({20.0F, 20.0F}), .position = {560.0F, 100.0F}});
     EXPECT_TRUE(world.addJoint(Joint2D::Type::Filter, floor, ghost).isValid());
     simulate(world, 1.0F);
     EXPECT_GT(ghost.getPosition().y, 300.0F);
@@ -625,10 +623,8 @@ TEST_F(World2DTest, MeasuresJointAnglesFromThePoseAtCreation) {
     // A tight revolute limit and a prismatic joint both keep a body turned the way it was when they joined it.
     World2D world({.gravity = {}});
     const Body2D anchor = world.addBody({.type = Body2D::Type::Static});
-    Body2D hinged = world.addBody({.position = {100.0F, 0.0F}, .rotation = 1.0F, .angularVelocity = 0.5F});
-    hinged.addBox({40.0F, 10.0F});
-    Body2D slider = world.addBody({.position = {0.0F, 100.0F}, .rotation = 0.8F, .velocity = {20.0F, 0.0F}});
-    slider.addBox({20.0F, 20.0F});
+    const Body2D hinged = world.addBody({.shape = box({40.0F, 10.0F}), .position = {100.0F, 0.0F}, .rotation = 1.0F, .angularVelocity = 0.5F});
+    const Body2D slider = world.addBody({.shape = box({20.0F, 20.0F}), .position = {0.0F, 100.0F}, .rotation = 0.8F, .velocity = {20.0F, 0.0F}});
     world.addJoint(Joint2D::Type::Revolute, anchor, hinged, {.anchorA = {100.0F, 0.0F}, .enableLimit = true, .lower = -0.1F, .upper = 0.1F});
     world.addJoint(Joint2D::Type::Prismatic, anchor, slider, {.anchorA = {0.0F, 100.0F}});
 
@@ -641,13 +637,14 @@ TEST_F(World2DTest, MeasuresJointAnglesFromThePoseAtCreation) {
 TEST_F(World2DTest, DrawsDebugShapes) {
     test::EngineFixture fixture;
     World2D world;
-    Body2D body = world.addBody({.type = Body2D::Type::Static});
-    body.addBox({20.0F, 20.0F});
-    body.addCircle(5.0F, {.offset = {30.0F, 0.0F}});
-    body.addCapsule({0.0F, 40.0F}, {20.0F, 40.0F}, 4.0F);
-    body.addSegment({0.0F, 60.0F}, {20.0F, 60.0F});
-    Body2D dynamic = world.addBody({.position = {100.0F, 0.0F}});
-    dynamic.addCircle(5.0F);
+    const CollisionShape2D::Compound parts{{
+        {.shape = box({20.0F, 20.0F})},
+        {.shape = circle(5.0F), .position = {30.0F, 0.0F}},
+        {.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, 40.0F}, {20.0F, 40.0F}, 4.0F})},
+        {.shape = CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, 60.0F}, {20.0F, 60.0F}})},
+    }};
+    const Body2D body = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(parts)});
+    const Body2D dynamic = world.addBody({.shape = circle(5.0F), .position = {100.0F, 0.0F}});
     world.addJoint(Joint2D::Type::Revolute, body, dynamic, {.anchorA = {100.0F, 0.0F}});
 
     // clang-format off

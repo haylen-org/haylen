@@ -17,8 +17,7 @@ class ForceFieldTest : public ::testing::Test {
     }
 
     Body2D ball(World2D& world, math::Vec2 position, std::uint64_t category = 1) {
-        Body2D body = world.addBody({.position = position});
-        body.addCircle(10.0F, {.filter = {.category = category}});
+        Body2D body = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .filter = {.category = category}, .position = position});
         return body;
     }
 };
@@ -51,8 +50,7 @@ TEST_F(ForceFieldTest, GroupsDecideLikeCollisions) {
     for (const int group : {-1, 1}) {
         World2D space({.gravity = {}});
         ForceField2D magnet(space, {.kind = ForceField2D::Kind::Radial, .radius = 500.0F, .strength = 2000.0F, .filter = {.mask = group > 0 ? std::uint64_t{2} : ~std::uint64_t{0}, .group = group}});
-        Body2D member = space.addBody({.position = {300.0F, 0.0F}});
-        member.addCircle(10.0F, {.filter = {.group = group}});
+        Body2D member = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .filter = {.group = group}, .position = {300.0F, 0.0F}});
         simulate(space, 1.0F);
         EXPECT_EQ(member.getPosition().x < 290.0F, group > 0);
     }
@@ -66,8 +64,7 @@ TEST_F(ForceFieldTest, CircularOrbitsKeepTheirRadius) {
     ForceField2D planet(space, {.kind = ForceField2D::Kind::Radial, .radius = 2000.0F, .strength = gravity, .falloff = ForceField2D::Falloff::InverseSquare, .minDistance = surface});
     const float orbit = 300.0F;
     const float speed = std::sqrt(gravity * surface * surface / orbit);
-    Body2D moon = space.addBody({.position = {orbit, 0.0F}, .velocity = {0.0F, speed}});
-    moon.addCircle(4.0F);
+    Body2D moon = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{4.0F}), .position = {orbit, 0.0F}, .velocity = {0.0F, speed}});
     const float period = 2.0F * 3.14159265F * orbit / speed;
     for (int step = 0; step < static_cast<int>(period * 60.0F); ++step) {
         space.step(1.0F / 60.0F);
@@ -79,10 +76,8 @@ TEST_F(ForceFieldTest, WindPushesLightBodiesHarder) {
     // A force field pushes every body with the same force, so the lighter body moves further, and an acceleration field moves both alike.
     World2D space({.gravity = {}});
     ForceField2D wind(space, {.kind = ForceField2D::Kind::Directional, .size = {4000.0F, 400.0F}, .strength = 40.0F, .direction = {1.0F, 0.0F}, .acceleration = false});
-    Body2D light = space.addBody({.position = {0.0F, -100.0F}});
-    light.addBox({20.0F, 20.0F}, {.density = 0.5F});
-    Body2D heavy = space.addBody({.position = {0.0F, 100.0F}});
-    heavy.addBox({20.0F, 20.0F}, {.density = 2.0F});
+    Body2D light = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}), .material = {.density = 0.5F}, .position = {0.0F, -100.0F}});
+    Body2D heavy = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}), .material = {.density = 2.0F}, .position = {0.0F, 100.0F}});
     simulate(space, 1.0F);
     EXPECT_NEAR(light.getVelocity().x / heavy.getVelocity().x, 4.0F, 0.2F);
 
@@ -96,10 +91,8 @@ TEST_F(ForceFieldTest, WindFieldsCarryLightBodiesUpToTheWindSpeed) {
     // The air resists a body by the speed between them, so a plate drifts at about the speed of the wind and never faster, a heavy ball of the same size barely moves, and lift turns the push of a tilted plate across the wind.
     World2D space({.gravity = {}});
     ForceField2D wind(space, {.kind = ForceField2D::Kind::Wind, .size = {4000.0F, 4000.0F}, .strength = 300.0F});
-    Body2D plate = space.addBody({.position = {-1000.0F, 0.0F}, .rotation = 1.5707963F});
-    plate.addBox({60.0F, 6.0F}, {.density = 2.5F});
-    Body2D boulder = space.addBody({.position = {-1000.0F, 400.0F}});
-    boulder.addCircle(30.0F, {.density = 20.0F});
+    Body2D plate = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 6.0F}}), .material = {.density = 2.5F}, .position = {-1000.0F, 0.0F}, .rotation = 1.5707963F});
+    Body2D boulder = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{30.0F}), .material = {.density = 20.0F}, .position = {-1000.0F, 400.0F}});
     simulate(space, 3.0F);
     EXPECT_GT(plate.getVelocity().x, 200.0F);
     EXPECT_LT(plate.getVelocity().x, 310.0F);
@@ -108,8 +101,7 @@ TEST_F(ForceFieldTest, WindFieldsCarryLightBodiesUpToTheWindSpeed) {
 
     World2D tilted({.gravity = {}});
     ForceField2D sail(tilted, {.kind = ForceField2D::Kind::Wind, .size = {4000.0F, 4000.0F}, .strength = 300.0F, .lift = 1.0F});
-    Body2D leaf = tilted.addBody({.rotation = 0.4F, .locks = {.rotation = true}});
-    leaf.addBox({60.0F, 6.0F}, {.density = 2.5F});
+    Body2D leaf = tilted.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 6.0F}}), .material = {.density = 2.5F}, .rotation = 0.4F, .locks = {.rotation = true}});
     simulate(tilted, 1.0F);
     EXPECT_GT(std::abs(leaf.getVelocity().y), 20.0F);
     sail.setLift(0.0F);
@@ -122,13 +114,10 @@ TEST_F(ForceFieldTest, WindFieldsCarryLightBodiesUpToTheWindSpeed) {
 TEST_F(ForceFieldTest, BuoyancyFloatsBodiesAtTheirDensity) {
     // In water of density 1, a box of density 0.5 floats with half its height under the surface, and a box of density 2 sinks.
     World2D world({.subSteps = 8});
-    Body2D bottom = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 520.0F}});
-    bottom.addBox({2000.0F, 40.0F});
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{2000.0F, 40.0F}}), .position = {0.0F, 520.0F}});
     ForceField2D water(world, {.kind = ForceField2D::Kind::Buoyancy, .position = {0.0F, 250.0F}, .size = {2000.0F, 500.0F}, .density = 1.0F, .linearDrag = 2.0F, .angularDrag = 2.0F});
-    Body2D cork = world.addBody({.position = {-200.0F, -100.0F}, .locks = {.rotation = true}});
-    cork.addBox({64.0F, 64.0F}, {.density = 0.5F});
-    Body2D stone = world.addBody({.position = {200.0F, -100.0F}});
-    stone.addBox({64.0F, 64.0F}, {.density = 2.0F});
+    Body2D cork = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{64.0F, 64.0F}}), .material = {.density = 0.5F}, .position = {-200.0F, -100.0F}, .locks = {.rotation = true}});
+    Body2D stone = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{64.0F, 64.0F}}), .material = {.density = 2.0F}, .position = {200.0F, -100.0F}});
     simulate(world, 8.0F);
     EXPECT_NEAR(cork.getPosition().y, 0.0F, 3.0F);
     EXPECT_NEAR(stone.getPosition().y, 468.0F, 3.0F);

@@ -14,11 +14,11 @@ local Scenery = require('categories.physics-2d.scenery')
 local Filtering = haylen.class('Filtering', PhysicsTest)
 
 Filtering.code = [[
-floor:addBox(820, 44, {category = 2, mask = 2})  -- The red floor stops only red bodies.
-ball:addCircle(18, {category = 2, mask = 1 | 2})  -- A red ball meets the ground and its floor.
-shape.mask = 1 | 2 | 4 | 8  -- Now it hits the other balls too.
-box:addBox(70, 70, {category = 16, mask = 1 | 16, group = -1})  -- A shared negative group never collides.
-box:addBox(70, 70, {category = 16, mask = 1, group = 1})  -- A shared positive group always does.]]
+world:addBody({type = 'static', shape = floor, category = 2, mask = 2})  -- The red floor stops only red bodies.
+local ball = world:addBody({shape = physics2d.newCircle(18), category = 2, mask = 1 | 2})  -- A red ball meets the ground and its floor.
+ball.mask = 1 | 2 | 4 | 8  -- Now it hits the other balls too.
+world:addBody({shape = box, category = 16, mask = 1 | 16, group = -1})  -- A shared negative group never collides.
+world:addBody({shape = box, category = 16, mask = 1, group = 1})  -- A shared positive group always does.]]
 
 Filtering.colors = {
     {name = 'red', category = 2, floor = -150},
@@ -62,21 +62,20 @@ end
 
 function Filtering:build()
     self.statics = {}
-    local ground = self.world:addBody({type = 'static', x = 0, y = Filtering.ground + 30})
-    ground:addBox(8000, 60, {category = Filtering.groundCategory})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), category = Filtering.groundCategory, x = 0, y = Filtering.ground + 30})
+    local floorShape = physics2d.newBox({Filtering.floorLength, Filtering.floorHeight})
     for index, color in ipairs(Filtering.colors) do
-        local floor = self.world:addBody({type = 'static', x = -200 + index * 30, y = color.floor, rotation = index % 2 == 0 and -0.12 or 0.12})
-        floor:addBox(Filtering.floorLength, Filtering.floorHeight, {category = color.category, mask = color.category})
+        local floor = self.world:addBody({type = 'static', shape = floorShape, category = color.category, mask = color.category, x = -200 + index * 30, y = color.floor, rotation = index % 2 == 0 and -0.12 or 0.12})
         self.statics[#self.statics + 1] = {body = floor, material = Look.material(color.name)}
     end
 
     -- The pair of group -1 would collide by its masks but never does, and the pair of group 1 would not but always does. The top box of each pair starts half a box to the side, so the first passes through the lower box in plain view.
     self.groups = {}
+    local boxShape = physics2d.newBox({70, 70})
     for _, pair in ipairs(Filtering.pairs) do
         local mask = pair.group < 0 and Filtering.groundCategory | 16 or Filtering.groundCategory
         for level = 0, 1 do
-            local box = self.world:addBody({x = pair.x + level * (pair.group < 0 and 34 or 0), y = Filtering.ground - 36 - level * 140})
-            box:addBox(70, 70, {category = 16, mask = mask, group = pair.group})
+            local box = self.world:addBody({shape = boxShape, category = 16, mask = mask, group = pair.group, x = pair.x + level * (pair.group < 0 and 34 or 0), y = Filtering.ground - 36 - level * 140})
             Look.dress(box, pair.group < 0 and (level == 1 and Filtering.ghost or 'purple') or 'yellow')
             self.groups[#self.groups + 1] = box
         end
@@ -85,8 +84,7 @@ end
 
 function Filtering:dropBall(index)
     local color = Filtering.colors[index]
-    local ball = self.world:addBody({x = self.random:range(-420, 300), y = -440})
-    ball:addCircle(self.random:range(16, 22), {category = color.category, mask = self:mask(index), restitution = 0.2})
+    local ball = self.world:addBody({shape = physics2d.newCircle(self.random:range(16, 22)), category = color.category, mask = self:mask(index), restitution = 0.2, x = self.random:range(-420, 300), y = -440})
     Look.dress(ball, color.name)
     ball.data.team = index
     self.balls[#self.balls + 1] = ball
@@ -109,9 +107,7 @@ function Filtering:setSocial(index, social)
     self.social[index] = social
     for _, ball in ipairs(self.balls) do
         if ball.data.team == index then
-            for _, shape in ipairs(ball:shapes()) do
-                shape.mask = self:mask(index)
-            end
+            ball.mask = self:mask(index)
         end
     end
 end

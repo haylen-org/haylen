@@ -14,13 +14,15 @@ local TileSeams = haylen.class('TileSeams', PhysicsTest)
 
 TileSeams.code = [[
 -- One box per tile catches sliding boxes on the joints.
-floor:addBox(40, 40, {offsetX = x, offsetY = y})
+floor:addChild(physics2d.newBox({40, 40}), {position = {x, y}})
 -- One loop per row lets them slide.
-floor:addChain({{left, top}, {right, top}, {right, top + 40}, {left, top + 40}}, true)
+floor:addChild(physics2d.newChain({{left, top}, {right, top}, {right, top + 40}, {left, top + 40}}, {loop = true}))
 -- Merges the tiles of a Tiled map into loops like this.
 local walls = world:addTileCollision(map)]]
 
 TileSeams.tile = 40
+TileSeams.ballShape = physics2d.newCircle(16)
+TileSeams.boxShape = physics2d.newBox({36, 36})
 TileSeams.tiles = 17
 TileSeams.rows = {-200, -10, 180}
 TileSeams.kinds = {'Tumbling boxes', 'Upright boxes', 'Balls'}
@@ -68,6 +70,7 @@ function TileSeams:build()
     end
     self.halves = {}
     local tile = TileSeams.tile
+    local square = physics2d.newBox({tile, tile})
     for index, merged in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
         local left, right = origin - TileSeams.tiles * tile / 2, origin + TileSeams.tiles * tile / 2
@@ -75,10 +78,10 @@ function TileSeams:build()
         local floor = world:addBody({type = 'static'})
         for _, top in ipairs(TileSeams.rows) do
             if merged then
-                floor:addChain({{left, top}, {right, top}, {right, top + tile}, {left, top + tile}}, true)
+                floor:addChild(physics2d.newChain({{left, top}, {right, top}, {right, top + tile}, {left, top + tile}}, {loop = true}))
             else
                 for column = 0, TileSeams.tiles - 1 do
-                    floor:addBox(tile, tile, {offsetX = left + (column + 0.5) * tile, offsetY = top + tile / 2})
+                    floor:addChild(square, {position = {left + (column + 0.5) * tile, top + tile / 2}})
                 end
             end
         end
@@ -93,12 +96,10 @@ function TileSeams:launch()
         for kind, top in ipairs(TileSeams.rows) do
             local body
             if kind == 3 then
-                body = half.world:addBody({x = x, y = top - 16, vx = self.speed})
-                body:addCircle(16, {friction = 0.2})
+                body = half.world:addBody({shape = TileSeams.ballShape, friction = 0.2, x = x, y = top - 16, vx = self.speed})
                 Look.dress(body, 'yellow', {spin = true})
             else
-                body = half.world:addBody({x = x, y = top - 18, vx = self.speed, lockRotation = kind == 2})
-                body:addBox(36, 36, {friction = 0})
+                body = half.world:addBody({shape = TileSeams.boxShape, friction = 0, x = x, y = top - 18, vx = self.speed, lockRotation = kind == 2})
                 Look.dress(body, kind == 1 and 'red' or 'teal')
             end
             half.shots[#half.shots + 1] = {body = body, kind = kind, age = 0, start = x, top = top, furthest = x, speed = self.speed, rest = 0}

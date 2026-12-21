@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/TopDownVehicle2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -22,8 +23,7 @@ class VehicleTest : public ::testing::Test {
 };
 
 TEST_F(VehicleTest, DrivesOnItsMotorsAndBrakes) {
-    Body2D road = world.addBody({.type = Body2D::Type::Static});
-    road.addBox({20000.0F, 20.0F}, {.offset = {0.0F, 200.0F}});
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{20000.0F, 20.0F}}), .position = {0.0F, 200.0F}});
     Vehicle2D car(world, {.position = {0.0F, 140.0F}, .drive = Vehicle2D::Drive::All});
     EXPECT_TRUE(car.isValid());
     simulate(1.0F);
@@ -57,8 +57,7 @@ TEST_F(VehicleTest, DrivesOnItsMotorsAndBrakes) {
 
 TEST_F(VehicleTest, KeepsItsWheelsDownAndCoasts) {
     // Full throttle from rest and its release never stand the car on its wheels, and the released car rolls on.
-    Body2D road = world.addBody({.type = Body2D::Type::Static});
-    road.addBox({40000.0F, 20.0F}, {.offset = {0.0F, 200.0F}});
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{40000.0F, 20.0F}}), .position = {0.0F, 200.0F}});
     Vehicle2D car(world, {.position = {0.0F, 140.0F}});
     simulate(0.5F);
 
@@ -83,9 +82,8 @@ TEST_F(VehicleTest, KeepsItsWheelsDownAndCoasts) {
 
 TEST_F(VehicleTest, StopsAtTheWallsOfAnOpenRoad) {
     // The walls at both ends of an open chain collide, so a car at full throttle stays on its road.
-    Body2D road = world.addBody({.type = Body2D::Type::Static});
     const std::vector<math::Vec2> outline{{-400.0F, -300.0F}, {-400.0F, 200.0F}, {1600.0F, 200.0F}, {1600.0F, -300.0F}};
-    road.addChain(outline, false);
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = outline})});
     Vehicle2D car(world, {.position = {0.0F, 140.0F}});
     car.setThrottle(1.0F);
     simulate(5.0F);

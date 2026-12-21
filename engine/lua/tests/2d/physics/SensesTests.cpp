@@ -15,10 +15,8 @@ class PhysicsSenses2DLuaTest : public ::testing::Test {
             physics2d = require('haylen.physics2d')
             ai = require('haylen.ai')
             world = physics2d.newWorld({gravity = {0, 0}})
-            guard = world:addBody({type = 'kinematic'})
-            guard:addBox(20, 20)
-            player = world:addBody({type = 'kinematic', x = 200})
-            player:addBox(20, 40, {category = 2})
+            guard = world:addBody({type = 'kinematic', shape = physics2d.newBox({20, 20})})
+            player = world:addBody({type = 'kinematic', x = 200, shape = physics2d.newBox({20, 40}), category = 2})
         )");
         // clang-format on
     }

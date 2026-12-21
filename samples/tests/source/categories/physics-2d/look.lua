@@ -180,47 +180,75 @@ function Look.polygonPart(points)
     return part
 end
 
--- Turns the shapes of a body, or the outlines of the options, into the parts its look draws, in the space of the body.
+-- Turns the shape of a body, or the outline of the options, into the parts its look draws, in the space of the body. Sensor parts draw nothing.
 function Look.partsOf(body, options)
     local list = {}
     if options.outline then
         list[1] = Look.polygonPart(options.outline)
         return list
     end
-    local chain
-    for _, shape in ipairs(body:shapes()) do
-        local kind, points = shape.kind, shape.points
-        if not shape.sensor then
-            if kind == 'circle' then
-                list[#list + 1] = {kind = 'circle', x = points[1].x, y = points[1].y, radius = shape.radius, size = shape.radius * 2}
-            elseif kind == 'capsule' then
-                local a, b = points[1], points[2]
-                local length = math.sqrt((b.x - a.x) ^ 2 + (b.y - a.y) ^ 2)
-                list[#list + 1] = {kind = 'capsule', x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, angle = math.atan(b.y - a.y, b.x - a.x), width = length + shape.radius * 2, height = shape.radius * 2, size = shape.radius * 2}
-            elseif kind == 'polygon' then
-                local corners = {}
-                for index, point in ipairs(points) do
-                    corners[index] = {point.x, point.y}
-                end
-                list[#list + 1] = Look.isBox(corners) and Look.boxPart(corners) or Look.polygonPart(corners)
-            elseif kind == 'segment' or kind == 'chainSegment' then
-                if chain and chain.last[1] == points[1].x and chain.last[2] == points[1].y then
-                    chain.points[#chain.points + 1] = points[2].x
-                    chain.points[#chain.points + 1] = points[2].y
-                else
-                    chain = {kind = 'line', points = {points[1].x, points[1].y, points[2].x, points[2].y}, size = options.thickness or 8}
-                    list[#list + 1] = chain
-                end
-                chain.last = {points[2].x, points[2].y}
-            end
-        end
+    local shape = body.shape
+    if not shape then
+        return list
     end
-    for _, part in ipairs(list) do
-        if part.kind == 'line' then
-            part.world = {}
+    if shape.kind ~= 'compound' then
+        if not body.sensor then
+            Look.addParts(list, shape, 0, 0, 0, options)
+        end
+        return list
+    end
+    for _, child in ipairs(shape.children) do
+        local sensor = child.sensor
+        if sensor == nil then
+            sensor = body.sensor
+        end
+        if not sensor then
+            Look.addParts(list, child.shape, child.position.x, child.position.y, child.rotation, options)
         end
     end
     return list
+end
+
+-- Returns a point of a shape placed at `(x, y)` and turned by the angle of `cos` and `sin` in the space of the body.
+function Look.placePoint(point, x, y, cos, sin)
+    return x + point.x * cos - point.y * sin, y + point.x * sin + point.y * cos
+end
+
+-- Adds the parts of one shape that is not a compound, placed at `(x, y)` and turned by `angle` in the space of the body.
+function Look.addParts(list, shape, x, y, angle, options)
+    local kind, cos, sin = shape.kind, math.cos(angle), math.sin(angle)
+    if kind == 'circle' then
+        list[#list + 1] = {kind = 'circle', x = x, y = y, radius = shape.radius, size = shape.radius * 2}
+    elseif kind == 'box' then
+        local size = shape.size
+        list[#list + 1] = {kind = 'box', x = x, y = y, angle = angle, width = size.x, height = size.y, size = math.min(size.x, size.y)}
+    elseif kind == 'capsule' then
+        local ax, ay = Look.placePoint(shape.first, x, y, cos, sin)
+        local bx, by = Look.placePoint(shape.second, x, y, cos, sin)
+        local length = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+        list[#list + 1] = {kind = 'capsule', x = (ax + bx) / 2, y = (ay + by) / 2, angle = math.atan(by - ay, bx - ax), width = length + shape.radius * 2, height = shape.radius * 2, size = shape.radius * 2}
+    elseif kind == 'polygon' then
+        for _, piece in ipairs(shape.pieces) do
+            local corners = {}
+            for index, point in ipairs(piece) do
+                corners[index] = {Look.placePoint(point, x, y, cos, sin)}
+            end
+            list[#list + 1] = Look.isBox(corners) and Look.boxPart(corners) or Look.polygonPart(corners)
+        end
+    elseif kind == 'segment' or kind == 'chain' then
+        local points = kind == 'segment' and {shape.first, shape.second} or shape.points
+        local line = {kind = 'line', points = {}, size = options.thickness or 8, world = {}}
+        for _, point in ipairs(points) do
+            local px, py = Look.placePoint(point, x, y, cos, sin)
+            line.points[#line.points + 1] = px
+            line.points[#line.points + 1] = py
+        end
+        if kind == 'chain' and shape.loop then
+            line.points[#line.points + 1] = line.points[1]
+            line.points[#line.points + 1] = line.points[2]
+        end
+        list[#list + 1] = line
+    end
 end
 
 -- Dresses a body in a material, a name of `Look.materials`, a toy color such as `'blue'` or a material table. The table `options` takes an `outline` that replaces the shapes, a `radius` that rounds the corners of boxes, `spin = true`, which marks round bodies with spots that show them roll, and the `thickness` of segments and chains.

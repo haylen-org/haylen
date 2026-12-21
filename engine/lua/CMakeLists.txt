@@ -39,6 +39,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/physics/AssemblyBinding.cpp
   src/2d/physics/BodyBinding.cpp
   src/2d/physics/Character2DBinding.cpp
+  src/2d/physics/CollisionShape2DBinding.cpp
   src/2d/physics/DestructionBinding.cpp
   src/2d/physics/FluidBinding.cpp
   src/2d/physics/ForceFieldBinding.cpp
@@ -46,7 +47,6 @@ set(HAYLEN_LUA_SOURCES
   src/2d/physics/JointBinding.cpp
   src/2d/physics/Physics2DBinding.cpp
   src/2d/physics/Senses2DBinding.cpp
-  src/2d/physics/ShapeBinding.cpp
   src/2d/physics/TileCollision2DBinding.cpp
   src/2d/physics/VehicleBinding.cpp
   src/2d/physics/WorldBinding.cpp

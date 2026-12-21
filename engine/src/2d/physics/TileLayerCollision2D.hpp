@@ -8,26 +8,25 @@
 #include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
-#include "haylen/2d/physics/CollisionFilter2D.hpp"
-#include "haylen/2d/physics/Shape.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
 
-// The collision of one tile layer on one static body. The solid shapes of touching cells merge into one region whose outlines become chain loops, solid from the outside, so bodies slide along floors, walls and slopes without catching on the joints between tiles. Changing a cell traces again only the regions it touches.
+// The collision of one tile layer on the compound of one static body, whose filter every part takes. The solid shapes of touching cells merge into one region whose outlines become chain loops, solid from the outside, so bodies slide along floors, walls and slopes without catching on the joints between tiles. Changing a cell traces again only the regions it touches.
 class TileLayerCollision2D final {
   public:
-    // What a cell holds: whether its collision covers the whole cell, the closed outlines of its other solid shapes in world units, which merge with the cells they touch, and the shapes that stay apart on the body, such as sensors, lines and one-way platforms.
+    // What a cell holds: whether its collision covers the whole cell, the closed outlines of its other solid shapes in world units, which merge with the cells they touch, and the children that stay apart on the body, such as sensors, lines and one-way platforms.
     struct Cell {
         bool full = false;
         std::vector<math::Polygon2D::Outline> outlines{};
-        std::vector<Shape> shapes{};
+        std::vector<CollisionShape2D::Child> parts{};
     };
 
-    // Cell `(column, row)` covers the rectangle from `corner + (column, row) * size`, and the merged outlines collide with `shapeFilter`.
-    TileLayerCollision2D(Body2D owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size, const CollisionFilter2D& shapeFilter);
+    // Cell `(column, row)` covers the rectangle from `corner + (column, row) * size`.
+    TileLayerCollision2D(Body2D owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size);
 
     [[nodiscard]] std::uint32_t getLayerId() const noexcept {
         return layer;
@@ -38,28 +37,27 @@ class TileLayerCollision2D final {
     [[nodiscard]] math::Vec2 getOrigin() const noexcept {
         return origin;
     }
-    [[nodiscard]] const CollisionFilter2D& getFilter() const noexcept {
-        return filter;
-    }
     [[nodiscard]] std::size_t getRegionCount() const noexcept {
         return regions.size() - freeRegions.size();
     }
 
-    // Replaces what a cell holds, destroying the shapes it kept apart, and leaves the outlines around it for `update` to trace.
+    // Replaces what a cell holds, adding the children it keeps apart to the body in place of those it kept before, and leaves the outlines around it for `update` to trace.
     void setCell(int column, int row, Cell value);
 
     // Traces the outlines of the regions whose cells changed since the last update into new chain loops.
     void update();
 
   private:
+    // The children of the body that a region or a cell added, by their index in the compound of the body.
     struct Region {
         std::vector<std::int64_t> cells;
-        std::vector<Shape> shapes;
+        std::vector<std::uint32_t> children;
     };
 
     struct Stored {
         Cell cell;
         math::Rect2D bounds{};
+        std::vector<std::uint32_t> children{};
     };
 
     // A side of a full cell that borders no other full cell, running clockwise on screen around the solid cells between two corners of the grid.
@@ -88,6 +86,9 @@ class TileLayerCollision2D final {
     // Cells whose solid shapes may touch lie at most this many cells apart.
     [[nodiscard]] int getReach() const noexcept;
     void release(std::size_t index);
+    // Removes the children from the body and moves every index of a later child down to where it lands.
+    void detach(std::vector<std::uint32_t>& children);
+    void attach(const CollisionShape2D::Child& child, std::vector<std::uint32_t>& children);
     void gather(std::int64_t seed);
     // Traces full cells into outlines that run clockwise on screen around solid ground and counterclockwise around holes.
     [[nodiscard]] std::vector<math::Polygon2D::Outline> traceFullCells(std::span<const std::int64_t> full) const;
@@ -99,7 +100,6 @@ class TileLayerCollision2D final {
     math::Vec2 cellSize{};
     // The most whole cells any solid shape stands out of its own cell.
     int extent = 0;
-    CollisionFilter2D filter{};
     std::unordered_map<std::int64_t, Stored> cells;
     std::unordered_map<std::int64_t, std::size_t> regionOf;
     std::vector<Region> regions;

@@ -4,9 +4,9 @@
 
 #include <utility>
 
+#include "2d/physics/BodyParts2D.hpp"
 #include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
-#include "haylen/2d/physics/Shape.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -18,8 +18,7 @@ std::vector<lighting2d::Occluder> BodyOccluders2D::build(const World2D& world, c
     const lighting2d::Occluder placed{.position = body.getPosition(), .rotation = body.getRotation()};
 
     std::vector<lighting2d::Occluder> occluders;
-    for (const Shape& shape : body.getShapes()) {
-        const b2ShapeId id = b2LoadShapeId(shape.getId());
+    for (const b2ShapeId id : BodyParts2D::read(body.getId())) {
         lighting2d::Occluder occluder = placed;
         switch (b2Shape_GetType(id)) {
         case b2_polygonShape: {

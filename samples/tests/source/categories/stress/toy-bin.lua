@@ -15,8 +15,8 @@ ToyBin.mouth = 340
 ToyBin.rowSize = 10
 ToyBin.dropSpeed = 1200
 ToyBin.fields = {'x', 'y', 'rotation'}
-ToyBin.material = {friction = 0.5, restitution = 0.15, contactEvents = false, hitEvents = true, sensorEvents = false}
-ToyBin.ballMaterial = {friction = 0.4, restitution = 0.45, rollingResistance = 0.04, contactEvents = false, hitEvents = true, sensorEvents = false}
+ToyBin.material = {friction = 0.5, restitution = 0.15}
+ToyBin.ballMaterial = {friction = 0.4, restitution = 0.45, rollingResistance = 0.04}
 ToyBin.blast = {radius = 560, impulse = 360, falloff = 'linear'}
 ToyBin.shakeDuration = 2.2
 ToyBin.shakeAmplitude = 26
@@ -28,10 +28,10 @@ ToyBin.sleepThreshold = 6.4
 
 -- The toys, with their weight in the mix, their size in world units and the row of the atlas, whose toys of 128 pixels sit in cells 144 pixels apart.
 ToyBin.kinds = {
-    {name = 'block', weight = 3, width = 32, height = 32, row = 0},
-    {name = 'ball', weight = 3, width = 32, height = 32, row = 1},
-    {name = 'gem', weight = 2, width = 34, height = 34, row = 2},
-    {name = 'pill', weight = 2, width = 44, height = 22, row = 3},
+    {name = 'block', weight = 3, width = 32, height = 32, row = 0, material = ToyBin.material},
+    {name = 'ball', weight = 3, width = 32, height = 32, row = 1, material = ToyBin.ballMaterial},
+    {name = 'gem', weight = 2, width = 34, height = 34, row = 2, material = ToyBin.material},
+    {name = 'pill', weight = 2, width = 44, height = 22, row = 3, material = ToyBin.material},
 }
 ToyBin.cell = 144
 ToyBin.gutter = 8
@@ -46,8 +46,10 @@ function ToyBin.new(owner, texture, random)
     self.shake = 0
     self.row = 0
     self.weights = {}
+    self.shapes = {}
     for index, kind in ipairs(ToyBin.kinds) do
         self.weights[index] = kind.weight
+        self.shapes[index] = ToyBin.newShape(kind)
     end
     self.batch = graphics2d.newSpriteBatch(texture)
     self.transforms = collections.newFloatBuffer(0)
@@ -58,7 +60,6 @@ end
 -- The bin is one kinematic body of planks, so the shake moves it as a whole and it carries every toy it holds. The lid leaves a gap under every chute.
 function ToyBin:buildBin()
     local width, height, plank = ToyBin.width, ToyBin.height, ToyBin.plank
-    local bin = self.world:addBody({type = 'kinematic'})
     self.planks = {
         {x = -width / 2 - plank, y = 0, width = width + plank * 2, height = plank},
         {x = -width / 2 - plank, y = -height - plank, width = plank, height = height + plank},
@@ -73,10 +74,33 @@ function ToyBin:buildBin()
     for index = 1, #edges, 2 do
         self.planks[#self.planks + 1] = {x = edges[index], y = -height - plank, width = edges[index + 1] - edges[index], height = plank}
     end
-    for _, rect in ipairs(self.planks) do
-        bin:addBox(rect.width, rect.height, {offsetX = rect.x + rect.width / 2, offsetY = rect.y + rect.height / 2, friction = 0.6, contactEvents = false, hitEvents = false, sensorEvents = false})
+    local children = {}
+    for index, rect in ipairs(self.planks) do
+        children[index] = {shape = physics2d.newBox({rect.width, rect.height}), position = {rect.x + rect.width / 2, rect.y + rect.height / 2}}
     end
-    self.bin = bin
+    self.bin = self.world:addBody({type = 'kinematic', shape = physics2d.newCompound(children), friction = 0.6, contactEvents = false, hitEvents = false, sensorEvents = false})
+end
+
+-- Makes the shape of a kind of toy, which every toy of the kind shares.
+function ToyBin.newShape(kind)
+    if kind.name == 'block' then
+        return physics2d.newBox({kind.width, kind.height})
+    end
+    if kind.name == 'ball' then
+        return physics2d.newCircle(kind.width / 2)
+    end
+    if kind.name == 'gem' then
+        -- The gem art stands on a corner, and its corners touch a circle of 62 pixels in its cell of 128.
+        local radius = kind.width * 62 / 128
+        local points = {}
+        for corner = 0, 5 do
+            local angle = corner * math.pi / 3 + math.pi / 6
+            points[#points + 1] = {math.cos(angle) * radius, math.sin(angle) * radius}
+        end
+        return physics2d.newPolygon(points)
+    end
+    local reach = (kind.width - kind.height) / 2
+    return physics2d.newCapsule({-reach, 0}, {reach, 0}, kind.height / 2)
 end
 
 function ToyBin:count()
@@ -101,24 +125,8 @@ end
 function ToyBin:spawn(kindIndex, x, y)
     local random = self.random
     local kind = ToyBin.kinds[kindIndex]
-    local body = self.world:addBody({x = x, y = y, rotation = random:range(0, math.pi * 2), vx = random:range(-60, 60), vy = ToyBin.dropSpeed + random:range(-80, 80), angularVelocity = random:range(-4, 4), angularDamping = ToyBin.angularDamping, sleepThreshold = ToyBin.sleepThreshold})
-    if kind.name == 'block' then
-        body:addBox(kind.width, kind.height, ToyBin.material)
-    elseif kind.name == 'ball' then
-        body:addCircle(kind.width / 2, ToyBin.ballMaterial)
-    elseif kind.name == 'gem' then
-        -- The gem art stands on a corner, and its corners touch a circle of 62 pixels in its cell of 128.
-        local radius = kind.width * 62 / 128
-        local points = {}
-        for corner = 0, 5 do
-            local angle = corner * math.pi / 3 + math.pi / 6
-            points[#points + 1] = {math.cos(angle) * radius, math.sin(angle) * radius}
-        end
-        body:addPolygon(points, ToyBin.material)
-    else
-        local reach = (kind.width - kind.height) / 2
-        body:addCapsule(-reach, 0, reach, 0, kind.height / 2, ToyBin.material)
-    end
+    local material = kind.material
+    local body = self.world:addBody({shape = self.shapes[kindIndex], friction = material.friction, restitution = material.restitution, rollingResistance = material.rollingResistance, contactEvents = false, hitEvents = true, sensorEvents = false, x = x, y = y, rotation = random:range(0, math.pi * 2), vx = random:range(-60, 60), vy = ToyBin.dropSpeed + random:range(-80, 80), angularVelocity = random:range(-4, 4), angularDamping = ToyBin.angularDamping, sleepThreshold = ToyBin.sleepThreshold})
     self.bodies[#self.bodies + 1] = body
     self.batch:add(self:sprite(kind, random:integer(0, 3)))
 end

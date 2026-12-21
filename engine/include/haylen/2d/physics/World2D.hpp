@@ -17,7 +17,6 @@
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
-#include "haylen/2d/physics/Shape.hpp"
 #include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -181,13 +180,13 @@ class World2D final {
     // Returns the closest hit of the ray, which `Raycaster` extends with every other kind of cast.
     [[nodiscard]] std::optional<RaycastHit2D> raycast(math::Vec2 from, math::Vec2 to, const CollisionFilter2D& filter = {}) const;
 
-    // Returns the shapes whose bounds overlap the area. Throws `std::invalid_argument` when its width or height is negative.
-    [[nodiscard]] std::vector<Shape> queryRect(const math::Rect2D& area, const CollisionFilter2D& filter = {}) const;
-    [[nodiscard]] std::vector<Shape> queryCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter = {}) const;
-    [[nodiscard]] std::vector<Shape> queryPoint(math::Vec2 point, const CollisionFilter2D& filter = {}) const;
+    // Returns the bodies, each once, with a part whose bounds overlap the area, that overlaps the circle or that holds the point. Throws `std::invalid_argument` when the width or height of the area is negative.
+    [[nodiscard]] std::vector<Body2D> queryRect(const math::Rect2D& area, const CollisionFilter2D& filter = {}) const;
+    [[nodiscard]] std::vector<Body2D> queryCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter = {}) const;
+    [[nodiscard]] std::vector<Body2D> queryPoint(math::Vec2 point, const CollisionFilter2D& filter = {}) const;
 
-    // Returns the shapes within `radius` of the point, nearest first, where shapes that contain the point come first, which finds thin bodies under a finger.
-    [[nodiscard]] std::vector<Shape> pick(math::Vec2 point, float radius, const CollisionFilter2D& filter = {}) const;
+    // Returns the bodies with a part within `radius` of the point, each once and nearest first, where bodies that hold the point come first, which finds thin bodies under a finger.
+    [[nodiscard]] std::vector<Body2D> pick(math::Vec2 point, float radius, const CollisionFilter2D& filter = {}) const;
 
     // Hashes the transforms and velocities of the bodies bit for bit, so two runs that should match can compare one number.
     [[nodiscard]] std::uint64_t computeStateHash(std::span<const Body2D> bodies) const;
@@ -209,7 +208,8 @@ class World2D final {
 
   private:
     friend class Body2D;
-    friend class Shape;
+    friend class BodyParts2D;
+    friend class Character2D;
     friend class Joint2D;
     friend class Rope2D;
     class OneWayFilter;
@@ -236,6 +236,15 @@ class World2D final {
       private:
         std::vector<std::shared_ptr<Hook>>& entries;
         std::size_t base;
+    };
+
+    // The shape of a body with the settings that its parts share, which Box2D does not hold.
+    struct BodyShape {
+        std::shared_ptr<const CollisionShape2D> shape;
+        Material2D material;
+        CollisionFilter2D filter;
+        bool sensor = false;
+        Body2D::Events events;
     };
 
     struct OneWayPlatform {
@@ -286,8 +295,13 @@ class World2D final {
     // Box2D keeps revolute limits within this many radians of zero.
     static const float kRevoluteLimit;
 
-    // Returns the shapes whose bounds overlap the area, in world units.
-    [[nodiscard]] std::vector<Shape> overlapBounds(const math::Rect2D& area, const CollisionFilter2D& filter) const;
+    // Returns the Box2D parts whose bounds overlap the area, in world units.
+    [[nodiscard]] std::vector<std::uint64_t> overlapBounds(const math::Rect2D& area, const CollisionFilter2D& filter) const;
+
+    [[nodiscard]] std::vector<std::uint64_t> overlapCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter) const;
+
+    // Returns the bodies of the parts, each once, in the order of their first part.
+    [[nodiscard]] std::vector<Body2D> toBodies(std::span<const std::uint64_t> parts) const;
 
     // Throws `std::logic_error` once the world is destroyed.
     void checkLive() const;
@@ -339,6 +353,7 @@ class World2D final {
     // The pre-solve callback of Box2D reads these while the world steps, maybe on several threads, so they only change between steps.
     std::unordered_map<std::uint64_t, OneWayPlatform> oneWayShapes;
     std::unordered_map<std::uint64_t, float> droppingBodies;
+    std::unordered_map<std::uint64_t, BodyShape> bodyShapes;
     // The bodies created with fast rotation, which Box2D does not report, so a body that moves to another world keeps it.
     std::unordered_set<std::uint64_t> fastBodies;
     std::unique_ptr<OneWayFilter> oneWayFilter;

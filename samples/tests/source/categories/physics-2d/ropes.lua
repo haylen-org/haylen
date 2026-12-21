@@ -51,8 +51,7 @@ function Ropes:build()
     self.grab = Grab(self.world)
     self.bodies = {}
 
-    local ground = self.world:addBody({type = 'static', x = 0, y = Ropes.ground + 30})
-    ground:addBox(8000, 60)
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Ropes.ground + 30})
     self.statics = {}
     self:static(0, Ropes.beam, 1520, 26)
     for _, x in ipairs({-740, 740}) do
@@ -62,12 +61,13 @@ function Ropes:build()
         self:static(x, (170 + Ropes.ground) / 2, 22, Ropes.ground - 170)
     end
 
-    self.lamp = self:body(-560, -60, function(body) body:addCircle(28, {density = 3}) end)
-    local crate = self:body(300, 35, function(body) body:addBox(90, 70, {density = 2}) end, 'woodCrate')
-    local left = self:body(470, 300, function(body) body:addCircle(26) end, 'red')
-    local right = self:body(690, 300, function(body) body:addCircle(26) end, 'red')
+    local weight = physics2d.newCircle(26)
+    self.lamp = self:body({shape = physics2d.newCircle(28), density = 3, x = -560, y = -60})
+    local crate = self:body({shape = physics2d.newBox({90, 70}), density = 2, x = 300, y = 35}, 'woodCrate')
+    local left = self:body({shape = weight, x = 470, y = 300}, 'red')
+    local right = self:body({shape = weight, x = 690, y = 300}, 'red')
     self.bola = {left, right}
-    self:body(-100, -100, function(body) body:addCircle(34, {restitution = 0.2}) end, 'blue')
+    self:body({shape = physics2d.newCircle(34), restitution = 0.2, x = -100, y = -100}, 'blue')
 
     self.ropes = {
         {rope = physics2d.newRope(self.world, {from = {-560, Ropes.beam + 12}, to = {-560, -60}, segments = 14, thickness = 6, pinStart = true, endBody = self.lamp}), width = 10, caption = 'A lamp'},
@@ -84,15 +84,13 @@ function Ropes:build()
 end
 
 function Ropes:static(x, y, width, height)
-    local body = self.world:addBody({type = 'static', x = x, y = y})
-    body:addBox(width, height)
+    local body = self.world:addBody({type = 'static', shape = physics2d.newBox({width, height}), x = x, y = y})
     Look.dress(body, 'darkWood')
     self.statics[#self.statics + 1] = body
 end
 
-function Ropes:body(x, y, build, material)
-    local body = self.world:addBody({x = x, y = y})
-    build(body)
+function Ropes:body(options, material)
+    local body = self.world:addBody(options)
     if material then
         Look.dress(body, material)
         self.bodies[#self.bodies + 1] = body

@@ -16,15 +16,16 @@ local Occluders = haylen.class('Occluders', LightingTest)
 
 Occluders.code = [[
 local walls = lighting2d.occludersFromMap(map, 'walls')  -- One per object of the layer.
-local shapes = crate:occluders()  -- One per shape of the body.
-for _, shape in ipairs(shapes) do
-    shape.x, shape.y, shape.rotation = crate.x, crate.y, crate.rotation  -- Follows the body.
+local occluders = crate:occluders()  -- One per part of the shape of the body.
+for _, occluder in ipairs(occluders) do
+    occluder.x, occluder.y, occluder.rotation = crate.x, crate.y, crate.rotation  -- Follows the body.
 end
 graphics2d.drawOccluder(walls[1])  -- Casts the shadows of the lights drawn with shadows = true.]]
 
 Occluders.maxCrates = 40
 Occluders.brick = 96
 Occluders.crate = 92
+Occluders.crateShape = physics2d.newBox({Occluders.crate, Occluders.crate})
 Occluders.stoneTile = 300
 -- Where the first crates fall from: onto the ledge, the shelf, the beam and the floor.
 Occluders.drops = {{330, 120}, {1520, 260}, {1180, 420}, {860, 700}, {1480, 760}, {1660, 860}}
@@ -80,8 +81,7 @@ function Occluders:drop(x, y)
     if #self.crates >= Occluders.maxCrates then
         table.remove(self.crates, 1).body:destroy()
     end
-    local body = self.world:addBody({x = x, y = y, rotation = #self.crates * 0.4})
-    body:addBox(Occluders.crate, Occluders.crate, {friction = 0.7})
+    local body = self.world:addBody({shape = Occluders.crateShape, friction = 0.7, x = x, y = y, rotation = #self.crates * 0.4})
     self.crates[#self.crates + 1] = {body = body, occluders = Occluders.shadeBehind(body:occluders())}
 end
 

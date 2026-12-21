@@ -16,12 +16,12 @@ local Scenery = require('categories.physics-2d.scenery')
 local Conveyors = haylen.class('Conveyors', PhysicsTest)
 
 Conveyors.code = [[
-local belt = world:addBody({type = 'static', x = -250, y = -250})
-local surface = belt:addBox(800, 26, {friction = 0.9, tangentSpeed = 140})
-surface.tangentSpeed = -surface.tangentSpeed  -- Turns the belt around.]]
+local belt = world:addBody({type = 'static', shape = physics2d.newBox({800, 26}), friction = 0.9, tangentSpeed = 140, x = -250, y = -250})
+belt.tangentSpeed = -belt.tangentSpeed  -- Turns the belt around.]]
 
 -- Each belt with its middle, its length and the speed of its surface, and the post it hangs from.
 Conveyors.belts = {{-250, -250, 800, 140, -1}, {250, -90, 800, -140, 1}, {-250, 70, 800, 140, -1}, {250, 230, 800, -160, 1}}
+Conveyors.crateShape = physics2d.newBox({46, 46})
 Conveyors.height = 26
 Conveyors.chevronGap = 46
 Conveyors.maxCrates = 30
@@ -54,15 +54,15 @@ function Conveyors:enter()
     self.crates = {}
     self.belts = {}
     for _, spec in ipairs(Conveyors.belts) do
-        local body = self.world:addBody({type = 'static', x = spec[1], y = spec[2]})
-        local shape = body:addBox(spec[3], Conveyors.height, {friction = 0.9, tangentSpeed = spec[4]})
-        self.belts[#self.belts + 1] = {body = body, shape = shape, width = spec[3], base = spec[4], post = spec[5], travel = 0}
+        local body = self.world:addBody({type = 'static', shape = physics2d.newBox({spec[3], Conveyors.height}), friction = 0.9, tangentSpeed = spec[4], x = spec[1], y = spec[2]})
+        self.belts[#self.belts + 1] = {body = body, width = spec[3], base = spec[4], post = spec[5], travel = 0}
     end
     local floor = self.world:addBody({type = 'static', x = 0, y = Conveyors.ground + 30})
-    floor:addBox(8000, 60)
+    floor:addChild(physics2d.newBox({8000, 60}))
     local bin = Conveyors.bin
+    local binWall = physics2d.newBox({14, Conveyors.ground - bin.top})
     for _, side in ipairs({-1, 1}) do
-        floor:addBox(14, Conveyors.ground - bin.top, {offsetX = bin.x + side * (bin.width / 2 - 7), offsetY = (bin.top - Conveyors.ground) / 2 - 30})
+        floor:addChild(binWall, {position = {bin.x + side * (bin.width / 2 - 7), (bin.top - Conveyors.ground) / 2 - 30}})
     end
     for _, belt in ipairs(self.belts) do
         for index = 0, 2 do
@@ -81,14 +81,13 @@ end
 function Conveyors:setSpeed(speed, direction)
     self.speed, self.direction = speed, direction
     for _, belt in ipairs(self.belts) do
-        belt.shape.tangentSpeed = belt.base * speed * direction
+        belt.body.tangentSpeed = belt.base * speed * direction
     end
 end
 
 function Conveyors:dropCrate(x, y)
     local start = self.direction > 0 and -600 or 600
-    local crate = self.world:addBody({x = x or start + self.random:range(-40, 40), y = y or -400, rotation = self.random:range(-0.2, 0.2)})
-    crate:addBox(46, 46, {friction = 0.8})
+    local crate = self.world:addBody({shape = Conveyors.crateShape, friction = 0.8, x = x or start + self.random:range(-40, 40), y = y or -400, rotation = self.random:range(-0.2, 0.2)})
     Look.dress(crate, 'woodCrate')
     self.crates[#self.crates + 1] = crate
     if #self.crates > Conveyors.maxCrates then
@@ -129,9 +128,9 @@ function Conveyors:update(dt)
     self:collect()
     self.breaks:update(dt)
     for _, belt in ipairs(self.belts) do
-        belt.travel = belt.travel + belt.shape.tangentSpeed * dt
+        belt.travel = belt.travel + belt.body.tangentSpeed * dt
     end
-    local top = self.belts[1].shape.tangentSpeed
+    local top = self.belts[1].body.tangentSpeed
     self:status(string.format('The belts run at %.1f times their speed, the top one to the %s, with %d crates on the way.', self.speed, top >= 0 and 'right' or 'left', #self.crates))
 end
 
@@ -149,7 +148,7 @@ function Conveyors:drawBelt(belt)
     for _, rx in ipairs({left + height / 2, left + width - height / 2}) do
         Look.disc(rx, y, height / 2 - 4 * unit, Conveyors.roller, 1, spin)
     end
-    local speed = belt.shape.tangentSpeed
+    local speed = belt.body.tangentSpeed
     if speed == 0 then
         return
     end

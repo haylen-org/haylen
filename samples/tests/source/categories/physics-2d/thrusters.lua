@@ -17,8 +17,8 @@ local Thrusters = haylen.class('Thrusters', PhysicsTest)
 Thrusters.code = [[
 local upX, upY = math.sin(lander.rotation), -math.cos(lander.rotation)
 lander:applyForce(upX * force, upY * force, nozzleX, nozzleY)  -- Off center, so one thruster also turns it.
-local sensor = pad:addBox(200, 60, {offsetY = -38, sensor = true})
-local overPad = #sensor:overlaps() > 0
+pad:addChild(physics2d.newBox({200, 60}), {position = {0, -38}, sensor = true})
+local overPad = #pad:overlaps() > 0  -- The bodies inside its sensor part.
 -- A landing faster than 150 units a second crashes the lander.
 world:on('hit', function(a, b, contact) crashed = crashed or contact.speed > 150 end)]]
 
@@ -39,6 +39,7 @@ Thrusters.landTime = 1
 Thrusters.pad = {430, 242, 200}
 Thrusters.terrain = {{-800, -430}, {-800, 200}, {-650, 260}, {-500, 180}, {-380, 300}, {-200, 330}, {-50, 220}, {100, 290}, {250, 250}, {330, 250}, {530, 250}, {600, 150}, {700, 220}, {800, 120}, {800, -430}}
 Thrusters.hull = {{-34, -50}, {34, -50}, {44, 10}, {-44, 10}}
+Thrusters.landerShape = physics2d.newCompound({{shape = physics2d.newPolygon(Thrusters.hull)}, {shape = physics2d.newCapsule({-30, 10}, {-50, 40}, 5)}, {shape = physics2d.newCapsule({30, 10}, {50, 40}, 5)}})
 -- The picture of the lander, its size and how far its middle sits above the center of the body, so its feet stand where the legs of the body end.
 Thrusters.picture = {path = 'physics-2d/lander.png', width = 118, height = 110, lift = 6}
 -- The autopilot cruises at this height and speed, and settles onto the pad at this speed.
@@ -92,18 +93,14 @@ function Thrusters:build()
     self.throttles = {0, 0}
     self.autopilot = true
 
-    local ground = self.world:addBody({type = 'static'})
-    ground:addChain(Thrusters.terrain, false, {friction = 0.8})
+    self.world:addBody({type = 'static', shape = physics2d.newChain(Thrusters.terrain), friction = 0.8})
     local pad = Thrusters.pad
-    self.padBody = self.world:addBody({type = 'static', x = pad[1], y = pad[2]})
-    self.padBody:addBox(pad[3], 16, {friction = 0.9})
-    self.padSensor = self.padBody:addBox(pad[3], 60, {offsetY = -38, sensor = true})
+    self.padBody = self.world:addBody({type = 'static', friction = 0.9, x = pad[1], y = pad[2]})
+    self.padBody:addChild(physics2d.newBox({pad[3], 16}))
+    self.padBody:addChild(physics2d.newBox({pad[3], 60}), {position = {0, -38}, sensor = true})
 
     local start = Thrusters.start
-    self.lander = self.world:addBody({x = start[1], y = start[2], angularDamping = 4})
-    self.lander:addPolygon(Thrusters.hull)
-    self.lander:addCapsule(-30, 10, -50, 40, 5)
-    self.lander:addCapsule(30, 10, 50, 40, 5)
+    self.lander = self.world:addBody({shape = Thrusters.landerShape, x = start[1], y = start[2], angularDamping = 4})
 
     self.world:on('hit', function(a, b, contact)
         if (a == self.lander or b == self.lander) and self.state ~= 'crashed' then
@@ -202,7 +199,7 @@ function Thrusters:fixedUpdate(step)
 
     local velocity = lander.velocity
     local resting = velocity:length() < Thrusters.landSpeed and math.abs(lander.rotation) < 0.25
-    local overPad = #self.padSensor:overlaps() > 0
+    local overPad = #self.padBody:overlaps() > 0
     self.still = resting and overPad and self.still + step or 0
     if self.state == 'flying' and self.still > Thrusters.landTime then
         self.state = 'landed'

@@ -4,9 +4,9 @@
 
 #include <span>
 
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ScriptedOwner.hpp"
-#include "2d/physics/ShapeBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -48,7 +48,7 @@ int FluidBinding::newFluid(lua_State* L) {
         fields.read("gravityScale", options.gravityScale);
         fields.read("maxSpeed", options.maxSpeed);
         fields.read("maxParticles", options.maxParticles);
-        options.filter = ShapeBinding::readFilter(fields, {});
+        options.filter = CollisionShape2DBinding::readFilter(fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, world, options);

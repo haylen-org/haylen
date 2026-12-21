@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
-#include "haylen/2d/physics/Shape.hpp"
+#include "haylen/2d/physics/Material2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 struct lua_State;
@@ -30,8 +30,7 @@ class BodyBinding final {
     static void pushDataSlot(lua_State* L, std::uint64_t id);
     [[nodiscard]] static std::optional<haylen::math::Vec2> readOptionalPoint(lua_State* L, int index);
     [[nodiscard]] static bool readWake(lua_State* L, int index);
-    static int pushNewShape(lua_State* L, haylen::physics2d::Shape shape);
-    static int pushNewShapes(lua_State* L, const std::vector<haylen::physics2d::Shape>& created);
+    [[nodiscard]] static std::size_t checkChild(lua_State* L, const haylen::physics2d::Body2D& body, int index);
 
     static int isValid(lua_State* L);
     static int getWorld(lua_State* L);
@@ -95,13 +94,27 @@ class BodyBinding final {
     static int isDroppingThrough(lua_State* L);
     static int contacts(lua_State* L);
     static int renderTransform(lua_State* L);
-    static int addBox(lua_State* L);
-    static int addCircle(lua_State* L);
-    static int addCapsule(lua_State* L);
-    static int addSegment(lua_State* L);
-    static int addPolygon(lua_State* L);
-    static int addChain(lua_State* L);
-    static int shapes(lua_State* L);
+    static int getShape(lua_State* L);
+    static int setShape(lua_State* L);
+    static int getChildCount(lua_State* L);
+    static int addChild(lua_State* L);
+    static int removeChild(lua_State* L);
+    template <float haylen::physics2d::Material2D::* Field> static int getMaterial(lua_State* L);
+    template <float haylen::physics2d::Material2D::* Field> static int setMaterial(lua_State* L);
+    static int getOneWay(lua_State* L);
+    static int setOneWay(lua_State* L);
+    static int getCategory(lua_State* L);
+    static int setCategory(lua_State* L);
+    static int getMask(lua_State* L);
+    static int setMask(lua_State* L);
+    static int getGroup(lua_State* L);
+    static int setGroup(lua_State* L);
+    static int isSensor(lua_State* L);
+    static int setSensor(lua_State* L);
+    template <bool haylen::physics2d::Body2D::Events::* Field> static int getEvent(lua_State* L);
+    template <bool haylen::physics2d::Body2D::Events::* Field> static int setEvent(lua_State* L);
+    static int getBounds(lua_State* L);
+    static int overlaps(lua_State* L);
     static int outlines(lua_State* L);
     static int occluders(lua_State* L);
     static int destroy(lua_State* L);

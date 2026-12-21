@@ -223,7 +223,7 @@ TEST(StatsTest, CountsTheBodiesOfEachDimensionApart) {
         local physics3d = require('haylen.physics3d')
         local before = debugging.stats().counts
         world2d = physics2d.newWorld({gravity = {0, 0}})
-        world2d:addBody({x = 0, y = 0}):addBox(10, 10)
+        world2d:addBody({x = 0, y = 0, shape = physics2d.newBox({10, 10})})
         world3d = physics3d.newWorld()
         world3d:addBody({shape = physics3d.newSphere(0.5)})
         world3d:addBody({type = 'static', shape = physics3d.newBox({10, 1, 10})})

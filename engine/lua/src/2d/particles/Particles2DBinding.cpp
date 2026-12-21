@@ -7,8 +7,8 @@
 #include <utility>
 
 #include "2d/lighting/LightBinding.hpp"
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
-#include "2d/physics/ShapeBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -857,7 +857,7 @@ int Particles2DBinding::emitterSetCollisionWorld(lua_State* L) {
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         const lua::Options fields(L, 3, {kFilterFields});
-        filter = lua::physics2d::ShapeBinding::readFilter(fields, {});
+        filter = lua::physics2d::CollisionShape2DBinding::readFilter(fields, {});
     }
 
     emitter.setCollisionWorld(world, filter);

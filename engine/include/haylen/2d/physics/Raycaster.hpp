@@ -23,9 +23,10 @@ class World2D;
 // Casts rays and swept shapes through a physics world in world units: the closest hit, every hit in order with an optional limit, bouncing rays, fans of rays, lines of sight and batches spread over the job system. The `accept` functions never run inside Box2D, so they may run any code, including Lua.
 class Raycaster final {
   public:
-    // A cast sees a shape when the shape category shares a bit with the mask and the shape mask shares a bit with the category, like a collision. A shape that shares a nonzero group with the filter is always seen when the group is positive and never when it is negative. The `accept` function, when set, then decides about each hit in order from the start of the cast.
+    // A cast sees a shape when the shape category shares a bit with the mask and the shape mask shares a bit with the category, like a collision. A shape that shares a nonzero group with the filter is always seen when the group is positive and never when it is negative. Sensors are seen only when `sensors` asks for them. The `accept` function, when set, then decides about each hit in order from the start of the cast.
     struct Filter {
         CollisionFilter2D collision{};
+        bool sensors = false;
         std::function<bool(const RaycastHit2D&)> accept{};
     };
 
@@ -58,6 +59,7 @@ class Raycaster final {
     void castBatch(RayBatch2D& batch, const CollisionFilter2D& filter = {}, core::JobSystem* jobs = nullptr) const;
 
   private:
+    [[nodiscard]] static bool isBefore(const RaycastHit2D& lhs, const RaycastHit2D& rhs) noexcept;
     struct Gather;
 
     static const Filter& kDefaultFilter;

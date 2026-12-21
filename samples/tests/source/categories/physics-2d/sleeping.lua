@@ -26,6 +26,9 @@ Sleeping.size = 24
 -- The plates and the status show the average step of each world over this many seconds.
 Sleeping.sampleInterval = 0.5
 Sleeping.ground = 360
+Sleeping.groundShape = physics2d.newBox({780, 60})
+Sleeping.blockShape = physics2d.newBox({Sleeping.size, Sleeping.size})
+Sleeping.ballShape = physics2d.newCircle(26)
 Sleeping.awake = Look.material('orange')
 Sleeping.asleep = Look.tint('orange', '#FF8E9AC0', '#FF6A7398', '#FFB4BEDC')
 
@@ -59,14 +62,12 @@ function Sleeping:build()
     for index, sleeping in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
         local world = physics2d.newWorld({owner = self, sleepEnabled = sleeping})
-        local ground = world:addBody({type = 'static', x = origin, y = Sleeping.ground + 30})
-        ground:addBox(780, 60)
+        world:addBody({type = 'static', shape = Sleeping.groundShape, x = origin, y = Sleeping.ground + 30})
         local blocks = {}
         for row = 0, Sleeping.rows - 1 do
             for column = 0, Sleeping.rows - row - 1 do
                 local x = origin + (column - (Sleeping.rows - row) / 2 + 0.5) * (size + 1)
-                local block = world:addBody({x = x, y = Sleeping.ground - size / 2 - row * size, sleepThreshold = self.threshold})
-                block:addBox(size, size)
+                local block = world:addBody({shape = Sleeping.blockShape, x = x, y = Sleeping.ground - size / 2 - row * size, sleepThreshold = self.threshold})
                 Look.dress(block, Sleeping.awake)
                 blocks[#blocks + 1] = {body = block, look = block.data.look}
             end
@@ -87,8 +88,7 @@ end
 function Sleeping:dropBall()
     local offset = self.random:range(-200, 200)
     for _, half in ipairs(self.halves) do
-        local ball = half.world:addBody({x = half.origin + offset, y = -400})
-        ball:addCircle(26, {density = 4})
+        local ball = half.world:addBody({shape = Sleeping.ballShape, density = 4, x = half.origin + offset, y = -400})
         Look.dress(ball, 'red', {spin = true})
         half.balls[#half.balls + 1] = ball
     end

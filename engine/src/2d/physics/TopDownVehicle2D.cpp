@@ -16,14 +16,7 @@ TopDownVehicle2D::TopDownVehicle2D(World2D& owner, const Options& settings) : wo
         throw std::invalid_argument("A top-down vehicle needs a size, a front axle ahead of the rear one, positive accelerations, speeds, brake, grip and steering speed, a steering lock and rolling drag of zero or more, and a handbrake grip and high speed lock from 0 to 1.");
     }
 
-    body = world.addBody({.position = options.position, .rotation = options.rotation, .angularDamping = options.angularDamping, .bullet = options.bullet});
-    try {
-        body.addBox(options.size, {.density = options.density, .friction = options.friction, .restitution = options.restitution, .filter = options.filter});
-    } catch (...) {
-        body.destroy();
-        throw;
-    }
-
+    body = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{.size = options.size}), .material = {.density = options.density, .friction = options.friction, .restitution = options.restitution}, .filter = options.filter, .position = options.position, .rotation = options.rotation, .angularDamping = options.angularDamping, .bullet = options.bullet});
     hook = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
 }
 

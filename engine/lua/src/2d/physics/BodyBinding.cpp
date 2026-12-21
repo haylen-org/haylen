@@ -1,8 +1,8 @@
 #include "2d/physics/BodyBinding.hpp"
 
 #include "2d/lighting/OccluderBinding.hpp"
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
-#include "2d/physics/ShapeBinding.hpp"
 #include "haylen/2d/physics/BodyOccluders2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -61,16 +61,14 @@ bool BodyBinding::readWake(lua_State* L, int index) {
     return wake;
 }
 
-int BodyBinding::pushNewShape(lua_State* L, haylen::physics2d::Shape shape) {
-    lua_getiuservalue(L, 1, 1);
-    Physics2DBinding::push(L, -1, shape);
-    return 1;
-}
+std::size_t BodyBinding::checkChild(lua_State* L, const haylen::physics2d::Body2D& body, int index) {
+    const lua_Integer child = luaL_checkinteger(L, index);
+    const std::size_t count = body.getChildCount();
+    if (child < 1 || static_cast<std::size_t>(child) > count) {
+        luaL_error(L, "The 2D body has no child %d, since its children go from 1 to %d.", static_cast<int>(child), static_cast<int>(count));
+    }
 
-int BodyBinding::pushNewShapes(lua_State* L, const std::vector<haylen::physics2d::Shape>& created) {
-    lua_getiuservalue(L, 1, 1);
-    Physics2DBinding::pushList(L, -1, created);
-    return 1;
+    return static_cast<std::size_t>(child - 1);
 }
 
 int BodyBinding::isValid(lua_State* L) {
@@ -401,7 +399,7 @@ int BodyBinding::contacts(lua_State* L) {
     lua_createtable(L, static_cast<int>(found.size()), 0);
     for (std::size_t index = 0; index < found.size(); ++index) {
         const haylen::physics2d::ContactEvent2D& contact = found[index];
-        Physics2DBinding::pushContact(L, world, contact);
+        Physics2DBinding::pushContact(L, contact);
         lua_pushvalue(L, 1);
         lua_setfield(L, -2, "first");
         Physics2DBinding::push(L, world, contact.second);
@@ -426,39 +424,168 @@ int BodyBinding::renderTransform(lua_State* L) {
     return 3;
 }
 
-int BodyBinding::addBox(lua_State* L) {
-    return pushNewShape(L, check(L).addBox({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, ShapeBinding::readOptions(L, 4)));
+int BodyBinding::getShape(lua_State* L) {
+    std::shared_ptr<const haylen::physics2d::CollisionShape2D> shape = check(L).getShape();
+    if (shape == nullptr) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    CollisionShape2DBinding::push(L, std::move(shape));
+    return 1;
 }
 
-int BodyBinding::addCircle(lua_State* L) {
-    return pushNewShape(L, check(L).addCircle(lua::Stack::read<float>(L, 2), ShapeBinding::readOptions(L, 3)));
+int BodyBinding::setShape(lua_State* L) {
+    haylen::physics2d::Body2D& body = check(L);
+    if (lua_isnil(L, 3)) {
+        body.setShape(nullptr);
+        return 0;
+    }
+
+    body.setShape(CollisionShape2DBinding::check(L, 3));
+    return 0;
 }
 
-int BodyBinding::addCapsule(lua_State* L) {
-    return pushNewShape(L, check(L).addCapsule({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, {lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)}, lua::Stack::read<float>(L, 6), ShapeBinding::readOptions(L, 7)));
+int BodyBinding::getChildCount(lua_State* L) {
+    lua::Stack::push(L, static_cast<lua_Integer>(check(L).getChildCount()));
+    return 1;
 }
 
-int BodyBinding::addSegment(lua_State* L) {
-    return pushNewShape(L, check(L).addSegment({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, {lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)}, ShapeBinding::readOptions(L, 6)));
+// Adds a child with `addChild(shape, {position, rotation, sensor, ...})`, whose material and filter keys give it values of its own, and returns its index.
+int BodyBinding::addChild(lua_State* L) {
+    haylen::physics2d::Body2D& body = check(L);
+    std::shared_ptr<const haylen::physics2d::CollisionShape2D> shape = CollisionShape2DBinding::check(L, 2);
+    haylen::physics2d::CollisionShape2D::Child child{.shape = shape};
+    if (!lua_isnoneornil(L, 3)) {
+        child = CollisionShape2DBinding::readChild(L, 3, std::move(shape));
+    }
+
+    lua::Stack::push(L, static_cast<lua_Integer>(body.addChild(child) + 1));
+    return 1;
 }
 
-int BodyBinding::addPolygon(lua_State* L) {
-    return pushNewShapes(L, check(L).addPolygon(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2), ShapeBinding::readOptions(L, 3)));
+int BodyBinding::removeChild(lua_State* L) {
+    haylen::physics2d::Body2D& body = check(L);
+    body.removeChild(checkChild(L, body, 2));
+    return 0;
 }
 
-int BodyBinding::addChain(lua_State* L) {
-    return pushNewShapes(L, check(L).addChain(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2), lua_toboolean(L, 3) != 0, ShapeBinding::readOptions(L, 4)));
+template <float haylen::physics2d::Material2D::* Field> int BodyBinding::getMaterial(lua_State* L) {
+    lua::Stack::push(L, check(L).getMaterial().*Field);
+    return 1;
 }
 
-int BodyBinding::shapes(lua_State* L) {
-    return pushNewShapes(L, check(L).getShapes());
+template <float haylen::physics2d::Material2D::* Field> int BodyBinding::setMaterial(lua_State* L) {
+    haylen::physics2d::Body2D& body = check(L);
+    haylen::physics2d::Material2D material = body.getMaterial();
+    material.*Field = lua::Stack::read<float>(L, 3);
+    body.setMaterial(material);
+    return 0;
+}
+
+int BodyBinding::getOneWay(lua_State* L) {
+    const std::optional<haylen::math::Vec2> oneWay = check(L).getMaterial().oneWay;
+    if (!oneWay.has_value()) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Stack::push(L, *oneWay);
+    return 1;
+}
+
+int BodyBinding::setOneWay(lua_State* L) {
+    haylen::physics2d::Body2D& body = check(L);
+    haylen::physics2d::Material2D material = body.getMaterial();
+    material.oneWay.reset();
+    if (!lua_isnil(L, 3)) {
+        material.oneWay = lua::Stack::read<haylen::math::Vec2>(L, 3);
+    }
+
+    body.setMaterial(material);
+    return 0;
+}
+
+int BodyBinding::getCategory(lua_State* L) {
+    lua::Stack::push(L, static_cast<lua_Integer>(check(L).getFilter().category));
+    return 1;
+}
+
+int BodyBinding::setCategory(lua_State* L) {
+    haylen::physics2d::Body2D& body = check(L);
+    haylen::physics2d::CollisionFilter2D filter = body.getFilter();
+    filter.category = static_cast<std::uint64_t>(luaL_checkinteger(L, 3));
+    body.setFilter(filter);
+    return 0;
+}
+
+int BodyBinding::getMask(lua_State* L) {
+    lua::Stack::push(L, static_cast<lua_Integer>(check(L).getFilter().mask));
+    return 1;
+}
+
+int BodyBinding::setMask(lua_State* L) {
+    haylen::physics2d::Body2D& body = check(L);
+    haylen::physics2d::CollisionFilter2D filter = body.getFilter();
+    filter.mask = static_cast<std::uint64_t>(luaL_checkinteger(L, 3));
+    body.setFilter(filter);
+    return 0;
+}
+
+int BodyBinding::getGroup(lua_State* L) {
+    lua::Stack::push(L, check(L).getFilter().group);
+    return 1;
+}
+
+int BodyBinding::setGroup(lua_State* L) {
+    haylen::physics2d::Body2D& body = check(L);
+    haylen::physics2d::CollisionFilter2D filter = body.getFilter();
+    filter.group = lua::Stack::read<int>(L, 3);
+    body.setFilter(filter);
+    return 0;
+}
+
+int BodyBinding::isSensor(lua_State* L) {
+    lua::Stack::push(L, check(L).isSensor());
+    return 1;
+}
+
+int BodyBinding::setSensor(lua_State* L) {
+    check(L).setSensor(lua::Stack::read<bool>(L, 3));
+    return 0;
+}
+
+template <bool haylen::physics2d::Body2D::Events::* Field> int BodyBinding::getEvent(lua_State* L) {
+    lua::Stack::push(L, check(L).getEvents().*Field);
+    return 1;
+}
+
+template <bool haylen::physics2d::Body2D::Events::* Field> int BodyBinding::setEvent(lua_State* L) {
+    haylen::physics2d::Body2D& body = check(L);
+    haylen::physics2d::Body2D::Events events = body.getEvents();
+    events.*Field = lua::Stack::read<bool>(L, 3);
+    body.setEvents(events);
+    return 0;
+}
+
+int BodyBinding::getBounds(lua_State* L) {
+    lua::Stack::push(L, check(L).getBounds());
+    return 1;
+}
+
+// Lists the bodies inside the sensor parts of the body now, each once.
+int BodyBinding::overlaps(lua_State* L) {
+    const std::vector<haylen::physics2d::Body2D> found = check(L).getOverlaps();
+    lua_getiuservalue(L, 1, 1);
+    Physics2DBinding::pushList(L, -1, found);
+    return 1;
 }
 
 int BodyBinding::outlines(lua_State* L) {
-    const std::vector<haylen::physics2d::Shape::Outline> found = check(L).getOutlines();
+    const std::vector<haylen::physics2d::Body2D::Outline> found = check(L).getOutlines();
     lua_createtable(L, static_cast<int>(found.size()), 0);
     for (std::size_t index = 0; index < found.size(); ++index) {
-        ShapeBinding::pushOutline(L, found[index]);
+        CollisionShape2DBinding::pushOutline(L, found[index]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
@@ -518,7 +645,7 @@ int BodyBinding::equal(lua_State* L) {
 }
 
 void BodyBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Body2D>>(L).function("addBox", &lua::Binding::native<&addBox>).function("addCircle", &lua::Binding::native<&addCircle>).function("addCapsule", &lua::Binding::native<&addCapsule>).function("addSegment", &lua::Binding::native<&addSegment>).function("addPolygon", &lua::Binding::native<&addPolygon>).function("addChain", &lua::Binding::native<&addChain>).function("shapes", &lua::Binding::native<&shapes>).function("outlines", &lua::Binding::native<&outlines>).function("occluders", &lua::Binding::native<&occluders>).function("applyForce", &lua::Binding::native<&applyForce>).function("applyImpulse", &lua::Binding::native<&applyImpulse>).function("applyTorque", &lua::Binding::native<&applyTorque>).function("applyAngularImpulse", &lua::Binding::native<&applyAngularImpulse>).function("setTransform", &lua::Binding::native<&setTransform>).function("moveTo", &lua::Binding::native<&moveTo>).function("velocityAt", &lua::Binding::native<&velocityAt>).function("resetMass", &lua::Binding::native<&resetMass>).function("dropThrough", &lua::Binding::native<&dropThrough>).function("contacts", &lua::Binding::native<&contacts>).function("renderTransform", &lua::Binding::native<&renderTransform>).function("destroy", &lua::Binding::native<&destroy>).function("moveToWorld", &lua::Binding::native<&moveToWorld>).property("valid", &isValid).property("world", &getWorld).property("type", &lua::Binding::native<&getType>, &lua::Binding::native<&setType>).property("x", &lua::Binding::native<&getX>, &lua::Binding::native<&setX>).property("y", &lua::Binding::native<&getY>, &lua::Binding::native<&setY>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("angularVelocity", &lua::Binding::native<&getAngularVelocity>, &lua::Binding::native<&setAngularVelocity>).property("mass", &lua::Binding::native<&getMass>, &lua::Binding::native<&setMass>).property("centerOfMass", &lua::Binding::native<&getCenterOfMass>, &lua::Binding::native<&setCenterOfMass>).property("inertia", &lua::Binding::native<&getInertia>, &lua::Binding::native<&setInertia>).property("worldCenter", &lua::Binding::native<&getWorldCenter>).property("sleepEnabled", &lua::Binding::native<&isSleepEnabled>, &lua::Binding::native<&setSleepEnabled>).property("sleepThreshold", &lua::Binding::native<&getSleepThreshold>, &lua::Binding::native<&setSleepThreshold>).property("awake", &lua::Binding::native<&isAwake>, &lua::Binding::native<&setAwake>).property("enabled", &lua::Binding::native<&isEnabled>, &lua::Binding::native<&setEnabled>).property("linearDamping", &lua::Binding::native<&getLinearDamping>, &lua::Binding::native<&setLinearDamping>).property("angularDamping", &lua::Binding::native<&getAngularDamping>, &lua::Binding::native<&setAngularDamping>).property("gravityScale", &lua::Binding::native<&getGravityScale>, &lua::Binding::native<&setGravityScale>).property("lockX", &lua::Binding::native<&isLockedX>, &lua::Binding::native<&setLockedX>).property("lockY", &lua::Binding::native<&isLockedY>, &lua::Binding::native<&setLockedY>).property("lockRotation", &lua::Binding::native<&isRotationLocked>, &lua::Binding::native<&setRotationLocked>).property("droppingThrough", &lua::Binding::native<&isDroppingThrough>).property("bullet", &lua::Binding::native<&isBullet>, &lua::Binding::native<&setBullet>).property("continuousThreshold", &lua::Binding::native<&getContinuousThreshold>, &lua::Binding::native<&setContinuousThreshold>).property("data", &lua::Binding::native<&getData>, &lua::Binding::native<&setData>).meta("__eq", &equal).install();
+    lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Body2D>>(L).function("addChild", &lua::Binding::native<&addChild>).function("removeChild", &lua::Binding::native<&removeChild>).function("overlaps", &lua::Binding::native<&overlaps>).function("outlines", &lua::Binding::native<&outlines>).function("occluders", &lua::Binding::native<&occluders>).function("applyForce", &lua::Binding::native<&applyForce>).function("applyImpulse", &lua::Binding::native<&applyImpulse>).function("applyTorque", &lua::Binding::native<&applyTorque>).function("applyAngularImpulse", &lua::Binding::native<&applyAngularImpulse>).function("setTransform", &lua::Binding::native<&setTransform>).function("moveTo", &lua::Binding::native<&moveTo>).function("velocityAt", &lua::Binding::native<&velocityAt>).function("resetMass", &lua::Binding::native<&resetMass>).function("dropThrough", &lua::Binding::native<&dropThrough>).function("contacts", &lua::Binding::native<&contacts>).function("renderTransform", &lua::Binding::native<&renderTransform>).function("destroy", &lua::Binding::native<&destroy>).function("moveToWorld", &lua::Binding::native<&moveToWorld>).property("valid", &isValid).property("world", &getWorld).property("type", &lua::Binding::native<&getType>, &lua::Binding::native<&setType>).property("x", &lua::Binding::native<&getX>, &lua::Binding::native<&setX>).property("y", &lua::Binding::native<&getY>, &lua::Binding::native<&setY>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("angularVelocity", &lua::Binding::native<&getAngularVelocity>, &lua::Binding::native<&setAngularVelocity>).property("mass", &lua::Binding::native<&getMass>, &lua::Binding::native<&setMass>).property("centerOfMass", &lua::Binding::native<&getCenterOfMass>, &lua::Binding::native<&setCenterOfMass>).property("inertia", &lua::Binding::native<&getInertia>, &lua::Binding::native<&setInertia>).property("worldCenter", &lua::Binding::native<&getWorldCenter>).property("sleepEnabled", &lua::Binding::native<&isSleepEnabled>, &lua::Binding::native<&setSleepEnabled>).property("sleepThreshold", &lua::Binding::native<&getSleepThreshold>, &lua::Binding::native<&setSleepThreshold>).property("awake", &lua::Binding::native<&isAwake>, &lua::Binding::native<&setAwake>).property("enabled", &lua::Binding::native<&isEnabled>, &lua::Binding::native<&setEnabled>).property("linearDamping", &lua::Binding::native<&getLinearDamping>, &lua::Binding::native<&setLinearDamping>).property("angularDamping", &lua::Binding::native<&getAngularDamping>, &lua::Binding::native<&setAngularDamping>).property("gravityScale", &lua::Binding::native<&getGravityScale>, &lua::Binding::native<&setGravityScale>).property("lockX", &lua::Binding::native<&isLockedX>, &lua::Binding::native<&setLockedX>).property("lockY", &lua::Binding::native<&isLockedY>, &lua::Binding::native<&setLockedY>).property("lockRotation", &lua::Binding::native<&isRotationLocked>, &lua::Binding::native<&setRotationLocked>).property("droppingThrough", &lua::Binding::native<&isDroppingThrough>).property("bullet", &lua::Binding::native<&isBullet>, &lua::Binding::native<&setBullet>).property("continuousThreshold", &lua::Binding::native<&getContinuousThreshold>, &lua::Binding::native<&setContinuousThreshold>).property("density", &lua::Binding::native<&getMaterial<&haylen::physics2d::Material2D::density>>, &lua::Binding::native<&setMaterial<&haylen::physics2d::Material2D::density>>).property("friction", &lua::Binding::native<&getMaterial<&haylen::physics2d::Material2D::friction>>, &lua::Binding::native<&setMaterial<&haylen::physics2d::Material2D::friction>>).property("restitution", &lua::Binding::native<&getMaterial<&haylen::physics2d::Material2D::restitution>>, &lua::Binding::native<&setMaterial<&haylen::physics2d::Material2D::restitution>>).property("rollingResistance", &lua::Binding::native<&getMaterial<&haylen::physics2d::Material2D::rollingResistance>>, &lua::Binding::native<&setMaterial<&haylen::physics2d::Material2D::rollingResistance>>).property("tangentSpeed", &lua::Binding::native<&getMaterial<&haylen::physics2d::Material2D::tangentSpeed>>, &lua::Binding::native<&setMaterial<&haylen::physics2d::Material2D::tangentSpeed>>).property("oneWay", &lua::Binding::native<&getOneWay>, &lua::Binding::native<&setOneWay>).property("category", &lua::Binding::native<&getCategory>, &lua::Binding::native<&setCategory>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).property("group", &lua::Binding::native<&getGroup>, &lua::Binding::native<&setGroup>).property("sensor", &lua::Binding::native<&isSensor>, &lua::Binding::native<&setSensor>).property("contactEvents", &lua::Binding::native<&getEvent<&haylen::physics2d::Body2D::Events::contact>>, &lua::Binding::native<&setEvent<&haylen::physics2d::Body2D::Events::contact>>).property("hitEvents", &lua::Binding::native<&getEvent<&haylen::physics2d::Body2D::Events::hit>>, &lua::Binding::native<&setEvent<&haylen::physics2d::Body2D::Events::hit>>).property("sensorEvents", &lua::Binding::native<&getEvent<&haylen::physics2d::Body2D::Events::sensor>>, &lua::Binding::native<&setEvent<&haylen::physics2d::Body2D::Events::sensor>>).property("shape", &lua::Binding::native<&getShape>, &lua::Binding::native<&setShape>).property("childCount", &lua::Binding::native<&getChildCount>).property("bounds", &lua::Binding::native<&getBounds>).property("data", &lua::Binding::native<&getData>, &lua::Binding::native<&setData>).meta("__eq", &equal).install();
 }
 
 } // namespace haylen::lua::physics2d

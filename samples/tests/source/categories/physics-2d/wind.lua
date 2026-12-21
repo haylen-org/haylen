@@ -18,7 +18,7 @@ local fan = physics2d.newForceField(world, {kind = 'directional', x = -175, y = 
     direction = {1, 0}, strength = 14, acceleration = false})
 fan.strength = 14 * (1 + 0.9 * noise:perlin(time * 0.6, 7))  -- A gust.
 physics2d.newForceField(world, {kind = 'vortex', x = 450, y = -140, radius = 150, strength = 7, acceleration = false})
-leaf:addBox(34, 10, {density = 0.1})  -- The same force throws a leaf far and leaves a crate still.]]
+world:addBody({shape = physics2d.newBox({34, 10}), density = 0.1})  -- The same force throws a leaf far and leaves a crate still.]]
 
 Wind.ground = 390
 Wind.wall = 790
@@ -31,6 +31,7 @@ Wind.fans = {
 Wind.vortexSpot = {450, -140, 150}
 Wind.leafColors = {{'#FF7BC74D', '#FF4E9A32'}, {'#FFFFC93C', '#FFD99A12'}, {'#FFFF9A3C', '#FFD06E1E'}, {'#FFF0473E', '#FFB9302A'}}
 Wind.maxLeaves = 40
+Wind.leafShape = physics2d.newBox({34, 10})
 -- The stone pillars at the sides end in capitals this far above the ground, under the top of the stage.
 Wind.pillarTop = -285
 -- A gust is a streak of this many points along its fan, and every fan blows this many at a time.
@@ -85,10 +86,11 @@ function Wind:build()
     self.bodies, self.leaves, self.balloons = {}, {}, {}
 
     local yard = self.world:addBody({type = 'static'})
-    yard:addBox(4000, 40, {offsetY = Wind.ground + 20})
-    yard:addBox(1600, 20, {offsetY = -430})
-    yard:addBox(40, 900, {offsetX = -Wind.wall - 20, offsetY = 0})
-    yard:addBox(40, 900, {offsetX = Wind.wall + 20, offsetY = 0})
+    local wall = physics2d.newBox({40, 900})
+    yard:addChild(physics2d.newBox({4000, 40}), {position = {0, Wind.ground + 20}})
+    yard:addChild(physics2d.newBox({1600, 20}), {position = {0, -430}})
+    yard:addChild(wall, {position = {-Wind.wall - 20, 0}})
+    yard:addChild(wall, {position = {Wind.wall + 20, 0}})
 
     self.fanList = {}
     for _, spec in ipairs(Wind.fans) do
@@ -98,20 +100,17 @@ function Wind:build()
     local spot = Wind.vortexSpot
     self.vortex = physics2d.newForceField(self.world, {kind = 'vortex', x = spot[1], y = spot[2], radius = spot[3], strength = self.force / 2, acceleration = false, enabled = self.enabled.vortex})
 
-    local crate = self.world:addBody({x = -560, y = Wind.ground - 32})
-    crate:addBox(64, 64)
+    local crate = self.world:addBody({shape = physics2d.newBox({64, 64}), x = -560, y = Wind.ground - 32})
     Look.dress(crate, 'woodCrate')
-    local box = self.world:addBody({x = -400, y = Wind.ground - 30})
-    box:addBox(60, 60, {density = 0.05})
+    local box = self.world:addBody({shape = physics2d.newBox({60, 60}), density = 0.05, x = -400, y = Wind.ground - 30})
     Look.dress(box, Wind.cardboard)
     box.data.cardboard = true
-    local ball = self.world:addBody({x = -250, y = Wind.ground - 30})
-    ball:addCircle(30, {density = 0.08, restitution = 0.4})
+    local ball = self.world:addBody({shape = physics2d.newCircle(30), density = 0.08, restitution = 0.4, x = -250, y = Wind.ground - 30})
     Look.dress(ball, 'teal', {spin = true})
     self.bodies = {crate, box, ball}
+    local round = physics2d.newCircle(26)
     for index = 1, 4 do
-        local balloon = self.world:addBody({x = -500 + index * 150, y = -200, gravityScale = 0.1, linearDamping = 0.8})
-        balloon:addCircle(26, {density = 0.05})
+        local balloon = self.world:addBody({shape = round, density = 0.05, x = -500 + index * 150, y = -200, gravityScale = 0.1, linearDamping = 0.8})
         balloon.data = {balloon = Look.toys[index + 1]}
         self.balloons[#self.balloons + 1] = balloon
     end
@@ -143,8 +142,7 @@ end
 
 function Wind:dropLeaves(count)
     for _ = 1, count do
-        local leaf = self.world:addBody({x = self.random:range(-700, 300), y = self.random:range(-350, 100), rotation = self.random:range(0, math.pi), linearDamping = 3, angularDamping = 1.5})
-        leaf:addBox(34, 10, {density = 0.1})
+        local leaf = self.world:addBody({shape = Wind.leafShape, density = 0.1, x = self.random:range(-700, 300), y = self.random:range(-350, 100), rotation = self.random:range(0, math.pi), linearDamping = 3, angularDamping = 1.5})
         leaf.data = {colors = Wind.leafColors[self.random:integer(1, #Wind.leafColors)]}
         self.leaves[#self.leaves + 1] = leaf
         if #self.leaves > Wind.maxLeaves then

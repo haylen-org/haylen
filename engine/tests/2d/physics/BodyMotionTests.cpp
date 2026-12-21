@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <memory>
 #include <numbers>
 #include <stdexcept>
 #include <vector>
 
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
@@ -18,9 +20,7 @@ class BodyMotionTest : public ::testing::Test {
     }
 
     Body2D floor(float y) {
-        Body2D body = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, y}});
-        body.addBox({4000.0F, 20.0F});
-        return body;
+        return world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{4000.0F, 20.0F}}), .position = {0.0F, y}});
     }
 
     World2D world;
@@ -28,10 +28,8 @@ class BodyMotionTest : public ::testing::Test {
 
 TEST_F(BodyMotionTest, KinematicPlatformsMovedToTargetsCarryBodies) {
     // A platform driven by targets moves by velocity, so a crate on it rides along instead of falling through.
-    Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .position = {0.0F, 0.0F}});
-    platform.addBox({200.0F, 20.0F});
-    Body2D crate = world.addBody({.position = {0.0F, -26.0F}});
-    crate.addBox({32.0F, 32.0F});
+    Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 20.0F}}), .position = {0.0F, 0.0F}});
+    const Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .position = {0.0F, -26.0F}});
     simulate(0.5F);
 
     for (int step = 1; step <= 60; ++step) {
@@ -56,8 +54,7 @@ TEST_F(BodyMotionTest, KinematicPlatformsMovedToTargetsCarryBodies) {
 
 TEST_F(BodyMotionTest, ReportsTheVelocityOfWorldPoints) {
     World2D space({.gravity = {}});
-    Body2D wheel = space.addBody({.position = {0.0F, 0.0F}, .velocity = {10.0F, 0.0F}, .angularVelocity = 2.0F});
-    wheel.addCircle(50.0F);
+    const Body2D wheel = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{50.0F}), .position = {0.0F, 0.0F}, .velocity = {10.0F, 0.0F}, .angularVelocity = 2.0F});
     const math::Vec2 rim = wheel.getVelocityAt({0.0F, 50.0F});
     EXPECT_NEAR(rim.x, 10.0F - 100.0F, 0.01F);
     EXPECT_NEAR(rim.y, 0.0F, 0.01F);
@@ -66,8 +63,7 @@ TEST_F(BodyMotionTest, ReportsTheVelocityOfWorldPoints) {
 TEST_F(BodyMotionTest, LowCentersOfMassTurnBodiesUpright) {
     // A box whose center of mass sits under its bottom rights itself from a 60 degree tilt, like a keel.
     floor(200.0F);
-    Body2D tumbler = world.addBody({.position = {0.0F, 150.0F}, .rotation = std::numbers::pi_v<float> / 3.0F});
-    tumbler.addBox({60.0F, 60.0F});
+    Body2D tumbler = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 60.0F}}), .position = {0.0F, 150.0F}, .rotation = std::numbers::pi_v<float> / 3.0F});
     Body2D::MassData data = tumbler.getMassData();
     EXPECT_NEAR(data.center.y, 0.0F, 1e-3F);
     tumbler.setCenterOfMass({0.0F, 40.0F});
@@ -86,11 +82,10 @@ TEST_F(BodyMotionTest, LowCentersOfMassTurnBodiesUpright) {
 
 TEST_F(BodyMotionTest, RollingResistanceStopsBalls) {
     floor(100.0F);
-    Body2D rolling = world.addBody({.position = {-500.0F, 60.0F}, .velocity = {300.0F, 0.0F}});
-    rolling.addCircle(20.0F);
-    Body2D braked = world.addBody({.position = {500.0F, 60.0F}, .velocity = {300.0F, 0.0F}});
-    Shape tire = braked.addCircle(20.0F, {.rollingResistance = 0.3F});
-    EXPECT_FLOAT_EQ(tire.getRollingResistance(), 0.3F);
+    const std::shared_ptr<const CollisionShape2D> ball = CollisionShape2D::make(CollisionShape2D::Circle{20.0F});
+    const Body2D rolling = world.addBody({.shape = ball, .position = {-500.0F, 60.0F}, .velocity = {300.0F, 0.0F}});
+    const Body2D braked = world.addBody({.shape = ball, .material = {.rollingResistance = 0.3F}, .position = {500.0F, 60.0F}, .velocity = {300.0F, 0.0F}});
+    EXPECT_FLOAT_EQ(braked.getMaterial().rollingResistance, 0.3F);
     simulate(4.0F);
     EXPECT_GT(std::abs(rolling.getVelocity().x), 100.0F);
     EXPECT_LT(std::abs(braked.getVelocity().x), 5.0F);
@@ -98,10 +93,9 @@ TEST_F(BodyMotionTest, RollingResistanceStopsBalls) {
 
 TEST_F(BodyMotionTest, FastRotationLetsWheelsSpinPastAnEighthOfATurnPerStep) {
     World2D space({.gravity = {}});
-    Body2D slow = space.addBody({.angularVelocity = 100.0F});
-    slow.addCircle(10.0F);
-    Body2D fast = space.addBody({.angularVelocity = 100.0F, .fastRotation = true});
-    fast.addCircle(10.0F);
+    const std::shared_ptr<const CollisionShape2D> wheel = CollisionShape2D::make(CollisionShape2D::Circle{10.0F});
+    const Body2D slow = space.addBody({.shape = wheel, .angularVelocity = 100.0F});
+    const Body2D fast = space.addBody({.shape = wheel, .angularVelocity = 100.0F, .fastRotation = true});
     space.step(1.0F / 60.0F);
     EXPECT_LT(slow.getAngularVelocity(), 50.0F);
     EXPECT_NEAR(fast.getAngularVelocity(), 100.0F, 0.1F);
@@ -109,27 +103,24 @@ TEST_F(BodyMotionTest, FastRotationLetsWheelsSpinPastAnEighthOfATurnPerStep) {
 
 TEST_F(BodyMotionTest, ChangesMaterialsAndSleepWhileRunning) {
     // A box on a 30 degree ramp slides without friction and stays once its friction rises.
-    Body2D ramp = world.addBody({.type = Body2D::Type::Static, .rotation = std::numbers::pi_v<float> / 6.0F});
-    ramp.addBox({1000.0F, 20.0F});
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{1000.0F, 20.0F}}), .rotation = std::numbers::pi_v<float> / 6.0F});
     const math::Vec2 start{15.25F, -26.41F};
-    Body2D box = world.addBody({.position = start, .rotation = std::numbers::pi_v<float> / 6.0F});
-    Shape skin = box.addBox({40.0F, 40.0F}, {.friction = 0.0F});
+    Body2D box = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .material = {.friction = 0.0F}, .position = start, .rotation = std::numbers::pi_v<float> / 6.0F});
     simulate(0.5F);
     EXPECT_GT(math::Vec2::distance(start, box.getPosition()), 20.0F);
 
     box.setTransform(start, std::numbers::pi_v<float> / 6.0F);
     box.setVelocity({});
     box.setAngularVelocity(0.0F);
-    skin.setFriction(1.0F);
-    skin.setRestitution(0.2F);
-    skin.setDensity(3.0F);
-    EXPECT_FLOAT_EQ(skin.getFriction(), 1.0F);
-    EXPECT_FLOAT_EQ(skin.getRestitution(), 0.2F);
-    EXPECT_FLOAT_EQ(skin.getDensity(), 3.0F);
+    box.setMaterial({.density = 3.0F, .friction = 1.0F, .restitution = 0.2F});
+    EXPECT_FLOAT_EQ(box.getMaterial().friction, 1.0F);
+    EXPECT_FLOAT_EQ(box.getMaterial().restitution, 0.2F);
+    EXPECT_FLOAT_EQ(box.getMaterial().density, 3.0F);
     EXPECT_NEAR(box.getMass(), 3.0F * 40.0F * 40.0F / (64.0F * 64.0F), 1e-3F);
     simulate(1.0F);
     EXPECT_LT(math::Vec2::distance(start, box.getPosition()), 2.0F);
-    EXPECT_THROW(skin.setFriction(-1.0F), std::invalid_argument);
+    EXPECT_THROW(box.setMaterial({.friction = -1.0F}), std::invalid_argument);
+    EXPECT_FLOAT_EQ(box.getMaterial().friction, 1.0F);
 
     box.setSleepThreshold(10.0F);
     EXPECT_NEAR(box.getSleepThreshold(), 10.0F, 1e-3F);
@@ -137,42 +128,45 @@ TEST_F(BodyMotionTest, ChangesMaterialsAndSleepWhileRunning) {
     EXPECT_FALSE(box.isSleepEnabled());
 }
 
-TEST_F(BodyMotionTest, ListsItsContactsAndTheShapesInsideSensors) {
+TEST_F(BodyMotionTest, ListsItsContactsAndTheBodiesInsideSensors) {
     floor(100.0F);
-    Body2D crate = world.addBody({.position = {0.0F, 70.0F}});
-    crate.addBox({40.0F, 40.0F});
-    Body2D zone = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 50.0F}});
-    Shape sensor = zone.addBox({200.0F, 40.0F}, {.sensor = true});
+    const Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .position = {0.0F, 70.0F}});
+    const Body2D zone = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 40.0F}}), .sensor = true, .position = {0.0F, 50.0F}});
     simulate(1.0F);
     const std::vector<ContactEvent2D> contacts = crate.getContacts();
     ASSERT_EQ(contacts.size(), 1U);
     EXPECT_EQ(contacts[0].first, crate);
     EXPECT_NEAR(contacts[0].normal.y, 1.0F, 1e-3F);
     EXPECT_GT(contacts[0].points[0].normalImpulse, 0.0F);
-    EXPECT_EQ(sensor.getOverlaps().size(), 1U);
-    EXPECT_THROW((void)contacts[0].secondShape.getOverlaps(), std::logic_error);
+    EXPECT_FALSE(contacts[0].firstShape.has_value());
+    EXPECT_FALSE(contacts[0].secondShape.has_value());
+    const std::vector<Body2D> visitors = zone.getOverlaps();
+    ASSERT_EQ(visitors.size(), 1U);
+    EXPECT_EQ(visitors[0], crate);
+    // A body without sensor parts holds nothing.
+    EXPECT_TRUE(crate.getOverlaps().empty());
 }
 
 TEST_F(BodyMotionTest, OpenChainsCollideAlongEveryListedSegment) {
     // A ball thrown at the last segment of an open chain, which Box2D would leave without collision, bounces back.
     World2D space({.gravity = {}});
-    Body2D walls = space.addBody({.type = Body2D::Type::Static});
-    walls.addChain(std::vector<math::Vec2>{{300.0F, 100.0F}, {100.0F, 100.0F}, {100.0F, -100.0F}}, false);
-    Body2D ball = space.addBody({.velocity = {400.0F, 0.0F}});
-    ball.addCircle(8.0F, {.restitution = 1.0F});
+    Body2D walls = space.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = {{300.0F, 100.0F}, {100.0F, 100.0F}, {100.0F, -100.0F}}})});
+    const Body2D ball = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{8.0F}), .material = {.restitution = 1.0F}, .velocity = {400.0F, 0.0F}});
 
     for (int step = 0; step < 60; ++step) {
         space.step(1.0F / 60.0F);
     }
 
     EXPECT_LT(ball.getPosition().x, 100.0F);
-    EXPECT_EQ(walls.getShapes().size(), 2U);
-    EXPECT_EQ(walls.getOutlines().front().points.size(), 3U);
-    EXPECT_THROW((void)walls.addChain(std::vector<math::Vec2>{{0.0F, 0.0F}}, false), std::invalid_argument);
+    const std::vector<Body2D::Outline> outlines = walls.getOutlines();
+    ASSERT_EQ(outlines.size(), 1U);
+    EXPECT_EQ(outlines.front().points.size(), 3U);
+    EXPECT_FALSE(outlines.front().closed);
+    EXPECT_THROW((void)CollisionShape2D::make(CollisionShape2D::Chain{.points = {{0.0F, 0.0F}}}), std::invalid_argument);
 
-    // Destroying a segment destroys the whole chain.
-    walls.getShapes().front().destroy();
-    EXPECT_TRUE(walls.getShapes().empty());
+    // Taking the shape away takes the whole chain.
+    walls.setShape(nullptr);
+    EXPECT_TRUE(walls.getOutlines().empty());
 }
 
 } // namespace haylen::physics2d

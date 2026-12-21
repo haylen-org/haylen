@@ -27,15 +27,14 @@ TEST_F(PhysicsFeaturesLuaTest, BuildsRopesBridgesRagdollsAndVehicles) {
         rope = physics2d.newRope(world, {from = {0, 0}, to = {100, 0}, segments = 5, startBody = hook, linearDamping = 1})
         bridge = physics2d.newBridge(world, {from = {200, 100}, to = {400, 100}, segments = 8, thickness = 6})
         doll = physics2d.newRagdoll(world, {x = 600, y = 0, height = 100, stiffness = 0.3, category = 2, mask = 1})
-        ground = world:addBody({type = 'static', x = 1000, y = 300})
-        ground:addBox(2000, 20)
+        ground = world:addBody({type = 'static', x = 1000, y = 300, shape = physics2d.newBox({2000, 20})})
         car = physics2d.newVehicle(world, {x = 900, y = 250, chassisWidth = 100, chassisHeight = 20, rearWheel = {-35, 15}, frontWheel = {35, 15}, drive = 'all'})
     )");
     // clang-format on
     EXPECT_EQ(lua("return #rope:bodies() .. ' ' .. #rope:joints() .. ' ' .. rope.segmentLength .. ' ' .. #rope:points() .. ' ' .. tostring(rope.valid)"), "5 6 20.0 6 true");
     EXPECT_EQ(lua("local segments = rope:segments() return #segments .. ' ' .. segments[1].x .. ' ' .. segments[1].length"), "5 10.0 20.0");
     EXPECT_EQ(lua("return #bridge:bodies() .. ' ' .. #bridge:joints()"), "8 10");
-    EXPECT_EQ(lua("local bodies = doll:bodies() return tostring(bodies.head ~= nil) .. ' ' .. tostring(doll:body('chest') == bodies.chest) .. ' ' .. #doll:joints() .. ' ' .. doll:body('head'):shapes()[1].category .. ' ' .. tostring(doll.mass > 0)"), "true true 10 2 true");
+    EXPECT_EQ(lua("local bodies = doll:bodies() return tostring(bodies.head ~= nil) .. ' ' .. tostring(doll:body('chest') == bodies.chest) .. ' ' .. #doll:joints() .. ' ' .. doll:body('head').category .. ' ' .. tostring(doll.mass > 0)"), "true true 10 2 true");
     EXPECT_EQ(lua("return car.drive .. ' ' .. #car:joints() .. ' ' .. tostring(car.chassis.valid) .. ' ' .. tostring(car.rearWheel.x < car.frontWheel.x)"), "all 2 true true");
 
     fixture.runLua("run(1) start = car.chassis.x car.throttle = 1 run(1)");
@@ -60,9 +59,9 @@ TEST_F(PhysicsFeaturesLuaTest, ReadsAndWritesTheTransformsOfBodiesInFramesThatAl
     // clang-format off
     fixture.runLua(R"(
         bodies = {}
+        local cube = physics2d.newBox({8, 8})
         for index = 1, 100 do
-            bodies[index] = world:addBody({x = index * 10, y = 0})
-            bodies[index]:addBox(8, 8)
+            bodies[index] = world:addBody({x = index * 10, y = 0, shape = cube})
         end
         places = require('haylen.collections').newFloatBuffer(3 * 100)
         require('haylen.scene').push({update = function()
@@ -83,39 +82,33 @@ TEST_F(PhysicsFeaturesLuaTest, MovesABodyToAnotherWorldWithItsData) {
     // clang-format off
     fixture.runLua(R"(
         space = physics2d.newWorld({gravity = {0, 0}})
-        floor = space:addBody({type = 'static', x = 0, y = 200})
-        floor:addBox(400, 20)
+        floor = space:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({400, 20})})
         touched = 0
         space:on('contactBegin', function() touched = touched + 1 end)
-        ball = world:addBody({x = 0, y = 0, vy = 300})
-        ball:addCircle(10, {restitution = 0.5})
+        ball = world:addBody({x = 0, y = 0, vy = 300, shape = physics2d.newCircle(10), restitution = 0.5})
         ball.data = {name = 'ball'}
         moved = ball:moveToWorld(space)
         for i = 1, 60 do space:step(1 / 60) end
     )");
     // clang-format on
     EXPECT_EQ(lua("return tostring(ball.valid) .. ' ' .. tostring(moved.valid) .. ' ' .. tostring(moved.world == space) .. ' ' .. moved.data.name"), "false true true ball");
-    EXPECT_EQ(lua("return tostring(touched > 0) .. ' ' .. moved:shapes()[1].restitution"), "true 0.5");
+    EXPECT_EQ(lua("return tostring(touched > 0) .. ' ' .. moved.restitution .. ' ' .. moved.shape.kind"), "true 0.5 circle");
     EXPECT_EQ(lua("local ok, message = pcall(moved.moveToWorld, moved, space) return message"), "A body moves only to another world.");
 }
 
 TEST_F(PhysicsFeaturesLuaTest, OneWayPlatformsAndConveyors) {
     // clang-format off
     fixture.runLua(R"(
-        platform = world:addBody({type = 'static', x = 0, y = 0})
-        surface = platform:addBox(200, 10, {oneWay = {0, -1}})
-        ball = world:addBody({x = 0, y = 60, vy = -700})
-        ball:addCircle(8)
-        belt = world:addBody({type = 'static', x = 5000, y = 0})
-        conveyor = belt:addBox(2000, 10, {friction = 0.8, tangentSpeed = 100})
-        crate = world:addBody({x = 5000, y = -20})
-        crate:addBox(20, 20)
+        platform = world:addBody({type = 'static', x = 0, y = 0, shape = physics2d.newBox({200, 10}), oneWay = {0, -1}})
+        ball = world:addBody({x = 0, y = 60, vy = -700, shape = physics2d.newCircle(8)})
+        belt = world:addBody({type = 'static', x = 5000, y = 0, shape = physics2d.newBox({2000, 10}), friction = 0.8, tangentSpeed = 100})
+        crate = world:addBody({x = 5000, y = -20, shape = physics2d.newBox({20, 20})})
         run(2.5)
     )");
     // clang-format on
-    EXPECT_EQ(lua("return surface.oneWay.y .. ' ' .. tostring(ball.y < -5) .. ' ' .. conveyor.tangentSpeed"), "-1.0 true 100.0");
+    EXPECT_EQ(lua("return platform.oneWay.y .. ' ' .. tostring(ball.y < -5) .. ' ' .. belt.tangentSpeed"), "-1.0 true 100.0");
     EXPECT_EQ(lua("return tostring(crate.x > 5100)"), "true");
-    EXPECT_EQ(lua("surface.oneWay = nil conveyor.tangentSpeed = 0 return tostring(surface.oneWay) .. ' ' .. conveyor.tangentSpeed"), "nil 0.0");
+    EXPECT_EQ(lua("platform.oneWay = nil belt.tangentSpeed = 0 return tostring(platform.oneWay) .. ' ' .. belt.tangentSpeed"), "nil 0.0");
 }
 
 TEST_F(PhysicsFeaturesLuaTest, CarvesTerrainAndBreaksBodies) {
@@ -124,8 +117,7 @@ TEST_F(PhysicsFeaturesLuaTest, CarvesTerrainAndBreaksBodies) {
         terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8, chunkSize = 16})
         terrain.samples = function(column, row) return row >= 16 and 1 or 0 end
         built = terrain:update()
-        crate = world:addBody({x = 200, y = 100})
-        crate:addBox(20, 20)
+        crate = world:addBody({x = 200, y = 100, shape = physics2d.newBox({20, 20})})
         run(1)
     )");
     // clang-format on
@@ -152,8 +144,7 @@ TEST_F(PhysicsFeaturesLuaTest, CarvesTerrainAndBreaksBodies) {
 
     // clang-format off
     fixture.runLua(R"(
-        glass = world:addBody({x = 300, y = -200})
-        glass:addBox(60, 40)
+        glass = world:addBody({x = 300, y = -200, shape = physics2d.newBox({60, 40})})
         pieces = physics2d.fracture(glass, {pieces = 6, impact = {310, -200}, seed = 3})
         parts = physics2d.splitPolygon({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {pieces = 5, seed = 2, minimumArea = 0})
         area = 0
@@ -163,41 +154,45 @@ TEST_F(PhysicsFeaturesLuaTest, CarvesTerrainAndBreaksBodies) {
     EXPECT_EQ(lua("return tostring(#pieces >= 4) .. ' ' .. tostring(glass.valid) .. ' ' .. tostring(pieces[1].valid) .. ' ' .. #parts .. ' ' .. math.floor(area + 0.5)"), "true false true 5 10000");
     EXPECT_NE(lua("physics2d.newTerrain(world, {columns = 1})").find("at least 2 by 2"), std::string::npos);
     EXPECT_NE(lua("terrain.samples = {1, 2}").find("The terrain needs one value per sample."), std::string::npos);
-    EXPECT_NE(lua("physics2d.newTerrain(world, {friction = -1})").find("A physics shape needs a finite density, friction, restitution and rolling resistance of zero or more."), std::string::npos);
+    EXPECT_NE(lua("physics2d.newTerrain(world, {friction = -1})").find("A physics material needs a finite density, friction, restitution and rolling resistance of zero or more."), std::string::npos);
     EXPECT_NE(lua("physics2d.explode(world, {x = 0, y = 0, radius = 10, falloff = 'cubic'})").find("unknown value 'cubic'"), std::string::npos);
 }
 
-TEST_F(PhysicsFeaturesLuaTest, ReadsTheGeometryOfShapesForDrawing) {
+// Every part of a body draws as one outline in the world, a chain as one outline of all its segments.
+TEST_F(PhysicsFeaturesLuaTest, ReadsTheOutlinesOfBodiesForDrawing) {
     // clang-format off
     fixture.runLua(R"(
-        body = world:addBody({type = 'static', x = 100, y = 50})
-        box = body:addBox(40, 20)
-        ball = body:addCircle(12, {offsetY = 30})
-        pill = body:addCapsule(0, -10, 0, 10, 6)
-        line = body:addSegment(-50, 0, 50, 0)
-        ground = world:addBody({type = 'static'})
-        ground:addChain({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, true)
-        glass = world:addBody({x = 300, y = -200})
-        glass:addBox(64, 64)
+        body = world:addBody({type = 'static', x = 100, y = 50, shape = physics2d.newCompound({
+            {shape = physics2d.newBox({40, 20})},
+            {shape = physics2d.newCircle(12), position = {0, 30}},
+            {shape = physics2d.newCapsule({0, -10}, {0, 10}, 6)},
+            {shape = physics2d.newSegment({-50, 0}, {50, 0})},
+        })})
+        ground = world:addBody({type = 'static', shape = physics2d.newChain({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {loop = true})})
+        glass = world:addBody({x = 300, y = -200, shape = physics2d.newBox({64, 64})})
         pieces = physics2d.fracture(glass)
+        function find(count, closed)
+            for _, outline in ipairs(body:outlines()) do
+                if #outline.points == count and outline.closed == closed then return outline end
+            end
+        end
+        function round(value) return math.floor(value + 0.5) end
     )");
     // clang-format on
-    EXPECT_EQ(lua("local corner, placed = box.points[1], box.worldPoints[1] return box.kind .. ' ' .. #box.points .. ' ' .. box.radius .. ' ' .. math.abs(corner.x) .. ',' .. math.abs(corner.y) .. ' ' .. placed.x - corner.x .. ',' .. placed.y - corner.y"), "polygon 4 0.0 20.0,10.0 100.0,50.0");
-    EXPECT_EQ(lua("return ball.kind .. ' ' .. ball.points[1].y .. ' ' .. ball.worldPoints[1].x .. ',' .. ball.worldPoints[1].y .. ' ' .. ball.radius"), "circle 30.0 100.0,80.0 12.0");
-    EXPECT_EQ(lua("return pill.kind .. ' ' .. #pill.points .. ' ' .. pill.radius .. ' ' .. line.kind .. ' ' .. line.worldPoints[2].x .. ' ' .. tostring(line:outline().closed)"), "capsule 2 6.0 segment 150.0 false");
-    EXPECT_EQ(lua("local outline = ball:outline() return #outline.points .. ' ' .. tostring(outline.closed) .. ' ' .. #body:outlines()"), "16 true 4");
-    EXPECT_EQ(lua("local outlines = ground:outlines() return #outlines .. ' ' .. #outlines[1].points .. ' ' .. tostring(outlines[1].closed) .. ' ' .. ground:shapes()[1].kind"), "1 4 true chainSegment");
+    EXPECT_EQ(lua("return #body:outlines() .. ' ' .. body.shape.kind .. ' ' .. body.childCount"), "4 compound 4");
+    EXPECT_EQ(lua("local low, high = {x = math.huge, y = math.huge}, {x = -math.huge, y = -math.huge} for _, p in ipairs(find(4, true).points) do low.x, low.y, high.x, high.y = math.min(low.x, p.x), math.min(low.y, p.y), math.max(high.x, p.x), math.max(high.y, p.y) end return round(low.x) .. ',' .. round(low.y) .. ' ' .. round(high.x) .. ',' .. round(high.y)"), "80,40 120,60");
+    EXPECT_EQ(lua("local x, y = 0, 0 local points = find(16, true).points for _, p in ipairs(points) do x, y = x + p.x / #points, y + p.y / #points end return round(x) .. ',' .. round(y)"), "100,80");
+    EXPECT_EQ(lua("local line = find(2, false).points return round(line[1].x) .. ' ' .. round(line[2].x) .. ' ' .. tostring(find(18, true) ~= nil)"), "50 150 true");
+    EXPECT_EQ(lua("local outlines = ground:outlines() return #outlines .. ' ' .. #outlines[1].points .. ' ' .. tostring(outlines[1].closed) .. ' ' .. ground.shape.kind"), "1 4 true chain");
 
-    // The pieces of a fracture are polygons whose outlines draw them where they are.
-    EXPECT_EQ(lua("local shape = pieces[1]:shapes()[1] local outline = pieces[1]:outlines()[1] return shape.kind .. ' ' .. tostring(#shape.points >= 3) .. ' ' .. tostring(outline.closed) .. ' ' .. tostring(#outline.points == #shape.worldPoints)"), "polygon true true true");
-    EXPECT_NE(lua("local shape = box box:destroy() return shape.points").find("The shape was destroyed."), std::string::npos);
+    // The pieces of a fracture are compounds of polygons whose outlines draw them where they are.
+    EXPECT_EQ(lua("local outline = pieces[1]:outlines()[1] return pieces[1].shape.kind .. ' ' .. tostring(pieces[1].childCount >= 1) .. ' ' .. tostring(outline.closed) .. ' ' .. tostring(#outline.points >= 3)"), "compound true true true");
 }
 
 TEST_F(PhysicsFeaturesLuaTest, FluidsExposePositionsInBulk) {
     // clang-format off
     fixture.runLua(R"(
-        floor = world:addBody({type = 'static', x = 0, y = 200})
-        floor:addBox(400, 20)
+        floor = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({400, 20})})
         water = physics2d.newFluid(world, {radius = 4, smoothingRadius = 16, maxParticles = 100, viscosity = 0.2, iterations = 2, gravityScale = 1})
         added = water:fill({-40, 0, 80, 40})
         spawned = water:spawn(0, -50, 0, 10)
@@ -231,8 +226,7 @@ TEST_F(PhysicsFeaturesLuaTest, ReleasesTheDataOfBodiesHoweverTheyAreDestroyed) {
     // clang-format off
     fixture.runLua(R"(
         released = setmetatable({}, {__mode = 'v'})
-        local glass = world:addBody({x = 0, y = -500})
-        glass:addBox(40, 40)
+        local glass = world:addBody({x = 0, y = -500, shape = physics2d.newBox({40, 40})})
         glass.data = {}
         released.glass = glass.data
         local rope = physics2d.newRope(world, {from = {0, -800}, to = {100, -800}, segments = 2})
@@ -258,10 +252,8 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     // clang-format off
     fixture.runLua(R"(
         tuned = physics2d.newWorld({gravity = {0, 980}, subSteps = 6, threads = 2, continuous = false, sleepEnabled = false, interpolate = true, contactHertz = 40, contactDampingRatio = 5, contactPushSpeed = 300, maxSpeed = 50000, restitutionThreshold = 10, hitThreshold = 20})
-        floor = tuned:addBody({type = 'static', x = 0, y = 100})
-        floor:addBox(1000, 20)
-        crate = tuned:addBody({x = 0, y = 0, fastRotation = true, sleepThreshold = 4})
-        crate:addBox(20, 20)
+        floor = tuned:addBody({type = 'static', x = 0, y = 100, shape = physics2d.newBox({1000, 20})})
+        crate = tuned:addBody({x = 0, y = 0, fastRotation = true, sleepThreshold = 4, shape = physics2d.newBox({20, 20})})
         for i = 1, 30 do tuned:step(1 / 60) end
     )");
     // clang-format on
@@ -283,14 +275,12 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     fixture.runLua(R"(
         broken = nil
         holder = tuned:addBody({type = 'static', x = 400, y = -100})
-        shelf = tuned:addBody({x = 400, y = -60})
-        shelf:addBox(40, 10)
+        shelf = tuned:addBody({x = 400, y = -60, shape = physics2d.newBox({40, 10})})
         weld = tuned:addJoint('weld', holder, shelf, {ax = 400, ay = -100, breakForce = shelf.mass * 980 * 5})
         tuned:on('jointBreak', function(joint, info) broken = {valid = joint.valid, a = info.first, force = math.abs(info.force.y)} end)
         for i = 1, 10 do tuned:step(1 / 60) end
         intact = weld.valid
-        anvil = tuned:addBody({x = 400, y = -150})
-        anvil:addBox(40, 40, {density = 20})
+        anvil = tuned:addBody({x = 400, y = -150, shape = physics2d.newBox({40, 40}), density = 20})
         for i = 1, 60 do tuned:step(1 / 60) end
     )");
     // clang-format on
@@ -302,24 +292,20 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     EXPECT_NE(lua("physics2d.newWorld():readTransforms({}, require('haylen.collections').newFloatBuffer(3), 1, true)").find("interpolation"), std::string::npos);
 }
 
-TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesShapesAndJointsWhileRunning) {
+TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesAndJointsWhileRunning) {
     // clang-format off
     fixture.runLua(R"(
-        ground = world:addBody({type = 'static', x = 0, y = 100})
-        surface = ground:addBox(2000, 20, {rollingResistance = 0.1, contactEvents = false, hitEvents = false, sensorEvents = true})
-        box = world:addBody({x = 0, y = 70})
-        skin = box:addBox(40, 40)
-        zone = world:addBody({type = 'static', x = 0, y = 50})
-        trigger = zone:addBox(200, 40, {sensor = true})
-        platform = world:addBody({type = 'kinematic', x = 500, y = 0})
-        platform:addBox(100, 10, {oneWay = {0, -1}})
+        ground = world:addBody({type = 'static', x = 0, y = 100, shape = physics2d.newBox({2000, 20}), rollingResistance = 0.1, contactEvents = false, hitEvents = false, sensorEvents = true})
+        box = world:addBody({x = 0, y = 70, shape = physics2d.newBox({40, 40})})
+        zone = world:addBody({type = 'static', x = 0, y = 50, shape = physics2d.newBox({200, 40}), sensor = true})
+        platform = world:addBody({type = 'kinematic', x = 500, y = 0, shape = physics2d.newBox({100, 10}), oneWay = {0, -1}})
         run(1)
     )");
     // clang-format on
-    EXPECT_EQ(lua("return string.format('%.2f', surface.rollingResistance) .. ' ' .. tostring(surface.contactEvents) .. ' ' .. tostring(surface.hitEvents) .. ' ' .. tostring(surface.sensorEvents)"), "0.10 false false true");
-    EXPECT_EQ(lua("skin.friction = 0.2 skin.restitution = 0.3 skin.density = 2 skin.rollingResistance = 0.05 skin.hitEvents = false return string.format('%.2f %.2f %.2f %.2f ', skin.friction, skin.restitution, skin.density, skin.rollingResistance) .. tostring(skin.hitEvents)"), "0.20 0.30 2.00 0.05 false");
-    EXPECT_EQ(lua("local contacts = box:contacts() return #contacts .. ' ' .. tostring(contacts[1].second == ground) .. ' ' .. tostring(contacts[1].secondShape == surface) .. ' ' .. contacts[1].normal.y .. ' ' .. tostring(contacts[1].points[1].normalImpulse > 0)"), "1 true true 1.0 true");
-    EXPECT_EQ(lua("local inside = trigger:overlaps() return #inside .. ' ' .. tostring(inside[1].body == box)"), "1 true");
+    EXPECT_EQ(lua("return string.format('%.2f', ground.rollingResistance) .. ' ' .. tostring(ground.contactEvents) .. ' ' .. tostring(ground.hitEvents) .. ' ' .. tostring(ground.sensorEvents)"), "0.10 false false true");
+    EXPECT_EQ(lua("box.friction = 0.2 box.restitution = 0.3 box.density = 2 box.rollingResistance = 0.05 box.hitEvents = false return string.format('%.2f %.2f %.2f %.2f ', box.friction, box.restitution, box.density, box.rollingResistance) .. tostring(box.hitEvents)"), "0.20 0.30 2.00 0.05 false");
+    EXPECT_EQ(lua("local contacts = box:contacts() return #contacts .. ' ' .. tostring(contacts[1].second == ground) .. ' ' .. tostring(contacts[1].secondShape) .. ' ' .. contacts[1].normal.y .. ' ' .. tostring(contacts[1].points[1].normalImpulse > 0)"), "1 true nil 1.0 true");
+    EXPECT_EQ(lua("local inside = zone:overlaps() return #inside .. ' ' .. tostring(inside[1] == box) .. ' ' .. #box:overlaps()"), "1 true 0");
 
     EXPECT_EQ(lua("local mass = box.mass box.mass = mass * 2 return tostring(math.abs(box.mass - mass * 2) < 1e-4) .. ' ' .. tostring(box.inertia > 0)"), "true true");
     EXPECT_EQ(lua("box.centerOfMass = {0, 10} local center = box.centerOfMass return center.y .. ' ' .. math.floor(box.worldCenter.y - box.y + 0.5)"), "10.0 10");
@@ -356,18 +342,15 @@ TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesShapesAndJointsWhileRunning) {
     EXPECT_NE(lua("hinge:destroy() return hinge.hertz").find("The physics joint was destroyed."), std::string::npos);
     EXPECT_NE(lua("box.mass = -1").find("A physics body needs a finite mass"), std::string::npos);
     EXPECT_NE(lua("box:moveTo(0, 0, 0, 0)").find("A physics body moves to a target over a positive time."), std::string::npos);
-    EXPECT_NE(lua("return skin:overlaps()").find("Only sensor shapes have overlaps."), std::string::npos);
-    EXPECT_NE(lua("skin.friction = -1").find("A physics shape needs a finite density"), std::string::npos);
+    EXPECT_NE(lua("box.friction = -1").find("A physics material needs a finite density"), std::string::npos);
     EXPECT_NE(lua("world:addBody({spin = 1})").find("Unknown option \"spin\""), std::string::npos);
 }
 
 TEST_F(PhysicsFeaturesLuaTest, MovesCharactersAndDragsBodies) {
     // clang-format off
     fixture.runLua(R"(
-        ground = world:addBody({type = 'static', x = 0, y = 100})
-        ground:addBox(2000, 20)
-        step = world:addBody({type = 'static', x = 300, y = 82})
-        step:addBox(200, 16)
+        ground = world:addBody({type = 'static', x = 0, y = 100, shape = physics2d.newBox({2000, 20})})
+        step = world:addBody({type = 'static', x = 300, y = 82, shape = physics2d.newBox({200, 16})})
         hero = world:addCharacter({position = {0, 60}, radius = 12, height = 48, stepHeight = 20, floorDistance = 8, maxSlopeAngle = 0.8, strength = 1000})
         velocity = {x = 0, y = 0}
         for i = 1, 60 do
@@ -390,8 +373,7 @@ TEST_F(PhysicsFeaturesLuaTest, MovesCharactersAndDragsBodies) {
 
     // clang-format off
     fixture.runLua(R"(
-        crate = world:addBody({x = -300, y = 70})
-        crate:addBox(40, 40)
+        crate = world:addBody({x = -300, y = 70, shape = physics2d.newBox({40, 40})})
         hand = physics2d.newGrabber(world, {pickRadius = 30, strength = 40, hertz = 6, dampingRatio = 0.8})
         taken = hand:grab(-300, 20)
         hand:moveTo(-300, -200)
@@ -406,19 +388,17 @@ TEST_F(PhysicsFeaturesLuaTest, MovesCharactersAndDragsBodies) {
     // A pick with a radius finds a thin rod near the point, nearest first.
     // clang-format off
     fixture.runLua(R"(
-        rod = world:addBody({type = 'static', x = 1000, y = 0})
-        rod:addBox(4, 200)
+        rod = world:addBody({type = 'static', x = 1000, y = 0, shape = physics2d.newBox({4, 200})})
     )");
     // clang-format on
-    EXPECT_EQ(lua("return #world:pick(1010, 0) .. ' ' .. tostring(world:pick(1010, 0, {radius = 12})[1].body == rod)"), "0 true");
+    EXPECT_EQ(lua("return #world:pick(1010, 0) .. ' ' .. tostring(world:pick(1010, 0, {radius = 12})[1] == rod)"), "0 true");
 }
 
 TEST_F(PhysicsFeaturesLuaTest, PushesBodiesWithFieldsAndDrivesTopDownCars) {
     // clang-format off
     fixture.runLua(R"(
         space = physics2d.newWorld({gravity = {0, 0}})
-        ball = space:addBody({x = 200, y = 0})
-        ball:addCircle(10)
+        ball = space:addBody({x = 200, y = 0, shape = physics2d.newCircle(10)})
         magnet = physics2d.newForceField(space, {kind = 'radial', x = 0, y = 0, radius = 400, strength = 1000, falloff = 'linear', linearDrag = 1, mask = 1})
         wind = physics2d.newForceField(space, {kind = 'directional', x = 0, y = 2000, width = 400, height = 400, strength = 500, direction = {0, -1}, acceleration = false, enabled = false})
         breeze = physics2d.newForceField(space, {kind = 'wind', x = 0, y = 6000, width = 400, height = 400, strength = 300, airDrag = 0.8, lift = 0.5})

@@ -13,9 +13,9 @@ local Scenery = require('categories.physics-2d.scenery')
 local OneWay = haylen.class('OneWay', PhysicsTest)
 
 OneWay.code = [[
-platform:addBox(300, 22, {oneWay = {0, -1}, friction = 0.8})  -- Solid only from above.
+local platform = world:addBody({type = 'static', shape = physics2d.newBox({300, 22}), oneWay = {0, -1}, friction = 0.8})  -- Solid only from above.
 hero:dropThrough(0.3)  -- Falls through the platform it stands on.
-shape.oneWay = nil  -- Makes the platform solid from every side.
+platform.oneWay = nil  -- Makes the platform solid from every side.
 lift.velocity = {0, math.cos(time * 0.8) * 120}  -- A lift that the hero rides.]]
 
 OneWay.heroCategory = 1
@@ -69,10 +69,11 @@ function OneWay:build()
     self.time = 0
 
     -- The walls reach far above the stage, so the hero never jumps over them, while only their pillars up to the caps show.
-    local ground = self.world:addBody({type = 'static', x = 0, y = OneWay.groundY + 30})
-    ground:addBox(8000, 60, {category = OneWay.solidCategory})
+    local ground = self.world:addBody({type = 'static', category = OneWay.solidCategory, x = 0, y = OneWay.groundY + 30})
+    local wall = physics2d.newBox({40, 2000})
+    ground:addChild(physics2d.newBox({8000, 60}))
     for _, side in ipairs({-1, 1}) do
-        ground:addBox(40, 2000, {offsetX = side * OneWay.wallX, offsetY = -1030, category = OneWay.solidCategory})
+        ground:addChild(wall, {position = {side * OneWay.wallX, -1030}})
     end
 
     -- Each platform lies one jump above the one before it and less than a jump away to the side, zigzagging up to the top one.
@@ -83,21 +84,20 @@ function OneWay:build()
     self.lift = self:platform('kinematic', OneWay.lift[1], OneWay.lift[2], OneWay.lift[3])
 
     local reach = OneWay.height / 2 - OneWay.radius
-    self.hero = self.world:addBody({x = -660, y = OneWay.groundY - OneWay.height / 2 - 4, lockRotation = true, sleepEnabled = false})
-    self.hero:addCapsule(0, -reach, 0, reach, OneWay.radius, {friction = 0, category = OneWay.heroCategory})
+    local capsule = physics2d.newCapsule({0, -reach}, {0, reach}, OneWay.radius)
+    self.hero = self.world:addBody({shape = capsule, friction = 0, category = OneWay.heroCategory, x = -660, y = OneWay.groundY - OneWay.height / 2 - 4, lockRotation = true, sleepEnabled = false})
 end
 
 function OneWay:platform(kind, x, y, width)
-    local body = self.world:addBody({type = kind, x = x, y = y})
-    local shape = body:addBox(width, OneWay.thickness, {category = OneWay.oneWayCategory, oneWay = {0, -1}, friction = 0.8})
+    local body = self.world:addBody({type = kind, shape = physics2d.newBox({width, OneWay.thickness}), category = OneWay.oneWayCategory, oneWay = {0, -1}, friction = 0.8, x = x, y = y})
     Look.dress(body, kind == 'static' and 'wood' or 'steel')
-    self.platforms[#self.platforms + 1] = {body = body, shape = shape, width = width}
+    self.platforms[#self.platforms + 1] = {body = body, width = width}
     return body
 end
 
 function OneWay:setSolid(solid)
     for _, platform in ipairs(self.platforms) do
-        platform.shape.oneWay = not solid and {0, -1} or nil
+        platform.body.oneWay = not solid and {0, -1} or nil
     end
 end
 
@@ -207,7 +207,7 @@ function OneWay:draw(area)
     self:drawFrame()
     for _, platform in ipairs(self.platforms) do
         Look.draw(platform.body, {layer = 1})
-        if platform.shape.oneWay then
+        if platform.body.oneWay then
             self:drawChevrons(platform)
         end
     end

@@ -57,20 +57,18 @@ function Ragdoll:build()
     self.grab = Grab(self.world)
     self.dolls, self.groups = {}, 0
 
-    local ground = self.world:addBody({type = 'static', x = 0, y = Ragdoll.ground + 30})
-    ground:addBox(8000, 60)
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Ragdoll.ground + 30})
     -- Solid steps reach down to the ground, so no limb wedges under a step above it.
-    local stairs = self.world:addBody({type = 'static'})
+    local stairs = self.world:addBody({type = 'static', friction = 0.2})
     for step = 0, Ragdoll.steps - 1 do
         local top = Ragdoll.ground - (Ragdoll.steps - step) * Ragdoll.stepHeight
         local left = step == 0 and Ragdoll.stairLeft - 900 or Ragdoll.stairLeft + step * Ragdoll.stepWidth
         local right = Ragdoll.stairLeft + (step + 1) * Ragdoll.stepWidth
-        stairs:addBox(right - left, Ragdoll.ground - top, {offsetX = (left + right) / 2, offsetY = (top + Ragdoll.ground) / 2, friction = 0.2})
+        stairs:addChild(physics2d.newBox({right - left, Ragdoll.ground - top}), {position = {(left + right) / 2, (top + Ragdoll.ground) / 2}})
     end
 
     local wallHeight = Ragdoll.wallRows * Ragdoll.stepHeight
-    local wall = self.world:addBody({type = 'static', x = Ragdoll.wall + 450, y = Ragdoll.ground - wallHeight / 2})
-    wall:addBox(900, wallHeight)
+    self.world:addBody({type = 'static', shape = physics2d.newBox({900, wallHeight}), x = Ragdoll.wall + 450, y = Ragdoll.ground - wallHeight / 2})
 
     self:drop(Ragdoll.stairLeft + 60, Ragdoll.ground - Ragdoll.steps * Ragdoll.stepHeight - 180)
     self:drop(-60, -250)

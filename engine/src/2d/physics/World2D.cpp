@@ -28,17 +28,15 @@ debug::ObjectCounter& World2D::bodyCounter = *new debug::ObjectCounter("PhysicsB
 debug::ObjectCounter& World2D::contactCounter = *new debug::ObjectCounter("PhysicsContact2D", debug::ObjectCounter::Kind::Native);
 
 // Decides in the pre-solve callback of Box2D whether a contact with a one-way platform holds, and in its pre-continuous callback whether a fast body stops on one. They may run on several threads at once, so they only read the platforms, the dropping bodies and the standing contacts, which change between steps, and the bodies, which stay still while Box2D collides.
-// The shapes that an overlap query of Box2D finds, which it lists through the callback of the query.
+// The parts that an overlap query of Box2D finds, which it lists through the callback of the query.
 class World2D::OverlapQuery final {
   public:
-    World2D* world = nullptr;
-    std::vector<Shape> shapes;
+    std::vector<std::uint64_t> parts;
 
     static bool add(b2ShapeId shape, void* context) {
         // clang-format off
         return platform::BoundaryGuard::run(__func__, false, [&] {
-            auto& query = *static_cast<OverlapQuery*>(context);
-            query.shapes.emplace_back(query.world, b2StoreShapeId(shape));
+            static_cast<OverlapQuery*>(context)->parts.push_back(b2StoreShapeId(shape));
             return true;
         });
         // clang-format on
@@ -239,6 +237,7 @@ void World2D::destroy() {
     oneWayShapes.clear();
     droppingBodies.clear();
     fastBodies.clear();
+    bodyShapes.clear();
     liveBodies.set(0);
     liveContacts.set(0);
 }
@@ -255,6 +254,11 @@ void World2D::checkLive() const {
 }
 
 Body2D World2D::addBody(const Body2D::Options& options) {
+    options.material.validate();
+    if (options.sensor && options.shape && options.shape->getKind() == CollisionShape2D::Kind::Chain) {
+        throw std::invalid_argument("A physics chain cannot be a sensor.");
+    }
+
     b2BodyDef def = b2DefaultBodyDef();
     def.type = Box2DConverter::toBodyType(options.type);
     def.position = Box2DConverter::toMeters(options.position, pixelsPerMeter);
@@ -273,9 +277,18 @@ Body2D World2D::addBody(const Body2D::Options& options) {
         def.sleepThreshold = Box2DConverter::toSpeed(*options.sleepThreshold, pixelsPerMeter);
     }
 
-    const Body2D body{this, b2StoreBodyId(b2CreateBody(b2LoadWorldId(getHandle()), &def))};
+    Body2D body{this, b2StoreBodyId(b2CreateBody(b2LoadWorldId(getHandle()), &def))};
+    bodyShapes[body.getId()] = {.shape = nullptr, .material = options.material, .filter = options.filter, .sensor = options.sensor, .events = options.events};
     if (options.fastRotation) {
         fastBodies.insert(body.getId());
+    }
+
+    // A shape that the world cannot build at its scale leaves no body behind.
+    try {
+        body.setShape(options.shape);
+    } catch (...) {
+        body.destroy();
+        throw;
     }
 
     countObjects();
@@ -749,6 +762,7 @@ void World2D::forgetBody(std::uint64_t id) {
     destroyedBodies.push_back(id);
     droppingBodies.erase(id);
     fastBodies.erase(id);
+    bodyShapes.erase(id);
 }
 
 void World2D::checkTransforms(std::span<const Body2D> bodies, std::size_t valueCount) const {
@@ -883,58 +897,72 @@ std::optional<RaycastHit2D> World2D::raycast(math::Vec2 from, math::Vec2 to, con
     return Raycaster(*this).castRay(from, to, {.collision = filter});
 }
 
-std::vector<Shape> World2D::overlapBounds(const math::Rect2D& area, const CollisionFilter2D& filter) const {
-    OverlapQuery query{.world = const_cast<World2D*>(this), .shapes = {}};
+std::vector<std::uint64_t> World2D::overlapBounds(const math::Rect2D& area, const CollisionFilter2D& filter) const {
+    OverlapQuery query;
 
     const b2AABB box{Box2DConverter::toMeters(area.getMin(), pixelsPerMeter), Box2DConverter::toMeters(area.getMax(), pixelsPerMeter)};
     b2World_OverlapAABB(b2LoadWorldId(getHandle()), b2Pos_zero, box, Box2DConverter::toQueryFilter(filter), &OverlapQuery::add, &query);
-    return std::move(query.shapes);
+    return std::move(query.parts);
 }
 
-std::vector<Shape> World2D::queryRect(const math::Rect2D& area, const CollisionFilter2D& filter) const {
+std::vector<Body2D> World2D::toBodies(std::span<const std::uint64_t> parts) const {
+    std::vector<Body2D> bodies;
+    for (const std::uint64_t part : parts) {
+        const Body2D body{const_cast<World2D*>(this), b2StoreBodyId(b2Shape_GetBody(b2LoadShapeId(part)))};
+        if (std::ranges::find(bodies, body) == bodies.end()) {
+            bodies.push_back(body);
+        }
+    }
+
+    return bodies;
+}
+
+std::vector<Body2D> World2D::queryRect(const math::Rect2D& area, const CollisionFilter2D& filter) const {
     if (!(area.width >= 0.0F) || !(area.height >= 0.0F)) {
         throw std::invalid_argument("A rectangle query needs a width and height of zero or more.");
     }
 
-    return overlapBounds(area, filter);
+    return toBodies(overlapBounds(area, filter));
 }
 
-std::vector<Shape> World2D::queryCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter) const {
+std::vector<std::uint64_t> World2D::overlapCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter) const {
     const b2Vec2 middle = Box2DConverter::toMeters(center, pixelsPerMeter);
-    const float reach = radius / pixelsPerMeter;
-    const b2ShapeProxy proxy = b2MakeProxy(&middle, 1, reach);
+    const b2ShapeProxy proxy = b2MakeProxy(&middle, 1, radius / pixelsPerMeter);
 
-    OverlapQuery query{.world = const_cast<World2D*>(this), .shapes = {}};
-
+    OverlapQuery query;
     b2World_OverlapShape(b2LoadWorldId(getHandle()), b2Pos_zero, &proxy, Box2DConverter::toQueryFilter(filter), &OverlapQuery::add, &query);
-    return std::move(query.shapes);
+    return std::move(query.parts);
 }
 
-std::vector<Shape> World2D::queryPoint(math::Vec2 point, const CollisionFilter2D& filter) const {
-    const b2Vec2 location = Box2DConverter::toMeters(point, pixelsPerMeter);
-    std::vector<Shape> shapes = overlapBounds({point.x, point.y, 0.0F, 0.0F}, filter);
-    std::erase_if(shapes, [location](const Shape& shape) { return !b2Shape_TestPoint(b2LoadShapeId(shape.getId()), location); });
-    return shapes;
+std::vector<Body2D> World2D::queryCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter) const {
+    return toBodies(overlapCircle(center, radius, filter));
 }
 
-std::vector<Shape> World2D::pick(math::Vec2 point, float radius, const CollisionFilter2D& filter) const {
+std::vector<Body2D> World2D::queryPoint(math::Vec2 point, const CollisionFilter2D& filter) const {
     const b2Vec2 location = Box2DConverter::toMeters(point, pixelsPerMeter);
-    std::vector<std::pair<float, Shape>> found;
-    for (const Shape& shape : queryCircle(point, std::max(radius, 0.0F), filter)) {
-        const b2ShapeId id = b2LoadShapeId(shape.getId());
+    std::vector<std::uint64_t> parts = overlapBounds({point.x, point.y, 0.0F, 0.0F}, filter);
+    std::erase_if(parts, [location](std::uint64_t part) { return !b2Shape_TestPoint(b2LoadShapeId(part), location); });
+    return toBodies(parts);
+}
+
+std::vector<Body2D> World2D::pick(math::Vec2 point, float radius, const CollisionFilter2D& filter) const {
+    const b2Vec2 location = Box2DConverter::toMeters(point, pixelsPerMeter);
+    std::vector<std::pair<float, std::uint64_t>> found;
+    for (const std::uint64_t part : overlapCircle(point, std::max(radius, 0.0F), filter)) {
+        const b2ShapeId id = b2LoadShapeId(part);
         const float distance = b2Shape_TestPoint(id, location) ? 0.0F : b2Distance(b2Shape_GetClosestPoint(id, location), location);
-        found.emplace_back(distance, shape);
+        found.emplace_back(distance, part);
     }
 
     std::stable_sort(found.begin(), found.end(), [](const auto& lhs, const auto& rhs) { return lhs.first < rhs.first; });
 
-    std::vector<Shape> shapes;
-    shapes.reserve(found.size());
-    for (const auto& [distance, shape] : found) {
-        shapes.push_back(shape);
+    std::vector<std::uint64_t> nearest;
+    nearest.reserve(found.size());
+    for (const auto& [distance, part] : found) {
+        nearest.push_back(part);
     }
 
-    return shapes;
+    return toBodies(nearest);
 }
 
 std::uint64_t World2D::computeStateHash(std::span<const Body2D> bodies) const {

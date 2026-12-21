@@ -14,7 +14,7 @@ local JointStability = haylen.class('JointStability', PhysicsTest)
 JointStability.code = [[
 local world = physics2d.newWorld({subSteps = 8})
 physics2d.newRope(world, {from = top, to = bottom, startBody = beam, endBody = weight, limitLength = true})
-link:addBox(10, 22, {density = 10})  -- Links closer in mass to the load.
+world:addBody({shape = physics2d.newBox({10, 22}), density = 10})  -- Links closer in mass to the load.
 joint.constraintHertz = 240  -- Stiffer than the default of 60.]]
 
 JointStability.top = -236
@@ -58,8 +58,7 @@ function JointStability:build()
         case.top = JointStability.top
         case.world = physics2d.newWorld({owner = self, subSteps = case.subSteps})
         case.grab = Grab(case.world)
-        case.anchor = case.world:addBody({type = 'static', x = case.x, y = case.top})
-        case.anchor:addBox(80, 14)
+        case.anchor = case.world:addBody({type = 'static', shape = physics2d.newBox({80, 14}), x = case.x, y = case.top})
         if case.kind == 'rope' then
             self:buildRope(case)
         else
@@ -71,8 +70,7 @@ end
 
 function JointStability:buildRope(case)
     local bottom = case.top + JointStability.ropeLength
-    case.load = case.world:addBody({x = case.x, y = bottom + 30})
-    case.load:addBox(64, 60, {density = self.density})
+    case.load = case.world:addBody({shape = physics2d.newBox({64, 60}), density = self.density, x = case.x, y = bottom + 30})
     Look.dress(case.load, 'iron')
     case.rope = physics2d.newRope(case.world, {from = {case.x, case.top + 7}, to = {case.x, bottom}, segments = JointStability.ropeSegments, thickness = 6, startBody = case.anchor, endBody = case.load, limitLength = case.limit})
     case.rest = bottom + 30
@@ -82,18 +80,17 @@ function JointStability:buildChain(case)
     local previous = case.anchor
     local length = JointStability.linkLength
     case.links = {}
+    local linkShape = physics2d.newBox({10, length})
     for index = 1, JointStability.links do
         local y = case.top + 7 + (index - 0.5) * length
-        local link = case.world:addBody({x = case.x, y = y})
-        link:addBox(10, length, {density = case.linkDensity})
+        local link = case.world:addBody({shape = linkShape, density = case.linkDensity, x = case.x, y = y})
         Look.dress(link, 'steel')
         self:stiffen(case, case.world:addJoint('revolute', previous, link, {ax = case.x, ay = y - length / 2}))
         case.links[index] = link
         previous = link
     end
     local bottom = case.top + 7 + JointStability.links * length
-    case.load = case.world:addBody({x = case.x, y = bottom + 40})
-    case.load:addCircle(40, {density = self.density})
+    case.load = case.world:addBody({shape = physics2d.newCircle(40), density = self.density, x = case.x, y = bottom + 40})
     Look.dress(case.load, 'iron')
     self:stiffen(case, case.world:addJoint('revolute', previous, case.load, {ax = case.x, ay = bottom}))
     case.rest = bottom + 40

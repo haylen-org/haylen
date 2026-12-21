@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "2d/physics/BodyParts2D.hpp"
 #include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
@@ -78,25 +79,18 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<co
 }
 
 std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
-    const std::vector<Shape> shapes = body.getShapes();
     World2D& world = *body.getWorld();
     const float scale = world.getPixelsPerMeter();
     const b2BodyId source = b2LoadBodyId(body.getId());
 
-    // The polygons of the body, in its local frame, and the material of the first one.
+    // The polygons of the body, in its local frame, whose pieces take the material and filter of the body.
     std::vector<std::vector<math::Vec2>> outlines;
-    Shape::Options material;
-    for (const Shape& shape : shapes) {
-        const b2ShapeId id = b2LoadShapeId(shape.getId());
-        if (b2Shape_GetType(id) != b2_polygonShape) {
+    for (const b2ShapeId part : BodyParts2D::read(body.getId())) {
+        if (b2Shape_GetType(part) != b2_polygonShape) {
             continue;
         }
 
-        if (outlines.empty()) {
-            material = {.density = b2Shape_GetDensity(id), .friction = b2Shape_GetFriction(id), .restitution = b2Shape_GetRestitution(id), .filter = shape.getFilter()};
-        }
-
-        const b2Polygon polygon = b2Shape_GetPolygon(id);
+        const b2Polygon polygon = b2Shape_GetPolygon(part);
         std::vector<math::Vec2>& outline = outlines.emplace_back();
         for (int vertex = 0; vertex < polygon.count; ++vertex) {
             outline.push_back(Box2DConverter::toPixels(polygon.vertices[vertex], scale));
@@ -118,7 +112,7 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
     const math::Vec2 velocity = body.getVelocity();
     const float spin = body.getAngularVelocity();
     const math::Vec2 center = Box2DConverter::toPixels(b2Body_GetWorldCenter(source), scale);
-    const Body2D::Options settings{.type = body.getType(), .position = position, .rotation = rotation, .angularVelocity = spin, .linearDamping = body.getLinearDamping(), .angularDamping = body.getAngularDamping(), .gravityScale = body.getGravityScale(), .bullet = body.isBullet()};
+    const Body2D::Options settings{.type = body.getType(), .material = body.getMaterial(), .filter = body.getFilter(), .position = position, .rotation = rotation, .angularVelocity = spin, .linearDamping = body.getLinearDamping(), .angularDamping = body.getAngularDamping(), .gravityScale = body.getGravityScale(), .bullet = body.isBullet()};
 
     // Cells that meet near the impact point leave slivers thinner than the tolerance of Box2D, which add nothing to the collision and are left out. A failure halfway, such as a triangulation that fails, leaves the body whole.
     std::vector<Body2D> fragments;
@@ -132,12 +126,15 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
             }
 
             const math::Vec2 offset = position + math::Geometry2D::centroid(piece.front()).rotated(rotation) - center;
-            Body2D::Options placed = settings;
-            placed.velocity = velocity + math::Vec2{-spin * offset.y, spin * offset.x};
-            Body2D& fragment = fragments.emplace_back(world.addBody(placed));
-            for (const std::vector<math::Vec2>& part : parts) {
-                fragment.addPolygon(part, material);
+            CollisionShape2D::Compound compound;
+            for (std::vector<math::Vec2>& part : parts) {
+                compound.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Polygon{.points = std::move(part)})});
             }
+
+            Body2D::Options placed = settings;
+            placed.shape = CollisionShape2D::make(std::move(compound));
+            placed.velocity = velocity + math::Vec2{-spin * offset.y, spin * offset.x};
+            fragments.push_back(world.addBody(placed));
         }
     } catch (...) {
         for (Body2D& fragment : fragments) {

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -11,9 +12,9 @@
 
 #include "2d/physics/ScriptedHandle.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
-#include "haylen/2d/physics/Shape.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Type.hpp"
@@ -37,9 +38,9 @@ template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Body2D
     using Storage = lua::physics2d::ScriptedHandle<haylen::physics2d::Body2D>;
 };
 
-template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Shape>> {
-    static constexpr const char* kName = "haylen.Shape2D";
-    using Storage = lua::physics2d::ScriptedHandle<haylen::physics2d::Shape>;
+template <> struct Type<const haylen::physics2d::CollisionShape2D> {
+    static constexpr const char* kName = "haylen.CollisionShape2D";
+    using Storage = std::shared_ptr<const haylen::physics2d::CollisionShape2D>;
 };
 
 template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Joint2D>> {
@@ -51,18 +52,21 @@ template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Joint2
 
 namespace haylen::lua::physics2d {
 
-// Installs `haylen.physics2d` with the `World2D`, `Body2D`, `Shape2D` and `Joint2D` classes, and the ropes, ragdolls, vehicles, movers, grabbers, force fields, terrains, explosions, fractures and fluids built on them.
+// Installs `haylen.physics2d` with the `World2D`, `Body2D`, `CollisionShape2D` and `Joint2D` classes, and the ropes, ragdolls, vehicles, movers, grabbers, force fields, terrains, explosions, fractures and fluids built on them.
 class Physics2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Pushes a body, shape or joint handle that belongs to the Lua world object at `worldIndex`.
-    // Pushes a contact as `{point, normal, speed, points, firstShape, secondShape}`, whose `point` is its first point, or `nil` without points, and whose `points` lists `{point, separation, normalImpulse, tangentImpulse}`.
-    static void pushContact(lua_State* L, int worldIndex, const haylen::physics2d::ContactEvent2D& contact);
+    // Pushes a contact as `{point, normal, speed, points, firstShape, secondShape}`, whose shapes are the indices of the children of compounds that touch, or `nil`, whose `point` is its first point, or `nil` without points, and whose `points` lists `{point, separation, normalImpulse, tangentImpulse}`.
+    static void pushContact(lua_State* L, const haylen::physics2d::ContactEvent2D& contact);
 
     // Sets the numbers of a contact on the table on top of the stack, `x`, `y`, `normalX`, `normalY` and `speed`, which allocates nothing on a table that held them before.
     static void setContactNumbers(lua_State* L, const haylen::physics2d::ContactEvent2D& contact);
 
+    // Pushes the index of a child of a compound counted from one, or `nil` for a body of another shape.
+    static void pushChild(lua_State* L, std::optional<std::uint32_t> child);
+
+    // Pushes a body or joint handle that belongs to the Lua world object at `worldIndex`.
     template <typename Handle> static void push(lua_State* L, int worldIndex, Handle handle) {
         const int owner = lua_absindex(L, worldIndex);
         lua::Userdata::emplace<ScriptedHandle<Handle>>(L, ScriptedHandle<Handle>{lua::Userdata::checkShared<haylen::physics2d::World2D>(L, owner), handle});
@@ -83,7 +87,6 @@ class Physics2DBinding final {
     static constexpr std::array<std::string_view, 14> kWorldFields{"gravity", "pixelsPerMeter", "subSteps", "threads", "continuous", "sleepEnabled", "interpolate", "contactHertz", "contactDampingRatio", "contactPushSpeed", "maxSpeed", "restitutionThreshold", "hitThreshold", "owner"};
 
     static void setNumber(lua_State* L, const char* name, float value);
-    static void pushShapeOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Shape& shape);
     static int newWorld(lua_State* L);
     static int open(lua_State* L);
 };

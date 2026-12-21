@@ -9,7 +9,7 @@
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
-#include "haylen/2d/physics/Shape.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/tiled/Layer.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object.hpp"
@@ -52,10 +52,10 @@ class TileCollision2D final {
         std::unique_ptr<TileLayerCollision2D> tiles;
     };
 
-    // Adds the outline of one Tiled object to a body, as segments for polylines and as a polygon for closed shapes.
-    static void addOutline(Body2D& body, const tiled::Object& object, std::span<const math::Vec2> points, const Shape::Options& options, std::vector<Shape>& shapes);
-    // Reads the `sensor` and `oneWay` properties of a collision object.
-    [[nodiscard]] static Shape::Options shapeOptions(const tiled::Object& object, const CollisionFilter2D& filter);
+    // Adds the outline of one Tiled object as children of a compound, segments for polylines and a polygon for closed shapes.
+    static void addOutline(const tiled::Object& object, std::span<const math::Vec2> points, std::vector<CollisionShape2D::Child>& children);
+    // Reads the `sensor` and `oneWay` properties of a collision object into the settings of its children.
+    [[nodiscard]] static CollisionShape2D::Child readChild(const tiled::Object& object);
     // Reads the `category` and `mask` properties of a layer, which hold collision bits as integers of at least 0.
     [[nodiscard]] static CollisionFilter2D layerFilter(const tiled::Layer& layer);
     [[nodiscard]] static std::uint64_t readCollisionBits(const tiled::Layer& layer, std::string_view name, std::uint64_t fallback);

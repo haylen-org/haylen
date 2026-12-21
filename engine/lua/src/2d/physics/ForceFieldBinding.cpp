@@ -6,9 +6,9 @@
 #include <string_view>
 #include <vector>
 
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ScriptedOwner.hpp"
-#include "2d/physics/ShapeBinding.hpp"
 #include "haylen/2d/physics/ForceField2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -61,7 +61,7 @@ int ForceFieldBinding::newForceField(lua_State* L) {
     fields.read("lift", options.lift);
     fields.read("flow", options.flow);
     fields.read("enabled", options.enabled);
-    options.filter = ShapeBinding::readFilter(fields, {});
+    options.filter = CollisionShape2DBinding::readFilter(fields, {});
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::ForceField2D>>(L, world, options);
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);

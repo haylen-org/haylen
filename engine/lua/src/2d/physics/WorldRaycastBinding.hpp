@@ -12,7 +12,7 @@
 
 namespace haylen::lua::physics2d {
 
-// Binds the casts of `physics2d::Raycaster` as methods of `World2D`, the `RayBatch2D` class and the ray debug drawing. Hits cross into Lua as `{shape, body, x, y, normalX, normalY, fraction, distance}` tables.
+// Binds the casts of `physics2d::Raycaster` as methods of `World2D`, the `RayBatch2D` class and the ray debug drawing. Hits cross into Lua as `{body, shape, x, y, normalX, normalY, fraction, distance}` tables, whose `shape` is the index of the child of a compound that was hit, or nil.
 class WorldRaycastBinding final {
   public:
     static void install(lua_State* L);
@@ -35,11 +35,11 @@ class WorldRaycastBinding final {
     static int setDebuggingRays(lua_State* L);
     static int debugDrawRays(lua_State* L);
 
-    // Pushes a hit as `{shape, body, x, y, normalX, normalY, fraction, distance}` with the handles of the world at `worldIndex`.
+    // Pushes a hit as `{body, shape, x, y, normalX, normalY, fraction, distance}` with the handles of the world at `worldIndex`.
     static void pushHit(lua_State* L, int worldIndex, const haylen::physics2d::RaycastHit2D& hit);
 
   private:
-    static constexpr std::array<std::string_view, 4> kFilterFields{"category", "mask", "group", "accept"};
+    static constexpr std::array<std::string_view, 5> kFilterFields{"category", "mask", "group", "sensors", "accept"};
     static constexpr std::array<std::string_view, 1> kLimitFields{"limit"};
     static constexpr std::array<std::string_view, 3> kPickFields{"category", "mask", "radius"};
 

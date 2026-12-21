@@ -3,6 +3,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
@@ -16,9 +17,7 @@ class JointRuntimeTest : public ::testing::Test {
     }
 
     Body2D box(math::Vec2 position, float density = 1.0F) {
-        Body2D body = world.addBody({.position = position});
-        body.addBox({20.0F, 20.0F}, {.density = density});
-        return body;
+        return world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}), .material = {.density = density}, .position = position});
     }
 
     World2D world;
@@ -28,8 +27,7 @@ class JointRuntimeTest : public ::testing::Test {
 TEST_F(JointRuntimeTest, RevoluteJointsReportTheirAngleAndChangeWhileRunning) {
     World2D space({.gravity = {}});
     const Body2D pin = space.addBody({.type = Body2D::Type::Static});
-    Body2D lever = space.addBody({.position = {50.0F, 0.0F}});
-    lever.addBox({100.0F, 10.0F});
+    Body2D lever = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 10.0F}}), .position = {50.0F, 0.0F}});
     Joint2D hinge = space.addJoint(Joint2D::Type::Revolute, pin, lever, {.enableSpring = true, .hertz = 4.0F, .dampingRatio = 0.7F});
     EXPECT_EQ(hinge.getType(), Joint2D::Type::Revolute);
     EXPECT_EQ(hinge.getBodyA(), pin);

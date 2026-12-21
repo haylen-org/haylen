@@ -38,6 +38,11 @@ BreakingJoints.gantry = {left = -510, right = -170, y = -300, post = -182}
 BreakingJoints.lamps = {-430, -270}
 BreakingJoints.links = 5
 BreakingJoints.link = 24
+BreakingJoints.shapes = {
+    shelf = physics2d.newBox({200, 18}),
+    shade = physics2d.newPolygon({{-40, 20}, {-16, -20}, {16, -20}, {40, 20}}),
+    crate = physics2d.newBox({60, 60}),
+}
 
 function BreakingJoints:enter()
     self:frame{
@@ -78,13 +83,14 @@ function BreakingJoints:build()
     self.bodies, self.labels, self.lamps, self.breaks = {}, {}, {}, 0
     local ground = BreakingJoints.ground
     local wall = self.world:addBody({type = 'static'})
-    wall:addBox(40, 560, {offsetX = -760, offsetY = ground - 280})
-    wall:addBox(8000, 60, {offsetY = ground + 30})
-    wall:addBox(120, ground - BreakingJoints.deck, {offsetX = -60, offsetY = (ground + BreakingJoints.deck) / 2})
-    wall:addBox(120, ground - BreakingJoints.deck, {offsetX = 700, offsetY = (ground + BreakingJoints.deck) / 2})
+    local pier = physics2d.newBox({120, ground - BreakingJoints.deck})
+    wall:addChild(physics2d.newBox({40, 560}), {position = {-760, ground - 280}})
+    wall:addChild(physics2d.newBox({8000, 60}), {position = {0, ground + 30}})
+    wall:addChild(pier, {position = {-60, (ground + BreakingJoints.deck) / 2}})
+    wall:addChild(pier, {position = {700, (ground + BreakingJoints.deck) / 2}})
     local gantry = BreakingJoints.gantry
-    wall:addBox(gantry.right - gantry.left, 20, {offsetX = (gantry.left + gantry.right) / 2, offsetY = gantry.y})
-    wall:addBox(24, ground - gantry.y, {offsetX = gantry.post, offsetY = (gantry.y + ground) / 2})
+    wall:addChild(physics2d.newBox({gantry.right - gantry.left, 20}), {position = {(gantry.left + gantry.right) / 2, gantry.y}})
+    wall:addChild(physics2d.newBox({24, ground - gantry.y}), {position = {gantry.post, (gantry.y + ground) / 2}})
     self.wall = wall
 
     -- The weight of a crate of density 1 measures the load of every joint, so the slider reads in crates.
@@ -94,7 +100,7 @@ function BreakingJoints:build()
     self.shelves = {}
     for row = 0, 2 do
         local y = -170 + row * 140
-        local shelf = self:add(-640, y, function(body) body:addBox(200, 18) end, 'wood')
+        local shelf = self:add(-640, y, BreakingJoints.shapes.shelf, 'wood')
         self.world:addJoint('weld', wall, shelf, {ax = -740, ay = y, breakForce = weight * self.strength, breakTorque = weight * self.strength * 40})
         self.shelves[#self.shelves + 1] = shelf
     end
@@ -102,9 +108,10 @@ function BreakingJoints:build()
     -- The planks start on the curve they sag into, so the bridge carries only its weight from the first step.
     local deck, pitch = BreakingJoints.deck, BreakingJoints.pitch
     local previous, joints = wall, self:sag(640, BreakingJoints.planks, pitch)
+    local plankShape = physics2d.newBox({pitch - 2, 16})
     for plank = 1, BreakingJoints.planks do
         local a, b = joints[plank], joints[plank + 1]
-        local body = self:add((a[1] + b[1]) / 2, deck + (a[2] + b[2]) / 2, function(body) body:addBox(pitch - 2, 16) end, 'wood')
+        local body = self:add((a[1] + b[1]) / 2, deck + (a[2] + b[2]) / 2, plankShape, 'wood')
         body.rotation = math.atan(b[2] - a[2], b[1] - a[1])
         self.world:addJoint('revolute', previous, body, {ax = a[1], ay = deck + a[2], breakForce = weight * self.strength})
         previous = body
@@ -115,14 +122,15 @@ function BreakingJoints:build()
         local hook, link = wall, nil
         local links = {}
         local top, length = BreakingJoints.gantry.y + 10, BreakingJoints.link
+        local linkShape = physics2d.newBox({6, length})
         for index = 1, BreakingJoints.links do
-            link = self:add(x, top + (index - 0.5) * length, function(body) body:addBox(6, length) end)
+            link = self:add(x, top + (index - 0.5) * length, linkShape)
             self.world:addJoint('revolute', hook, link, {ax = x, ay = top + (index - 1) * length, breakForce = weight * self.strength * 0.5})
             links[index] = link
             hook = link
         end
         local bottom = top + BreakingJoints.links * length
-        local shade = self:add(x, bottom + 20, function(body) body:addPolygon({{-40, 20}, {-16, -20}, {16, -20}, {40, 20}}) end, 'gold')
+        local shade = self:add(x, bottom + 20, BreakingJoints.shapes.shade, 'gold')
         self.world:addJoint('revolute', hook, shade, {ax = x, ay = bottom, breakForce = weight * self.strength * 0.5})
         self.lamps[#self.lamps + 1] = {links = links, shade = shade}
     end
@@ -172,9 +180,8 @@ function BreakingJoints:sag(span, count, pitch)
     return points
 end
 
-function BreakingJoints:add(x, y, shape, material)
-    local body = self.world:addBody({x = x, y = y})
-    shape(body)
+function BreakingJoints:add(x, y, shape, material, density)
+    local body = self.world:addBody({shape = shape, density = density, x = x, y = y})
     if material then
         Look.dress(body, material)
         self.bodies[#self.bodies + 1] = body
@@ -184,7 +191,7 @@ end
 
 function BreakingJoints:drop(x, density)
     x = x or (self.random:chance(0.5) and self.random:range(-700, -560) or self.random:range(60, 600))
-    self:add(x, -380, function(body) body:addBox(60, 60, {density = density or self.random:range(1, 6)}) end, 'iron')
+    self:add(x, -380, BreakingJoints.shapes.crate, 'iron', density or self.random:range(1, 6))
 end
 
 function BreakingJoints:update(dt)

@@ -1,7 +1,9 @@
 #include "2d/physics/Box2DConverter.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <stdexcept>
 
 namespace haylen::physics2d {
@@ -15,7 +17,7 @@ math::Vec2 Box2DConverter::toPixels(b2Vec2 value, float scale) noexcept {
 }
 
 ContactEvent2D Box2DConverter::toContact(World2D* world, b2ShapeId first, b2ShapeId second) {
-    ContactEvent2D contact{.firstShape = {world, b2StoreShapeId(first)}, .secondShape = {world, b2StoreShapeId(second)}};
+    ContactEvent2D contact{.firstShape = toChild(first), .secondShape = toChild(second)};
     if (b2Shape_IsValid(first)) {
         contact.first = {world, b2StoreBodyId(b2Shape_GetBody(first))};
     }
@@ -98,35 +100,42 @@ bool Box2DConverter::isFiniteAndNotNegative(float value) noexcept {
     return std::isfinite(value) && value >= 0.0F;
 }
 
-void Box2DConverter::checkShapeOptions(const Shape::Options& options) {
-    if (!isFiniteAndNotNegative(options.density) || !isFiniteAndNotNegative(options.friction) || !isFiniteAndNotNegative(options.restitution) || !isFiniteAndNotNegative(options.rollingResistance)) {
-        throw std::invalid_argument("A physics shape needs a finite density, friction, restitution and rolling resistance of zero or more.");
-    }
-
-    if (options.oneWay && options.oneWay->isZero()) {
-        throw std::invalid_argument("A one-way direction cannot be zero.");
-    }
+b2SurfaceMaterial Box2DConverter::toSurfaceMaterial(const Material2D& material, float scale) {
+    material.validate();
+    b2SurfaceMaterial surface = b2DefaultSurfaceMaterial();
+    surface.friction = material.friction;
+    surface.restitution = material.restitution;
+    surface.rollingResistance = material.rollingResistance;
+    // Box2D moves bodies along the right perpendicular of the contact normal, which runs counter-clockwise on screen in the downward y of the engine, so the sign flips.
+    surface.tangentSpeed = -material.tangentSpeed / scale;
+    return surface;
 }
 
-b2SurfaceMaterial Box2DConverter::toSurfaceMaterial(const Shape::Options& options) {
-    checkShapeOptions(options);
-    b2SurfaceMaterial material = b2DefaultSurfaceMaterial();
-    material.friction = options.friction;
-    material.restitution = options.restitution;
-    material.rollingResistance = options.rollingResistance;
-    return material;
-}
-
-b2ShapeDef Box2DConverter::toShapeDef(const Shape::Options& options) {
+b2ShapeDef Box2DConverter::toShapeDef(const Material2D& material, const CollisionFilter2D& filter, bool sensor, const Body2D::Events& events, float scale) {
     b2ShapeDef def = b2DefaultShapeDef();
-    def.material = toSurfaceMaterial(options);
-    def.density = options.density;
-    def.filter = toFilter(options.filter);
-    def.isSensor = options.sensor;
-    def.enableSensorEvents = options.sensorEvents;
-    def.enableContactEvents = options.contactEvents;
-    def.enableHitEvents = options.hitEvents;
+    def.material = toSurfaceMaterial(material, scale);
+    def.density = material.density;
+    def.filter = toFilter(filter);
+    def.isSensor = sensor;
+    def.enableSensorEvents = events.sensor;
+    def.enableContactEvents = events.contact;
+    def.enableHitEvents = events.hit;
     return def;
+}
+
+// Box2D keeps one pointer for each part, which holds the index of its child plus one, so a part of a shape that is no compound holds nothing.
+void* Box2DConverter::toUserData(std::optional<std::uint32_t> child) noexcept {
+    const std::uintptr_t value = child ? std::uintptr_t{*child} + 1U : 0U;
+    return std::bit_cast<void*>(value);
+}
+
+std::optional<std::uint32_t> Box2DConverter::toChild(b2ShapeId part) noexcept {
+    if (!b2Shape_IsValid(part)) {
+        return std::nullopt;
+    }
+
+    const auto value = std::bit_cast<std::uintptr_t>(b2Shape_GetUserData(part));
+    return value == 0U ? std::nullopt : std::optional<std::uint32_t>(static_cast<std::uint32_t>(value - 1U));
 }
 
 float Box2DConverter::toDamping(float value) {
@@ -161,26 +170,17 @@ float Box2DConverter::toPositive(float value, const char* message) {
     return value;
 }
 
-std::vector<b2Vec2> Box2DConverter::toLocalPoints(std::span<const math::Vec2> points, const Shape::Options& options, float scale) {
-    const float cosine = std::cos(options.rotation);
-    const float sine = std::sin(options.rotation);
+std::vector<b2Vec2> Box2DConverter::toLocalPoints(std::span<const math::Vec2> points, math::Vec2 position, float rotation, float scale) {
+    const float cosine = std::cos(rotation);
+    const float sine = std::sin(rotation);
     std::vector<b2Vec2> result;
     result.reserve(points.size());
     for (const math::Vec2 point : points) {
         const math::Vec2 turned{point.x * cosine - point.y * sine, point.x * sine + point.y * cosine};
-        result.push_back(toMeters(turned + options.offset, scale));
+        result.push_back(toMeters(turned + position, scale));
     }
 
     return result;
-}
-
-b2Polygon Box2DConverter::toHullPolygon(std::span<const b2Vec2> points) {
-    const b2Hull hull = b2ComputeHull(points.data(), static_cast<int>(points.size()));
-    if (hull.count == 0) {
-        throw std::invalid_argument("A physics polygon needs at least three points that are not on one line.");
-    }
-
-    return b2MakePolygon(&hull, 0.0F);
 }
 
 } // namespace haylen::physics2d

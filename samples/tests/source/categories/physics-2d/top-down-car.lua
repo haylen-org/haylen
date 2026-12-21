@@ -17,7 +17,7 @@ local car = physics2d.newTopDownVehicle(world, {length = 96, width = 48, grip = 
 car.throttle = input.value('throttle')
 car.steering = input.value('steer')
 car.handbrake = input.down('handbrake')
-walls:addChain(outer, true, {restitution = 0.3})  -- Counterclockwise, it holds the car in.]]
+world:addBody({type = 'static', shape = physics2d.newChain(outer, {loop = true}), restitution = 0.3})  -- Counterclockwise, it holds the car in.]]
 
 TopDownCar.actions = {
     {name = 'throttle', type = 'axis', positive = {'key:w', 'key:up', 'axis:rightTrigger+', 'virtual:gas'}, negative = {'key:s', 'key:down', 'axis:leftTrigger+', 'virtual:reverse'}},
@@ -37,6 +37,7 @@ TopDownCar.tile = 384
 TopDownCar.slices = 96
 TopDownCar.texture = 512
 TopDownCar.coneRadius, TopDownCar.barrelRadius = 20, 26
+TopDownCar.coneShape, TopDownCar.barrelShape = physics2d.newCircle(TopDownCar.coneRadius), physics2d.newCircle(TopDownCar.barrelRadius)
 TopDownCar.shadow = '#40101018'
 
 function TopDownCar:enter()
@@ -130,21 +131,17 @@ function TopDownCar:build()
     self.outerEdge = TopDownCar.flatten(self.outer)
     self.innerEdge = TopDownCar.flatten(self.inner)
     self.middle = TopDownCar.flatten(TopDownCar.ellipse({x = (outer.x + inner.x) / 2, y = (outer.y + inner.y) / 2}, 64, false))
-    local walls = self.world:addBody({type = 'static'})
-    walls:addChain(self.outer, true, {restitution = 0.3})
-    walls:addChain(self.inner, true, {restitution = 0.3})
+    local walls = self.world:addBody({type = 'static', restitution = 0.3})
+    walls:addChild(physics2d.newChain(self.outer, {loop = true}))
+    walls:addChild(physics2d.newChain(self.inner, {loop = true}))
 
     self.props = {}
     for index = 0, 11 do
         local angle = index / 12 * math.pi * 2 + 0.3
         local radius = {x = (outer.x + inner.x) / 2, y = (outer.y + inner.y) / 2}
         local cone = index % 3 == 0
-        local prop = self.world:addBody({x = math.cos(angle) * radius.x, y = math.sin(angle) * radius.y, linearDamping = cone and 3 or 1.5, angularDamping = 3})
-        if cone then
-            prop:addCircle(TopDownCar.coneRadius, {density = 0.5})
-        else
-            prop:addCircle(TopDownCar.barrelRadius, {density = 1})
-        end
+        local shape = cone and TopDownCar.coneShape or TopDownCar.barrelShape
+        local prop = self.world:addBody({shape = shape, density = cone and 0.5 or 1, x = math.cos(angle) * radius.x, y = math.sin(angle) * radius.y, linearDamping = cone and 3 or 1.5, angularDamping = 3})
         self.props[#self.props + 1] = {body = prop, cone = cone}
     end
     self.marks = {}

@@ -62,28 +62,29 @@ end
 function Raycasts:build()
     self.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
     self.bodies = {}
-    local function add(kind, x, y, build, category, material, name)
-        local body = self.world:addBody({type = kind, x = x, y = y})
-        build(body, {category = category})
+    local function add(kind, x, y, shape, category, material, name)
+        local body = self.world:addBody({type = kind, shape = shape, category = category, x = x, y = y})
         Look.dress(body, material)
         body.data.name = name
         self.bodies[#self.bodies + 1] = body
     end
     local walls, glass, crates = Raycasts.walls, Raycasts.glass, Raycasts.crates
-    add('static', 0, -330, function(body, o) body:addBox(1560, 30, o) end, walls, 'slate', 'a wall')
-    add('static', 0, 330, function(body, o) body:addBox(1560, 30, o) end, walls, 'slate', 'a wall')
-    add('static', 765, 0, function(body, o) body:addBox(30, 690, o) end, walls, 'slate', 'a wall')
-    add('static', -765, 0, function(body, o) body:addBox(30, 690, o) end, walls, 'slate', 'a wall')
-    add('static', 200, -165, function(body, o) body:addBox(40, 300, o) end, walls, 'stone', 'the stone pillar')
-    add('static', -200, 200, function(body, o) body:addPolygon({{-80, 60}, {0, -80}, {80, 60}}, o) end, walls, 'stone', 'the stone triangle')
-    add('static', 450, 150, function(body, o) body:addCircle(70, o) end, walls, 'stone', 'the stone ball')
+    local long, tall = physics2d.newBox({1560, 30}), physics2d.newBox({30, 690})
+    local pane, crate = physics2d.newBox({16, 200}), physics2d.newBox({50, 50})
+    add('static', 0, -330, long, walls, 'slate', 'a wall')
+    add('static', 0, 330, long, walls, 'slate', 'a wall')
+    add('static', 765, 0, tall, walls, 'slate', 'a wall')
+    add('static', -765, 0, tall, walls, 'slate', 'a wall')
+    add('static', 200, -165, physics2d.newBox({40, 300}), walls, 'stone', 'the stone pillar')
+    add('static', -200, 200, physics2d.newPolygon({{-80, 60}, {0, -80}, {80, 60}}), walls, 'stone', 'the stone triangle')
+    add('static', 450, 150, physics2d.newCircle(70), walls, 'stone', 'the stone ball')
     for index = 0, 2 do
-        add('static', -350 + index * 130, -40, function(body, o) body:addBox(16, 200, o) end, glass, 'glass', 'a glass pane')
+        add('static', -350 + index * 130, -40, pane, glass, 'glass', 'a glass pane')
     end
     for index = 0, 3 do
-        add('dynamic', 350 + index * 80, -60 + index * 50, function(body, o) body:addBox(50, 50, o) end, crates, 'woodCrate', 'a crate')
+        add('dynamic', 350 + index * 80, -60 + index * 50, crate, crates, 'woodCrate', 'a crate')
     end
-    add('dynamic', -500, -230, function(body, o) body:addCapsule(-40, 0, 40, 0, 22, o) end, crates, 'wood', 'the log')
+    add('dynamic', -500, -230, physics2d.newCapsule({-40, 0}, {40, 0}, 22), crates, 'wood', 'the log')
 end
 
 function Raycasts:update(dt)
@@ -132,20 +133,20 @@ function Raycasts:ends()
     return origin[1], origin[2], origin[1] + dx * Raycasts.length, origin[2] + dy * Raycasts.length
 end
 
-function Raycasts.nameOf(shape)
-    return shape.body.data.name
+function Raycasts.nameOf(body)
+    return body.data.name
 end
 
 function casts.closest(test)
     local x1, y1, x2, y2 = test:ends()
     local hit = test.world:raycast(x1, y1, x2, y2)
-    return {rays = {{x1, y1, x2, y2, hit}}, normal = hit, summary = hit and string.format('The ray hits %s %d units away.', Raycasts.nameOf(hit.shape), math.floor(hit.distance + 0.5)) or 'The ray hits nothing.'}
+    return {rays = {{x1, y1, x2, y2, hit}}, normal = hit, summary = hit and string.format('The ray hits %s %d units away.', Raycasts.nameOf(hit.body), math.floor(hit.distance + 0.5)) or 'The ray hits nothing.'}
 end
 
 function casts.all(test)
     local x1, y1, x2, y2 = test:ends()
     local hits = test.world:raycastAll(x1, y1, x2, y2)
-    return {rays = {{x1, y1, x2, y2}}, points = hits, summary = string.format('The ray crosses %d shapes, numbered from the nearest.', #hits)}
+    return {rays = {{x1, y1, x2, y2}}, points = hits, summary = string.format('The ray crosses %d bodies, numbered from the nearest.', #hits)}
 end
 
 function casts.filter(test)
@@ -235,8 +236,8 @@ function casts.pick(test)
     local picked = test.world:pick(test.camera:screenToWorld(test.pointer.x, test.pointer.y))
     local visible = test.world:lineOfSight(origin[1], origin[2], test.target[1], test.target[2], {mask = Raycasts.walls})
     local names = {}
-    for _, shape in ipairs(picked) do
-        names[#names + 1] = Raycasts.nameOf(shape)
+    for _, body in ipairs(picked) do
+        names[#names + 1] = Raycasts.nameOf(body)
     end
     return {picked = picked, sight = visible, summary = string.format('Under the pointer: %s. The laser %s.', #names > 0 and table.concat(names, ', ') or 'nothing', visible and 'sees the pointer' or 'has a wall between it and the pointer')}
 end
@@ -354,8 +355,8 @@ function Raycasts:draw(area)
     for _, point in ipairs(drawn.lidar or {}) do
         graphics2d.drawCircle(point.x, point.y, 4 * unit, '#FF4CD45A', {layer = 31})
     end
-    for _, shape in ipairs(drawn.picked or {}) do
-        local bounds = shape.bounds
+    for _, body in ipairs(drawn.picked or {}) do
+        local bounds = body.bounds
         graphics2d.drawShape({bounds.x - 6, bounds.y - 6, bounds.width + 12, bounds.height + 12}, {radius = 8, color = '#00000000', borderWidth = 4 * unit, borderColor = Raycasts.hitColor, layer = 31})
     end
     if drawn.sight ~= nil then

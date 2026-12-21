@@ -33,29 +33,35 @@ void TileCollision2D::remove() {
     destroyAll();
 }
 
-void TileCollision2D::addOutline(Body2D& body, const tiled::Object& object, std::span<const math::Vec2> points, const Shape::Options& options, std::vector<Shape>& shapes) {
+void TileCollision2D::addOutline(const tiled::Object& object, std::span<const math::Vec2> points, std::vector<CollisionShape2D::Child>& children) {
     if (points.empty()) {
         return;
     }
 
+    const CollisionShape2D::Child settings = readChild(object);
     if (object.shape != tiled::Object::Shape::Polyline) {
-        const std::vector<Shape> pieces = body.addPolygon(points, options);
-        shapes.insert(shapes.end(), pieces.begin(), pieces.end());
+        CollisionShape2D::Child& child = children.emplace_back(settings);
+        child.shape = CollisionShape2D::make(CollisionShape2D::Polygon{.points = {points.begin(), points.end()}});
         return;
     }
 
     for (std::size_t index = 1; index < points.size(); ++index) {
-        shapes.push_back(body.addSegment(points[index - 1], points[index], options));
+        CollisionShape2D::Child& child = children.emplace_back(settings);
+        child.shape = CollisionShape2D::make(CollisionShape2D::Segment{.first = points[index - 1], .second = points[index]});
     }
 }
 
-Shape::Options TileCollision2D::shapeOptions(const tiled::Object& object, const CollisionFilter2D& filter) {
-    Shape::Options options{.filter = filter, .sensor = object.properties.getBool("sensor", false)};
-    if (object.properties.getBool("oneWay", false)) {
-        options.oneWay = math::Vec2{0.0F, -1.0F};
+CollisionShape2D::Child TileCollision2D::readChild(const tiled::Object& object) {
+    CollisionShape2D::Child child;
+    if (object.properties.getBool("sensor", false)) {
+        child.sensor = true;
     }
 
-    return options;
+    if (object.properties.getBool("oneWay", false)) {
+        child.material = Material2D{.oneWay = math::Vec2{0.0F, -1.0F}};
+    }
+
+    return child;
 }
 
 CollisionFilter2D TileCollision2D::layerFilter(const tiled::Layer& layer) {
@@ -112,21 +118,20 @@ void TileCollision2D::build(const tiled::Layer& layer, math::Vec2 origin) {
         const CollisionFilter2D filter = layerFilter(layer);
         const tiled::MapQuery query(*map);
         const bool wholeLayer = layer.type == "collision";
-        Body2D body = world.addBody({.type = Body2D::Type::Static});
         std::vector<math::Vec2> points;
-        std::vector<Shape> shapes;
+        std::vector<CollisionShape2D::Child> children;
         for (const tiled::Object& object : layer.objects) {
             if (wholeLayer || object.type == "collision") {
                 query.getOutline(object, origin, points);
-                addOutline(body, object, points, shapeOptions(object, filter), shapes);
+                addOutline(object, points, children);
             }
         }
 
-        if (shapes.empty()) {
-            body.destroy();
+        if (children.empty()) {
             return;
         }
 
+        const Body2D body = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Compound{.children = std::move(children)}), .filter = filter});
         entries.insert_or_assign(layer.id, Entry{.body = body, .tiles = nullptr});
         return;
     }
@@ -136,7 +141,7 @@ void TileCollision2D::build(const tiled::Layer& layer, math::Vec2 origin) {
     }
 
     const CollisionFilter2D filter = layerFilter(layer);
-    auto tiles = std::make_unique<TileLayerCollision2D>(world.addBody({.type = Body2D::Type::Static}), layer.id, origin, map->tileSize, filter);
+    auto tiles = std::make_unique<TileLayerCollision2D>(world.addBody({.type = Body2D::Type::Static, .filter = filter}), layer.id, origin, map->tileSize);
     map->forEachCell(layer, [&](int column, int row, std::uint32_t gid) { fillCell(*tiles, column, row, gid); });
     tiles->update();
     const Body2D body = tiles->getBody();
@@ -238,11 +243,10 @@ void TileCollision2D::fillCell(TileLayerCollision2D& tiles, int column, int row,
     const math::Vec2 topLeft = placed.center - placed.size * 0.5F;
     const bool merging = map->orientation == tiled::Map2D::Orientation::Orthogonal;
     const tiled::MapQuery query(*map);
-    Body2D body = tiles.getBody();
     std::vector<math::Vec2> points;
     for (const tiled::Object& object : tile->collision) {
-        const Shape::Options options = shapeOptions(object, tiles.getFilter());
-        const bool solid = merging && object.shape != tiled::Object::Shape::Polyline && !options.sensor && !options.oneWay;
+        const CollisionShape2D::Child settings = readChild(object);
+        const bool solid = merging && object.shape != tiled::Object::Shape::Polyline && !settings.sensor && !settings.material;
         if (solid && placed.size == map->tileSize && tileset->tileOffset.isZero() && isFullCell(object, placed.source.getSize())) {
             cell.full = true;
             continue;
@@ -258,7 +262,7 @@ void TileCollision2D::fillCell(TileLayerCollision2D& tiles, int column, int row,
             continue;
         }
 
-        addOutline(body, object, points, options, cell.shapes);
+        addOutline(object, points, cell.parts);
     }
 
     tiles.setCell(column, row, std::move(cell));

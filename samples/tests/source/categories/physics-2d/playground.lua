@@ -15,14 +15,16 @@ local Playground = haylen.class('Playground', PhysicsTest)
 
 Playground.code = [[
 world.gravity = {0, 980}  -- Writing it wakes every body.
-local body = world:addBody({x = x, y = y, linearDamping = 0.2, angularDamping = 0.5, gravityScale = 1})
-body:addBox(60, 60, {density = 1, friction = 0.6, restitution = 0.3})
-body:shapes()[1].restitution = 0.9  -- The material changes while it moves.
+local body = world:addBody({shape = physics2d.newBox({60, 60}), density = 1, friction = 0.6, restitution = 0.3, x = x, y = y, linearDamping = 0.2, angularDamping = 0.5, gravityScale = 1})
+body.restitution = 0.9  -- The material changes while it moves.
 body:applyImpulse(dragX * strength, dragY * strength)
 print(body.mass, body.velocity:length())]]
 
 Playground.tools = {{id = 'drop', text = 'Drop'}, {id = 'grab', text = 'Grab'}, {id = 'push', text = 'Push'}, {id = 'shoot', text = 'Shoot'}}
 Playground.kinds = {{id = 'box', text = 'Box'}, {id = 'ball', text = 'Ball'}, {id = 'triangle', text = 'Triangle'}}
+Playground.shapes = {box = physics2d.newBox({64, 64}), ball = physics2d.newCircle(32), triangle = physics2d.newPolygon({{0, -40}, {40, 30}, {-40, 30}})}
+Playground.shotShape = physics2d.newCircle(12)
+Playground.pegShape = physics2d.newCircle(12)
 Playground.ground = 400
 Playground.ramp = {{200, 400}, {780, 160}, {780, 400}}
 Playground.materials = {box = 'blue', ball = 'yellow', triangle = 'green'}
@@ -84,13 +86,13 @@ function Playground:build()
     self.bodies, self.shots = {}, {}
     local room = self.world:addBody({type = 'static'})
     for _, wall in ipairs({{0, Playground.ground + 20, 1600, 40}, {0, -440, 1600, 40}, {-800, 0, 40, 900}, {800, 0, 40, 900}}) do
-        room:addBox(wall[3], wall[4], {offsetX = wall[1], offsetY = wall[2]})
+        room:addChild(physics2d.newBox({wall[3], wall[4]}), {position = {wall[1], wall[2]}})
     end
-    room:addPolygon(Playground.ramp)
+    room:addChild(physics2d.newPolygon(Playground.ramp))
     self.pegs = {}
     for index = 0, 5 do
         local x, y = -300 + index * 90, -60 + (index % 2) * 40
-        room:addCircle(12, {offsetX = x, offsetY = y})
+        room:addChild(Playground.pegShape, {position = {x, y}})
         self.pegs[#self.pegs + 1] = {x, y}
     end
     self.chosen = nil
@@ -107,15 +109,7 @@ end
 -- Drops a body of the chosen kind with the values of the panel, and chooses it.
 function Playground:drop(x, y)
     local values = self.values
-    local body = self.world:addBody({x = x, y = y, linearDamping = values.linearDamping, angularDamping = values.angularDamping, gravityScale = values.gravityScale})
-    local material = {density = values.density, friction = values.friction, restitution = values.restitution}
-    if self.kind == 'ball' then
-        body:addCircle(32, material)
-    elseif self.kind == 'triangle' then
-        body:addPolygon({{0, -40}, {40, 30}, {-40, 30}}, material)
-    else
-        body:addBox(64, 64, material)
-    end
+    local body = self.world:addBody({shape = Playground.shapes[self.kind], density = values.density, friction = values.friction, restitution = values.restitution, x = x, y = y, linearDamping = values.linearDamping, angularDamping = values.angularDamping, gravityScale = values.gravityScale})
     Look.dress(body, Playground.materials[self.kind], {spin = self.kind == 'ball'})
     self.bodies[#self.bodies + 1] = body
     self.chosen = body
@@ -123,9 +117,9 @@ end
 
 -- Returns the dynamic body under the pointer, or nothing.
 function Playground:bodyAt(x, y)
-    for _, shape in ipairs(self.world:queryPoint(x, y)) do
-        if shape.body.type == 'dynamic' then
-            return shape.body
+    for _, body in ipairs(self.world:queryPoint(x, y)) do
+        if body.type == 'dynamic' then
+            return body
         end
     end
 end
@@ -141,11 +135,7 @@ function Playground:change(id, value)
     if not body or not body.valid then
         return
     end
-    if id == 'density' or id == 'friction' or id == 'restitution' then
-        for _, shape in ipairs(body:shapes()) do
-            shape[id] = value
-        end
-    elseif id == 'linearDamping' or id == 'angularDamping' or id == 'gravityScale' then
+    if id == 'density' or id == 'friction' or id == 'restitution' or id == 'linearDamping' or id == 'angularDamping' or id == 'gravityScale' then
         body[id] = value
     end
     body.awake = true
@@ -162,8 +152,7 @@ function Playground:shoot()
     local x, y, dx, dy = self:muzzle()
     local speed = self.values.shot
     local length = Playground.barrelLength
-    local ball = self.world:addBody({x = x + dx * length, y = y + dy * length, bullet = true, vx = dx * speed, vy = dy * speed})
-    ball:addCircle(12, {density = 4, restitution = 0.2})
+    local ball = self.world:addBody({shape = Playground.shotShape, density = 4, restitution = 0.2, x = x + dx * length, y = y + dy * length, bullet = true, vx = dx * speed, vy = dy * speed})
     Look.dress(ball, 'iron')
     self.shots[#self.shots + 1] = ball
     -- The oldest shots leave, so a long stream of them never fills the room.
@@ -220,8 +209,7 @@ end
 function Playground:drawCard(body)
     local unit = Look.pixel
     local bounds = graphics2d.canvasBounds()
-    local shape = body:shapes()[1]
-    local lines = string.format('Mass %.2f kg\nDensity %.1f, friction %.2f\nRestitution %.2f\nDamping %.1f, spin damping %.1f\nGravity scale %.1f\nSpeed %d units a second\nSpin %.1f radians a second', body.mass, shape.density, shape.friction, shape.restitution, body.linearDamping, body.angularDamping, body.gravityScale, PhysicsTest.round(body.velocity:length()), body.angularVelocity)
+    local lines = string.format('Mass %.2f kg\nDensity %.1f, friction %.2f\nRestitution %.2f\nDamping %.1f, spin damping %.1f\nGravity scale %.1f\nSpeed %d units a second\nSpin %.1f radians a second', body.mass, body.density, body.friction, body.restitution, body.linearDamping, body.angularDamping, body.gravityScale, PhysicsTest.round(body.velocity:length()), body.angularVelocity)
     local width, height = 330 * unit, (Playground.cardLines * 27 + 24) * unit
     local x = math.min(bounds.x + bounds.width - width - 16 * unit, body.x + 70)
     local y = math.max(bounds.y + 16 * unit, math.min(bounds.y + bounds.height - height - 16 * unit, body.y - height / 2))

@@ -180,7 +180,7 @@ for y = 0, cave.height - 1 do
     end
 end
 
--- The walls become closed outlines of 16 pixel cells, and each outline becomes a chain of a static body.
+-- The walls become closed outlines of 16 pixel cells, and each outline becomes a looped chain in the compound of a static body.
 local pixels = {}
 for y = 0, cave.height - 1 do
     for x = 0, cave.width - 1 do
@@ -190,7 +190,7 @@ end
 local world = physics2d.newWorld()
 local rock = world:addBody({type = 'static'})
 for _, outline in ipairs(m.marchingSquares.traceBitmap(pixels, cave.width, cave.height, {spacing = 16})) do
-    rock:addChain(outline, true)
+    rock:addChild(physics2d.newChain(outline, {loop = true}))
 end
 ```
 

@@ -170,8 +170,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/particles/Trail.cpp
   src/2d/physics/Body2D.cpp
   src/2d/physics/BodyOccluders2D.cpp
+  src/2d/physics/BodyParts2D.cpp
   src/2d/physics/Box2DConverter.cpp
   src/2d/physics/Character2D.cpp
+  src/2d/physics/CollisionShape2D.cpp
   src/2d/physics/Explosion2D.cpp
   src/2d/physics/Fluid2D.cpp
   src/2d/physics/ForceField2D.cpp
@@ -179,6 +181,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/Grabber2D.cpp
   src/2d/physics/Hearing2D.cpp
   src/2d/physics/Joint2D.cpp
+  src/2d/physics/Material2D.cpp
   src/2d/physics/PathPredictor2D.cpp
   src/2d/physics/Physics2DPlugin.cpp
   src/2d/physics/PhysicsDebugDraw2D.cpp
@@ -189,7 +192,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/Rope2D.cpp
   src/2d/physics/SenseQueries2D.cpp
   src/2d/physics/Senses2D.cpp
-  src/2d/physics/Shape.cpp
   src/2d/physics/Sight2D.cpp
   src/2d/physics/StepTasks2D.cpp
   src/2d/physics/Terrain2D.cpp

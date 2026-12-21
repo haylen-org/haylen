@@ -13,7 +13,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local CenterOfMass = haylen.class('CenterOfMass', PhysicsTest)
 
 CenterOfMass.code = [[
-block:addBox(84, 190, {friction = 0.8})
+local block = world:addBody({shape = physics2d.newBox({84, 190}), friction = 0.8})
 block.centerOfMass = {0, 76}  -- Low in the body, so the block rocks back upright.
 block:applyAngularImpulse(block.inertia * 2.5)  -- Tips it over.
 local center = block.worldCenter  -- The dot drawn on each block.]]
@@ -58,12 +58,11 @@ function CenterOfMass:build()
     for index, weighted in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
         local world = physics2d.newWorld({owner = self})
-        local ground = world:addBody({type = 'static', x = origin, y = CenterOfMass.ground + 30})
-        ground:addBox(800, 60)
+        world:addBody({type = 'static', shape = physics2d.newBox({800, 60}), x = origin, y = CenterOfMass.ground + 30})
         local blocks = {}
+        local blockShape = physics2d.newBox({CenterOfMass.width, CenterOfMass.height})
         for slot, tilt in ipairs(CenterOfMass.tilts) do
-            local block = world:addBody({x = origin + (slot - 2) * 240, y = CenterOfMass.ground - CenterOfMass.height / 2 - 30, rotation = tilt})
-            block:addBox(CenterOfMass.width, CenterOfMass.height, {friction = 0.8})
+            local block = world:addBody({shape = blockShape, friction = 0.8, x = origin + (slot - 2) * 240, y = CenterOfMass.ground - CenterOfMass.height / 2 - 30, rotation = tilt})
             Look.dress(block, CenterOfMass.colors[slot], {radius = 14})
             if weighted then
                 block.centerOfMass = {0, self.center}

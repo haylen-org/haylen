@@ -17,7 +17,7 @@ Vehicle.code = [[
 local options = {x = 0, y = 200, chassisWidth = 240, chassisHeight = 50, wheelRadius = 30, drive = 'all'}
 local car = physics2d.newVehicle(world, options)  -- With rearWheel and frontWheel offsets.
 car.throttle, car.brake = input.value('throttle'), input.down('brake') and 1 or 0  -- From -1 to 1.
-road:addChain(points, false, {friction = 0.9})
+local road = world:addBody({type = 'static', shape = physics2d.newChain(points), friction = 0.9})
 camera.limits = {-400, -1600, 9400, 2500}  -- The view never leaves the road.
 rig:update(car.chassis.x, car.chassis.y - 150, dt)  -- The rig of graphics2d.newCameraRig('follow', camera).]]
 
@@ -78,8 +78,7 @@ function Vehicle:build()
     for index = 2, #road - 1 do
         self.surface[#self.surface + 1] = road[index]
     end
-    self.ground = self.world:addBody({type = 'static'})
-    self.ground:addChain(road, false, {friction = 0.9})
+    self.ground = self.world:addBody({type = 'static', shape = physics2d.newChain(road), friction = 0.9})
     self.terrain = Scenery.newTerrain(self.surface, 2000)
     self.signs = {}
     for x = 1000, Vehicle.roadLength - 500, 1000 do

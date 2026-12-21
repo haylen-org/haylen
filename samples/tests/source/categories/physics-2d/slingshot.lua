@@ -14,7 +14,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local Slingshot = haylen.class('Slingshot', PhysicsTest)
 
 Slingshot.code = [[
-local shot = world:addBody({type = 'kinematic', x = pouchX + pullX, y = pouchY + pullY})
+local shot = world:addBody({type = 'kinematic', shape = physics2d.newCircle(22), x = pouchX + pullX, y = pouchY + pullY})
 local vx, vy = -pullX * 7.5, -pullY * 7.5
 local points, hit = world:predictPath(shot.x, shot.y, vx, vy, {steps = 150, radius = 22})
 shot.type = 'dynamic'
@@ -34,6 +34,7 @@ Slingshot.fork = {{-46, -12}, {-28, -12}, {-8, 22}, {8, 22}, {28, -12}, {46, -12
 Slingshot.maxPull = 160
 Slingshot.power = 7.5
 Slingshot.shotRadius = 22
+Slingshot.shotShape = physics2d.newCircle(Slingshot.shotRadius)
 -- The path shows only past this distance from the pouch, clear of the fork, and the pouch wraps the shot this much wider than it.
 Slingshot.pathStart = 96
 Slingshot.pouchWidth = 12
@@ -78,19 +79,17 @@ function Slingshot:build()
         self.world:destroy()
     end
     self.world = physics2d.newWorld({owner = self})
-    local ground = self.world:addBody({type = 'static', x = 0, y = Slingshot.ground + 30})
-    ground:addBox(8000, 60, {category = Slingshot.worldCategory})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), category = Slingshot.worldCategory, x = 0, y = Slingshot.ground + 30})
 
     self.blocks, self.critters, self.shots = {}, {}, {}
     for _, spec in ipairs(Slingshot.blocks) do
-        local block = self.world:addBody({x = spec[1], y = spec[2]})
-        block:addBox(spec[3], spec[4], {category = Slingshot.worldCategory, density = 0.8})
+        local block = self.world:addBody({shape = physics2d.newBox({spec[3], spec[4]}), category = Slingshot.worldCategory, density = 0.8, x = spec[1], y = spec[2]})
         Look.dress(block, spec[5])
         self.blocks[#self.blocks + 1] = block
     end
+    local round = physics2d.newCircle(26)
     for _, spot in ipairs(Slingshot.targets) do
-        local critter = self.world:addBody({x = spot[1], y = spot[2]})
-        critter:addCircle(26, {category = Slingshot.targetCategory, density = 0.5})
+        local critter = self.world:addBody({shape = round, category = Slingshot.targetCategory, density = 0.5, x = spot[1], y = spot[2]})
         critter.data = {target = true}
         self.critters[#self.critters + 1] = critter
     end
@@ -113,8 +112,7 @@ function Slingshot:build()
 end
 
 function Slingshot:loadShot()
-    self.shot = self.world:addBody({type = 'kinematic', x = Slingshot.pouch[1] + self.pull.x, y = Slingshot.pouch[2] + self.pull.y})
-    self.shot:addCircle(Slingshot.shotRadius, {category = Slingshot.shotCategory, density = 4, restitution = 0.2})
+    self.shot = self.world:addBody({type = 'kinematic', shape = Slingshot.shotShape, category = Slingshot.shotCategory, density = 4, restitution = 0.2, x = Slingshot.pouch[1] + self.pull.x, y = Slingshot.pouch[2] + self.pull.y})
     Look.dress(self.shot, 'slate', {spin = true})
     self.reload = nil
 end

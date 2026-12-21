@@ -26,6 +26,7 @@ Bridge.rail = 54
 Bridge.river = 330
 Bridge.left = {{-1700, 0}, {-574, 0}, {-556, 18}, {-586, 120}, {-570, 230}, {-620, 420}, {-1700, 420}}
 Bridge.right = {{574, 0}, {1700, 0}, {1700, 420}, {620, 420}, {570, 230}, {586, 120}, {556, 18}}
+Bridge.shapes = {crate = physics2d.newBox({70, 70}), barrel = physics2d.newCircle(32), block = physics2d.newBox({140, 80})}
 -- The far wall of the gorge is rock in the shade, under a haze at its top that darkens into the shadow of the depths.
 Bridge.gorge = {{-640, 30}, {-430, 10}, {-250, 50}, {-60, 20}, {130, 60}, {340, 24}, {640, 40}}
 Bridge.gorgeRock = '#FF9C98C4'
@@ -73,7 +74,7 @@ function Bridge:build()
     self.loads = {}
 
     for _, outline in ipairs({Bridge.left, Bridge.right}) do
-        self.world:addBody({type = 'static'}):addPolygon(outline)
+        self.world:addBody({type = 'static', shape = physics2d.newPolygon(outline)})
     end
     self.bridge = physics2d.newBridge(self.world, {from = {-560, Bridge.deck}, to = {560, Bridge.deck}, segments = 22, thickness = Bridge.thickness, density = 2, friction = 0.8})
 
@@ -83,16 +84,14 @@ function Bridge:build()
 end
 
 function Bridge:drop(kind, x, y)
-    local body = self.world:addBody({x = x or self.random:range(-400, 400), y = y or -340, rotation = self.random:range(-0.3, 0.3)})
+    local options = {shape = Bridge.shapes[kind], x = x or self.random:range(-400, 400), y = y or -340, rotation = self.random:range(-0.3, 0.3)}
     if kind == 'crate' then
-        body:addBox(70, 70)
-        Look.dress(body, 'woodCrate')
+        Look.dress(self.world:addBody(options), 'woodCrate')
     elseif kind == 'barrel' then
-        body:addCircle(32)
-        Look.dress(body, 'darkWood', {spin = true})
+        Look.dress(self.world:addBody(options), 'darkWood', {spin = true})
     else
-        body:addBox(140, 80, {density = 6})
-        Look.dress(body, 'iron')
+        options.density = 6
+        Look.dress(self.world:addBody(options), 'iron')
     end
     self.loads[#self.loads + 1] = body
 end

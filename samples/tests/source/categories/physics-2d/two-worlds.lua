@@ -50,6 +50,8 @@ TwoWorlds.dotsAfter = 50
 TwoWorlds.maxPull = 120
 TwoWorlds.power = 5.2
 TwoWorlds.shotRadius = 16
+TwoWorlds.shotShape = physics2d.newCircle(TwoWorlds.shotRadius)
+TwoWorlds.critterShape = physics2d.newCircle(18)
 TwoWorlds.maxShots = 6
 TwoWorlds.popSpeed = 180
 TwoWorlds.lostDistance = 1400
@@ -92,8 +94,7 @@ end
 function TwoWorlds:makePlanet(spec)
     local planet = {spec = spec, pull = spec.pull}
     planet.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
-    planet.body = planet.world:addBody({type = 'static', x = spec.x, y = spec.y})
-    planet.body:addCircle(spec.radius, {friction = spec.friction})
+    planet.body = planet.world:addBody({type = 'static', shape = physics2d.newCircle(spec.radius), friction = spec.friction, x = spec.x, y = spec.y})
     planet.field = physics2d.newForceField(planet.world, {kind = 'radial', x = spec.x, y = spec.y, radius = spec.reach, strength = spec.pull, linearDrag = spec.drag})
     return planet
 end
@@ -115,14 +116,12 @@ function TwoWorlds:build()
         local height = moon.radius
         for _, block in ipairs(tower.blocks) do
             height = height + block[2] / 2
-            local body = self.moon.world:addBody({x = moon.x + cos * height, y = moon.y + sin * height, rotation = tower.angle + math.pi / 2})
-            body:addBox(block[1], block[2], {friction = moon.friction, density = 0.6})
+            local body = self.moon.world:addBody({shape = physics2d.newBox({block[1], block[2]}), friction = moon.friction, density = 0.6, x = moon.x + cos * height, y = moon.y + sin * height, rotation = tower.angle + math.pi / 2})
             Look.dress(body, 'ice')
             self.bodies[#self.bodies + 1] = body
             height = height + block[2] / 2
         end
-        local critter = self.moon.world:addBody({x = moon.x + cos * (height + 18), y = moon.y + sin * (height + 18)})
-        critter:addCircle(18, {friction = moon.friction, density = 0.4})
+        local critter = self.moon.world:addBody({shape = TwoWorlds.critterShape, friction = moon.friction, density = 0.4, x = moon.x + cos * (height + 18), y = moon.y + sin * (height + 18)})
         critter.data = {critter = true}
         self.bodies[#self.bodies + 1] = critter
         self.critters = self.critters + 1
@@ -149,8 +148,7 @@ end
 
 function TwoWorlds:loadShot()
     local x, y = self:pouch()
-    self.shot = self.home.world:addBody({type = 'kinematic', x = x + self.pull.x, y = y + self.pull.y})
-    self.shot:addCircle(TwoWorlds.shotRadius, {density = 3, restitution = 0.2, friction = 0.6})
+    self.shot = self.home.world:addBody({type = 'kinematic', shape = TwoWorlds.shotShape, density = 3, restitution = 0.2, friction = 0.6, x = x + self.pull.x, y = y + self.pull.y})
     Look.dress(self.shot, 'red', {spin = true})
     self.shot.data.shot = true
 end

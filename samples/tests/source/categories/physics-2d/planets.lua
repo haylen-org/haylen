@@ -77,8 +77,7 @@ function Planets:build()
     self.crashed, self.lost, self.steps = 0, 0, 0
 
     for index, spec in ipairs(Planets.worlds) do
-        local body = self.world:addBody({type = 'static', x = spec.x, y = spec.y})
-        body:addCircle(spec.radius)
+        local body = self.world:addBody({type = 'static', shape = physics2d.newCircle(spec.radius), x = spec.x, y = spec.y})
         body.data = {planet = true}
         local field = physics2d.newForceField(self.world, {kind = 'radial', x = spec.x, y = spec.y, radius = spec.reach, strength = spec.gravity, falloff = 'inverseSquare', minDistance = spec.radius})
         self.planets[#self.planets + 1] = {body = body, field = field, spec = spec, picture = self.pictures[index]}
@@ -106,8 +105,7 @@ function Planets:crash(body, other)
 end
 
 function Planets:body(x, y, vx, vy, radius)
-    local body = self.world:addBody({x = x, y = y, vx = vx, vy = vy})
-    body:addCircle(radius)
+    local body = self.world:addBody({shape = physics2d.newCircle(radius), x = x, y = y, vx = vx, vy = vy})
     body.data = {trail = {}, radius = radius}
     self.orbiters[#self.orbiters + 1] = body
     return body

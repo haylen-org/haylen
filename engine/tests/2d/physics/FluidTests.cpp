@@ -2,9 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Fluid2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
@@ -19,10 +22,12 @@ class FluidTest : public ::testing::Test {
     }
 
     void tank(float width, float height, float thickness = 20.0F) {
-        Body2D walls = world.addBody({.type = Body2D::Type::Static});
-        walls.addBox({width + thickness * 2.0F, thickness}, {.offset = {0.0F, thickness * 0.5F}});
-        walls.addBox({thickness, height}, {.offset = {-(width + thickness) * 0.5F, -height * 0.5F}});
-        walls.addBox({thickness, height}, {.offset = {(width + thickness) * 0.5F, -height * 0.5F}});
+        const std::shared_ptr<const CollisionShape2D> side = CollisionShape2D::make(CollisionShape2D::Box{{thickness, height}});
+        CollisionShape2D::Compound walls;
+        walls.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Box{{width + thickness * 2.0F, thickness}}), .position = {0.0F, thickness * 0.5F}});
+        walls.children.push_back({.shape = side, .position = {-(width + thickness) * 0.5F, -height * 0.5F}});
+        walls.children.push_back({.shape = side, .position = {(width + thickness) * 0.5F, -height * 0.5F}});
+        (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(std::move(walls))});
     }
 
     // Returns the number of particles outside a tank of this width whose floor is at zero.
@@ -89,8 +94,7 @@ TEST_F(FluidTest, SpreadsAndSettlesInsideItsContainer) {
 // A particle that rests right on the center of a round solid has no side to leave by, so the pressure of the fluid moves it instead of the solid, and the step goes on.
 TEST_F(FluidTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
     World2D still({.gravity = {0.0F, 0.0F}});
-    Body2D ball = still.addBody({.type = Body2D::Type::Static, .position = {0.0F, -50.0F}});
-    ball.addCircle(20.0F);
+    (void)still.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Circle{20.0F}), .position = {0.0F, -50.0F}});
     Fluid2D fluid(still, {.radius = 4.0F, .smoothingRadius = 16.0F, .maxParticles = 4});
     ASSERT_TRUE(fluid.spawn({0.0F, -50.0F}));
     for (int step = 0; step < 3; ++step) {
@@ -112,10 +116,8 @@ TEST_F(FluidTest, FloatsLightBodiesAndSinksHeavyOnes) {
         surface = std::min(surface, position.y);
     }
 
-    Body2D cork = world.addBody({.position = {-70.0F, surface - 60.0F}});
-    cork.addBox({48.0F, 32.0F}, {.density = 0.3F});
-    Body2D stone = world.addBody({.position = {70.0F, surface - 60.0F}});
-    stone.addBox({32.0F, 32.0F}, {.density = 4.0F});
+    const Body2D cork = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{48.0F, 32.0F}}), .material = {.density = 0.3F}, .position = {-70.0F, surface - 60.0F}});
+    const Body2D stone = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .material = {.density = 4.0F}, .position = {70.0F, surface - 60.0F}});
     simulate(4.0F);
 
     EXPECT_LT(cork.getPosition().y, surface + 25.0F);
@@ -145,12 +147,11 @@ TEST_F(FluidTest, SlowTouchesNeverSplash) {
     fluid.fill({-160.0F, -160.0F, 320.0F, 160.0F});
     simulate(3.0F);
     const float surface = getTop(fluid);
-    Body2D crate = world.addBody({.position = {-70.0F, surface - 24.0F}});
-    crate.addBox({52.0F, 36.0F}, {.density = 0.4F});
+    const std::shared_ptr<const CollisionShape2D> box = CollisionShape2D::make(CollisionShape2D::Box{{52.0F, 36.0F}});
+    Body2D crate = world.addBody({.shape = box, .material = {.density = 0.4F}, .position = {-70.0F, surface - 24.0F}});
     simulate(2.0F);
 
-    Body2D paddle = world.addBody({.type = Body2D::Type::Kinematic, .position = {100.0F, surface - 24.0F}, .velocity = {0.0F, 40.0F}});
-    paddle.addBox({52.0F, 36.0F});
+    Body2D paddle = world.addBody({.type = Body2D::Type::Kinematic, .shape = box, .position = {100.0F, surface - 24.0F}, .velocity = {0.0F, 40.0F}});
     float top = 0.0F;
     for (int step = 0; step < 120; ++step) {
         crate.setVelocity({40.0F, crate.getVelocity().y});
@@ -174,11 +175,10 @@ TEST_F(FluidTest, FloatsVeryLightBodiesCalmly) {
     fluid.fill({-210.0F, -160.0F, 420.0F, 160.0F});
     simulate(3.0F);
     const float surface = getTop(fluid);
+    const std::shared_ptr<const CollisionShape2D> box = CollisionShape2D::make(CollisionShape2D::Box{{52.0F, 36.0F}});
     std::vector<Body2D> crates;
     for (const float density : {0.05F, 0.2F, 0.5F}) {
-        Body2D crate = world.addBody({.position = {-130.0F + static_cast<float>(crates.size()) * 130.0F, surface - 24.0F}});
-        crate.addBox({52.0F, 36.0F}, {.density = density});
-        crates.push_back(crate);
+        crates.push_back(world.addBody({.shape = box, .material = {.density = density}, .position = {-130.0F + static_cast<float>(crates.size()) * 130.0F, surface - 24.0F}}));
     }
 
     simulate(5.0F);
@@ -197,10 +197,11 @@ TEST_F(FluidTest, ThinWallsHoldFastParticlesAtEveryStep) {
     // Particles at the top speed cross a wall thinner than themselves within one step, and the collision along their path stops them at every step length.
     for (const float stepSeconds : {1.0F / 30.0F, 1.0F / 60.0F, 1.0F / 120.0F}) {
         World2D walled;
-        Body2D walls = walled.addBody({.type = Body2D::Type::Static});
-        walls.addBox({2.0F, 400.0F}, {.offset = {-200.0F, -200.0F}});
-        walls.addSegment({200.0F, -400.0F}, {200.0F, 0.0F});
-        walls.addBox({402.0F, 2.0F}, {.offset = {0.0F, 1.0F}});
+        CollisionShape2D::Compound walls;
+        walls.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Box{{2.0F, 400.0F}}), .position = {-200.0F, -200.0F}});
+        walls.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Segment{{200.0F, -400.0F}, {200.0F, 0.0F}})});
+        walls.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Box{{402.0F, 2.0F}}), .position = {0.0F, 1.0F}});
+        (void)walled.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(std::move(walls))});
         Fluid2D fluid(walled, {.radius = 4.0F, .smoothingRadius = 16.0F, .maxParticles = 200});
         for (int index = 0; index < 40; ++index) {
             const float y = -20.0F - static_cast<float>(index) * 9.0F;
@@ -218,10 +219,8 @@ TEST_F(FluidTest, ThinWallsHoldFastParticlesAtEveryStep) {
 
 TEST_F(FluidTest, StaysOutOfOneSidedWallsAndSlopes) {
     // Chains hold the liquid on their front side, and particles slide down a slope into the basin.
-    Body2D basin = world.addBody({.type = Body2D::Type::Static});
-    basin.addChain(std::vector<math::Vec2>{{-300.0F, -400.0F}, {-300.0F, 0.0F}, {300.0F, 0.0F}, {300.0F, -400.0F}}, false);
-    Body2D slope = world.addBody({.type = Body2D::Type::Static, .position = {-100.0F, -300.0F}, .rotation = 0.4F});
-    slope.addBox({300.0F, 10.0F});
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = {{-300.0F, -400.0F}, {-300.0F, 0.0F}, {300.0F, 0.0F}, {300.0F, -400.0F}}})});
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{300.0F, 10.0F}}), .position = {-100.0F, -300.0F}, .rotation = 0.4F});
     Fluid2D fluid(world, {.maxParticles = 800});
     fluid.fill({-200.0F, -460.0F, 160.0F, 120.0F});
     simulate(4.0F);

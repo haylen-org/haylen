@@ -9,7 +9,7 @@ Haylen simulates rigid bodies with Box2D, a physics library, behind its own API.
 A world is the space where the simulation runs. Create one with [`physics2d.newWorld`](../lua-api/physics2d.md#physics2dnewworldoptions). A world moves only when the app steps it. It holds three kinds of things:
 
 - **Bodies** are the objects that move. A body has a position, a rotation and a velocity. Add one with [`world:addBody`](../lua-api/physics2d.md#worldaddbodyoptions).
-- **Shapes** give a body its collision. A body without shapes collides with nothing. Add shapes with [`body:addBox`](../lua-api/physics2d.md#bodyaddboxwidth-height-options) and the other `add` methods.
+- **Shapes** give a body its collision. A body without a shape collides with nothing. Make shapes with [`physics2d.newBox`](../lua-api/physics2d.md#physics2dnewboxsize) and the other `new` functions of the module, and give one to a body with its `shape` option.
 - **Joints** connect two bodies of the same world. Add one with [`world:addJoint`](../lua-api/physics2d.md#worldaddjointtype-a-b-options).
 
 A body has one of three types:
@@ -20,7 +20,11 @@ A body has one of three types:
 | `'kinematic'` | It moves only by the velocity the app gives it. It pushes dynamic bodies, and they never push it back. | Moving platforms, doors and elevators. |
 | `'dynamic'` | It responds to gravity, forces, contacts and joints. | Crates, balls, characters and debris. |
 
-A shape is a box, a circle, a capsule, a polygon, a segment or a chain. Each shape has a material: its density, its friction, its restitution (how much it bounces) and its rolling resistance. Each shape also has a collision filter, which decides what it collides with, and switches for the events it raises.
+A shape is a box, a circle, a capsule, a polygon, a segment, a chain or a compound. A shape is a value: it never changes once it is made, and it belongs to no body. So one box serves every crate of a level, and making a thousand crates makes one shape. A polygon splits itself into convex pieces when it is made, so a concave outline costs nothing more when many bodies share it.
+
+The body holds everything else about its collision. Its material is its density, its friction, its restitution (how much it bounces) and its rolling resistance. Its collision filter decides what it collides with. Its sensor flag makes it detect others without colliding, and its switches decide which events it raises. Bodies that share a shape keep their own settings, so a rubber ball and a stone ball can share one circle.
+
+A compound joins other shapes into one, each child at its own place and angle, such as the bed and the two wheels of a cart. A child can take its own material, filter and sensor flag, so a ship can have a heavy hull, a light mast and a sensor that warns of rocks ahead. The children count from 1 in the order of the list, and ray hits, contacts and sensor events name the child they met by that number. The method [`body:addChild`](../lua-api/physics2d.md#bodyaddchildshape-options) adds a child to a body while the game runs, such as a plank that the player nails to a raft, and `body:removeChild` takes one away.
 
 A joint holds two bodies together in one of these ways:
 
@@ -41,10 +45,8 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         self.world = physics2d.newWorld({interpolate = true})
-        local ground = self.world:addBody({type = 'static'})
-        ground:addChain({{-800, 300}, {800, 300}}, false)
-        self.crate = self.world:addBody({x = 0, y = 0})
-        self.crate:addBox(48, 48, {density = 2, friction = 0.4})
+        local ground = self.world:addBody({type = 'static', shape = physics2d.newChain({{-800, 300}, {800, 300}})})
+        self.crate = self.world:addBody({x = 0, y = 0, shape = physics2d.newBox({48, 48}), density = 2, friction = 0.4})
         self.camera = graphics2d.newCamera()
     end,
     fixedUpdate = function(self, step)
@@ -58,9 +60,35 @@ scene.push({
 })
 ```
 
+This example shares one shape between many crates and builds a cart from a compound whose sensor child finds what lands in it:
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local crate = physics2d.newBox({24, 24})
+for index = 1, 10 do
+    world:addBody({x = index * 30, y = -200, shape = crate})
+end
+
+local wheel = physics2d.newCircle(12)
+local cart = world:addBody({x = 150, y = 0, shape = physics2d.newCompound({
+    {shape = physics2d.newBox({120, 16})},
+    {shape = wheel, position = {-45, 14}, friction = 1},
+    {shape = wheel, position = {45, 14}, friction = 1},
+    {shape = physics2d.newBox({110, 40}), position = {0, -28}, sensor = true},
+})})
+
+world:on('sensorBegin', function(sensor, visitor, shapes)
+    if sensor == cart and shapes.sensorShape == 4 then
+        print('A crate fell into the cart.')
+    end
+end)
+```
+
 ### How long things live
 
-Body, shape and joint handles keep their world alive. A world goes away once no Lua value refers to it, to one of its handles or to one of its helpers. The method [`world:destroy`](../lua-api/physics2d.md#worlddestroy) ends a world at once, before that. Its bodies, shapes, joints and helpers end with it, its handles fail with a clear error, and the physics drawing stops showing it. Use it when the app builds a new world in place of an old one, such as when a level starts over.
+Body and joint handles keep their world alive, while shapes belong to no world. A world goes away once no Lua value refers to it, to one of its handles or to one of its helpers. The method [`world:destroy`](../lua-api/physics2d.md#worlddestroy) ends a world at once, before that. Its bodies, joints and helpers end with it, its handles fail with a clear error, and the physics drawing stops showing it. Use it when the app builds a new world in place of an old one, such as when a level starts over.
 
 Some helpers own bodies or act in every step: vehicles, characters, grabbers, force fields, terrains and fluids. Each one lives while a Lua value refers to it. When the garbage collector takes it, it leaves the world and takes with it what it added. So keep these helpers in a variable or in the table of their scene.
 
@@ -82,15 +110,14 @@ scene.push({
 
 ### Moving a body to another world
 
-A body can move to another world with [`body:moveToWorld`](../lua-api/physics2d.md#bodymovetoworldworld). The engine rebuilds the body in the new world with its state, its shapes and its data. Then it destroys the body in the first world, together with its joints. From the next step the body obeys the world it landed in. Use this for an object that passes a portal, or that leaves one level for another.
+A body can move to another world with [`body:moveToWorld`](../lua-api/physics2d.md#bodymovetoworldworld). The engine rebuilds the body in the new world with its state, its shape, its settings and its data. Then it destroys the body in the first world, together with its joints. From the next step the body obeys the world it landed in. Use this for an object that passes a portal, or that leaves one level for another.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local planet = physics2d.newWorld({gravity = {0, 980}})
 local moon = physics2d.newWorld({gravity = {0, 160}})
-local shot = planet:addBody({x = 0, y = 0, vx = 300})
-shot:addCircle(6)
+local shot = planet:addBody({x = 0, y = 0, vx = 300, shape = physics2d.newCircle(6)})
 -- The handle of the first world is no longer valid, so keep the one that comes back.
 shot = shot:moveToWorld(moon)
 ```
@@ -103,10 +130,10 @@ Box2D works in meters, kilograms and seconds. Each world converts between world 
 
 | Quantity | Unit | Example |
 | --- | --- | --- |
-| Position, size, distance | World units | A box of `addBox(64, 64)` is 64 units wide. |
+| Position, size, distance | World units | A box of `physics2d.newBox({64, 64})` is 64 units wide. |
 | Velocity, speed limits and thresholds | World units per second | The world option `maxSpeed`, and `contactPushSpeed`, `restitutionThreshold`, `hitThreshold` and `sleepThreshold`. |
 | Angle, angular velocity | Radians, and radians per second | A `rotation` of `math.pi` turns a body upside down. |
-| Density | Kilograms per square meter | The mass of a shape is its density times its area in square meters. |
+| Density | Kilograms per square meter | The mass of a body is its density times the area of its shape in square meters. |
 | Mass | Kilograms | The property `body.mass`. |
 | Force, `maxMotorForce`, `breakForce`, `constraintForce` | Kilograms times units per second squared | The call `body:applyForce(0, -body.mass * 600)` pushes a body upward at 600 units per second squared. |
 | Linear impulse | Kilograms times units per second | The call `body:applyImpulse(body.mass * 100, 0)` adds 100 units per second to the horizontal velocity. |
@@ -122,15 +149,14 @@ The scale matters for the solver, the part of Box2D that resolves contacts and j
 
 A body much smaller than a tenth of a meter collides poorly. A body of many meters moves like a slow giant. At the default 64 units per meter, moving bodies should be between about 6 and 640 units across. A character of 48 to 128 units is ideal.
 
-If your sprites are much smaller or larger, pick the scale that makes your characters about one or two meters tall. For example, a game of 16-pixel tiles works well at 32 units per meter. The scale also changes how heavy a shape is, because density is per square meter. It also changes the default speeds of the world, which follow the scale.
+If your sprites are much smaller or larger, pick the scale that makes your characters about one or two meters tall. For example, a game of 16-pixel tiles works well at 32 units per meter. The scale also changes how heavy a body is, because density is per square meter. It also changes the default speeds of the world, which follow the scale.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 -- A game of 16-pixel tiles, whose hero of 24 units stands about 0.75 meters tall.
 local world = physics2d.newWorld({pixelsPerMeter = 32})
-local hero = world:addBody({x = 0, y = 0, lockRotation = true})
-hero:addCapsule(0, -6, 0, 6, 6)
+local hero = world:addBody({x = 0, y = 0, lockRotation = true, shape = physics2d.newCapsule({0, -6}, {0, 6}, 6)})
 print(world.maxSpeed) -- 12800.0, which is 400 meters per second at this scale.
 ```
 
@@ -196,12 +222,10 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({interpolate = true})
-local ground = world:addBody({type = 'static', x = 960, y = 1060})
-ground:addBox(1920, 40)
+local ground = world:addBody({type = 'static', x = 960, y = 1060, shape = physics2d.newBox({1920, 40})})
 local bodies = {}
 for index = 1, 1000 do
-    local crate = world:addBody({x = math.random(100, 1800), y = math.random(-3000, 0)})
-    crate:addBox(16, 16)
+    local crate = world:addBody({x = math.random(100, 1800), y = math.random(-3000, 0), shape = physics2d.newBox({16, 16})})
     bodies[index] = crate
 end
 local transforms = collections.newFloatBuffer(#bodies * 3)
@@ -241,8 +265,7 @@ local function run(threads)
     local world = physics2d.newWorld({threads = threads})
     local bodies = {}
     for index = 1, 50 do
-        bodies[index] = world:addBody({x = index * 3, y = -index * 20})
-        bodies[index]:addBox(10, 10)
+        bodies[index] = world:addBody({x = index * 3, y = -index * 20, shape = physics2d.newBox({10, 10})})
     end
     for _ = 1, 120 do
         world:step(1 / 60)
@@ -274,11 +297,9 @@ local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
 -- The player is driven by forces, so it must never fall asleep.
-local player = world:addBody({sleepEnabled = false})
-player:addCapsule(0, -16, 0, 16, 12)
+local player = world:addBody({sleepEnabled = false, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12)})
 -- A slow crate falls asleep only below 1 unit per second.
-local crate = world:addBody({x = 100, sleepThreshold = 1})
-crate:addBox(32, 32)
+local crate = world:addBody({x = 100, sleepThreshold = 1, shape = physics2d.newBox({32, 32})})
 world:wakeAll()
 print(crate.awake, world.awakeBodyCount)
 ```
@@ -291,21 +312,20 @@ A world reports what happened in a step through events that the app listens to w
 
 | Event | When it is raised |
 | --- | --- |
-| `contactBegin` | Two solid shapes start touching. |
-| `contactEnd` | Two solid shapes stop touching. |
-| `hit` | Two solid shapes hit each other faster than the hit threshold of the world. |
-| `sensorBegin` | A shape starts to overlap a sensor, a shape that detects others and never collides. |
-| `sensorEnd` | A shape stops overlapping a sensor. |
+| `contactBegin` | Two solid bodies start touching. |
+| `contactEnd` | Two solid bodies stop touching. |
+| `hit` | Two solid bodies hit each other faster than the hit threshold of the world. |
+| `sensorBegin` | A body starts to overlap a sensor, a body or a child of a compound that detects others and never collides. |
+| `sensorEnd` | A body stops overlapping a sensor. |
 | `jointBreak` | A step broke a joint because its load passed its break limit. |
 
-Each shape has switches for its events: `contactEvents`, `hitEvents` and `sensorEvents`. Shapes that nobody listens to, such as debris, turn them off, which also saves the cost of the events reaching Lua. The [reference](../lua-api/physics2d.md#contacts-and-events) lists the arguments of each event.
+Each body has switches for its events: `contactEvents`, `hitEvents` and `sensorEvents`. Bodies that nobody listens to, such as debris, turn them off, which also saves the cost of the events reaching Lua. When a body has a compound shape, each event also names the child that touched, so a cart knows whether a crate hit its wheel or landed in its bed. The [reference](../lua-api/physics2d.md#contacts-and-events) lists the arguments of each event.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local coin = world:addBody({type = 'static', x = 200, y = 0})
-coin:addCircle(10, {sensor = true})
+local coin = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newCircle(10), sensor = true})
 coin.data = {kind = 'coin'}
 
 world:on('sensorBegin', function(sensor, visitor, shapes)
@@ -346,27 +366,26 @@ The C++ API reads the same lists without a copy: `World2D::getContactBegins`, `g
 
 Every contact tells what happened in the step that solved it. The tables of the `contactBegin` and `hit` events, and the list of [`body:contacts()`](../lua-api/physics2d.md#bodycontacts), hold these facts, as the [contact tables](../lua-api/physics2d.md#contact-tables) list:
 
-- **The points** where the shapes touch. A circle on a floor touches at one point, and a box lying flat at two. Each point has the distance between the surfaces, which is negative while they overlap.
-- **The normal**, a direction from the first shape toward the second. It tells the side each shape was hit from, such as whether a character landed on an enemy or ran into it.
-- **The approach speed**, how fast the shapes closed in along the normal before the step solved them. It tells how hard an impact was, so it suits damage, sounds and shaking. It is about 0 for bodies at rest.
-- **The impulses** of each point along the normal and along the surface in the last sub-step. Their sum along the normal divided by the time of a sub-step is the force that presses the shapes together, and for a body at rest it is its weight. So a pressure plate, a scale or a crate that crushes what lies under it can read it. How fast a crate slides along the floor at a point is `second:velocityAt(point) - first:velocityAt(point)`.
+- **The points** where the bodies touch. A circle on a floor touches at one point, and a box lying flat at two. Each point has the distance between the surfaces, which is negative while they overlap.
+- **The normal**, a direction from the first body toward the second. It tells the side each body was hit from, such as whether a character landed on an enemy or ran into it.
+- **The approach speed**, how fast the bodies closed in along the normal before the step solved them. It tells how hard an impact was, so it suits damage, sounds and shaking. It is about 0 for bodies at rest.
+- **The impulses** of each point along the normal and along the surface in the last sub-step. Their sum along the normal divided by the time of a sub-step is the force that presses the bodies together, and for a body at rest it is its weight. So a pressure plate, a scale or a crate that crushes what lies under it can read it. How fast a crate slides along the floor at a point is `second:velocityAt(point) - first:velocityAt(point)`.
+- **The children** that touch, `firstShape` and `secondShape`, which name a child of each compound by its number, or are `nil` for a body whose shape is not a compound.
 
 Box2D finds the manifold of a contact, its points and normal, before it solves the step. The engine reads the contact as the step left it, with its impulses and approach speeds. A hit whose contact is gone by the time the app reads it keeps the point and normal of the hit, and a new contact whose shapes are gone has no points. In C++ the struct `physics2d::ContactEvent2D` holds the same values, with its points in `physics2d::ContactPoint2D`, in the events of the world and in `Body2D::getContacts`, with the words that `physics3d::ContactEvent3D` uses. The test project shows contacts in `PHY-064`.
 
 ### Who collides with whom
 
-Every shape has a category, a mask and a group. Two shapes collide when the category of each one shares a bit with the mask of the other. A shared group overrides both: shapes with the same positive group always collide, and shapes with the same negative group never do. The parts of a ragdoll or a vehicle share a negative group, so they never hit each other. The [reference](../lua-api/physics2d.md#collision-filtering) states the rule exactly.
+Every body has a category, a mask and a group, and a child of a compound may have its own. Two bodies collide when the category of each one shares a bit with the mask of the other. A shared group overrides both: bodies with the same positive group always collide, and bodies with the same negative group never do. The parts of a ragdoll or a vehicle share a negative group, so they never hit each other. The [reference](../lua-api/physics2d.md#collision-filtering) states the rule exactly.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local kWorld, kPlayer, kShots = 1, 2, 4
 local world = physics2d.newWorld()
-local hero = world:addBody()
-hero:addBox(24, 40, {category = kPlayer, mask = kWorld})
+local hero = world:addBody({shape = physics2d.newBox({24, 40}), category = kPlayer, mask = kWorld})
 -- The shots of the player hit the walls but pass through the player.
-local shot = world:addBody({x = 30, vx = 900, bullet = true})
-shot:addCircle(3, {category = kShots, mask = kWorld})
+local shot = world:addBody({x = 30, vx = 900, bullet = true, shape = physics2d.newCircle(3), category = kShots, mask = kWorld})
 ```
 
 ## Finding bodies
@@ -375,7 +394,7 @@ Besides events, the app can ask the world what lies somewhere. These questions n
 
 | You want to | Use |
 | --- | --- |
-| Find the shapes in a rectangle, around a circle or under a point | [`world:queryRect`](../lua-api/physics2d.md#worldqueryrectrect-filter), `world:queryCircle` and `world:queryPoint` |
+| Find the bodies in a rectangle, around a circle or under a point | [`world:queryRect`](../lua-api/physics2d.md#worldqueryrectrect-filter), `world:queryCircle` and `world:queryPoint` |
 | Select bodies with a tap or a click, with a margin for a finger | [`world:pick`](../lua-api/physics2d.md#worldpickx-y-filter) |
 | Find what a line hits first, or every hit along it | [`world:raycast`](../lua-api/physics2d.md#worldraycastx1-y1-x2-y2-filter) and `world:raycastAll` |
 | Move a circle, a box, a capsule or a polygon along a path and find its first hit | `world:castCircle`, `world:castBox`, `world:castCapsule` and `world:castPolygon` |
@@ -385,31 +404,34 @@ Besides events, the app can ask the world what lies somewhere. These questions n
 | Draw the aim of a throw that matches the real flight | [`world:predictPath`](../lua-api/physics2d.md#worldpredictpathx-y-vx-vy-options) |
 | See the rays while you tune them | `world.debugRays` and `world:debugDrawRays` |
 
-Ray casts take filters with a category, a mask and a group, like shapes, and an `accept` function that can skip a hit. So a bullet can pass through glass, or a ragdoll can look past its own limbs.
+Queries and `world:pick` return bodies, each one once, however many parts of a body the area holds. Ray casts and shape casts return hits with the body and the number of the child they met. Ray casts take filters with a category, a mask and a group, like bodies, and an `accept` function that can skip a hit. So a bullet can pass through glass, or a ragdoll can look past its own limbs.
+
+Ray casts pass through sensors, so a trigger zone never blocks a shot or the sight of a guard. A cast whose filter sets `sensors = true` sees them too, such as a probe that looks for the zones around a point.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 300, y = 0})
-wall:addBox(20, 400)
+local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
+
+local zone = world:addBody({type = 'static', x = 150, y = 0, shape = physics2d.newBox({100, 100}), sensor = true})
 
 local hit = world:raycast(0, 0, 600, 0)
+local trigger = world:raycast(0, 0, 600, 0, {sensors = true})
 local nearby = world:queryCircle(280, 0, 40)
-print(hit and hit.distance, #nearby)
+print(hit.body == wall, trigger.body == zone, nearby[1] == wall)
 ```
 
 ## Senses of agents
 
-The sights and hearings of 2D worlds work in world units and turn with their bodies. A [`Sight2D`](../lua-api/physics2d.md#sight2d) looks along `forward` in the space of its body, positive x by default, and sees the bodies with a shape of its `mask` whose middle lies in its cone with a clear line, and a [`Hearing2D`](../lua-api/physics2d.md#hearing2d) hears the noises of [`world:reportNoise`](../lua-api/physics2d.md#worldreportnoisex-y-options). The records they publish into their [perception](../core/ai.md#perception) hold `Vec2` positions. The method [`sight:debugDraw`](../lua-api/physics2d.md#sightdebugdraworder) draws the cone, its range and a line to each body in view on the current canvas, with lines that keep their width at any zoom.
+The sights and hearings of 2D worlds work in world units and turn with their bodies. A [`Sight2D`](../lua-api/physics2d.md#sight2d) looks along `forward` in the space of its body, positive x by default, and sees the bodies whose category shares a bit with its `mask` and whose middle lies in its cone with a clear line, and a [`Hearing2D`](../lua-api/physics2d.md#hearing2d) hears the noises of [`world:reportNoise`](../lua-api/physics2d.md#worldreportnoisex-y-options). The records they publish into their [perception](../core/ai.md#perception) hold `Vec2` positions. The method [`sight:debugDraw`](../lua-api/physics2d.md#sightdebugdraworder) draws the cone, its range and a line to each body in view on the current canvas, with lines that keep their width at any zoom.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local guard = world:addBody({type = 'kinematic', x = 100, y = 100})
-guard:addCircle(12)
+local guard = world:addBody({type = 'kinematic', x = 100, y = 100, shape = physics2d.newCircle(12)})
 local sight = physics2d.newSight(guard, {angle = math.rad(90), range = 250, mask = 2})
 
 scene.push({
@@ -440,7 +462,7 @@ The engine builds common game objects on top of bodies and joints. Each helper r
 | [`physics2d.fracture`](../lua-api/physics2d.md#physics2dfracturebody-options) | Pieces of a body that breaks where it was hit. | `PHY-011` |
 | [`physics2d.newFluid`](../lua-api/physics2d.md#physics2dnewfluidworld-options) | A liquid of particles where crates float or sink. | `PHY-012` |
 
-Shapes also have two built-in behaviors. A shape with a `oneWay` direction is a [one-way platform](../lua-api/physics2d.md#one-way-platforms). A shape with a `tangentSpeed` is a [conveyor belt](../lua-api/physics2d.md#conveyors) (`PHY-014`).
+Materials also have two built-in behaviors. A body or a child of a compound with a `oneWay` direction is a [one-way platform](../lua-api/physics2d.md#one-way-platforms). One with a `tangentSpeed` is a [conveyor belt](../lua-api/physics2d.md#conveyors) (`PHY-014`).
 
 ## Common problems and their solutions
 
@@ -450,7 +472,7 @@ Physics games meet the same problems again and again. Each problem below names t
 | --- | --- | --- |
 | [Fast bodies pass through walls](#fast-bodies-pass-through-walls) | The world option `continuous`, the body options `bullet` and `continuousThreshold`, and `maxSpeed` | `PHY-019`, `PHY-067` |
 | [Bodies catch on the joints between tiles](#bodies-catch-on-the-joints-between-tiles) | Chains, and the merged collision of Tiled maps | `PHY-020`, `TLD-013` |
-| [Platforms to jump through and drop through](#platforms-to-jump-through-and-drop-through) | The shape option `oneWay` and `dropThrough` | `PHY-013` |
+| [Platforms to jump through and drop through](#platforms-to-jump-through-and-drop-through) | The body option `oneWay` and `dropThrough` | `PHY-013` |
 | [Characters on slopes and steps](#characters-on-slopes-and-steps) | The character of `world:addCharacter` | `PHY-021` |
 | [Moving platforms that drop their loads](#moving-platforms-that-drop-their-loads) | `body:moveTo` on a kinematic body | `PHY-022` |
 | [Fast falls onto thin platforms](#fast-falls-onto-thin-platforms) | Continuous collision, `bullet` and `maxSpeed` | `PHY-019` |
@@ -463,7 +485,7 @@ Physics games meet the same problems again and again. Each problem below names t
 | [Vehicles that flip](#vehicles-that-flip) | `physics2d.newVehicle` and `physics2d.newTopDownVehicle` | `PHY-008`, `PHY-028` |
 | [Tall bodies that tip over](#tall-bodies-that-tip-over) | The body property `centerOfMass` | `PHY-029` |
 | [Bodies held on one line](#bodies-held-on-one-line) | The body options `lockX`, `lockY` and `lockRotation` | `PHY-067` |
-| [Balls that roll forever](#balls-that-roll-forever) | The shape option `rollingResistance` | `PHY-036` |
+| [Balls that roll forever](#balls-that-roll-forever) | The body option `rollingResistance` | `PHY-036` |
 | [Wind, magnets, planets and water](#wind-magnets-planets-and-water) | Force fields | `PHY-048` to `PHY-051`, `PHY-067` |
 | [Aiming throws](#aiming-throws) | `world:predictPath` | `PHY-035` |
 | [Picking thin or small bodies](#picking-thin-or-small-bodies) | The `radius` of `world:pick` and the `pickRadius` of a grabber | `PHY-027` |
@@ -481,8 +503,7 @@ The sweep runs only for a body that moves far enough in one step to risk passing
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local coin = world:addBody({x = 0, y = -400, vy = 3000, continuousThreshold = 0.1})
-coin:addCircle(4)
+local coin = world:addBody({x = 0, y = -400, vy = 3000, continuousThreshold = 0.1, shape = physics2d.newCircle(4)})
 ```
 
 Other settings help too. More sub-steps make contacts stiffer, so a fast heavy body does not push into a wall or a pile. A higher `fixedRate` in `haylen.json` shortens how far a body moves between two steps. The world option `maxSpeed` caps the speed of every body, 400 meters per second by default. A body asked to go faster moves at the cap. A lower cap keeps everything within what continuous collision catches well.
@@ -491,15 +512,14 @@ Other settings help too. More sub-steps make contacts stiffer, so a fast heavy b
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}, continuous = true, maxSpeed = 20000})
-local arrow = world:addBody({x = 0, y = 0, vx = 6000, bullet = true})
-arrow:addBox(24, 4)
+local arrow = world:addBody({x = 0, y = 0, vx = 6000, bullet = true, shape = physics2d.newBox({24, 4})})
 ```
 
 ### Bodies catch on the joints between tiles
 
 A box that slides over a floor made of separate boxes or segments can stop dead at the seams, or hop. At a seam, its contact can point sideways into the next box, even when the surfaces line up exactly. These are called ghost collisions.
 
-A chain of segments, made with [`body:addChain`](../lua-api/physics2d.md#bodyaddchainpoints-loop-options), solves this. A chain knows the neighbors of each segment and smooths the contacts at its joints. So bodies slide along floors, walls and slopes without catching. An open chain collides along every segment between the points it lists: the world extends its first and last segments with the points that smooth the contacts at its ends. A loop closes an outline.
+A chain of segments, made with [`physics2d.newChain`](../lua-api/physics2d.md#physics2dnewchainpoints-options), solves this. A chain knows the neighbors of each segment and smooths the contacts at its joints. So bodies slide along floors, walls and slopes without catching. An open chain collides along every segment between the points it lists: the world extends its first and last segments with the points that smooth the contacts at its ends. A loop closes an outline.
 
 Tiled maps get this for free. The collision that [`world:addTileCollision`](tiled.md#collision) builds from an orthogonal map merges the solid shapes of touching tiles into chain loops around each solid region. So a level of square and sloped tiles behaves like one smooth outline. Round shapes help too: a character made of a capsule or a circle rides over a small step where a box would catch.
 
@@ -507,29 +527,26 @@ Tiled maps get this for free. The collision that [`world:addTileCollision`](tile
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local floor = world:addBody({type = 'static'})
 -- One chain instead of one box per tile, listed from left to right so bodies stand on top of it.
-floor:addChain({{0, 400}, {320, 400}, {448, 336}, {800, 336}}, false)
+local floor = world:addBody({type = 'static', shape = physics2d.newChain({{0, 400}, {320, 400}, {448, 336}, {800, 336}})})
 ```
 
 ### Platforms to jump through and drop through
 
-A one-way platform lets bodies jump through it from below and land on it from above. Make one with the shape option `oneWay = {0, -1}`, the direction that its open side faces in the space of its body.
+A one-way platform lets bodies jump through it from below and land on it from above. Make one with the body option `oneWay = {0, -1}`, the direction that its open side faces in the space of its body.
 
 A contact with the platform holds only while it leans at most 60 degrees from that direction. So bodies also pass the platform from its sides. A body lands only when it was outside the platform at the start of the step, or at most 0.02 meters inside it. So a jump that rises halfway into a platform falls back under it, instead of popping up on top. A body that the platform held in the last step keeps standing on it, however deep a fast landing took it, while the solver pushes it out. So a character that lands from a high jump stays on the platform. A character follows the same rules.
 
 To fall through the platform a body stands on, call [`body:dropThrough(seconds)`](../lua-api/physics2d.md#bodydropthroughseconds) or [`character:dropThrough(seconds)`](../lua-api/physics2d.md#characterdropthroughseconds). The body passes every platform for 0.2 seconds by default, and then until it leaves the platform it is inside. So it lands on the next platform below. Tiled objects and tile shapes whose `oneWay` property is `true` become such platforms.
 
-Box2D recycles a contact between shapes that barely moved against each other since the last step, and a recycled contact skips the check of the platform. So a body that holds a one-way shape never recycles its contacts, and its platforms decide about every body in every step, including one that stands still and then drops through.
+Box2D recycles a contact between shapes that barely moved against each other since the last step, and a recycled contact skips the check of the platform. So a body with a one-way part never recycles its contacts, and its platforms decide about every body in every step, including one that stands still and then drops through.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local ledge = world:addBody({type = 'static', x = 0, y = 0})
-ledge:addBox(200, 8, {oneWay = {0, -1}})
-local crate = world:addBody({x = -60, y = -40, lockRotation = true})
-crate:addBox(24, 24)
+local ledge = world:addBody({type = 'static', x = 0, y = 0, shape = physics2d.newBox({200, 8}), oneWay = {0, -1}})
+local crate = world:addBody({x = -60, y = -40, lockRotation = true, shape = physics2d.newBox({24, 24})})
 local hero = world:addCharacter({position = {60, -40}})
 -- Called when the player presses down while standing on the ledge.
 crate:dropThrough()
@@ -570,8 +587,7 @@ local haylen = require('haylen')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local lift = world:addBody({type = 'kinematic', x = 0, y = 300})
-lift:addBox(160, 16)
+local lift = world:addBody({type = 'kinematic', x = 0, y = 300, shape = physics2d.newBox({160, 16})})
 
 scene.push({
     fixedUpdate = function(self, step)
@@ -602,8 +618,7 @@ Joints explode when they fight each other or fight the contacts. Two joints that
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({subSteps = 8})
-local anvil = world:addBody({x = 0, y = 400})
-anvil:addCircle(24, {density = 40})
+local anvil = world:addBody({x = 0, y = 400, shape = physics2d.newCircle(24), density = 40})
 local chain = physics2d.newRope(world, {from = {0, 0}, to = {0, 380}, segments = 20, pinStart = true, endBody = anvil, limitLength = true})
 ```
 
@@ -632,14 +647,13 @@ A bouncy ball at rest keeps bouncing a little, and every tiny bounce of a pile r
 - Impacts slower than `restitutionThreshold`, 1 meter per second by default, never bounce. Raise it to stop the small bounces. Lower it to let slow balls with full restitution bounce.
 - Impacts slower than `hitThreshold`, 1 meter per second by default, raise no `hit` event. A game that plays impact sounds raises it to the speed of an impact you can hear.
 
-Shapes that should stay quiet, such as debris, particles and decorations, turn off `contactEvents`, `hitEvents` and `sensorEvents`. This also saves the cost of the events reaching Lua. A contact raises its events when either shape has the switch on. So turn the switch off on both sides of the contacts that should stay quiet.
+Bodies that should stay quiet, such as debris, particles and decorations, turn off `contactEvents`, `hitEvents` and `sensorEvents`. This also saves the cost of the events reaching Lua. A contact raises its events when either body has the switch on. So turn the switch off on both sides of the contacts that should stay quiet.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({restitutionThreshold = 96, hitThreshold = 300})
-local pebble = world:addBody({x = 0, y = 0})
-pebble:addCircle(4, {contactEvents = false, hitEvents = false})
+local pebble = world:addBody({x = 0, y = 0, shape = physics2d.newCircle(4), contactEvents = false, hitEvents = false})
 ```
 
 ### Dragging bodies with a mouse or a finger
@@ -708,14 +722,13 @@ local racer = physics2d.newTopDownVehicle(space, {grip = 1600, handbrakeGrip = 0
 
 ### Tall bodies that tip over
 
-A body's center of mass is where its shapes put it, usually in its middle. A tall block with its center of mass high falls over at a small push. Write the body property [`centerOfMass`](../lua-api/physics2d.md#body2d-properties) to move it low in the body, like the keel of a boat. The block then rocks back upright. The method `body:resetMass()` puts the center of mass back where the shapes put it.
+A body's center of mass is where its shape puts it, usually in its middle. A tall block with its center of mass high falls over at a small push. Write the body property [`centerOfMass`](../lua-api/physics2d.md#body2d-properties) to move it low in the body, like the keel of a boat. The block then rocks back upright. The method `body:resetMass()` puts the center of mass back where the shapes put it.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local buoy = world:addBody({x = 0, y = 0})
-buoy:addBox(30, 120)
+local buoy = world:addBody({x = 0, y = 0, shape = physics2d.newBox({30, 120})})
 -- Low in the body, 50 units below its middle, so it stands back up.
 buoy.centerOfMass = {0, 50}
 ```
@@ -728,10 +741,8 @@ A piston, a sliding door or a bead on a wire moves along one line, and a turnsti
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local elevator = world:addBody({x = 0, y = 0, lockX = true, lockRotation = true})
-elevator:addBox(120, 16)
-local hero = world:addBody({x = 200, y = 0, lockRotation = true})
-hero:addCapsule(0, -20, 0, 20, 12)
+local elevator = world:addBody({x = 0, y = 0, lockX = true, lockRotation = true, shape = physics2d.newBox({120, 16})})
+local hero = world:addBody({x = 200, y = 0, lockRotation = true, shape = physics2d.newCapsule({0, -20}, {0, 20}, 12)})
 elevator.lockY = true -- The elevator stops where it is.
 ```
 
@@ -739,14 +750,13 @@ elevator.lockY = true -- The elevator stops where it is.
 
 Friction stops a body that slides. A ball rolls without sliding, so on a flat floor it rolls on until something hits it. Rolling resistance slows round shapes that roll.
 
-A contact takes the larger `rollingResistance` of its two shapes. So grass that slows every ball sets it on the ground, and a heavy ball that rolls less sets it on the ball. A ball with a rolling resistance of 0.3 stops from 300 units per second within a few seconds. The cannon wheels of `PHY-036` roll with resistance.
+A contact takes the larger `rollingResistance` of its two bodies. So grass that slows every ball sets it on the ground, and a heavy ball that rolls less sets it on the ball. A ball with a rolling resistance of 0.3 stops from 300 units per second within a few seconds. The cannon wheels of `PHY-036` roll with resistance.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local lawn = world:addBody({type = 'static', x = 0, y = 300})
-lawn:addBox(2000, 40, {rollingResistance = 0.2})
+local lawn = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({2000, 40}), rollingResistance = 0.2})
 ```
 
 ### Wind, magnets, planets and water
@@ -786,7 +796,7 @@ print(#points, hit and hit.body)
 
 ### Picking thin or small bodies
 
-A tap or a click finds a body only when the point lies inside one of its shapes. That misses a thin rope or a small coin under a finger. The filter of [`world:pick(x, y, filter)`](../lua-api/physics2d.md#worldpickx-y-filter) takes a `radius` in world units, and a radius in design coordinates divided by the zoom of the camera keeps the reach of a finger the same at every zoom. The pick then finds the shapes within that distance of the point too, nearest first, with the shapes that contain the point before the others. A grabber takes the same radius, as `pickRadius`. Every test that drags bodies uses it.
+A tap or a click finds a body only when the point lies inside its shape. That misses a thin rope or a small coin under a finger. The filter of [`world:pick(x, y, filter)`](../lua-api/physics2d.md#worldpickx-y-filter) takes a `radius` in world units, and a radius in design coordinates divided by the zoom of the camera keeps the reach of a finger the same at every zoom. The pick then finds the shapes within that distance of the point too, nearest first, with the shapes that contain the point before the others. A grabber takes the same radius, as `pickRadius`. Every test that drags bodies uses it.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -818,8 +828,7 @@ A fluid costs about as much as the step of a few thousand boxes. A tank of 1800 
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local tank = world:addBody({type = 'static'})
-tank:addChain({{-300, -400}, {-300, 200}, {300, 200}, {300, -400}}, false)
+local tank = world:addBody({type = 'static', shape = physics2d.newChain({{-300, -400}, {-300, 200}, {300, 200}, {300, -400}})})
 local water = physics2d.newFluid(world, {maxParticles = 3000})
 water:fill({-280, -200, 560, 200})
 ```
@@ -834,7 +843,7 @@ The cost of a world grows with what is awake and touching:
 - Bullets cost a sweep against every nearby body in each step. Continuous collision against static shapes costs little.
 - Chains are cheaper than boxes for terrain. A chain segment has no area, and its neighbors smooth its contacts. One merged outline replaces many tiles.
 - Queries cost in proportion to the shapes they find. Every ray cast costs a walk through the tree of shapes. Send thousands of rays per frame through `world:raycastBatch`, which spreads them over the job system.
-- Events cost a Lua call each. So shapes that raise events nobody reads turn their switches off.
+- Events cost a Lua call each. So bodies that raise events nobody reads turn their switches off.
 - Reading positions one property at a time costs a call across the Lua boundary per value. The method `world:readTransforms` reads thousands of bodies in one call.
 - Fluids cost in proportion to their particles and the neighbors of each particle.
 
@@ -880,7 +889,7 @@ What the numbers say:
 - Going from 2 to 4 sub-steps adds about a third to the step. Going from 4 to 8 adds about a half.
 - Joints and ragdolls are cheap: a chain of 300 links and 20 ragdolls step in about a tenth of a millisecond.
 - A fluid of thousands of particles costs about a millisecond. Its cost grows slower than its particles, because its passes run in parallel.
-- A ray cast costs about 0.7 microseconds, and a circle query that returns its shapes about 1.5. The timings of one run of each are noisy.
+- A ray cast costs about 0.7 microseconds, and a circle query that returns its bodies about 1.5. The timings of one run of each are noisy.
 - Reading 5000 transforms in bulk costs about 5 nanoseconds per body.
 - Stepping from Lua costs what the step costs. The hit and contact callbacks of a pile of 2000 boxes add less than the noise of the run.
 
@@ -915,7 +924,9 @@ What follows from it:
 The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 
 - A `World2D` takes its `WorldSettings2D` and, for more than one thread, the job system of the engine, as in `physics2d::World2D world({.threads = 4}, &engine.getJobs())`. The plugin `Physics2DPlugin` makes a world on the job system of the engine with `createWorld(settings)`, starting from `getDefaultSettings()`, and its debug drawing shows every world it made, while `Physics2DPlugin::OwnedWorld` is the `Connection` link that destroys a world when its owner ends. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
-- `Body2D`, `Shape` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes.
+- `Body2D` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes.
+- `CollisionShape2D` is a value that never changes, which `CollisionShape2D::make` returns as a `std::shared_ptr<const CollisionShape2D>` that bodies of any world share. Its `Geometry` is one of `Circle2D`, `Box3D`, `Capsule3D`, `Segment`, `Polygon2D`, `Chain` and `Compound`, whose `Child` holds the shape, its place and an optional `Material2D`, `CollisionFilter2D` and sensor flag. A body takes the shape, the material, the filter, the sensor flag and the events in its `Body2D::Options` and changes them with `setShape`, `setMaterial`, `setFilter`, `setSensor`, `setEvents`, `addChild` and `removeChild`.
+- Queries and `World2D::pick` return `Body2D` values, each once. A `RaycastHit2D`, a `ContactEvent2D` and a `SensorEvent2D` hold the index of the child of each compound that they met, counted from 0 in C++, and the `sensors` field of `Raycaster::Filter` lets a cast see sensors.
 - `Rope2D`, `Ragdoll2D`, `Vehicle2D`, `TopDownVehicle2D`, `Character2D`, `Grabber2D`, `ForceField2D`, `Fluid2D`, `Terrain2D`, `Explosion2D`, `Fracture2D`, `PathPredictor2D`, `Raycaster` and `RayBatch2D` are the helpers that the Lua module wraps, with the same options and errors.
 - Code that acts on a world in every step adds a function with `World2D::addStepHook(World2D::StepPhase::Before, hook)`, which runs before Box2D advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
 - `World2D::getInterpolatedTransform` blends one body, `World2D::computeStateHash` hashes a list of bodies and `World2D::getStats` returns the counts and times of the last step.

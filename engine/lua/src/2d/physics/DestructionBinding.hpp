@@ -19,7 +19,7 @@ class DestructionBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 12> kTerrainFields{"columns", "rows", "cellSize", "x", "y", "chunkSize", "simplifyTolerance", "friction", "restitution", "category", "mask", "group"};
+    static constexpr std::array<std::string_view, 10> kTerrainFields{"columns", "rows", "cellSize", "x", "y", "chunkSize", "simplifyTolerance", "category", "mask", "group"};
     static constexpr std::array<std::string_view, 8> kExplosionFields{"x", "y", "radius", "impulse", "falloff", "occlusion", "category", "mask"};
     static constexpr std::array<std::string_view, 4> kFractureFields{"pieces", "impact", "seed", "minimumArea"};
 

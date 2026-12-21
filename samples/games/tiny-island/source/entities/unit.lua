@@ -1,5 +1,6 @@
 -- What the player, the raiders and the sheep share: a round body at the feet, an animated sprite with a shadow, health, a hit flash and knockback.
 local graphics2d = require('haylen.graphics2d')
+local physics2d = require('haylen.physics2d')
 
 local art = require('systems.art')
 local config = require('config')
@@ -9,8 +10,7 @@ unit.__index = unit
 
 -- Creates the body and the sprite of a unit. The animator gives the sprite its frame and the pivot at the feet every time it draws.
 function unit.setup(self, world, character, x, y, radius, category, mask)
-    self.body = world:addBody({type = 'dynamic', x = x, y = y, lockRotation = true, linearDamping = 8})
-    self.body:addCircle(radius, {category = category, mask = mask, friction = 0})
+    self.body = world:addBody({type = 'dynamic', shape = physics2d.newCircle(radius), category = category, mask = mask, friction = 0, x = x, y = y, lockRotation = true, linearDamping = 8})
     self.radius = radius
     self.animator, self.art = art.newAnimator(character)
     self.sprite = graphics2d.newSprite(self.art.atlas.texture, {layer = config.layer.entities, scaleX = self.art.scale, scaleY = self.art.scale})

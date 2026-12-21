@@ -3,13 +3,13 @@
 #include "2d/physics/AssemblyBinding.hpp"
 #include "2d/physics/BodyBinding.hpp"
 #include "2d/physics/Character2DBinding.hpp"
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/DestructionBinding.hpp"
 #include "2d/physics/FluidBinding.hpp"
 #include "2d/physics/ForceFieldBinding.hpp"
 #include "2d/physics/GrabberBinding.hpp"
 #include "2d/physics/JointBinding.hpp"
 #include "2d/physics/Senses2DBinding.hpp"
-#include "2d/physics/ShapeBinding.hpp"
 #include "2d/physics/TileCollision2DBinding.hpp"
 #include "2d/physics/VehicleBinding.hpp"
 #include "2d/physics/WorldBinding.hpp"
@@ -25,8 +25,7 @@
 
 namespace haylen::lua::physics2d {
 
-void Physics2DBinding::pushContact(lua_State* L, int worldIndex, const haylen::physics2d::ContactEvent2D& contact) {
-    const int world = lua_absindex(L, worldIndex);
+void Physics2DBinding::pushContact(lua_State* L, const haylen::physics2d::ContactEvent2D& contact) {
     lua_createtable(L, 0, 6);
     if (contact.pointCount > 0) {
         lua::Stack::push(L, contact.points[0].point);
@@ -49,9 +48,9 @@ void Physics2DBinding::pushContact(lua_State* L, int worldIndex, const haylen::p
     }
 
     lua_setfield(L, -2, "points");
-    pushShapeOrNil(L, world, contact.firstShape);
+    pushChild(L, contact.firstShape);
     lua_setfield(L, -2, "firstShape");
-    pushShapeOrNil(L, world, contact.secondShape);
+    pushChild(L, contact.secondShape);
     lua_setfield(L, -2, "secondShape");
 }
 
@@ -64,13 +63,13 @@ void Physics2DBinding::setContactNumbers(lua_State* L, const haylen::physics2d::
     setNumber(L, "speed", contact.speed);
 }
 
-void Physics2DBinding::pushShapeOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Shape& shape) {
-    if (!shape.isValid()) {
+void Physics2DBinding::pushChild(lua_State* L, std::optional<std::uint32_t> child) {
+    if (!child) {
         lua_pushnil(L);
         return;
     }
 
-    push(L, worldIndex, shape);
+    lua_pushinteger(L, static_cast<lua_Integer>(*child) + 1);
 }
 
 void Physics2DBinding::setNumber(lua_State* L, const char* name, float value) {
@@ -136,13 +135,14 @@ int Physics2DBinding::open(lua_State* L) {
     FluidBinding::addFunctions(L);
     WorldRaycastBinding::addFunctions(L);
     Senses2DBinding::addFunctions(L);
+    CollisionShape2DBinding::addFunctions(L);
     return 1;
 }
 
 void Physics2DBinding::install(lua_State* L) {
     WorldBinding::install(L);
     BodyBinding::install(L);
-    ShapeBinding::install(L);
+    CollisionShape2DBinding::install(L);
     JointBinding::install(L);
     AssemblyBinding::install(L);
     VehicleBinding::install(L);

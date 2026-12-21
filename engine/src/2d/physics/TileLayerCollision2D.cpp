@@ -2,13 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <utility>
 
 #include "haylen/math/Geometry2D.hpp"
 
 namespace haylen::physics2d {
 
-TileLayerCollision2D::TileLayerCollision2D(Body2D owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size, const CollisionFilter2D& shapeFilter) : body(owner), layer(layerId), origin(corner), cellSize(size), filter(shapeFilter) {}
+TileLayerCollision2D::TileLayerCollision2D(Body2D owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size) : body(owner), layer(layerId), origin(corner), cellSize(size) {}
 
 std::int64_t TileLayerCollision2D::key(int column, int row) noexcept {
     return static_cast<std::int64_t>(static_cast<std::uint64_t>(static_cast<std::uint32_t>(row)) << 32U | static_cast<std::uint32_t>(column));
@@ -42,16 +43,13 @@ int TileLayerCollision2D::getReach() const noexcept {
 void TileLayerCollision2D::setCell(int column, int row, Cell value) {
     const std::int64_t cell = key(column, row);
     if (const auto found = cells.find(cell); found != cells.end()) {
-        for (Shape& shape : found->second.cell.shapes) {
-            shape.destroy();
-        }
-
+        detach(found->second.children);
         cells.erase(found);
     }
 
     changed.push_back(cell);
 
-    if (!isSolid(value) && value.shapes.empty()) {
+    if (!isSolid(value) && value.parts.empty()) {
         return;
     }
 
@@ -74,7 +72,35 @@ void TileLayerCollision2D::setCell(int column, int row, Cell value) {
         extent = std::max(extent, static_cast<int>(std::ceil(over - kTouch)));
     }
 
-    cells.emplace(cell, Stored{.cell = std::move(value), .bounds = bounds});
+    Stored& stored = cells.emplace(cell, Stored{.cell = std::move(value), .bounds = bounds}).first->second;
+    for (const CollisionShape2D::Child& part : stored.cell.parts) {
+        attach(part, stored.children);
+    }
+}
+
+void TileLayerCollision2D::attach(const CollisionShape2D::Child& child, std::vector<std::uint32_t>& children) {
+    children.push_back(static_cast<std::uint32_t>(body.addChild(child)));
+}
+
+// The children go from the last, so the index of each one that is left still names it.
+void TileLayerCollision2D::detach(std::vector<std::uint32_t>& children) {
+    std::ranges::sort(children, std::greater{});
+    for (const std::uint32_t removed : children) {
+        body.removeChild(removed);
+        for (Region& region : regions) {
+            for (std::uint32_t& child : region.children) {
+                child -= child > removed ? 1U : 0U;
+            }
+        }
+
+        for (auto& [key, stored] : cells) {
+            for (std::uint32_t& child : stored.children) {
+                child -= child > removed ? 1U : 0U;
+            }
+        }
+    }
+
+    children.clear();
 }
 
 void TileLayerCollision2D::update() {
@@ -110,15 +136,11 @@ void TileLayerCollision2D::update() {
 
 void TileLayerCollision2D::release(std::size_t index) {
     Region& region = regions[index];
-    for (Shape& shape : region.shapes) {
-        shape.destroy();
-    }
-
+    detach(region.children);
     for (const std::int64_t cell : region.cells) {
         regionOf.erase(cell);
     }
 
-    region.shapes.clear();
     region.cells.clear();
     freeRegions.push_back(index);
 }
@@ -242,12 +264,11 @@ void TileLayerCollision2D::build(Region& region) {
         }
 
         if (points.size() == 3) {
-            const std::vector<Shape> shapes = body.addPolygon(points, {.filter = filter});
-            region.shapes.insert(region.shapes.end(), shapes.begin(), shapes.end());
+            attach({.shape = CollisionShape2D::make(CollisionShape2D::Polygon{.points = points})}, region.children);
             continue;
         }
 
-        region.shapes.push_back(body.addChain(points, true, {.filter = filter}).front());
+        attach({.shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = points, .loop = true})}, region.children);
     }
 }
 

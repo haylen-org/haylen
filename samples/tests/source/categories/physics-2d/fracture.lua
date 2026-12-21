@@ -17,7 +17,7 @@ local pieces = physics2d.fracture(body, {pieces = 10, impact = {x, y}, seed = 1}
 world:on('hit', function(a, b, contact)
     if contact.speed > 500 and a.valid then physics2d.fracture(a, {pieces = 10, impact = {contact.point.x, contact.point.y}}) end
 end)
-local shape = world:pick(camera:screenToWorld(pointerX, pointerY))[1]  -- The object under a tap.]]
+local body = world:pick(camera:screenToWorld(pointerX, pointerY))[1]  -- The object under a tap.]]
 
 Fracture.ground = 330
 Fracture.breakSpeed = 500
@@ -64,22 +64,21 @@ function Fracture:build()
     end
     self.world = physics2d.newWorld({owner = self})
     self.whole, self.fragments = {}, 0
-    local ground = self.world:addBody({type = 'static', x = 0, y = Fracture.ground + 30})
-    ground:addBox(8000, 60)
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Fracture.ground + 30})
 
     local bottom = Fracture.ground
-    self:object(-150, bottom - 120, function(body) body:addBox(30, 240) end, 'glass')
-    self:object(50, bottom - 120, function(body) body:addBox(30, 240) end, 'glass')
-    self:object(-50, bottom - 258, function(body) body:addBox(300, 36) end, 'wood')
-    self:object(300, bottom - 80, function(body) body:addPolygon({{-90, 80}, {-110, -10}, {-40, -80}, {60, -70}, {110, 20}, {70, 80}}) end, 'stone')
+    local pane, crate = physics2d.newBox({30, 240}), physics2d.newBox({80, 80})
+    self:object(-150, bottom - 120, pane, 'glass')
+    self:object(50, bottom - 120, pane, 'glass')
+    self:object(-50, bottom - 258, physics2d.newBox({300, 36}), 'wood')
+    self:object(300, bottom - 80, physics2d.newPolygon({{-90, 80}, {-110, -10}, {-40, -80}, {60, -70}, {110, 20}, {70, 80}}), 'stone')
     for index = 0, 2 do
-        self:object(-520 + index * 90, bottom - 40, function(body) body:addBox(80, 80) end, 'woodCrate')
+        self:object(-520 + index * 90, bottom - 40, crate, 'woodCrate')
     end
-    self:object(-475, bottom - 121, function(body) body:addBox(80, 80) end, 'woodCrate')
+    self:object(-475, bottom - 121, crate, 'woodCrate')
 
     local pivot = self.world:addBody({type = 'static', x = Fracture.pivot[1], y = Fracture.pivot[2]})
-    self.ball = self.world:addBody({x = Fracture.pivot[1], y = bottom - 90, bullet = true})
-    self.ball:addCircle(50, {density = 20})
+    self.ball = self.world:addBody({shape = physics2d.newCircle(50), density = 20, x = Fracture.pivot[1], y = bottom - 90, bullet = true})
     Look.dress(self.ball, 'iron')
     self.world:addJoint('distance', pivot, self.ball, {ax = Fracture.pivot[1], ay = Fracture.pivot[2], bx = Fracture.pivot[1], by = bottom - 90})
 
@@ -94,9 +93,8 @@ function Fracture:build()
     end)
 end
 
-function Fracture:object(x, y, build, material)
-    local body = self.world:addBody({x = x, y = y})
-    build(body)
+function Fracture:object(x, y, shape, material)
+    local body = self.world:addBody({shape = shape, x = x, y = y})
     Look.dress(body, material)
     body.data.material = material
     self.whole[#self.whole + 1] = body
@@ -124,9 +122,9 @@ function Fracture:update(dt)
         self:build()
     end
     if self.pointer.pressed then
-        for _, shape in ipairs(self.world:pick(self.camera:screenToWorld(self.pointer.x, self.pointer.y))) do
-            if shape.body.data and shape.body.data.material then
-                self:shatter(shape.body, self.pointer.worldX, self.pointer.worldY)
+        for _, body in ipairs(self.world:pick(self.camera:screenToWorld(self.pointer.x, self.pointer.y))) do
+            if body.data and body.data.material then
+                self:shatter(body, self.pointer.worldX, self.pointer.worldY)
                 break
             end
         end

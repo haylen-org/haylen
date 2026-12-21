@@ -31,21 +31,22 @@ void Rope2D::build(World2D& world, const Options& options) {
     const float angle = span.getAngle();
     segmentLength = span.getLength() / static_cast<float>(options.segments);
     const float radius = options.thickness * 0.5F;
-    const Shape::Options shape{.density = options.density, .friction = options.friction, .filter = options.filter};
+    const Material2D material{.density = options.density, .friction = options.friction};
+
+    // Every segment shares one shape, and capsules shorter than their own thickness become circles.
+    const float reach = segmentLength * 0.5F - radius;
+    std::shared_ptr<const CollisionShape2D> shape;
+    if (options.planks) {
+        shape = CollisionShape2D::make(CollisionShape2D::Box{.size = {segmentLength, options.thickness}});
+    } else if (reach > 0.0F) {
+        shape = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {-reach, 0.0F}, .second = {reach, 0.0F}, .radius = radius});
+    } else {
+        shape = CollisionShape2D::make(CollisionShape2D::Circle{.radius = radius});
+    }
 
     for (int index = 0; index < options.segments; ++index) {
         const math::Vec2 center = options.start + direction * (segmentLength * (static_cast<float>(index) + 0.5F));
-        Body2D body = bodies.emplace_back(world.addBody({.position = center, .rotation = angle, .linearDamping = options.linearDamping, .angularDamping = options.angularDamping}));
-
-        // Capsules shorter than their own thickness become circles.
-        const float reach = segmentLength * 0.5F - radius;
-        if (options.planks) {
-            body.addBox({segmentLength, options.thickness}, shape);
-        } else if (reach > 0.0F) {
-            body.addCapsule({-reach, 0.0F}, {reach, 0.0F}, radius, shape);
-        } else {
-            body.addCircle(radius, shape);
-        }
+        const Body2D body = bodies.emplace_back(world.addBody({.shape = shape, .material = material, .filter = options.filter, .position = center, .rotation = angle, .linearDamping = options.linearDamping, .angularDamping = options.angularDamping}));
 
         if (bodies.size() > 1) {
             joints.push_back(world.addJoint(Joint2D::Type::Revolute, bodies[bodies.size() - 2], body, {.anchorA = center - direction * (segmentLength * 0.5F)}));

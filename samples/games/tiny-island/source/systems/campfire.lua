@@ -1,6 +1,7 @@
 -- The campfire burns wood as fuel and keeps a safe circle around it, a ring on the ground and a wall that only enemies bump into.
 local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
+local physics2d = require('haylen.physics2d')
 
 local config = require('config')
 local flame = require('entities.flame')
@@ -45,8 +46,8 @@ function campfire:buildBarrier()
         local angle = index / segments * math.pi * 2
         points[#points + 1] = {math.cos(angle) * self.radius, math.sin(angle) * self.radius}
     end
-    self.barrier = self.world:addBody({type = 'static', x = self.x, y = self.y})
-    self.barrier:addChain(points, true, {category = config.category.barrier, mask = config.category.enemy})
+    local ring = physics2d.newChain(points, {loop = true})
+    self.barrier = self.world:addBody({type = 'static', shape = ring, category = config.category.barrier, mask = config.category.enemy, x = self.x, y = self.y})
 end
 
 -- Burns fuel for one frame and returns `true` when the circle grew, so the game can push enemies that are now inside it.

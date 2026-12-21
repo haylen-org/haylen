@@ -15,7 +15,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local SoftBodies = haylen.class('SoftBodies', PhysicsTest)
 
 SoftBodies.code = [[
-node:addCircle(9, {group = -1, friction = 0.8})  -- The parts of one blob never collide.
+local node = world:addBody({shape = physics2d.newCircle(9), group = -1, friction = 0.8})  -- The parts of one blob never collide.
 world:addJoint('distance', center, node, {ax = center.x, ay = center.y, bx = node.x, by = node.y,
     enableSpring = true, hertz = 5, dampingRatio = 0.4, enableLimit = true, lower = 28, upper = 87.5})
 world:addJoint('distance', node, neighbor, {ax = node.x, ay = node.y, bx = neighbor.x, by = neighbor.y,
@@ -25,6 +25,8 @@ joint.hertz = 8  -- Stiffens the spring while it runs.]]
 SoftBodies.nodes = 16
 SoftBodies.radius = 70
 SoftBodies.nodeRadius = 9
+SoftBodies.nodeShape = physics2d.newCircle(SoftBodies.nodeRadius)
+SoftBodies.centerShape = physics2d.newCircle(22)
 -- Each stretch of the skin between two nodes bends through this many points.
 SoftBodies.smoothness = 4
 SoftBodies.maxBlobs = 6
@@ -68,14 +70,14 @@ function SoftBodies:build()
     self.blobs, self.groups = {}, 0
 
     local ground = self.world:addBody({type = 'static'})
-    ground:addChain(SoftBodies.slope, false, {friction = 0.8})
+    ground:addChild(physics2d.newChain(SoftBodies.slope), {friction = 0.8})
     local block = SoftBodies.block
-    ground:addBox(block[3], block[3], {offsetX = block[1], offsetY = block[2]})
+    ground:addChild(physics2d.newBox({block[3], block[3]}), {position = {block[1], block[2]}})
     self.posts = {}
     for _, post in ipairs(SoftBodies.posts) do
         local radius, half = SoftBodies.postRadius, (SoftBodies.ground - post[2]) / 2
-        local bollard = self.world:addBody({type = 'static', x = post[1], y = post[2] + half})
-        bollard:addCapsule(0, radius - half, 0, half - radius, radius)
+        local capsule = physics2d.newCapsule({0, radius - half}, {0, half - radius}, radius)
+        local bollard = self.world:addBody({type = 'static', shape = capsule, x = post[1], y = post[2] + half})
         Look.dress(bollard, 'darkWood')
         self.posts[#self.posts + 1] = bollard
     end
@@ -90,13 +92,11 @@ function SoftBodies:blob(x, y)
     local count, radius = SoftBodies.nodes, SoftBodies.radius
     self.groups = self.groups + 1
     local group = -self.groups
-    local center = self.world:addBody({x = x, y = y})
-    center:addCircle(22, {group = group})
+    local center = self.world:addBody({shape = SoftBodies.centerShape, group = group, x = x, y = y})
     local nodes = {}
     for index = 1, count do
         local angle = (index - 1) / count * math.pi * 2
-        local node = self.world:addBody({x = x + math.cos(angle) * radius, y = y + math.sin(angle) * radius})
-        node:addCircle(SoftBodies.nodeRadius, {group = group, friction = 0.8})
+        local node = self.world:addBody({shape = SoftBodies.nodeShape, group = group, friction = 0.8, x = x + math.cos(angle) * radius, y = y + math.sin(angle) * radius})
         nodes[index] = node
     end
     local joints = {}

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/Character2D.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
@@ -23,9 +24,7 @@ class Character2DTest : public ::testing::Test {
     }
 
     Body2D floor(math::Vec2 center, math::Vec2 size, float rotation = 0.0F) {
-        Body2D body = world.addBody({.type = Body2D::Type::Static, .position = center, .rotation = rotation});
-        body.addBox(size);
-        return body;
+        return world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{size}), .position = center, .rotation = rotation});
     }
 
     World2D world;
@@ -94,8 +93,7 @@ TEST_F(Character2DTest, StandsOnSlopesUnderItsLimit) {
 TEST_F(Character2DTest, SnapsToTheGroundOverCrests) {
     // Running over a crest and down a 30 degree slope keeps the character on the ground at every step.
     const float slope = std::numbers::pi_v<float> / 6.0F;
-    Body2D hill = world.addBody({.type = Body2D::Type::Static});
-    hill.addChain(std::vector<math::Vec2>{{-600.0F, 0.0F}, {0.0F, 0.0F}, {600.0F * std::cos(slope), 600.0F * std::sin(slope)}}, false);
+    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = {{-600.0F, 0.0F}, {0.0F, 0.0F}, {600.0F * std::cos(slope), 600.0F * std::sin(slope)}}})});
     Character2D character(world, {.position = {-300.0F, -24.0F}, .floorDistance = 12.0F});
     walk(character, 0.0F, 0.3F);
     int airborne = 0;
@@ -110,8 +108,7 @@ TEST_F(Character2DTest, SnapsToTheGroundOverCrests) {
 
 TEST_F(Character2DTest, RidesMovingPlatforms) {
     // A character standing on a kinematic platform keeps its place on it while the platform moves.
-    Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .position = {0.0F, 100.0F}, .velocity = {100.0F, -40.0F}});
-    platform.addBox({300.0F, 20.0F});
+    const Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{300.0F, 20.0F}}), .position = {0.0F, 100.0F}, .velocity = {100.0F, -40.0F}});
     Character2D character(world, {.position = {0.0F, 60.0F}});
     walk(character, 0.0F, 0.2F);
     const math::Vec2 offset = character.getPosition() - platform.getPosition();
@@ -123,8 +120,7 @@ TEST_F(Character2DTest, RidesMovingPlatforms) {
 
 TEST_F(Character2DTest, PushesCratesAndStopsAtCeilings) {
     floor({0.0F, 100.0F}, {2000.0F, 20.0F});
-    Body2D crate = world.addBody({.position = {80.0F, 74.0F}});
-    crate.addBox({32.0F, 32.0F}, {.friction = 0.3F});
+    const Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .material = {.friction = 0.3F}, .position = {80.0F, 74.0F}});
     Character2D character(world, {.position = {0.0F, 60.0F}});
     walk(character, 200.0F, 1.5F);
     EXPECT_GT(crate.getPosition().x, 200.0F);
@@ -148,8 +144,7 @@ TEST_F(Character2DTest, PushesCratesAndStopsAtCeilings) {
 TEST_F(Character2DTest, JumpsUpThroughOneWayPlatformsAndDropsDown) {
     // A character jumps up through a one-way platform from below, lands on it and drops through it back to the floor.
     floor({0.0F, 100.0F}, {2000.0F, 20.0F});
-    Body2D ledge = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 20.0F}});
-    ledge.addBox({200.0F, 10.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
+    const Body2D ledge = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 10.0F}}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {0.0F, 20.0F}});
     Character2D character(world, {.position = {0.0F, 66.0F}});
     walk(character, 0.0F, 0.2F);
     ASSERT_TRUE(character.isOnGround());

@@ -67,12 +67,11 @@ function Collisions:build()
     end
     self.world = physics2d.newWorld({owner = self})
     self.grab = Grab(self.world)
-    self:fixture('the ground'):addBox(4000, 40, {offsetY = Collisions.ground + 20})
-    local walls = self:fixture('a wall')
-    walls:addBox(20, 1000, {offsetX = -Collisions.wall - 10})
-    walls:addBox(20, 1000, {offsetX = Collisions.wall + 10})
-    self:fixture('the ramp'):addPolygon(Collisions.ramp)
-    self:fixture('the stone block'):addPolygon(Collisions.block)
+    local wall = physics2d.newBox({20, 1000})
+    self:fixture('the ground', physics2d.newCompound({{shape = physics2d.newBox({4000, 40}), position = {0, Collisions.ground + 20}}}))
+    self:fixture('a wall', physics2d.newCompound({{shape = wall, position = {-Collisions.wall - 10, 0}}, {shape = wall, position = {Collisions.wall + 10, 0}}}))
+    self:fixture('the ramp', physics2d.newPolygon(Collisions.ramp))
+    self:fixture('the stone block', physics2d.newPolygon(Collisions.block))
     self.bodies = {}
     self.impacts = {}
     self.last, self.shownImpact = nil, nil
@@ -84,16 +83,15 @@ function Collisions:build()
     end
 end
 
--- Returns a static body of the room with the name the status gives it.
-function Collisions:fixture(name)
-    local body = self.world:addBody({type = 'static'})
+-- Returns a static body of the room with its shape and the name the status gives it.
+function Collisions:fixture(name, shape)
+    local body = self.world:addBody({type = 'static', shape = shape})
     body.data = {name = name}
     return body
 end
 
 function Collisions:addCrate(x, y, size)
-    local body = self.world:addBody({x = x, y = y})
-    body:addBox(size, size, {density = 2, friction = 0.6})
+    local body = self.world:addBody({shape = physics2d.newBox({size, size}), density = 2, friction = 0.6, x = x, y = y})
     Look.dress(body, 'woodCrate')
     body.data.name = 'a crate'
     self:keep(body)
@@ -111,8 +109,7 @@ function Collisions:throw(kind)
     local x = self.random:range(-500, 600)
     local vx, vy, spin = self.random:range(-300, 300), self.random:range(0, 400), self.random:range(-3, 3)
     if kind == 'ball' then
-        local body = self.world:addBody({x = x, y = -360, vx = vx, vy = vy, angularVelocity = spin})
-        body:addCircle(self.random:range(18, 34), {density = 1, restitution = 0.5})
+        local body = self.world:addBody({shape = physics2d.newCircle(self.random:range(18, 34)), density = 1, restitution = 0.5, x = x, y = -360, vx = vx, vy = vy, angularVelocity = spin})
         Look.dress(body, Look.toys[self.random:integer(1, #Look.toys)], {spin = true})
         body.data.name = 'a ball'
         self:keep(body)

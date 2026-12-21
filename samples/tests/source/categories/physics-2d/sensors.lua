@@ -16,7 +16,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local Sensors = haylen.class('Sensors', PhysicsTest)
 
 Sensors.code = [[
-zone:addBox(520, 140, {sensor = true})  -- Reports overlaps and never collides.
+local zone = world:addBody({type = 'static', shape = physics2d.newBox({520, 140}), sensor = true})  -- Reports overlaps and never collides.
 world:on('sensorBegin', function(sensor, visitor) inside = inside + 1 end)
 world:on('sensorEnd', function(sensor, visitor) inside = inside - 1 end)
 world:on('contactBegin', function(a, b, contact) begun = begun + 1 end)
@@ -64,21 +64,19 @@ function Sensors:build()
     self.grab = Grab(self.world)
     self.balls = {}
 
-    self.ground = self.world:addBody({type = 'static', x = 0, y = Sensors.ground + 30})
-    self.ground:addBox(8000, 60)
+    self.ground = self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Sensors.ground + 30})
     self.statics = {}
+    local pin = physics2d.newCircle(13)
     for row = 0, 3 do
         for column = 0, 6 - row % 2 do
-            local peg = self.world:addBody({type = 'static', x = -420 + column * 140 + (row % 2) * 70, y = -250 + row * 80})
-            peg:addCircle(13, {restitution = 0.2})
+            local peg = self.world:addBody({type = 'static', shape = pin, restitution = 0.2, x = -420 + column * 140 + (row % 2) * 70, y = -250 + row * 80})
             Look.dress(peg, 'steel')
             self.statics[#self.statics + 1] = peg
         end
     end
 
     local zone = Sensors.zone
-    self.zone = self.world:addBody({type = 'static', x = zone[1], y = zone[2]})
-    self.zone:addBox(zone[3], zone[4], {sensor = true})
+    self.zone = self.world:addBody({type = 'static', shape = physics2d.newBox({zone[3], zone[4]}), sensor = true, x = zone[1], y = zone[2]})
 
     self.world:on('contactBegin', function(a, b, contact)
         self.counts.begin = self.counts.begin + 1
@@ -116,8 +114,9 @@ function Sensors:struck(a, b)
 end
 
 function Sensors:dropBall(x, y)
-    local ball = self.world:addBody({x = x or self.random:range(-460, 460), y = y or -420})
-    ball:addCircle(self.random:range(16, 26), {restitution = 0.4, density = 1})
+    local spot = x or self.random:range(-460, 460)
+    local radius = self.random:range(16, 26)
+    local ball = self.world:addBody({shape = physics2d.newCircle(radius), restitution = 0.4, density = 1, x = spot, y = y or -420})
     Look.dress(ball, Sensors.colors[self.random:integer(1, #Sensors.colors)])
     self.balls[#self.balls + 1] = ball
     if #self.balls > Sensors.maxBalls then

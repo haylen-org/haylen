@@ -1,5 +1,6 @@
 -- A tree that sways in the wind, shakes when chopped, falls into a stump and grows back two days later.
 local graphics2d = require('haylen.graphics2d')
+local physics2d = require('haylen.physics2d')
 
 local art = require('systems.art')
 local config = require('config')
@@ -9,6 +10,9 @@ tree.__index = tree
 
 -- The trees are painted large, and the island shows them at this scale.
 local scale = 0.62
+
+-- Every tree blocks the units with the same round trunk.
+local trunk = physics2d.newCircle(20)
 
 local variants = {
     {frame = 'tree_oak', stump = 'stump_oak'},
@@ -25,8 +29,7 @@ function tree.new(world, x, y, variant)
     self.stumpSource = self.atlas:source(spec.stump)
     self.shadow = art.effects()
     self.shadowSource = self.shadow:source('shadow')
-    self.body = world:addBody({type = 'static', x = x, y = y})
-    self.body:addCircle(20, {category = config.category.tree, mask = config.category.player | config.category.enemy | config.category.sheep})
+    self.body = world:addBody({type = 'static', shape = trunk, category = config.category.tree, mask = config.category.player | config.category.enemy | config.category.sheep, x = x, y = y})
     self.health = config.trees.health
     return self
 end

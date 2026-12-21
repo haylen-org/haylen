@@ -16,8 +16,8 @@ local Water = haylen.class('Water', PhysicsTest)
 Water.code = [[
 local pool = physics2d.newForceField(world, {kind = 'buoyancy', x = 0, y = 185, width = 1480, height = 410,
     density = 1, linearDrag = 1.5, angularDrag = 1.5})
-crate:addBox(70, 70, {density = 0.4})  -- Floats, deeper the denser it is.
-anvil:addPolygon(points, {density = 7})  -- Sinks.
+world:addBody({shape = physics2d.newBox({70, 70}), density = 0.4})  -- Floats, deeper the denser it is.
+world:addBody({shape = physics2d.newPolygon(points), density = 7})  -- Sinks.
 pool.flow = {current + math.sin(time * 1.6) * 60, math.cos(time * 1.6) * 45}  -- A current with waves.]]
 
 Water.surface, Water.bottom, Water.left, Water.right = -20, 390, -740, 740
@@ -30,6 +30,10 @@ Water.dropY = -240
 Water.backAlpha, Water.frontAlpha = 0.62, 0.26
 Water.anvilOutline = {{-62, -30}, {52, -30}, {52, -12}, {24, -4}, {32, 26}, {-32, 26}, {-24, -4}, {-44, -16}}
 Water.hull = {{-95, -12}, {95, -12}, {70, 24}, {-70, 24}}
+Water.boatShape = physics2d.newCompound({{shape = physics2d.newPolygon(Water.hull)}, {shape = physics2d.newBox({70, 36}), position = {-10, -30}}})
+Water.anvilShape = physics2d.newPolygon(Water.anvilOutline)
+Water.crateShape = physics2d.newBox({70, 70})
+Water.logShape = physics2d.newCapsule({-70, 0}, {70, 0}, 18)
 Water.cabin = Look.tint('steel', '#FFF2F3FF', '#FFC9CCE0', '#FFFFFFFF')
 Water.bark = Look.tint('darkWood', '#FF8C5A32', '#FF5E3A20', '#FFB98052')
 
@@ -64,15 +68,14 @@ function Water:build()
     self.bodies, self.crates, self.logs, self.anvils = {}, {}, {}, {}
 
     local tank = self.world:addBody({type = 'static'})
-    tank:addBox(4000, 40, {offsetY = Water.bottom + 20})
+    tank:addChild(physics2d.newBox({4000, 40}), {position = {0, Water.bottom + 20}})
     local height = Water.bottom - Water.rim
-    tank:addBox(40, height, {offsetX = Water.left - 20, offsetY = Water.rim + height / 2})
-    tank:addBox(40, height, {offsetX = Water.right + 20, offsetY = Water.rim + height / 2})
+    local side = physics2d.newBox({40, height})
+    tank:addChild(side, {position = {Water.left - 20, Water.rim + height / 2}})
+    tank:addChild(side, {position = {Water.right + 20, Water.rim + height / 2}})
     self.water = physics2d.newForceField(self.world, {kind = 'buoyancy', x = 0, y = (Water.surface + Water.bottom) / 2, width = Water.right - Water.left, height = Water.bottom - Water.surface, density = 1, linearDrag = 1.5, angularDrag = 1.5})
 
-    self.boat = self.world:addBody({x = -480, y = -60})
-    self.boat:addPolygon(Water.hull, {density = 0.35})
-    self.boat:addBox(70, 36, {offsetX = -10, offsetY = -30, density = 0.35})
+    self.boat = self.world:addBody({shape = Water.boatShape, density = 0.35, x = -480, y = -60})
     Look.dress(self.boat, 'red', {outline = Water.hull})
     self:add(self.boat)
     self:dropLog(-180, -80)
@@ -93,8 +96,7 @@ end
 
 -- A crate is the lighter and paler the less dense it is, and carries its density written above it.
 function Water:dropCrate(x, y, density)
-    local crate = self.world:addBody({x = x, y = y})
-    crate:addBox(70, 70, {density = density})
+    local crate = self.world:addBody({shape = Water.crateShape, density = density, x = x, y = y})
     local light, dark = m.color('#FFF2C88E'), m.color('#FF8C5A32')
     local fill = light:lerp(dark, density)
     Look.dress(crate, Look.tint('crate', fill, fill:lerp(dark, 0.45), fill:lerp(light, 0.6)))
@@ -103,15 +105,13 @@ function Water:dropCrate(x, y, density)
 end
 
 function Water:dropLog(x, y)
-    local trunk = self.world:addBody({x = x, y = y, rotation = self.random:range(-0.2, 0.2)})
-    trunk:addCapsule(-70, 0, 70, 0, 18, {density = 0.6})
+    local trunk = self.world:addBody({shape = Water.logShape, density = 0.6, x = x, y = y, rotation = self.random:range(-0.2, 0.2)})
     Look.dress(trunk, Water.bark)
     self.logs[#self.logs + 1] = self:add(trunk)
 end
 
 function Water:dropAnvil(x, y)
-    local anvil = self.world:addBody({x = x, y = y})
-    anvil:addPolygon(Water.anvilOutline, {density = 7})
+    local anvil = self.world:addBody({shape = Water.anvilShape, density = 7, x = x, y = y})
     Look.dress(anvil, 'iron', {outline = Water.anvilOutline})
     self.anvils[#self.anvils + 1] = self:add(anvil)
 end

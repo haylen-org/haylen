@@ -2,14 +2,16 @@
 
 #include <box2d/box2d.h>
 
+#include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
+#include "haylen/2d/physics/Material2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
-#include "haylen/2d/physics/Shape.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -40,13 +42,12 @@ class Box2DConverter final {
     // Applies the rule of Box2D between a filter and the filter of a shape: a shared group above zero always collides and one below zero never does, and otherwise each category must be in the mask of the other.
     [[nodiscard]] static bool collides(const CollisionFilter2D& filter, b2Filter shape) noexcept;
 
-    // Throws `std::invalid_argument` for options that Box2D rejects: a density, friction, restitution or rolling resistance that is negative or not finite, or a zero one-way direction.
-    static void checkShapeOptions(const Shape::Options& options);
-
-    // Checks the options with `checkShapeOptions` before converting them.
-    [[nodiscard]] static b2ShapeDef toShapeDef(const Shape::Options& options);
-    [[nodiscard]] static b2SurfaceMaterial toSurfaceMaterial(const Shape::Options& options);
-
+    // Checks the material with `Material2D::validate` before converting it, with the tangent speed in meters per second.
+    [[nodiscard]] static b2SurfaceMaterial toSurfaceMaterial(const Material2D& material, float scale);
+    [[nodiscard]] static b2ShapeDef toShapeDef(const Material2D& material, const CollisionFilter2D& filter, bool sensor, const Body2D::Events& events, float scale);
+    // The child of a compound that a part belongs to, which the part keeps as its user data, and nothing for a part of another shape or a part that is gone.
+    [[nodiscard]] static void* toUserData(std::optional<std::uint32_t> child) noexcept;
+    [[nodiscard]] static std::optional<std::uint32_t> toChild(b2ShapeId part) noexcept;
     // Returns the damping of a body, and throws `std::invalid_argument` when it is negative or not finite.
     [[nodiscard]] static float toDamping(float value);
 
@@ -59,10 +60,8 @@ class Box2DConverter final {
     // Returns the value, and throws `std::invalid_argument` with the message unless it is positive and finite.
     [[nodiscard]] static float toPositive(float value, const char* message);
 
-    // Moves local shape points by the shape offset and rotation and converts them to meters.
-    [[nodiscard]] static std::vector<b2Vec2> toLocalPoints(std::span<const math::Vec2> points, const Shape::Options& options, float scale);
-
-    [[nodiscard]] static b2Polygon toHullPolygon(std::span<const b2Vec2> points);
+    // Turns points by the rotation, moves them by the position and converts them to meters.
+    [[nodiscard]] static std::vector<b2Vec2> toLocalPoints(std::span<const math::Vec2> points, math::Vec2 position, float rotation, float scale);
 
     [[nodiscard]] static bool isFiniteAndNotNegative(float value) noexcept;
 };

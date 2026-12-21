@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <box2d/box2d.h>
+#include <optional>
 #include <stdexcept>
 
+#include "2d/physics/BodyParts2D.hpp"
 #include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -31,37 +33,41 @@ std::vector<Explosion2D::Hit> Explosion2D::apply(World2D& world, const Options& 
         throw std::invalid_argument("An explosion needs a positive radius.");
     }
 
-    // Every dynamic body keeps the point of its shapes closest to the center.
+    // Every dynamic body keeps the point of its solid parts closest to the center.
     const float scale = world.getPixelsPerMeter();
     const b2Vec2 center = Box2DConverter::toMeters(options.center, scale);
     std::vector<Hit> hits;
     std::vector<float> distances;
-    for (const Shape& shape : world.queryCircle(options.center, options.radius, options.filter)) {
-        const Body2D body = shape.getBody();
-        if (shape.isSensor() || body.getType() != Body2D::Type::Dynamic) {
+    for (const Body2D& body : world.queryCircle(options.center, options.radius, options.filter)) {
+        if (body.getType() != Body2D::Type::Dynamic) {
             continue;
         }
 
-        const math::Vec2 point = Box2DConverter::toPixels(b2Shape_GetClosestPoint(b2LoadShapeId(shape.getId()), center), scale);
-        const float distance = math::Vec2::distance(point, options.center);
-        const auto known = std::find_if(hits.begin(), hits.end(), [&body](const Hit& hit) { return hit.body == body; });
-        if (known == hits.end()) {
+        std::optional<float> nearest;
+        math::Vec2 point;
+        for (const b2ShapeId part : BodyParts2D::read(body.getId())) {
+            const math::Vec2 closest = Box2DConverter::toPixels(b2Shape_GetClosestPoint(part, center), scale);
+            const float distance = math::Vec2::distance(closest, options.center);
+            if (!b2Shape_IsSensor(part) && (!nearest || distance < *nearest)) {
+                nearest = distance;
+                point = closest;
+            }
+        }
+
+        if (nearest) {
             hits.push_back({body, point, {}});
-            distances.push_back(distance);
-        } else if (distance < distances[static_cast<std::size_t>(known - hits.begin())]) {
-            known->point = point;
-            distances[static_cast<std::size_t>(known - hits.begin())] = distance;
+            distances.push_back(*nearest);
         }
     }
 
-    // Only solid shapes that pass the filter of the blast shield the bodies behind them.
-    const Raycaster::Filter shield{.collision = options.filter, .accept = [](const RaycastHit2D& candidate) { return !candidate.shape.isSensor(); }};
+    // Only solid parts that pass the filter of the blast shield the bodies behind them, since rays pass sensors.
+    const Raycaster::Filter shield{.collision = options.filter};
     std::vector<Hit> pushed;
     for (std::size_t index = 0; index < hits.size(); ++index) {
         Hit& hit = hits[index];
         if (options.occlusion) {
             const std::optional<RaycastHit2D> blocker = Raycaster(world).castRay(options.center, hit.point, shield);
-            if (blocker && !(blocker->shape.getBody() == hit.body)) {
+            if (blocker && !(blocker->body == hit.body)) {
                 continue;
             }
         }

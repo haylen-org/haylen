@@ -2,10 +2,12 @@
 
 #include <cmath>
 #include <optional>
+#include <span>
+#include <string_view>
 #include <vector>
 
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
-#include "2d/physics/ShapeBinding.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
@@ -49,10 +51,10 @@ haylen::physics2d::Raycaster::Filter WorldRaycastBinding::readFilter(lua_State* 
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-
     const std::span<const std::string_view> limit = withLimit ? std::span<const std::string_view>(kLimitFields) : std::span<const std::string_view>();
     const lua::Options fields(L, index, {kFilterFields, limit});
-    filter.collision = ShapeBinding::readFilter(fields, {});
+    filter.collision = CollisionShape2DBinding::readFilter(fields, {});
+    fields.read("sensors", filter.sensors);
 
     // The `accept` function stays on the stack while the cast runs, and it receives the hit tables of the world at index 1.
     if (lua_getfield(L, index, "accept") == LUA_TNIL) {
@@ -87,15 +89,10 @@ std::size_t WorldRaycastBinding::readLimit(lua_State* L, int index) {
 void WorldRaycastBinding::pushHit(lua_State* L, int worldIndex, const haylen::physics2d::RaycastHit2D& hit) {
     const int world = lua_absindex(L, worldIndex);
     lua_createtable(L, 0, 8);
-    Physics2DBinding::push(L, world, hit.shape);
-    lua_setfield(L, -2, "shape");
-    if (hit.shape.isValid()) {
-        Physics2DBinding::push(L, world, hit.shape.getBody());
-    } else {
-        lua_pushnil(L);
-    }
-
+    Physics2DBinding::push(L, world, hit.body);
     lua_setfield(L, -2, "body");
+    Physics2DBinding::pushChild(L, hit.shape);
+    lua_setfield(L, -2, "shape");
     lua::Stack::push(L, hit.point.x);
     lua_setfield(L, -2, "x");
     lua::Stack::push(L, hit.point.y);
@@ -303,7 +300,7 @@ int WorldRaycastBinding::raycastBatch(lua_State* L) {
 
     haylen::physics2d::Raycaster(world).castBatch(batch, filter.collision, &lua::Runtime::getEngine(L).getJobs());
 
-    // The batch keeps the world that cast it, which hands its shapes and bodies to Lua.
+    // The batch keeps the world that cast it, which hands its bodies to Lua.
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, 2, 1);
 
@@ -314,7 +311,7 @@ int WorldRaycastBinding::raycastBatch(lua_State* L) {
     return 0;
 }
 
-// Lists the shapes at a world point with `pick(x, y[, {radius, category, mask}])`, nearest first, where the radius in world units finds thin bodies near the point too, such as under a finger.
+// Lists the bodies at a world point with `pick(x, y[, {radius, category, mask}])`, each once and nearest first, where the radius in world units finds thin bodies near the point too, such as under a finger.
 int WorldRaycastBinding::pick(lua_State* L) {
     const haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     const haylen::math::Vec2 point{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
@@ -323,7 +320,7 @@ int WorldRaycastBinding::pick(lua_State* L) {
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         const lua::Options fields(L, 4, {kPickFields});
-        filter = ShapeBinding::readFilter(fields, {});
+        filter = CollisionShape2DBinding::readFilter(fields, {});
         fields.read("radius", radius);
     }
 
@@ -431,23 +428,23 @@ int WorldRaycastBinding::batchHit(lua_State* L) {
 
 int WorldRaycastBinding::batchShape(lua_State* L) {
     const std::optional<haylen::physics2d::RaycastHit2D>& hit = lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 1).getHit(readBatchIndex(L, 2));
-    if (!hit || lua_getiuservalue(L, 1, 1) != LUA_TUSERDATA) {
+    if (!hit) {
         lua_pushnil(L);
         return 1;
     }
 
-    Physics2DBinding::push(L, -1, hit->shape);
+    Physics2DBinding::pushChild(L, hit->shape);
     return 1;
 }
 
 int WorldRaycastBinding::batchBody(lua_State* L) {
     const std::optional<haylen::physics2d::RaycastHit2D>& hit = lua::Userdata::check<haylen::physics2d::RayBatch2D>(L, 1).getHit(readBatchIndex(L, 2));
-    if (!hit || !hit->shape.isValid() || lua_getiuservalue(L, 1, 1) != LUA_TUSERDATA) {
+    if (!hit || lua_getiuservalue(L, 1, 1) != LUA_TUSERDATA) {
         lua_pushnil(L);
         return 1;
     }
 
-    Physics2DBinding::push(L, -1, hit->shape.getBody());
+    Physics2DBinding::push(L, -1, hit->body);
     return 1;
 }
 

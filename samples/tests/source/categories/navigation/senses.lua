@@ -32,16 +32,14 @@ function Senses:enter()
     }
     self.world = physics2d.newWorld({gravity = {0, 0}})
     for _, box in ipairs(kWallBoxes) do
-        local wall = self.world:addBody({type = 'static', x = box[1] + box[3] / 2, y = box[2] + box[4] / 2})
-        wall:addBox(box[3], box[4], {category = kWalls})
+        self.world:addBody({type = 'static', shape = physics2d.newBox({box[3], box[4]}), category = kWalls, x = box[1] + box[3] / 2, y = box[2] + box[4] / 2})
     end
-    self.thief = self.world:addBody({type = 'kinematic', x = 0, y = 0})
-    self.thief:addCircle(16, {category = kThief})
+    self.thief = self.world:addBody({type = 'kinematic', shape = physics2d.newCircle(16), category = kThief, x = 0, y = 0})
+    local guardShape = physics2d.newCircle(20)
     self.time = 0
     self.guards = {}
     for index, place in ipairs(kGuards) do
-        local body = self.world:addBody({type = 'kinematic', x = place[1], y = place[2], rotation = place[3]})
-        body:addCircle(20, {category = kWalls})
+        local body = self.world:addBody({type = 'kinematic', shape = guardShape, category = kWalls, x = place[1], y = place[2], rotation = place[3]})
         local guard = {body = body, watch = place[3], state = 'watch', phase = index}
         guard.memory = ai.newPerception({forgetAfter = 4})
         guard.sight = physics2d.newSight(body, {perception = guard.memory, angle = math.rad(80), range = 320, mask = kThief, occluders = kWalls})

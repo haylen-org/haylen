@@ -6,9 +6,9 @@
 #include <type_traits>
 
 #include "2d/physics/Character2DBinding.hpp"
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/Senses2DBinding.hpp"
-#include "2d/physics/ShapeBinding.hpp"
 #include "2d/physics/TileCollision2DBinding.hpp"
 #include "2d/physics/WorldRaycastBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
@@ -23,6 +23,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "runtime/Owners.hpp"
 
@@ -90,8 +91,19 @@ haylen::physics2d::Body2D::Options WorldBinding::readBodyOptions(lua_State* L, i
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    const lua::Options fields(L, index, {kBodyFields});
+    const lua::Options fields(L, index, {kBodyFields, CollisionShape2DBinding::kMaterialFields, CollisionShape2DBinding::kFilterFields});
     fields.read("type", options.type);
+    if (lua_getfield(L, index, "shape") != LUA_TNIL) {
+        options.shape = CollisionShape2DBinding::check(L, -1);
+    }
+
+    lua_pop(L, 1);
+    options.material = CollisionShape2DBinding::readMaterial(fields, {});
+    options.filter = CollisionShape2DBinding::readFilter(fields, {});
+    fields.read("sensor", options.sensor);
+    fields.read("contactEvents", options.events.contact);
+    fields.read("hitEvents", options.events.hit);
+    fields.read("sensorEvents", options.events.sensor);
     fields.read("x", options.position.x);
     fields.read("y", options.position.y);
     fields.read("rotation", options.rotation);
@@ -153,7 +165,7 @@ haylen::physics2d::CollisionFilter2D WorldBinding::readQueryFilter(lua_State* L,
 
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kFilterFields});
-    return ShapeBinding::readFilter(fields, {});
+    return CollisionShape2DBinding::readFilter(fields, {});
 }
 
 void WorldBinding::pushBodyOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Body2D& body) {
@@ -185,7 +197,7 @@ void WorldBinding::dispatchContacts(lua_State* L, int worldIndex, Event event, c
     for (const haylen::physics2d::ContactEvent2D& contact : events) {
         pushBodyOrNil(L, worldIndex, contact.first);
         pushBodyOrNil(L, worldIndex, contact.second);
-        Physics2DBinding::pushContact(L, worldIndex, contact);
+        Physics2DBinding::pushContact(L, contact);
         getEvents(L, worldIndex).dispatch(L, event, 3);
     }
 }
@@ -196,9 +208,9 @@ void WorldBinding::dispatchSensors(lua_State* L, int worldIndex, Event event, co
         pushBodyOrNil(L, worldIndex, sensed.sensor);
         pushBodyOrNil(L, worldIndex, sensed.visitor);
         lua_createtable(L, 0, 2);
-        Physics2DBinding::push(L, worldIndex, sensed.sensorShape);
+        Physics2DBinding::pushChild(L, sensed.sensorShape);
         lua_setfield(L, -2, "sensorShape");
-        Physics2DBinding::push(L, worldIndex, sensed.visitorShape);
+        Physics2DBinding::pushChild(L, sensed.visitorShape);
         lua_setfield(L, -2, "visitorShape");
         getEvents(L, worldIndex).dispatch(L, event, 3);
     }
@@ -488,7 +500,7 @@ int WorldBinding::predictPath(lua_State* L) {
         fields.read("radius", options.radius);
         fields.read("gravityScale", options.gravityScale);
         fields.read("linearDamping", options.linearDamping);
-        options.filter = ShapeBinding::readFilter(fields, {});
+        options.filter = CollisionShape2DBinding::readFilter(fields, {});
     }
 
     const haylen::math::Vec2 position{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};

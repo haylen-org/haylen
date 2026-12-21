@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
 
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/TileCollision2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/spatial/CellGrid.hpp"
@@ -27,13 +30,13 @@ TEST(TileCollision2DTest, BuildsCollisionBodies) {
     // Each tile layer that collides keeps a body, empty or not, and the object layer adds one more.
     const std::vector<Body2D> bodies = collision.getBodies();
     ASSERT_EQ(bodies.size(), 5U);
-    EXPECT_TRUE(bodies[1].getShapes().empty());
+    EXPECT_EQ(bodies[1].getChildCount(), 0U);
 
     // Solid cells that touch merge into one chain loop, which gives two single cells on the first row and a single cell and a pair on the last row.
-    const std::vector<Shape::Outline> outlines = bodies[0].getOutlines();
+    const std::vector<Body2D::Outline> outlines = bodies[0].getOutlines();
     ASSERT_EQ(outlines.size(), 4U);
 
-    for (const Shape::Outline& outline : outlines) {
+    for (const Body2D::Outline& outline : outlines) {
         EXPECT_TRUE(outline.closed);
         EXPECT_EQ(outline.points.size(), 4U);
         EXPECT_GT(math::Geometry2D::signedArea(outline.points), 0.0F);
@@ -43,10 +46,15 @@ TEST(TileCollision2DTest, BuildsCollisionBodies) {
     EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({70.0F, 40.0F}, {30.0F, 40.0F})).point.x, 64.0F, 0.01F);
     EXPECT_FALSE(world.raycast({20.0F, 40.0F}, {28.0F, 40.0F}).has_value());
 
-    const std::vector<Shape> zone = world.queryPoint({-4.0F, 4.0F});
+    // The zone is a sensor child of the compound of its layer.
+    const std::vector<Body2D> zone = world.queryPoint({-4.0F, 4.0F});
     ASSERT_EQ(zone.size(), 1U);
-    EXPECT_TRUE(zone.front().isSensor());
-    EXPECT_GE(bodies[3].getShapes().size(), 5U);
+    EXPECT_FALSE(zone.front().isSensor());
+    const std::shared_ptr<const CollisionShape2D> parts = zone.front().getShape();
+    ASSERT_TRUE(parts);
+    const std::vector<CollisionShape2D::Child>& children = std::get<CollisionShape2D::Compound>(parts->getGeometry()).children;
+    EXPECT_TRUE(std::ranges::any_of(children, [](const CollisionShape2D::Child& child) { return child.sensor.value_or(false); }));
+    EXPECT_GE(bodies[3].getChildCount(), 5U);
 }
 
 TEST(TileCollision2DTest, TracesTileCollisionAgainAfterSetTile) {
@@ -74,16 +82,20 @@ TEST(TileCollision2DTest, TracesTileCollisionAgainAfterSetTile) {
     EXPECT_EQ(ground.getOutlines().size(), 2U);
     EXPECT_FALSE(world.raycast({24.0F, -10.0F}, {24.0F, 15.0F}).has_value());
 
-    // A slope that stands on the last row merges into its loop, and a one-way ledge stays a shape of its own.
+    // A slope that stands on the last row merges into its loop, and a one-way ledge stays a child of its own.
     map->setTile("ground", 1, 1, 200);
     collision.update();
     EXPECT_EQ(ground.getOutlines().size(), 2U);
     EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({31.0F, 2.0F}, {31.0F, 40.0F})).point.y, 17.0F, 0.01F);
     map->setTile("ground", 0, 0, 201);
     collision.update();
-    const std::vector<Shape> ledge = world.queryPoint({8.0F, 2.0F});
+    const std::vector<Body2D> ledge = world.queryPoint({8.0F, 2.0F});
     ASSERT_EQ(ledge.size(), 1U);
-    EXPECT_NEAR(ledge.front().getOneWay().value_or(math::Vec2{}).y, -1.0F, 1e-4F);
+    EXPECT_EQ(ledge.front(), ground);
+    const std::shared_ptr<const CollisionShape2D> parts = ground.getShape();
+    ASSERT_TRUE(parts);
+    const std::vector<CollisionShape2D::Child>& children = std::get<CollisionShape2D::Compound>(parts->getGeometry()).children;
+    EXPECT_EQ(std::ranges::count_if(children, [](const CollisionShape2D::Child& child) { return child.material && child.material->oneWay == math::Vec2{0.0F, -1.0F}; }), 1);
 
     // Once its world is destroyed the collision has nothing left to follow, and the map still changes its tiles.
     World2D gone;
@@ -165,12 +177,12 @@ TEST(TileCollision2DTest, PlacesTileObjectCollisionLikeTheirImagesAndReadsLayerF
     ASSERT_EQ(bodies.size(), 5U);
 
     const CollisionFilter2D probe{.category = 2};
-    const std::vector<Shape> tree = world.queryPoint({10.0F, 24.0F}, probe);
+    const std::vector<Body2D> tree = world.queryPoint({10.0F, 24.0F}, probe);
     ASSERT_EQ(tree.size(), 1U);
     EXPECT_EQ(tree.front().getFilter().category, 4U);
     EXPECT_EQ(tree.front().getFilter().mask, 6U);
     EXPECT_TRUE(world.queryPoint({28.0F, 24.0F}, probe).empty());
-    EXPECT_EQ(bodies[0].getShapes().front().getFilter().category, 1U);
+    EXPECT_EQ(bodies[0].getFilter().category, 1U);
 
     // Collision bits are integers of at least 0, which a negative mask is not.
     document["layers"][4]["properties"][1]["value"] = -1;

@@ -36,15 +36,14 @@ Vehicle2D::~Vehicle2D() {
 }
 
 void Vehicle2D::build() {
-    chassis = world.addBody({.position = options.position, .bullet = options.bullet});
-    chassis.addBox(options.chassisSize, {.density = options.density, .filter = options.filter});
+    chassis = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{.size = options.chassisSize}), .material = {.density = options.density}, .filter = options.filter, .position = options.position, .bullet = options.bullet});
+    const std::shared_ptr<const CollisionShape2D> tire = CollisionShape2D::make(CollisionShape2D::Circle{.radius = options.wheelRadius});
 
     axles = {options.rearWheel, options.frontWheel};
     for (std::size_t index = 0; index < axles.size(); ++index) {
         const math::Vec2 center = options.position + axles[index];
         Body2D& wheel = wheels[index];
-        wheel = world.addBody({.position = center, .bullet = options.bullet, .fastRotation = true});
-        wheel.addCircle(options.wheelRadius, {.density = options.wheelDensity, .friction = options.wheelFriction, .filter = options.filter});
+        wheel = world.addBody({.shape = tire, .material = {.density = options.wheelDensity, .friction = options.wheelFriction}, .filter = options.filter, .position = center, .bullet = options.bullet, .fastRotation = true});
         const Joint2D::Options joint{
             .anchorA = center,
             .enableLimit = true,

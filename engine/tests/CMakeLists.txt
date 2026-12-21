@@ -39,6 +39,7 @@ set(HAYLEN_TEST_SOURCES
   2d/physics/BodyOccluders2DTests.cpp
   2d/physics/BodyTransferTests.cpp
   2d/physics/Character2DTests.cpp
+  2d/physics/CollisionShape2DTests.cpp
   2d/physics/ContactTests.cpp
   2d/physics/DestructionTests.cpp
   2d/physics/FluidTests.cpp

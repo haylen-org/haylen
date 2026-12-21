@@ -14,8 +14,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local MovingPlatforms = haylen.class('MovingPlatforms', PhysicsTest)
 
 MovingPlatforms.code = [[
-local platform = world:addBody({type = 'kinematic'})
-platform:addBox(200, 18, {friction = 0.9})
+local platform = world:addBody({type = 'kinematic', shape = physics2d.newBox({200, 18}), friction = 0.9})
 platform:moveTo(x, y, rotation)  -- Each fixed step, so friction carries its loads.
 platform:setTransform(x, y, rotation)  -- A teleport slides out from under them.
 local riding = character:ground().body == platform  -- A character rides it too.]]
@@ -23,6 +22,10 @@ local riding = character:ground().body == platform  -- A character rides it too.
 MovingPlatforms.gravity = 1600
 MovingPlatforms.radius, MovingPlatforms.height = 20, 90
 MovingPlatforms.ground = 360
+MovingPlatforms.wallShape = physics2d.newBox({20, 140})
+MovingPlatforms.groundShape = physics2d.newCompound({{shape = physics2d.newBox({800, 60})}, {shape = MovingPlatforms.wallShape, position = {-390, -100}}, {shape = MovingPlatforms.wallShape, position = {390, -100}}})
+MovingPlatforms.crateShape = physics2d.newBox({44, 44})
+MovingPlatforms.ballShape = physics2d.newCircle(18)
 MovingPlatforms.kinds = {slider = 'the sliding platform', lift = 'the lift', turner = 'the seesaw'}
 
 function MovingPlatforms:enter()
@@ -57,10 +60,7 @@ function MovingPlatforms:build()
     for index = 1, 2 do
         local origin = index == 1 and -400 or 400
         local world = physics2d.newWorld({owner = self, gravity = {0, MovingPlatforms.gravity}})
-        local ground = world:addBody({type = 'static', x = origin, y = MovingPlatforms.ground + 30})
-        ground:addBox(800, 60)
-        ground:addBox(20, 140, {offsetX = -390, offsetY = -100})
-        ground:addBox(20, 140, {offsetX = 390, offsetY = -100})
+        world:addBody({type = 'static', shape = MovingPlatforms.groundShape, x = origin, y = MovingPlatforms.ground + 30})
         local half = {world = world, origin = origin, platforms = {}, loads = {}, lost = 0}
         half.platforms[1] = self:platform(half, 'slider', 200, 18)
         half.platforms[2] = self:platform(half, 'lift', 160, 18)
@@ -75,8 +75,7 @@ function MovingPlatforms:build()
 end
 
 function MovingPlatforms:platform(half, kind, width, height)
-    local body = half.world:addBody({type = 'kinematic'})
-    body:addBox(width, height, {friction = 0.9})
+    local body = half.world:addBody({type = 'kinematic', shape = physics2d.newBox({width, height}), friction = 0.9})
     Look.dress(body, 'steel')
     local platform = {body = body, kind = kind}
     self:place(half, platform, 0, false)
@@ -106,11 +105,9 @@ function MovingPlatforms:drop()
     for _, half in ipairs(self.halves) do
         for _, platform in ipairs(half.platforms) do
             local x, y = self:pathOf(half, platform.kind, self.time or 0)
-            local crate = half.world:addBody({x = x - 50, y = y - 40})
-            crate:addBox(44, 44, {friction = 0.8})
+            local crate = half.world:addBody({shape = MovingPlatforms.crateShape, friction = 0.8, x = x - 50, y = y - 40})
             Look.dress(crate, 'woodCrate')
-            local ball = half.world:addBody({x = x + 50, y = y - 40})
-            ball:addCircle(18, {friction = 0.8})
+            local ball = half.world:addBody({shape = MovingPlatforms.ballShape, friction = 0.8, x = x + 50, y = y - 40})
             Look.dress(ball, 'yellow', {spin = true})
             half.loads[#half.loads + 1] = {body = crate}
             half.loads[#half.loads + 1] = {body = ball}

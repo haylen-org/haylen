@@ -34,12 +34,13 @@ class Character2D::Query final {
 
     // A one-way platform holds the character only on its open side: a surface whose normal leans toward that side, which the character moves into or touches without being inside the platform. A character that drops through platforms passes them all.
     [[nodiscard]] static bool passesOneWay(const Character2D& character, b2ShapeId shape, math::Vec2 normal, bool holding) {
-        const std::optional<math::Vec2> local = Shape(&character.world, b2StoreShapeId(shape)).getOneWay();
-        if (!local) {
+        const auto platform = character.world.oneWayShapes.find(b2StoreShapeId(shape));
+        if (platform == character.world.oneWayShapes.end()) {
             return false;
         }
 
-        const b2Vec2 side = b2RotateVector(b2Body_GetRotation(b2Shape_GetBody(shape)), {local->x, local->y});
+        const math::Vec2 local = platform->second.direction;
+        const b2Vec2 side = b2RotateVector(b2Body_GetRotation(b2Shape_GetBody(shape)), {local.x, local.y});
         return !holding || character.world.isDroppingThrough(character.body) || math::Vec2::dot(normal, {side.x, side.y}) < World2D::kOneWayThreshold;
     }
 
@@ -99,10 +100,10 @@ Character2D::Character2D(World2D& owner, const Options& settings) : world(owner)
     setMaxSlopeAngle(options.maxSlopeAngle);
     setFloorDistance(options.floorDistance);
 
-    body = world.addBody({.type = Body2D::Type::Kinematic, .position = position, .locks = {.rotation = true}});
     const float top = -options.height * 0.5F + options.radius;
     const float bottom = options.height * 0.5F - options.stepHeight - options.radius;
-    body.addCapsule({0.0F, top}, {0.0F, bottom}, options.radius, {.filter = options.filter, .contactEvents = false, .hitEvents = false});
+    const std::shared_ptr<const CollisionShape2D> capsule = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, top}, .second = {0.0F, bottom}, .radius = options.radius});
+    body = world.addBody({.type = Body2D::Type::Kinematic, .shape = capsule, .filter = options.filter, .events = {.contact = false, .hit = false}, .position = position, .locks = {.rotation = true}});
     stand(false);
 }
 

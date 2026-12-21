@@ -14,11 +14,13 @@ local BouncesHits = haylen.class('BouncesHits', PhysicsTest)
 BouncesHits.code = [[
 local world = physics2d.newWorld({pixelsPerMeter = 300})  -- Bounces and hits from 300 units per second.
 local lively = physics2d.newWorld({pixelsPerMeter = 300, restitutionThreshold = 4, hitThreshold = 8})
-ball:addCircle(24, {restitution = 0.9})
+world:addBody({shape = physics2d.newCircle(24), restitution = 0.9})
 world:on('hit', function(a, b, contact) flash(a, b) end)  -- Every impact faster than the hit threshold.]]
 
 BouncesHits.ground = 340
 BouncesHits.radius = 24
+BouncesHits.ballShape = physics2d.newCircle(BouncesHits.radius)
+BouncesHits.floorShape = physics2d.newBox({800, 60})
 BouncesHits.heights = {20, 45, 90, 180, 330}
 BouncesHits.flash = 0.25
 BouncesHits.colors = {'teal', 'green', 'yellow', 'orange', 'red'}
@@ -58,12 +60,11 @@ function BouncesHits:build()
             options.restitutionThreshold, options.hitThreshold = 4, 8
         end
         local world = physics2d.newWorld(options)
-        local floor = world:addBody({type = 'static', x = origin, y = BouncesHits.ground + 30})
-        floor:addBox(800, 60)
+        world:addBody({type = 'static', shape = BouncesHits.floorShape, x = origin, y = BouncesHits.ground + 30})
         local half = {world = world, origin = origin, balls = {}, hits = 0}
         for slot = 1, #BouncesHits.heights do
-            local ball = world:addBody({x = origin + (slot - 3) * 130})
-            ball.data = {shape = ball:addCircle(BouncesHits.radius, {restitution = self.restitution}), flash = 0, slot = slot}
+            local ball = world:addBody({shape = BouncesHits.ballShape, restitution = self.restitution, x = origin + (slot - 3) * 130})
+            ball.data = {flash = 0, slot = slot}
             Look.dress(ball, BouncesHits.colors[slot])
             half.balls[slot] = ball
         end
@@ -94,7 +95,7 @@ function BouncesHits:setRestitution(value)
     self.restitution = value
     for _, half in ipairs(self.halves) do
         for _, ball in ipairs(half.balls) do
-            ball.data.shape.restitution = value
+            ball.restitution = value
         end
     end
 end

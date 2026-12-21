@@ -7,9 +7,9 @@
 #include <cstdint>
 #include <optional>
 
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ScriptedOwner.hpp"
-#include "2d/physics/ShapeBinding.hpp"
 #include "haylen/2d/physics/Fracture2D.hpp"
 #include "haylen/2d/physics/Terrain2D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -39,7 +39,7 @@ haylen::physics2d::Explosion2D::Options DestructionBinding::readExplosion(lua_St
     fields.read("impulse", options.impulse);
     fields.read("falloff", options.falloff);
     fields.read("occlusion", options.occlusion);
-    options.filter = ShapeBinding::readFilter(fields, options.filter);
+    options.filter = CollisionShape2DBinding::readFilter(fields, options.filter);
     return options;
 }
 
@@ -68,7 +68,7 @@ int DestructionBinding::newTerrain(lua_State* L) {
     haylen::physics2d::Terrain2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        const lua::Options fields(L, 2, {kTerrainFields});
+        const lua::Options fields(L, 2, {kTerrainFields, CollisionShape2DBinding::kMaterialFields});
         fields.read("columns", options.columns);
         fields.read("rows", options.rows);
         fields.read("cellSize", options.cellSize);
@@ -76,9 +76,8 @@ int DestructionBinding::newTerrain(lua_State* L) {
         fields.read("y", options.origin.y);
         fields.read("chunkSize", options.chunkSize);
         fields.read("simplifyTolerance", options.simplifyTolerance);
-        fields.read("friction", options.shape.friction);
-        fields.read("restitution", options.shape.restitution);
-        options.shape.filter = ShapeBinding::readFilter(fields, {});
+        options.material = CollisionShape2DBinding::readMaterial(fields, options.material);
+        options.filter = CollisionShape2DBinding::readFilter(fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, world, options);

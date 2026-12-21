@@ -5,9 +5,9 @@
 #include <optional>
 
 #include "2d/physics/BodyBinding.hpp"
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ScriptedOwner.hpp"
-#include "2d/physics/ShapeBinding.hpp"
 #include "haylen/2d/physics/Character2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -49,7 +49,7 @@ int Character2DBinding::addCharacter(lua_State* L) {
         fields.read("stepHeight", options.stepHeight);
         fields.read("floorDistance", options.floorDistance);
         fields.read("strength", options.strength);
-        options.filter = ShapeBinding::readFilter(fields, {});
+        options.filter = CollisionShape2DBinding::readFilter(fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Character2D>>(L, world, options);

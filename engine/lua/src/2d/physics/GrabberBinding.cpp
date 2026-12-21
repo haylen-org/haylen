@@ -4,9 +4,9 @@
 
 #include <optional>
 
+#include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ScriptedOwner.hpp"
-#include "2d/physics/ShapeBinding.hpp"
 #include "haylen/2d/physics/Grabber2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -36,7 +36,7 @@ int GrabberBinding::newGrabber(lua_State* L) {
         fields.read("strength", options.strength);
         fields.read("hertz", options.hertz);
         fields.read("dampingRatio", options.dampingRatio);
-        options.filter = ShapeBinding::readFilter(fields, {});
+        options.filter = CollisionShape2DBinding::readFilter(fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Grabber2D>>(L, world, options);

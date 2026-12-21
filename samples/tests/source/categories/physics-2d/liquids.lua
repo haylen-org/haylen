@@ -17,7 +17,7 @@ Liquids.code = [[
 local water = physics2d.newFluid(world, {radius = 6, smoothingRadius = 22, maxParticles = 4000, viscosity = 0.25})
 water:fill({-620, -20, 380, 320})
 water:spawn(x, y, 0, 120)  -- Pours where the pointer holds.
-crate:addBox(56, 56, {density = 0.4})  -- Lighter than the water, so it floats.
+world:addBody({shape = physics2d.newBox({56, 56}), density = 0.4})  -- Lighter than the water, so it floats.
 water:draw({radius = 10, color = '#D838B8E0', outlineColor = '#FFD8F6FF', outlineWidth = 0.06, layer = 4})]]
 
 Liquids.radius = 6
@@ -55,26 +55,25 @@ function Liquids:build()
     self.crates = {}
 
     -- Thick walls push back the particles that the fluid pressure squeezes into them.
+    local side = physics2d.newBox({40, 700})
     local tank = self.world:addBody({type = 'static'})
-    tank:addBox(40, 700, {offsetX = -660, offsetY = -10})
-    tank:addBox(1360, 40, {offsetY = 320})
-    tank:addBox(40, 700, {offsetX = 660, offsetY = -10})
+    tank:addChild(side, {position = {-660, -10}})
+    tank:addChild(physics2d.newBox({1360, 40}), {position = {0, 320}})
+    tank:addChild(side, {position = {660, -10}})
     Look.dress(tank, 'stone')
-    local shelf = self.world:addBody({type = 'static', x = 180, y = 60, rotation = -0.35})
-    shelf:addBox(360, 20)
+    local shelf = self.world:addBody({type = 'static', shape = physics2d.newBox({360, 20}), x = 180, y = 60, rotation = -0.35})
     Look.dress(shelf, 'wood')
-    local post = self.world:addBody({type = 'static', x = -200, y = 230})
-    post:addBox(40, 140)
+    local post = self.world:addBody({type = 'static', shape = physics2d.newBox({40, 140}), x = -200, y = 230})
     Look.dress(post, 'stone')
     self.statics = {tank, shelf, post}
 
     self.water = physics2d.newFluid(self.world, {radius = Liquids.radius, smoothingRadius = 22, maxParticles = Liquids.maxParticles, viscosity = 0.25})
     self.water:fill({-620, -20, 380, 320})
     self.water:fill({-160, 140, 790, 160})
+    local crateShape = physics2d.newBox({56, 56})
     for index = 0, 3 do
         local heavy = index == 3
-        local crate = self.world:addBody({x = -300 + index * 200, y = heavy and 80 or -290})
-        crate:addBox(56, 56, {density = heavy and 4 or 0.4})
+        local crate = self.world:addBody({shape = crateShape, density = heavy and 4 or 0.4, x = -300 + index * 200, y = heavy and 80 or -290})
         Look.dress(crate, heavy and 'steelCrate' or 'woodCrate')
         self.crates[#self.crates + 1] = crate
     end

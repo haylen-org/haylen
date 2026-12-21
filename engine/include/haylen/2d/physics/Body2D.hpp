@@ -1,15 +1,17 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
 #include <vector>
 
-#include "haylen/2d/physics/Shape.hpp"
+#include "haylen/2d/physics/CollisionFilter2D.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/Material2D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -33,9 +35,29 @@ class Body2D final {
         bool rotation = false;
     };
 
-    // A bullet sweeps against dynamic and kinematic bodies too, so a fast projectile never passes a thin moving wall. Fast rotation, which only creation sets, lifts the limit of an eighth of a turn per step that fast wheels pass. The sleep threshold is the speed in world units per second below which the body may fall asleep, 0.05 meters per second when unset. The continuous threshold is the share of the distance at which a body could pass through a surface in one step that it may move in one step before continuous collision sweeps it, 0.5 by default, so a lower one sweeps slower bodies too.
+    // The events that the parts of a body report after each step: the contacts that begin and end, the hits, and the sensors that they enter or the visitors of a sensor.
+    struct Events {
+        bool contact = true;
+        bool hit = true;
+        bool sensor = true;
+
+        [[nodiscard]] friend bool operator==(const Events&, const Events&) noexcept = default;
+    };
+
+    // A closed outline joins its last point back to the first one, and an open outline is a line through its points.
+    struct Outline {
+        std::vector<math::Vec2> points{};
+        bool closed = false;
+    };
+
+    // A body takes its shape, or no shape until it takes one, with the material, the filter, the sensor flag and the events that every part of its shape shares unless a child of a compound gives its own. A bullet sweeps against dynamic and kinematic bodies too, so a fast projectile never passes a thin moving wall. Fast rotation, which only creation sets, lifts the limit of an eighth of a turn per step that fast wheels pass. The sleep threshold is the speed in world units per second below which the body may fall asleep, 0.05 meters per second when unset. The continuous threshold is the share of the distance at which a body could pass through a surface in one step that it may move in one step before continuous collision sweeps it, 0.5 by default, so a lower one sweeps slower bodies too.
     struct Options {
         Type type = Type::Dynamic;
+        std::shared_ptr<const CollisionShape2D> shape{};
+        Material2D material{};
+        CollisionFilter2D filter{};
+        bool sensor = false;
+        Events events{};
         math::Vec2 position{};
         float rotation = 0.0F;
         math::Vec2 velocity{};
@@ -125,27 +147,39 @@ class Body2D final {
     // Lets the body pass through every one-way platform for `seconds`, and through a platform it is still inside after that until it leaves it, which drops a character through the platform it stands on and onto the next one. Throws `std::invalid_argument` for a negative time.
     void dropThrough(float seconds);
 
-    Shape addBox(math::Vec2 size, const Shape::Options& options = {});
-    Shape addCircle(float radius, const Shape::Options& options = {});
-    Shape addCapsule(math::Vec2 first, math::Vec2 second, float radius, const Shape::Options& options = {});
-    Shape addSegment(math::Vec2 first, math::Vec2 second, const Shape::Options& options = {});
+    // Replaces the shape, whose parts give the body the mass of their density and area again. Throws `std::invalid_argument` when the world cannot build a part at its scale, such as a polygon or a segment thinner than the collision margin of the world, or a chain whose points sit closer than it, and for a sensor with a chain.
+    [[nodiscard]] std::shared_ptr<const CollisionShape2D> getShape() const;
+    void setShape(std::shared_ptr<const CollisionShape2D> value);
 
-    // Adds any simple polygon. Convex outlines with at most eight points become one shape, and other outlines are split into convex pieces of at most eight points.
-    std::vector<Shape> addPolygon(std::span<const math::Vec2> points, const Shape::Options& options = {});
+    // The children of the own compound of the body, in the space of the body. A body without a shape takes a compound of its own with its first child. Throws `std::logic_error` when the shape of the body is not a compound, `std::out_of_range` for an index past the last child, and as `setShape` does for the child.
+    [[nodiscard]] std::size_t getChildCount() const;
+    std::size_t addChild(const CollisionShape2D::Child& child);
+    void removeChild(std::size_t index);
 
-    // Adds a one-sided chain of segments, which suits terrain outlines because bodies slide over its joints without catching. Each segment collides on its left as seen on screen when walking from one point to the next, so a loop listed counter-clockwise on screen holds bodies inside it. A loop closes the outline and needs at least four points. An open chain needs at least two points and collides along every segment between them, because the world extends its first and last segments with the points that smooth the contacts at its ends.
-    std::vector<Shape> addChain(std::span<const math::Vec2> points, bool loop, const Shape::Options& options = {});
+    // The material, filter and sensor flag belong to every part of the shape that takes no value of its own. Throws `std::invalid_argument` for a material that `Material2D::validate` refuses and for a sensor with a chain.
+    [[nodiscard]] Material2D getMaterial() const;
+    void setMaterial(const Material2D& value);
+    [[nodiscard]] CollisionFilter2D getFilter() const;
+    void setFilter(const CollisionFilter2D& value);
+    [[nodiscard]] bool isSensor() const;
+    void setSensor(bool value);
+    [[nodiscard]] Events getEvents() const;
+    void setEvents(const Events& value);
 
-    [[nodiscard]] std::vector<Shape> getShapes() const;
+    // Returns the bodies inside the sensor parts of the body now, each once, which stays right through teleports and destroyed visitors where counting events would not.
+    [[nodiscard]] std::vector<Body2D> getOverlaps() const;
 
-    // Returns the contacts of the shapes of the body that touch now, as the last step solved them, each read from this body: the body is `first`, its shape `firstShape`, and the normal points from it toward the other body.
+    // Returns the box that holds every part of the body in the world, with the small collision margin of the world.
+    [[nodiscard]] math::Rect2D getBounds() const;
+
+    // Returns the contacts of the parts of the body that touch now, as the last step solved them, each read from this body: the body is `first`, its child `firstShape`, and the normal points from it toward the other body.
     [[nodiscard]] std::vector<ContactEvent2D> getContacts() const;
 
-    // Returns the outlines of every shape in world space for drawing, as `Shape::getOutline` makes them, with the segments of each chain joined into one outline that a loop closes.
-    [[nodiscard]] std::vector<Shape::Outline> getOutlines() const;
+    // Returns the outlines of every part in world space for drawing: the corners of a polygon, a circle or a capsule traced with short straight steps, the line of a segment and each chain as one outline that a loop closes.
+    [[nodiscard]] std::vector<Outline> getOutlines() const;
     void destroy();
 
-    // Moves the body to another world, where it obeys that world from then on. It keeps its type, place, velocities, damping, gravity scale, flags, mass and shapes with their materials, filters, sensors, events, conveyor speeds and one-way sides, in world units, so worlds of different scales keep its size and speed. The body of this world is destroyed with its joints, which cannot cross worlds. Returns the body in the other world. Throws `std::invalid_argument` when the world is the one the body is in.
+    // Moves the body to another world, where it obeys that world from then on. It keeps its type, place, velocities, damping, gravity scale, flags, mass, shape, material, filter, sensor flag and events, in world units, so worlds of different scales keep its size and speed. The body of this world is destroyed with its joints, which cannot cross worlds. Returns the body in the other world. Throws `std::invalid_argument` when the world is the one the body is in.
     Body2D moveToWorld(World2D& target);
 
     [[nodiscard]] std::uint64_t getId() const noexcept {
@@ -160,13 +194,8 @@ class Body2D final {
 
   private:
     [[nodiscard]] std::uint64_t checkedId() const;
-    // Applies the options that Box2D sets after a shape exists.
-    [[nodiscard]] Shape finishShape(std::uint64_t shapeId, const Shape::Options& options);
-    [[nodiscard]] Shape::Outline getChainOutline(std::uint64_t chainId) const;
-    // Returns the points of a chain in the space of the body, as `addChain` takes them, and whether the chain is a loop.
-    [[nodiscard]] std::pair<std::vector<math::Vec2>, bool> getChainPoints(std::uint64_t chainId) const;
-    [[nodiscard]] static Shape::Options readShapeOptions(const Shape& shape);
-    void copyShapesTo(Body2D& target) const;
+    // Returns the children of the compound of the body, which a body without a shape has none of. Throws `std::logic_error` for a shape of another kind.
+    [[nodiscard]] CollisionShape2D::Compound readCompound() const;
 
     World2D* world = nullptr;
     std::uint32_t worldHandle = 0;

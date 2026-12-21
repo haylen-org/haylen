@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "2d/physics/BodyParts2D.hpp"
 #include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -85,22 +86,41 @@ float Grabber2D::getConnectedMass(const Body2D& body) const {
 std::optional<Body2D> Grabber2D::grab(math::Vec2 point) {
     release();
 
-    for (const Shape& shape : world.pick(point, options.pickRadius, options.filter)) {
-        const b2ShapeId id = b2LoadShapeId(shape.getId());
-        const Body2D body = shape.getBody();
-        if (b2Shape_IsSensor(id) || body.getType() != Body2D::Type::Dynamic) {
+    const float scale = world.getPixelsPerMeter();
+    const b2Vec2 location = Box2DConverter::toMeters(point, scale);
+    for (const Body2D& body : world.pick(point, options.pickRadius, options.filter)) {
+        if (body.getType() != Body2D::Type::Dynamic) {
             continue;
         }
 
-        // A point outside the shape takes the body by the nearest point of the shape, so the pull never jumps.
-        const float scale = world.getPixelsPerMeter();
-        const b2Vec2 location = Box2DConverter::toMeters(point, scale);
-        const math::Vec2 grip = b2Shape_TestPoint(id, location) ? point : Box2DConverter::toPixels(b2Shape_GetClosestPoint(id, location), scale);
+        // A point outside the body takes it by the nearest point of its solid parts, so the pull never jumps.
+        std::optional<math::Vec2> grip;
+        float nearest = 0.0F;
+        for (const b2ShapeId part : BodyParts2D::read(body.getId())) {
+            if (b2Shape_IsSensor(part)) {
+                continue;
+            }
+
+            const bool inside = b2Shape_TestPoint(part, location);
+            const b2Vec2 closest = inside ? location : b2Shape_GetClosestPoint(part, location);
+            const float distance = b2Distance(closest, location);
+            if (!grip || distance < nearest) {
+                grip = inside ? point : Box2DConverter::toPixels(closest, scale);
+                nearest = distance;
+            }
+        }
+
+        if (!grip) {
+            continue;
+        }
+
+        const math::Vec2 hold = *grip;
+
         const float force = options.strength * getConnectedMass(body) * math::Math::kStandardGravity * scale;
-        joint = world.addJoint(Joint2D::Type::Mouse, anchor, body, {.anchorB = grip, .maxMotorForce = force, .hertz = options.hertz, .dampingRatio = options.dampingRatio});
+        joint = world.addJoint(Joint2D::Type::Mouse, anchor, body, {.anchorB = hold, .maxMotorForce = force, .hertz = options.hertz, .dampingRatio = options.dampingRatio});
         held = body;
-        target = grip;
-        const b2Vec2 local = b2Body_GetLocalPoint(b2LoadBodyId(body.getId()), Box2DConverter::toMeters(grip, scale));
+        target = hold;
+        const b2Vec2 local = b2Body_GetLocalPoint(b2LoadBodyId(body.getId()), Box2DConverter::toMeters(hold, scale));
         handle = {local.x, local.y};
         held.setAwake(true);
         return held;

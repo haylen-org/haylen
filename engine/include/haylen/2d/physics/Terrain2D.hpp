@@ -6,8 +6,9 @@
 #include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Explosion2D.hpp"
-#include "haylen/2d/physics/Shape.hpp"
+#include "haylen/2d/physics/Material2D.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -21,7 +22,7 @@ class Terrain2D final {
   public:
     // The most samples of a terrain.
     static constexpr std::int64_t kMaxSamples = std::int64_t{1} << 24;
-    // The sample `(column, row)` lies at `origin + (column, row) * cellSize`. Outlines are simplified to within `simplifyTolerance` world units, and chunks are `chunkSize` cells wide and tall.
+    // The sample `(column, row)` lies at `origin + (column, row) * cellSize`. Outlines are simplified to within `simplifyTolerance` world units, and chunks are `chunkSize` cells wide and tall, each a static body with the material and filter.
     struct Options {
         int columns = 257;
         int rows = 129;
@@ -29,10 +30,11 @@ class Terrain2D final {
         math::Vec2 origin{};
         int chunkSize = 32;
         float simplifyTolerance = 1.0F;
-        Shape::Options shape{};
+        Material2D material{};
+        CollisionFilter2D filter{};
     };
 
-    // Starts empty. Throws `std::invalid_argument` for fewer than 2 samples on a side, a cell size or chunk size that is not positive, a negative tolerance or invalid shape options.
+    // Starts empty. Throws `std::invalid_argument` for fewer than 2 samples on a side, a cell size or chunk size that is not positive, a negative tolerance or a material that `Material2D::validate` refuses.
     Terrain2D(World2D& owner, const Options& settings);
     ~Terrain2D();
 

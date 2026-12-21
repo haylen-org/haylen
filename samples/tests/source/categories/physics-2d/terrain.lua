@@ -26,6 +26,7 @@ Terrain.cellSize = 5
 Terrain.columns, Terrain.rows = 481, 161
 Terrain.origin = {x = -1200, y = -380}
 Terrain.tools = {bomb = 60, dig = 36, fill = 36}
+Terrain.crateShape = physics2d.newBox({48, 48})
 -- The noise of the hills, whose valleys and crests bend no tighter than the bands of grass and dirt that follow them are wide, so neither band folds over itself.
 Terrain.hills = {scale = 110, persistence = 0.3, octaves = 2, height = 140}
 -- Pockets dug into the ground when it grows, as `{x, y, radius}`, which show the earth behind it.
@@ -113,8 +114,7 @@ end
 
 function Terrain:dropCrates()
     for index = 1, 6 do
-        local crate = self.world:addBody({x = -600 + index * 170, y = -360})
-        crate:addBox(48, 48)
+        local crate = self.world:addBody({shape = Terrain.crateShape, x = -600 + index * 170, y = -360})
         Look.dress(crate, 'woodCrate')
         self.crates[#self.crates + 1] = crate
     end

@@ -17,6 +17,13 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`physics2d.newWorld(options)`](#physics2dnewworldoptions) | A world | [World2D](#world2d) |
+| [`physics2d.newCircle(radius)`](#physics2dnewcircleradius) | A circle | [CollisionShape2D](#collisionshape2d) |
+| [`physics2d.newBox(size)`](#physics2dnewboxsize) | A box | [CollisionShape2D](#collisionshape2d) |
+| [`physics2d.newCapsule(first, second, radius)`](#physics2dnewcapsulefirst-second-radius) | A capsule | [CollisionShape2D](#collisionshape2d) |
+| [`physics2d.newSegment(first, second)`](#physics2dnewsegmentfirst-second) | A line segment | [CollisionShape2D](#collisionshape2d) |
+| [`physics2d.newPolygon(points)`](#physics2dnewpolygonpoints) | A polygon | [CollisionShape2D](#collisionshape2d) |
+| [`physics2d.newChain(points, options)`](#physics2dnewchainpoints-options) | A chain of segments | [CollisionShape2D](#collisionshape2d) |
+| [`physics2d.newCompound(children)`](#physics2dnewcompoundchildren) | A shape made of other shapes | [CollisionShape2D](#collisionshape2d) |
 | [`physics2d.newRayBatch(count)`](#physics2dnewraybatchcount) | A batch of rays | [Queries and ray casts](#queries-and-ray-casts) |
 | [`physics2d.drawRay(x1, y1, x2, y2, hit, order)`](#physics2ddrawrayx1-y1-x2-y2-hit-order) | Nothing | [Queries and ray casts](#queries-and-ray-casts) |
 | [`physics2d.newRope(world, options)`](#physics2dnewropeworld-options) | A rope | [Rope](#rope) |
@@ -98,10 +105,8 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 200})
-ground:addBox(800, 40)
-local crate = world:addBody({x = 0, y = -200})
-crate:addBox(48, 48, {density = 2, friction = 0.4})
+local ground = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({800, 40})})
+local crate = world:addBody({x = 0, y = -200, shape = physics2d.newBox({48, 48}), density = 2, friction = 0.4})
 
 scene.push({
     enter = function(self)
@@ -163,9 +168,9 @@ scene.push({
 
 ### world:destroy()
 
-Destroys the world at once with all its bodies, shapes, joints and helpers, and lets its event callbacks and the `data` of its bodies go. The [physics drawing](debug.md#drawings) stops showing it in the same frame. Call it when the app builds a world again under the same owner, such as a level that starts over, so the old world neither steps nor draws while the garbage collector has not freed it. Destroying a world twice does nothing.
+Destroys the world at once with all its bodies, joints and helpers, and lets its event callbacks and the `data` of its bodies go. The [physics drawing](debug.md#drawings) stops showing it in the same frame. Call it when the app builds a world again under the same owner, such as a level that starts over, so the old world neither steps nor draws while the garbage collector has not freed it. Destroying a world twice does nothing.
 
-After it, `world.destroyed` is `true`, and every other method and property of the world raises `The physics world was destroyed.`. The bodies, shapes and joints of the world report `valid` as `false`, and their other members raise `The physics world of the body was destroyed.`, `The physics world of the shape was destroyed.` or `The physics world of the joint was destroyed.`. Their `destroy` methods do nothing. A helper of the world, such as a vehicle or a terrain, fails the same way, and making a helper for it raises `The physics world was destroyed.`.
+After it, `world.destroyed` is `true`, and every other method and property of the world raises `The physics world was destroyed.`. The bodies and joints of the world report `valid` as `false`, and their other members raise `The physics world of the body was destroyed.`, `The physics world of the shape was destroyed.` or `The physics world of the joint was destroyed.`. Their `destroy` methods do nothing. A helper of the world, such as a vehicle or a terrain, fails the same way, and making a helper for it raises `The physics world was destroyed.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -177,8 +182,7 @@ function Level:build()
         self.world:destroy()
     end
     self.world = physics2d.newWorld({owner = self})
-    local ground = self.world:addBody({type = 'static', y = 300})
-    ground:addBox(800, 40)
+    local ground = self.world:addBody({type = 'static', y = 300, shape = physics2d.newBox({800, 40})})
 end
 
 function Level:startOver()
@@ -209,12 +213,10 @@ local scene = require('haylen.scene')
 local world = physics2d.newWorld({interpolate = true})
 local crates, count = {}, 500
 for index = 1, count do
-    local crate = world:addBody({x = math.random(100, 1800), y = math.random(-2000, 0)})
-    crate:addBox(16, 16)
+    local crate = world:addBody({x = math.random(100, 1800), y = math.random(-2000, 0), shape = physics2d.newBox({16, 16})})
     crates[index] = crate
 end
-local ground = world:addBody({type = 'static', x = 960, y = 1060})
-ground:addBox(1920, 40)
+local ground = world:addBody({type = 'static', x = 960, y = 1060, shape = physics2d.newBox({1920, 40})})
 
 local transforms = collections.newFloatBuffer(count * 3)
 local fields = {'x', 'y', 'rotation'}
@@ -260,7 +262,7 @@ Returns a table with the counts of the world and the times, in milliseconds, of 
 | --- | --- |
 | `bodies` | Bodies in the world. |
 | `awakeBodies` | Bodies that are awake. |
-| `shapes` | Shapes of every body. |
+| `shapes` | Parts of the shapes of every body, one for each circle, box, capsule, segment, convex piece of a polygon and segment of a chain. |
 | `contacts` | Contacts that Box2D tracks between shapes whose bounds overlap, touching or not. |
 | `joints` | Joints in the world. |
 | `islands` | Islands, the groups of bodies joined by contacts and joints that sleep and wake together. |
@@ -299,8 +301,7 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local ball = world:addBody({x = 0, y = 0})
-ball:addCircle(10)
+local ball = world:addBody({x = 0, y = 0, shape = physics2d.newCircle(10)})
 local steps = 0
 
 scene.push({
@@ -324,8 +325,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local ball = world:addBody({x = 0, y = 0})
-ball:addCircle(20)
+local ball = world:addBody({x = 0, y = 0, shape = physics2d.newCircle(20)})
 
 scene.push({
     enter = function(self)
@@ -383,9 +383,178 @@ world.hitThreshold = 300
 print(world.gravity.x, world.gravity.y, world.bodyCount, world.awakeBodyCount, world.pixelsPerMeter, world.threads)
 ```
 
+## CollisionShape2D
+
+A `CollisionShape2D`, named `haylen.CollisionShape2D` in messages, is the outline a body collides with. The `new` functions of the module make one in world units, around the origin of the body that takes it. A shape never changes once it is made, so one shape serves any number of bodies in any number of worlds, such as every crate of a level. A body takes a shape with the `shape` option of [`world:addBody`](#worldaddbodyoptions) or with its `shape` property. The material, the collision filter, the sensor flag and the event switches belong to the body, not to the shape. So bodies that share one shape can still bounce, filter and sense in their own ways. Two values of the same shape compare equal with `==`.
+
+### physics2d.newCircle(radius)
+
+Makes a circle of `radius` around the origin. A radius that is not positive or not finite raises `A physics circle needs a positive, finite radius.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local ball = world:addBody({x = 0, y = 0, bullet = true, shape = physics2d.newCircle(8), restitution = 0.8, density = 0.5, rollingResistance = 0.05})
+```
+
+### physics2d.newBox(size)
+
+Makes a box centered on the origin. The size is a `Vec2` or a table `{width, height}`. A width or height that is not positive or not finite raises `A physics box needs a positive, finite size.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local crate = physics2d.newBox({32, 32})
+for index = 1, 5 do
+    world:addBody({x = index * 40, y = 0, shape = crate, friction = 0.4})
+end
+```
+
+### physics2d.newCapsule(first, second, radius)
+
+Makes a capsule: the segment from `first` to `second`, rounded by `radius`. The two points are the centers of the round ends, as `Vec2` values or `{x, y}` tables. Capsules suit characters, because they slide over the seams between tiles. A radius that is not positive or not finite raises `A physics capsule needs a positive, finite radius.`, and a center that is not finite raises `A physics capsule needs finite centers.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local hero = world:addBody({x = 0, y = 0, lockRotation = true, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12), friction = 0})
+```
+
+### physics2d.newSegment(first, second)
+
+Makes a line segment from `first` to `second`. Segments have no area, so they suit static walls and floors. Two ends in the same place raise `A physics segment needs two different ends.`, and an end that is not finite raises `A physics segment needs finite ends.`. A body takes a segment only when its ends lie more than 0.005 meters apart in the world of the body, which is 0.32 world units at the default 64 pixels per meter. Closer ends raise `A physics segment needs ends more than 0.005 meters apart.` when the body takes the shape.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local floor = world:addBody({type = 'static', shape = physics2d.newSegment({-400, 200}, {400, 200})})
+```
+
+### physics2d.newPolygon(points)
+
+Makes a simple polygon through `points`, a list of `Vec2` values or `{x, y}` tables. The shape splits its outline into convex pieces of at most eight points, which its `pieces` property lists, so a concave outline collides with its real form.
+
+These errors can happen:
+
+- Fewer than three points raise `A physics polygon needs at least three points.`.
+- A point that is not finite raises `A physics polygon needs finite points.`.
+- An outline without area raises `A physics polygon needs an outline with an area.`.
+- A body whose world finds every piece thinner than its collision margin raises `A physics polygon needs an outline wider than the collision margin of its world.` when it takes the shape.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local ramp = world:addBody({type = 'static', x = 0, y = 100, shape = physics2d.newPolygon({{0, 0}, {200, 0}, {200, -80}})})
+local cave = world:addBody({type = 'static', x = 300, y = 100, shape = physics2d.newPolygon({{0, 0}, {120, 0}, {60, -40}, {120, -120}, {0, -120}}), friction = 0.9})
+print(#cave.shape.pieces)
+```
+
+### physics2d.newChain(points, options)
+
+Makes a chain of one-sided segments through `points`. Chains suit terrain outlines: bodies slide over the joints between their segments without catching, as the [guide](../2d/physics.md#bodies-catch-on-the-joints-between-tiles) explains. The optional table `options` takes `loop`, and an unknown key raises `Unknown option "<key>".`.
+
+- With `loop` set to `true`, the chain closes its outline and needs at least four points.
+- An open chain needs at least two points. It collides along every segment between the points it lists.
+- Fewer points raise `A physics chain needs at least four points for a loop and two for an open chain.`.
+- In the world of a body, a point at most 0.005 meters from the one before it merges into it, and so does the last point of a loop that closes on the first, because Box2D needs every segment longer than that. That is 0.32 world units at the default 64 pixels per meter. Too few points left raise `A physics chain needs at least four points for a loop and two for an open chain, each more than 0.005 meters from the one before it.` when the body takes the shape.
+- A chain takes the friction, restitution, rolling resistance, tangent speed, one-way side, filter and events of its body. It has no area, so it adds no mass.
+- A chain is never a sensor. A sensor body that takes one, or a chain child marked as a sensor, raises `A physics chain cannot be a sensor.`.
+
+Each segment collides only on its left side as seen on screen, walking from one point to the next. Bodies pass through it from the other side. So an open chain listed from left to right carries bodies on top of it. A loop listed counter-clockwise on screen holds bodies inside it, like the walls of an arena. A loop listed clockwise on screen is solid from the outside, like an island. Ray casts hit a chain only from its solid side too, while shape casts find it from both sides.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local hills = world:addBody({type = 'static', shape = physics2d.newChain({{-600, 200}, {-300, 150}, {0, 220}, {300, 120}, {600, 200}}), friction = 0.8})
+
+-- Down the left wall, along the floor and up the right wall, so the walls face inward.
+local tank = world:addBody({type = 'static', shape = physics2d.newChain({{-300, -200}, {-300, 300}, {300, 300}, {300, -200}})})
+
+local rock = world:addBody({type = 'static', shape = physics2d.newChain({{-60, -40}, {60, -40}, {60, 40}, {-60, 40}}, {loop = true})})
+```
+
+### physics2d.newCompound(children)
+
+Makes a compound: one shape built from other shapes, each placed in the space of the compound, such as a cart with a box for its bed and two circles for its wheels. The argument `children` is a list of tables with these keys, and an unknown key raises `Unknown option "<key>".`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | CollisionShape2D | required | The shape of the child, of any kind but a compound. |
+| `position` | Vec2 | `{0, 0}` | Where the child sits in the space of the compound. |
+| `rotation` | number | `0` | How far the child turns around its position, in radians. |
+| `sensor` | boolean | the body's | Makes the child a sensor, or a solid part with `false`, whatever the body says. |
+| `density`, `friction`, `restitution`, `rollingResistance`, `tangentSpeed`, `oneWay` | number or Vec2 | the body's | The material of the child, with the keys of the [body options](#worldaddbodyoptions). |
+| `category`, `mask`, `group` | integer | the body's | The collision filter of the child, as [collision filtering](#collision-filtering) describes. |
+
+A child takes the material, the filter and the sensor flag of its body unless it gives its own. A child that sets any key of the material has a material of its own, and the keys it leaves out take their defaults, not the values of the body. The filter works the same way. So a cart can carry a sensor that finds its load, and a spiked ball can have a bouncy core with sharp, quiet spikes.
+
+The children count from 1 in the order of the list. [Hits](#hit-tables), [contacts](#contact-tables) and [sensor events](#sensorbeginsensor-visitor-shapes) name the child they met by that number, so code tells the wheel of a cart from its bed.
+
+These errors can happen:
+
+- A child without a shape raises a bad argument error with `haylen.CollisionShape2D expected`.
+- A child that is a compound raises `A child of a physics compound cannot be a compound. List its children in the compound instead.`.
+- A position or rotation that is not finite raises `A child of a physics compound needs a finite position.` or `A child of a physics compound needs a finite rotation.`.
+- An invalid material raises the errors of the [body options](#worldaddbodyoptions).
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local wheel = physics2d.newCircle(10)
+local cart = physics2d.newCompound({
+    {shape = physics2d.newBox({80, 20}), position = {0, -10}},
+    {shape = wheel, position = {-30, 6}, friction = 0.9},
+    {shape = wheel, position = {30, 6}, friction = 0.9},
+    {shape = physics2d.newBox({70, 30}), position = {0, -35}, sensor = true},
+})
+local wagon = world:addBody({x = 0, y = 0, shape = cart, density = 2})
+
+world:on('sensorBegin', function(sensor, visitor, shapes)
+    if sensor == wagon and shapes.sensorShape == 4 then
+        print('A crate landed in the cart')
+    end
+end)
+```
+
+### CollisionShape2D properties
+
+Every property is read-only, and each read returns new values. A property that the kind of the shape does not have raises the error in its row.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `kind` | string | `'circle'`, `'box'`, `'capsule'`, `'segment'`, `'polygon'`, `'chain'` or `'compound'`. |
+| `radius` | number | The radius of a circle or a capsule. Other kinds raise `Only circles and capsules have a radius.`. |
+| `size` | Vec2 | The size of a box. Other kinds raise `Only boxes have a size.`. |
+| `first`, `second` | Vec2 | The ends of a segment, or the centers of the round ends of a capsule. Other kinds raise `Only capsules and segments have ends.`. |
+| `points` | list of Vec2 | The points of a polygon or a chain, as they were given. Other kinds raise `Only polygons and chains have points.`. |
+| `loop` | boolean | Whether a chain closes into a loop. Other kinds raise `Only chains close into a loop.`. |
+| `pieces` | list of lists of Vec2 | The convex pieces of a polygon, at most eight points each, and an empty list for the other kinds. |
+| `children` | list of tables | The children of a compound, as the tables that `physics2d.newCompound` takes. A child that gives no material or filter of its own has none of those keys. Other kinds raise `Only compounds have children.`. |
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local notch = physics2d.newPolygon({{0, 0}, {40, 0}, {40, 40}, {20, 10}, {0, 40}})
+print(notch.kind, #notch.points, #notch.pieces)
+
+local capsule = physics2d.newCapsule({0, -16}, {0, 16}, 12)
+print(capsule.radius, capsule.first.y, capsule.second.y)
+
+local rack = physics2d.newCompound({{shape = capsule, position = {20, 0}, friction = 0.2}})
+local child = rack.children[1]
+print(child.shape == capsule, child.position.x, child.friction)
+```
+
 ## Body2D
 
-A `Body2D`, named `haylen.Body2D` in messages, is an object that moves. The method `world:addBody()` makes one. A body has no collision until shapes are added to it with [`body:addBox`](#bodyaddboxwidth-height-options), [`body:addCircle`](#bodyaddcircleradius-options), [`body:addCapsule`](#bodyaddcapsulex1-y1-x2-y2-radius-options), [`body:addSegment`](#bodyaddsegmentx1-y1-x2-y2-options), [`body:addPolygon`](#bodyaddpolygonpoints-options) or [`body:addChain`](#bodyaddchainpoints-loop-options), which the [Shape2D](#shape2d) section describes.
+A `Body2D`, named `haylen.Body2D` in messages, is an object that moves. The method `world:addBody()` makes one. A body collides through its [shape](#collisionshape2d), which the `shape` option or property gives it, and a body without a shape touches nothing. The material, the collision filter, the sensor flag and the event switches of the body apply to every part of its shape, unless a child of a compound gives its own, as [`physics2d.newCompound`](#physics2dnewcompoundchildren) describes.
 
 Every member except `valid`, `world` and `destroy` raises `The body was destroyed.` once the body is gone. Two handles of the same body compare equal with `==`.
 
@@ -396,6 +565,7 @@ Adds a body to the world and returns it. The table `options` is optional, and an
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `type` | string | `'dynamic'` | The body type: `'static'`, `'kinematic'` or `'dynamic'`, as the [guide](../2d/physics.md#what-a-world-holds) explains. |
+| `shape` | CollisionShape2D | `nil` | The [shape](#collisionshape2d) the body collides with. |
 | `x`, `y` | number | `0` | Position of the body origin. |
 | `rotation` | number | `0` | Angle in radians. |
 | `vx`, `vy` | number | `0` | Starting velocity in units per second. |
@@ -410,39 +580,117 @@ Adds a body to the world and returns it. The table `options` is optional, and an
 | `fastRotation` | boolean | `false` | Lifts the limit of 45 degrees of rotation per step, so wheels and rotors spin as fast as they are driven. Only creation sets it. |
 | `sleepEnabled` | boolean | `true` | Lets the body fall asleep when it comes to rest. |
 | `sleepThreshold` | number | `0.05 * pixelsPerMeter` | Speed in units per second below which the body may fall asleep, 3.2 at the default scale. |
+| `density` | number | `1` | Mass per square meter, finite and not negative. The mass of the body comes from the density and the area of its shape. |
+| `friction` | number | `0.6` | Friction coefficient, usually between 0 and 1, finite and not negative. |
+| `restitution` | number | `0` | Bounciness, finite and not negative. At 1 a bounce keeps all the speed. |
+| `rollingResistance` | number | `0` | Slows round parts that roll on others, such as a ball on grass, finite and not negative. |
+| `tangentSpeed` | number | `0` | Turns the surface into a [conveyor](#conveyors) that carries touching bodies at this speed. |
+| `oneWay` | Vec2 | `nil` | Makes the body a [one-way platform](#one-way-platforms). |
+| `sensor` | boolean | `false` | Makes the body a sensor, which reports the bodies that overlap it and never collides. |
+| `category` | integer | `1` | Collision category bits of the body. |
+| `mask` | integer | `-1` (all bits) | Categories the body collides with. |
+| `group` | integer | `0` | Collision group, as [collision filtering](#collision-filtering) describes. |
+| `contactEvents` | boolean | `true` | Lets the contacts of the body raise `contactBegin` and `contactEnd`. |
+| `hitEvents` | boolean | `true` | Lets the contacts of the body raise `hit`. |
+| `sensorEvents` | boolean | `true` | For a sensor, whether it detects visitors. For any other body, whether sensors detect it. |
 
-A damping that is negative or not finite raises `A physics body needs a finite damping of zero or more.`. A sleep threshold that is negative or not finite raises `A physics speed needs to be finite and zero or more.`. A continuous threshold that is negative or not finite raises `A physics body needs a finite continuous threshold of zero or more.`.
+These errors can happen:
+
+- A damping that is negative or not finite raises `A physics body needs a finite damping of zero or more.`.
+- A sleep threshold that is negative or not finite raises `A physics speed needs to be finite and zero or more.`.
+- A continuous threshold that is negative or not finite raises `A physics body needs a finite continuous threshold of zero or more.`.
+- A density, friction, restitution or rolling resistance that is negative or not finite raises `A physics material needs a finite density, friction, restitution and rolling resistance of zero or more.`.
+- A tangent speed that is not finite raises `A physics material needs a finite tangent speed.`.
+- A `oneWay` direction that is zero or not finite raises `A one-way direction needs a finite direction that is not zero.`.
+- A sensor with a chain shape raises `A physics chain cannot be a sensor.`.
+- A shape that the world cannot build at its scale raises the error of [its kind](#collisionshape2d), such as a segment shorter than the collision margin.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local floor = world:addBody({type = 'static', x = 0, y = 300})
-local platform = world:addBody({type = 'kinematic', x = 0, y = 100, vx = 60})
-local arrow = world:addBody({x = -300, y = 0, vx = 900, rotation = 0.1, bullet = true, gravityScale = 0.5})
-local player = world:addBody({x = 0, y = 0, lockRotation = true, linearDamping = 0.2, sleepEnabled = false})
-local wheel = world:addBody({x = 200, y = 0, fastRotation = true, sleepThreshold = 1})
+local floor = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({800, 40}), friction = 0.8})
+local platform = world:addBody({type = 'kinematic', x = 0, y = 100, vx = 60, shape = physics2d.newBox({160, 16})})
+local arrow = world:addBody({x = -300, y = 0, vx = 900, rotation = 0.1, bullet = true, gravityScale = 0.5, shape = physics2d.newBox({24, 4})})
+local player = world:addBody({x = 0, y = 0, lockRotation = true, linearDamping = 0.2, sleepEnabled = false, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12)})
+local wheel = world:addBody({x = 200, y = 0, fastRotation = true, sleepThreshold = 1, shape = physics2d.newCircle(20), density = 2})
+local coin = world:addBody({type = 'static', x = 100, y = 250, shape = physics2d.newCircle(8), sensor = true})
 ```
 
-### body:shapes()
+### body:addChild(shape, options)
 
-Returns a list of every shape of the body, chain segments included.
+Adds a child to the compound of the body and returns its index, counted from 1. A body without a shape takes a compound of its own, with this child as its first. The body takes a new compound value with the child added, so a compound that other bodies share stays as it is. The mass of the body follows the new child at once, and the contacts of the other children go on.
+
+The optional table `options` takes the keys of a child of [`physics2d.newCompound`](#physics2dnewcompoundchildren) except `shape`: `position`, `rotation`, `sensor` and the keys of a material and a filter of its own. An unknown key raises `Unknown option "<key>".`.
+
+These errors can happen:
+
+- A body whose shape is not a compound raises `Only a body whose shape is a compound, or that has no shape, takes children.`.
+- A child that is a compound raises `A child of a physics compound cannot be a compound. List its children in the compound instead.`.
+- A child that the world cannot build raises the error of its kind, and the body keeps its other children.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local body = world:addBody()
-body:addBox(20, 20)
-body:addCircle(10, {offsetY = -20})
-for _, shape in ipairs(body:shapes()) do
-    shape.mask = 1
+local ship = world:addBody({x = 0, y = 0, gravityScale = 0})
+local hull = ship:addChild(physics2d.newBox({60, 20}))
+local turret = ship:addChild(physics2d.newCircle(8), {position = {0, -14}, density = 0.2})
+local radar = ship:addChild(physics2d.newCircle(200), {sensor = true})
+print(hull, turret, radar, ship.childCount)
+```
+
+### body:removeChild(index)
+
+Removes the child at `index` from the compound of the body. The children after it move down by one, so their indices in hits, contacts and sensor events move down too. The mass of the body follows at once. A body whose shape is not a compound raises `Only a body whose shape is a compound, or that has no shape, takes children.`, and an index outside the children raises `The 2D body has no child <index>, since its children go from 1 to <count>.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local tower = world:addBody({type = 'static'})
+for floor = 1, 5 do
+    tower:addChild(physics2d.newBox({40, 20}), {position = {0, -floor * 20}})
 end
+
+-- Knocks off the top floor.
+tower:removeChild(tower.childCount)
+```
+
+### body:overlaps()
+
+Returns the list of bodies inside the sensor parts of the body after the last step, each once. It stays right through teleports and destroyed visitors, where counting the sensor events would not. Visitors need `sensorEvents` on, as for the events. Static bodies count too, so a pressure plate keeps a small gap above the ground it rests on, or the ground turns off its `sensorEvents`. A body without sensor parts returns an empty list.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local zone = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({300, 60}), sensor = true})
+local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({32, 32})})
+
+scene.push({
+    fixedUpdate = function(self, step)
+        world:step(step)
+        local inside = zone:overlaps()
+        if #inside > 0 then
+            print('The zone holds', #inside, 'bodies')
+        end
+    end,
+})
 ```
 
 ### body:outlines()
 
-Returns the outline of every shape of the body, in world units, where the body is now. Each outline is a table with `points`, a list of `Vec2` values, and `closed`, which is `true` when the last point joins back to the first. Each outline is what [`shape:outline()`](#shapeoutline) returns, except that the segments of a chain join into one outline through every point of the chain, closed for a loop. Use it to draw bodies that the engine made, such as the pieces of `physics2d.fracture` or the parts of `physics2d.newRagdoll`, without knowing their shapes.
+Returns the outline of every part of the shape of the body, in world units, where the body is now. Each outline is a table with `points`, a list of `Vec2` values, and `closed`, which is `true` when the last point joins back to the first.
+
+- A polygon or a box gives its corners, closed, one outline for each convex piece.
+- A circle gives points around it, closed.
+- A capsule gives points around its two round ends, closed, which join into its straight sides.
+- A segment gives its two ends, open.
+- A chain gives one outline through every point of the chain, closed for a loop.
+
+Round outlines take one step every two world units of radius, between 16 and 96 steps for a whole turn. The call `graphics2d.drawPolygon(outline.points, color)` fills a closed outline, and `graphics2d.drawPolyline(outline.points, thickness, color, outline.closed)` strokes any of them. Use it to draw bodies that the engine made, such as the pieces of `physics2d.fracture` or the parts of `physics2d.newRagdoll`, without knowing their shapes.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -451,8 +699,7 @@ local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
 local camera = graphics2d.newCamera()
-local glass = world:addBody({x = 0, y = -200})
-glass:addBox(64, 64)
+local glass = world:addBody({x = 0, y = -200, shape = physics2d.newBox({64, 64})})
 local pieces = physics2d.fracture(glass)
 
 scene.push({
@@ -475,7 +722,7 @@ scene.push({
 
 ### body:occluders()
 
-Returns a list of [`Occluder`](lighting2d.md#occluder) values of [`haylen.lighting2d`](lighting2d.md), one for each shape of the body, which block the lights with shadows. The occluders sit in the space of the body at its current position and rotation. Polygons, boxes, circles and capsules make closed occluders, and segments open ones. The segments of a chain join into one outline, closed when the chain loops. To follow a moving body, give its occluders its position and rotation in every frame.
+Returns a list of [`Occluder`](lighting2d.md#occluder) values of [`haylen.lighting2d`](lighting2d.md), one for each part of the shape of the body, which block the lights with shadows. The occluders sit in the space of the body at its current position and rotation. Polygons, boxes, circles and capsules make closed occluders, and segments open ones. The segments of a chain join into one outline, closed when the chain loops. To follow a moving body, give its occluders its position and rotation in every frame.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -484,10 +731,8 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local crate = world:addBody({x = 0, y = -200})
-crate:addBox(40, 40)
-local floor = world:addBody({type = 'static', x = 0, y = 150})
-floor:addBox(600, 20)
+local crate = world:addBody({x = 0, y = -200, shape = physics2d.newBox({40, 40})})
+local floor = world:addBody({type = 'static', x = 0, y = 150, shape = physics2d.newBox({600, 20})})
 local shapes = crate:occluders()
 local camera = graphics2d.newCamera()
 local lamp = lighting2d.newLight({x = -250, y = 0, radius = 600, shadows = true, shadowFilter = 'pcf5'})
@@ -512,7 +757,7 @@ scene.push({
 
 ### body:contacts()
 
-Returns a list of the contacts of the body that touch, one table for each pair of touching shapes. Each table is a [contact table](#contact-tables) read from this body, with `first`, this body, and `second`, the body it touches: `firstShape` is the shape of this body, `secondShape` the shape it touches, and the normal points from `firstShape` toward `secondShape`. Unlike the events, the list tells at any moment what a body stands on and pushes against, and how hard.
+Returns a list of the contacts of the body that touch, one table for each pair of touching parts. Each table is a [contact table](#contact-tables) read from this body, with `first`, this body, and `second`, the body it touches: `firstShape` is the child of this body that touches, `secondShape` the child it touches, each `nil` for a shape that is not a compound, and the normal points from this body toward `second`. Unlike the events, the list tells at any moment what a body stands on and pushes against, and how hard.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -520,10 +765,8 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 200})
-ground:addBox(800, 40)
-local player = world:addBody({x = 0, y = 0, lockRotation = true})
-player:addCapsule(0, -16, 0, 16, 12)
+local ground = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({800, 40})})
+local player = world:addBody({x = 0, y = 0, lockRotation = true, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12)})
 
 -- The ground lies below the player, so its normal points down, toward positive y.
 local function standing(body)
@@ -559,8 +802,7 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local ship = world:addBody({gravityScale = 0})
-ship:addBox(30, 20)
+local ship = world:addBody({gravityScale = 0, shape = physics2d.newBox({30, 20})})
 
 scene.push({
     fixedUpdate = function(self, step)
@@ -585,8 +827,7 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local player = world:addBody({lockRotation = true})
-player:addBox(32, 48)
+local player = world:addBody({lockRotation = true, shape = physics2d.newBox({32, 48})})
 
 scene.push({
     update = function(self, dt)
@@ -610,8 +851,7 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wheel = world:addBody()
-wheel:addCircle(32)
+local wheel = world:addBody({shape = physics2d.newCircle(32)})
 
 scene.push({
     fixedUpdate = function(self, step)
@@ -632,8 +872,7 @@ Changes the angular velocity at once, by the impulse divided by the rotational i
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local coin = world:addBody()
-coin:addCircle(8)
+local coin = world:addBody({shape = physics2d.newCircle(8)})
 -- Spins the coin up to 10 radians per second at once.
 coin:applyAngularImpulse(coin.inertia * 10)
 print(coin.angularVelocity)
@@ -647,8 +886,7 @@ Teleports the body to `x, y` with the given rotation in radians. The rotation de
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local player = world:addBody({x = 0, y = 0})
-player:addBox(32, 48)
+local player = world:addBody({x = 0, y = 0, shape = physics2d.newBox({32, 48})})
 player:setTransform(100, -50, player.rotation)
 ```
 
@@ -662,10 +900,8 @@ local haylen = require('haylen')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local platform = world:addBody({type = 'kinematic', x = 0, y = 200})
-platform:addBox(160, 16)
-local crate = world:addBody({x = 0, y = 170})
-crate:addBox(32, 32)
+local platform = world:addBody({type = 'kinematic', x = 0, y = 200, shape = physics2d.newBox({160, 16})})
+local crate = world:addBody({x = 0, y = 170, shape = physics2d.newBox({32, 32})})
 
 scene.push({
     fixedUpdate = function(self, step)
@@ -684,22 +920,20 @@ Returns the velocity of the world point `point` as if it were fixed to the body,
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wheel = world:addBody({x = 0, y = 0, vx = 10, angularVelocity = 2})
-wheel:addCircle(50)
+local wheel = world:addBody({x = 0, y = 0, vx = 10, angularVelocity = 2, shape = physics2d.newCircle(50)})
 local rim = wheel:velocityAt({0, 50})
 print(rim.x, rim.y) -- -90.0 0.0
 ```
 
 ### body:resetMass()
 
-Computes the mass, the center of mass and the rotational inertia of the body again, from the density and the area of its shapes. This undoes the values that the properties `mass`, `centerOfMass` and `inertia` set. Adding or destroying a shape, and changing a density, also compute them from the shapes again.
+Computes the mass, the center of mass and the rotational inertia of the body again, from the density and the area of its shape. This undoes the values that the properties `mass`, `centerOfMass` and `inertia` set. Setting the shape, adding or removing a child and changing a density also compute them from the shape again.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local barrel = world:addBody()
-barrel:addCircle(20)
+local barrel = world:addBody({shape = physics2d.newCircle(20)})
 barrel.mass = barrel.mass * 3
 barrel:resetMass()
 print(barrel.mass)
@@ -715,10 +949,8 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local ledge = world:addBody({type = 'static', x = 0, y = 100})
-ledge:addBox(240, 8, {oneWay = {0, -1}})
-local player = world:addBody({x = 0, y = 60, lockRotation = true})
-player:addCapsule(0, -12, 0, 12, 10)
+local ledge = world:addBody({type = 'static', x = 0, y = 100, shape = physics2d.newBox({240, 8}), oneWay = {0, -1}})
+local player = world:addBody({x = 0, y = 60, lockRotation = true, shape = physics2d.newCapsule({0, -12}, {0, 12}, 10)})
 
 scene.push({
     update = function(self, dt)
@@ -743,10 +975,8 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({interpolate = true})
-local ground = world:addBody({type = 'static', x = 0, y = 300})
-ground:addBox(1200, 40)
-local crate = world:addBody({x = 0, y = -200, angularVelocity = 2})
-crate:addBox(48, 48)
+local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({1200, 40})})
+local crate = world:addBody({x = 0, y = -200, angularVelocity = 2, shape = physics2d.newBox({48, 48})})
 local camera = graphics2d.newCamera()
 
 scene.push({
@@ -763,14 +993,13 @@ scene.push({
 
 ### body:destroy()
 
-Destroys the body with its shapes and joints, and releases its `data` at once. Destroying a body twice does nothing.
+Destroys the body with its joints, and releases its `data` at once. Destroying a body twice does nothing.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local enemy = world:addBody()
-enemy:addCircle(10)
+local enemy = world:addBody({shape = physics2d.newCircle(10)})
 enemy:destroy()
 print(enemy.valid)
 ```
@@ -779,15 +1008,14 @@ print(enemy.valid)
 
 Moves the body to another `World2D` and returns the body there. From the next step, the body obeys that world, such as an object thrown through a portal into a world of other gravity.
 
-The body keeps its type, place, rotation, velocities, damping, gravity scale, flags and mass. It keeps every shape with its material, filter, sensor, events, tangent speed and one-way side. All of these are in world units, so in a world of another `pixelsPerMeter` the body keeps its size and speed. Its `data` goes along. The body of the first world is destroyed with its joints, since joints cannot cross worlds, so the old handle reports `valid` as `false`. Moving a body to the world it is in raises `A body moves only to another world.`.
+The body keeps its type, place, rotation, velocities, damping, gravity scale, flags and mass. It keeps its shape, material, filter, sensor flag and events, with the settings of every child. All of these are in world units, so in a world of another `pixelsPerMeter` the body keeps its size and speed. Its `data` goes along. The body of the first world is destroyed with its joints, since joints cannot cross worlds, so the old handle reports `valid` as `false`. Moving a body to the world it is in raises `A body moves only to another world.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local land = physics2d.newWorld({gravity = {0, 980}})
 local space = physics2d.newWorld({gravity = {0, 0}})
-local rock = land:addBody({x = 0, y = 0, vx = 400})
-rock:addCircle(16, {restitution = 0.4})
+local rock = land:addBody({x = 0, y = 0, vx = 400, shape = physics2d.newCircle(16), restitution = 0.4})
 rock.data = {name = 'rock'}
 
 rock = rock:moveToWorld(space) -- It floats on from here, with the speed it had.
@@ -806,7 +1034,9 @@ print(rock.world == space, rock.data.name)
 | `rotation` | number | read and write | Angle in radians. |
 | `velocity` | Vec2 | read and write | Linear velocity in units per second. Writing takes a `Vec2` or `{x, y}`. |
 | `angularVelocity` | number | read and write | Spin in radians per second. |
-| `mass` | number | read and write | Mass in kilograms, computed from the shapes. Writing it scales the inertia with it. |
+| `shape` | CollisionShape2D or nil | read and write | The [shape](#collisionshape2d) the body collides with. Writing a shape builds the parts again and gives the body the mass of their density and area, and the body keeps its material, filter, sensor flag and events. Writing `nil` leaves the body without collision. |
+| `childCount` | integer | read | The number of children of the compound of the body, and 0 for a body without a shape. Another kind of shape raises `Only a body whose shape is a compound, or that has no shape, takes children.`. |
+| `mass` | number | read and write | Mass in kilograms, computed from the shape. Writing it scales the inertia with it. |
 | `inertia` | number | read and write | Rotational inertia around the center of mass, in kilograms times squared units. |
 | `centerOfMass` | Vec2 | read and write | Center of mass in the space of the body. Writing takes a `Vec2` or `{x, y}`. A center low in the body keeps it upright, like a keel. |
 | `worldCenter` | Vec2 | read | Center of mass in world units. |
@@ -822,6 +1052,12 @@ print(rock.world == space, rock.data.name)
 | `bullet` | boolean | read and write | Sweeps the body against dynamic and kinematic bodies too. |
 | `droppingThrough` | boolean | read | Whether the body passes through one-way platforms now for the time that `body:dropThrough` gave it. |
 | `continuousThreshold` | number | read and write | How far the body may move in one step before continuous collision sweeps it, as a share of the distance at which it could pass through a surface. |
+| `density`, `friction`, `restitution`, `rollingResistance`, `tangentSpeed` | number | read and write | The material of the body, as the options of [`world:addBody`](#worldaddbodyoptions) describe. Writing the density updates the mass. |
+| `oneWay` | Vec2 or nil | read and write | Direction of a [one-way platform](#one-way-platforms) in the space of the body, or `nil` for a solid body. |
+| `category`, `mask`, `group` | integer | read and write | The collision filter, as [collision filtering](#collision-filtering) describes. The default mask of all bits reads as `-1`. |
+| `sensor` | boolean | read and write | Whether the body is a sensor. |
+| `contactEvents`, `hitEvents`, `sensorEvents` | boolean | read and write | The event switches of the body, as the options of `world:addBody` describe. |
+| `bounds` | Rect2D | read | The box that holds every part of the body in world units, with the small collision margin of the world. |
 | `data` | any | read and write | Any Lua value attached to the body, such as the entity it belongs to. |
 
 The world keeps `data` until the body is destroyed. The method `body:destroy()` releases it at once. The next `world:step()` releases the data of bodies destroyed any other way:
@@ -836,13 +1072,13 @@ These errors can happen:
 - A mass, inertia or center of mass that is negative or not finite raises `A physics body needs a finite mass, center of mass and inertia of zero or more.`.
 - A damping that is negative or not finite raises `A physics body needs a finite damping of zero or more.`.
 - A sleep threshold that is negative or not finite raises `A physics speed needs to be finite and zero or more.`. A continuous threshold that is negative or not finite raises `A physics body needs a finite continuous threshold of zero or more.`.
+- A material, a one-way direction or a sensor flag that the options of `world:addBody` refuse raises the same error.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local crate = world:addBody({x = 0, y = 0})
-crate:addBox(32, 32)
+local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({32, 32})})
 crate.data = {name = 'crate', health = 3}
 crate.velocity = {120, 0}
 crate.centerOfMass = {0, 12}
@@ -852,238 +1088,9 @@ crate.x = 50
 print(crate.position.x, crate.velocity.x, crate.mass, crate.inertia, crate.worldCenter.y, crate.awake, crate.world == world)
 ```
 
-## Shape2D
-
-A `Shape2D`, named `haylen.Shape2D` in messages, gives a body its collision. The `add` methods of a body make shapes, and `body:shapes()`, queries, casts and events return them. Every member except `valid` and `destroy` raises `The shape was destroyed.` once the shape is gone. Two handles of the same shape compare equal with `==`.
-
-### body:addBox(width, height, options)
-
-Adds a box centered on the body origin and returns its shape. The optional table `options` holds the [shape options](#shape2d-options), and invalid options raise their error before the shape exists. A size that is not positive raises `A physics box needs a positive size.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local crate = world:addBody({x = 0, y = 0})
-local shape = crate:addBox(32, 32, {density = 2, friction = 0.4, restitution = 0.1})
-local lid = crate:addBox(36, 6, {offsetY = -19, rotation = 0.05})
-```
-
-### body:addCircle(radius, options)
-
-Adds a circle and returns its shape. The circle is centered on the body origin, moved by `offsetX` and `offsetY`. A radius that is not positive raises `A physics circle needs a positive radius.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local ball = world:addBody({x = 0, y = 0, bullet = true})
-ball:addCircle(8, {restitution = 0.8, density = 0.5, rollingResistance = 0.05})
-```
-
-### body:addCapsule(x1, y1, x2, y2, radius, options)
-
-Adds a capsule and returns its shape. A capsule is the segment from `x1, y1` to `x2, y2`, in body coordinates, rounded by `radius`. Capsules suit characters, because they slide over the seams between tiles. A radius that is not positive raises `A physics capsule needs a positive radius.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local hero = world:addBody({x = 0, y = 0, lockRotation = true})
-hero:addCapsule(0, -16, 0, 16, 12, {friction = 0})
-```
-
-### body:addSegment(x1, y1, x2, y2, options)
-
-Adds a line segment from `x1, y1` to `x2, y2`, in body coordinates, and returns its shape. Segments have no area, so they suit static walls and floors. Ends 0.005 meters apart or closer raise `A physics segment needs ends more than 0.005 meters apart.`. That is 0.32 world units at the default 64 pixels per meter.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local floor = world:addBody({type = 'static', x = 0, y = 0})
-floor:addSegment(-400, 200, 400, 200)
-```
-
-### body:addPolygon(points, options)
-
-Adds a simple polygon and returns a list of its shapes. The points are a list of `Vec2` values or `{x, y}` tables, in body coordinates. A convex outline of at most eight points becomes one shape. Any other outline is split into convex pieces of at most eight points with `m.polygon.decompose` of [`haylen.math`](math.md).
-
-These errors can happen:
-
-- Fewer than three points raise `A physics polygon needs at least three points.`.
-- A convex outline without area raises `A physics polygon needs at least three points that are not on one line.`.
-- An outline whose pieces have no area raises `A physics polygon needs a non-degenerate outline.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local ramp = world:addBody({type = 'static', x = 0, y = 100})
-local shapes = ramp:addPolygon({{0, 0}, {200, 0}, {200, -80}})
-local cave = world:addBody({type = 'static', x = 300, y = 100})
-cave:addPolygon({{0, 0}, {120, 0}, {60, -40}, {120, -120}, {0, -120}}, {friction = 0.9})
-```
-
-### body:addChain(points, loop, options)
-
-Adds a chain of one-sided segments through the points and returns a list of its segment shapes. Chains suit terrain outlines: bodies slide over the joints between their segments without catching, as the [guide](../2d/physics.md#bodies-catch-on-the-joints-between-tiles) explains.
-
-- With `loop` set to `true`, the chain closes its outline and needs at least four points.
-- An open chain needs at least two points. It collides along every segment between the points it lists.
-- A point at most 0.005 meters from the one before it merges into it, and so does the last point of a loop that closes on the first, because Box2D needs every segment longer than that. That is 0.32 world units at the default 64 pixels per meter.
-- Fewer points left raise `A physics chain needs at least four points for a loop and two for an open chain, each more than 0.005 meters from the one before it.`.
-- Chains use `friction`, `restitution`, `rollingResistance`, `tangentSpeed`, `oneWay`, the collision filter, the event switches, `offsetX`, `offsetY` and `rotation` from the options. They ignore `density` and `sensor`.
-- Destroying any segment destroys the whole chain.
-
-Each segment collides only on its left side as seen on screen, walking from one point to the next. Bodies pass through it from the other side. So an open chain listed from left to right carries bodies on top of it. A loop listed counter-clockwise on screen holds bodies inside it, like the walls of an arena. A loop listed clockwise on screen is solid from the outside, like an island. Ray casts hit a chain only from its solid side too, while shape casts find it from both sides.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local hills = world:addBody({type = 'static', x = 0, y = 0})
-hills:addChain({{-600, 200}, {-300, 150}, {0, 220}, {300, 120}, {600, 200}}, false, {friction = 0.8})
-
--- Down the left wall, along the floor and up the right wall, so the walls face inward.
-local tank = world:addBody({type = 'static', x = 0, y = 0})
-tank:addChain({{-300, -200}, {-300, 300}, {300, 300}, {300, -200}}, false)
-
-local rock = world:addBody({type = 'static', x = 0, y = 0})
-rock:addChain({{-60, -40}, {60, -40}, {60, 40}, {-60, 40}}, true)
-```
-
-### Shape2D options
-
-Every `add` method takes the same optional table of options. An unknown key raises `Unknown option "<key>".`.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `density` | number | `1` | Mass per square meter, finite and not negative. |
-| `friction` | number | `0.6` | Friction coefficient, usually between 0 and 1, finite and not negative. |
-| `restitution` | number | `0` | Bounciness, finite and not negative. At 1 a bounce keeps all the speed. |
-| `rollingResistance` | number | `0` | Slows round shapes that roll on others, such as a ball on grass, finite and not negative. |
-| `sensor` | boolean | `false` | Makes the shape a sensor, which reports overlaps and never collides. |
-| `category` | integer | `1` | Collision category bits of the shape. |
-| `mask` | integer | `-1` (all bits) | Categories the shape collides with. |
-| `group` | integer | `0` | Collision group, as [collision filtering](#collision-filtering) describes. |
-| `offsetX`, `offsetY` | number | `0` | Moves the shape away from the body origin. |
-| `rotation` | number | `0` | Turns the shape around the body origin before the offset, in radians. |
-| `tangentSpeed` | number | `0` | Turns the surface into a [conveyor](#conveyors) that carries touching bodies at this speed. |
-| `oneWay` | Vec2 | `nil` | Makes the shape a [one-way platform](#one-way-platforms). |
-| `contactEvents` | boolean | `true` | Lets the contacts of the shape raise `contactBegin` and `contactEnd`. |
-| `hitEvents` | boolean | `true` | Lets the contacts of the shape raise `hit`. |
-| `sensorEvents` | boolean | `true` | For a sensor, whether it detects visitors. For any other shape, whether sensors detect it. |
-
-A density, friction, restitution or rolling resistance that is negative or not finite raises `A physics shape needs a finite density, friction, restitution and rolling resistance of zero or more.`. A zero `oneWay` direction raises `A one-way direction cannot be zero.`. Both raise before the shape is created. The materials and the event switches also change while the shape exists, as [Shape properties](#shape2d-properties) lists.
-
-### shape:destroy()
-
-Removes the shape from its body. A chain segment destroys its whole chain. Destroying a shape twice does nothing.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local body = world:addBody()
-local shield = body:addCircle(40, {sensor = true})
-shield:destroy()
-print(shield.valid)
-```
-
-### shape:outline()
-
-Returns the outline of the shape in world units, where its body is now. The result is a table with `points`, a list of `Vec2` values, and `closed`, which is `true` when the last point joins back to the first.
-
-- A polygon gives its corners, closed.
-- A circle gives points around it, closed.
-- A capsule gives points around its two round ends, closed, which join into its straight sides.
-- A segment or a chain segment gives its two ends, open.
-
-Round outlines take one step every two world units of radius, between 16 and 96 steps for a whole turn. The call `graphics2d.drawPolygon(outline.points, color)` fills a closed outline, and `graphics2d.drawPolyline(outline.points, thickness, color, outline.closed)` strokes any of them.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local body = world:addBody({x = 100, y = 50})
-local ball = body:addCircle(12)
-local outline = ball:outline()
-print(#outline.points, outline.closed)
-```
-
-### shape:overlaps()
-
-Returns the list of shapes inside a sensor shape after the last step. It stays right through teleports and destroyed visitors, where counting the sensor events would not. Visitors need `sensorEvents` on, as for the events. Static shapes count too, so a pressure plate keeps a small gap above the ground it rests on, or the ground turns off its `sensorEvents`. A shape that is not a sensor raises `Only sensor shapes have overlaps.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local zone = world:addBody({type = 'static', x = 0, y = 200})
-local trigger = zone:addBox(300, 60, {sensor = true})
-local crate = world:addBody({x = 0, y = 0})
-crate:addBox(32, 32)
-
-scene.push({
-    fixedUpdate = function(self, step)
-        world:step(step)
-        if #trigger:overlaps() > 0 then
-            print('The zone holds', #trigger:overlaps(), 'shapes')
-        end
-    end,
-})
-```
-
-### Shape2D properties
-
-The geometry properties return new values on every read. The `points` are in the space of the body, with the offset and rotation of the shape options applied. The `worldPoints` are the same points in world units, where the body is now.
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `valid` | boolean | read | The value is `false` once the shape or its body is destroyed. |
-| `body` | Body2D | read | The body the shape belongs to. |
-| `kind` | string | read | `'circle'`, `'capsule'`, `'segment'`, `'polygon'` or `'chainSegment'`, one segment of a chain. |
-| `points` | list of Vec2 | read | The points that place the shape on its body: the center of a circle, the two centers of a capsule, the two ends of a segment or a chain segment, or the corners of a polygon in order around it. |
-| `worldPoints` | list of Vec2 | read | The `points` in world units. |
-| `radius` | number | read | The radius of a circle or a capsule, and `0` for the other kinds. |
-| `sensor` | boolean | read | Whether the shape is a sensor. |
-| `bounds` | Rect | read | The bounding box that Box2D tracks for the shape, which includes a small collision margin. |
-| `density` | number | read and write | Mass per square meter. Writing it updates the mass of the body. |
-| `friction` | number | read and write | Friction coefficient. |
-| `restitution` | number | read and write | Bounciness. |
-| `rollingResistance` | number | read and write | Resistance of round shapes to rolling. |
-| `contactEvents` | boolean | read and write | Whether the contacts of the shape raise `contactBegin` and `contactEnd`. |
-| `hitEvents` | boolean | read and write | Whether the contacts of the shape raise `hit`. |
-| `sensorEvents` | boolean | read and write | Whether a sensor detects visitors, or whether sensors detect this shape. |
-| `category` | integer | read and write | Collision category bits. |
-| `mask` | integer | read and write | Categories the shape collides with. The default of all bits reads as `-1`. |
-| `group` | integer | read and write | Collision group, as [collision filtering](#collision-filtering) describes. |
-| `tangentSpeed` | number | read and write | Conveyor speed of the surface in world units per second. |
-| `oneWay` | Vec2 or nil | read and write | Direction of a one-way platform in the space of the body, or `nil` for a solid shape. A zero vector raises `A one-way direction cannot be zero.`. |
-
-A density, friction, restitution or rolling resistance that is negative or not finite raises `A physics shape needs a finite density, friction, restitution and rolling resistance of zero or more.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local body = world:addBody()
-local shape = body:addBox(20, 20)
-shape.category = 4
-shape.mask = 1 | 2
-shape.group = -1
-shape.friction = 0.1
-shape.density = 3
-shape.hitEvents = false
-print(shape.body == body, shape.sensor, shape.group, shape.bounds.width, body.mass)
-print(shape.kind, #shape.points, shape.worldPoints[1].x, shape.radius)
-```
-
 ### Collision filtering
 
-Two shapes collide when the category of each one shares a bit with the mask of the other. Categories and masks are 64-bit integers, so up to 64 categories exist. The group overrides both. Shapes that share a positive `group` always collide. Shapes that share a negative `group` never collide. The parts of a ragdoll or a vehicle share a negative group. So two figures with the same group pass through each other, and each figure that should hit the others takes a group of its own.
+Two bodies collide when the category of each one shares a bit with the mask of the other. Categories and masks are 64-bit integers, so up to 64 categories exist. The group overrides both. Bodies that share a positive `group` always collide. Bodies that share a negative `group` never collide. The keys `category`, `mask` and `group` of [`world:addBody`](#worldaddbodyoptions) and the properties of the same names set the filter of a body, and a child of a compound that gives any of them has a filter of its own, so one part of a body can pass where the rest collides. The parts of a ragdoll or a vehicle share a negative group. So two figures with the same group pass through each other, and each figure that should hit the others takes a group of its own.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1093,21 +1100,23 @@ local kEnemy = 2
 local kPickup = 4
 local world = physics2d.newWorld()
 
-local player = world:addBody()
-player:addBox(32, 48, {category = kPlayer, mask = kEnemy | kPickup})
-local coin = world:addBody({type = 'static', x = 100})
-coin:addCircle(8, {category = kPickup, mask = kPlayer, sensor = true})
+local player = world:addBody({shape = physics2d.newBox({32, 48}), category = kPlayer, mask = kEnemy | kPickup})
+local coin = world:addBody({type = 'static', x = 100, shape = physics2d.newCircle(8), category = kPickup, mask = kPlayer, sensor = true})
 
 -- Parts of one ragdoll share a negative group and never collide with each other.
-local torso = world:addBody({x = 300})
-torso:addBox(20, 40, {group = -1})
-local arm = world:addBody({x = 320})
-arm:addBox(8, 30, {group = -1})
+local torso = world:addBody({x = 300, shape = physics2d.newBox({20, 40}), group = -1})
+local arm = world:addBody({x = 320, shape = physics2d.newBox({8, 30}), group = -1})
+
+-- The halo of the player picks up coins, while the body of the player meets only enemies.
+local hero = world:addBody({x = -200, shape = physics2d.newCompound({
+    {shape = physics2d.newBox({32, 48}), category = kPlayer, mask = kEnemy},
+    {shape = physics2d.newCircle(40), category = kPlayer, mask = kPickup, sensor = true},
+})})
 ```
 
 ### One-way platforms
 
-A shape with a `oneWay` direction blocks only the bodies that touch it from the side the direction points to. The direction is in the space of the body, so it turns with the body. With y pointing down, `{0, -1}` on a body that is not rotated makes a platform: bodies jump through it from below and land on it from above. The same platform turned upside down blocks bodies from below and lets them fall through from above. Setting `shape.oneWay = nil` makes the shape solid again. The [guide](../2d/physics.md#platforms-to-jump-through-and-drop-through) explains when a body lands on a platform and when it passes.
+A body with a `oneWay` direction blocks only the bodies that touch it from the side the direction points to, and so does a child of a compound that gives its own `oneWay`. The direction is in the space of the body, so it turns with the body. With y pointing down, `{0, -1}` on a body that is not rotated makes a platform: bodies jump through it from below and land on it from above. The same platform turned upside down blocks bodies from below and lets them fall through from above. Setting `body.oneWay = nil` makes the body solid again. The [guide](../2d/physics.md#platforms-to-jump-through-and-drop-through) explains when a body lands on a platform and when it passes.
 
 The method [`body:dropThrough()`](#bodydropthroughseconds) lets a body fall through the platform it stands on. [Characters](#character2d) pass one-way platforms the same way, and [`character:dropThrough()`](#characterdropthroughseconds) drops a character through. Tiled objects and tile shapes whose `oneWay` property is `true` become platforms that point up, as [Tiled collision](#tilecollision2d) describes.
 
@@ -1118,12 +1127,10 @@ local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
 for _, y in ipairs({0, 120, 240}) do
-    local ledge = world:addBody({type = 'static', x = 0, y = y})
-    ledge:addBox(240, 8, {oneWay = {0, -1}})
+    world:addBody({type = 'static', x = 0, y = y, shape = physics2d.newBox({240, 8}), oneWay = {0, -1}})
 end
 
-local player = world:addBody({x = 0, y = -40, lockRotation = true})
-player:addCapsule(0, -12, 0, 12, 10)
+local player = world:addBody({x = 0, y = -40, lockRotation = true, shape = physics2d.newCapsule({0, -12}, {0, 12}, 10)})
 
 scene.push({
     update = function(self, dt)
@@ -1141,7 +1148,7 @@ scene.push({
 
 ### Conveyors
 
-A shape with a `tangentSpeed` moves the bodies it touches along its surface, at that speed in world units per second. They move clockwise around the shape as seen on screen. So a positive speed carries the bodies on top of a platform to the right. Friction decides how fast they catch up.
+A body with a `tangentSpeed` moves the bodies it touches along its surface, at that speed in world units per second, and so does a child of a compound that gives its own `tangentSpeed`. They move clockwise around the body as seen on screen. So a positive speed carries the bodies on top of a platform to the right. Friction decides how fast they catch up.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1149,15 +1156,13 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local belt = world:addBody({type = 'static', x = 0, y = 200})
-local surface = belt:addBox(600, 16, {friction = 0.8, tangentSpeed = 120})
-local box = world:addBody({x = -200, y = 170})
-box:addBox(24, 24)
+local belt = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({600, 16}), friction = 0.8, tangentSpeed = 120})
+local box = world:addBody({x = -200, y = 170, shape = physics2d.newBox({24, 24})})
 
 scene.push({
     update = function(self, dt)
         if input.keyPressed('r') then
-            surface.tangentSpeed = -surface.tangentSpeed
+            belt.tangentSpeed = -belt.tangentSpeed
         end
     end,
     fixedUpdate = function(self, step)
@@ -1220,37 +1225,28 @@ Box2D checks limits even while `enableLimit` is `false`. So the joint is not cre
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local ceiling = world:addBody({type = 'static', x = 0, y = -200})
-ceiling:addBox(400, 20)
+local ceiling = world:addBody({type = 'static', x = 0, y = -200, shape = physics2d.newBox({400, 20})})
 
-local lamp = world:addBody({x = 0, y = -80})
-lamp:addCircle(16)
+local lamp = world:addBody({x = 0, y = -80, shape = physics2d.newCircle(16)})
 local cord = world:addJoint('distance', ceiling, lamp, {ax = 0, ay = -200, bx = 0, by = -80, enableSpring = true, hertz = 2, dampingRatio = 0.3})
 
-local bucket = world:addBody({x = -100, y = -60})
-bucket:addBox(30, 30)
+local bucket = world:addBody({x = -100, y = -60, shape = physics2d.newBox({30, 30})})
 local winch = world:addJoint('distance', ceiling, bucket, {ax = -100, ay = -200, bx = -100, by = -60, enableSpring = true, enableLimit = true, lower = 20, upper = 300, enableMotor = true, motorSpeed = -40, maxMotorForce = 5000})
 
-local door = world:addBody({x = 100, y = -150})
-door:addBox(10, 80)
+local door = world:addBody({x = 100, y = -150, shape = physics2d.newBox({10, 80})})
 local hinge = world:addJoint('revolute', ceiling, door, {ax = 100, ay = -190, enableLimit = true, lower = -1.2, upper = 1.2, enableSpring = true, hertz = 1, targetAngle = 0.5})
 
-local lift = world:addBody({x = -150, y = -100})
-lift:addBox(80, 10)
+local lift = world:addBody({x = -150, y = -100, shape = physics2d.newBox({80, 10})})
 local piston = world:addJoint('prismatic', ceiling, lift, {ax = -150, ay = -100, axisX = 0, axisY = 1, enableLimit = true, lower = -50, upper = 150, enableMotor = true, motorSpeed = 40, maxMotorForce = 500})
 
-local chassis = world:addBody({x = 0, y = 100})
-chassis:addBox(120, 30)
-local wheel = world:addBody({x = 40, y = 125})
-wheel:addCircle(18)
+local chassis = world:addBody({x = 0, y = 100, shape = physics2d.newBox({120, 30})})
+local wheel = world:addBody({x = 40, y = 125, shape = physics2d.newCircle(18)})
 local suspension = world:addJoint('wheel', chassis, wheel, {ax = 40, ay = 125, axisX = 0, axisY = 1, enableSpring = true, hertz = 4, dampingRatio = 0.7, enableMotor = true, motorSpeed = 10, maxMotorTorque = 4000})
 
-local handle = world:addBody({x = 0, y = 60})
-handle:addBox(20, 20)
+local handle = world:addBody({x = 0, y = 60, shape = physics2d.newBox({20, 20})})
 local glue = world:addJoint('weld', chassis, handle, {ax = 0, ay = 80, breakForce = handle.mass * 980 * 20})
 
-local ghost = world:addBody({x = 0, y = 0})
-ghost:addBox(20, 20)
+local ghost = world:addBody({x = 0, y = 0, shape = physics2d.newBox({20, 20})})
 world:addJoint('filter', ceiling, ghost)
 ```
 
@@ -1263,8 +1259,7 @@ local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
 local a = world:addBody({type = 'static'})
-local b = world:addBody({x = 50})
-b:addCircle(10)
+local b = world:addBody({x = 50, shape = physics2d.newCircle(10)})
 local link = world:addJoint('weld', a, b)
 link:destroy()
 print(link.valid)
@@ -1323,11 +1318,9 @@ local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
 local base = world:addBody({type = 'static'})
-local lever = world:addBody({x = 60, y = 0})
-lever:addBox(120, 10)
+local lever = world:addBody({x = 60, y = 0, shape = physics2d.newBox({120, 10})})
 local hinge = world:addJoint('revolute', base, lever, {enableSpring = true, hertz = 3, dampingRatio = 0.5})
-local hook = world:addBody({x = 0, y = 100})
-hook:addCircle(10)
+local hook = world:addBody({x = 0, y = 100, shape = physics2d.newCircle(10)})
 local cable = world:addJoint('distance', base, hook, {bx = 0, by = 100, enableSpring = true, enableLimit = true, upper = 100})
 
 scene.push({
@@ -1363,8 +1356,7 @@ local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
 local anchor = world:addBody({type = 'static'})
-local crate = world:addBody({x = 0, y = 0})
-crate:addBox(32, 32)
+local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({32, 32})})
 local drag = nil
 
 scene.push({
@@ -1397,8 +1389,7 @@ local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
 local base = world:addBody({type = 'static'})
-local blade = world:addBody()
-blade:addBox(100, 8)
+local blade = world:addBody({shape = physics2d.newBox({100, 8})})
 local fan = world:addJoint('revolute', base, blade, {enableMotor = true, motorSpeed = 2, maxMotorTorque = 20000})
 fan.motorSpeed = -fan.motorSpeed * 2
 print(fan.motorSpeed) -- -4.0
@@ -1414,11 +1405,9 @@ local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
 local wall = world:addBody({type = 'static', x = 0, y = 0})
-local shelf = world:addBody({x = 0, y = 40})
-shelf:addBox(80, 10)
+local shelf = world:addBody({x = 0, y = 40, shape = physics2d.newBox({80, 10})})
 local bracket = world:addJoint('weld', wall, shelf, {ax = 0, ay = 0, breakForce = shelf.mass * 980 * 5})
-local anvil = world:addBody({x = 0, y = -200})
-anvil:addBox(40, 40, {density = 20})
+local anvil = world:addBody({x = 0, y = -200, shape = physics2d.newBox({40, 40}), density = 20})
 
 world:on('jointBreak', function(joint, info)
     print(joint == bracket, joint.valid, info.second == shelf, math.abs(info.force.y))
@@ -1433,7 +1422,7 @@ scene.push({
 
 ## Queries and ray casts
 
-A world answers questions about what lies where. Queries find the shapes in an area. Ray casts find what a line hits, and shape casts find what a moving shape hits. None of them change the world. The [guide](../2d/physics.md#finding-bodies) says which one to use for what.
+A world answers questions about what lies where. Queries find the bodies in an area. Ray casts find what a line hits, and shape casts find what a moving shape hits. None of them change the world. The [guide](../2d/physics.md#finding-bodies) says which one to use for what.
 
 ### Hit tables
 
@@ -1441,16 +1430,31 @@ Every ray cast and shape cast returns its hits as tables with these fields.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `shape` | Shape2D | The shape the cast hit. |
-| `body` | Body2D | The body of that shape. |
+| `body` | Body2D | The body the cast hit. |
+| `shape` | integer or nil | The index of the child of the compound of the body that the cast hit, counted from 1, or `nil` for a body whose shape is not a compound. |
 | `x`, `y` | number | The hit point. |
 | `normalX`, `normalY` | number | The surface normal at the hit point, as a unit vector. |
 | `fraction` | number | How far along the cast the hit is, from 0 at the start to 1 at the end. |
 | `distance` | number | The same span in world units. |
 
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local tank = world:addBody({x = 200, shape = physics2d.newCompound({
+    {shape = physics2d.newBox({60, 30})},
+    {shape = physics2d.newCircle(10), position = {-40, 0}},
+})})
+
+local hit = world:raycast(0, 0, 400, 0)
+if hit and hit.body == tank and hit.shape == 2 then
+    print('The shot hit the fuel drum')
+end
+```
+
 ### Query filters
 
-The `query` methods and `world:pick()` take an optional filter table with the integer fields `category`, `1` by default, and `mask`, all bits by default. A shape is found when its category shares a bit with the filter mask, and the filter category shares a bit with the shape mask. The filter of `world:pick()` also takes `radius`. Other keys raise `Unknown option "<key>".`.
+The `query` methods and `world:pick()` take an optional filter table with the integer fields `category`, `1` by default, and `mask`, all bits by default. A body is found when a part of it has a category that shares a bit with the filter mask, and a mask that shares a bit with the filter category. The filter of `world:pick()` also takes `radius`. Other keys raise `Unknown option "<key>".`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1458,10 +1462,8 @@ local physics2d = require('haylen.physics2d')
 local kWalls = 2
 local kEnemies = 4
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 200})
-wall:addBox(20, 200, {category = kWalls})
-local enemy = world:addBody({x = 100})
-enemy:addCircle(10, {category = kEnemies})
+local wall = world:addBody({type = 'static', x = 200, shape = physics2d.newBox({20, 200}), category = kWalls})
+local enemy = world:addBody({x = 100, shape = physics2d.newCircle(10), category = kEnemies})
 
 local blocked = world:raycast(0, 0, 400, 0, {mask = kWalls})
 local seen = world:queryCircle(0, 0, 150, {mask = kEnemies})
@@ -1470,24 +1472,23 @@ print(blocked.body == wall, #seen)
 
 ### Ray cast filters
 
-The ray casts, the shape casts, `world:lineOfSight()` and `world:raycastBatch()` take an optional filter table with these fields. The method `world:predictPath()` takes its `category`, `mask` and `group`. Other keys raise `Unknown option "<key>".`.
+The ray casts, the shape casts, `world:lineOfSight()` and `world:raycastBatch()` take an optional filter table with these fields, which `world:raycastBatch()` takes without `accept`. The method `world:predictPath()` takes its `category`, `mask` and `group`. Other keys raise `Unknown option "<key>".`.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `category` | integer | `1` | The category of the cast. A shape is seen when its category shares a bit with the mask, and its mask shares a bit with this category, like a collision. |
+| `category` | integer | `1` | The category of the cast. A part of a body is seen when its category shares a bit with the mask, and its mask shares a bit with this category, like a collision. |
 | `mask` | integer | all bits | The categories the cast sees. |
-| `group` | integer | `0` | A shape that shares a nonzero group is always seen when the group is positive, and never seen when it is negative. So a ragdoll can look past its own limbs. |
+| `group` | integer | `0` | A part that shares a nonzero group is always seen when the group is positive, and never seen when it is negative. So a ragdoll can look past its own limbs. |
+| `sensors` | boolean | `false` | Lets the cast see sensors. Without it, casts pass through sensor bodies and the sensor children of compounds. |
 | `accept` | function | none | Called with each candidate hit table, in order from the start of the cast, after the other fields. A `true` result takes the hit. A `false` result skips it and keeps looking. An error raised by it propagates out of the cast. Another value raises `The option "accept" of "<function>" is invalid: function expected, got <type>.`. |
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local glass = world:addBody({type = 'static', x = 100})
-glass:addBox(10, 200)
+local glass = world:addBody({type = 'static', x = 100, shape = physics2d.newBox({10, 200})})
 glass.data = {transparent = true}
-local wall = world:addBody({type = 'static', x = 200})
-wall:addBox(20, 200)
+local wall = world:addBody({type = 'static', x = 200, shape = physics2d.newBox({20, 200})})
 
 local hit = world:raycast(0, 0, 400, 0, {
     accept = function(candidate)
@@ -1499,35 +1500,32 @@ print(hit.body == wall)
 
 ### world:queryRect(rect, filter)
 
-Returns a list of the shapes whose bounding boxes overlap `rect`. The rectangle is a `Rect2D` or a table `{x, y, width, height}`. The optional filter is a [query filter](#query-filters). Bounding boxes are larger than rotated or round shapes, so check the result further when exact overlap matters. A negative width or height raises `A rectangle query needs a width and height of zero or more.`. So build a rectangle that the player dragged up or to the left with `m.fromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))` of [`haylen.math`](math.md) before the query.
+Returns a list of the bodies with a part whose bounding box overlaps `rect`, each once. The rectangle is a `Rect2D` or a table `{x, y, width, height}`. The optional filter is a [query filter](#query-filters). Bounding boxes are larger than rotated or round shapes, so check the result further when exact overlap matters. A negative width or height raises `A rectangle query needs a width and height of zero or more.`. So build a rectangle that the player dragged up or to the left with `m.fromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))` of [`haylen.math`](math.md) before the query.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local rock = world:addBody({type = 'static', x = 50, y = 50})
-rock:addCircle(10)
+local rock = world:addBody({type = 'static', x = 50, y = 50, shape = physics2d.newCircle(10)})
 
-for _, shape in ipairs(world:queryRect({0, 0, 100, 100})) do
-    print(shape.body == rock)
+for _, body in ipairs(world:queryRect({0, 0, 100, 100})) do
+    print(body == rock)
 end
 ```
 
 ### world:queryCircle(x, y, radius, filter)
 
-Returns a list of the shapes that overlap the circle of `radius` at `x, y`. The optional filter is a [query filter](#query-filters).
+Returns a list of the bodies with a part that overlaps the circle of `radius` at `x, y`, each once. The optional filter is a [query filter](#query-filters).
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local barrel = world:addBody({x = 30, y = 0})
-barrel:addCircle(12)
+local barrel = world:addBody({x = 30, y = 0, shape = physics2d.newCircle(12)})
 
 -- Pushes every dynamic body caught in an explosion away from its center.
 local centerX, centerY = 0, 0
-for _, shape in ipairs(world:queryCircle(centerX, centerY, 80)) do
-    local body = shape.body
+for _, body in ipairs(world:queryCircle(centerX, centerY, 80)) do
     if body.type == 'dynamic' then
         body:applyImpulse((body.x - centerX) * body.mass * 5, (body.y - centerY) * body.mass * 5)
     end
@@ -1536,7 +1534,7 @@ end
 
 ### world:queryPoint(x, y, filter)
 
-Returns a list of the shapes that contain the point `x, y`. The optional filter is a [query filter](#query-filters). Segments and chains have no inside. So a point inside the area that a chain loop outlines finds nothing, such as inside a merged region of [Tiled collision](#tilecollision2d).
+Returns a list of the bodies with a part that contains the point `x, y`, each once. The optional filter is a [query filter](#query-filters). Segments and chains have no inside. So a point inside the area that a chain loop outlines finds nothing, such as inside a merged region of [Tiled collision](#tilecollision2d).
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1545,8 +1543,7 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local button = world:addBody({type = 'static', x = 0, y = 0})
-button:addBox(100, 40)
+local button = world:addBody({type = 'static', x = 0, y = 0, shape = physics2d.newBox({100, 40})})
 
 scene.push({
     enter = function(self)
@@ -1563,9 +1560,9 @@ scene.push({
 
 ### world:pick(x, y, filter)
 
-Returns the list of shapes under or near the world point `x, y`, nearest first. This is how a click or a tap selects bodies: [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y) turns the pointer position of [`haylen.input`](input.md) into the world point first.
+Returns the list of bodies under or near the world point `x, y`, each once and nearest first. This is how a click or a tap selects bodies: [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y) turns the pointer position of [`haylen.input`](input.md) into the world point first.
 
-The optional filter takes `category` and `mask`, like a [query filter](#query-filters). It also takes `radius`, the distance in world units around the point within which shapes count, 0 by default. So a finger finds thin and small bodies near it, and a radius of design units divided by the zoom of the camera keeps the same reach on the screen at every zoom. Shapes that contain the point come first, then the others by their distance from it. An unknown key raises `Unknown option "<key>".`. A negative radius raises a bad argument error with `the radius must be zero or more`.
+The optional filter takes `category` and `mask`, like a [query filter](#query-filters). It also takes `radius`, the distance in world units around the point within which bodies count, 0 by default. So a finger finds thin and small bodies near it, and a radius of design units divided by the zoom of the camera keeps the same reach on the screen at every zoom. Bodies that contain the point come first, then the others by their distance from it. An unknown key raises `Unknown option "<key>".`. A negative radius raises a bad argument error with `the radius must be zero or more`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1574,10 +1571,8 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local crate = world:addBody({x = 0, y = 0})
-crate:addBox(60, 60)
-local rod = world:addBody({x = 200, y = 0})
-rod:addBox(4, 200)
+local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({60, 60})})
+local rod = world:addBody({x = 200, y = 0, shape = physics2d.newBox({4, 200})})
 local camera = graphics2d.newCamera()
 
 scene.push({
@@ -1586,7 +1581,7 @@ scene.push({
             local x, y = camera:screenToWorld(input.mousePosition())
             local picked = world:pick(x, y, {radius = 16 / camera.zoom.x})
             if picked[1] then
-                print('Picked', picked[1].body == crate, picked[1].body == rod)
+                print('Picked', picked[1] == crate, picked[1] == rod)
             end
         end
     end,
@@ -1595,14 +1590,13 @@ scene.push({
 
 ### world:raycast(x1, y1, x2, y2, filter)
 
-Casts a ray from `x1, y1` to `x2, y2` and returns the closest [hit](#hit-tables) that passes the filter, or `nil` when the ray hits nothing. The optional filter is a [ray cast filter](#ray-cast-filters). Sensors are hit like any other shape. To ignore them, give them their own category and leave it out of the filter mask. A ray that starts inside a shape does not see that shape. A ray sees a chain only from the side the chain collides on.
+Casts a ray from `x1, y1` to `x2, y2` and returns the closest [hit](#hit-tables) that passes the filter, or `nil` when the ray hits nothing. The optional filter is a [ray cast filter](#ray-cast-filters). A ray passes through sensors unless the filter sets `sensors`. A ray that starts inside a part of a body does not see that part. A ray sees a chain only from the side the chain collides on.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local wall = world:addBody({type = 'static', x = 300, y = 0})
-wall:addBox(20, 400)
+local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
 
 local hit = world:raycast(0, 0, 600, 0)
 if hit then
@@ -1619,8 +1613,7 @@ local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
 for index = 1, 5 do
-    local post = world:addBody({type = 'static', x = index * 100, y = 0})
-    post:addBox(10, 100)
+    local post = world:addBody({type = 'static', x = index * 100, y = 0, shape = physics2d.newBox({10, 100})})
 end
 
 for _, hit in ipairs(world:raycastAll(0, 0, 600, 0)) do
@@ -1639,8 +1632,7 @@ Sweeps a circle of `radius`, centered on `x, y`, along the translation `dx, dy`,
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 300, y = 0})
-wall:addBox(20, 400)
+local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
 
 local ball = world:castCircle(0, 0, 16, 600, 0)
 print(ball.fraction * 600, ball.x, ball.normalX)
@@ -1654,8 +1646,7 @@ Sweeps a box of `width` by `height`, centered on `x, y` and turned by `rotation`
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 300, y = 0})
-wall:addBox(20, 400)
+local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
 
 local crate = world:castBox(0, 0, 40, 40, 0.3, 600, 0)
 print(crate.distance)
@@ -1669,8 +1660,7 @@ Sweeps a capsule around the segment from `x1, y1` to `x2, y2` along the translat
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 300, y = 0})
-wall:addBox(20, 400)
+local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
 
 local pill = world:castCapsule(0, -20, 0, 20, 8, 600, 0)
 print(pill.distance)
@@ -1684,8 +1674,7 @@ Sweeps the convex hull of the list `points` along the translation `dx, dy`, like
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 300, y = 0})
-wall:addBox(20, 400)
+local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
 
 local wedge = world:castPolygon({{0, -20}, {30, 0}, {0, 20}}, 600, 0)
 print(wedge.distance)
@@ -1701,10 +1690,8 @@ A zero direction raises a bad argument error with `the direction must not be zer
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local left = world:addBody({type = 'static', x = -200, y = 0})
-left:addBox(20, 800)
-local right = world:addBody({type = 'static', x = 200, y = 0})
-right:addBox(20, 800)
+local left = world:addBody({type = 'static', x = -200, y = 0, shape = physics2d.newBox({20, 800})})
+local right = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newBox({20, 800})})
 
 local hits, endX, endY = world:bounceRay(0, 0, 1, 0.5, 2000, 3)
 for index, hit in ipairs(hits) do
@@ -1721,8 +1708,7 @@ Casts `count` rays of `length` world units from `x, y`, spread evenly across an 
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local rock = world:addBody({type = 'static', x = 200, y = 0})
-rock:addCircle(40)
+local rock = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newCircle(40)})
 
 local fan = world:rayFan(0, 0, 0, math.rad(60), 7, 400)
 for index, hit in ipairs(fan) do
@@ -1739,8 +1725,7 @@ local physics2d = require('haylen.physics2d')
 
 local kWalls = 2
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 100, y = 0})
-wall:addBox(20, 60, {category = kWalls})
+local wall = world:addBody({type = 'static', x = 100, y = 0, shape = physics2d.newBox({20, 60}), category = kWalls})
 
 print(world:lineOfSight(0, 0, 200, 0, {mask = kWalls}), world:lineOfSight(0, 100, 200, 100, {mask = kWalls}))
 ```
@@ -1756,8 +1741,7 @@ local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
 for _, wall in ipairs({{0, -300, 620, 20}, {0, 300, 620, 20}, {-300, 0, 20, 620}, {300, 0, 20, 620}}) do
-    local body = world:addBody({type = 'static', x = wall[1], y = wall[2]})
-    body:addBox(wall[3], wall[4])
+    local body = world:addBody({type = 'static', x = wall[1], y = wall[2], shape = physics2d.newBox({wall[3], wall[4]})})
 end
 
 local batch = physics2d.newRayBatch(360)
@@ -1796,8 +1780,7 @@ local scene = require('haylen.scene')
 
 local kGround, kStones = 1, 2
 local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 300})
-ground:addBox(2000, 40, {category = kGround})
+local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({2000, 40}), category = kGround})
 local camera = graphics2d.newCamera()
 local launch = {x = -400, y = 200}
 
@@ -1809,8 +1792,7 @@ scene.push({
         local x, y = camera:screenToWorld(input.mousePosition())
         self.vx, self.vy = (launch.x - x) * 4, (launch.y - y) * 4
         if input.mousePressed() then
-            local stone = world:addBody({x = launch.x, y = launch.y, vx = self.vx, vy = self.vy})
-            stone:addCircle(8, {category = kStones, mask = kGround})
+            local stone = world:addBody({x = launch.x, y = launch.y, vx = self.vx, vy = self.vy, shape = physics2d.newCircle(8), category = kStones, mask = kGround})
         end
     end,
     fixedUpdate = function(self, step)
@@ -1873,8 +1855,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 200, y = 0})
-wall:addBox(20, 400)
+local wall = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newBox({20, 400})})
 world.debugRays = true
 local camera = graphics2d.newCamera()
 
@@ -1927,8 +1908,7 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local rock = world:addBody({type = 'static', x = 150, y = 0})
-rock:addCircle(30)
+local rock = world:addBody({type = 'static', x = 150, y = 0, shape = physics2d.newCircle(30)})
 
 local agents = {{x = 0, y = 0}, {x = 0, y = 80}, {x = 300, y = 0}}
 local sensors = physics2d.newRayBatch(#agents)
@@ -1949,18 +1929,21 @@ scene.push({
 
 ### batch:shape(index)
 
-Returns the shape that the ray at `index` hit in the last cast, or `nil`.
+Returns the index of the child of the compound that the ray at `index` hit in the last cast, counted from 1. It returns `nil` when the ray hit nothing or hit a body whose shape is not a compound, as the `shape` field of a [hit table](#hit-tables) does.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local rock = world:addBody({type = 'static', x = 150, y = 0})
-rock:addCircle(30)
-local batch = physics2d.newRayBatch(1)
-batch:setRay(1, 0, 0, 300, 0)
+local fence = world:addBody({type = 'static', x = 150, y = 0, shape = physics2d.newCompound({
+    {shape = physics2d.newBox({10, 40}), position = {0, -30}},
+    {shape = physics2d.newBox({10, 40}), position = {0, 30}},
+})})
+local batch = physics2d.newRayBatch(2)
+batch:setRay(1, 0, -30, 300, -30)
+batch:setRay(2, 0, 30, 300, 30)
 world:raycastBatch(batch)
-print(batch:shape(1).kind) -- circle
+print(batch:shape(1), batch:shape(2)) -- 1 2
 ```
 
 ### batch:body(index)
@@ -1971,8 +1954,7 @@ Returns the body that the ray at `index` hit in the last cast, or `nil`.
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local rock = world:addBody({type = 'static', x = 150, y = 0})
-rock:addCircle(30)
+local rock = world:addBody({type = 'static', x = 150, y = 0, shape = physics2d.newCircle(30)})
 local batch = physics2d.newRayBatch(1)
 batch:setRay(1, 0, 0, 300, 0)
 world:raycastBatch(batch)
@@ -2012,9 +1994,9 @@ world.debugRays = false
 
 Connects `listener` to an event of the world and returns a `Connection`. The table `options` takes `owner`, whose end disconnects the listener. The events are `contactBegin`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd` and `jointBreak`. Every listener runs inside `world:step()` for the events of that step, in this order: contact begins, contact ends, hits, sensor begins, sensor ends and joint breaks. The world gathers the events of a step before the first listener runs. So a listener may destroy bodies, or even step the world again, and every event of the step still arrives. A listener ends with its owner or with `disconnect` on its connection, and a name that is no event raises `The 2D physics world has no event "<name>".` with the names it has.
 
-Body and shape handles passed to listeners are new userdata every time. So compare them with `==`, and keep per-body state in `body.data` instead of using handles as table keys.
+Body handles passed to listeners are new userdata every time. So compare them with `==`, and keep per-body state in `body.data` instead of using handles as table keys.
 
-Shapes decide which events they raise with the switches of the [shape options](#shape2d-options). A contact raises `contactBegin` and `contactEnd` when either of its shapes has `contactEvents` on, and `hit` when either has `hitEvents` on. So quiet shapes, such as the debris of an explosion, turn them off on both sides. A sensor reports a visitor only when both shapes have `sensorEvents` on.
+Bodies decide which events they raise with the switches of the [body options](#worldaddbodyoptions). A contact raises `contactBegin` and `contactEnd` when either of its bodies has `contactEvents` on, and `hit` when either has `hitEvents` on. So quiet bodies, such as the debris of an explosion, turn them off on both sides. A sensor reports a visitor only when both bodies have `sensorEvents` on.
 
 ### Contact tables
 
@@ -2023,15 +2005,15 @@ The contact tables of `contactBegin`, `contactEnd` and `hit`, and the tables of 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `point` | `Vec2` or nil | The first contact point, or `nil` without points. |
-| `normal` | `Vec2` | The contact normal as a unit vector, pointing from the first shape toward the second. So the second shape was hit from the side the normal points away from, and the first from the side it points to. |
-| `speed` | number | How fast the shapes closed in along the normal before the step solved them, the fastest over the points, in world units per second. It is 0 for shapes that rest or move apart. |
+| `normal` | `Vec2` | The contact normal as a unit vector, pointing from the first body toward the second. So the second body was hit from the side the normal points away from, and the first from the side it points to. |
+| `speed` | number | How fast the bodies closed in along the normal before the step solved them, the fastest over the points, in world units per second. It is 0 for bodies that rest or move apart. |
 | `points` | list | The one or two points of the contact. Each is a table with `point`, `separation`, `normalImpulse` and `tangentImpulse`. |
-| `firstShape`, `secondShape` | `Shape2D` or nil | The two shapes of the contact, each `nil` once it is gone. |
+| `firstShape`, `secondShape` | integer or nil | The index of the child of the compound of each body that touches, counted from 1, or `nil` for a body whose shape is not a compound. |
 
 The fields of each point mean this:
 
 - The field `separation` is the distance between the surfaces there, negative while they overlap.
-- The fields `normalImpulse` and `tangentImpulse` are the impulses that pushed the shapes apart and held them along the surface in the last sub-step, in kilograms times world units per second. The force that presses the shapes together is the sum of the normal impulses divided by the time of a sub-step, `dt / world.subSteps`.
+- The fields `normalImpulse` and `tangentImpulse` are the impulses that pushed the bodies apart and held them along the surface in the last sub-step, in kilograms times world units per second. The force that presses the bodies together is the sum of the normal impulses divided by the time of a sub-step, `dt / world.subSteps`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2047,16 +2029,14 @@ end)
 
 ### contactBegin(first, second, contact)
 
-Raised when two solid shapes start touching. The arguments `first` and `second` are the bodies of `contact.firstShape` and `contact.secondShape`. The table `contact` is a [contact table](#contact-tables), where `speed` is how fast the shapes met.
+Raised when solid parts of two bodies start touching. The arguments `first` and `second` are the two bodies, and `contact.firstShape` and `contact.secondShape` name the children that touch. The table `contact` is a [contact table](#contact-tables), where `speed` is how fast the bodies met.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 200})
-ground:addBox(800, 40)
-local player = world:addBody({x = 0, y = 0})
-player:addBox(32, 48)
+local ground = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({800, 40})})
+local player = world:addBody({x = 0, y = 0, shape = physics2d.newBox({32, 48})})
 player.data = {name = 'player', grounded = false}
 
 world:on('contactBegin', function(first, second, contact)
@@ -2070,7 +2050,7 @@ end)
 
 ### contactEnd(first, second, contact)
 
-Raised when two solid shapes stop touching. The table `contact` carries `firstShape` and `secondShape`. It has no `point`, its normal and speed are 0, and its `points` list is empty. When a shape was destroyed during the step, its body argument is `nil` and so is its shape.
+Raised when solid parts of two bodies stop touching. The table `contact` carries `firstShape` and `secondShape`. It has no `point`, its normal and speed are 0, and its `points` list is empty. When a body was destroyed during the step, its argument is `nil`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2085,7 +2065,7 @@ end)
 
 ### hit(first, second, contact)
 
-Raised when two solid shapes hit each other faster than `world.hitThreshold`. That is one meter per second, or `pixelsPerMeter` world units per second, unless the world sets it. The table `contact` is a [contact table](#contact-tables). So it holds the hit point, the normal and `speed`, the approach speed in world units per second, with the points of the contact. Use it for impact sounds and damage.
+Raised when solid parts of two bodies hit each other faster than `world.hitThreshold`. That is one meter per second, or `pixelsPerMeter` world units per second, unless the world sets it. The table `contact` is a [contact table](#contact-tables). So it holds the hit point, the normal and `speed`, the approach speed in world units per second, with the points of the contact. Use it for impact sounds and damage.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2102,14 +2082,13 @@ end)
 
 ### sensorBegin(sensor, visitor, shapes)
 
-Raised when a shape starts to overlap a sensor shape. The argument `sensor` is the body of the sensor shape, and `visitor` is the body of the other shape. The table `shapes` has the fields `sensorShape` and `visitorShape`.
+Raised when a body starts to overlap a sensor, a sensor body or a sensor child of a compound. The argument `sensor` is the body of the sensor, and `visitor` is the other body. The table `shapes` has the fields `sensorShape` and `visitorShape`, the indices of the children of the two compounds that met, counted from 1, each `nil` for a body whose shape is not a compound.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local zone = world:addBody({type = 'static', x = 0, y = 200})
-zone:addBox(200, 40, {sensor = true})
+local zone = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({200, 40}), sensor = true})
 zone.data = {kind = 'water'}
 
 world:on('sensorBegin', function(sensor, visitor, shapes)
@@ -2121,7 +2100,7 @@ end)
 
 ### sensorEnd(sensor, visitor, shapes)
 
-Raised when a shape stops overlapping a sensor shape, with the same arguments as `sensorBegin`. When a shape was destroyed during the step, its body argument is `nil`.
+Raised when a body stops overlapping a sensor, with the same arguments as `sensorBegin`. When a body was destroyed during the step, its argument is `nil`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2153,7 +2132,7 @@ Fills the table `list` with one table for each contact that began in the last st
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `firstData`, `secondData` | any | The `data` of the bodies of the two shapes, or `nil` for a body without data or one that is gone. |
+| `firstData`, `secondData` | any | The `data` of the two bodies, or `nil` for a body without data or one that is gone. |
 | `x`, `y`, `normalX`, `normalY` and `speed` | number | The point, the normal and the speed of the [contact table](#contact-tables) as numbers, with `0, 0` for a contact without points. |
 
 The list keeps its tables from one read to the next, and a read writes over them, so a step whose events fit the tables that the list already holds allocates nothing. Copy a value that must outlive the next read. The list may hold tables past the count from an earlier step, so a loop runs from 1 to the count. A `list` that is no table raises a bad argument error with `table expected`, and a destroyed world raises `The physics world was destroyed.`.
@@ -2181,7 +2160,7 @@ Fills `list` with the contacts that ended in the last step, the `contactEnd` eve
 
 ### world:readHits(list)
 
-Fills `list` with the hits of the last step, the `hit` events, as `world:readContactBegins()` does, and returns their count. The field `speed` of each one is how fast its shapes met.
+Fills `list` with the hits of the last step, the `hit` events, as `world:readContactBegins()` does, and returns their count. The field `speed` of each one is how fast its bodies met.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2244,15 +2223,14 @@ With `limitLength`, on by default, a slack distance joint between the two ends k
 These errors can happen, and a rope that fails leaves none of its bodies in the world:
 
 - A rope with a segment count outside 1 to 4096, with both ends in the same place or without thickness raises `A rope needs from 1 to 4096 segments, two distinct ends and a positive thickness.`.
-- An invalid material or damping raises the errors of the [shape options](#shape2d-options) and of [`world:addBody`](#worldaddbodyoptions).
+- An invalid material or damping raises the errors of the options of [`world:addBody`](#worldaddbodyoptions).
 - An end body that is destroyed or belongs to another world raises `A joint needs two bodies of this world.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local lamp = world:addBody({x = 0, y = 150})
-lamp:addCircle(12, {density = 20})
+local lamp = world:addBody({x = 0, y = 150, shape = physics2d.newCircle(12), density = 20})
 local rope = physics2d.newRope(world, {from = {0, 0}, to = {0, 150}, segments = 12, pinStart = true, endBody = lamp})
 print(#rope:bodies(), #rope:joints()) -- 12 14
 ```
@@ -2395,15 +2373,14 @@ Every joint resists bending with a motor that aims at no motion, whose torque co
 | `group` | integer | `-1` | Negative collision group of the parts. |
 | `vx`, `vy` | number | `0` | Starting velocity of every part. |
 
-A height that is not positive, a group that is not negative or a stiffness outside 0 to 1 raise `A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.`. An invalid material raises the error of the [shape options](#shape2d-options), without leaving any part in the world.
+A height that is not positive, a group that is not negative or a stiffness outside 0 to 1 raise `A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.`. An invalid material raises the error of the [body options](#worldaddbodyoptions), without leaving any part in the world.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 300})
-ground:addBox(1000, 20)
+local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({1000, 20})})
 local limp = physics2d.newRagdoll(world, {x = -100, y = 100, height = 120, stiffness = 0, vx = 200})
 local stiff = physics2d.newRagdoll(world, {x = 100, y = 100, height = 120, stiffness = 0.6, group = -2})
 stiff:body('head'):applyImpulse(-stiff.mass * 100, 0)
@@ -2519,7 +2496,7 @@ Bad options raise `A vehicle needs a chassis and wheels with a size, a suspensio
 - A negative air control.
 - An anti-roll outside 0 to 1.
 
-An unknown `drive` raises a bad argument error with `unknown value '<name>'`. An invalid material raises the error of the [shape options](#shape2d-options), without leaving any part in the world.
+An unknown `drive` raises a bad argument error with `unknown value '<name>'`. An invalid material raises the error of the [body options](#worldaddbodyoptions), without leaving any part in the world.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2528,8 +2505,7 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local road = world:addBody({type = 'static'})
-road:addChain({{-2000, 300}, {0, 300}, {400, 220}, {800, 300}, {4000, 300}}, false, {friction = 0.9})
+local road = world:addBody({type = 'static', shape = physics2d.newChain({{-2000, 300}, {0, 300}, {400, 220}, {800, 300}, {4000, 300}}), friction = 0.9})
 local car = physics2d.newVehicle(world, {x = 0, y = 240, drive = 'all', acceleration = 800, topSpeed = 1200})
 local camera = graphics2d.newCamera()
 
@@ -2640,7 +2616,7 @@ Bad options raise `A top-down vehicle needs a size, a front axle ahead of the re
 - A handbrake grip or a high speed lock outside 0 to 1.
 - A front axle that is not ahead of the rear one.
 
-An unknown `drive` raises a bad argument error with `unknown value '<name>'`. An invalid material raises the error of the [shape options](#shape2d-options), without leaving the body in the world.
+An unknown `drive` raises a bad argument error with `unknown value '<name>'`. An invalid material raises the error of the [body options](#worldaddbodyoptions), without leaving the body in the world.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2753,12 +2729,9 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static'})
-ground:addChain({{-800, 300}, {0, 300}, {300, 150}, {800, 150}}, false)
-local ledge = world:addBody({type = 'static', x = -300, y = 292})
-ledge:addBox(100, 16)
-local shelf = world:addBody({type = 'static', x = -500, y = 180})
-shelf:addBox(160, 8, {oneWay = {0, -1}})
+local ground = world:addBody({type = 'static', shape = physics2d.newChain({{-800, 300}, {0, 300}, {300, 150}, {800, 150}})})
+local ledge = world:addBody({type = 'static', x = -300, y = 292, shape = physics2d.newBox({100, 16})})
+local shelf = world:addBody({type = 'static', x = -500, y = 180, shape = physics2d.newBox({160, 8}), oneWay = {0, -1}})
 local hero = world:addCharacter({position = {-600, 260}, radius = 14, height = 56, stepHeight = 20, maxSlopeAngle = math.rad(50)})
 local camera = graphics2d.newCamera()
 
@@ -2802,8 +2775,7 @@ Moves the character by the distance `delta`, a `Vec2` or `{x, y}` in world units
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local floor = world:addBody({type = 'static', x = 0, y = 100})
-floor:addBox(800, 20)
+local floor = world:addBody({type = 'static', x = 0, y = 100, shape = physics2d.newBox({800, 20})})
 local hero = world:addCharacter({position = {0, 60}})
 local moved = hero:move({40, 10})
 print(moved.x, moved.y, hero.onGround)
@@ -2817,8 +2789,7 @@ Returns `velocity`, a `Vec2` or `{x, y}`, without what pushes into the ground, t
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local floor = world:addBody({type = 'static', x = 0, y = 100})
-floor:addBox(800, 20)
+local floor = world:addBody({type = 'static', x = 0, y = 100, shape = physics2d.newBox({800, 20})})
 local hero = world:addCharacter({position = {0, 60}})
 hero:move({0, 20})
 local velocity = hero:clip({120, 400})
@@ -2841,8 +2812,7 @@ Returns where the character stands as a table with these fields, read from the l
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local platform = world:addBody({type = 'kinematic', x = 0, y = 100, vx = 60})
-platform:addBox(200, 20)
+local platform = world:addBody({type = 'kinematic', x = 0, y = 100, vx = 60, shape = physics2d.newBox({200, 20})})
 local hero = world:addCharacter({position = {0, 60}})
 hero:move({0, 10})
 local ground = hero:ground()
@@ -2932,10 +2902,8 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 300})
-ground:addBox(1600, 40)
-local crate = world:addBody({x = -200, y = 200})
-crate:addBox(48, 48)
+local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({1600, 40})})
+local crate = world:addBody({x = -200, y = 200, shape = physics2d.newBox({48, 48})})
 local doll = physics2d.newRagdoll(world, {x = 200, y = 200})
 local hand = physics2d.newGrabber(world, {pickRadius = 24})
 local camera = graphics2d.newCamera()
@@ -2971,8 +2939,7 @@ Takes the dynamic body nearest to the world point `x, y`, releasing the body it 
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local crate = world:addBody({x = 0, y = 0})
-crate:addBox(48, 48)
+local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({48, 48})})
 local grabber = physics2d.newGrabber(world, {pickRadius = 16})
 print(grabber:grab(30, 0) == crate) -- true
 ```
@@ -2985,8 +2952,7 @@ Moves the target that the held point is pulled toward.
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local crate = world:addBody({x = 0, y = 0})
-crate:addBox(48, 48)
+local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({48, 48})})
 local grabber = physics2d.newGrabber(world)
 grabber:grab(0, 0)
 grabber:moveTo(200, -100)
@@ -3001,8 +2967,7 @@ Lets the held body go.
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local crate = world:addBody({x = 0, y = 0})
-crate:addBox(48, 48)
+local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({48, 48})})
 local grabber = physics2d.newGrabber(world)
 grabber:grab(0, 0)
 grabber:release()
@@ -3088,16 +3053,14 @@ local scene = require('haylen.scene')
 
 local kMetal = 2
 local world = physics2d.newWorld()
-local floor = world:addBody({type = 'static', x = 0, y = 520})
-floor:addBox(2400, 40)
+local floor = world:addBody({type = 'static', x = 0, y = 520, shape = physics2d.newBox({2400, 40})})
 
 local pool = physics2d.newForceField(world, {kind = 'buoyancy', x = 400, y = 350, width = 600, height = 300, density = 1.2, linearDrag = 1, angularDrag = 1, flow = {40, 0}})
 local fan = physics2d.newForceField(world, {kind = 'directional', x = -400, y = 200, width = 200, height = 600, strength = 1500, direction = {0, -1}})
 local magnet = physics2d.newForceField(world, {kind = 'radial', x = -800, y = 0, radius = 300, strength = 2000, falloff = 'linear', mask = kMetal})
 
 for index = 1, 6 do
-    local crate = world:addBody({x = -900 + index * 220, y = -200})
-    crate:addBox(40, 40, {density = index % 2 == 0 and 0.5 or 2, category = index % 3 == 0 and kMetal or 1})
+    local crate = world:addBody({x = -900 + index * 220, y = -200, shape = physics2d.newBox({40, 40}), density = index % 2 == 0 and 0.5 or 2, category = index % 3 == 0 and kMetal or 1})
 end
 
 scene.push({
@@ -3124,12 +3087,10 @@ local scene = require('haylen.scene')
 local world = physics2d.newWorld({gravity = {0, 0}, subSteps = 8})
 local surface, gravity = 100, 800
 local planet = physics2d.newForceField(world, {kind = 'radial', radius = 2000, strength = gravity, falloff = 'inverseSquare', minDistance = surface})
-local ground = world:addBody({type = 'static'})
-ground:addCircle(surface)
+local ground = world:addBody({type = 'static', shape = physics2d.newCircle(surface)})
 
 local orbit = 300
-local moon = world:addBody({x = orbit, y = 0, vy = math.sqrt(gravity * surface * surface / orbit)})
-moon:addCircle(8)
+local moon = world:addBody({x = orbit, y = 0, vy = math.sqrt(gravity * surface * surface / orbit), shape = physics2d.newCircle(8)})
 
 scene.push({
     fixedUpdate = function(self, step)
@@ -3206,8 +3167,7 @@ Pushes the dynamic bodies around a point away from it. It returns a list of `{bo
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local barrel = world:addBody({x = 40, y = 0})
-barrel:addCircle(16)
+local barrel = world:addBody({x = 40, y = 0, shape = physics2d.newCircle(16)})
 local hits = physics2d.explode(world, {x = 0, y = 10, radius = 200, impulse = 800, occlusion = true})
 for _, hit in ipairs(hits) do
     print(hit.body == barrel, hit.impulseX, hit.impulseY)
@@ -3233,10 +3193,10 @@ Sample `(column, row)` lies at `{x, y} + {column, row} * cellSize`. So the terra
 | `x`, `y` | number | `0` | Position of the first sample. |
 | `chunkSize` | integer | `32` | Cells per chunk side. Smaller chunks rebuild faster after a small carve. |
 | `simplifyTolerance` | number | `1` | How far the outlines may stray from the traced edge when they are simplified, in world units. |
-| `friction`, `restitution` | number | `0.6`, `0` | Material of the ground. |
+| `density`, `friction`, `restitution`, `rollingResistance`, `tangentSpeed`, `oneWay` | number or Vec2 | as in [`world:addBody`](#worldaddbodyoptions) | Material of the ground, which every chunk body takes. |
 | `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the ground. |
 
-Fewer than 2 by 2 samples, a cell or chunk size that is not positive or a negative tolerance raise `A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.`. More than 16777216 samples raise `A terrain holds at most 16777216 samples.`. An invalid material raises the error of the [shape options](#shape2d-options).
+Fewer than 2 by 2 samples, a cell or chunk size that is not positive or a negative tolerance raise `A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.`. More than 16777216 samples raise `A terrain holds at most 16777216 samples.`. An invalid material raises the error of the [body options](#worldaddbodyoptions).
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -3436,9 +3396,9 @@ print(terrain.columns, terrain.rows, terrain.cellSize, terrain.bounds.width, ter
 
 ### physics2d.fracture(body, options)
 
-Replaces a body with one body per piece of its polygon shapes, and returns the pieces. They keep the type, material, filter and motion of the body. The pieces are the Voronoi cells of random points inside the body, which gather around the impact point when there is one.
+Replaces a body with one body per piece of the polygons and boxes of its shape, and returns the pieces. They keep the type, material, filter and motion of the body. The pieces are the Voronoi cells of random points inside the body, which gather around the impact point when there is one.
 
-Cells that meet near the impact point can leave slivers thinner than the tolerance of Box2D, about 0.02 meters. They add nothing to the collision, so they are left out, and a fracture into many pieces never fails on them. A body without polygon shapes, or whose pieces would all be slivers, stays as it is, and the function returns an empty list. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Cells that meet near the impact point can leave slivers thinner than the tolerance of Box2D, about 0.02 meters. They add nothing to the collision, so they are left out, and a fracture into many pieces never fails on them. A body without polygons or boxes in its shape, or whose pieces would all be slivers, stays as it is, and the function returns an empty list. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -3452,10 +3412,8 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 300})
-ground:addBox(1000, 40)
-local crate = world:addBody({x = 100, y = -400})
-crate:addBox(64, 64)
+local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({1000, 40})})
+local crate = world:addBody({x = 100, y = -400, shape = physics2d.newBox({64, 64})})
 world:on('hit', function(first, second, contact)
     if (first == crate or second == crate) and crate.valid and contact.speed > 400 then
         physics2d.fracture(crate, {pieces = 10, impact = contact.point})
@@ -3528,13 +3486,11 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local tank = world:addBody({type = 'static'})
 -- Down the left wall, along the floor and up the right wall, so the walls hold the water inside.
-tank:addChain({{-300, -400}, {-300, 200}, {300, 200}, {300, -400}}, false)
+local tank = world:addBody({type = 'static', shape = physics2d.newChain({{-300, -400}, {-300, 200}, {300, 200}, {300, -400}})})
 local water = physics2d.newFluid(world, {radius = 4, smoothingRadius = 16, maxParticles = 3000})
 water:fill({-280, -200, 560, 200})
-local crate = world:addBody({x = 0, y = -350})
-crate:addBox(60, 40, {density = 0.5})
+local crate = world:addBody({x = 0, y = -350, shape = physics2d.newBox({60, 40}), density = 0.5})
 local camera = graphics2d.newCamera()
 
 scene.push({
@@ -3558,8 +3514,7 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local basin = world:addBody({type = 'static'})
-basin:addChain({{-200, -100}, {-200, 200}, {200, 200}, {200, -100}}, false)
+local basin = world:addBody({type = 'static', shape = physics2d.newChain({{-200, -100}, {-200, 200}, {200, 200}, {200, -100}})})
 local water = physics2d.newFluid(world, {maxParticles = 2000})
 
 scene.push({
@@ -3716,7 +3671,7 @@ Reports a noise at `x`, `y`, which every hearing of the world hears in the next 
 | `range` | number | `300` | How far the noise carries, in world units. |
 | `loudness` | number | `1` | How loud it is at its position, from 0 to 1. |
 | `source` | Body2D | none | The body that made it, which its hearers perceive. A noise without a body is perceived with a `target` of `nil`. |
-| `team` | integer | the category of the first shape of the source | The categories of the noise, which the `mask` of a hearing reads. A noise without a source and a team reaches every hearing. |
+| `team` | integer | the category of the first part of the source | The categories of the noise, which the `mask` of a hearing reads. A noise without a source and a team reaches every hearing. |
 
 A range of zero or less raises `The range of a noise must be a finite number of world units above zero.`, a loudness out of 0 to 1 raises `The loudness of a noise must be a number from 0 to 1.`, and a source of another world raises `The source of a noise must be a live body of the world of its senses.`.
 
@@ -3724,8 +3679,7 @@ A range of zero or less raises `The range of a noise must be a finite number of 
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local thief = world:addBody({x = 40, y = 80})
-thief:addCircle(10, {category = 2})
+local thief = world:addBody({x = 40, y = 80, shape = physics2d.newCircle(10), category = 2})
 world:reportNoise(thief.x, thief.y, {range = 160, loudness = 0.8, source = thief})
 ```
 
@@ -3759,8 +3713,7 @@ An angle out of range raises `The angle of a 2D sight must be a number of radian
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local guard = world:addBody({type = 'kinematic', x = 300, y = 200, rotation = math.pi})
-guard:addBox(24, 24)
+local guard = world:addBody({type = 'kinematic', x = 300, y = 200, rotation = math.pi, shape = physics2d.newBox({24, 24})})
 local eyes = physics2d.newSight(guard, {angle = math.rad(90), range = 260, mask = 2, occluders = 1})
 eyes.perception:on('lost', function(record)
     print('Lost the thief near ' .. tostring(record.position))
@@ -3839,7 +3792,7 @@ A `TileCollision2D`, named `haylen.TileCollision2D` in messages, holds the stati
 Adds the collision of the map `map` to the world and returns a `TileCollision2D`. It makes one body for each tile layer whose `collision` property is not `false`, even when the layer has no collision shapes yet, so the tiles that `map:setTile` places later collide on it. It makes one body for each object layer with collision objects. The visibility of a layer does not matter. A loaded map asset is no map, so make one with [`tiled.newMap`](tiled.md#tilednewmapasset) first.
 
 - **Tile layers** add the collision shapes of their tiles, placed and flipped with each tile. A tileset that draws its tiles at the size of the grid scales their shapes with them. A tile layer whose `collision` property is `false` adds nothing and gets no body.
-- **Merging**: On orthogonal maps, the solid closed shapes of touching tiles merge into chain loops around each solid region, solid from the outside, with loops around the holes inside it. A region whose outline has only three corners, such as a lone triangle, stays a polygon. Sensors, polylines and shapes whose `oneWay` property is `true` stay separate shapes of the body. Isometric, staggered, hexagonal and oblique maps keep one shape for each tile shape.
+- **Merging**: On orthogonal maps, the solid closed shapes of touching tiles merge into chain loops around each solid region, solid from the outside, with loops around the holes inside it. A region whose outline has only three corners, such as a lone triangle, stays a polygon. Sensors, polylines and shapes whose `oneWay` property is `true` stay separate children of the body. Isometric, staggered, hexagonal and oblique maps keep one child for each tile shape. The shape of each body is a compound, so a [hit](#hit-tables) or a [contact](#contact-tables) names the child it met.
 - **Object layers** whose class is `collision` add every object. Other object layers add only the objects whose class is `collision`. Points and text objects add nothing, polylines become segments, and ellipses and capsules become polygons. Tile objects cover their image where it draws, placed by the object alignment of their tileset.
 - **Sensors and platforms**: Objects and tile shapes whose `sensor` property is `true` become sensors. Those whose `oneWay` property is `true` become [one-way platforms](#one-way-platforms) that only block bodies from above, on tile layers and object layers alike.
 - **Filters**: The layer properties `category` and `mask` set the collision filter of the shapes of a layer, as integers of at least 0. The category is 1 by default and the mask is every bit. Other values raise `The collision property "<name>" of the Tiled layer "<layer>" needs an integer of at least 0.`.
@@ -3893,7 +3846,7 @@ scene.push({
 
 ### collision:bodies()
 
-Returns the bodies of the collision in map order, as `Body2D` handles. The body of a tile layer stays while the layer does, even without shapes, so an edit of the map keeps the same bodies.
+Returns the bodies of the collision in map order, as `Body2D` handles. The body of a tile layer stays while the layer does, even without children, so an edit of the map keeps the same bodies.
 
 ```lua
 local assets = require('haylen.assets')
@@ -3985,18 +3938,35 @@ Invalid input raises Lua errors with these messages.
 | `A character needs a slope of zero or more and below half pi radians.` | The method `world:addCharacter()` or the property `character.maxSlopeAngle` got a bad slope. |
 | `A character needs a finite floor distance of zero or more.` | The method `world:addCharacter()` or the property `character.floorDistance` got a bad floor distance. |
 | `The character was destroyed.` | A destroyed character was used. |
-| `A physics shape needs a finite density, friction, restitution and rolling resistance of zero or more.` | The shape options or properties, or the material options of a rope, ragdoll, vehicle or terrain, are negative or not finite. |
-| `A one-way direction cannot be zero.` | The property `shape.oneWay` or the option `oneWay` got a zero vector. |
-| `A physics box needs a positive size.` | The method `body:addBox()` got a size of zero or less. |
-| `A physics circle needs a positive radius.` | The method `body:addCircle()` got a radius of zero or less. |
-| `A physics capsule needs a positive radius.` | The method `body:addCapsule()` got a radius of zero or less. |
-| `A physics segment needs ends more than 0.005 meters apart.` | The method `body:addSegment()` got ends in about the same place. |
-| `A physics polygon needs at least three points.` | The method `body:addPolygon()` got fewer than three points. |
-| `A physics polygon needs at least three points that are not on one line.` | The method `body:addPolygon()` got a convex outline without area. |
-| `A physics polygon needs a non-degenerate outline.` | The method `body:addPolygon()` got an outline whose pieces have no area. |
-| `A physics chain needs at least four points for a loop and two for an open chain, each more than 0.005 meters from the one before it.` | The method `body:addChain()` got too few points apart from each other. |
-| `The shape was destroyed.` | A destroyed shape was used. |
-| `Only sensor shapes have overlaps.` | The method `shape:overlaps()` ran on a shape that is not a sensor. |
+| `A physics material needs a finite density, friction, restitution and rolling resistance of zero or more.` | The material options or properties of a body or a child of a compound, or the material options of a rope, ragdoll, vehicle or terrain, are negative or not finite. |
+| `A physics material needs a finite tangent speed.` | A body, a child of a compound or a terrain got a tangent speed that is not finite. |
+| `A one-way direction needs a finite direction that is not zero.` | The property `body.oneWay` or the option `oneWay` got a zero or infinite vector. |
+| `A physics circle needs a positive, finite radius.` | The function `physics2d.newCircle()` got a radius of zero or less. |
+| `A physics box needs a positive, finite size.` | The function `physics2d.newBox()` got a width or height of zero or less. |
+| `A physics capsule needs a positive, finite radius.` | The function `physics2d.newCapsule()` got a radius of zero or less. |
+| `A physics capsule needs finite centers.` | The function `physics2d.newCapsule()` got a center that is not finite. |
+| `A physics segment needs two different ends.` | The function `physics2d.newSegment()` got the same point twice. |
+| `A physics segment needs finite ends.` | The function `physics2d.newSegment()` got an end that is not finite. |
+| `A physics segment needs ends more than 0.005 meters apart.` | A body took a segment whose ends lie in about the same place at the scale of its world. |
+| `A physics polygon needs at least three points.` | The function `physics2d.newPolygon()` got fewer than three points. |
+| `A physics polygon needs finite points.` | The function `physics2d.newPolygon()` got a point that is not finite. |
+| `A physics polygon needs an outline with an area.` | The function `physics2d.newPolygon()` got an outline without area. |
+| `A physics polygon needs an outline wider than the collision margin of its world.` | A body took a polygon whose pieces are all thinner than the collision margin of its world. |
+| `A physics chain needs finite points.` | The function `physics2d.newChain()` got a point that is not finite. |
+| `A physics chain needs at least four points for a loop and two for an open chain.` | The function `physics2d.newChain()` got too few points. |
+| `A physics chain needs at least four points for a loop and two for an open chain, each more than 0.005 meters from the one before it.` | A body took a chain whose points lie too close together at the scale of its world. |
+| `A physics chain cannot be a sensor.` | A sensor body took a chain, a body with a chain became a sensor, or a chain child of a compound was marked as a sensor. |
+| `A child of a physics compound cannot be a compound. List its children in the compound instead.` | The function `physics2d.newCompound()` or the method `body:addChild()` got a compound as a child. |
+| `A child of a physics compound needs a finite position.` | A child of a compound got a position that is not finite. |
+| `A child of a physics compound needs a finite rotation.` | A child of a compound got a rotation that is not finite. |
+| `Only a body whose shape is a compound, or that has no shape, takes children.` | The method `body:addChild()`, `body:removeChild()` or the property `body.childCount` ran on a body whose shape is another kind. |
+| `The 2D body has no child <index>, since its children go from 1 to <count>.` | The method `body:removeChild()` got an index outside the children. |
+| `Only circles and capsules have a radius.` | The property `shape.radius` was read on another kind of shape. |
+| `Only boxes have a size.` | The property `shape.size` was read on another kind of shape. |
+| `Only capsules and segments have ends.` | The property `shape.first` or `shape.second` was read on another kind of shape. |
+| `Only polygons and chains have points.` | The property `shape.points` was read on another kind of shape. |
+| `Only chains close into a loop.` | The property `shape.loop` was read on another kind of shape. |
+| `Only compounds have children.` | The property `shape.children` was read on another kind of shape. |
 | `A joint needs two bodies of this world.` | A body of a joint, or an end body of a rope, is destroyed or belongs to another world. |
 | `A distance joint needs a length of at least 0.005 meters.` | A distance joint has no `length` and anchors in about the same place, or a `length` that is too short. |
 | `A revolute joint needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.` | A revolute joint got limits in the wrong order or beyond 0.99 pi radians. |

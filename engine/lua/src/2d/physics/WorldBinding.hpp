@@ -12,7 +12,6 @@
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
-#include "haylen/2d/physics/Shape.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/ObjectEvents.hpp"
@@ -44,7 +43,7 @@ class WorldBinding final {
     static void resetState(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 18> kBodyFields{"type", "x", "y", "rotation", "vx", "vy", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "lockX", "lockY", "lockRotation", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepThreshold"};
+    static constexpr std::array<std::string_view, 23> kBodyFields{"type", "shape", "sensor", "contactEvents", "hitEvents", "sensorEvents", "x", "y", "rotation", "vx", "vy", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "lockX", "lockY", "lockRotation", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepThreshold"};
     static constexpr std::array<std::string_view, 22> kJointFields{"ax", "ay", "bx", "by", "collideConnected", "enableLimit", "lower", "upper", "enableMotor", "motorSpeed", "maxMotorForce", "maxMotorTorque", "enableSpring", "hertz", "dampingRatio", "targetAngle", "targetTranslation", "axisX", "axisY", "length", "breakForce", "breakTorque"};
     static constexpr std::array<std::string_view, 2> kFilterFields{"category", "mask"};
     static constexpr std::array<std::string_view, 6> kPredictFields{"steps", "step", "radius", "gravityScale", "linearDamping", "group"};
