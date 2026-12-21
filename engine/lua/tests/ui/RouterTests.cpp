@@ -256,9 +256,9 @@ TEST_F(RouterTest, RoutesLinksFromLuaAndKeepsTheStateAcrossARestart) {
         function Page:init(name) self.name = name end
         function Page:build() return ui.column{ui.label{text = self.name}} end
         frame = ui.mount(ui.column{ui.column{id = 'middle', grow = 1, align = 'stretch'}}, {placement = 'screen'})
-        tabs = ui.navigationTabs{gui = frame, id = 'middle', tabs = {{id = 'home', root = function() return Page('home') end}, {id = 'search', root = function() return Page('search') end}}}
+        tabs = ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {{id = 'home', root = function() return Page('home') end}, {id = 'search', root = function() return Page('search') end}}}
         missed = {}
-        router = ui.router{tabs = tabs, schemes = {'music'}, restore = true, onUnmatched = function(event) missed[#missed + 1] = event.url end, routes = {
+        router = ui.newRouter{tabs = tabs, schemes = {'music'}, restore = true, onUnmatched = function(event) missed[#missed + 1] = event.url end, routes = {
             {name = 'home', path = 'home', tab = 'home'},
             {name = 'artist', path = 'artist/{artist}', tab = 'search', screen = function(p) return Page('artist ' .. p.artist) end},
             {name = 'album', path = 'artist/{artist}/album/{id:integer}', query = {track = 'integer'}, parent = 'artist', screen = function(p) return Page('album ' .. p.id .. ' ' .. tostring(p.track)) end},
@@ -281,7 +281,7 @@ TEST_F(RouterTest, RoutesLinksFromLuaAndKeepsTheStateAcrossARestart) {
     EXPECT_EQ(getFixture().lua("return tostring(router:match('music://lost'))"), "nil");
     EXPECT_NE(getFixture().lua("router:open('lost/1')").find("No route matches the link \"lost/1\"."), std::string::npos);
     EXPECT_NE(getFixture().lua("router:match('artist/a/album/7?track=one')").find("The query parameter \"track\" of the link \"artist/a/album/7?track=one\" must be of the type \"integer\"."), std::string::npos);
-    EXPECT_NE(getFixture().lua("ui.router{tabs = tabs, routes = {{name = 'a', path = 'a', speed = 2}}}").find("Unknown option \"speed\""), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.newRouter{tabs = tabs, routes = {{name = 'a', path = 'a', speed = 2}}}").find("Unknown option \"speed\""), std::string::npos);
 
     // A restart, such as after a change of the code in development, builds the same state again from the locations the router kept.
     getFixture().runLua("router:push('player')");

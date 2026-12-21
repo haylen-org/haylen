@@ -87,7 +87,7 @@ TEST_F(GeometryLuaTest, SamplesSplines) {
 }
 
 TEST_F(GeometryLuaTest, SpringsAndSmoothDamping) {
-    fixture.runLua("spring = m.spring(0, 0.25) for i = 1, 120 do spring:update(10, 1 / 60) end");
+    fixture.runLua("spring = m.newSpring(0, 0.25) for i = 1, 120 do spring:update(10, 1 / 60) end");
     EXPECT_EQ(lua("return tostring(math.abs(spring.value - 10) < 0.01) .. ' ' .. spring.smoothTime"), "true 0.25");
     EXPECT_EQ(lua("spring.value = 3 spring.velocity = 2 spring.smoothTime = 1 return spring.value .. ' ' .. spring.velocity .. ' ' .. spring.smoothTime"), "3.0 2.0 1.0");
     EXPECT_EQ(lua("local value, velocity = m.smoothDamp(0, 10, 0, 0.3, 1 / 60) return tostring(value > 0 and value < 10) .. ' ' .. tostring(velocity > 0)"), "true true");
@@ -97,7 +97,7 @@ TEST_F(GeometryLuaTest, SpringsAndSmoothDamping) {
 TEST_F(GeometryLuaTest, DealsFromBagsAndWeightedChoices) {
     // clang-format off
     fixture.runLua(R"(
-        bag = m.shuffleBag({'sword', 'shield', 'potion'}, {counts = {1, 1, 2}, seed = 4})
+        bag = m.newShuffleBag({'sword', 'shield', 'potion'}, {counts = {1, 1, 2}, seed = 4})
         seen = {}
         for i = 1, 4 do
             local item = bag:next()
@@ -107,13 +107,13 @@ TEST_F(GeometryLuaTest, DealsFromBagsAndWeightedChoices) {
     // clang-format on
     EXPECT_EQ(lua("return seen.sword .. seen.shield .. seen.potion .. ' ' .. bag.remaining .. ' ' .. bag.size"), "112 0 4");
     EXPECT_EQ(lua("bag:refill() local rng = m.random(1) bag:next(rng) return bag.remaining"), "3");
-    EXPECT_EQ(lua("local same = m.shuffleBag({'a', 'b', 'c'}, {seed = 9}) local again = m.shuffleBag({'a', 'b', 'c'}, {seed = 9}) return same:next() == again:next()"), "true");
-    EXPECT_NE(lua("return m.shuffleBag({'a', 'b'}, {counts = {1}})").find("one count per item"), std::string::npos);
-    EXPECT_NE(lua("return m.shuffleBag({'a'}, {counts = {0}})").find("at least one item"), std::string::npos);
+    EXPECT_EQ(lua("local same = m.newShuffleBag({'a', 'b', 'c'}, {seed = 9}) local again = m.newShuffleBag({'a', 'b', 'c'}, {seed = 9}) return same:next() == again:next()"), "true");
+    EXPECT_NE(lua("return m.newShuffleBag({'a', 'b'}, {counts = {1}})").find("one count per item"), std::string::npos);
+    EXPECT_NE(lua("return m.newShuffleBag({'a'}, {counts = {0}})").find("at least one item"), std::string::npos);
 
     // clang-format off
     fixture.runLua(R"(
-        loot = m.weightedChoice({'common', 'rare', 'never'}, {9, 1, 0}, 3)
+        loot = m.newWeightedChoice({'common', 'rare', 'never'}, {9, 1, 0}, 3)
         counts = {common = 0, rare = 0, never = 0}
         for i = 1, 2000 do
             local item = loot:pick()
@@ -123,9 +123,9 @@ TEST_F(GeometryLuaTest, DealsFromBagsAndWeightedChoices) {
     // clang-format on
     EXPECT_EQ(lua("return tostring(counts.common > counts.rare * 5) .. ' ' .. counts.never .. ' ' .. loot.size .. ' ' .. string.format('%.3f', loot:probability(2))"), "true 0 3 0.100");
     EXPECT_EQ(lua("return loot:pick(m.random(5)) ~= nil"), "true");
-    EXPECT_EQ(lua("return m.weightedChoice({'never', 'always'}, {0, 1}):pick()"), "always");
-    EXPECT_NE(lua("return m.weightedChoice({'a'}, {1, 2})").find("one weight per item"), std::string::npos);
-    EXPECT_NE(lua("return m.weightedChoice({'a'}, {-1})").find("not negative"), std::string::npos);
+    EXPECT_EQ(lua("return m.newWeightedChoice({'never', 'always'}, {0, 1}):pick()"), "always");
+    EXPECT_NE(lua("return m.newWeightedChoice({'a'}, {1, 2})").find("one weight per item"), std::string::npos);
+    EXPECT_NE(lua("return m.newWeightedChoice({'a'}, {-1})").find("not negative"), std::string::npos);
 }
 
 TEST_F(GeometryLuaTest, WorleyWarpAndVaryingPoisson) {

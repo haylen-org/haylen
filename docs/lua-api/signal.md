@@ -16,7 +16,7 @@ local signal = require('haylen.signal')
 
 ## Functions
 
-### signal.new(name)
+### signal.newSignal(name)
 
 Creates a [`Signal`](#signal) with no listeners and returns it. The string `name` is optional. It labels the signal in [`signal.list()`](#signallist), which lists only named signals, and the property `name` returns it.
 
@@ -25,8 +25,8 @@ local signal = require('haylen.signal')
 
 local player = {
     health = 100,
-    healthChanged = signal.new('player.healthChanged'),
-    died = signal.new('player.died'),
+    healthChanged = signal.newSignal('player.healthChanged'),
+    died = signal.newSignal('player.died'),
 }
 
 function player:damage(amount)
@@ -47,7 +47,7 @@ Returns a list with one table for each named signal that is still alive, in no p
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `name` | string | The name given to `signal.new`. |
+| `name` | string | The name given to `signal.newSignal`. |
 | `listeners` | integer | The connected listeners. |
 | `emissions` | integer | Every emit since the signal was created, blocked ones included. |
 | `stale` | integer | Listeners whose owner is already gone, such as an owner table that the garbage collector freed. The next emit or the end of the frame removes them. |
@@ -55,7 +55,7 @@ Returns a list with one table for each named signal that is still alive, in no p
 ```lua
 local signal = require('haylen.signal')
 
-local scoreChanged = signal.new('scoreChanged')
+local scoreChanged = signal.newSignal('scoreChanged')
 scoreChanged:connect(function() end)
 scoreChanged:emit(10)
 
@@ -66,7 +66,7 @@ end
 
 ## Signal
 
-A `Signal`, named `haylen.Signal` in messages, is the value that [`signal.new`](#signalnewname) returns. Reading a member that it does not have raises `The type "haylen.Signal" has no member "<name>".`.
+A `Signal`, named `haylen.Signal` in messages, is the value that [`signal.newSignal`](#signalnewsignalname) returns. Reading a member that it does not have raises `The type "haylen.Signal" has no member "<name>".`.
 
 ### sig:connect(fn, options)
 
@@ -86,7 +86,7 @@ Without an owner, the signal keeps `fn` alive until it disconnects. With an owne
 ```lua
 local signal = require('haylen.signal')
 
-local coinCollected = signal.new()
+local coinCollected = signal.newSignal()
 local hud = {coins = 0}
 
 coinCollected:connect(function(amount) hud.coins = hud.coins + amount end)
@@ -106,7 +106,7 @@ Calls every connected function with the values given to `emit`, and returns noth
 ```lua
 local signal = require('haylen.signal')
 
-local damaged = signal.new()
+local damaged = signal.newSignal()
 damaged:connect(function(target, amount) print('The ' .. target .. ' took ' .. amount .. ' damage.') end)
 damaged:connect(function(target) print('The ' .. target .. ' flashes.') end)
 
@@ -120,7 +120,7 @@ Disconnects every listener at once. Their connections then report `connected` as
 ```lua
 local signal = require('haylen.signal')
 
-local waveStarted = signal.new()
+local waveStarted = signal.newSignal()
 waveStarted:connect(function(wave) print('Wave ' .. wave .. ' starts.') end)
 
 -- The level ends, so no listener should run anymore.
@@ -135,7 +135,7 @@ print(waveStarted.size) -- 0
 | --- | --- | --- | --- |
 | `size` | integer | read | The number of connected listeners. |
 | `emissionCount` | integer | read | Every emit since the signal was created, blocked ones included. |
-| `name` | string | read | The name given to `signal.new`, or an empty string. |
+| `name` | string | read | The name given to `signal.newSignal`, or an empty string. |
 | `blocked` | boolean | read and write | While it is `true`, an emit calls no listener and still counts. It starts as `false`. |
 
 Writing any property other than `blocked` raises `The type "haylen.Signal" has no writable property "<name>".`.
@@ -143,7 +143,7 @@ Writing any property other than `blocked` raises `The type "haylen.Signal" has n
 ```lua
 local signal = require('haylen.signal')
 
-local stepped = signal.new('stepped')
+local stepped = signal.newSignal('stepped')
 local steps = 0
 stepped:connect(function() steps = steps + 1 end)
 
@@ -166,7 +166,7 @@ Removes the listener. Calling it again does nothing.
 ```lua
 local signal = require('haylen.signal')
 
-local tick = signal.new()
+local tick = signal.newSignal()
 local count = 0
 local connection
 connection = tick:connect(function()
@@ -189,7 +189,7 @@ Read-only boolean that is `true` while the listener is connected. It becomes `fa
 ```lua
 local signal = require('haylen.signal')
 
-local opened = signal.new()
+local opened = signal.newSignal()
 local connection = opened:connect(function() end, {once = true})
 opened:emit()
 print(connection.connected) -- false
@@ -202,7 +202,7 @@ Readable and writable boolean, `false` at first. While it is `true`, the listene
 ```lua
 local signal = require('haylen.signal')
 
-local jumped = signal.new()
+local jumped = signal.newSignal()
 local sound = jumped:connect(function() print('The jump sound plays.') end)
 
 sound.blocked = true
@@ -251,4 +251,4 @@ class HealthBar final {
 | `The type "haylen.Signal" has no writable property "<name>".` | The code wrote a property of a signal other than `blocked`. |
 | `The type "haylen.Connection" has no member "<name>".` | The code read a member that a connection does not have. |
 | `The type "haylen.Connection" has no writable property "<name>".` | The code wrote a property of a connection other than `blocked`. |
-| `bad argument #<n> to '<function>' (<type> expected, got <type>)` | An argument has the wrong type, such as a listener that is not a function, a name of `signal.new` that is not a string, options that are not a table or a `blocked` that is not a boolean. |
+| `bad argument #<n> to '<function>' (<type> expected, got <type>)` | An argument has the wrong type, such as a listener that is not a function, a name of `signal.newSignal` that is not a string, options that are not a table or a `blocked` that is not a boolean. |

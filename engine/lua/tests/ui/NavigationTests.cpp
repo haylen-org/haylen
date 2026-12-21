@@ -487,7 +487,7 @@ TEST_F(NavigationTest, TellsAChangeWhoseHookHidesTheStack) {
         changes = {}
         Home = {build = function() return ui.column{ui.label{text = 'Home'}} end, disappear = function() stack.shown = false end}
         Next = {build = function() return ui.column{ui.label{text = 'Next'}} end}
-        stack = ui.navigationStack{gui = frame, id = 'middle', root = Home, onChange = function(event) changes[#changes + 1] = event.size end}
+        stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home, onChange = function(event) changes[#changes + 1] = event.size end}
     )");
     // clang-format on
     frames(2);
@@ -868,7 +868,7 @@ TEST_F(NavigationTest, NavigatesFromLua) {
         function Page:remove() log[#log + 1] = self.name .. ':remove' end
         frame = ui.mount(ui.column{gap = 0, ui.row{height = 80, ui.label{text = 'Bar'}}, ui.column{id = 'middle', grow = 1}, ui.column{id = 'side', grow = 1}}, {placement = 'screen'})
         changes = 0
-        stack = ui.navigationStack{gui = frame, id = 'middle', root = Page('home'), onChange = function(event) changes = changes + 1 lastTop = event.top end}
+        stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Page('home'), onChange = function(event) changes = changes + 1 lastTop = event.top end}
         profile = Page('profile')
         stack:push(profile, {effect = 'fade', duration = 0.2})
     )");
@@ -882,7 +882,7 @@ TEST_F(NavigationTest, NavigatesFromLua) {
 
     // clang-format off
     getFixture().runLua(R"(
-        tabs = ui.navigationTabs{gui = frame, id = 'side', tabs = {{id = 'a', root = function() return Page('a') end}, {id = 'b', root = function() return Page('b') end}}, onChange = function(event) picked = event.selected .. event.previous end}
+        tabs = ui.newNavigationTabs{gui = frame, id = 'side', tabs = {{id = 'a', root = function() return Page('a') end}, {id = 'b', root = function() return Page('b') end}}, onChange = function(event) picked = event.selected .. event.previous end}
         tabs:select('b')
         sheet = ui.present(Page('compose'), {style = 'dialog', onDismiss = function(event) closed = event.presentation == sheet end})
     )");
@@ -901,7 +901,7 @@ TEST_F(NavigationTest, PopsOnceForABackHookThatPopsItself) {
         ui = require('haylen.ui')
         local function build() return ui.column{ui.button{id = 'open', text = 'Open'}} end
         frame = ui.mount(ui.column{ui.column{id = 'side', grow = 1, align = 'stretch'}}, {placement = 'screen'})
-        stack = ui.navigationStack{gui = frame, id = 'side', root = {build = build}}
+        stack = ui.newNavigationStack{gui = frame, id = 'side', root = {build = build}}
         stack:push({build = build})
         stack:push({build = build, back = function() stack:pop({effect = 'fade'}) end})
     )");
@@ -920,7 +920,7 @@ TEST_F(NavigationTest, DismissesThePresentationOfAnOwnerThatEndsWithoutItsHandle
         local function build() return ui.column{ui.button{id = 'open', text = 'Open'}} end
         frame = ui.mount(ui.column{ui.column{id = 'side', grow = 1, align = 'stretch'}}, {placement = 'screen'})
         detail = {build = build}
-        stack = ui.navigationStack{gui = frame, id = 'side', root = {build = build}}
+        stack = ui.newNavigationStack{gui = frame, id = 'side', root = {build = build}}
         stack:push(detail)
         sheet = ui.present({build = build}, {owner = detail, onDismiss = function() heard = true end})
         require('async').spawn(function()
@@ -953,9 +953,9 @@ TEST_F(NavigationTest, LetsGoOfTheFactoriesOfWhatCloses) {
             held[token] = true
             held[empty] = true
             held[routed] = true
-            tabs = ui.navigationTabs{gui = frame, id = 'side', tabs = {{id = 'home', root = function() return {build = build} end}, {id = 'later', root = function() return later end}}, onChange = function() return token end}
-            split = ui.navigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = {build = build}, collapsed = true, placeholder = function() return empty end}
-            router = ui.router{tabs = tabs, routes = {{name = 'a', path = 'a', screen = function() return routed end}}}
+            tabs = ui.newNavigationTabs{gui = frame, id = 'side', tabs = {{id = 'home', root = function() return {build = build} end}, {id = 'later', root = function() return later end}}, onChange = function() return token end}
+            split = ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = {build = build}, collapsed = true, placeholder = function() return empty end}
+            router = ui.newRouter{tabs = tabs, routes = {{name = 'a', path = 'a', screen = function() return routed end}}}
         end
     )");
     // clang-format on
@@ -992,12 +992,12 @@ TEST_F(NavigationTest, ClosesAStackFromLuaWhoseRootFails) {
         ui = require('haylen.ui')
         frame = ui.mount(ui.column{ui.column{id = 'left', grow = 1, align = 'stretch'}, ui.column{id = 'right', grow = 1, align = 'stretch'}}, {placement = 'screen'})
         shown = {build = function() return ui.column{ui.label{text = 'Shown'}} end}
-        first = ui.navigationStack{gui = frame, id = 'left', root = shown}
+        first = ui.newNavigationStack{gui = frame, id = 'left', root = shown}
         held = setmetatable({}, {__mode = 'k'})
         do
             local token = {}
             held[token] = true
-            created, failure = pcall(ui.navigationStack, {gui = frame, id = 'right', root = shown, onChange = function() return token end})
+            created, failure = pcall(ui.newNavigationStack, {gui = frame, id = 'right', root = shown, onChange = function() return token end})
         end
     )");
     // clang-format on
@@ -1054,13 +1054,13 @@ TEST_F(NavigationTest, PresentsSheetsAlertsAndTheirResultsFromLua) {
 }
 
 TEST_F(NavigationTest, ReportsMistakesFromLua) {
-    getFixture().runLua("ui = require('haylen.ui') frame = ui.mount(ui.column{ui.column{id = 'middle'}}, {placement = 'screen'}) stack = ui.navigationStack{gui = frame, id = 'middle'}");
-    EXPECT_NE(getFixture().lua("ui.navigationStack{gui = frame, id = 'menu'}").find("no node with the id \"menu\""), std::string::npos);
-    EXPECT_NE(getFixture().lua("ui.navigationStack{gui = frame}").find("names the node of its area with \"id\""), std::string::npos);
-    EXPECT_NE(getFixture().lua("ui.navigationStack{gui = frame, id = 'middle', speed = 2}").find("Unknown option \"speed\""), std::string::npos);
+    getFixture().runLua("ui = require('haylen.ui') frame = ui.mount(ui.column{ui.column{id = 'middle'}}, {placement = 'screen'}) stack = ui.newNavigationStack{gui = frame, id = 'middle'}");
+    EXPECT_NE(getFixture().lua("ui.newNavigationStack{gui = frame, id = 'menu'}").find("no node with the id \"menu\""), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.newNavigationStack{gui = frame}").find("names the node of its area with \"id\""), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.newNavigationStack{gui = frame, id = 'middle', speed = 2}").find("Unknown option \"speed\""), std::string::npos);
     EXPECT_NE(getFixture().lua("stack:push(5)").find("A screen is a table with a \"build\" method, not number."), std::string::npos);
     EXPECT_NE(getFixture().lua("stack:push({build = function() end}, {speed = 1})").find("Unknown option \"speed\""), std::string::npos);
-    EXPECT_NE(getFixture().lua("ui.navigationTabs{gui = frame, id = 'middle', tabs = {}}").find("at least one tab"), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {}}").find("at least one tab"), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.present({build = function() end}, {style = 'popup'})").find("error: "), std::string::npos);
 
     // Durations, widths and heights are finite numbers.

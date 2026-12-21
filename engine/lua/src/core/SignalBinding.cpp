@@ -269,7 +269,7 @@ int SignalBinding::list(lua_State* L) {
 
 int SignalBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"new", &lua::Binding::native<&create>},
+        {"newSignal", &lua::Binding::native<&create>},
         {"list", &list},
         {nullptr, nullptr},
     };

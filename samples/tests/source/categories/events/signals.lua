@@ -12,7 +12,7 @@ local Test = require('harness.test')
 local Signals = haylen.class('Signals', EventsTest)
 
 local kCode = [[
-local hit = signal.new('demo.hit')
+local hit = signal.newSignal('demo.hit')
 hit:connect(shield, {priority = 10})
 local healthBar = hit:connect(showDamage)
 hit:connect(unlockAchievement, {once = true})
@@ -32,7 +32,7 @@ local kGlow = 1.6
 
 function Signals:enter()
     self.journal = Journal()
-    self.hit = signal.new('demo.hit')
+    self.hit = signal.newSignal('demo.hit')
     self.cards = {}
     for _, listener in ipairs(kListeners) do
         self.cards[listener.id] = {glow = 0, order = 0}

@@ -82,7 +82,7 @@ function Errors.raise.tween(self)
 end
 
 function Errors.raise.signal(self)
-    local changed = signal.new('errors.changed')
+    local changed = signal.newSignal('errors.changed')
     changed:connect(function()
         error('A handler of a signal failed.')
     end, {owner = self})

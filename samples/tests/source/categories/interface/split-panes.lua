@@ -12,7 +12,7 @@ ui.splitter{sizes = {1, 2, 1}, minSizes = {140, 200, 140}, handle = 'grip',
     onResize = function(event) settings.panes = event.sizes end, files, editor, preview}
 ui.splitter{collapse = 640, onCollapse = function(event) split.collapsed = event.collapsed end,
     ui.column{id = 'list'}, ui.column{id = 'detail'}}
-split = ui.navigationSplit{primary = {gui = gui, id = 'list'}, detail = {gui = gui, id = 'detail'}, root = Inbox()}]]
+split = ui.newNavigationSplit{primary = {gui = gui, id = 'list'}, detail = {gui = gui, id = 'detail'}, root = Inbox()}]]
 
 SplitPanes.messages = {
     {id = 'tide', text = 'The tide table', caption = 'High water at noon'},
@@ -78,7 +78,7 @@ function SplitPanes:enter()
         content = {self:panes()},
     }
     self.gui.sharedFocus = true
-    self.split = ui.navigationSplit{primary = {gui = self.gui, id = 'list'}, detail = {gui = self.gui, id = 'detail'}, root = Inbox(self), placeholder = function() return Pick() end, owner = self}
+    self.split = ui.newNavigationSplit{primary = {gui = self.gui, id = 'list'}, detail = {gui = self.gui, id = 'detail'}, root = Inbox(self), placeholder = function() return Pick() end, owner = self}
 end
 
 function SplitPanes:panes()

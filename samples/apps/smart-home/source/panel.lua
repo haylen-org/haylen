@@ -69,7 +69,7 @@ function Panel.new(owner, home, icons, artwork)
         local id = tabs[index].id
         pages[index] = {id = id, root = function() return Page(id, home) end}
     end
-    self.tabs = ui.navigationTabs{gui = self.gui, id = 'content', tabs = pages, owner = owner, onChange = function(event)
+    self.tabs = ui.newNavigationTabs{gui = self.gui, id = 'content', tabs = pages, owner = owner, onChange = function(event)
         self.gui:set('section', {text = titles[event.selected]})
         self:position()
         self:updateSelection()

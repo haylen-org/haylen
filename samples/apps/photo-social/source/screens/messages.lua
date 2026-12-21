@@ -23,7 +23,7 @@ function Messages:tree()
 end
 
 function Messages:start()
-    self.split = ui.navigationSplit{primary = {gui = self.gui, id = 'list'}, detail = {gui = self.gui, id = 'detail'}, root = require('screens.inbox')(), placeholder = function() return Pick() end, collapsed = not self.wide, owner = self}
+    self.split = ui.newNavigationSplit{primary = {gui = self.gui, id = 'list'}, detail = {gui = self.gui, id = 'detail'}, root = require('screens.inbox')(), placeholder = function() return Pick() end, collapsed = not self.wide, owner = self}
 end
 
 -- A wide window keeps the chat beside the conversations, and a narrow one hides the side of the chat and works as one stack.

@@ -192,7 +192,7 @@ int NavigationBinding::pushOwner(lua_State* L, int options) {
     return lua::Owners::pushDefault(L);
 }
 
-// Creates a stack with `ui.navigationStack{gui = frame, id = 'middle', root = screen, owner = scene, onChange = function(event) end}`.
+// Creates a stack with `ui.newNavigationStack{gui = frame, id = 'middle', root = screen, owner = scene, onChange = function(event) end}`.
 int NavigationBinding::navigationStack(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kStackFields});
@@ -252,7 +252,7 @@ int NavigationBinding::navigationStack(lua_State* L) {
     return 1;
 }
 
-// Creates tabs with `ui.navigationTabs{gui = frame, id = 'middle', tabs = {{id = 'home', root = function() return Home() end}}, selected = 'home', owner = scene, onChange = function(event) end}`.
+// Creates tabs with `ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {{id = 'home', root = function() return Home() end}}, selected = 'home', owner = scene, onChange = function(event) end}`.
 int NavigationBinding::navigationTabs(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kTabsFields});
@@ -315,7 +315,7 @@ int NavigationBinding::navigationTabs(lua_State* L) {
     return 1;
 }
 
-// Creates a split with `ui.navigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = screen, placeholder = function() return Empty() end, collapsed = false, owner = scene}`.
+// Creates a split with `ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = screen, placeholder = function() return Empty() end, collapsed = false, owner = scene}`.
 int NavigationBinding::navigationSplit(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kSplitFields});
@@ -750,7 +750,7 @@ haylen::ui::Router::Route NavigationBinding::readRoute(lua_State* L, int index) 
     return route;
 }
 
-// Creates a router with `ui.router{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, links = true, restore = true, routes = {...}, owner = scene, onUnmatched = function(event) end}`.
+// Creates a router with `ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, links = true, restore = true, routes = {...}, owner = scene, onUnmatched = function(event) end}`.
 int NavigationBinding::router(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kRouterFields});
@@ -1211,14 +1211,14 @@ void NavigationBinding::addTo(lua_State* L, int module) {
     const int target = lua_absindex(L, module);
     // clang-format off
     const luaL_Reg functions[] = {
-        {"navigationStack", &lua::Binding::native<&navigationStack>},
-        {"navigationTabs", &lua::Binding::native<&navigationTabs>},
-        {"navigationSplit", &lua::Binding::native<&navigationSplit>},
+        {"newNavigationStack", &lua::Binding::native<&navigationStack>},
+        {"newNavigationTabs", &lua::Binding::native<&navigationTabs>},
+        {"newNavigationSplit", &lua::Binding::native<&navigationSplit>},
         {"present", &lua::Binding::native<&present>},
         {"presentAlert", &lua::Binding::native<&presentAlert>},
         {"showMessage", &lua::Binding::native<&showMessage>},
         {"setMessageArea", &lua::Binding::native<&setMessageArea>},
-        {"router", &lua::Binding::native<&router>},
+        {"newRouter", &lua::Binding::native<&router>},
         {"goBack", &lua::Binding::native<&goBack>},
         {"canGoBack", &lua::Binding::native<&canGoBack>},
         {"presentations", &lua::Binding::native<&presentations>},

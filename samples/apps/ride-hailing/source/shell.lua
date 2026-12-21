@@ -35,7 +35,7 @@ end
 -- Mounts the frame, whose middle is the whole screen, with the stack of the screens on the map, starts the routes of the links over the stack and the map of the displays of the car.
 function Shell.scene:enter()
     Shell.gui = ui.mount(ui.column{id = 'middle', grow = 1, gap = 0, align = 'stretch'}, {owner = self, placement = 'screen', sharedFocus = true})
-    Shell.stack = ui.navigationStack{gui = Shell.gui, id = 'middle', root = require('screens.home')(), owner = self}
+    Shell.stack = ui.newNavigationStack{gui = Shell.gui, id = 'middle', root = require('screens.home')(), owner = self}
     Shell.router = require('routes').start(Shell.stack, self)
     Shell.car = require('car-display')(self)
 end

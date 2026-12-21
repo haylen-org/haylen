@@ -167,7 +167,7 @@ class CoreBenchmark final {
         });
         runLua(engine, R"(
             local signal = require('haylen.signal')
-            benchmarkSignal = signal.new()
+            benchmarkSignal = signal.newSignal()
             for index = 1, 100 do
                 benchmarkSignal:connect(function(amount) benchmarkCalls = benchmarkCalls + amount end)
             end

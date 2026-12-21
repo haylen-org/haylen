@@ -211,7 +211,7 @@ void SignalFilterBinding::install(lua_State* L) {
 }
 
 void SignalFilterBinding::addFunctions(lua_State* L) {
-    for (const auto& [name, function] : {std::pair{"lowPassFilter", &lua::Binding::native<&newLowPass>}, std::pair{"movingAverage", &lua::Binding::native<&newMovingAverage>}, std::pair{"medianFilter", &lua::Binding::native<&newMedian>}, std::pair{"hampelFilter", &lua::Binding::native<&newHampel>}, std::pair{"kalmanFilter", &lua::Binding::native<&newKalman>}}) {
+    for (const auto& [name, function] : {std::pair{"newLowPassFilter", &lua::Binding::native<&newLowPass>}, std::pair{"newMovingAverage", &lua::Binding::native<&newMovingAverage>}, std::pair{"newMedianFilter", &lua::Binding::native<&newMedian>}, std::pair{"newHampelFilter", &lua::Binding::native<&newHampel>}, std::pair{"newKalmanFilter", &lua::Binding::native<&newKalman>}}) {
         lua_pushcfunction(L, function);
         lua_setfield(L, -2, name);
     }

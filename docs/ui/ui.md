@@ -69,7 +69,7 @@ function Messages:build()
     }
 end
 
-ui.navigationStack{gui = frame, id = 'middle', root = Messages()}
+ui.newNavigationStack{gui = frame, id = 'middle', root = Messages()}
 ```
 
 ### Every property is checked
@@ -316,7 +316,7 @@ local frame = ui.mount(ui.splitter{sizes = {1, 3}, minSizes = {220, 320}, collap
     ui.column{id = 'list', align = 'stretch'},
     ui.column{id = 'detail', align = 'stretch'},
 })
-split = ui.navigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = Inbox()}
+split = ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = Inbox()}
 ```
 
 ### How the layout works

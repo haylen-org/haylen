@@ -5755,20 +5755,20 @@ A `Spring` follows a moving target as fast as it can without going past it, a cr
 ```lua
 local m = require('haylen.math')
 
-local bar = m.spring(0)
+local bar = m.newSpring(0)
 bar.value = 50
 bar.smoothTime = 0.25
 print(bar.value, bar.velocity, bar.smoothTime) -- 50.0 0.0 0.25
 ```
 
-### m.spring(value, smoothTime)
+### m.newSpring(value, smoothTime)
 
 Returns a new `Spring` that starts at `value`, `0` by default, with `smoothTime` in seconds, `0.2` by default.
 
 ```lua
 local m = require('haylen.math')
 
-local zoom = m.spring(1, 0.3)
+local zoom = m.newSpring(1, 0.3)
 print(zoom.value) -- 1.0
 ```
 
@@ -5780,7 +5780,7 @@ Moves the value toward `target` over `dt` seconds and returns it. The result bar
 local m = require('haylen.math')
 local scene = require('haylen.scene')
 
-local health = m.spring(100, 0.25)
+local health = m.newSpring(100, 0.25)
 
 scene.push({
     update = function(self, dt)
@@ -5827,21 +5827,21 @@ These errors apply to every filter:
 
 ## LowPassFilter
 
-A `LowPassFilter` lets slow changes through and damps fast ones. Make one with `m.lowPassFilter`.
+A `LowPassFilter` lets slow changes through and damps fast ones. Make one with `m.newLowPassFilter`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `cutoff` | number | read and write | The frequency in hertz. Changes slower than it pass, and faster ones are damped. A higher cutoff follows faster. |
 | `dimensions` | integer | read | The number of values the filter holds. |
 
-### m.lowPassFilter(options)
+### m.newLowPassFilter(options)
 
 Returns a new `LowPassFilter`. The table `options` is optional and takes `cutoff`, `5` by default, and `dimensions`, `1` by default. A cutoff that is not positive raises `The cutoff of a low-pass filter is a positive number of hertz.`
 
 ```lua
 local m = require('haylen.math')
 
-local gauge = m.lowPassFilter({cutoff = 2})
+local gauge = m.newLowPassFilter({cutoff = 2})
 print(gauge.cutoff, gauge.dimensions) -- 2.0 1
 ```
 
@@ -5855,7 +5855,7 @@ local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 -- A cursor that follows the mouse smoothly.
-local smooth = m.lowPassFilter({cutoff = 8, dimensions = 2})
+local smooth = m.newLowPassFilter({cutoff = 8, dimensions = 2})
 
 scene.push({
     update = function(self, dt)
@@ -5871,7 +5871,7 @@ Forgets the past values, so the next update starts over.
 ```lua
 local m = require('haylen.math')
 
-local gauge = m.lowPassFilter()
+local gauge = m.newLowPassFilter()
 gauge:update(0.1, 10)
 gauge:reset()
 print(gauge:update(0.1, 50)) -- 50.0
@@ -5879,21 +5879,21 @@ print(gauge:update(0.1, 50)) -- 50.0
 
 ## MovingAverage
 
-A `MovingAverage` returns the average of the last updates, its window. It follows a steady change with a delay of half the window. Until the window fills, it averages the updates so far. Make one with `m.movingAverage`.
+A `MovingAverage` returns the average of the last updates, its window. It follows a steady change with a delay of half the window. Until the window fills, it averages the updates so far. Make one with `m.newMovingAverage`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `window` | integer | read | How many updates it averages. |
 | `dimensions` | integer | read | The number of values the filter holds. |
 
-### m.movingAverage(options)
+### m.newMovingAverage(options)
 
 Returns a new `MovingAverage`. The table `options` is optional and takes `window`, `10` by default and from 1 to 1024, and `dimensions`, `1` by default. A window out of range raises `The window of a filter holds from 1 to 1024 updates, not <window>.`
 
 ```lua
 local m = require('haylen.math')
 
-local average = m.movingAverage({window = 4})
+local average = m.newMovingAverage({window = 4})
 print(average.window, average.dimensions) -- 4 1
 ```
 
@@ -5905,7 +5905,7 @@ Adds the values to the window and returns the average of the window.
 local m = require('haylen.math')
 local scene = require('haylen.scene')
 
-local frames = m.movingAverage({window = 60})
+local frames = m.newMovingAverage({window = 60})
 
 scene.push({
     update = function(self, dt)
@@ -5921,7 +5921,7 @@ Empties the window.
 ```lua
 local m = require('haylen.math')
 
-local average = m.movingAverage({window = 3})
+local average = m.newMovingAverage({window = 3})
 average:update(10)
 average:reset()
 print(average:update(4)) -- 4.0
@@ -5929,21 +5929,21 @@ print(average:update(4)) -- 4.0
 
 ## MedianFilter
 
-A `MedianFilter` returns the median of the last updates, the middle value once they are sorted. It drops single wrong readings and keeps steps sharp, where an average would smear both. Make one with `m.medianFilter`.
+A `MedianFilter` returns the median of the last updates, the middle value once they are sorted. It drops single wrong readings and keeps steps sharp, where an average would smear both. Make one with `m.newMedianFilter`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `window` | integer | read | How many updates it looks at. |
 | `dimensions` | integer | read | The number of values the filter holds. |
 
-### m.medianFilter(options)
+### m.newMedianFilter(options)
 
 Returns a new `MedianFilter`. The table `options` is optional and takes `window`, `5` by default and from 1 to 255, and `dimensions`, `1` by default. A window out of range raises `The window of a filter holds from 1 to 255 updates, not <window>.`
 
 ```lua
 local m = require('haylen.math')
 
-local distance = m.medianFilter({window = 3})
+local distance = m.newMedianFilter({window = 3})
 print(distance.window) -- 3
 ```
 
@@ -5954,7 +5954,7 @@ Adds the values to the window and returns the median of the window.
 ```lua
 local m = require('haylen.math')
 
-local distance = m.medianFilter({window = 3})
+local distance = m.newMedianFilter({window = 3})
 print(distance:update(1.0), distance:update(9.0), distance:update(1.5)) -- 1.0 5.0 1.5
 ```
 
@@ -5965,7 +5965,7 @@ Empties the window.
 ```lua
 local m = require('haylen.math')
 
-local distance = m.medianFilter()
+local distance = m.newMedianFilter()
 distance:update(100)
 distance:reset()
 print(distance:update(2)) -- 2.0
@@ -5973,7 +5973,7 @@ print(distance:update(2)) -- 2.0
 
 ## HampelFilter
 
-A `HampelFilter` lets every value through as it is, except a spike. A value is a spike when it lies farther from the median of the last updates than `threshold` times their spread. The filter then returns the median instead. Make one with `m.hampelFilter`.
+A `HampelFilter` lets every value through as it is, except a spike. A value is a spike when it lies farther from the median of the last updates than `threshold` times their spread. The filter then returns the median instead. Make one with `m.newHampelFilter`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -5982,14 +5982,14 @@ A `HampelFilter` lets every value through as it is, except a spike. A value is a
 | `threshold` | number | read | How many spreads away from the median a spike lies. |
 | `dimensions` | integer | read | The number of values the filter holds. |
 
-### m.hampelFilter(options)
+### m.newHampelFilter(options)
 
 Returns a new `HampelFilter`. The table `options` is optional and takes `window`, `7` by default and from 1 to 255, `threshold`, `3` by default, and `dimensions`, `1` by default. A window out of range raises `The window of a filter holds from 1 to 255 updates, not <window>.`, and a threshold that is not positive raises `The threshold of a Hampel filter is a positive number of spreads.`
 
 ```lua
 local m = require('haylen.math')
 
-local speed = m.hampelFilter({window = 5, threshold = 3})
+local speed = m.newHampelFilter({window = 5, threshold = 3})
 print(speed.window, speed.threshold) -- 5 3.0
 ```
 
@@ -6000,7 +6000,7 @@ Adds the values to the window and returns them, or the median of the window in p
 ```lua
 local m = require('haylen.math')
 
-local speed = m.hampelFilter({window = 5, threshold = 3})
+local speed = m.newHampelFilter({window = 5, threshold = 3})
 for _, reading in ipairs({20, 21, 20.5, 21.2, 300, 20.8}) do
     -- The 300 becomes the median, and the rest pass as they are.
     print(speed:update(reading), speed.outlier)
@@ -6014,7 +6014,7 @@ Empties the window.
 ```lua
 local m = require('haylen.math')
 
-local speed = m.hampelFilter()
+local speed = m.newHampelFilter()
 speed:update(20)
 speed:reset()
 print(speed:update(80), speed.outlier) -- 80.0 false
@@ -6022,21 +6022,21 @@ print(speed:update(80), speed.outlier) -- 80.0 false
 
 ## KalmanFilter
 
-A `KalmanFilter` estimates values that drift, from measurements with noise. It weighs each measurement against its own estimate by how sure it is of each. Make one with `m.kalmanFilter`.
+A `KalmanFilter` estimates values that drift, from measurements with noise. It weighs each measurement against its own estimate by how sure it is of each. Make one with `m.newKalmanFilter`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `uncertainty` | number | read | How unsure the filter is of its estimate of the first value. It falls as measurements arrive. |
 | `dimensions` | integer | read | The number of values the filter holds. |
 
-### m.kalmanFilter(options)
+### m.newKalmanFilter(options)
 
 Returns a new `KalmanFilter`. The table `options` is optional. A larger `processNoise`, `0.01` by default, follows real changes faster. A larger `measurementNoise`, `1` by default, smooths more. The option `dimensions` is `1` by default. A noise that is not positive raises `The process noise and the measurement noise of a Kalman filter are positive numbers.`
 
 ```lua
 local m = require('haylen.math')
 
-local finger = m.kalmanFilter({processNoise = 0.5, measurementNoise = 20, dimensions = 2})
+local finger = m.newKalmanFilter({processNoise = 0.5, measurementNoise = 20, dimensions = 2})
 print(finger.dimensions) -- 2
 ```
 
@@ -6050,7 +6050,7 @@ local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 -- The first finger on the screen, tracked without the jitter of its readings.
-local finger = m.kalmanFilter({processNoise = 0.5, measurementNoise = 20, dimensions = 2})
+local finger = m.newKalmanFilter({processNoise = 0.5, measurementNoise = 20, dimensions = 2})
 
 scene.push({
     update = function(self, dt)
@@ -6069,7 +6069,7 @@ Forgets the estimates, so the next update starts over.
 ```lua
 local m = require('haylen.math')
 
-local sensor = m.kalmanFilter()
+local sensor = m.newKalmanFilter()
 sensor:update(5)
 sensor:reset()
 print(sensor:update(12)) -- 12.0
@@ -6084,14 +6084,14 @@ A `ShuffleBag` deals items in a random order without repeats until the bag runs 
 | `remaining` | integer | read | The items left before the next refill. |
 | `size` | integer | read | The items of a full bag. |
 
-### m.shuffleBag(items, options)
+### m.newShuffleBag(items, options)
 
 Returns a new `ShuffleBag` of the list `items`. The table `options` is optional. In it, item `i` goes into the bag `counts[i]` times, once by default, and `seed` seeds the generator of the bag, or it takes the default seed of `m.random`. A `counts` list of another length raises `bad argument #2 to 'shuffleBag' (expected one count per item)`, and a bag without items raises `A shuffle bag needs at least one item.`
 
 ```lua
 local m = require('haylen.math')
 
-local drops = m.shuffleBag({'coin', 'gem', 'heart'}, {counts = {6, 1, 3}, seed = 7})
+local drops = m.newShuffleBag({'coin', 'gem', 'heart'}, {counts = {6, 1, 3}, seed = 7})
 print(drops.size, drops.remaining) -- 10 10
 ```
 
@@ -6102,7 +6102,7 @@ Deals the next item, and fills the bag again first when it is empty. A `Random` 
 ```lua
 local m = require('haylen.math')
 
-local drops = m.shuffleBag({'coin', 'gem', 'heart'}, {counts = {6, 1, 3}})
+local drops = m.newShuffleBag({'coin', 'gem', 'heart'}, {counts = {6, 1, 3}})
 for i = 1, 10 do
     print(drops:next())
 end
@@ -6115,7 +6115,7 @@ Puts every dealt item back.
 ```lua
 local m = require('haylen.math')
 
-local bag = m.shuffleBag({'a', 'b'})
+local bag = m.newShuffleBag({'a', 'b'})
 bag:next()
 bag:refill()
 print(bag.remaining) -- 2
@@ -6129,14 +6129,14 @@ A `WeightedChoice` picks items in proportion to fixed weights, in the same short
 | --- | --- | --- | --- |
 | `size` | integer | read | The number of items. |
 
-### m.weightedChoice(items, weights, seed)
+### m.newWeightedChoice(items, weights, seed)
 
 Returns a new `WeightedChoice` of the list `items` and a list of `weights` of the same length. The whole number `seed` seeds the generator of the choice, or it takes the default seed of `m.random`. A list of weights of another length raises `bad argument #2 to 'weightedChoice' (expected one weight per item)`. A weight that is negative or not finite raises `Weights must be finite and not negative.`, and weights that are all zero raise `A weighted choice needs at least one positive weight.`
 
 ```lua
 local m = require('haylen.math')
 
-local loot = m.weightedChoice({'common', 'rare', 'legendary'}, {90, 9, 1}, 42)
+local loot = m.newWeightedChoice({'common', 'rare', 'legendary'}, {90, 9, 1}, 42)
 print(loot.size) -- 3
 ```
 
@@ -6147,7 +6147,7 @@ Returns an item. A `Random` given as `random` draws instead of the generator of 
 ```lua
 local m = require('haylen.math')
 
-local loot = m.weightedChoice({'common', 'rare', 'legendary'}, {90, 9, 1})
+local loot = m.newWeightedChoice({'common', 'rare', 'legendary'}, {90, 9, 1})
 print(loot:pick(), loot:pick(m.random(5)))
 ```
 
@@ -6158,7 +6158,7 @@ Returns the chance of the item at the position `item`, counted from 1, or `0` fo
 ```lua
 local m = require('haylen.math')
 
-local loot = m.weightedChoice({'common', 'rare', 'legendary'}, {6, 1, 1})
+local loot = m.newWeightedChoice({'common', 'rare', 'legendary'}, {6, 1, 1})
 print(loot:probability(3), loot:probability(4)) -- 0.125 0.0
 ```
 
@@ -6235,7 +6235,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `bad argument #1 to 'integer' (number has no integer representation)` | An argument of `random:integer` has a fraction. |
 | `bad argument #1 to 'integer' (integer out of range)` | An argument of `random:integer` does not fit in 32 bits. |
 | `bad argument #1 to 'weightedIndex' (expected at least one weight)` | The weights of `random:weightedIndex` are empty. |
-| `Weights must be finite and not negative.` | A weight of `random:weightedIndex` or `m.weightedChoice` is negative or not finite. |
+| `Weights must be finite and not negative.` | A weight of `random:weightedIndex` or `m.newWeightedChoice` is negative or not finite. |
 | `A weighted pick needs at least one positive weight.` | The weights of `random:weightedIndex` are all zero. |
 | `A random state needs 32 bytes.` | The state of `random:restore` has another length. |
 | `A random state cannot be all zeros.` | The state of `random:restore` holds only zero bytes. |

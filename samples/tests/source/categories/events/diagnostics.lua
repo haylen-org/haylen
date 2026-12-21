@@ -38,8 +38,8 @@ function Diagnostics:enter()
     self.flashes = {}
     self.previousMode = debugging.statsMode()
     self.firstTopic, self.topicsShown = 1, 0
-    self.score = signal.new('demo.score')
-    self.health = signal.new('demo.health')
+    self.score = signal.newSignal('demo.score')
+    self.health = signal.newSignal('demo.health')
     self.score:connect(function() end, {owner = self})
     self.health:connect(function() end, {owner = self})
     events.on('demoPing', function() end, {owner = self})

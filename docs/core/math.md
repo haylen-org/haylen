@@ -105,7 +105,7 @@ Motion looks natural when it starts and stops softly. An [easing curve](../lua-a
 local m = require('haylen.math')
 local scene = require('haylen.scene')
 
-local health = m.spring(100, 0.25)
+local health = m.newSpring(100, 0.25)
 
 scene.push({
     update = function(self, dt)

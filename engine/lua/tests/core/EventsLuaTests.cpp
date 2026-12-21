@@ -27,7 +27,7 @@ TEST(SignalLuaTest, ConnectsWithPriorityOnceOwnersAndDeferral) {
     // clang-format off
     fixture.runLua(R"(
         signal = require('haylen.signal')
-        hit = signal.new('hit')
+        hit = signal.newSignal('hit')
         calls = {}
         local function record(name) return function(...) calls[#calls + 1] = name .. ':' .. table.concat({...}, '/') end end
         hit:connect(record('normal'))
@@ -246,7 +246,7 @@ TEST(EventsLuaTest, ScenesListenForAsLongAsTheyLive) {
         signal = require('haylen.signal')
         timer = require('haylen.timer')
         events = require('haylen.events')
-        changed = signal.new()
+        changed = signal.newSignal()
         heard = {}
         Level = haylen.class('Level')
         function Level:enter()
@@ -296,7 +296,7 @@ TEST(SignalLuaTest, ListenersDoNotKeepTheirSignalAlive) {
         signal = require('haylen.signal')
         tracker = setmetatable({}, {__mode = 'k'})
         do
-            local button = {pressed = signal.new()}
+            local button = {pressed = signal.newSignal()}
             tracker[button.pressed] = true
             button.pressed:connect(function() button.presses = (button.presses or 0) + 1 end)
             button.pressed:emit()
@@ -315,7 +315,7 @@ TEST(EventsLuaTest, ListenersOfACollectedOwnerCountAsStaleUntilRemoved) {
     fixture.runLua(R"(
         events = require('haylen.events')
         signal = require('haylen.signal')
-        tick = signal.new('tick')
+        tick = signal.newSignal('tick')
         function counts()
             local topic
             for _, entry in ipairs(events.topics()) do

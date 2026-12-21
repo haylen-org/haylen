@@ -45,10 +45,10 @@ void ConversationBinding::deliver(haylen::conversation::ConversationState& state
     state.deliverCommands();
 }
 
-// Reads a conversation with `conversation.new(document)` from a table in the format of `.conversation` files.
+// Reads a conversation with `conversation.newConversation(document)` from a table in the format of `.conversation` files.
 int ConversationBinding::create(lua_State* L) {
     const haylen::core::Json document = lua::JsonConverter::read(L, 1);
-    pushConversation(L, std::make_shared<haylen::conversation::Conversation>(haylen::conversation::Conversation::parse(haylen::core::JsonReader::fromTable(document, "conversation.new"))));
+    pushConversation(L, std::make_shared<haylen::conversation::Conversation>(haylen::conversation::Conversation::parse(haylen::core::JsonReader::fromTable(document, "conversation.newConversation"))));
     return 1;
 }
 
@@ -217,7 +217,7 @@ int ConversationBinding::on(lua_State* L) {
 
 int ConversationBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"new", &lua::Binding::native<&create>},
+        {"newConversation", &lua::Binding::native<&create>},
         {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);

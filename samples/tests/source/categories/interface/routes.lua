@@ -10,7 +10,7 @@ local demo = require('native-demo')
 local Routes = haylen.class('Routes', Test)
 
 Routes.code = [[
-router = ui.router{tabs = tabs, schemes = {'haylendemo'}, restore = true, routes = {
+router = ui.newRouter{tabs = tabs, schemes = {'haylendemo'}, restore = true, routes = {
     {name = 'place', path = 'place/{name}', tab = 'places', parent = 'places', screen = function(p) return Place(p.name) end},
     {name = 'chat', path = 'chat/{person}', tab = 'messages', detail = true, screen = function(p) return Chat(p.person) end},
     {name = 'post', path = 'post', present = {detents = {'medium', 'large'}}, screen = function() return NewPost() end}}}
@@ -56,7 +56,7 @@ end
 
 function Messages:appear()
     if not self.split then
-        self.split = ui.navigationSplit{primary = {gui = self.gui, id = 'list'}, detail = {gui = self.gui, id = 'detail'}, root = Page('People', 'Open a chat with a link or a button.'), placeholder = function() return Page('No chat', 'A chat shows here.') end, owner = self}
+        self.split = ui.newNavigationSplit{primary = {gui = self.gui, id = 'list'}, detail = {gui = self.gui, id = 'detail'}, root = Page('People', 'Open a chat with a link or a button.'), placeholder = function() return Page('No chat', 'A chat shows here.') end, owner = self}
     end
 end
 
@@ -71,11 +71,11 @@ function Routes:enter()
         focus = 'link-place',
     }
     self.gui.sharedFocus = true
-    self.tabs = ui.navigationTabs{gui = self.gui, id = 'middle', owner = self, tabs = {
+    self.tabs = ui.newNavigationTabs{gui = self.gui, id = 'middle', owner = self, tabs = {
         {id = 'places', root = function() return Page('Places', 'The places of the island.') end},
         {id = 'messages', root = function() return Messages() end},
     }}
-    self.router = ui.router{tabs = self.tabs, schemes = {scheme}, owner = self, routes = {
+    self.router = ui.newRouter{tabs = self.tabs, schemes = {scheme}, owner = self, routes = {
         {name = 'places', path = 'places', tab = 'places'},
         {name = 'place', path = 'place/{name}', query = {zoom = 'integer'}, parent = 'places', screen = function(p)
             return Page('Place: ' .. p.name, p.zoom and string.format('Zoom %d, from the query of the link.', p.zoom) or 'A place that a link opened.')

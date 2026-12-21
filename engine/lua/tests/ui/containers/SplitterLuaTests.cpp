@@ -58,7 +58,7 @@ TEST_F(SplitterLuaTest, MovesTheDetailOfANavigationSplitWhenItsPanesCollapse) {
             ui.column{id = 'list', align = 'stretch'}, ui.column{id = 'detail', align = 'stretch'},
         }}, {placement = 'screen'})
         chat = screen('Chat')
-        split = ui.navigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = screen('Inbox')}
+        split = ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = screen('Inbox')}
         split:showDetail(chat)
     )");
     // clang-format on

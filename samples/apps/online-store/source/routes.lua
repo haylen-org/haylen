@@ -23,7 +23,7 @@ end
 
 -- Creates the router over the tabs of the app, which lives as long as its owner.
 function Routes.start(tabs, owner)
-    return ui.router{tabs = tabs, schemes = {Routes.scheme}, hosts = {Routes.host}, restore = true, owner = owner, routes = {
+    return ui.newRouter{tabs = tabs, schemes = {Routes.scheme}, hosts = {Routes.host}, restore = true, owner = owner, routes = {
         {name = 'shop', path = 'shop', tab = 'home'},
         {name = 'browse', path = 'browse', tab = 'browse'},
         {name = 'category', path = 'category/{id}', tab = 'browse', screen = Routes.categoryScreen},

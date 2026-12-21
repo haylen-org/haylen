@@ -82,7 +82,7 @@ end
 
 function Scopes:enter()
     self.journal = Journal()
-    self.wave = signal.new('demo.wave')
+    self.wave = signal.newSignal('demo.wave')
     self.waves = 0
     self.arenaOpen = false
     self.pulses = {}

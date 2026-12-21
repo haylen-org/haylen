@@ -915,7 +915,7 @@ local scene = require('haylen.scene')
 local signal = require('haylen.signal')
 local timer = require('haylen.timer')
 
-local healthChanged = signal.new('healthChanged')
+local healthChanged = signal.newSignal('healthChanged')
 
 local Arena = haylen.class('Arena')
 

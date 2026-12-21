@@ -33,7 +33,7 @@ local frame = ui.mount(ui.column{gap = 0,
     ui.column{id = 'middle', grow = 1},
 }, {sharedFocus = true})
 
-ui.navigationStack{gui = frame, id = 'middle', root = Profile('Ana')}
+ui.newNavigationStack{gui = frame, id = 'middle', root = Profile('Ana')}
 ```
 
 A screen is a table, usually made by a class of [`haylen.class`](../lua-api/haylen.md) that extends `ui.Screen`. Its `build` method returns the node table of its GUI. The engine sets three fields on the screen: `gui` is its GUI once it is built, `stack` is the stack that holds it, and `presentation` is the presentation that shows it. A screen shares the focus with the frame, so a remote or a gamepad moves from the screen to the bars and back.
@@ -77,7 +77,7 @@ end
 Tabs give every tab a stack of its own in one area. Only the stack of the selected tab shows. The other stacks keep their screens, with their scroll, their focus and their fields, until their tab shows again. Each tab names a function that makes its root screen, which runs the first time the tab shows.
 
 ```lua
-local tabs = ui.navigationTabs{gui = frame, id = 'middle', selected = 'home',
+local tabs = ui.newNavigationTabs{gui = frame, id = 'middle', selected = 'home',
     tabs = {
         {id = 'home', root = function() return Home() end},
         {id = 'search', root = function() return Search() end},
@@ -98,7 +98,7 @@ The tab bar is part of the frame, so the app changes only the look of its button
 A split shows a list and its detail, such as the conversations and the open chat. It has two areas: `primary` for the list and `detail` for the detail. On a wide screen, the split is expanded. The list and the detail show side by side, and a placeholder shows in the detail area while nothing is picked. On a narrow screen, the split is collapsed. The detail screens move on top of the list, in the area of the list, so they work as one stack with a slide and the system back. When the window grows again and the split expands, the detail screens move back to the detail area with their GUIs and their state.
 
 ```lua
-local split = ui.navigationSplit{
+local split = ui.newNavigationSplit{
     primary = {gui = frame, id = 'list'},
     detail = {gui = frame, id = 'detail'},
     root = Inbox(),
@@ -137,7 +137,7 @@ end
 
 function NewPost:appear()
     if not self.steps then
-        self.steps = ui.navigationStack{gui = self.gui, id = 'steps', root = PickPicture(), owner = self}
+        self.steps = ui.newNavigationStack{gui = self.gui, id = 'steps', root = PickPicture(), owner = self}
     end
 end
 
@@ -277,7 +277,7 @@ The screen that a pop or a dismissal would take away hears `back` first and may 
 A link that opens the app, such as a link to an album that a friend sent, lands on the screen it names, with the screens the person would have reached by hand under it. The routes of the app decide that state. A route has a path whose segments may be typed parameters, such as `album/{id:integer}`, and typed query parameters. It names the tab it shows in, the route whose screens lie under it, and whether its screen is a detail or a presentation. The screens of the parents come from the parameters of the route, so its path holds every path parameter of its parents. A plus sign stands for a space only in a query.
 
 ```lua
-local router = ui.router{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, restore = true, routes = {
+local router = ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, restore = true, routes = {
     {name = 'home', path = 'home', tab = 'home'},
     {name = 'artist', path = 'artist/{id}', tab = 'search', screen = function(p) return Artist(p.id) end},
     {name = 'album', path = 'album/{id:integer}', parent = 'artist', screen = function(p) return Album(p.id) end},

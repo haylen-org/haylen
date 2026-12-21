@@ -76,7 +76,7 @@ local signal = require('haylen.signal')
 
 -- The table and its signal survive every reload of this module, so the connection below always lands on the live signal, and the reload ends the connection of the previous load.
 local player = hotReload.keep('player', function()
-    return {health = 100, healthChanged = signal.new('player.healthChanged')}
+    return {health = 100, healthChanged = signal.newSignal('player.healthChanged')}
 end)
 
 player.healthChanged:connect(function(health)

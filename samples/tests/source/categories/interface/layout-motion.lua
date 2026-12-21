@@ -68,7 +68,7 @@ function LayoutMotion:enter()
         focus = 'add',
         content = {self:columns()},
     }
-    ui.navigationStack{gui = self.gui, id = 'photos', root = Grid(), owner = self}
+    ui.newNavigationStack{gui = self.gui, id = 'photos', root = Grid(), owner = self}
     self:report('The list holds four items.')
 end
 

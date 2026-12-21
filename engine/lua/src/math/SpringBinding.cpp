@@ -17,7 +17,7 @@ template <> struct Type<haylen::math::Spring> {
 
 namespace haylen::lua::math {
 
-// Creates a spring with `spring(value, smoothTime)`, both optional.
+// Creates a spring with `newSpring(value, smoothTime)`, both optional.
 int SpringBinding::newSpring(lua_State* L) {
     lua::Userdata::emplace<haylen::math::Spring>(L, lua::Converter<float>::readOr(L, 1, 0.0), lua::Converter<float>::readOr(L, 2, 0.2));
     return 1;
@@ -52,7 +52,7 @@ void SpringBinding::install(lua_State* L) {
 
 void SpringBinding::addFunctions(lua_State* L) {
     lua_pushcfunction(L, &lua::Binding::native<&newSpring>);
-    lua_setfield(L, -2, "spring");
+    lua_setfield(L, -2, "newSpring");
     lua_pushcfunction(L, &lua::Binding::native<&smoothDamp>);
     lua_setfield(L, -2, "smoothDamp");
 }

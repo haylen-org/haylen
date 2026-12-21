@@ -24,7 +24,7 @@ end
 function Shell.scene:enter()
     Shell.showroom = Showroom(self)
     Shell.gui = ui.mount(Shell.frame(), {owner = self, placement = 'screen', sharedFocus = true})
-    Shell.stack = ui.navigationStack{gui = Shell.gui, id = 'options', root = require('screens.overview')(), owner = self}
+    Shell.stack = ui.newNavigationStack{gui = Shell.gui, id = 'options', root = require('screens.overview')(), owner = self}
     Shell.area = {x = 0, y = 0, width = 0, height = 0}
     Shell.adaptFrame()
     -- The toasts keep to the part of the view that the chair shows in, clear of the bar and the options.

@@ -10,9 +10,9 @@ local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Smoothing = haylen.class('Smoothing', AlgorithmTest)
 
 Smoothing.code = [[
-local lowPass = m.lowPassFilter({cutoff = 1.5})
-local hampel = m.hampelFilter({window = 9, threshold = 3})
-local kalman = m.kalmanFilter({processNoise = 0.002, measurementNoise = 0.05})
+local lowPass = m.newLowPassFilter({cutoff = 1.5})
+local hampel = m.newHampelFilter({window = 9, threshold = 3})
+local kalman = m.newKalmanFilter({processNoise = 0.002, measurementNoise = 0.05})
 local smooth = lowPass:update(dt, measured)  -- The low-pass filter takes the time step.
 local clean = hampel:update(measured)  -- Replaces a spike with the median around it.
 local tracked = kalman:update(measured)]]
@@ -60,11 +60,11 @@ end
 function Smoothing:reset()
     self.time, self.carry = 0, 0
     self.filter = {
-        lowPass = m.lowPassFilter({cutoff = 1.5}),
-        average = m.movingAverage({window = 12}),
-        median = m.medianFilter({window = 9}),
-        hampel = m.hampelFilter({window = 9, threshold = 3}),
-        kalman = m.kalmanFilter({processNoise = 0.002, measurementNoise = 0.05}),
+        lowPass = m.newLowPassFilter({cutoff = 1.5}),
+        average = m.newMovingAverage({window = 12}),
+        median = m.newMedianFilter({window = 9}),
+        hampel = m.newHampelFilter({window = 9, threshold = 3}),
+        kalman = m.newKalmanFilter({processNoise = 0.002, measurementNoise = 0.05}),
     }
     self.truth, self.measured, self.lines = {}, {}, {}
     for _, filter in ipairs(Smoothing.filters) do

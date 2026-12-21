@@ -4,13 +4,13 @@ A local plugin of [Haylen Music](../../README.md) that registers the URL scheme 
 
 ## Lua API
 
-The plugin has no Lua API. Links reach the app through `linkOpened`, which `ui.router` hears by itself.
+The plugin has no Lua API. Links reach the app through `linkOpened`, which `ui.newRouter` hears by itself.
 
 ```lua
 local ui = require('haylen.ui')
 
 -- The router opens every link of the scheme, the one that launched the app and those that arrive while it runs.
-local router = ui.router{tabs = tabs, schemes = {'haylenmusic'}, restore = true, routes = routes}
+local router = ui.newRouter{tabs = tabs, schemes = {'haylenmusic'}, restore = true, routes = routes}
 ```
 
 ## Platforms

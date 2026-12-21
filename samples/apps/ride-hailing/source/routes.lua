@@ -23,7 +23,7 @@ end
 
 -- Creates the router over the stack of the app, which lives as long as its owner.
 function Routes.start(stack, owner)
-    return ui.router{stack = stack, schemes = {Routes.scheme}, hosts = {Routes.host}, restore = true, owner = owner, routes = {
+    return ui.newRouter{stack = stack, schemes = {Routes.scheme}, hosts = {Routes.host}, restore = true, owner = owner, routes = {
         {name = 'map', path = 'map'},
         {name = 'trips', path = 'trips', screen = Routes.tripsScreen},
         {name = 'trip', path = 'trip/{id:integer}', parent = 'trips', screen = Routes.tripScreen},

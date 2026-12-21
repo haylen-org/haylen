@@ -21,7 +21,7 @@ function CheckoutFlow:tree()
 end
 
 function CheckoutFlow:start()
-    self.steps = ui.navigationStack{gui = self.gui, id = 'steps', root = require('screens.bag')(), owner = self, onChange = function(event)
+    self.steps = ui.newNavigationStack{gui = self.gui, id = 'steps', root = require('screens.bag')(), owner = self, onChange = function(event)
         self:showStep(event.top, event.size)
     end}
     self:showStep(self.steps.top, self.steps.size)

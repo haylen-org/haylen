@@ -763,7 +763,7 @@ TEST(SignalLuaTest, ConnectsEmitsAndDisconnects) {
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
         local signal = require('haylen.signal')
-        local changed = signal.new()
+        local changed = signal.newSignal()
         local seen = {}
         local first = changed:connect(function(name, value) seen[#seen + 1] = name .. '=' .. value end)
         changed:connect(function(name) seen[#seen + 1] = 'also ' .. name if name == 'hp' then changed:connect(function() seen[#seen + 1] = 'late' end) end end)

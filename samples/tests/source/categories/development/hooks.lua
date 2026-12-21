@@ -9,7 +9,7 @@ local Hooks = haylen.class('Hooks', DevelopmentTest)
 
 Hooks.code = [[
 local hud = hotReload.keep('hud', function()
-    return {pressed = signal.new('development.hud'), presses = 0, loads = 0}
+    return {pressed = signal.newSignal('development.hud'), presses = 0, loads = 0}
 end)
 function Hooks:reloaded(info)
     self:set('title', {text = hud.title()})  -- The modules that reloaded are in info.modules.

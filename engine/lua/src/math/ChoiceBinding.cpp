@@ -40,7 +40,7 @@ void ChoiceBinding::pushItem(lua_State* L, std::size_t item) {
     lua_remove(L, -2);
 }
 
-// Creates a bag with `shuffleBag(items, {counts = {...}, seed = n})`, where item `i` goes into the bag `counts[i]` times.
+// Creates a bag with `newShuffleBag(items, {counts = {...}, seed = n})`, where item `i` goes into the bag `counts[i]` times.
 int ChoiceBinding::newShuffleBag(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const auto size = static_cast<std::size_t>(lua_rawlen(L, 1));
@@ -95,7 +95,7 @@ int ChoiceBinding::bagSize(lua_State* L) {
     return 1;
 }
 
-// Creates a choice with `weightedChoice(items, weights, seed)`, where the seed is optional.
+// Creates a choice with `newWeightedChoice(items, weights, seed)`, where the seed is optional.
 int ChoiceBinding::newWeightedChoice(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const auto weights = lua::Stack::read<std::vector<float>>(L, 2);
@@ -147,9 +147,9 @@ void ChoiceBinding::install(lua_State* L) {
 
 void ChoiceBinding::addFunctions(lua_State* L) {
     lua_pushcfunction(L, &lua::Binding::native<&newShuffleBag>);
-    lua_setfield(L, -2, "shuffleBag");
+    lua_setfield(L, -2, "newShuffleBag");
     lua_pushcfunction(L, &lua::Binding::native<&newWeightedChoice>);
-    lua_setfield(L, -2, "weightedChoice");
+    lua_setfield(L, -2, "newWeightedChoice");
 }
 
 } // namespace haylen::lua::math

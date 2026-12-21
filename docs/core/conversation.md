@@ -17,7 +17,7 @@ local second = talk:start('welcome', {seed = 2})
 print(first.node, second.node) -- welcome welcome
 ```
 
-A conversation loads as an asset of the type `conversation`, at once with `assets.load` or on a worker thread with `assets.loadAsync`, as [Loading](../lua-api/conversation.md#loading) explains. A Lua table in the same format becomes a conversation with [`conversation.new`](../lua-api/conversation.md#conversationnewdocument), which suits dialogue that the app builds itself, such as the lines of a generated quest.
+A conversation loads as an asset of the type `conversation`, at once with `assets.load` or on a worker thread with `assets.loadAsync`, as [Loading](../lua-api/conversation.md#loading) explains. A Lua table in the same format becomes a conversation with [`conversation.newConversation`](../lua-api/conversation.md#conversationnewconversationdocument), which suits dialogue that the app builds itself, such as the lines of a generated quest.
 
 ## Writing a conversation
 

@@ -8,7 +8,7 @@ local conversation = require('haylen.conversation')
 
 ## Loading
 
-A `.conversation` file loads as an asset of the type `conversation`, which is a [`Conversation`](#conversation). The function [`assets.load`](assets.md#assetsloadpath-type-options) reads the file at once. The function [`assets.loadAsync`](assets.md#assetsloadasyncpath-type-options) reads and checks it on a worker thread. The asset takes no options, so any option raises `Unknown option "<key>".`. A Lua table in the same format becomes a conversation with [`conversation.new`](#conversationnewdocument).
+A `.conversation` file loads as an asset of the type `conversation`, which is a [`Conversation`](#conversation). The function [`assets.load`](assets.md#assetsloadpath-type-options) reads the file at once. The function [`assets.loadAsync`](assets.md#assetsloadasyncpath-type-options) reads and checks it on a worker thread. The asset takes no options, so any option raises `Unknown option "<key>".`. A Lua table in the same format becomes a conversation with [`conversation.newConversation`](#conversationnewconversationdocument).
 
 To run a conversation, start a walk with [`talk:start`](#talkstartnode-options). It returns a [`ConversationState`](#conversationstate), which shows a line, offers choices or has finished. Show `state.line` and `state.choices`, then call `state:advance()` after a line or `state:choose(index)` when choices wait.
 
@@ -171,14 +171,14 @@ These rules decide the value of an expression:
 
 ### File errors
 
-A mistake names the document and the key of the mistake, and the load or `conversation.new` raises it. A file names itself by its path, such as `"dialogue/smith.conversation"`, and the table of `conversation.new` as `the table of "conversation.new"`. The key is the path of the value inside the document, such as `nodes.greeting.steps[0].text`, with steps, choices and texts counted from 0 as in JSON. In this table, `<key>` stands for that path and `<document>` for the name of the document. A file that is not valid JSON fails with the message of the JSON reader, which names the line and the column of the mistake.
+A mistake names the document and the key of the mistake, and the load or `conversation.newConversation` raises it. A file names itself by its path, such as `"dialogue/smith.conversation"`, and the table of `conversation.newConversation` as `the table of "conversation.newConversation"`. The key is the path of the value inside the document, such as `nodes.greeting.steps[0].text`, with steps, choices and texts counted from 0 as in JSON. In this table, `<key>` stands for that path and `<document>` for the name of the document. A file that is not valid JSON fails with the message of the JSON reader, which names the line and the column of the mistake.
 
 | Message | Cause |
 | --- | --- |
 | `The key "<key>" of <document> needs an object, not <value>.` | The document, its `variables`, a node, a step, a choice or a `set` is not an object. |
 | `The key "<key>" of <document> needs a list, not <value>.` | The `steps`, `choices` or `tags` are not a list. |
 | `The key "<key>" of <document> needs a text, not <value>.` | A `speaker`, a tag, a text of a list, the `text` of a choice, a `command`, an `if`, a `next` or a `jump` is not a text. |
-| `The file "<path>" lacks the key "<key>".`, or `The table of "conversation.new" lacks the key "<key>".` | The document has no `nodes`, or a choice has no `text`. |
+| `The file "<path>" lacks the key "<key>".`, or `The table of "conversation.newConversation" lacks the key "<key>".` | The document has no `nodes`, or a choice has no `text`. |
 | `The key "nodes" of <document> needs at least one node by name, not {}.` | The `nodes` are empty. |
 | `The key "<key>" of <document> has the unknown key "<name>". It takes <keys>.` | The document, a node, a step or a choice holds a key that it does not take, such as `colour`. |
 | `The key "<key>" of <document> leads to the node "<target>", which the conversation does not have.` | A `next` or a `jump` names a node that does not exist. |
@@ -203,20 +203,20 @@ An expression that cannot be read gives one of these errors, which the messages 
 ```lua
 local conversation = require('haylen.conversation')
 
-local ok, message = pcall(conversation.new, {nodes = {greeting = {choices = {{text = 'Buy.', ['if'] = 'gold >'}}}}})
-print(message) -- The key "nodes.greeting.choices[0].if" of the table of "conversation.new" is an expression that cannot be read. The expression "gold >" ends where a value belongs at character 7.
+local ok, message = pcall(conversation.newConversation, {nodes = {greeting = {choices = {{text = 'Buy.', ['if'] = 'gold >'}}}}})
+print(message) -- The key "nodes.greeting.choices[0].if" of the table of "conversation.newConversation" is an expression that cannot be read. The expression "gold >" ends where a value belongs at character 7.
 ```
 
 ## Functions
 
-### conversation.new(document)
+### conversation.newConversation(document)
 
 Reads a conversation from the Lua table `document`, in the format of the [files](#files), and returns a [`Conversation`](#conversation). The table becomes JSON first. A table whose keys run from 1 without gaps becomes a list, and any other table becomes an object. An empty table becomes an object, so leave out an empty `steps`, `choices` or `tags` instead of writing `{}`. A value that JSON cannot hold, such as a function, raises `A <type> cannot be converted to JSON.`. A mistake in the format raises one of the [file errors](#file-errors).
 
 ```lua
 local conversation = require('haylen.conversation')
 
-local talk = conversation.new({
+local talk = conversation.newConversation({
     variables = {name = 'Traveler'},
     nodes = {
         start = {
@@ -231,7 +231,7 @@ print(talk:start('start').line.text) -- Halt, Traveler.
 
 ## Conversation
 
-A `Conversation`, named `haylen.Conversation` in messages, is the graph of nodes that a file or [`conversation.new`](#conversationnewdocument) gives. It never changes, so one conversation can run in several walks at the same time. Reading a member that it does not have raises `The type "haylen.Conversation" has no member "<name>".`.
+A `Conversation`, named `haylen.Conversation` in messages, is the graph of nodes that a file or [`conversation.newConversation`](#conversationnewconversationdocument) gives. It never changes, so one conversation can run in several walks at the same time. Reading a member that it does not have raises `The type "haylen.Conversation" has no member "<name>".`.
 
 ### talk:start(node, options)
 

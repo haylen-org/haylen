@@ -186,14 +186,14 @@ return M
 TEST_F(ModuleReloadTest, KeepsEngineObjectsOfModuleFields) {
     start({{"source/world.lua", R"(
 local signal = require('haylen.signal')
-local M = {hit = signal.new('hit'), version = 1}
+local M = {hit = signal.newSignal('hit'), version = 1}
 function M.describe() return 'v1' end
 return M
 )"}, {"source/main.lua", "world = require('world') hit = world.hit"}});
 
     edit({{"source/world.lua", R"(
 local signal = require('haylen.signal')
-local M = {hit = signal.new('hit'), version = 1}
+local M = {hit = signal.newSignal('hit'), version = 1}
 function M.describe() return 'v2' end
 return M
 )"}});
@@ -420,7 +420,7 @@ TEST_F(ModuleReloadTest, HandsKeptValuesToTheNextLoad) {
 local hotReload = require('haylen.hotReload')
 local signal = require('haylen.signal')
 local player = hotReload.keep('player', function()
-    return {health = 100, healthChanged = signal.new('player.healthChanged')}
+    return {health = 100, healthChanged = signal.newSignal('player.healthChanged')}
 end)
 player.healthChanged:connect(function(health) heard = (heard or 0) + 1 end)
 function player:damage(amount)

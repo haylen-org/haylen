@@ -7,7 +7,7 @@ local Test = require('harness.test')
 local Navigation = haylen.class('Navigation', Test)
 
 Navigation.code = [[
-tabs = ui.navigationTabs{gui = self.gui, id = 'middle', owner = self, tabs = {
+tabs = ui.newNavigationTabs{gui = self.gui, id = 'middle', owner = self, tabs = {
     {id = 'places', root = function() return Places() end},
     {id = 'messages', root = function() return Messages() end}}}
 self.stack:push(Place(name))       -- Slides only the middle.
@@ -130,7 +130,7 @@ end
 -- The split lives in the GUI of this screen, so it shows and hides with the tab.
 function Messages:appear()
     if not self.split then
-        self.split = ui.navigationSplit{primary = {gui = self.gui, id = 'list'}, detail = {gui = self.gui, id = 'detail'}, root = People(self), placeholder = function() return Pick() end, collapsed = self.test.narrow, owner = self}
+        self.split = ui.newNavigationSplit{primary = {gui = self.gui, id = 'list'}, detail = {gui = self.gui, id = 'detail'}, root = People(self), placeholder = function() return Pick() end, collapsed = self.test.narrow, owner = self}
     end
     self:collapse(self.test.narrow)
 end
@@ -178,7 +178,7 @@ end
 
 function NewPost:appear()
     if not self.steps then
-        self.steps = ui.navigationStack{gui = self.gui, id = 'steps', root = Step(self.test, 1), owner = self}
+        self.steps = ui.newNavigationStack{gui = self.gui, id = 'steps', root = Step(self.test, 1), owner = self}
     end
 end
 
@@ -201,7 +201,7 @@ function Navigation:enter()
         focus = 'tab-places',
     }
     self.gui.sharedFocus = true
-    self.tabs = ui.navigationTabs{gui = self.gui, id = 'middle', owner = self, tabs = {
+    self.tabs = ui.newNavigationTabs{gui = self.gui, id = 'middle', owner = self, tabs = {
         {id = 'places', root = function() return Places(self) end},
         {id = 'messages', root = function() return Messages(self) end},
     }, onChange = function(event)

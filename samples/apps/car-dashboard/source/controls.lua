@@ -39,7 +39,7 @@ function Controls.new(owner, drive, map, media)
             return Console(item.id, self.drive, self.media, function() self:select('home') end)
         end}
     end
-    self.tabs = ui.navigationTabs{gui = self.gui, id = 'console', tabs = tabs, owner = owner, onChange = function(event)
+    self.tabs = ui.newNavigationTabs{gui = self.gui, id = 'console', tabs = tabs, owner = owner, onChange = function(event)
         self.gui:set('map-controls', {visible = event.selected == 'home'})
     end}
     return self

@@ -23,7 +23,7 @@ function OrdersTab:tree()
 end
 
 function OrdersTab:start()
-    self.split = ui.navigationSplit{primary = {gui = self.gui, id = 'list'}, detail = {gui = self.gui, id = 'detail'}, root = require('screens.orders')({tab = self}), placeholder = function() return Pick() end, collapsed = not self.wide, owner = self}
+    self.split = ui.newNavigationSplit{primary = {gui = self.gui, id = 'list'}, detail = {gui = self.gui, id = 'detail'}, root = require('screens.orders')({tab = self}), placeholder = function() return Pick() end, collapsed = not self.wide, owner = self}
 end
 
 -- A wide window keeps the order beside the list, and a narrow one hides the side of the order and works as one stack.

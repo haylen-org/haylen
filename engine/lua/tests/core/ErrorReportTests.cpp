@@ -111,7 +111,7 @@ end})
 )", "The tween failed.", 4},
     FailingCode{"signal", R"(local signal = require('haylen.signal')
 local timer = require('haylen.timer')
-local changed = signal.new('fault.changed')
+local changed = signal.newSignal('fault.changed')
 changed:connect(function()
     error('The signal handler failed.')
 end)

@@ -494,7 +494,7 @@ local frame = ui.mount(ui.splitter{
     ui.column{id = 'detail'},
 })
 
-split = ui.navigationSplit{
+split = ui.newNavigationSplit{
     primary = {gui = frame, id = 'list'},
     detail = {gui = frame, id = 'detail'},
     root = Inbox(),
@@ -4916,7 +4916,7 @@ Every function that changes a stack or a presentation takes a transition table a
 
 While the system asks for reduced motion, a slide and a rise cross fade instead. The screen that comes moves only once its GUI laid out with every picture it shows, waiting at most half a second, as the [navigation guide](../ui/navigation.md#what-a-stack-does) explains. A transition with another key raises `Unknown option "<key>".`, and a duration that is negative or not finite raises `The "duration" of a navigation transition is a finite number of seconds, 0 or more.`.
 
-### ui.navigationStack(options)
+### ui.newNavigationStack(options)
 
 Creates a stack of screens in the area of the node `id` of the mounted GUI `gui` and returns its [`NavigationStack`](#navigationstack). Only its top screen shows. The stack lives until it closes, its owner ends or its GUI unmounts.
 
@@ -4934,12 +4934,12 @@ A table with another key raises `Unknown option "<key>".`. A missing GUI raises 
 local ui = require('haylen.ui')
 
 local frame = ui.mount(ui.column{gap = 0, ui.row{height = 96, ui.label{id = 'title', text = 'Home'}}, ui.column{id = 'middle', grow = 1}}, {sharedFocus = true})
-local stack = ui.navigationStack{gui = frame, id = 'middle', root = Home(), onChange = function(event)
+local stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home(), onChange = function(event)
     frame:set('title', {text = event.top.title})
 end}
 ```
 
-### ui.navigationTabs(options)
+### ui.newNavigationTabs(options)
 
 Creates tabs that each keep a stack in the area of the node `id` of the mounted GUI `gui`, and returns their [`NavigationTabs`](#navigationtabs). The stack of a tab builds its root screen the first time the tab shows.
 
@@ -4955,13 +4955,13 @@ Creates tabs that each keep a stack in the area of the node `id` of the mounted 
 A list that is missing raises `Navigation tabs list their tabs in "tabs", each a table with an "id" and a "root" function.`, and a tab that is not a table raises `The item <n> of "tabs" of "navigationTabs" is invalid: table expected, got <type>.`. An `onChange` that is not a function raises `The option "onChange" of "navigationTabs" is invalid: function expected, got <type>.`. An empty list raises `Navigation tabs need at least one tab.`, a repeated id raises `The navigation tab "<id>" is given more than once.`, a selected id that no tab has raises `There is no navigation tab with the id "<id>".` a tab without an id raises `Every navigation tab needs an id.`, a root that is not a function raises `The "root" option is a function that returns a screen.` and a root that returns no screen raises `A screen is a table with a "build" method, not <type>.`.
 
 ```lua
-local tabs = ui.navigationTabs{gui = frame, id = 'middle', tabs = {
+local tabs = ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {
     {id = 'home', root = function() return Home() end},
     {id = 'library', root = function() return Library() end},
 }}
 ```
 
-### ui.navigationSplit(options)
+### ui.newNavigationSplit(options)
 
 Creates a list and its detail and returns their [`NavigationSplit`](#navigationsplit). Expanded, the list shows in the `primary` area and the detail in the `detail` area. Collapsed, the detail screens move on top of the list in the `primary` area.
 
@@ -4977,7 +4977,7 @@ Creates a list and its detail and returns their [`NavigationSplit`](#navigations
 A missing area raises `A navigation split names the area of its list with "primary", such as {gui = frame, id = "list"}.` or the same sentence for `detail`, a missing root raises `A screen is a table with a "build" method, not nil.` and a placeholder that is not a function raises `The "placeholder" option is a function that returns a screen.`.
 
 ```lua
-local split = ui.navigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = Inbox(), placeholder = function() return Pick() end}
+local split = ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = Inbox(), placeholder = function() return Pick() end}
 split:showDetail(Chat(person))
 ```
 
@@ -5168,7 +5168,7 @@ local frame = ui.mount(ui.column{gap = 0, ui.column{id = 'middle', grow = 1}, ui
 ui.setMessageArea{gui = frame, id = 'middle'}
 ```
 
-### ui.router(options)
+### ui.newRouter(options)
 
 Creates the routes of the app and returns its [`Router`](#router). A route turns a link or a location, such as `music://artist/42` or `artist/42`, into the state of the navigation: the tab, the screens of its stack, the detail of a split and the presentations. The [navigation guide](../ui/navigation.md#routes-for-links) explains how routes build the state and how the router keeps it.
 
@@ -5191,7 +5191,7 @@ Creates the routes of the app and returns its [`Router`](#router). A route turns
 | `query` | table | The query parameters the route reads and their types, such as `{sort = 'string', page = 'integer'}`. A link may leave them out, and the route ignores the others. Another value raises `The option "query" of "<function>" is invalid: table expected, got <type>.`. |
 | `tab` | string | The tab the route shows in. Without it, the route shows in the selected tab. |
 | `parent` | string | The route whose screens lie under the screen of this one, made from the same parameters, so the stack holds what the person would have reached by hand. |
-| `detail` | boolean | Shows the screen as the detail of the [split](#uinavigationsplitoptions) that the screen under it holds. |
+| `detail` | boolean | Shows the screen as the detail of the [split](#uinewnavigationsplitoptions) that the screen under it holds. |
 | `present` | table | Presents the screen with these [options of `ui.present`](#uipresentscreen-options) instead of showing it in a stack. |
 | `screen` | function | Makes the screen from the table of the parameters. A route without it selects its tab and shows the root of the tab. |
 
@@ -5200,7 +5200,7 @@ A table with another key raises `Unknown option "<key>".`. A missing list raises
 ```lua
 local ui = require('haylen.ui')
 
-local router = ui.router{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, restore = true, routes = {
+local router = ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, restore = true, routes = {
     {name = 'home', path = 'home', tab = 'home'},
     {name = 'search', path = 'search', tab = 'search', query = {q = 'string'}, screen = function(parameters) return Search(parameters.q) end},
     {name = 'artist', path = 'artist/{id}', tab = 'search', screen = function(parameters) return Artist(parameters.id) end},

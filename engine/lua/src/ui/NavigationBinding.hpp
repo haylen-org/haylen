@@ -99,7 +99,7 @@ class NavigationBinding final {
     // Ties a presentation that Lua made to its owner, connects its handlers, keeps the promise of its result in its userdata and pushes the userdata.
     static void finishPresentation(lua_State* L, const std::shared_ptr<haylen::ui::Presentation>& presentation, int owner, int dismissHandler, int detentHandler);
 
-    // Reads a route of `ui.router` from the table at the index.
+    // Reads a route of `ui.newRouter` from the table at the index.
     [[nodiscard]] static haylen::ui::Router::Route readRoute(lua_State* L, int index);
 
     // Pushes the promise of the result of the presentation or message userdata at the index, which settles once it left, making it the first time it is asked for.

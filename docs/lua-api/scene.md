@@ -793,7 +793,7 @@ local haylen = require('haylen')
 local scene = require('haylen.scene')
 local signal = require('haylen.signal')
 
-local scoreChanged = signal.new('scoreChanged')
+local scoreChanged = signal.newSignal('scoreChanged')
 
 local profile = {}
 
