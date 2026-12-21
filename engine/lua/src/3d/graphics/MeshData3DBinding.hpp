@@ -1,5 +1,8 @@
 #pragma once
 
+#include <array>
+#include <string_view>
+
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -25,6 +28,8 @@ class MeshData3DBinding final {
     static int create(lua_State* L);
 
   private:
+    static constexpr std::array<std::string_view, 3> kDisplacementFields{"scale", "midlevel", "texCoord"};
+
     static int copy(lua_State* L);
     static int attribute(lua_State* L);
     static int indices(lua_State* L);
@@ -36,6 +41,7 @@ class MeshData3DBinding final {
     static int morphTargetCount(lua_State* L);
     static int generateNormals(lua_State* L);
     static int generateTangents(lua_State* L);
+    static int displace(lua_State* L);
     static int removeDegenerateTriangles(lua_State* L);
     static int recomputeBounds(lua_State* L);
 };

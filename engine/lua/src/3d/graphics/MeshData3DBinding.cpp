@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include "3d/graphics/Mesh3DBinding.hpp"
+#include "graphics/ImageBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -137,6 +138,20 @@ int MeshData3DBinding::generateTangents(lua_State* L) {
     return 0;
 }
 
+int MeshData3DBinding::displace(lua_State* L) {
+    MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    const haylen::graphics::Image& heights = lua::Userdata::check<haylen::graphics::Image>(L, 2);
+    MeshData3D::Displacement options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kDisplacementFields})) {
+        fields->read("scale", options.scale);
+        fields->read("midlevel", options.midlevel);
+        fields->read("texCoord", options.texCoord);
+    }
+
+    data.displace(heights, options);
+    return 0;
+}
+
 int MeshData3DBinding::removeDegenerateTriangles(lua_State* L) {
     lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<MeshData3D>(L, 1).removeDegenerateTriangles()));
     return 1;
@@ -148,7 +163,7 @@ int MeshData3DBinding::recomputeBounds(lua_State* L) {
 }
 
 void MeshData3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<MeshData3D>(L).property("vertexCount", &lua::Binding::method<&MeshData3D::getVertexCount>).property("indexCount", &lua::Binding::method<&MeshData3D::getIndexCount>).property("morphTargetCount", &lua::Binding::native<&morphTargetCount>).property("submeshes", &lua::Binding::native<&submeshes>).property("lods", &lua::Binding::native<&lods>).property("box", &lua::Binding::native<&box>).property("sphere", &lua::Binding::native<&sphere>).function("copy", &lua::Binding::native<&copy>).function("attribute", &lua::Binding::native<&attribute>).function("indices", &lua::Binding::native<&indices>).function("has", &lua::Binding::native<&has>).function("generateNormals", &lua::Binding::native<&generateNormals>).function("generateTangents", &lua::Binding::native<&generateTangents>).function("removeDegenerateTriangles", &lua::Binding::native<&removeDegenerateTriangles>).function("recomputeBounds", &lua::Binding::native<&recomputeBounds>).install();
+    lua::ClassBuilder<MeshData3D>(L).property("vertexCount", &lua::Binding::method<&MeshData3D::getVertexCount>).property("indexCount", &lua::Binding::method<&MeshData3D::getIndexCount>).property("morphTargetCount", &lua::Binding::native<&morphTargetCount>).property("submeshes", &lua::Binding::native<&submeshes>).property("lods", &lua::Binding::native<&lods>).property("box", &lua::Binding::native<&box>).property("sphere", &lua::Binding::native<&sphere>).function("copy", &lua::Binding::native<&copy>).function("attribute", &lua::Binding::native<&attribute>).function("indices", &lua::Binding::native<&indices>).function("has", &lua::Binding::native<&has>).function("generateNormals", &lua::Binding::native<&generateNormals>).function("generateTangents", &lua::Binding::native<&generateTangents>).function("displace", &lua::Binding::native<&displace>).function("removeDegenerateTriangles", &lua::Binding::native<&removeDegenerateTriangles>).function("recomputeBounds", &lua::Binding::native<&recomputeBounds>).install();
 }
 
 } // namespace haylen::lua::graphics3d

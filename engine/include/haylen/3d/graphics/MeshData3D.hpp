@@ -13,6 +13,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Sphere3D.hpp"
@@ -58,6 +59,13 @@ class MeshData3D final {
     struct Lod {
         float screenSize = 0.5F;
         std::vector<Submesh> submeshes{};
+    };
+
+    // How a height image moves the vertices: the distance in meters that white moves a vertex along its normal, the height that leaves a vertex in place, from 0 to 1, and the set of texture coordinates that reads the image.
+    struct Displacement {
+        float scale = 0.1F;
+        float midlevel = 0.0F;
+        int texCoord = 0;
     };
 
     // Where one attribute lies in each vertex of interleaved bytes, at its offset in bytes from the start of the vertex.
@@ -123,6 +131,9 @@ class MeshData3D final {
     // Gives each corner of the triangles the normal of the faces around its position whose normals lie within the smoothing angle of its own face, each weighted by the angle of its corner there, so edges sharper than the angle stay sharp. A vertex whose corners take different normals splits into a vertex for each normal. The tangents go, since they follow the normals. Throws `std::invalid_argument` as `validate` does, and for an angle outside 0 to pi.
     void generateNormals(float smoothingAngle);
 
+    // Moves each vertex along its normal by the red of the height image at its texture coordinates, read between the four nearest pixels and repeated past the edges, so the relief changes the shape of the mesh, its depth and its shadows, as a terrain from a height map or the stones of a wall do. The vertices at one position move together, along the mean of their normals and by the mean of their heights, so the edges that split vertices by their normals or texture coordinates stay closed. The normals and tangents go, since the faces turn, so a mesh that draws lit takes `generateNormals` after it, and the bounds follow. Throws `std::invalid_argument` as `validate` does, for a mesh without normals or the set of texture coordinates, an empty image, a scale or a midlevel that is not finite, or a set other than 0 and 1.
+    void displace(const graphics::Image& heights, const Displacement& options);
+
     // Computes the tangents of the vertices in the MikkTSpace convention from the positions, the normals and the first texture coordinates, the convention that normal maps are baked in, splitting a vertex whose corners take different tangents. The bitangent runs up the image, against the second coordinate, as the normal textures of glTF take it, so a mapping that is not mirrored takes a handedness of 1. Throws `std::invalid_argument` as `validate` does, and for a mesh without normals or first texture coordinates.
     void generateTangents();
 
@@ -132,6 +143,13 @@ class MeshData3D final {
     [[nodiscard]] static std::pair<math::Box3D, math::Sphere3D> computeBounds(std::span<const math::Vec3> points);
 
   private:
+    // The sum of the normals and heights of the vertices at one position, which a displacement moves together.
+    struct DisplacedPosition {
+        math::Vec3 normal;
+        float height = 0.0F;
+        int count = 0;
+    };
+
     // The value of one attribute at each corner of the triangles.
     struct CornerValue {
         std::uint32_t vertex = 0;
@@ -139,6 +157,8 @@ class MeshData3D final {
     };
 
     [[nodiscard]] std::size_t getCount(Semantic semantic) const noexcept;
+    [[nodiscard]] static float readHeight(const graphics::Image& heights, math::Vec2 coordinates) noexcept;
+    [[nodiscard]] static int wrapPixel(float value, int size) noexcept;
     void readValue(Semantic semantic, std::size_t vertex, const std::byte* source);
     void resizeAttribute(Semantic semantic, std::size_t count);
     void checkFinite() const;

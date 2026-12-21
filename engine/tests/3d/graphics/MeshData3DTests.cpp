@@ -5,11 +5,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics3d {
@@ -138,6 +140,31 @@ TEST_F(MeshData3DTest, BoundsEveryPosition) {
     EXPECT_EQ(mesh.box.max, (math::Vec3{1.0F, 1.0F, 0.0F}));
     EXPECT_EQ(mesh.sphere.center, (math::Vec3{0.5F, 0.5F, -0.5F}));
     EXPECT_NEAR(mesh.sphere.radius, std::sqrt(0.75F), 1e-6F);
+}
+
+// A height image moves each vertex along its normal by the red at its texture coordinates, and the vertices at one position move together along the mean of their normals, so an edge that splits them stays closed.
+TEST_F(MeshData3DTest, DisplacesItsVerticesByAHeightImageAndKeepsSplitEdgesClosed) {
+    const graphics::Image heights = graphics::Image::fromRendered({255, 255, 255, 255, 0, 0, 0, 255}, 2, 1);
+    MeshData3D mesh;
+    mesh.positions = {{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    mesh.normals = {{0.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F}};
+    mesh.uv0 = {{0.25F, 0.5F}, {0.25F, 0.5F}, {0.75F, 0.5F}, {0.75F, 0.5F}};
+    mesh.indices = {0, 2, 3, 1, 2, 3};
+
+    mesh.displace(heights, {.scale = 0.2F});
+    const float along = 0.2F / std::sqrt(2.0F);
+    EXPECT_NEAR(mesh.positions[0].x, along, 1e-6F);
+    EXPECT_NEAR(mesh.positions[0].z, along, 1e-6F);
+    EXPECT_EQ(mesh.positions[0], mesh.positions[1]);
+    EXPECT_EQ(mesh.positions[2], (math::Vec3{1.0F, 0.0F, 0.0F}));
+    EXPECT_TRUE(mesh.normals.empty());
+    EXPECT_NEAR(mesh.box.max.z, along, 1e-6F);
+
+    MeshData3D bare = square();
+    EXPECT_THROW(bare.displace(heights, {}), std::invalid_argument);
+    bare.normals.assign(bare.positions.size(), math::Vec3{0.0F, 0.0F, 1.0F});
+    EXPECT_THROW(bare.displace(heights, {.texCoord = 1}), std::invalid_argument);
+    EXPECT_THROW(bare.displace(heights, {.midlevel = std::numeric_limits<float>::infinity()}), std::invalid_argument);
 }
 
 // Interleaved bytes of positions and texture coordinates, and indices of 16 bits, read into the arrays of the attributes.

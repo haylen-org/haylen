@@ -111,6 +111,14 @@ TEST_F(Mesh3DTest, EditsTheDataOfAMeshAndTheBoundsOfAMesh) {
     EXPECT_NE(lua("strip:setBounds(m.box3d({1, 1, 1}, {0, 0, 0}))").find("The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner."), std::string::npos);
 }
 
+// A height image moves the vertices of mesh data along their normals, which go since the faces turn.
+TEST_F(Mesh3DTest, DisplacesItsDataByAHeightImage) {
+    fixture.runLua("graphics = require('haylen.graphics') up = m.vec3(0, 0, 1) data = graphics3d.newMeshData({positions = square.positions, normals = {up, up, up, up}, uv0 = square.uv0, indices = square.indices}) data:displace(graphics.newImage(2, 2, '#FFFFFFFF'), {scale = 0.5})");
+    EXPECT_EQ(lua("return data:attribute('position')[1].z .. ' ' .. tostring(data:has('normal'))"), "0.5 false");
+    EXPECT_NE(lua("data:displace(graphics.newImage(2, 2), {lift = 1})").find("Unknown option \"lift\"."), std::string::npos);
+    EXPECT_NE(lua("data:displace(graphics.newImage(2, 2))").find("A displacement moves the vertices along their normals by the texture coordinates 0, which the mesh lacks."), std::string::npos);
+}
+
 // The steps of the data run on the workers and the mesh reaches the GPU on the frame thread, while data that breaks the rules rejects the promise with the sentence of `newMesh`.
 TEST_F(Mesh3DTest, MakesAMeshOnTheWorkers) {
     // clang-format off

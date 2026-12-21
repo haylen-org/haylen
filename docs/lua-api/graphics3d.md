@@ -1734,6 +1734,24 @@ local gem = graphics3d.primitives.icosahedron({subdivisions = 1})
 gem:generateNormals(0)
 ```
 
+### data:displace(image, options)
+
+Moves each vertex of the data along its normal by the red of the [`Image`](graphics.md#image) `image` at its texture coordinates, read between the four nearest pixels and repeated past the edges, as the [meshes guide](../3d/meshes.md#displacement) explains. The vertices at one position move together, so the edges where vertices split stay closed, and the normals and tangents go, since the faces turn. The table `options` is optional:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `scale` | number | `0.1` | The meters that white moves a vertex. |
+| `midlevel` | number | `0` | The height from 0 to 1 that leaves a vertex in place, so `0.5` moves darker vertices inward. |
+| `texCoord` | integer | `0` | The set of texture coordinates that reads the image, `0` or `1`. |
+
+Data without normals or that set of texture coordinates raises `A displacement moves the vertices along their normals by the texture coordinates <set>, which the mesh lacks. Give the mesh normals and those texture coordinates.`, another set raises `A displacement reads the texture coordinates 0 or 1.`, an image without pixels raises `A displacement reads a height image with pixels.`, a scale or a midlevel that is not finite raises `The scale and the midlevel of a displacement must be finite numbers.`, and an unknown key raises `Unknown option "<key>".`
+
+```lua
+local ground = graphics3d.primitives.plane({size = m.vec2(40, 40), widthSegments = 128, depthSegments = 128})
+ground:displace(heights, {scale = 6, midlevel = 0.5})
+ground:generateNormals(math.pi)
+```
+
 ### data:generateTangents()
 
 Generates the tangents of the data in the MikkTSpace convention from its positions, normals and first texture coordinates, as the option `generateTangents` of `graphics3d.newMesh` does.

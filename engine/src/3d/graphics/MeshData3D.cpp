@@ -193,6 +193,75 @@ std::size_t MeshData3D::removeDegenerateTriangles() {
     return removed;
 }
 
+void MeshData3D::displace(const graphics::Image& heights, const Displacement& options) {
+    validate();
+    if (options.texCoord != 0 && options.texCoord != 1) {
+        throw std::invalid_argument("A displacement reads the texture coordinates 0 or 1.");
+    }
+
+    const std::vector<math::Vec2>& coordinates = options.texCoord == 1 ? uv1 : uv0;
+    if (normals.empty() || coordinates.empty()) {
+        throw std::invalid_argument(std::format("A displacement moves the vertices along their normals by the texture coordinates {}, which the mesh lacks. Give the mesh normals and those texture coordinates.", options.texCoord));
+    }
+
+    if (heights.isEmpty()) {
+        throw std::invalid_argument("A displacement reads a height image with pixels.");
+    }
+
+    if (!(std::isfinite(options.scale) && std::isfinite(options.midlevel))) {
+        throw std::invalid_argument("The scale and the midlevel of a displacement must be finite numbers.");
+    }
+
+    // The vertices at one position move as one, so the mesh stays closed where its vertices split.
+    std::unordered_map<CornerKey3D, DisplacedPosition, CornerKey3D::Hash> groups;
+    groups.reserve(positions.size());
+    for (std::size_t vertex = 0; vertex < positions.size(); ++vertex) {
+        DisplacedPosition& group = groups[CornerKey3D::ofPosition(positions[vertex])];
+        group.normal += normals[vertex];
+        group.height += readHeight(heights, coordinates[vertex]);
+        ++group.count;
+    }
+
+    for (math::Vec3& position : positions) {
+        const DisplacedPosition& group = groups.at(CornerKey3D::ofPosition(position));
+        const float length = group.normal.getLength();
+        if (length > 0.0F) {
+            const float height = group.height / static_cast<float>(group.count);
+            position += group.normal / length * ((height - options.midlevel) * options.scale);
+        }
+    }
+
+    normals.clear();
+    tangents.clear();
+    recomputeBounds();
+}
+
+// The red of the image between the four pixels nearest to the coordinates, which repeat past the edges, with the first row at the top as glTF lays an image out.
+float MeshData3D::readHeight(const graphics::Image& heights, math::Vec2 coordinates) noexcept {
+    const int width = heights.getWidth();
+    const int height = heights.getHeight();
+    const float column = coordinates.x * static_cast<float>(width) - 0.5F;
+    const float row = coordinates.y * static_cast<float>(height) - 0.5F;
+    const float left = std::floor(column);
+    const float top = std::floor(row);
+    const float across = column - left;
+    const float down = row - top;
+    const int x0 = wrapPixel(left, width);
+    const int x1 = wrapPixel(left + 1.0F, width);
+    const int y0 = wrapPixel(top, height);
+    const int y1 = wrapPixel(top + 1.0F, height);
+    const float upper = std::lerp(heights.getPixel(x0, y0).r, heights.getPixel(x1, y0).r, across);
+    const float lower = std::lerp(heights.getPixel(x0, y1).r, heights.getPixel(x1, y1).r, across);
+    return std::lerp(upper, lower, down);
+}
+
+int MeshData3D::wrapPixel(float value, int size) noexcept {
+    const auto extent = static_cast<float>(size);
+    const float wrapped = std::fmod(value, extent);
+    const auto whole = static_cast<int>(wrapped < 0.0F ? wrapped + extent : wrapped);
+    return std::min(whole, size - 1);
+}
+
 // Corners at one position take the faces around it, so the seams of the texture coordinates stay smooth, and a corner of a degenerate triangle, which has no face of its own, takes every face around it.
 void MeshData3D::generateNormals(float smoothingAngle) {
     validate();

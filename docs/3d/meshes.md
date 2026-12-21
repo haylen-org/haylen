@@ -72,6 +72,23 @@ print(box.vertexCount) -- 24
 
 A normal map needs tangents, and `generateTangents` computes them from the positions, the normals and the first texture coordinates in the MikkTSpace convention, the convention that the tools that bake normal maps use, so the details of the map land where the tool baked them. The tangent runs along the first texture coordinate and the bitangent up the image, against the second coordinate, which runs down the image as in glTF, so the handedness in `w` is 1 for a mapping that is not mirrored. A vertex whose corners take different tangents splits too. Generate the normals first, since generating normals drops the tangents, which follow them.
 
+## Displacement
+
+A height image can move the vertices of mesh data on the CPU with `displace`, which changes the shape itself, so the silhouette, the depth, the shadows and the collisions of the mesh show the relief, as a terrain from a height map or the stones of a wall need. Each vertex moves along its normal by the red of the image at its texture coordinates, read between the four nearest pixels and repeated past the edges: `scale` meters for white, minus the `midlevel`, the height that leaves a vertex in place. The vertices at one position move together, along the mean of their normals and by the mean of their heights, so the edges where a box or a seam of the texture splits its vertices stay closed. The faces turn, so the normals and tangents go, and a mesh that draws lit generates them again. The relief follows the vertices, so a flat plane needs enough segments to show it.
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local ground = graphics3d.primitives.plane({size = m.vec2(40, 40), widthSegments = 128, depthSegments = 128})
+ground:displace(graphics.decodeImage(assets.bytes('terrain/heights.png')), {scale = 6, midlevel = 0.5})
+ground:generateNormals(math.pi)
+ground:generateTangents()
+local mesh = graphics3d.newMesh(ground)
+```
+
 ## On the GPU
 
 `graphics3d.newMesh` takes the mesh to the GPU. The vertex buffers hold the positions, normals, tangents, texture coordinates and colors as 32-bit floats. With `layout` set to `'interleaved'`, the default, one buffer holds every attribute of each vertex in turn. With `'separatePositions'`, the positions live in a buffer of their own, which a pass that reads only positions, such as a pass of depth or of shadows, reads alone. A skin and morph targets reach the GPU too, as [skinned and morphed meshes](#skinned-and-morphed-meshes) explains. `graphics3d.newMeshAsync` takes the same arguments and runs the steps and the checks of the data on the workers, so a large mesh that generates its normals and tangents holds no frame, and its promise resolves with the mesh once its buffers reached the GPU.
