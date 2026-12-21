@@ -1,8 +1,6 @@
--- Every component that asks for a scroll bar, side by side, each with its bar in a lane of its own a gap away from its content: a scroll in both directions, a recycled collection, a list, a tree and a table in a scroll, a text area and an immediate window, at the scale picked here, beside a scroll that shows no bar, as areas do by default.
+-- Every component that asks for a scroll bar, side by side, each with its bar in a lane of its own a gap away from its content: a scroll in both directions, a recycled collection, a list, a tree and a table in a scroll, and a text area, at the scale picked here, beside a scroll that shows no bar, as areas do by default.
 local haylen = require('haylen')
-local imgui = require('haylen.imgui')
 local ui = require('haylen.ui')
-local viewport = require('haylen.viewport')
 
 local Test = require('harness.test')
 local layout = require('categories.interface.layout')
@@ -57,7 +55,6 @@ end
 
 function ScrollBars:enter()
     self.started = {mode = ui.scaleMode(), factor = ui.scale()}
-    self.immediate = ScrollBars.lines('Immediate line', 40)
     self:frame{
         hint = 'Pick a scale and look at every bar, whose lane runs beside the content. The last card shows a scroll without a bar, whose rows take the whole width. The wheel, a finger, a thumb and a press on a track scroll each one.',
         code = ScrollBars.code,
@@ -112,9 +109,6 @@ function ScrollBars:cards()
             ui.table{columns = {{text = 'Player'}, {text = 'Score', width = 120, align = 'end'}}, rows = {{id = 'ana', cells = {'Ana', 1200}}, {id = 'bia', cells = {'Bia', 950}}, {id = 'caio', cells = {'Caio', 870}}}},
         }},
     })
-    local immediate = layout.section('Immediate window', {
-        ui.spacer{id = 'immediate', height = 150},
-    })
     local textArea = layout.section('Component "textArea"', {
         ui.textArea{rows = 4, scrollbar = true, value = 'A line of the diary long enough to wrap onto the next line of the field\n' .. table.concat(ScrollBars.lines('A line of the diary', 24), '\n')},
     })
@@ -125,7 +119,7 @@ function ScrollBars:cards()
     return {
         ui.column{gap = 16, scroll, noGap},
         ui.column{gap = 16, collection, lists},
-        ui.column{gap = 16, immediate, textArea},
+        ui.column{gap = 16, textArea},
         ui.column{gap = 16, plain},
     }
 end
@@ -148,28 +142,6 @@ function ScrollBars:update(dt)
     local gap = math.max(ui.themeMetric('scrollbarGap'), ScrollBars.minimumGap / points)
     self:status(string.format('The %s mode at a factor of %.2f draws %.2f design units and %.2f points for each UI unit.', ui.scaleMode(), factor, scale, points))
     self:set('gap', {text = string.format('The gap is %.1f UI units, %.1f points on this screen.', gap, gap * points)})
-end
-
--- The immediate window covers the space of its card while the card shows whole, and scrolls a child without a border inside it.
-function ScrollBars:ui()
-    local bounds = self.gui and self.gui:bounds('immediate')
-    local cards = self.gui and self.gui:bounds('cards')
-    if not bounds or not cards or bounds.y < cards.y or bounds.y + bounds.height > cards.y + cards.height then
-        return
-    end
-    local _, scale = ui.scale()
-    local visible = viewport.visibleRect()
-    imgui.setNextWindowPos((bounds.x - visible.x) / scale, (bounds.y - visible.y) / scale, true)
-    imgui.setNextWindowSize(bounds.width / scale, bounds.height / scale, true)
-    if imgui.beginWindow('Immediate window', {noResize = true, noMove = true}) then
-        if imgui.beginChild('lines', 0, 0) then
-            for _, line in ipairs(self.immediate) do
-                imgui.text(line)
-            end
-        end
-        imgui.endChild()
-    end
-    imgui.endWindow()
 end
 
 return ScrollBars

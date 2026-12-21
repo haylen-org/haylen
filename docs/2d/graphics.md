@@ -386,7 +386,7 @@ This table shows which program and texture each kind of draw uses, so you can te
 | `graphics2d.drawLight` | light, one draw call for each run of matching lights, into the light map | The light texture, the surface and info targets and the shadow atlas. |
 | `graphics2d.drawMetaballs` | sprite into its field, then metaball, one draw call each | The field. |
 | `graphics2d.drawImageBlend` and the shader-based scene transitions | blend, one draw call each | Both images. |
-| `haylen.ui` and `haylen.imgui` | mesh, one clip rectangle per ImGui command | The UI textures. |
+| `haylen.ui` | mesh, one clip rectangle per ImGui command | The UI textures. |
 
 ```lua
 local assets = require('haylen.assets')

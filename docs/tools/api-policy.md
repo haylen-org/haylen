@@ -47,7 +47,7 @@ graphics2d.drawCircle(320, 180, 24, '#FFE0A040', {layer = 2, blend = 'additive'}
 
 ### Returns
 
-- A function returns one value, or a few values whose meaning and order never change, such as a width and a height, a value and an error message, or a changed flag and a new value in `haylen.imgui`.
+- A function returns one value, or a few values whose meaning and order never change, such as a width and a height, a value and an error message.
 - Anything that describes a thing, such as what holds the focus or a hit of a ray cast, is a table with named fields. So it gains fields without changing the ones that apps read.
 - Lists are Lua sequences. A list whose items describe things holds tables.
 - C++ returns structs for the same reason, and a struct gains members with defaults.

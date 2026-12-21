@@ -22,7 +22,6 @@
 #include "modules/Graphics3DModule.hpp"
 #include "modules/GraphicsModule.hpp"
 #include "modules/HotReloadModule.hpp"
-#include "modules/ImGuiModule.hpp"
 #include "modules/InputModule.hpp"
 #include "modules/JobsModule.hpp"
 #include "modules/Lighting2DModule.hpp"
@@ -111,7 +110,6 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<Terrain3DModule>());
     modules.add(std::make_unique<Particles3DModule>());
     modules.add(std::make_unique<UiModule>());
-    modules.add(std::make_unique<ImGuiModule>());
     modules.add(std::make_unique<NetModule>());
     modules.add(std::make_unique<BridgeModule>());
     modules.add(std::make_unique<SystemModule>());

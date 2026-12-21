@@ -1,6 +1,6 @@
 # 📖 `haylen.ui`
 
-The module `haylen.ui` builds the interface that players see, such as menus, HUDs, settings screens, dialogs and touch controls. You describe a tree of themed components, mount it once and then change its nodes by id. This page lists every component kind with its properties and events, and every function, type and error of the module. The [UI guide](../ui/ui.md) teaches how to build a GUI step by step. For debug windows that you rebuild every frame, use [`haylen.imgui`](imgui.md) instead.
+The module `haylen.ui` builds the interface that players see, such as menus, HUDs, settings screens, dialogs and touch controls. You describe a tree of themed components, mount it once and then change its nodes by id. This page lists every component kind with its properties and events, and every function, type and error of the module. The [UI guide](../ui/ui.md) teaches how to build a GUI step by step.
 
 ```lua
 local ui = require('haylen.ui')
@@ -2519,7 +2519,7 @@ ui.mount(ui.stack{width = 1200, height = 700,
 
 ### Scroll bars
 
-Areas that scroll show no scroll bar by default. A finger, the wheel, the trackpad and the focus scroll them, and their fades show where the content continues. A `scroll`, a `collection` and a `textArea` show a bar with `scrollbar = true`, which an app asks for only where the position in the content matters, as the [design guidelines](../ui/ui.md#design-guidelines) explain. The popups of `combo`, `menuButton`, `contextMenu`, `colorField`, `datePicker` and `timePicker` and the body of `dialog` never show one. The windows of [`haylen.imgui`](imgui.md) and of the debug tools keep their bars, as tools with long lists.
+Areas that scroll show no scroll bar by default. A finger, the wheel, the trackpad and the focus scroll them, and their fades show where the content continues. A `scroll`, a `collection` and a `textArea` show a bar with `scrollbar = true`, which an app asks for only where the position in the content matters, as the [design guidelines](../ui/ui.md#design-guidelines) explain. The popups of `combo`, `menuButton`, `contextMenu`, `colorField`, `datePicker` and `timePicker` and the body of `dialog` never show one. The windows of the debug tools keep their bars, as tools with long lists.
 
 A bar runs in a lane of its own along the end edge of its area. The bar never covers the content and never touches it. For content that scrolls up and down, the end edge is the right edge, or the left one in a right-to-left interface. For content that scrolls sideways, it is the bottom edge.
 
@@ -2706,11 +2706,11 @@ print(set, drawn)
 
 ## Themes
 
-A theme holds every color, metric, font, surface and sound the components use. The engine ships the themes `dark`, which is active at start, and `light`. Each has a high contrast theme, `darkHighContrast` and `lightHighContrast`, which the UI draws instead while the system asks for higher contrast. The theme `debug` draws the windows of the debug tools, so no theme of an app takes that name. An app adds its own themes from JSON files or Lua tables. The active theme also styles the windows of [`haylen.imgui`](imgui.md). The [UI guide](../ui/ui.md#give-it-a-look) explains how to design a theme.
+A theme holds every color, metric, font, surface and sound the components use. The engine ships the themes `dark`, which is active at start, and `light`. Each has a high contrast theme, `darkHighContrast` and `lightHighContrast`, which the UI draws instead while the system asks for higher contrast. The theme `debug` draws the windows of the debug tools, so no theme of an app takes that name. An app adds its own themes from JSON files or Lua tables. The [UI guide](../ui/ui.md#give-it-a-look) explains how to design a theme.
 
 ### ui.setTheme(name, options)
 
-Switches every GUI and every [`haylen.imgui`](imgui.md) window to the registered theme `name`, at once or through a transition. Only the kinds of nodes that read a value that changed draw again, and the focus, the scroll and the selection stay. An unknown name raises `The UI has no theme named "<name>".`. The [styles guide](../ui/styles.md#switching-themes) explains the transition.
+Switches every GUI to the registered theme `name`, at once or through a transition. Only the kinds of nodes that read a value that changed draw again, and the focus, the scroll and the selection stay. An unknown name raises `The UI has no theme named "<name>".`. The [styles guide](../ui/styles.md#switching-themes) explains the transition.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -3077,7 +3077,7 @@ Metrics size the parts of the components. Both built-in themes share these value
 | `toastWidth` | `560` | The widest a toast grows at a text scale of 1, and the width of snackbars, banners and the messages of a deck. |
 | `tooltipWidth` | `520` | The width at which tooltips wrap. |
 | `settingsLabelWidth` | `420` | The width of the label column of settings rows. |
-| `caretWidth` | `2` | The width of the text cursor in fields and [`haylen.imgui`](imgui.md) inputs. |
+| `caretWidth` | `2` | The width of the text cursor in fields. |
 | `circularProgressSize` | `72` | The size of circular progress indicators without a size. |
 | `circularProgressThickness` | `8` | The width of the ring of circular progress indicators without a thickness. |
 | `slotSize` | `96` | The size of the slots of slot grids without a slot size. |
@@ -3134,7 +3134,7 @@ A role that sets `bold` or `italic` draws with that face of its font, when the f
 
 A role joins letters such as f and i into the ligatures of its font, as prose takes them. A role with `ligatures = false` keeps a glyph for every letter. The `monospace` role does that, so code keeps its letters, and a `style` can do it for one node, such as a title that names a function or a list of keys. Labels and rich text of the `monospace` role also lay their text out as [code](../graphics/text.md#code), which breaks lines only between tokens, so a string or a path in a line of code never splits while it fits on a line.
 
-The size of a role is the size of its em square in UI units. The em square is the square that the designer of a font draws every letter in, and it is what a font size means in every module of the engine and in design tools. So two fonts at one size draw their letters at one scale, whatever their ascents and descents, and a type scale works with any font without converting its sizes. A line of a role is as tall as its face from ascent to descent at that size, plus the line gap of the font. So a font with tall ascenders or deep descenders gets taller lines, not smaller letters. The function [`ui.themeFont`](#uithemefontrole) reports that height as `lineHeight`. The components and the `richText` of a role draw at that size, and the windows of [`haylen.imgui`](imgui.md) take the size of `body`.
+The size of a role is the size of its em square in UI units. The em square is the square that the designer of a font draws every letter in, and it is what a font size means in every module of the engine and in design tools. So two fonts at one size draw their letters at one scale, whatever their ascents and descents, and a type scale works with any font without converting its sizes. A line of a role is as tall as its face from ascent to descent at that size, plus the line gap of the font. So a font with tall ascenders or deep descenders gets taller lines, not smaller letters. The function [`ui.themeFont`](#uithemefontrole) reports that height as `lineHeight`. The components and the `richText` of a role draw at that size.
 
 | Role | Size | Used for |
 | --- | --- | --- |
@@ -3149,7 +3149,7 @@ A font role with an empty font name or a size of zero raises `A theme font needs
 
 ### Fonts
 
-The UI draws with the families of the font library of [`haylen.graphics`](graphics.md#graphicsaddfontfamilyname-family-options). Theme font roles, `imgui.pushFont` and the `[font=name]` tags of `ui.richText` name a family of the library, and `graphics.addFontFamily(name, familyOrFont, {owner})` adds one for as long as its owner lives. The families `default`, the default font of the engine, and `monospace` are always there. A name that a later family covers draws with that family from the next frame, and with the family before it again once its owner ends.
+The UI draws with the families of the font library of [`haylen.graphics`](graphics.md#graphicsaddfontfamilyname-family-options). Theme font roles and the `[font=name]` tags of `ui.richText` name a family of the library, and `graphics.addFontFamily(name, familyOrFont, {owner})` adds one for as long as its owner lives. The families `default`, the default font of the engine, and `monospace` are always there. A name that a later family covers draws with that family from the next frame, and with the family before it again once its owner ends.
 
 A family gives every text component of the roles that name it its faces and fallback fonts:
 
@@ -3525,7 +3525,7 @@ end
 
 ### ui.usingPointer(id)
 
-Without `id` it returns `true` while the mouse is over something the interface owns. That is an interactive component, an open dialog, menu or picker, a [`haylen.imgui`](imgui.md) window, or a card, a panel, a touch stick or a touch button. Empty space inside columns, rows and stacks lets the pointer through, even while a mouse button is held down on it. A [layer of a plugin](../ui/ui.md#layers-and-the-input-router) counts too, over what it covers and while it holds a press. While a finger drives the mouse through [`input.setTouchAsMouse`](input.md#inputsettouchasmouseenabled), it answers for that finger. The action map of [`haylen.input`](input.md) checks it by itself: while it is `true`, `mouse:` bindings read as released. So a click on a menu button never triggers an action bound to the same mouse button.
+Without `id` it returns `true` while the mouse is over something the interface owns. That is an interactive component, an open dialog, menu or picker, or a card, a panel, a touch stick or a touch button. Empty space inside columns, rows and stacks lets the pointer through, even while a mouse button is held down on it. A [layer of a plugin](../ui/ui.md#layers-and-the-input-router) counts too, over what it covers and while it holds a press. While a finger drives the mouse through [`input.setTouchAsMouse`](input.md#inputsettouchasmouseenabled), it answers for that finger. The action map of [`haylen.input`](input.md) checks it by itself: while it is `true`, `mouse:` bindings read as released. So a click on a menu button never triggers an action bound to the same mouse button.
 
 With the `id` of a finger of [`input.touches`](input.md#inputtouches) or [`input.controlTouches`](input.md#inputcontroltouches), it answers for that finger alone. A finger is the interface's when it landed on a touch control or pressed on something the interface owns, until it lifts, and also in the frame in which it lifts, when `input.touches` reports it as `'ended'`. Every other finger is the app's, a finger on a `playArea` among them, so a second finger on the world turns a camera while the thumb holds a touch stick. Check it before you treat a raw click or tap as an action in the world.
 

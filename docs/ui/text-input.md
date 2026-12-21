@@ -51,7 +51,7 @@ The platform also reports the frame of the on-screen keyboard. When the keyboard
 
 ### Typing without a field of the UI
 
-The function `window.setKeyboardVisible(true)` of [`haylen.window`](../lua-api/window.md) opens the same native field without a text field of the UI. It is for apps that read typing themselves. The runtime turns the edits into the `character` events, and the `backspace`, `enter`, `tab` and `escape` key events, that a physical keyboard would send. A scene reads them through [`input.on`](../lua-api/input.md#inputontype-fn-options). Text inside an open composition types once the input method commits it. The text inputs of [`haylen.imgui`](../lua-api/imgui.md) use this plain keyboard too.
+The function `window.setKeyboardVisible(true)` of [`haylen.window`](../lua-api/window.md) opens the same native field without a text field of the UI. It is for apps that read typing themselves. The runtime turns the edits into the `character` events, and the `backspace`, `enter`, `tab` and `escape` key events, that a physical keyboard would send. A scene reads them through [`input.on`](../lua-api/input.md#inputontype-fn-options). Text inside an open composition types once the input method commits it. The text inputs of the windows that C++ code draws with Dear ImGui use this plain keyboard too.
 
 ```lua
 local input = require('haylen.input')
@@ -71,7 +71,7 @@ scene.push({
 
 The platform has one native text input, and the engine shares it between its editors and the plain keyboard, so none of them closes the keyboard of another. The class `platform::SharedTextInput` holds the input for every host, and these rules decide who has it:
 
-- An editor holds the input from the moment it starts editing until it finishes. The editors are a text field of the UI, the field of `input.editText` and the plain keyboard that the UI opens for the text inputs of `haylen.imgui`.
+- An editor holds the input from the moment it starts editing until it finishes. The editors are a text field of the UI, the field of `input.editText` and the plain keyboard that the UI opens for the text inputs of the windows that C++ code draws with Dear ImGui.
 - The plain keyboard of `window.setKeyboardVisible(true)` shows only while no editor holds the input. A call while a field edits leaves the field editing, and the plain keyboard opens once the field finishes, empty.
 - The call `window.setKeyboardVisible(false)` closes the plain keyboard of the app. A field that edits meanwhile keeps its keyboard until it finishes, and then the keyboard closes.
 - A field that finishes while the app wants the plain keyboard hands the input back to it. So a field that the player submits or leaves never closes a keyboard that the app opened.

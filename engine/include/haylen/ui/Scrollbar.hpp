@@ -51,7 +51,7 @@ class Scrollbar final {
     // Paints the track and the thumb of a look, which shows nothing while its alpha is 0 or its thumb is empty.
     static void paintLook(Painter& painter, Context& context, const Look& look);
 
-    // Paints a thumb in its groove with the theme, lit while the pointer hovers or holds it, such as the bars that ImGui moves in the windows of `haylen.imgui`.
+    // Paints a thumb in its groove with the theme, lit while the pointer hovers or holds it.
     static void paintThumb(Painter& painter, Context& context, const math::Rect& groove, const math::Rect& handle, bool active);
 
   private:

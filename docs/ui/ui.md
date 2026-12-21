@@ -1,27 +1,8 @@
 # 🪟 UI
 
-This guide teaches you how to build the interface of an app, step by step. You mount a GUI, lay it out and place it on the screen. Then you react to the player, give the GUI a look, move the focus with every device, share the screen with the game and scroll long content, following the design guidelines of Haylen. It is for anyone who builds menus, HUDs, settings screens, dialogs or touch controls. The reference pages [`haylen.ui`](../lua-api/ui.md) and [`haylen.imgui`](../lua-api/imgui.md) list every property, function, event and error.
+This guide teaches you how to build the interface of an app, step by step. You mount a GUI, lay it out and place it on the screen. Then you react to the player, give the GUI a look, move the focus with every device, share the screen with the game and scroll long content, following the design guidelines of Haylen. It is for anyone who builds menus, HUDs, settings screens, dialogs or touch controls. The reference page [`haylen.ui`](../lua-api/ui.md) lists every property, function, event and error.
 
 The examples often come from the Haylen Island sample. Its theme is `samples/games/tiny-island/content/ui/theme.json`, its screens are in `samples/games/tiny-island/source/scenes/`, its HUD is `samples/games/tiny-island/source/ui/hud.lua`, and its shared building blocks are in `samples/games/tiny-island/source/ui/widgets.lua`.
-
-## Pick a module
-
-Haylen has two interface modules. Both draw over the app in design units, with the active theme.
-
-- The module `haylen.ui` builds a retained GUI. Retained means that you build a tree of components once and then change it by id. The engine keeps the tree, checks every property and draws it every frame.
-- The module `haylen.imgui` gives you Dear ImGui windows in immediate mode. Immediate mode means that your code builds the window again every frame from its own state.
-
-| You want | Use |
-| --- | --- |
-| Menus, HUDs, settings, dialogs and anything else players see | `haylen.ui` |
-| Textured art, translations, safe area placement and touch controls | `haylen.ui` |
-| Navigation with gamepads, keyboards and TV remotes | `haylen.ui` |
-| Screens stored as data in JSON | `haylen.ui` |
-| Debug panels, cheat menus, live tuning and inspectors | `haylen.imgui` |
-| Windows whose content changes shape every frame, such as a list of entities | `haylen.imgui` |
-| Plots, drag values and quick tools that never ship to players | `haylen.imgui` |
-
-A retained GUI keeps the Lua work of each frame low, because nothing runs until something changes. Immediate mode code is shorter for tools, but it runs Lua for every widget every frame and has the ImGui look. Most of this guide covers `haylen.ui`. The section [immediate mode UI](#immediate-mode-ui-with-haylenimgui) covers `haylen.imgui`.
 
 ## Mount a GUI
 
@@ -955,7 +936,7 @@ Layers are a C++ extension point, as [layers of the UI](../core/architecture.md#
 
 ### Hit tests and gestures
 
-The GUIs of the app make two layers: the layer of the GUIs, which hit tests the nodes as each GUI drew them in its last frame and hands their pointers to them, and under it the layer of Dear ImGui, which hears only the pointers over the windows of `haylen.imgui` and the debug tools. A pointer that goes down on a GUI opens a gesture arena, where the tap of a control, a long press, a drag and the scroll of the areas around it compete for the pointer. So a drag that starts on a button scrolls its list, a finger on a list that glides stops it without pressing anything, and a second finger cancels the presses of the first. A touch control claims its finger at once, so the finger stays with it until it lifts. Set `pointer = 'none'` on a node to let the pointer through it, and call `gui:hitTest(x, y)` to ask which node lies at a point. The [pointer and gestures guide](pointer.md) explains each rule.
+The GUIs of the app make two layers: the layer of the GUIs, which hit tests the nodes as each GUI drew them in its last frame and hands their pointers to them, and under it the layer of Dear ImGui, which hears only the pointers over the windows that C++ code draws with Dear ImGui. A pointer that goes down on a GUI opens a gesture arena, where the tap of a control, a long press, a drag and the scroll of the areas around it compete for the pointer. So a drag that starts on a button scrolls its list, a finger on a list that glides stops it without pressing anything, and a second finger cancels the presses of the first. A touch control claims its finger at once, so the finger stays with it until it lifts. Set `pointer = 'none'` on a node to let the pointer through it, and call `gui:hitTest(x, y)` to ask which node lies at a point. The [pointer and gestures guide](pointer.md) explains each rule.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1079,7 +1060,7 @@ journal:command('log', 'scrollTo', {node = 'entry40', align = 'end'})
 
 ### Scroll bars
 
-An area that scrolls shows no scroll bar unless the app asks for one with `scrollbar = true`, as the [design guidelines](#design-guidelines) explain. A bar that an app asks for runs in a lane of its own, beside the content. The bar never covers the content and never touches it, so text never runs under a thumb. The thumb runs in a groove of the theme color `scrollbarTrack` along the whole bar, so the bar shows how long the content is and where the view lies in it. The windows of `haylen.imgui` draw their bars the same way. Content that fits keeps the whole width, and the layout never jumps back and forth as the bar comes and goes. Every area that scrolls also fades its content out to transparent along each edge where it goes on, so a card cut by the edge reads as content that continues, not as a broken card. The fade works on the alpha of the content, so the card, the gradient or the image behind the list shows through it, and no shadow ever darkens the ends of a list. The reference describes the [lane, its metrics and the fade](../lua-api/ui.md#scroll-bars).
+An area that scrolls shows no scroll bar unless the app asks for one with `scrollbar = true`, as the [design guidelines](#design-guidelines) explain. A bar that an app asks for runs in a lane of its own, beside the content. The bar never covers the content and never touches it, so text never runs under a thumb. The thumb runs in a groove of the theme color `scrollbarTrack` along the whole bar, so the bar shows how long the content is and where the view lies in it. Content that fits keeps the whole width, and the layout never jumps back and forth as the bar comes and goes. Every area that scrolls also fades its content out to transparent along each edge where it goes on, so a card cut by the edge reads as content that continues, not as a broken card. The fade works on the alpha of the content, so the card, the gradient or the image behind the list shows through it, and no shadow ever darkens the ends of a list. The reference describes the [lane, its metrics and the fade](../lua-api/ui.md#scroll-bars).
 
 ### Scrolling with wheels and trackpads
 
@@ -1100,11 +1081,11 @@ Each gesture moves one area:
 - A `scroll` and a `collection` fling on after the finger lets go, and go past their ends or stretch there as their [scroll physics](#scroll-physics) says. A `textArea`, a popup and the body of a `dialog` fling too and stop at their ends. A finger that lands on content that glides, after a fling, a step of the wheel or an animated `scrollTo`, stops it where it is and drags it at once, without the small distance, as on a phone. That finger presses nothing, so a tap that stops a list never opens the row under it. The focus brings the control it moves to into view at once, in every scroll around it, and a `scrollTo` to a node brings the node into view in the scrolls around its scroll too, so a list inside a page that scrolls never keeps a row out of sight below the page.
 - A mouse never drags the content of an area, on any platform, the web included, as in the lists and pages of desktop apps. There a press and a drag of the mouse select text, drag an item or move a control, and the wheel and the trackpad scroll, as does a scroll bar where an area shows one. A browser that emulates a phone sends touches, which drag the content like a finger.
 
-A touch screen tells taps from gestures. A finger that travels past that small distance, that shares the screen with another finger or that caught gliding content is a swipe, a drag or a pinch. So the button, row, chip or other control it pressed lets it go and never clicks, even when the finger lifts over it. Some controls follow the finger and keep it however far it travels. They are a `slider`, a `rangeSlider`, the handle of a `splitter`, the title bar of a `window`, a `carousel`, the picker of a `colorField`, a scroll bar, a notice swiped away and a text field being edited. A finger that the system cancels never clicks either. The windows and popups of `haylen.imgui` keep every finger.
+A touch screen tells taps from gestures. A finger that travels past that small distance, that shares the screen with another finger or that caught gliding content is a swipe, a drag or a pinch. So the button, row, chip or other control it pressed lets it go and never clicks, even when the finger lifts over it. Some controls follow the finger and keep it however far it travels. They are a `slider`, a `rangeSlider`, the handle of a `splitter`, the title bar of a `window`, a `carousel`, the picker of a `colorField`, a scroll bar, a notice swiped away and a text field being edited. A finger that the system cancels never clicks either.
 
 An item that the player drags scrolls the area around it. That covers a node of [drag and drop](#drag-and-drop), a row of a draggable `list`, a slot of a `slotGrid` and the lifted item of a reorderable `collection`. Once the item nears an end that the innermost area under it can still move toward, the area scrolls, faster the closer the item gets. A finger picks such an item up only after a long press, so a finger that moves at once scrolls the area instead.
 
-The `scroll` event of a node reports the same distances in UI units. The windows of [`haylen.imgui`](../lua-api/imgui.md) scroll by the same steps and points, in their own units.
+The `scroll` event of a node reports the same distances in UI units.
 
 ### Scroll physics
 
@@ -1257,7 +1238,7 @@ end})
 
 ## Complex scripts and right-to-left interfaces
 
-ImGui lays out and draws the widgets, while the text layout of the engine sets their text. Every component measures its text with the shaped layout of the font family of its role. It records the text into its draw list, which replays through the 2D renderer at its place among the ImGui draws and inside their clip, moved, scaled and tinted by the transforms around it. So labels, buttons, fields, lists, tables, tooltips, dialogs and rich text show Arabic, Hebrew, Persian, Urdu, Hindi, Thai and every other script that the fonts of the family cover. They join letters, build conjuncts, place marks and order mixed text in both directions, as the [text guide](../graphics/text.md#scripts-and-directions) describes. The UI caches layouts by text and style, so a label that stays the same shapes once. The fonts of ImGui itself only serve the text editing of fields, which draws nothing, and the windows of `haylen.imgui`.
+ImGui lays out and draws the widgets, while the text layout of the engine sets their text. Every component measures its text with the shaped layout of the font family of its role. It records the text into its draw list, which replays through the 2D renderer at its place among the ImGui draws and inside their clip, moved, scaled and tinted by the transforms around it. So labels, buttons, fields, lists, tables, tooltips, dialogs and rich text show Arabic, Hebrew, Persian, Urdu, Hindi, Thai and every other script that the fonts of the family cover. They join letters, build conjuncts, place marks and order mixed text in both directions, as the [text guide](../graphics/text.md#scripts-and-directions) describes. The UI caches layouts by text and style, so a label that stays the same shapes once. The fonts of ImGui itself only serve the text editing of fields, which draws nothing, and the windows that C++ code draws with Dear ImGui.
 
 Every paragraph of the UI reads in the direction of its first strong letter. So an Arabic label reads from the right and an English one from the left, in any interface. The direction of the layout is separate, and it is left to right unless the app changes it. The call `ui.setDirection('rightToLeft')` mirrors every GUI. Rows start from the right, check boxes put their box on the right and sliders fill from the right. The arrow keys move sliders the way they point. A node with `direction = 'rightToLeft'` or `'leftToRight'` sets the direction of its own subtree. The property `language` sets the language that its text is shaped for, which is otherwise the current language. The reference lists [everything that mirrors](../lua-api/ui.md#right-to-left-interfaces).
 
@@ -1392,7 +1373,7 @@ Every curve of the components fades over one pixel of the screen, in both scale 
 - The highlight of a selected, hovered or pressed row of a list or a collection inside a card or a panel rounds its corners to match. The corners that meet the corners of the card take the radius of the card less the space between them, and the other corners keep the radius of the rows.
 - The draw list of each node replays through the 2D renderer where the window it drew in stacks, inside the clip of the nodes around it. The GUIs paint nothing into the draw lists of Dear ImGui, whose windows keep only the ids and the stacking of what the GUIs draw. The focus of the GUIs and what accept presses live in the focus navigator. The shapes of neighboring controls merge into one draw call, and each frame keeps its replays in storage that later frames reuse, as [how the GUI paints](#how-the-gui-paints) explains.
 
-The rounded pictures of the components, such as the portrait of an avatar, draw as shapes that the picture fills, so their corners fade over one pixel too. The windows of `haylen.imgui` go through ImGui, which tessellates and fades their curves in pixels of the screen, as [immediate mode UI](#immediate-mode-ui-with-haylenimgui) explains. The nine-slice images of a [theme surface](#surfaces) keep the edges of their art, sampled with the `filter` that the surface asks for, such as `linear` for painted art. The test `GUI-031` of the test project shows every curved component and shape at the design and physical scales, next to the pixels of their edges magnified.
+The rounded pictures of the components, such as the portrait of an avatar, draw as shapes that the picture fills, so their corners fade over one pixel too. The windows that C++ code draws with Dear ImGui go through ImGui, which tessellates and fades their curves in pixels of the screen. The nine-slice images of a [theme surface](#surfaces) keep the edges of their art, sampled with the `filter` that the surface asks for, such as `linear` for painted art. The test `GUI-031` of the test project shows every curved component and shape at the design and physical scales, next to the pixels of their edges magnified.
 
 ## Accessibility
 
@@ -1457,7 +1438,7 @@ These guidelines keep the interfaces of Haylen apps calm and familiar. The defau
 
 ### Scroll bars only where they help
 
-Most lists read naturally without a scroll bar. A finger, the wheel, the trackpad and the focus of the keyboard, gamepads and remotes scroll them, and the fades at their edges show that more content follows. So every area that scrolls shows no bar by default, and its content takes the whole area. Ask for a bar with `scrollbar = true` only where the position in the content matters to the person, such as a long document, a log or a code viewer. There the thumb tells how far they are and lets them jump to any place. A feed, a menu, a settings screen, a shelf of cards or a list of products scrolls without one. The popups of the controls and the body of a dialog never show a bar. The windows of `haylen.imgui` and the debug windows of the engine keep theirs, since they are tools with long lists.
+Most lists read naturally without a scroll bar. A finger, the wheel, the trackpad and the focus of the keyboard, gamepads and remotes scroll them, and the fades at their edges show that more content follows. So every area that scrolls shows no bar by default, and its content takes the whole area. Ask for a bar with `scrollbar = true` only where the position in the content matters to the person, such as a long document, a log or a code viewer. There the thumb tells how far they are and lets them jump to any place. A feed, a menu, a settings screen, a shelf of cards or a list of products scrolls without one. The popups of the controls and the body of a dialog never show a bar. The debug windows of the engine keep theirs, since they are tools with long lists.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1504,31 +1485,6 @@ Games reach for a few kinds often:
 
 The Haylen Island screens use a small part of the catalog. The menu is the logo as an `image` over a column of buttons. The class selection screen uses a `pageHeader` with `banner = true`, `imageButton` portraits whose `tint` dims the classes that are not chosen, and `progress` bars for the stats. The settings sheet is a `panel` with a `settingsForm` of `settingsRow` nodes that hold sliders, a combo and toggles. The HUD uses panels, icons, labels, progress bars, an icon button and the touch controls, and shows its notices as toasts of `ui.showMessage`.
 
-## Immediate mode UI with haylen.imgui
-
-The module [`haylen.imgui`](../lua-api/imgui.md) is Dear ImGui for Lua. Your app builds its windows again every frame from its own state, usually in the `ui` callback of a scene. Widgets that edit a value return whether it changed, and the new value.
-
-```lua
-local imgui = require('haylen.imgui')
-local scene = require('haylen.scene')
-
-scene.push({
-    speed = 120,
-    ui = function(self)
-        if imgui.beginWindow('Tuning', {x = 20, y = 20, width = 420, height = 200}) then
-            local changed
-            changed, self.speed = imgui.sliderFloat('Speed', self.speed, 0, 400)
-            if imgui.button('Reset') then
-                self.speed = 120
-            end
-        end
-        imgui.endWindow()
-    end,
-})
-```
-
-ImGui windows use the colors, metrics and body font of the active theme. They pad the thumb of their scroll bars by the [gap](#scroll-bars) on every side, so their content keeps it too. While the pointer is over one, `ui.usingPointer()` returns `true`. ImGui tessellates the curves it draws itself by the pixels they span on the screen. Those are the rounded corners of its windows and frames and the circles of its widgets. It fades every edge over one pixel of the screen, whatever the scale of the UI and the density of the screen. Calls outside a running frame, such as at the top level of `source/main.lua`, raise an error. The debug overlay of the engine is built with it: the full mode of the statistics that F3 cycles through, which [`haylen.debug`](../lua-api/debug.md) controls.
-
 ## A GUI of your own in Lua
 
 An app can also draw a GUI of its own from Lua, every frame or retained, on the same APIs that the built-in UI uses:
@@ -1546,7 +1502,7 @@ C++ code reaches the same system through `haylen::ui::UiPlugin` (`haylen/ui/UiPl
 - GUIs: `createGui` builds a `haylen::ui::Gui` from JSON, and `mount` shows it and publishes `guiMounted` on the event bus of the engine. The method `unmount` publishes `guiUnmounted`. The plugin publishes every event of a GUI through its `events` signal as a `haylen::ui::NodeEvent`.
 - Themes: the plugin loads and switches themes, `haylen::ui::Theme` in `haylen/ui/Theme.hpp`. The plugin follows the families of `haylen::text::FontLibrary`, whose TrueType faces and fallbacks reach the backend as `Backend::FontFiles` when a name starts answering, another family covers it or its fonts reload.
 - Components: `UiPlugin::getComponents()` returns the `haylen::ui::ComponentRegistry`, where a C++ plugin registers its own component kinds once the UI started. A kind is a subclass of `haylen::ui::Component` that describes itself, runs its items through the `haylen::ui::Context` it receives and records what it paints through a `haylen::ui::Painter`, as [Properties and events in C++](#properties-and-events-in-c) and [how the GUI paints](#how-the-gui-paints) show. Lua then builds it with `ui.<kind>{...}`, like the built-in kinds.
-- Drawing: `UiPlugin::getBackend()` returns the `haylen::ui::Backend`, which owns the Dear ImGui context, for C++ code that draws immediate mode windows. A `haylen::ui::Painter` records shapes, glass, boxes, polygons, texts, rich texts, pictures, nine-slices, clips and fades into a `haylen::ui::DrawList`. The GUIs paint into the panes of `haylen::ui::Panes`: the GUIs of the app, the GUIs under a modal presentation, a sheet that is not modal, each popup, tooltip, message, floating window and flight of a shared element, and the GUIs of the debug tools. A pane stacks among the others, clips its paint to its area and takes the pointer there, so no GUI needs a window of ImGui of its own, and the GUIs share one ImGui window that holds only their ids. The backend begins a pane with `Backend::beginPane`, and `Context::beginPane` does the same for a node whose overlay keeps its look whatever the transforms around it. The panes of the frame replay where the window of the GUIs stacks among the windows that ImGui draws for `haylen.imgui`, and the panes of a group replay with `Backend::renderPanes`, such as the GUIs of a view that leaves, which draw into the image of their view. The backend keeps the paint of an immediate window of ImGui, such as one whose scroll bar the theme paints, in the `haylen::ui::WindowPaint` of that window, where each list replays between the triangles that ImGui drew there before and after it. The `haylen::ui::DrawListPlayer` replays every list through the 2D renderer. A component replays its own list with each frame it draws, and chrome that changes every frame, such as the surface of a popup, records into `Context::getFrameDrawList` and replays with `Context::play`. The method `Backend::inspect` returns what the lists of the frame draw in UI coordinates, for tests and tools.
+- Drawing: `UiPlugin::getBackend()` returns the `haylen::ui::Backend`, which owns the Dear ImGui context, for C++ code that draws immediate mode windows. A `haylen::ui::Painter` records shapes, glass, boxes, polygons, texts, rich texts, pictures, nine-slices, clips and fades into a `haylen::ui::DrawList`. The GUIs paint into the panes of `haylen::ui::Panes`: the GUIs of the app, the GUIs under a modal presentation, a sheet that is not modal, each popup, tooltip, message, floating window and flight of a shared element, and the GUIs of the debug tools. A pane stacks among the others, clips its paint to its area and takes the pointer there, so no GUI needs a window of ImGui of its own, and the GUIs share one ImGui window that holds only their ids. The backend begins a pane with `Backend::beginPane`, and `Context::beginPane` does the same for a node whose overlay keeps its look whatever the transforms around it. The panes of the frame replay where the window of the GUIs stacks among the windows that C++ code draws with Dear ImGui, and the panes of a group replay with `Backend::renderPanes`, such as the GUIs of a view that leaves, which draw into the image of their view. The backend keeps the paint of an immediate window of ImGui, such as one whose scroll bar the theme paints, in the `haylen::ui::WindowPaint` of that window, where each list replays between the triangles that ImGui drew there before and after it. The `haylen::ui::DrawListPlayer` replays every list through the 2D renderer. A component replays its own list with each frame it draws, and chrome that changes every frame, such as the surface of a popup, records into `Context::getFrameDrawList` and replays with `Context::play`. The method `Backend::inspect` returns what the lists of the frame draw in UI coordinates, for tests and tools.
 - Layers: `UiPlugin::addLayer` puts a `haylen::ui::Layer` of a plugin above or below the GUIs, and `UiPlugin::getInputRouter()` returns the `haylen::ui::InputRouter` that hands the input to the layers, as [layers of the UI](../core/architecture.md#layers-of-the-ui) describes.
 - Long lists: a `haylen::ui::Collection` node (`haylen/ui/Collection.hpp`) is what `Gui::getCollection(id)` finds. A C++ app gives it items through a `haylen::ui::CollectionSource`, such as the ready `haylen::ui::CollectionItems`. It binds cells with `Collection::setBinder` and a `haylen::ui::CollectionCell`, and the `layout` property of the collection places the items as a list or a grid.
 - Focus: `UiPlugin::getFocus()` returns the `haylen::ui::FocusNavigator`, which tells which GUI and node hold the focus and whether the ring shows. `Gui::setSharedFocus` joins a GUI to the navigation space of the GUIs that share the focus. `UiPlugin::getNavigationInput()` returns the `haylen::ui::NavigationInput` with the navigation actions. A C++ component makes an ImGui item a focus target with `FocusNavigator::addTarget` while it draws, and keeps a direction for itself by overriding `Component::usesFocusDirection`.

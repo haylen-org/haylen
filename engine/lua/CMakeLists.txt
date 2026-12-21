@@ -254,7 +254,6 @@ set(HAYLEN_LUA_SOURCES
   src/modules/Graphics3DModule.cpp
   src/modules/GraphicsModule.cpp
   src/modules/HotReloadModule.cpp
-  src/modules/ImGuiModule.cpp
   src/modules/InputModule.cpp
   src/modules/JobsModule.cpp
   src/modules/Lighting2DModule.cpp
@@ -344,7 +343,6 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/VariantConverter.cpp
   src/toolkit/WeakReference.cpp
   src/ui/CollectionBinding.cpp
-  src/ui/ImGuiBinding.cpp
   src/ui/InspectorBinding.cpp
   src/ui/NavigationBinding.cpp
   src/ui/NodeBinding.cpp

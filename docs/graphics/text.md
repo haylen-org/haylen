@@ -46,7 +46,7 @@ The class `text::BitmapFont` draws BMFont files and grids of equal cells from th
 
 ## Fonts from any package
 
-A font file is data that anyone can make, and an app may download and launch another app with fonts of its own. So the engine reads every TrueType and OpenType file through HarfBuzz alone, which checks every table, offset and count of a file before it uses them. The private class `text::FontFile` opens a file with HarfBuzz for both places that draw fonts: the distance fields of `text::TrueTypeFont`, and the Dear ImGui windows of `haylen.imgui` and the debug overlay, whose font loader `ui::ImGuiFontLoader` measures glyphs and rasterizes them with HarfBuzz. The reader that Dear ImGui ships trusts the bytes of a font, so it stays out of the build.
+A font file is data that anyone can make, and an app may download and launch another app with fonts of its own. So the engine reads every TrueType and OpenType file through HarfBuzz alone, which checks every table, offset and count of a file before it uses them. The private class `text::FontFile` opens a file with HarfBuzz for both places that draw fonts: the distance fields of `text::TrueTypeFont`, and the windows that C++ code draws with Dear ImGui, whose font loader `ui::ImGuiFontLoader` measures glyphs and rasterizes them with HarfBuzz. The reader that Dear ImGui ships trusts the bytes of a font, so it stays out of the build.
 
 - A file must hold glyphs, a character map, outlines in a `glyf`, `CFF` or `CFF2` table, and an ascender above its descender. Any other file raises `Font data is not a valid TrueType or OpenType font.` from `assets.font`.
 - A table that a file damages reads as missing. A glyph whose outline lies outside its table, or whose parts are made of the glyph itself, draws nothing, and a character map that counts more entries than it holds maps no character. A glyph that the character map or a substitution names past the glyphs of the file is the glyph of missing characters.
@@ -881,4 +881,4 @@ engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawText
 - Text has no tab stops, so a tab takes no room, and columns of text belong in a `[table]` or in separate draws.
 - Search compares plain text, without regular expressions.
 - A highlighter reads its rules line by line, so a token never spans two lines unless a region with an `end` holds it.
-- Text drawn by `haylen.imgui` goes through Dear ImGui, which neither shapes nor orders it and draws no color glyphs, so debug windows show complex scripts unshaped and no color emoji.
+- Text that C++ code draws with Dear ImGui goes through Dear ImGui, which neither shapes nor orders it and draws no color glyphs, so its windows show complex scripts unshaped and no color emoji.
