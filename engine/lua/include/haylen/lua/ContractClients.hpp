@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `df03eb7874ee68bd5a780e4c3d0b6c9e35cf1afe219e3f42caa1f66aaa7dcf99`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0392f78ab308d326e1d4be70fecf10451a4889c03891bd6e22443b5cf5e7dd11`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 #include <span>
 #include <string_view>
 
+#include "haylen/lua/2d/tiled/Maps2DClientBinding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ServiceClientBinding.hpp"
 #include "haylen/lua/ServicesClientBinding.hpp"
@@ -257,6 +258,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::storage::SettingsSectionsClientBinding::kMetatable, haylen::lua::storage::SettingsSectionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::ResumeStoreClientBinding::kMetatable, haylen::lua::storage::ResumeStoreClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SettingsSectionClientBinding::kMetatable, haylen::lua::storage::SettingsSectionClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::tiled::Maps2DClientBinding::kMetatable, haylen::lua::tiled::Maps2DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::timers::TimersClientBinding::kMetatable, haylen::lua::timers::TimersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::tweens::TweensClientBinding::kMetatable, haylen::lua::tweens::TweensClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::tweens::EasingsClientBinding::kMetatable, haylen::lua::tweens::EasingsClientBinding::getMethods());

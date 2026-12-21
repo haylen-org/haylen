@@ -70,6 +70,7 @@ set(HAYLEN_TEST_SOURCES
   2d/spatial/Spatial2DTests.cpp
   2d/tiled/AutoMapperTests.cpp
   2d/tiled/MapQueryTests.cpp
+  2d/tiled/Maps2DServiceTests.cpp
   2d/tiled/TiledTests.cpp
   3d/animation/Animation3DRedrawTests.cpp
   3d/animation/Animator3DTests.cpp

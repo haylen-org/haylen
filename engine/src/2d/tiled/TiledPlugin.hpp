@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "2d/tiled/Maps2DService.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
@@ -24,7 +25,7 @@ class Package;
 
 namespace haylen::tiled {
 
-// Registers the `tiled` asset type for `.tmj` maps, the `tiledWorld` type for `.world` files and the `tiledRules` type for automapping rules.
+// Registers the `tiled` asset type for `.tmj` maps, the `tiledWorld` type for `.world` files and the `tiledRules` type for automapping rules, and provides the maps of `haylen.tiled.Maps2D` to plugins of every language.
 class TiledPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.tiled.Tiled";
@@ -50,6 +51,8 @@ class TiledPlugin final : public core::Plugin {
 
     // Returns the options of a map without its `project`, the options its images load with.
     [[nodiscard]] static core::Json getTextureOptions(const core::Json& options);
+
+    Maps2DService maps;
 };
 
 } // namespace haylen::tiled

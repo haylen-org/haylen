@@ -494,6 +494,19 @@ uv run samples/games/tiny-island/tools/generate-island-map.py --seed 7
 
 Regenerating overwrites the four files, with any edit made to them in Tiled. The game reads whatever `island.tmj` holds. So an island edited by hand works, as long as it keeps the layer names and object classes above.
 
+## Maps from plugins
+
+A plugin of any language reads and changes maps through the service `haylen.tiled.Maps2D` of the plugin contract, which the [contract reference](../reference/contract.md#haylentiledmaps2d) lists, such as an editor of levels written in another language or a plugin that spawns its own objects. The plugin hands `load` the path of a `.tmj` file and gets a handle of the map, which shares the cached asset with every other load of the file. The handle takes `getInfo`, `getTile`, `setTile`, `getObjects`, `getProperty`, `cellToWorld` and `worldToCell`, and a change of a cell reaches every view of the map from its next frame. A map stays loaded until `release` or the end of its owner. A file that is not on the device fails with `notFound`, a file that holds no map with `failed`, a layer that the map lacks with `notFound`, a tile of no tileset of the map with `invalid`, and a handle that was released or whose owner ended with `stale`.
+
+```cpp
+const auto maps = engine.getClient<haylen::tiled::Maps2DClient>();
+const HaylenHandle map = maps.load("maps/island.tmj", 0);
+const haylen::tiled::Maps2DClient::Info info = maps.getInfo(map);
+haylen::core::Log::info("The island has {} by {} cells.", info.columns, info.rows);
+maps.setTile(map, "ground", 2, 1, 5);
+maps.release(map);
+```
+
 ## From C++
 
 The runtime is plain C++ under `haylen/2d/tiled/`, in the namespace `haylen::tiled`:

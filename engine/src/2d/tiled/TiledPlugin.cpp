@@ -31,6 +31,7 @@ void TiledPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.tiled");
     definition.setName("Tiled maps");
     definition.provide(*this);
+    definition.provide(Maps2DClient::kName, maps.getObject());
 }
 
 struct TiledPlugin::DecodedMap {
@@ -138,6 +139,7 @@ core::Json TiledPlugin::getTextureOptions(const core::Json& options) {
 }
 
 void TiledPlugin::start(core::Engine& engine) {
+    maps.start(engine);
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<Map2D>, std::shared_ptr<DecodedMap>, Map2D>({
         .name = "tiled",

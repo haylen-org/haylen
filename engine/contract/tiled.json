@@ -1,0 +1,152 @@
+{
+  "context": "tiled",
+  "documentation": "The Tiled maps of the app, which the built-in plugin `haylen.tiled` provides: the `tiled` asset of `.tmj` maps, which plugins of every language load by their paths and read and change by their handles, their sizes, the cells of their tile layers, the objects of their object layers and their custom properties.",
+  "luaModules": ["haylen.tiled"],
+  "services": [
+    {
+      "name": "Maps2D",
+      "kind": "singleton",
+      "documentation": "The maps that plugins hold, each one an asset of the type `tiled` that the cache shares with every other load of its file and that stays loaded until it is released or its owner ends.",
+      "lua": {"module": "haylen.tiled"},
+      "structs": [
+        {
+          "name": "Info",
+          "documentation": "The size of a map.",
+          "fields": [
+            {"name": "columns", "type": "i32", "documentation": "The columns of the map, or of the chunks that an infinite map holds now."},
+            {"name": "rows", "type": "i32", "documentation": "The rows of the map, or of the chunks that an infinite map holds now."},
+            {"name": "tileSize", "type": "vec2", "documentation": "The size of a cell in pixels of the map."},
+            {"name": "infinite", "type": "bool", "documentation": "Whether the tile layers of the map grow in chunks without a fixed size."},
+            {"name": "revision", "type": "u64", "documentation": "The count of the changes of the map, which grows with every change of a cell or a layer, so a plugin that draws the map knows when to draw it again."}
+          ]
+        },
+        {
+          "name": "Cell",
+          "documentation": "A cell of the grid of a map.",
+          "fields": [
+            {"name": "column", "type": "i32", "documentation": "The column of the cell."},
+            {"name": "row", "type": "i32", "documentation": "The row of the cell."}
+          ]
+        },
+        {
+          "name": "Object",
+          "documentation": "An object of an object layer, with its template merged in.",
+          "fields": [
+            {"name": "id", "type": "u32", "documentation": "The id of the object, unique in its map."},
+            {"name": "name", "type": "string", "documentation": "The name of the object, which is empty for an object without one."},
+            {"name": "type", "type": "string", "documentation": "The class of the object, which is empty for an object without one."},
+            {"name": "position", "type": "vec2", "documentation": "The origin of the object in pixels of the world, with the offsets of its layer and its groups."},
+            {"name": "size", "type": "vec2", "documentation": "The size of the object in pixels of the map."},
+            {"name": "rotation", "type": "f32", "documentation": "The rotation of the object in radians, clockwise around its origin."},
+            {"name": "gid", "type": "u32", "documentation": "The global id of the tile of a tile object with its flip flags, or 0 for an object of another shape."},
+            {"name": "visible", "type": "bool", "documentation": "Whether the object shows."},
+            {"name": "properties", "type": "variant", "documentation": "A map of the values of the custom properties of the object by their names."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "load",
+          "documentation": "Loads the map of a `.tmj` file of the package and its images without waiting, or takes it from the cache, and holds it until it is released or the owner ends. A map that downloads only when the app asks for it fails with `notFound` until a load in the background brought it.",
+          "thread": "frame",
+          "errors": ["notFound", "failed"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the map relative to the `content/` folder of the package."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the map."}
+          ],
+          "returns": {"type": "handle<Map2D>", "documentation": "The handle of the map."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a map, which leaves the cache once nothing else holds it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<Map2D>", "documentation": "The map."}
+          ]
+        },
+        {
+          "name": "getInfo",
+          "documentation": "Returns the size of a map.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<Map2D>", "documentation": "The map."}
+          ],
+          "returns": {"type": "struct<Info>", "documentation": "The size."}
+        },
+        {
+          "name": "getTile",
+          "documentation": "Returns the global id of the tile of a cell of a tile layer with its flip flags, or 0 for an empty cell.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<Map2D>", "documentation": "The map."},
+            {"name": "layer", "type": "string", "documentation": "The name of the tile layer."},
+            {"name": "column", "type": "i32", "documentation": "The column of the cell."},
+            {"name": "row", "type": "i32", "documentation": "The row of the cell."}
+          ],
+          "returns": {"type": "u32", "documentation": "The global id."}
+        },
+        {
+          "name": "setTile",
+          "documentation": "Puts a tile into a cell of a tile layer, or empties the cell with 0, which every view of the map draws from its next frame.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<Map2D>", "documentation": "The map."},
+            {"name": "layer", "type": "string", "documentation": "The name of the tile layer."},
+            {"name": "column", "type": "i32", "documentation": "The column of the cell."},
+            {"name": "row", "type": "i32", "documentation": "The row of the cell."},
+            {"name": "gid", "type": "u32", "documentation": "The global id of a tile of a tileset of the map with its flip flags, or 0."}
+          ]
+        },
+        {
+          "name": "getObjects",
+          "documentation": "Writes the objects of an object layer, or of every object layer, in the order of the map.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<Map2D>", "documentation": "The map."},
+            {"name": "layer", "type": "string", "documentation": "The name of the object layer, or an empty text for every object layer."},
+            {"name": "objects", "type": "sink<Object>", "documentation": "Receives each object."}
+          ]
+        },
+        {
+          "name": "getProperty",
+          "documentation": "Returns the value of a custom property of a map, or null for a property that the map does not have.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<Map2D>", "documentation": "The map."},
+            {"name": "name", "type": "string", "documentation": "The name of the property."}
+          ],
+          "returns": {"type": "variant", "documentation": "The value."}
+        },
+        {
+          "name": "cellToWorld",
+          "documentation": "Returns the position of a cell in pixels of the world: its top left corner, or the top corner of its diamond on an isometric map.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<Map2D>", "documentation": "The map."},
+            {"name": "column", "type": "i32", "documentation": "The column of the cell."},
+            {"name": "row", "type": "i32", "documentation": "The row of the cell."}
+          ],
+          "returns": {"type": "vec2", "documentation": "The position."}
+        },
+        {
+          "name": "worldToCell",
+          "documentation": "Returns the cell under a position in pixels of the world, in the orientation of the map.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<Map2D>", "documentation": "The map."},
+            {"name": "position", "type": "vec2", "documentation": "The position."}
+          ],
+          "returns": {"type": "struct<Cell>", "documentation": "The cell."}
+        }
+      ]
+    }
+  ]
+}

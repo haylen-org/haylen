@@ -261,6 +261,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/tiled/MapParser.cpp
   src/2d/tiled/MapQuery.cpp
   src/2d/tiled/MapWriter.cpp
+  src/2d/tiled/Maps2DService.cpp
   src/2d/tiled/Object.cpp
   src/2d/tiled/ObjectFactories.cpp
   src/2d/tiled/Properties.cpp

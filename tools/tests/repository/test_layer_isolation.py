@@ -53,8 +53,10 @@ class LayerIsolationTest:
                 crossing.append(name)
         assert crossing == [], f"These files of one dimension include a header of the other: {sorted(crossing)}."
 
-    # The plugins and the Lua modules wire each dimension into the engine, so they are what reaches one from a folder without a dimension: the folders of the plugins and of the Lua modules, and the plugin of a context, which lives in the folder of its context.
-    WIRING = re.compile(r"engine/(?:include/haylen|src|lua/include/haylen/lua|lua/src)/(?:(?:[23]d|plugins|modules)/|(?:[a-z0-9]+/)+\w+Plugin\.(?:hpp|cpp)$)")
+    # The plugins, the Lua modules and the generated layers of the contract wire each dimension into the engine, so they are what reaches one from a folder without a dimension: the folders of the plugins and of the Lua modules, the plugin of a context, which lives in the folder of its context, and the generated headers that install the clients and the providers of every context in Lua.
+    WIRING = re.compile(
+        r"engine/(?:include/haylen|src|lua/include/haylen/lua|lua/src)/(?:(?:[23]d|plugins|modules)/|(?:[a-z0-9]+/)+\w+Plugin\.(?:hpp|cpp)$|(?:ContractClients|ScriptedProviders)\.hpp$)"
+    )
     WITHOUT_DIMENSION = re.compile(r"engine/(?:include/haylen|src|lua/include/haylen/lua|lua/src)/")
     DIMENSION_HEADER = re.compile(r'#\s*include\s*"((?:haylen/)?(?:lua/)?[23]d/[^"]+)"')
     # The UI lays out and draws its components through the 2D renderer, which is the one dimension that a folder without one reaches, with the 2D converter of the Lua toolkit for its bindings.
@@ -82,6 +84,7 @@ class LayerIsolationTest:
         assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/DebugPlugin.cpp", '#include "haylen/2d/graphics/Renderer2D.hpp"') == []
         assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/DebugPluginState.cpp", '#include "haylen/2d/graphics/Renderer2D.hpp"') == ["haylen/2d/graphics/Renderer2D.hpp"]
         assert LayerIsolationTest.reaches_a_dimension("engine/lua/src/2d/graphics/SpriteBinding.cpp", '#include "haylen/2d/graphics/Sprite.hpp"') == []
+        assert LayerIsolationTest.reaches_a_dimension("engine/lua/include/haylen/lua/ScriptedProviders.hpp", '#include "haylen/lua/2d/tiled/ScriptedMaps2D.hpp"') == []
 
     def test_gpu_and_graphics_depend_on_no_dimension(self):
         folder = re.compile(r"engine/(?:include/haylen|src)/(?:gpu|graphics)/")

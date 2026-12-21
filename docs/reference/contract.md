@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 128 of the contract.
+The engine follows version 129 of the contract.
 
 ## The context audio
 
@@ -4610,6 +4610,67 @@ What the launch found of a section from the run before.
 | --- | --- | --- |
 | `value` | `string` | The JSON text of the state, which is empty when the run before left none. |
 | `age` | `f64` | How many seconds ago the app went to the background with the state. |
+
+## The context tiled
+
+The Tiled maps of the app, which the built-in plugin `haylen.tiled` provides: the `tiled` asset of `.tmj` maps, which plugins of every language load by their paths and read and change by their handles, their sizes, the cells of their tile layers, the objects of their object layers and their custom properties.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.tiled`.
+
+### `haylen.tiled.Maps2D`
+
+A singleton service. The maps that plugins hold, each one an asset of the type `tiled` that the cache shares with every other load of its file and that stays loaded until it is released or its owner ends. The C++ layer calls it through `tiled::Maps2DClient` and implements it through `tiled::Maps2DProvider`.
+
+In Lua: the module `haylen.tiled` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `load(path: string, owner: owner)` | `handle<Map2D>` | `frame` | `notFound`, `failed` | Loads the map of a `.tmj` file of the package and its images without waiting, or takes it from the cache, and holds it until it is released or the owner ends. A map that downloads only when the app asks for it fails with `notFound` until a load in the background brought it. |
+| `release(map: handle<Map2D>)` | Nothing | `frame` | `stale` | Lets go of a map, which leaves the cache once nothing else holds it. |
+| `getInfo(map: handle<Map2D>)` | `struct<Info>` | `frame` | `stale` | Returns the size of a map. |
+| `getTile(map: handle<Map2D>, layer: string, column: i32, row: i32)` | `u32` | `frame` | `notFound`, `stale` | Returns the global id of the tile of a cell of a tile layer with its flip flags, or 0 for an empty cell. |
+| `setTile(map: handle<Map2D>, layer: string, column: i32, row: i32, gid: u32)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Puts a tile into a cell of a tile layer, or empties the cell with 0, which every view of the map draws from its next frame. |
+| `getObjects(map: handle<Map2D>, layer: string, objects: sink<Object>)` | Nothing | `frame` | `notFound`, `stale` | Writes the objects of an object layer, or of every object layer, in the order of the map. |
+| `getProperty(map: handle<Map2D>, name: string)` | `variant` | `frame` | `stale` | Returns the value of a custom property of a map, or null for a property that the map does not have. |
+| `cellToWorld(map: handle<Map2D>, column: i32, row: i32)` | `vec2` | `frame` | `stale` | Returns the position of a cell in pixels of the world: its top left corner, or the top corner of its diamond on an isometric map. |
+| `worldToCell(map: handle<Map2D>, position: vec2)` | `struct<Cell>` | `frame` | `stale` | Returns the cell under a position in pixels of the world, in the orientation of the map. |
+
+#### The struct `Maps2D.Info` of tiled
+
+The size of a map.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `columns` | `i32` | The columns of the map, or of the chunks that an infinite map holds now. |
+| `rows` | `i32` | The rows of the map, or of the chunks that an infinite map holds now. |
+| `tileSize` | `vec2` | The size of a cell in pixels of the map. |
+| `infinite` | `bool` | Whether the tile layers of the map grow in chunks without a fixed size. |
+| `revision` | `u64` | The count of the changes of the map, which grows with every change of a cell or a layer, so a plugin that draws the map knows when to draw it again. |
+
+#### The struct `Maps2D.Cell` of tiled
+
+A cell of the grid of a map.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `column` | `i32` | The column of the cell. |
+| `row` | `i32` | The row of the cell. |
+
+#### The struct `Maps2D.Object` of tiled
+
+An object of an object layer, with its template merged in.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u32` | The id of the object, unique in its map. |
+| `name` | `string` | The name of the object, which is empty for an object without one. |
+| `type` | `string` | The class of the object, which is empty for an object without one. |
+| `position` | `vec2` | The origin of the object in pixels of the world, with the offsets of its layer and its groups. |
+| `size` | `vec2` | The size of the object in pixels of the map. |
+| `rotation` | `f32` | The rotation of the object in radians, clockwise around its origin. |
+| `gid` | `u32` | The global id of the tile of a tile object with its flip flags, or 0 for an object of another shape. |
+| `visible` | `bool` | Whether the object shows. |
+| `properties` | `variant` | A map of the values of the custom properties of the object by their names. |
 
 ## The context timers
 
