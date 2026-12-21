@@ -5,6 +5,7 @@
 
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/GlContext.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/math/Color.hpp"
 

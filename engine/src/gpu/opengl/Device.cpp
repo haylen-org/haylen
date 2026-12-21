@@ -20,6 +20,7 @@
 #include "gpu/opengl/Staging.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
+#include "haylen/gpu/GlContext.hpp"
 
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/html5_webgl.h>

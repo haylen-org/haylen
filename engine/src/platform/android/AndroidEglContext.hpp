@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 
+#include "haylen/gpu/GlContext.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "platform/android/AndroidGlesVersion.hpp"
 

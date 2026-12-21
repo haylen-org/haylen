@@ -2,7 +2,7 @@
 
 #include "gpu/opengl/Gl.hpp"
 #include "gpu/opengl/StateCache.hpp"
-#include "haylen/gpu/Surface.hpp"
+#include "haylen/gpu/GlContext.hpp"
 
 namespace haylen::gpu::opengl {
 

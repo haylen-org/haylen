@@ -19,6 +19,7 @@
 #include "gpu/opengl/Device.hpp"
 #include "gpu/opengl/OpenGlTest.hpp"
 #include "gpu/opengl/Staging.hpp"
+#include "haylen/gpu/GlContext.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ContractRule.hpp"
 

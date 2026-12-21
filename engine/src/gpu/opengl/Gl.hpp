@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/GlContext.hpp"
 
 namespace haylen::gpu::opengl {
 

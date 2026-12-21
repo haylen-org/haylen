@@ -3,7 +3,7 @@
 #include <emscripten/html5_webgl.h>
 
 #include "haylen/core/AppConfig.hpp"
-#include "haylen/gpu/Surface.hpp"
+#include "haylen/gpu/GlContext.hpp"
 
 namespace haylen::platform::worker {
 

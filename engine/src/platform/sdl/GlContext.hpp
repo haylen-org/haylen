@@ -2,7 +2,7 @@
 
 #include <SDL3/SDL_video.h>
 
-#include "haylen/gpu/Surface.hpp"
+#include "haylen/gpu/GlContext.hpp"
 
 namespace haylen::platform::sdl {
 
