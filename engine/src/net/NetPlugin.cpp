@@ -1,4 +1,4 @@
-#include "haylen/plugins/NetPlugin.hpp"
+#include "haylen/net/NetPlugin.hpp"
 
 #include <algorithm>
 #include <string>
@@ -11,7 +11,7 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 
-namespace haylen::plugins {
+namespace haylen::net {
 
 void NetPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.net");
@@ -34,13 +34,13 @@ void NetPlugin::start(core::Engine& engine) {
     webSockets = platform::WebSocketsClient(webSocketsObject);
 }
 
-std::shared_ptr<net::WebSocket> NetPlugin::connectWebSocket(std::string url, net::WebSocket::Options options) {
+std::shared_ptr<WebSocket> NetPlugin::connectWebSocket(std::string url, WebSocket::Options options) {
     if (network.isPresent()) {
         options.failureHint = network.getRequirement();
     }
 
     options.platformWebSockets = webSockets;
-    auto socket = std::make_shared<net::WebSocket>(*jobs, std::move(url), std::move(options));
+    auto socket = std::make_shared<WebSocket>(*jobs, std::move(url), std::move(options));
     if (events != nullptr) {
         publishEvents(*socket);
     }
@@ -49,18 +49,18 @@ std::shared_ptr<net::WebSocket> NetPlugin::connectWebSocket(std::string url, net
     return socket;
 }
 
-std::shared_ptr<net::Socket> NetPlugin::connectSocket(std::string host, int port, net::Socket::Options options) {
+std::shared_ptr<Socket> NetPlugin::connectSocket(std::string host, int port, Socket::Options options) {
     if (network.isPresent()) {
         options.failureHint = network.getRequirement();
     }
 
-    auto socket = std::make_shared<net::Socket>(*jobs, std::move(host), port, std::move(options));
+    auto socket = std::make_shared<Socket>(*jobs, std::move(host), port, std::move(options));
     tcpSockets.push_back(socket);
     return socket;
 }
 
 // The socket drops these listeners when it closes, and the plugin drops them when it stops, so they never outlive the event bus.
-void NetPlugin::publishEvents(net::WebSocket& socket) {
+void NetPlugin::publishEvents(WebSocket& socket) {
     core::EventBus* bus = events;
     const std::string url = socket.getUrl();
     socket.opened.connect([bus, url, &socket] { bus->emit(WebSocketConnected{.url = url, .protocol = socket.getProtocol()}); });
@@ -69,13 +69,13 @@ void NetPlugin::publishEvents(net::WebSocket& socket) {
 }
 
 void NetPlugin::stop(core::Engine&) {
-    for (const std::shared_ptr<net::WebSocket>& socket : sockets) {
+    for (const std::shared_ptr<WebSocket>& socket : sockets) {
         socket->dropListeners();
         socket->close();
         socket->detach();
     }
 
-    for (const std::shared_ptr<net::Socket>& socket : tcpSockets) {
+    for (const std::shared_ptr<Socket>& socket : tcpSockets) {
         socket->dropListeners();
         socket->detach();
     }
@@ -90,12 +90,12 @@ void NetPlugin::stop(core::Engine&) {
 void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     pumping.assign(sockets.begin(), sockets.end());
     bool delivered = false;
-    for (const std::shared_ptr<net::WebSocket>& socket : pumping) {
+    for (const std::shared_ptr<WebSocket>& socket : pumping) {
         delivered = socket->pump() || delivered;
     }
 
     pumpingTcp.assign(tcpSockets.begin(), tcpSockets.end());
-    for (const std::shared_ptr<net::Socket>& socket : pumpingTcp) {
+    for (const std::shared_ptr<Socket>& socket : pumpingTcp) {
         delivered = socket->pump() || delivered;
     }
 
@@ -105,8 +105,8 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
 
     pumping.clear();
     pumpingTcp.clear();
-    std::erase_if(sockets, [](const std::shared_ptr<net::WebSocket>& socket) { return socket->getState() == net::WebSocket::State::Closed; });
-    std::erase_if(tcpSockets, [](const std::shared_ptr<net::Socket>& socket) { return socket->getState() == net::Socket::State::Closed; });
+    std::erase_if(sockets, [](const std::shared_ptr<WebSocket>& socket) { return socket->getState() == WebSocket::State::Closed; });
+    std::erase_if(tcpSockets, [](const std::shared_ptr<Socket>& socket) { return socket->getState() == Socket::State::Closed; });
 }
 
 void NetPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
@@ -116,9 +116,9 @@ void NetPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageCon
 }
 
 bool NetPlugin::isMoving() const {
-    const bool webSocketsMove = std::ranges::any_of(sockets, [](const std::shared_ptr<net::WebSocket>& socket) { return socket->getBufferedAmount() > 0; });
-    const bool socketsMove = std::ranges::any_of(tcpSockets, [](const std::shared_ptr<net::Socket>& socket) { return socket->getBufferedAmount() > 0; });
+    const bool webSocketsMove = std::ranges::any_of(sockets, [](const std::shared_ptr<WebSocket>& socket) { return socket->getBufferedAmount() > 0; });
+    const bool socketsMove = std::ranges::any_of(tcpSockets, [](const std::shared_ptr<Socket>& socket) { return socket->getBufferedAmount() > 0; });
     return webSocketsMove || socketsMove;
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::net

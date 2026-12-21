@@ -748,6 +748,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/ContractWebSocket.cpp
   src/net/HttpClient.cpp
   src/net/NativeWebSocket.cpp
+  src/net/NetPlugin.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
   src/net/WebSocket.cpp
@@ -850,7 +851,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/HttpTransportPlugin.cpp
   src/plugins/InputPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp
-  src/plugins/NetPlugin.cpp
   src/plugins/Nodes2DPlugin.cpp
   src/plugins/Nodes3DPlugin.cpp
   src/plugins/Particles2DPlugin.cpp

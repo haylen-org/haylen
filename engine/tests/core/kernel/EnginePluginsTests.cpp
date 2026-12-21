@@ -25,7 +25,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
-#include "haylen/plugins/NetPlugin.hpp"
+#include "haylen/net/NetPlugin.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
 #include "platform/ServiceWindow.hpp"
 #include "support/DefinedPlugin.hpp"
@@ -45,7 +45,7 @@ class EnginePluginsTest : public ::testing::Test {
     };
 
     // The network of an app, which replaces the built-in one.
-    class Network final : public plugins::NetPlugin {
+    class Network final : public net::NetPlugin {
       public:
         void define(PluginDefinition& definition) override {
             NetPlugin::define(definition);
@@ -213,7 +213,7 @@ TEST_F(EnginePluginsTest, ReplacesABuiltInWithAPluginOfTheApp) {
     });
     // clang-format on
 
-    EXPECT_NE(dynamic_cast<Network*>(fixture.engine().findService<plugins::NetPlugin>()), nullptr);
+    EXPECT_NE(dynamic_cast<Network*>(fixture.engine().findService<net::NetPlugin>()), nullptr);
 }
 
 TEST_F(EnginePluginsTest, ChoosesTheProviderOfAServiceThatTwoPluginsProvide) {
@@ -244,7 +244,7 @@ TEST_F(EnginePluginsTest, RemovesAndChoosesThePluginsThatTheEngineSectionOfHayle
     test::EngineFixture fixture(files, std::move(application));
 
     EXPECT_EQ(fixture.engine().findService<plugins::VideoPlugin>(), nullptr);
-    EXPECT_NE(fixture.engine().findService<plugins::NetPlugin>(), nullptr);
+    EXPECT_NE(fixture.engine().findService<net::NetPlugin>(), nullptr);
     const auto* chosen = static_cast<const Recorder*>(fixture.engine().findObject(Names::intern("test.Tool")).self);
     ASSERT_NE(chosen, nullptr);
     EXPECT_EQ(chosen->getId(), "test.third");

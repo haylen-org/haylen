@@ -383,7 +383,7 @@ An app replaces a built-in part with a plugin of its own that provides the same 
 
 ```cpp
 // The network of the app, which provides the service of the built-in network under an id of its own.
-class StudioNetwork final : public haylen::plugins::NetPlugin {
+class StudioNetwork final : public haylen::net::NetPlugin {
   public:
     StudioNetwork() : NetPlugin({}, {}) {}
 
@@ -399,7 +399,7 @@ void App::configurePlugins(haylen::core::PluginSet& set) {
 }
 ```
 
-Without the `remove`, the set holds two providers of `haylen.net.Net`, and the engine refuses it with the problem `TwoProviders` and both ids, unless the app calls `set.choose(haylen::plugins::NetPlugin::kService, "my-studio.net")`.
+Without the `remove`, the set holds two providers of `haylen.net.Net`, and the engine refuses it with the problem `TwoProviders` and both ids, unless the app calls `set.choose(haylen::net::NetPlugin::kService, "my-studio.net")`.
 
 ## Scopes
 

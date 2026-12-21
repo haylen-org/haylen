@@ -6,6 +6,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
+#include "haylen/net/NetPlugin.hpp"
 #include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/AudioPlugin.hpp"
@@ -14,7 +15,6 @@
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "haylen/plugins/HotReloadPlugin.hpp"
 #include "haylen/plugins/Navigation3DPlugin.hpp"
-#include "haylen/plugins/NetPlugin.hpp"
 #include "haylen/plugins/Nodes2DPlugin.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
 #include "haylen/plugins/Particles2DPlugin.hpp"
@@ -69,7 +69,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<Physics3DPlugin>());
     set.addBuiltIn(std::make_unique<UiPlugin>());
     set.addBuiltIn(std::make_unique<ReturnHoldPlugin>(host));
-    set.addBuiltIn(std::make_unique<NetPlugin>());
+    set.addBuiltIn(std::make_unique<net::NetPlugin>());
     set.addBuiltIn(std::make_unique<PlatformPlugin>());
     set.addBuiltIn(std::make_unique<ScenesPlugin>());
 }

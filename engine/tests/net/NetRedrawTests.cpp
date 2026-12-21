@@ -14,8 +14,8 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/WebSocket.hpp"
-#include "haylen/plugins/NetPlugin.hpp"
 #include "net/WebSocketFixture.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"
@@ -39,7 +39,7 @@ class NetRedrawTest : public WebSocketFixture {
             definition.hook<&Upload::update>(core::Stages::kUpdate);
         }
         void start(core::Engine& engine) override {
-            socket = engine.getService<plugins::NetPlugin>().connectWebSocket(url);
+            socket = engine.getService<NetPlugin>().connectWebSocket(url);
         }
         void update(core::Engine&, const StageContext&) {
             if (socket->getState() != WebSocket::State::Open || sent == kChunks || socket->getBufferedAmount() >= 2 * kChunkSize) {

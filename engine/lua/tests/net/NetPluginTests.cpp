@@ -8,9 +8,9 @@
 #include <string_view>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/Socket.hpp"
 #include "haylen/net/WebSocket.hpp"
-#include "haylen/plugins/NetPlugin.hpp"
 #include "net/WebSocketFixture.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LoopbackServer.hpp"
@@ -37,7 +37,7 @@ class NetPluginTest : public haylen::net::WebSocketFixture {
 TEST_F(NetPluginTest, PumpsSocketsWithoutAllocating) {
     const EchoServer server;
     test::LuaFixture fixture;
-    haylen::plugins::NetPlugin& plugin = fixture.engine().getService<haylen::plugins::NetPlugin>();
+    haylen::net::NetPlugin& plugin = fixture.engine().getService<haylen::net::NetPlugin>();
     const std::shared_ptr<haylen::net::WebSocket> socket = plugin.connectWebSocket(server.getUrl());
     ASSERT_TRUE(fixture.frameUntil([&] { return socket->getState() == haylen::net::WebSocket::State::Open; }));
     plugin.beginFrame(fixture.engine(), {});
@@ -52,8 +52,8 @@ TEST_F(NetPluginTest, ClosesOpenSocketsWhenTheAppStops) {
     std::shared_ptr<haylen::net::WebSocket> socket;
     {
         test::LuaFixture fixture;
-        socket = fixture.engine().getService<haylen::plugins::NetPlugin>().connectWebSocket(server.getUrl());
-        EXPECT_EQ(fixture.engine().getService<haylen::plugins::NetPlugin>().getOpenSocketCount(), 1U);
+        socket = fixture.engine().getService<haylen::net::NetPlugin>().connectWebSocket(server.getUrl());
+        EXPECT_EQ(fixture.engine().getService<haylen::net::NetPlugin>().getOpenSocketCount(), 1U);
         ASSERT_TRUE(fixture.frameUntil([&] { return socket->getState() == haylen::net::WebSocket::State::Open; }));
         socket->opened.connect([] {});
     }
@@ -108,7 +108,7 @@ TEST_F(NetPluginTest, DeliversTcpSocketsInTheFramesAndLetsGoOfThemWhenTheAppStop
     std::shared_ptr<haylen::net::Socket> held;
     {
         test::LuaFixture fixture;
-        haylen::plugins::NetPlugin& plugin = fixture.engine().getService<haylen::plugins::NetPlugin>();
+        haylen::net::NetPlugin& plugin = fixture.engine().getService<haylen::net::NetPlugin>();
         const std::shared_ptr<haylen::net::Socket> finished = plugin.connectSocket("127.0.0.1", server.getPort());
         held = plugin.connectSocket("127.0.0.1", server.getPort());
         EXPECT_EQ(plugin.getOpenSocketCount(), 2U);

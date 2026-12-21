@@ -379,12 +379,12 @@ The signals of the socket fire on the frame thread: `opened`, then `received` wi
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/net/Socket.hpp"
-#include "haylen/plugins/NetPlugin.hpp"
+#include "haylen/net/NetPlugin.hpp"
 
 class ScoreFeed final {
   public:
     explicit ScoreFeed(haylen::core::Engine& engine) {
-        haylen::plugins::NetPlugin& net = engine.getService<haylen::plugins::NetPlugin>();
+        haylen::net::NetPlugin& net = engine.getService<haylen::net::NetPlugin>();
         socket = net.connectSocket("scores.example.com", 7000, {.tls = true, .noDelay = true});
 
         socket->opened.connect([this] { socket->send(kHello); });
