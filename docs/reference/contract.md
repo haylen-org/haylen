@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 43 of the contract.
+The engine follows version 59 of the contract.
 
 ## The context core
 
@@ -960,6 +960,14 @@ A surface that the GPU device of the app draws into, with the size of its drawab
 | `vsync` | `bool` | Whether the surface presents at the refresh of its display. |
 | `transparent` | `bool` | Whether the window shows what lies behind it through the alpha of its pixels. |
 | `detached` | `bool` | Whether the window of the surface is gone for now, such as the window of an Android activity in the background. A device that draws through the context of the window starts on it without a drawable, any other device starts without a surface, and the runtime hands the device the window once it comes back. |
+
+### `haylen.platform.BackgroundHold`
+
+An interface. One hold of the time in the background, which lasts until its owner ends or it is released. The C++ layer calls it through `platform::BackgroundHoldClient` and implements it through `platform::BackgroundHoldProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `release()` | Nothing | `any` | None | Ends the hold, unless its owner ended it first, which lets the system suspend the app once no other hold lasts, and lets the object go. The provider releases the expiry of the hold on the frame thread, as it releases every callback. |
 
 ### `haylen.platform.WebSocketConnection`
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5b7d23f0b87c6f9eaabea5df7801086dd3e4274f12d1ea16422ecdb558b98b38`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7799fe3818b329a5d4d21e8d3a8ba1281082329319f68595fb589fbfa5d9c8ba`.
 #pragma once
 
 #include <array>
@@ -233,32 +233,12 @@ template <> struct EnumNames<haylen::platform::TextInputClient::Capitalization> 
     static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"sentences", Value::Sentences}, {"words", Value::Words}, {"characters", Value::Characters}}};
 };
 
-template <> struct EnumNames<haylen::platform::TextInputClient::ContentType> {
-    using Value = haylen::platform::TextInputClient::ContentType;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 18> kNames{{{"none", Value::None}, {"username", Value::Username}, {"password", Value::Password}, {"newPassword", Value::NewPassword}, {"oneTimeCode", Value::OneTimeCode}, {"email", Value::Email}, {"phone", Value::Phone}, {"name", Value::Name}, {"givenName", Value::GivenName}, {"familyName", Value::FamilyName}, {"streetAddress", Value::StreetAddress}, {"postalCode", Value::PostalCode}, {"city", Value::City}, {"country", Value::Country}, {"creditCardNumber", Value::CreditCardNumber}, {"creditCardExpiration", Value::CreditCardExpiration}, {"creditCardSecurityCode", Value::CreditCardSecurityCode}, {"url", Value::Url}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::TextInputClient::ContentType> : EnumTable<haylen::platform::TextInputClient::ContentType> {
+    static constexpr std::array<Entry, 18> kNames{{{"none", Value::None}, {"username", Value::Username}, {"password", Value::Password}, {"newPassword", Value::NewPassword}, {"oneTimeCode", Value::OneTimeCode}, {"email", Value::Email}, {"phone", Value::Phone}, {"name", Value::Name}, {"givenName", Value::GivenName}, {"familyName", Value::FamilyName}, {"streetAddress", Value::StreetAddress}, {"postalCode", Value::PostalCode}, {"city", Value::City}, {"country", Value::Country}, {"creditCardNumber", Value::CreditCardNumber}, {"creditCardExpiration", Value::CreditCardExpiration}, {"creditCardSecurityCode", Value::CreditCardSecurityCode}, {"url", Value::Url}}};
 };
 
-template <> struct EnumNames<haylen::platform::TextInputClient::EditCommand> {
-    using Value = haylen::platform::TextInputClient::EditCommand;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"cut", Value::Cut}, {"copy", Value::Copy}, {"paste", Value::Paste}, {"selectAll", Value::SelectAll}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::TextInputClient::EditCommand> : EnumTable<haylen::platform::TextInputClient::EditCommand> {
+    static constexpr std::array<Entry, 4> kNames{{{"cut", Value::Cut}, {"copy", Value::Copy}, {"paste", Value::Paste}, {"selectAll", Value::SelectAll}}};
 };
 
 } // namespace haylen::core

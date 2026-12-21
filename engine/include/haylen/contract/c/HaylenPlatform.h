@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `331a02616e709e1d48083ecdb9876b1a4d133feed6a10b7816e21dfb74a6b6a5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2a982ac5b0f51431a997d16e2f201495988f701e52870a19b3576ec05b64cd6d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -187,6 +187,25 @@ typedef struct HaylenPlatformAccessibilityUpdate {
 
 // The id of the type of `HaylenPlatformAccessibilityUpdate`, the hash of `haylen.platform.Accessibility.Update`.
 static const uint64_t HAYLEN_PLATFORM_ACCESSIBILITY_UPDATE_TYPE = 0x76284821FFEB12C2ULL;
+
+// What the expiry of a hold receives when the system ends the time in the background before the hold ends.
+typedef struct HaylenPlatformBackgroundHoldsExpired {
+    HaylenStruct header;
+    HaylenString reason;
+} HaylenPlatformBackgroundHoldsExpired;
+
+// The id of the type of `HaylenPlatformBackgroundHoldsExpired`, the hash of `haylen.platform.BackgroundHolds.Expired`.
+static const uint64_t HAYLEN_PLATFORM_BACKGROUND_HOLDS_EXPIRED_TYPE = 0xB26882BDA3D46392ULL;
+
+// How a hold keeps the process running.
+typedef struct HaylenPlatformBackgroundHoldsOptions {
+    HaylenStruct header;
+    HaylenOwner owner;
+    HaylenString reason;
+} HaylenPlatformBackgroundHoldsOptions;
+
+// The id of the type of `HaylenPlatformBackgroundHoldsOptions`, the hash of `haylen.platform.BackgroundHolds.Options`.
+static const uint64_t HAYLEN_PLATFORM_BACKGROUND_HOLDS_OPTIONS_TYPE = 0x34990D458B0BA885ULL;
 
 // What happened to a connection.
 enum HaylenPlatformWebSocketsEventKind { HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_KIND_OPENED = 0, HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_KIND_RECEIVED = 1, HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_KIND_FAILED = 2, HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_KIND_CLOSED = 3 };
@@ -815,6 +834,12 @@ typedef struct HaylenPlatformWindowFullscreenTarget {
 
 // The id of the type of `HaylenPlatformWindowFullscreenTarget`, the hash of `haylen.platform.Window.FullscreenTarget`.
 static const uint64_t HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE = 0x3793C76D56B39B7DULL;
+
+// One hold of the time in the background, which lasts until its owner ends or it is released.
+typedef struct HaylenPlatformBackgroundHoldTable {
+    // Ends the hold, unless its owner ended it first, which lets the system suspend the app once no other hold lasts, and lets the object go. The provider releases the expiry of the hold on the frame thread, as it releases every callback.
+    void (*release)(void* self);
+} HaylenPlatformBackgroundHoldTable;
 
 // One connection of `haylen.platform.WebSockets`, which sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that.
 typedef struct HaylenPlatformWebSocketConnectionTable {
