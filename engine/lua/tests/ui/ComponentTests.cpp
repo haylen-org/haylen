@@ -1394,4 +1394,54 @@ TEST_F(ComponentTest, TweensThePropertiesOfANodeByName) {
     EXPECT_EQ(script.lua("return tostring(rawequal(volume, doc:node('volume')))"), "false");
 }
 
+// A kind of a script builds the tree of each node from its properties, again once a property changes, and ends with its connection, after which a kind of the name with the same properties takes its place.
+TEST_F(ComponentTest, BuildsTheNodesOfAKindOfAScriptFromTheirProperties) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        builds = 0
+        definition = {properties = {title = '', starred = false}, build = function(card)
+            builds = builds + 1
+            return ui.label{id = 'cardTitle', text = card.title .. (card.starred and ' *' or '')}
+        end}
+        kind = ui.addComponent('profileCard', definition)
+        doc = ui.mount(ui.column{ui.profileCard{id = 'card', title = 'Ada'}}, {placement = 'screen'})
+    )");
+    // clang-format on
+    script.frames(1);
+    EXPECT_EQ(script.lua("return doc:get('cardTitle').text .. ' ' .. builds"), "Ada 1");
+
+    script.runLua("doc:set('card', {starred = true})");
+    EXPECT_EQ(script.lua("return doc:get('cardTitle').text"), "Ada *");
+
+    script.runLua("card = doc:node('card') card.title = 'Grace'");
+    script.frames(1);
+    EXPECT_EQ(script.lua("return doc:get('cardTitle').text .. ' ' .. tostring(card.starred) .. ' ' .. builds"), "Grace * true 3");
+    script.frames(2);
+    EXPECT_EQ(script.lua("return builds"), "3") << "A node builds its tree again only once a property changed.";
+
+    EXPECT_NE(script.lua("ui.mount(ui.profileCard{ui.label{}})").find("The component kind \"profileCard\" makes the children of its nodes from their properties, so its node takes no \"children\"."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('profileCard', definition)").find("The component kind \"profileCard\" is already registered."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('label', definition)").find("The component kind \"label\" is already registered."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('Card', definition)").find("starts with a lowercase letter"), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('emptyCard', {properties = {}})").find("The component kind \"emptyCard\" needs the function \"build\""), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('emptyCard', {build = print, size = 2})").find("Unknown option \"size\"."), std::string::npos);
+
+    // clang-format off
+    script.runLua(R"(
+        ui.addComponent('pressCard', {build = function() return ui.button{text = 'Go', onClick = print} end})
+        ui.addComponent('plainCard', {build = function() return 'Go' end})
+    )");
+    // clang-format on
+    EXPECT_NE(script.lua("ui.mount(ui.pressCard{})").find("The tree that the component kind \"pressCard\" builds takes no handlers"), std::string::npos);
+    EXPECT_NE(script.lua("ui.mount(ui.plainCard{})").find("The function \"build\" of the component kind \"plainCard\" returns the node table of the tree of a node, not a string."), std::string::npos);
+
+    script.runLua("kind:disconnect()");
+    EXPECT_NE(script.lua("return ui.profileCard").find("\"haylen.ui\" has no member \"profileCard\""), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('profileCard', {properties = {title = 0}, build = definition.build})").find("holds other properties than the type of the name that the app added before"), std::string::npos);
+    EXPECT_EQ(script.lua("ui.addComponent('profileCard', definition) return ui.mount(ui.profileCard{id = 'again', title = 'Lin'}, {placement = 'screen'}):get('cardTitle').text"), "Lin");
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 } // namespace haylen::lua::ui

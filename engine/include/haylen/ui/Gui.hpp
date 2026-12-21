@@ -104,7 +104,7 @@ class Gui final {
     // Lets the nodes that prepare themselves do it before the GUIs draw, such as collections that bind their cells and run their binders. Meanwhile the GUI refuses to replace nodes or to unmount.
     void prepare(Context& context);
 
-    // Throws while the GUI prepares, when it can neither replace nodes nor unmount.
+    // Throws while the GUI prepares or its composite nodes make their children, when it can neither replace nodes nor unmount.
     void checkNotPreparing() const;
 
     // Draws the GUI laid out in the area, faded to the opacity, as a screen that fades in or out.
@@ -233,6 +233,11 @@ class Gui final {
 
     [[nodiscard]] Built build(const core::Json& node, std::size_t depth, std::size_t& count, NodeKey parentKey, std::size_t siblingIndex) const;
     [[nodiscard]] Component& require(std::string_view id) const;
+    void replaceChildren(Component& component, const core::Json& trees);
+    void remakeChildren(Component& component);
+
+    // Makes again the children of the composite nodes whose properties changed through their types, before the GUI prepares.
+    void remakeComposites();
 
     const ComponentRegistry& registry;
 
@@ -245,6 +250,7 @@ class Gui final {
     DisplayList displayList;
     NodeStateStore states;
     std::vector<NodeHandle> changedNodes;
+    std::vector<NodeHandle> remaking;
     std::vector<NodeHandle> relayoutRoots;
     std::vector<Ancestor> ancestors;
     std::optional<Surroundings> laidOut;

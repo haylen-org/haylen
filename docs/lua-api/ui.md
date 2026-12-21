@@ -31,7 +31,7 @@ scene.push({
 
 ### Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 71 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 71 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -4110,7 +4110,7 @@ ui.mount(card)
 
 #### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 71 kinds of this page, and the kinds that C++ plugins register.
+Returns a sorted list of the names of every component kind: the 71 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4118,6 +4118,49 @@ local ui = require('haylen.ui')
 for _, kind in ipairs(ui.kinds()) do
     print(kind)
 end
+```
+
+#### ui.addComponent(kind, definition, options)
+
+Adds a component kind of the app, whose nodes take the properties that it declares and hold the tree that its function `build` returns for them, and returns a [`Connection`](signal.md#connection) that removes it. A kind joins the module like the kinds of the engine, so `ui.profileCard{title = 'Ada'}` builds its node, and a GUI builds the tree of a node again whenever a property of the node changes, through [`gui:set`](#guisetid-properties) or the [handle of the node](#guinodeid). The node takes the size of its tree, and its properties reach tweens and the inspector like the properties of any other kind. The kind lasts until the connection disconnects or its owner ends, after which trees no longer build it while the nodes it made keep the tree that they made last. A kind added again with the same properties, such as by a module that [reloads](hot-reload.md), takes the place of the kind before it.
+
+The name of a kind is letters and digits that start with a lowercase letter, such as `'profileCard'`. The definition takes these keys:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `properties` | table | Optional. Maps the name of each property to its default value, a boolean, a number, a string, a vector, a quaternion or a color, with at most 64 properties. |
+| `build` | function | Called as `build(properties)` with the table of the values of the properties of a node, and returns the node table of its tree, one node with its children. The tree takes no handlers, so the app hears the events of its nodes with [`ui.on`](#uionname-listener-options). |
+| `parts` | list of strings | Optional. The parts that the [styles](#styles) of the kind name. |
+| `states` | list of strings | Optional. The states that the styles of the kind name. |
+
+The table `options` is optional and takes `owner`, the owner that the kind ends with, the [default owner](events.md#owners) without it. The function `build` runs on the frame thread while the GUI builds a node and before a GUI draws a node whose properties changed, so it returns its tree and keeps away from slow work, and it can neither replace nodes nor unmount a GUI.
+
+These errors can happen:
+
+- A name that is not letters and digits starting with a lowercase letter raises `A component kind of Lua needs a name of letters and digits that starts with a lowercase letter, such as "profileCard".`.
+- A name that a kind holds, a kind of the engine among them, raises `The component kind "<kind>" is already registered.`.
+- A definition without `build` raises `The component kind "<kind>" needs the function "build", which returns the node table of the tree of a node from its properties.`.
+- A default value of another type raises `The property "<name>" of the component kind "<kind>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.`, and a property that every node takes, such as `width`, raises `The property "<name>" of the component kind "<kind>" is a property of every node. Give it another name.`.
+- A kind added again with other properties raises `The component kind "<kind>" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component kind.`.
+- A node of the kind with `children` raises `The component kind "<kind>" makes the children of its nodes from their properties, so its node takes no "children".`, as `gui:replaceChildren` on it does.
+- A `build` that returns no table raises `The function "build" of the component kind "<kind>" returns the node table of the tree of a node, not a <type>.`, and a tree with a handler raises `The tree that the component kind "<kind>" builds takes no handlers, since its nodes are built again whenever a property changes. Listen to the events of its nodes with "ui.on".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local profileCard = ui.addComponent('profileCard', {
+    properties = {name = '', level = 1, online = false},
+    build = function(card)
+        return ui.card{
+            ui.label{text = card.name, font = 'title'},
+            ui.label{text = 'Level ' .. math.floor(card.level)},
+            ui.statusIndicator{text = card.online and 'Online' or 'Away'},
+        }
+    end,
+})
+
+local gui = ui.mount(ui.column{gap = 12, ui.profileCard{id = 'ada', name = 'Ada', level = 12, online = true}})
+gui:node('ada').level = 13
 ```
 
 #### ui.on(name, listener, options)
@@ -5166,7 +5209,7 @@ The methods raise these errors besides the ones each method lists:
 - `The collection "<id>" pages its items, so it changes them with "setPages".`, for `insert`, `remove`, `move`, `replace` and `reload` of a paged collection.
 - `The collection "<id>" has no list of items. Give it one with "setItems".`, for the same methods before `setItems`.
 - `The collection "<id>" cannot change its items while it binds cells or loads them.`, for a change of the items from a binder or a page loader.
-- `The GUI cannot replace nodes or unmount while its collections bind cells.`, for `replaceChildren` and `unmount` inside a binder, which stops the app.
+- `The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children.`, for `replaceChildren` and `unmount` inside a binder or the function `build` of a component kind, which stops the app.
 - `The scroll offset of the collection "<id>" must be a finite number.`, `The distance to scroll of the collection "<id>" must be a finite number.`, `The offset of a scroll to an item of the collection "<id>" must be a finite number.` and `The distance of a saved state of the collection "<id>" must be a finite number.`, for a NaN or an infinite number given to `scrollOffset`, `scrollBy`, the option `offset` of `scrollTo` and the field `distance` of `restoreState`.
 - `The types of a collection are named by strings, not by a <type>.` and `The fields of the collection type "<type>" are named by strings, not by a <type>.`, for a table of `types` with a key that is not a string.
 

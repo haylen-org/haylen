@@ -798,6 +798,16 @@ class Component {
     }
     virtual void prepare(Context&) {}
 
+    // Whether the kind makes the children of its nodes itself from their properties, such as a kind that a script adds, so a tree gives its node no children. The GUI makes them again once a property of the node changes.
+    [[nodiscard]] virtual bool isComposite() const noexcept {
+        return false;
+    }
+
+    // Makes the list of the trees of the children of a node of a composite kind.
+    [[nodiscard]] virtual core::Json makeChildren() {
+        return core::Json::array();
+    }
+
     // Keeps what the person did to the node that its properties do not say, such as the place of its scroll, for the node that takes its place when its GUI builds it again, and takes such a state over from the node it replaces.
     virtual void saveKeptState(NodeStateStore::State&) const {}
     virtual void restoreKeptState(const NodeStateStore::State&) {}
@@ -979,6 +989,9 @@ class Component {
 
     // The changed nodes of the GUI that holds the node, which a node joins once while it is marked.
     std::vector<NodeHandle>* changedNodes = nullptr;
+
+    // Whether a property changed through its type since the GUI last made the children of the node, which a composite kind makes again.
+    bool childrenStale = false;
     Invalidation invalidation;
     InteractionState interaction;
     InteractionState pendingInteraction;

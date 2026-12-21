@@ -15,10 +15,15 @@
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TweenProperty.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/components/BuiltInComponents.hpp"
@@ -47,6 +52,35 @@ class GuiTest : public ::testing::Test {
 
         return {};
     }
+
+    // A composite kind whose one child is a label that shows its title.
+    class Nameplate final : public Component {
+      public:
+        static void describe(KindBuilder<Nameplate>& builder) {
+            builder.name("Nameplate");
+            builder.property<&Nameplate::title>("title", {.invalidation = Invalidation::kLayout});
+        }
+
+        [[nodiscard]] std::size_t getChildLimit() const noexcept override {
+            return 1;
+        }
+        [[nodiscard]] bool isComposite() const noexcept override {
+            return true;
+        }
+        [[nodiscard]] core::Json makeChildren() override {
+            return core::Json::array({core::Json{{"kind", "label"}, {"id", "plateTitle"}, {"text", title}}});
+        }
+
+        std::string title;
+
+      protected:
+        [[nodiscard]] math::Vec2 measureContent(LayoutContext&, const Constraints&) override {
+            return {};
+        }
+        void render(Context& context, const math::Rect2D&) override {
+            drawChildren(context);
+        }
+    };
 
     core::TypeRegistry types;
     ComponentRegistry registry{types};
@@ -134,6 +168,24 @@ TEST_F(GuiTest, ReplacesChildrenAndTheirIds) {
     EXPECT_NE(list.find("second"), nullptr);
     EXPECT_NE(captureError([&] { list.replaceChildren("second", core::Json::parse(R"([{"kind": "label"}])")); }).find("at most 0 children"), std::string::npos);
     EXPECT_NE(captureError([&] { list.replaceChildren("list", core::Json::object()); }).find("list of nodes"), std::string::npos);
+}
+
+TEST_F(GuiTest, MakesTheChildrenOfACompositeKindFromItsProperties) {
+    registry.add<Nameplate>("nameplate");
+    Gui card = gui(R"({"kind": "column", "children": [{"kind": "nameplate", "id": "plate", "title": "Ada"}]})");
+    const std::optional<core::Json> shown = card.getProperties("plateTitle");
+    ASSERT_TRUE(shown.has_value());
+    EXPECT_EQ(shown->at("text"), "Ada");
+
+    card.set("plate", core::Json{{"title", "Grace"}});
+    const std::optional<core::Json> changed = card.getProperties("plateTitle");
+    ASSERT_TRUE(changed.has_value());
+    EXPECT_EQ(changed->at("text"), "Grace");
+    EXPECT_EQ(test::UiFixture::getComponent(card, "plate").getChildren().size(), 1U);
+
+    const std::string refused = "The component kind \"nameplate\" makes the children of its nodes from their properties, so its node takes no \"children\".";
+    EXPECT_EQ(captureError([&] { (void)gui(R"({"kind": "nameplate", "children": [{"kind": "label"}]})"); }), refused);
+    EXPECT_EQ(captureError([&] { card.replaceChildren("plate", core::Json::array()); }), refused);
 }
 
 // New children start at the level of the node they join and count with every node of the GUI, so no series of replaces grows it past its limits.

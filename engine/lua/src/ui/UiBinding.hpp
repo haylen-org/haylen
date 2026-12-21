@@ -52,6 +52,9 @@ class UiBinding final {
     // Converts the node table at the index into the template of a cell, which takes no handlers, such as the cell of a property editor.
     [[nodiscard]] static haylen::core::Json convertTemplate(lua_State* L, int index);
 
+    // Converts the node table at the index into the tree that the component kind of Lua `kind` builds, which takes no handlers, since its nodes are built again whenever a property of their component changes.
+    [[nodiscard]] static haylen::core::Json convertComponentTree(lua_State* L, int index, std::string_view kind);
+
   private:
     // The registry keeps one entry per mounted GUI, keyed by the GUI address: its userdata and the handlers of its nodes by id and event name.
     static constexpr const char* kHandlersKey = "haylen.ui.handlers";

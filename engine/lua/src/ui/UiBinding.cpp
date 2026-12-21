@@ -59,6 +59,7 @@
 #include "runtime/Owners.hpp"
 #include "toolkit/StackScope.hpp"
 #include "ui/CollectionBinding.hpp"
+#include "ui/ComponentKindBinding.hpp"
 #include "ui/InspectorBinding.hpp"
 #include "ui/NavigationBinding.hpp"
 #include "ui/NodeBinding.hpp"
@@ -225,6 +226,22 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
 haylen::core::Json UiBinding::convertTemplate(lua_State* L, int index) {
     std::size_t count = 0;
     return convertNode(L, index, 0, 0, count);
+}
+
+haylen::core::Json UiBinding::convertComponentTree(lua_State* L, int index, std::string_view kind) {
+    const int node = lua_absindex(L, index);
+    lua_newtable(L);
+    const int handlers = lua_gettop(L);
+    std::size_t count = 0;
+    haylen::core::Json tree = convertNode(L, node, handlers, 0, count);
+
+    lua_pushnil(L);
+    if (lua_next(L, handlers) != 0) {
+        throw std::invalid_argument(std::format("The tree that the component kind \"{}\" builds takes no handlers, since its nodes are built again whenever a property changes. Listen to the events of its nodes with \"ui.on\".", kind));
+    }
+
+    lua_settop(L, handlers - 1);
+    return tree;
 }
 
 // Converts the types of a collection, whose templates are node tables without handlers. Values of any other shape go to the collection as they are, which reports what is wrong with them.
@@ -1497,6 +1514,7 @@ int UiBinding::open(lua_State* L) {
         {"loadTheme", &lua::Binding::native<&loadTheme>},
         {"addTheme", &lua::Binding::native<&addTheme>},
         {"addPropertyEditor", &lua::Binding::native<&PropertyEditorBinding::add>},
+        {"addComponent", &lua::Binding::native<&ComponentKindBinding::add>},
         {"themeColor", &lua::Binding::native<&themeColor>},
         {"themeMetric", &lua::Binding::native<&themeMetric>},
         {"themeFont", &lua::Binding::native<&themeFont>},

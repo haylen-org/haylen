@@ -317,6 +317,7 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/ErrorReader.cpp
   src/runtime/Jobs.cpp
   src/runtime/Owners.cpp
+  src/runtime/PropertySlots.cpp
   src/runtime/Task.cpp
   src/runtime/Warnings.cpp
   src/storage/PreferencesBinding.cpp
@@ -350,10 +351,12 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/VariantConverter.cpp
   src/toolkit/WeakReference.cpp
   src/ui/CollectionBinding.cpp
+  src/ui/ComponentKindBinding.cpp
   src/ui/InspectorBinding.cpp
   src/ui/NavigationBinding.cpp
   src/ui/NodeBinding.cpp
   src/ui/PropertyEditorBinding.cpp
+  src/ui/ScriptedComponent.cpp
   src/ui/ScriptedItemSource.cpp
   src/ui/ScriptedPageSource.cpp
   src/ui/ScriptedScreen.cpp

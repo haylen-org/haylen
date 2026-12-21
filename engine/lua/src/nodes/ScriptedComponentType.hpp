@@ -20,27 +20,20 @@
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/Node.hpp"
 #include "runtime/Owners.hpp"
+#include "runtime/PropertySlots.hpp"
 
 namespace haylen::lua::nodes {
 
 // A component type that Lua describes, whose values live in C++ and whose script runs once for each phase it names with the nodes whose components its pools ran, after the pools of every tree, so a script never runs once per node.
 class ScriptedComponentType final : public haylen::nodes::ComponentType {
   public:
-    // A component type of Lua holds at most this many properties.
-    static constexpr std::size_t kMaxProperties = 64;
-
-    struct Property {
-        std::string name;
-        haylen::core::Variant defaultValue;
-    };
-
     struct Definition {
         std::string name;
         std::vector<haylen::nodes::Dimension> dimensions;
         std::vector<Phase> phases;
 
         // The properties in the order of their names.
-        std::vector<Property> properties;
+        std::vector<PropertySlots::Property> properties;
     };
 
     ScriptedComponentType(const haylen::core::TypeDescriptor& valueType, Definition definition, const haylen::nodes::ComponentTypes& types, lua_State* main, std::shared_ptr<lua::Owners::Function> script);
@@ -81,16 +74,9 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
         std::size_t count = 0;
     };
 
-    static std::array<std::size_t, kMaxProperties> makeSlots() noexcept;
-    static haylen::core::Variant readSlot(const void* context, const void* object);
-    static void writeSlot(const void* context, void* object, const haylen::core::Variant& value);
     [[nodiscard]] static std::string getValuesName(std::string_view name);
-    [[nodiscard]] static bool isAnimated(haylen::core::Variant::Kind kind) noexcept;
 
     void callScript(lua_State* L, Phase phase, float seconds) const;
-
-    // The place of each property in the values of a component, which the accessors of every type of Lua share as their contexts, so a type of values outlives the component type that registered it.
-    static const std::array<std::size_t, kMaxProperties> kSlots;
 
     Definition definition;
     const haylen::nodes::ComponentTypes& registry;

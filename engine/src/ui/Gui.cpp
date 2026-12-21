@@ -270,20 +270,28 @@ Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& co
     component.apply(node);
     component.compile(registry);
 
-    const auto children = node.find("children");
-    if (children == node.end()) {
+    // A composite kind makes its children itself, so its node takes none from the tree.
+    const std::optional<core::Json> made = component.isComposite() ? std::optional(component.makeChildren()) : std::nullopt;
+    component.childrenStale = false;
+    const auto given = node.find("children");
+    if (made && given != node.end()) {
+        throw std::invalid_argument("The component kind \"" + kindName + "\" makes the children of its nodes from their properties, so its node takes no \"children\".");
+    }
+
+    if (!made && given == node.end()) {
         return built;
     }
 
-    if (!children->is_array()) {
+    const core::Json& children = made ? *made : *given;
+    if (!children.is_array()) {
         throw std::invalid_argument("The children of " + PropertyReader::describeKind(kind->get<std::string>()) + " must be a list.");
     }
 
-    if (children->size() > component.getChildLimit()) {
+    if (children.size() > component.getChildLimit()) {
         throw std::invalid_argument("The component kind \"" + kind->get<std::string>() + "\" takes at most " + std::to_string(component.getChildLimit()) + " children.");
     }
 
-    for (const core::Json& child : *children) {
+    for (const core::Json& child : children) {
         Built nested = build(child, depth + 1, count, component.key, component.children.size());
         for (auto& [nestedId, target] : nested.ids) {
             if (!built.ids.emplace(nestedId, target).second) {
@@ -333,13 +341,14 @@ Collection& Gui::getCollection(std::string_view id) const {
 
 void Gui::checkNotPreparing() const {
     if (preparing) {
-        throw std::logic_error("The GUI cannot replace nodes or unmount while its collections bind cells.");
+        throw std::logic_error("The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children.");
     }
 }
 
 // Preparing may run Lua, which may change properties but never the structure of the GUI, so the list of nodes stays valid.
 void Gui::prepare(Context& context) {
     checkNotPreparing();
+    remakeComposites();
     const PreparingScope scope(preparing);
 
     for (Component* component : preparations) {
@@ -364,6 +373,34 @@ void Gui::set(std::string_view id, const core::Json& changes) {
     const Invalidation changed = component.apply(changes);
     component.compile(registry);
     component.invalidate(changed);
+    if (component.isComposite()) {
+        remakeChildren(component);
+    }
+}
+
+// Making the children may run Lua, which may change the properties of other nodes, so the pass walks a copy of the changed nodes.
+void Gui::remakeComposites() {
+    remaking.assign(changedNodes.begin(), changedNodes.end());
+    for (const NodeHandle handle : remaking) {
+        Component* component = nodes.find(handle);
+        if (component != nullptr && component->isComposite() && component->childrenStale) {
+            remakeChildren(*component);
+        }
+    }
+
+    remaking.clear();
+}
+
+// The GUI refuses to replace nodes or to unmount while the node makes its children, so the node outlives the code that makes them.
+void Gui::remakeChildren(Component& component) {
+    component.childrenStale = false;
+    core::Json trees;
+    {
+        const PreparingScope scope(preparing);
+        trees = component.makeChildren();
+    }
+
+    replaceChildren(component, trees);
 }
 
 void Gui::setStyle(std::string_view id, ComponentStyle style) {
@@ -378,9 +415,16 @@ void Gui::setStyle(std::string_view id, const core::Json& style) {
 }
 
 void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
-    checkNotPreparing();
     Component& component = require(id);
+    if (component.isComposite()) {
+        throw std::invalid_argument("The component kind \"" + std::string(component.getKind()) + "\" makes the children of its nodes from their properties, so its node takes no \"children\".");
+    }
 
+    replaceChildren(component, trees);
+}
+
+void Gui::replaceChildren(Component& component, const core::Json& trees) {
+    checkNotPreparing();
     if (!trees.is_array()) {
         throw std::invalid_argument("The \"replaceChildren\" method of a GUI takes a list of nodes.");
     }
@@ -402,18 +446,22 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
         remainingIds.erase(gone);
     }
 
+    // The composite nodes among the new children make theirs, while the GUI refuses to replace nodes or to unmount.
     std::vector<std::unique_ptr<Component>> built;
     const std::size_t depth = *findDepth(*root, component, 0) + 1;
-    for (const core::Json& child : trees) {
-        Built nested = build(child, depth, count, component.key, built.size());
-        for (auto& [childId, target] : nested.ids) {
-            if (!remainingIds.emplace(childId, target).second) {
-                throw std::invalid_argument("The UI id \"" + childId + "\" is used more than once.");
+    {
+        const PreparingScope building(preparing);
+        for (const core::Json& child : trees) {
+            Built nested = build(child, depth, count, component.key, built.size());
+            for (auto& [childId, target] : nested.ids) {
+                if (!remainingIds.emplace(childId, target).second) {
+                    throw std::invalid_argument("The UI id \"" + childId + "\" is used more than once.");
+                }
             }
-        }
 
-        nested.component->parent = &component;
-        built.push_back(std::move(nested.component));
+            nested.component->parent = &component;
+            built.push_back(std::move(nested.component));
+        }
     }
 
     // The nodes that leave live until their unmount is reported, which runs handlers that may change the GUI, so it comes once the GUI is whole again.

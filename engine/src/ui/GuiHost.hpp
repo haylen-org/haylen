@@ -98,7 +98,7 @@ class GuiHost final {
     // Adds a GUI that is not mounted after the GUIs mounted before it. A GUI of no region takes its own place in the drawing order, and the GUI of a presentation draws above every other GUI.
     void add(Mounted entry);
 
-    // Takes a mounted GUI out and returns it, or returns nothing for a GUI that is not mounted. Throws `std::logic_error` for a GUI whose collections bind cells.
+    // Takes a mounted GUI out and returns it, or returns nothing for a GUI that is not mounted. Throws `std::logic_error` for a GUI whose collections bind cells or whose composite nodes make their children.
     std::shared_ptr<Gui> remove(const Gui& gui);
 
     // Lays out the GUI of a screen in the area of another region, such as when a split collapses.

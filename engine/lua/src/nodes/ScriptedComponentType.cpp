@@ -2,7 +2,6 @@
 
 #include <cctype>
 #include <exception>
-#include <stdexcept>
 #include <utility>
 
 #include "haylen/core/EnumNames.hpp"
@@ -13,28 +12,8 @@
 namespace haylen::lua::nodes {
 
 using haylen::core::TypeDescriptor;
-using haylen::core::Variant;
-
-const std::array<std::size_t, ScriptedComponentType::kMaxProperties> ScriptedComponentType::kSlots = makeSlots();
 
 ScriptedComponentType::ScriptedComponentType(const TypeDescriptor& valueType, Definition value, const haylen::nodes::ComponentTypes& types, lua_State* state, std::shared_ptr<lua::Owners::Function> function) : ComponentType(valueType), definition(std::move(value)), registry(types), main(state), script(std::move(function)) {}
-
-std::array<std::size_t, ScriptedComponentType::kMaxProperties> ScriptedComponentType::makeSlots() noexcept {
-    std::array<std::size_t, kMaxProperties> slots{};
-    for (std::size_t slot = 0; slot < kMaxProperties; ++slot) {
-        slots[slot] = slot;
-    }
-
-    return slots;
-}
-
-Variant ScriptedComponentType::readSlot(const void* context, const void* object) {
-    return static_cast<const Variant*>(object)[*static_cast<const std::size_t*>(context)];
-}
-
-void ScriptedComponentType::writeSlot(const void* context, void* object, const Variant& value) {
-    static_cast<Variant*>(object)[*static_cast<const std::size_t*>(context)] = value;
-}
 
 std::string ScriptedComponentType::getValuesName(std::string_view name) {
     std::string values(name);
@@ -42,36 +21,8 @@ std::string ScriptedComponentType::getValuesName(std::string_view name) {
     return values + "Component";
 }
 
-bool ScriptedComponentType::isAnimated(Variant::Kind kind) noexcept {
-    return kind == Variant::Kind::Number || kind == Variant::Kind::Vec2 || kind == Variant::Kind::Vec3 || kind == Variant::Kind::Vec4 || kind == Variant::Kind::Quat || kind == Variant::Kind::Color;
-}
-
 const TypeDescriptor& ScriptedComponentType::describeValues(haylen::core::TypeRegistry& registry, const Definition& definition) {
-    const std::string name = getValuesName(definition.name);
-    if (const TypeDescriptor* known = registry.find(name)) {
-        const std::span<const TypeDescriptor::Property> properties = known->getProperties();
-        bool same = known->getOrigin() == TypeDescriptor::Origin::Script && properties.size() == definition.properties.size();
-        for (std::size_t index = 0; same && index < properties.size(); ++index) {
-            same = properties[index].getName() == definition.properties[index].name && properties[index].getKind() == definition.properties[index].defaultValue.getKind();
-        }
-
-        if (!same) {
-            throw std::invalid_argument("The component type \"" + definition.name + "\" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component type.");
-        }
-
-        return *known;
-    }
-
-    TypeDescriptor::Definition values{.name = name, .origin = TypeDescriptor::Origin::Script};
-    for (std::size_t slot = 0; slot < definition.properties.size(); ++slot) {
-        const Property& property = definition.properties[slot];
-        const Variant::Kind kind = property.defaultValue.getKind();
-        const TypeDescriptor::Property::Access access{.kind = kind, .reader = &readSlot, .writer = &writeSlot, .context = &kSlots[slot]};
-        const TypeDescriptor::PropertyOptions options{.flags = {.serialize = true, .animate = isAnimated(kind), .inspect = true}};
-        values.properties.emplace_back(property.name, access, options);
-    }
-
-    return registry.add(std::move(values));
+    return PropertySlots::describe(registry, getValuesName(definition.name), definition.properties, {.noun = "component type", .name = definition.name});
 }
 
 std::unique_ptr<haylen::nodes::ComponentPool> ScriptedComponentType::createPool(haylen::nodes::NodeTree&) const {
@@ -118,7 +69,7 @@ void ScriptedComponentType::callScript(lua_State* L, Phase phase, float seconds)
 }
 
 void ScriptedComponentType::Pool::add(const haylen::nodes::Node&) {
-    for (const Property& property : owner.definition.properties) {
+    for (const PropertySlots::Property& property : owner.definition.properties) {
         values.push_back(property.defaultValue);
     }
 

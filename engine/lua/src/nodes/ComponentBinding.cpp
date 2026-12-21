@@ -24,6 +24,7 @@
 #include "haylen/nodes/PropertyJson.hpp"
 #include "nodes/NodeBinding.hpp"
 #include "runtime/Owners.hpp"
+#include "runtime/PropertySlots.hpp"
 
 namespace haylen::lua::nodes {
 
@@ -133,43 +134,11 @@ ScriptedComponentType::Definition ComponentBinding::readType(lua_State* L, int i
 
     lua_getfield(L, index, "properties");
     if (!lua_isnil(L, -1)) {
-        definition.properties = readProperties(L, lua_gettop(L), definition.name);
+        definition.properties = PropertySlots::read(L, lua_gettop(L), {.noun = "component type", .name = definition.name});
     }
 
     lua_pop(L, 1);
     return definition;
-}
-
-// The properties keep the order of their names, so the type of their values is the same however Lua orders the table.
-std::vector<ScriptedComponentType::Property> ComponentBinding::readProperties(lua_State* L, int index, const std::string& type) {
-    luaL_checktype(L, index, LUA_TTABLE);
-    std::vector<ScriptedComponentType::Property> properties;
-    lua_pushnil(L);
-    while (lua_next(L, index) != 0) {
-        if (lua_type(L, -2) != LUA_TSTRING) {
-            throw std::invalid_argument("The \"properties\" of the component type \"" + type + "\" map the names of the properties to their default values.");
-        }
-
-        haylen::core::Variant value = lua::VariantConverter::read(L, -1);
-        if (value.getKind() == haylen::core::Variant::Kind::Integer) {
-            value = haylen::core::Variant::fromNumber(static_cast<double>(value.getInteger()));
-        }
-
-        const haylen::core::Variant::Kind kind = value.getKind();
-        if (kind == haylen::core::Variant::Kind::Null || kind == haylen::core::Variant::Kind::Object || kind == haylen::core::Variant::Kind::List || kind == haylen::core::Variant::Kind::Map) {
-            throw std::invalid_argument("The property \"" + std::string(lua_tostring(L, -2)) + "\" of the component type \"" + type + "\" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.");
-        }
-
-        properties.push_back({.name = lua_tostring(L, -2), .defaultValue = std::move(value)});
-        lua_pop(L, 1);
-    }
-
-    if (properties.size() > ScriptedComponentType::kMaxProperties) {
-        throw std::invalid_argument("The component type \"" + type + "\" holds more properties than the 64 that a component type of Lua takes.");
-    }
-
-    std::ranges::sort(properties, {}, &ScriptedComponentType::Property::name);
-    return properties;
 }
 
 int ComponentBinding::types(lua_State* L) {

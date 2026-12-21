@@ -400,6 +400,7 @@ void Component::writeProperty(const core::TypeDescriptor::Property& property, co
 }
 
 void Component::settleChange(const KindDescriptor::Property& property) {
+    childrenStale = true;
     const PropertyReader changed(getKind(), property.getName());
     completeProperties(changed);
     if (property.getInvalidation().has(Invalidation::kStyle)) {

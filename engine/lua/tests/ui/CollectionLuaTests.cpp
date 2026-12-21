@@ -534,13 +534,13 @@ TEST_F(CollectionLuaTest, RefusesToReplaceItsItemsFromAPageLoader) {
 TEST_F(CollectionLuaTest, RefusesToReplaceNodesWhileItBindsCells) {
     mountRows(100);
     fixture.runLua("list:setBinder('row', function() gui:replaceChildren('list', {}) end) list.scrollOffset = 3000");
-    EXPECT_NE(waitForError().find("The GUI cannot replace nodes or unmount while its collections bind cells."), std::string::npos);
+    EXPECT_NE(waitForError().find("The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children."), std::string::npos);
 }
 
 TEST_F(CollectionLuaTest, RefusesToUnmountWhileItBindsCells) {
     mountRows(100);
     fixture.runLua("list:setBinder('row', function() gui:close() end) list.scrollOffset = 3000");
-    EXPECT_NE(waitForError().find("The GUI cannot replace nodes or unmount while its collections bind cells."), std::string::npos);
+    EXPECT_NE(waitForError().find("The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children."), std::string::npos);
 }
 
 TEST_F(CollectionLuaTest, StopsTheAppOnABinderError) {
