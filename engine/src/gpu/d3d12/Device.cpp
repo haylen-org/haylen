@@ -70,8 +70,9 @@ void Device::enableDebugLayers(bool validation) {
     }
 }
 
-Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), dred(options.validation), extendedRange(options.extendedRange) {
+Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), dred(options.validation), extendedRangeAsked(options.extendedRange) {
     createDevice(options.validation);
+    extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *queue.Get());
     captureFrames();
     readCapabilities();
     direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 12");
@@ -2075,7 +2076,11 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 }
 
 gpu::Device::DynamicRange Device::getDynamicRange() const {
-    return {.extended = extendedRange};
+    if (extendedRange || !extendedRangeAsked) {
+        return {.extended = extendedRange};
+    }
+
+    return {.missing = "The driver of the GPU shows no swapchain of half floats in linear light, which Windows needs for extended range, so the windows of the Direct3D 12 device show standard range."};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

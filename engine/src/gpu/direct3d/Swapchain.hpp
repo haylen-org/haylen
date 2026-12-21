@@ -29,6 +29,9 @@ class Swapchain final {
     // Makes the swapchain on the window of the surface, at the size of the drawable of the surface, which is never zero, in extended range when `extended` asks for it. Throws `std::runtime_error` when the driver of the GPU refuses the color space of extended range.
     Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface& surface, bool extended);
     Swapchain(const Swapchain&) = delete;
+
+    // Whether the driver of the GPU shows swapchains of extended range, which a small swapchain for composition on the presenter tells without a window, so a device settles its range before it makes any pipeline.
+    [[nodiscard]] static bool canShowExtendedRange(IDXGIFactory6& factory, IUnknown& presenter);
     Swapchain& operator=(const Swapchain&) = delete;
 
     // Shows the buffer drawn last, with the result of DXGI, which a lost device fails, and keeps the count of the present with the moment its frame read its input.
@@ -74,6 +77,9 @@ class Swapchain final {
         UINT count = 0;
         LONGLONG inputTicks = 0;
     };
+
+    // The side of the swapchain that `canShowExtendedRange` makes, a few pixels, since it never presents.
+    static constexpr UINT kProbeSize = 8;
 
     // The presents the swapchain keeps, more than the frames that DXGI queues before the display shows them.
     static constexpr std::size_t kKeptPresents = 8;

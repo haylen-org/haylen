@@ -49,8 +49,9 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target
     throw std::runtime_error(std::format("Direct3D 11 runs on no GPU of this machine.{}", reasons.empty() ? " Windows lists no GPU." : reasons));
 }
 
-Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), extendedRange(options.extendedRange) {
+Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), extendedRangeAsked(options.extendedRange) {
     createDevice(options.validation);
+    extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *device.Get());
     capture = FrameCapture(renderdoc::Capturer::find(device.Get()), renderdoc::Capturer::kMissing);
     readCapabilities();
     direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 11");
@@ -1701,7 +1702,11 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 }
 
 gpu::Device::DynamicRange Device::getDynamicRange() const {
-    return {.extended = extendedRange};
+    if (extendedRange || !extendedRangeAsked) {
+        return {.extended = extendedRange};
+    }
+
+    return {.missing = "The driver of the GPU shows no swapchain of half floats in linear light, which Windows needs for extended range, so the windows of the Direct3D 11 device show standard range."};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

@@ -357,7 +357,8 @@ class Device final : public gpu::Device {
     std::string adapterName;
     Capabilities capabilities;
     bool dred = false;
-    // Whether the swapchains hold extended range, which the device settles when it is made, with the format that their pipelines draw into.
+    // Whether the options asked for extended range, and whether the swapchains hold it, which the device settles when it is made from what the driver shows, with the format that their pipelines draw into.
+    bool extendedRangeAsked = false;
     bool extendedRange = false;
     DXGI_FORMAT swapchainColor = direct3d::Formats::kSwapchainColor;
     bool lost = false;

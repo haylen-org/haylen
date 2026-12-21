@@ -68,6 +68,28 @@ Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface&
     waitForFrame();
 }
 
+bool Swapchain::canShowExtendedRange(IDXGIFactory6& factory, IUnknown& presenter) {
+    DXGI_SWAP_CHAIN_DESC1 desc{};
+    desc.Width = kProbeSize;
+    desc.Height = kProbeSize;
+    desc.Format = ExtendedRange::kColor;
+    desc.SampleDesc.Count = 1;
+    desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    desc.BufferCount = 2;
+    desc.Scaling = DXGI_SCALING_STRETCH;
+    desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+
+    ComPtr<IDXGISwapChain1> made;
+    ComPtr<IDXGISwapChain3> probe;
+    UINT support = 0;
+    if (FAILED(factory.CreateSwapChainForComposition(&presenter, &desc, nullptr, made.GetAddressOf())) || FAILED(made.As(&probe)) || FAILED(probe->CheckColorSpaceSupport(ExtendedRange::kColorSpace, &support))) {
+        return false;
+    }
+
+    return (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) != 0;
+}
+
 // Windows shows half floats of linear light on every monitor, above white only on a monitor that it drives in high dynamic range, and a driver that refuses the color space fails the swapchain with the reason.
 void Swapchain::showExtendedRange() {
     UINT support = 0;

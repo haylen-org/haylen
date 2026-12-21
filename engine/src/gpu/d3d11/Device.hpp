@@ -340,7 +340,8 @@ class Device final : public gpu::Device {
     std::vector<std::unique_ptr<SurfaceChain>> chains;
     int swapchainSampleCount = 1;
 
-    // Whether the swapchains hold extended range, which the device settles when it is made, with the format that their passes draw into and the shaders and constants of the pass that shows what they drew.
+    // Whether the options asked for extended range, and whether the swapchains hold it, which the device settles when it is made from what the driver shows, with the format that their passes draw into and the shaders and constants of the pass that shows what they drew.
+    bool extendedRangeAsked = false;
     bool extendedRange = false;
     DXGI_FORMAT swapchainColor = direct3d::Formats::kSwapchainColor;
     Microsoft::WRL::ComPtr<ID3D11VertexShader> extendedVertex;
