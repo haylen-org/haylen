@@ -3,12 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <initializer_list>
 #include <memory>
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
-#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/TweenProperty.hpp"
@@ -104,8 +102,6 @@ class TweenScheduler final {
         }
     };
 
-    static void mix(Fnv1a<std::uint64_t>& hash, const Variant& value);
-    static void mixFloats(Fnv1a<std::uint64_t>& hash, std::initializer_list<float> components);
     [[nodiscard]] static bool write(Tween& tween, float progress, int loop);
     void step(Tween& tween, float seconds);
     void requireIdle() const;

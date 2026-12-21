@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
-#include <initializer_list>
 #include <iterator>
 #include <stdexcept>
 #include <utility>
+
+#include "haylen/core/Fnv1a.hpp"
+#include "haylen/core/VariantHash.hpp"
 
 namespace haylen::core {
 
@@ -191,54 +193,12 @@ std::uint64_t TweenScheduler::computeStateHash() const {
         hash.mix(std::bit_cast<std::uint64_t>(tween->elapsed));
         hash.mix(tween->paused ? 1U : 0U);
         for (const Value& value : tween->values) {
-            mix(hash, value.property.getStart());
-            mix(hash, value.property.getEnd());
+            VariantHash::mix(hash, value.property.getStart());
+            VariantHash::mix(hash, value.property.getEnd());
         }
     }
 
     return hash.getValue();
-}
-
-void TweenScheduler::mix(Fnv1a<std::uint64_t>& hash, const Variant& value) {
-    hash.mix(static_cast<std::uint64_t>(value.getKind()));
-    switch (value.getKind()) {
-    case Variant::Kind::Integer:
-        hash.mix(static_cast<std::uint64_t>(value.getInteger()));
-        break;
-    case Variant::Kind::Number:
-        hash.mix(std::bit_cast<std::uint64_t>(value.getNumber()));
-        break;
-    case Variant::Kind::String:
-        hash.mix(value.getString());
-        break;
-    case Variant::Kind::Vec2:
-        mixFloats(hash, {value.getVec2().x, value.getVec2().y});
-        break;
-    case Variant::Kind::Vec3:
-        mixFloats(hash, {value.getVec3().x, value.getVec3().y, value.getVec3().z});
-        break;
-    case Variant::Kind::Vec4:
-        mixFloats(hash, {value.getVec4().x, value.getVec4().y, value.getVec4().z, value.getVec4().w});
-        break;
-    case Variant::Kind::Quat:
-        mixFloats(hash, {value.getQuat().x, value.getQuat().y, value.getQuat().z, value.getQuat().w});
-        break;
-    case Variant::Kind::Color:
-        mixFloats(hash, {value.getColor().r, value.getColor().g, value.getColor().b, value.getColor().a});
-        break;
-    case Variant::Kind::Null:
-    case Variant::Kind::Bool:
-    case Variant::Kind::Object:
-    case Variant::Kind::List:
-    case Variant::Kind::Map:
-        break;
-    }
-}
-
-void TweenScheduler::mixFloats(Fnv1a<std::uint64_t>& hash, std::initializer_list<float> components) {
-    for (const float component : components) {
-        hash.mix(std::bit_cast<std::uint32_t>(component));
-    }
 }
 
 void TweenScheduler::clear() noexcept {
