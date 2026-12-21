@@ -26,7 +26,7 @@
 #include "haylen/text/RichTextOptions.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
 
-namespace haylen::plugins {
+namespace haylen::text {
 
 // Owns the text services the engine shares: the font library `haylen.text.FontLibrary` with the fonts that the engine embeds, the families of names and the fonts of the system, which `haylen.platform.SystemFonts` finds where the platform provides it, the registry of the effects and icons rich text markup names, and the `font` asset type for TrueType and OpenType files, the `bitmapFont` type for BMFont files, the `gridFont` type for images of equal cells and the `fontFamily` type for files that name the fonts of a family.
 class TextPlugin final : public core::Plugin {
@@ -123,4 +123,4 @@ class TextPlugin final : public core::Plugin {
     std::vector<FontName> drawnFonts;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::text

@@ -11,11 +11,11 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/RichText.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -87,7 +87,7 @@ TEST_F(FontLibraryTest, AnswersANameWithTheFamilyAddedLastWhileItsOwnerLives) {
 
 // The `[font]` tags of drawn rich text name the families of the library, and a text lays out again once the family of its name changes.
 TEST_F(FontLibraryTest, GivesTheFontTagsOfRichTextTheFamiliesOfTheLibrary) {
-    plugins::TextPlugin& plugin = fixture.engine().getService<plugins::TextPlugin>();
+    text::TextPlugin& plugin = fixture.engine().getService<text::TextPlugin>();
     const RichTextOptions options{.family = library().getDefaultFamily()};
     const std::shared_ptr<FontFamily> first = makeFamily();
     const std::shared_ptr<FontFamily> second = makeFamily();

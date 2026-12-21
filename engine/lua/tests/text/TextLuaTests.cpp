@@ -10,10 +10,10 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextOptions.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/FontCollection.hpp"
 #include "support/LuaFixture.hpp"
@@ -73,7 +73,7 @@ TEST_F(TextLuaTest, BalancesWrappedLines) {
 
 // Rich text drawn twice in one frame with options that lay it out apart keeps a layout for each.
 TEST_F(TextLuaTest, KeepsADrawnLayoutForEachWayOfLayingItOut) {
-    haylen::plugins::TextPlugin& plugin = fixture.engine().getService<haylen::plugins::TextPlugin>();
+    haylen::text::TextPlugin& plugin = fixture.engine().getService<haylen::text::TextPlugin>();
     const haylen::text::RichTextOptions prose{.family = fixture.engine().getService<haylen::text::FontLibrary>().getDefaultFamily(), .maxWidth = 200.0F};
     haylen::text::RichTextOptions balanced = prose;
     balanced.balance = haylen::text::Balance::AllLines;

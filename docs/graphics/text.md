@@ -839,18 +839,18 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 - The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons lays it out into a `text::Layout` and animates it.
 - The method `graphics2d::Renderer2D::drawText` draws plain text with a font or a family, or a `text::Layout` that `Font::layout` or `FontFamily::layout` made, which draws every frame without shaping it again, and `graphics2d::Renderer2D::drawRichText` draws the frame of this moment.
 - The class `text::Document` is the document that never changes, with `text::ChangeSet` for the changes of an edit, which map positions, compose and invert, `text::Selection` for the ranges of carets and selections, and `text::Transaction` for one edit. The class `text::Buffer` applies edits to a document with its selection and its `text::History` of undo, and its signal `changed` tells what each edit did. The class `text::RuleHighlighter` highlights a buffer by the `text::HighlightRules` of its language, `text::RangeSet` keeps ranges that follow edits, `text::LineHeights` keeps the heights of the lines of a view, and `text::Search` finds text in a document.
-- The font library and the registry of an engine belong to `plugins::TextPlugin`, which also adds the `font`, `bitmapFont`, `gridFont` and `fontFamily` asset types. The images of the `[img]` tags of rich text from Lua load as `texture` assets, which live while the layouts of the text hold them. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.
+- The font library and the registry of an engine belong to `text::TextPlugin`, which also adds the `font`, `bitmapFont`, `gridFont` and `fontFamily` asset types. The images of the `[img]` tags of rich text from Lua load as `texture` assets, which live while the layouts of the text hold them. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.
 
 ```cpp
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/KeyframeEffect.hpp"
 #include "haylen/text/RichText.hpp"
 
-const std::shared_ptr<haylen::text::RichTextRegistry>& registry = engine.getService<haylen::plugins::TextPlugin>().getRegistry();
+const std::shared_ptr<haylen::text::RichTextRegistry>& registry = engine.getService<haylen::text::TextPlugin>().getRegistry();
 registry->registerEffect("blink", [](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) {
     const bool shown = static_cast<int>(run.time * parameters.getNumber("rate", 2.0F)) % 2 == 0;
     for (haylen::text::Effect::Glyph& glyph : run.glyphs) {

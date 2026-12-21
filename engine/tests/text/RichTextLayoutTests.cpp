@@ -13,12 +13,12 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/KeyframeEffect.hpp"
 #include "haylen/text/RichText.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
@@ -40,7 +40,7 @@ class RichTextLayoutTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::shared_ptr<RichTextRegistry> registry() {
-        return fixture.engine().getService<plugins::TextPlugin>().getRegistry();
+        return fixture.engine().getService<text::TextPlugin>().getRegistry();
     }
 
     [[nodiscard]] FontLibrary& library() {

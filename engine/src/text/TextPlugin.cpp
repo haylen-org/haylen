@@ -1,4 +1,4 @@
-#include "haylen/plugins/TextPlugin.hpp"
+#include "haylen/text/TextPlugin.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -37,7 +37,7 @@
 #include "haylen/text/TrueTypeFont.hpp"
 #include "text/FontFile.hpp"
 
-namespace haylen::plugins {
+namespace haylen::text {
 
 void TextPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.text");
@@ -449,4 +449,4 @@ const std::shared_ptr<text::RichTextRegistry>& TextPlugin::getRegistry() const {
     return registry;
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::text

@@ -53,10 +53,10 @@
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/ui/AnchoredLayout.hpp"
 #include "haylen/ui/Component.hpp"
@@ -178,7 +178,7 @@ void UiPlugin::start(core::Engine& engine) {
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
     };
-    context = std::make_unique<ui::Context>(*backend, focus, drag, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), std::move(sources), engine.getService<haylen::plugins::TextPlugin>().getRegistry());
+    context = std::make_unique<ui::Context>(*backend, focus, drag, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), std::move(sources), engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on
 
     for (const auto& [name, theme] : themes) {

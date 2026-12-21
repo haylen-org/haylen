@@ -16,12 +16,12 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Gradient.hpp"
 #include "haylen/text/RichText.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
@@ -31,7 +31,7 @@ namespace haylen::graphics2d {
 class TextPainterTest : public ::testing::Test {
   protected:
     [[nodiscard]] text::RichText make(const std::string& markup, text::RichTextOptions options = {}) {
-        const std::shared_ptr<text::RichTextRegistry> registry = fixture.engine().getService<plugins::TextPlugin>().getRegistry();
+        const std::shared_ptr<text::RichTextRegistry> registry = fixture.engine().getService<text::TextPlugin>().getRegistry();
         if (!options.family) {
             options.family = fixture.engine().getService<text::FontLibrary>().getDefaultFamily();
         }

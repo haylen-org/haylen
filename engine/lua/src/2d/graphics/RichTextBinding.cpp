@@ -27,19 +27,19 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "text/FontBinding.hpp"
 
 namespace haylen::lua::graphics2d {
 
 const std::shared_ptr<haylen::text::RichTextRegistry>& RichTextBinding::getRegistry(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::plugins::TextPlugin>().getRegistry();
+    return lua::Runtime::getEngine(L).getService<haylen::text::TextPlugin>().getRegistry();
 }
 
-haylen::text::RichTextOptions RichTextBinding::readOptions(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields, std::vector<haylen::plugins::TextPlugin::FontName>* fontNames) {
+haylen::text::RichTextOptions RichTextBinding::readOptions(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields, std::vector<haylen::text::TextPlugin::FontName>* fontNames) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    haylen::plugins::TextPlugin& plugin = engine.getService<haylen::plugins::TextPlugin>();
+    haylen::text::TextPlugin& plugin = engine.getService<haylen::text::TextPlugin>();
     haylen::text::RichTextOptions options{.family = engine.getService<haylen::text::FontLibrary>().getDefaultFamily(), .images = [&engine](std::string_view path) { return engine.getAssets().load<haylen::graphics::Texture>("texture", path); }};
 
     // A retained text asks the font library for the names of its `[font]` tags that its options do not give, and the drawn texts of immediate draws get their lookup from the text plugin once they are made.
@@ -91,7 +91,7 @@ haylen::text::RichTextOptions RichTextBinding::readOptions(lua_State* L, int ind
         } else if (key == "fonts" && fontNames != nullptr) {
             readFonts(L, *fontNames);
         } else if (key == "fonts") {
-            std::vector<haylen::plugins::TextPlugin::FontName> read;
+            std::vector<haylen::text::TextPlugin::FontName> read;
             readFonts(L, read);
             options.fonts = plugin.makeFontLookup(read);
         }
@@ -101,7 +101,7 @@ haylen::text::RichTextOptions RichTextBinding::readOptions(lua_State* L, int ind
 }
 
 // Reads the table on top of the stack, which maps font names to families, sorted by name, so the same fonts read the same every frame. The names are the keys of the table, which lives while the call reads them.
-void RichTextBinding::readFonts(lua_State* L, std::vector<haylen::plugins::TextPlugin::FontName>& fontNames) {
+void RichTextBinding::readFonts(lua_State* L, std::vector<haylen::text::TextPlugin::FontName>& fontNames) {
     lua::Table::requireType(L, "fonts", LUA_TTABLE);
     fontNames.clear();
     lua_pushnil(L);
@@ -114,7 +114,7 @@ void RichTextBinding::readFonts(lua_State* L, std::vector<haylen::plugins::TextP
         lua_pop(L, 1);
     }
 
-    std::ranges::sort(fontNames, {}, &haylen::plugins::TextPlugin::FontName::first);
+    std::ranges::sort(fontNames, {}, &haylen::text::TextPlugin::FontName::first);
 }
 
 // Creates rich text with `newRichText(markup, {family, size, bold, italic, color, maxWidth, balance, align, direction, language, lineSpacing, lineHeight, scale, revealSpeed, underlineLinks, ligatures, code, fonts})`.
@@ -136,8 +136,8 @@ haylen::math::Color RichTextBinding::readTint(lua_State* L, int index) {
 // The fonts of the options go into storage every draw reuses, which lets go of their families once the draw found its text.
 haylen::text::RichText& RichTextBinding::getDrawnText(lua_State* L, int options) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    haylen::plugins::TextPlugin& plugin = engine.getService<haylen::plugins::TextPlugin>();
-    std::vector<haylen::plugins::TextPlugin::FontName>& fonts = plugin.getDrawnFonts();
+    haylen::text::TextPlugin& plugin = engine.getService<haylen::text::TextPlugin>();
+    std::vector<haylen::text::TextPlugin::FontName>& fonts = plugin.getDrawnFonts();
     fonts.clear();
     const haylen::text::RichTextOptions read = readOptions(L, options, {lua::TypeConverter2D::kDrawOrderFields, kTintFields}, &fonts);
     haylen::text::RichText& drawn = plugin.getDrawnText(lua::Stack::read<std::string_view>(L, 1), read, fonts, engine.getClock().getElapsed());

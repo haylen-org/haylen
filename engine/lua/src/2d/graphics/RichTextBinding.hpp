@@ -14,13 +14,13 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/Effect.hpp"
 #include "haylen/text/KeyframeEffect.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextOptions.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "runtime/Owners.hpp"
 
 struct lua_State;
@@ -49,7 +49,7 @@ class RichTextBinding final {
     static int textEffectNames(lua_State* L);
 
     // Reads the options of rich text, where a missing family takes the default font and `fonts` maps the names of `[font]` tags to families or fonts, which also land in `fontNames` in order of name when it is given.
-    [[nodiscard]] static haylen::text::RichTextOptions readOptions(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields = {}, std::vector<haylen::plugins::TextPlugin::FontName>* fontNames = nullptr);
+    [[nodiscard]] static haylen::text::RichTextOptions readOptions(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields = {}, std::vector<haylen::text::TextPlugin::FontName>* fontNames = nullptr);
     [[nodiscard]] static const std::shared_ptr<haylen::text::RichTextRegistry>& getRegistry(lua_State* L);
 
   private:
@@ -63,7 +63,7 @@ class RichTextBinding final {
 
     // Reads the tint of a rich text draw, which multiplies every color of the text.
     [[nodiscard]] static haylen::math::Color readTint(lua_State* L, int index);
-    static void readFonts(lua_State* L, std::vector<haylen::plugins::TextPlugin::FontName>& fontNames);
+    static void readFonts(lua_State* L, std::vector<haylen::text::TextPlugin::FontName>& fontNames);
 
     // The Lua side of an effect that a function scripts: the function, the run table that it receives with a float buffer for each field of the glyphs, and the table of the attributes of the tag. Every run reuses them, so a frame allocates nothing once the buffers fit the longest run.
     struct ScriptedEffect {

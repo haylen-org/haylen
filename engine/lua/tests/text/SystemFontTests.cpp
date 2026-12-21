@@ -7,11 +7,11 @@
 #include <string>
 #include <vector>
 
-#include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/SystemFonts.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/FontCollection.hpp"
 #include "support/LuaFixture.hpp"
@@ -86,7 +86,7 @@ TEST_F(SystemFontTest, LaysRichTextOutAgainAndLeavesFamiliesWithoutSystemFonts) 
     fixture.frames(3);
     EXPECT_EQ(fixture.device().getSystemFontLookups(), 0);
 
-    haylen::text::RichText rich("[b]日本[/b]", {.family = defaultFamily(), .size = 32.0F}, fixture.engine().getService<haylen::plugins::TextPlugin>().getRegistry());
+    haylen::text::RichText rich("[b]日本[/b]", {.family = defaultFamily(), .size = 32.0F}, fixture.engine().getService<haylen::text::TextPlugin>().getRegistry());
     EXPECT_TRUE(rich.getLayout().waitingForFonts);
     settle();
     rich.update(0.0F);

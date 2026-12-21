@@ -32,8 +32,8 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
-#include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -45,32 +45,32 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/debug/Counters.hpp"
-#include "haylen/core/SceneManager.hpp"
-#include "haylen/math/GerstnerWaves3D.hpp"
-#include "haylen/math/Mat4.hpp"
-#include "haylen/math/Math.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
-#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Obb.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec4.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/KeyframeEffect.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Placement.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/Graphics3DPlugin.hpp"
-#include "haylen/math/Obb.hpp"
-#include "haylen/math/Quat.hpp"
-#include "haylen/math/Vec4.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "platform/SdkShaders.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
@@ -937,7 +937,7 @@ class RenderBenchmark final {
 
     // Blocks of markup with colors, styles and an effect that moves every character every frame.
     static void measureRichText(core::Engine& engine, BenchmarkGpu& gpu) {
-        const std::shared_ptr<text::RichTextRegistry> registry = engine.getService<plugins::TextPlugin>().getRegistry();
+        const std::shared_ptr<text::RichTextRegistry> registry = engine.getService<text::TextPlugin>().getRegistry();
         measureBlocks(engine, gpu, "Rich text, 20 blocks with a wave", "A [b]bold[/b] word, a [color=#ff8040]colored[/color] one, [i]italics[/i] and a [wave]wave that moves[/wave] in a block that wraps its lines.");
 
         const text::KeyframeEffect hop({.keys = {{.time = 0.0F}, {.time = 0.25F, .offset = {0.0F, -8.0F}}, {.time = 0.5F}, {.time = 1.0F}}, .stagger = 0.05F});
@@ -947,7 +947,7 @@ class RenderBenchmark final {
 
     // Draws 20 blocks of the markup every frame, each moved forward by the time of a frame.
     static void measureBlocks(core::Engine& engine, BenchmarkGpu& gpu, std::string_view name, const std::string& markup) {
-        const std::shared_ptr<text::RichTextRegistry> registry = engine.getService<plugins::TextPlugin>().getRegistry();
+        const std::shared_ptr<text::RichTextRegistry> registry = engine.getService<text::TextPlugin>().getRegistry();
         std::vector<std::unique_ptr<text::RichText>> blocks;
         for (int index = 0; index < 20; ++index) {
             blocks.push_back(std::make_unique<text::RichText>(markup, text::RichTextOptions{.family = engine.getService<text::FontLibrary>().getDefaultFamily(), .size = 22.0F, .maxWidth = 420.0F}, registry));

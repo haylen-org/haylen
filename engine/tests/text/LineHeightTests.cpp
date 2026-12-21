@@ -8,10 +8,10 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
@@ -32,7 +32,7 @@ class LineHeightTest : public ::testing::Test {
 
     [[nodiscard]] RichText make(const std::string& markup, const std::shared_ptr<Font>& font, RichTextOptions options) {
         options.family = std::make_shared<FontFamily>(FontFamily::Faces{.regular = font});
-        return {markup, std::move(options), fixture.engine().getService<plugins::TextPlugin>().getRegistry()};
+        return {markup, std::move(options), fixture.engine().getService<text::TextPlugin>().getRegistry()};
     }
 
     // The top and the bottom of the ink of a laid out glyph, which its font measures from the pen at its native size.

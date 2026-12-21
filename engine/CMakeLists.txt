@@ -863,7 +863,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Particles2DPlugin.cpp
   src/plugins/Physics2DPlugin.cpp
   src/plugins/Physics3DPlugin.cpp
-  src/plugins/TextPlugin.cpp
   src/plugins/TiledPlugin.cpp
   src/plugins/VideoPlugin.cpp
   src/scenes/PluginScene.cpp
@@ -913,6 +912,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Style.cpp
   src/text/SystemFonts.cpp
   src/text/TextFit.cpp
+  src/text/TextPlugin.cpp
   src/text/TrueTypeFont.cpp
   src/timers/TimersPlugin.cpp
   src/timers/TimersService.cpp
