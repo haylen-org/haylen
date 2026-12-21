@@ -21,7 +21,8 @@ class RawShaders3DLuaTest : public ::testing::Test {
             graphics = require('haylen.graphics')
             graphics3d = require('haylen.graphics3d')
             mesh = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, normals = {m.vec3(0, 0, 1), m.vec3(0, 0, 1), m.vec3(0, 0, 1)}, uv0 = {m.vec2(0, 1), m.vec2(1, 1), m.vec2(0.5, 0)}, indices = {1, 2, 3}})
-            world = graphics3d.newRenderWorld()
+            nodesWorld = require('haylen.nodes').newWorld()
+            world = graphics3d.renderWorld(nodesWorld)
             camera = graphics3d.newCamera({position = m.vec3(0, 0, 4)})
         )");
         // clang-format on

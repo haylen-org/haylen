@@ -52,8 +52,8 @@ class Animator2DTest : public ::testing::Test {
         return app.engine().getService<Animation2DPlugin>();
     }
 
-    [[nodiscard]] std::shared_ptr<nodes2d::NodeTree2D> createTree() {
-        return app.engine().getService<nodes::NodesPlugin>().createTree<nodes2d::NodeTree2D>();
+    [[nodiscard]] std::shared_ptr<nodes2d::NodeTree2D> getTree() {
+        return world->getTree<nodes2d::NodeTree2D>();
     }
 
     // The local pose of a bone of the pose of an animator, as of the last update.
@@ -72,10 +72,11 @@ class Animator2DTest : public ::testing::Test {
     }
 
     test::EngineFixture app;
+    std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
 };
 
 TEST_F(Animator2DTest, PlaysTheClipItNamesOnThePoseOfItsSkeleton) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     const nodes2d::Node2D character = tree->add({.name = "Hero"});
     Animator2D animator = addAnimator(character, {{"clip", "wave"}});
 
@@ -108,7 +109,7 @@ TEST_F(Animator2DTest, PlaysTheClipItNamesOnThePoseOfItsSkeleton) {
 }
 
 TEST_F(Animator2DTest, ReportsTheEventsOfItsClipsAfterTheUpdatePhase) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}));
     animator.setSkeleton(hero());
     animator.setLoop(animation::Loop::Once);
@@ -136,7 +137,7 @@ TEST_F(Animator2DTest, ReportsTheEventsOfItsClipsAfterTheUpdatePhase) {
 
 // Each layer mixes its clip over the clip of the animator and the layers under it by its weight, and a fade moves the weight evenly over its seconds.
 TEST_F(Animator2DTest, MixesItsLayersOverItsClipByWeight) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     const nodes2d::Node2D character = tree->add({.name = "Hero"});
     Animator2D animator = addAnimator(character, {{"clip", "wave"}});
     animator.setSkeleton(hero());
@@ -165,7 +166,7 @@ TEST_F(Animator2DTest, MixesItsLayersOverItsClipByWeight) {
 }
 
 TEST_F(Animator2DTest, SavesTheNameOfItsClipAndCopiesItsPoseToAClone) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     const nodes2d::Node2D character = tree->add({.name = "Hero"});
     Animator2D animator = addAnimator(character, {{"clip", "wave"}, {"speed", 0.5F}, {"loop", "pingPong"}});
     animator.setSkeleton(hero());
@@ -197,7 +198,7 @@ TEST_F(Animator2DTest, SavesTheNameOfItsClipAndCopiesItsPoseToAClone) {
 
 // A transition of a state graph crossfades: the clip of the state before plays on without its events and gives way to the new clip over the fade.
 TEST_F(Animator2DTest, CrossfadesTheTransitionsOfAStateGraph) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}));
     animator.setSkeleton(hero());
     std::vector<std::string> heard;
@@ -224,7 +225,7 @@ TEST_F(Animator2DTest, CrossfadesTheTransitionsOfAStateGraph) {
 }
 
 TEST_F(Animator2DTest, PlaysTheStatesOfAGraphOnALayer) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "wave"}});
     animator.setSkeleton(hero());
     animator.addLayer("body", {.clip = "wave", .weight = 1.0F});
@@ -241,7 +242,7 @@ TEST_F(Animator2DTest, PlaysTheStatesOfAGraphOnALayer) {
 }
 
 TEST_F(Animator2DTest, UpdatesItsCrossfadesAndLayersWithoutAllocating) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "lift"}});
     animator.setSkeleton(hero());
     animator.addLayer("wave", {.clip = "wave"});
@@ -260,7 +261,7 @@ TEST_F(Animator2DTest, UpdatesItsCrossfadesAndLayersWithoutAllocating) {
 
 // A simulation that rolls back takes the clip, its crossfade and the layers back to a step through the part of the animator, which poses the pose at it, and the steps after it reach the same state as the first time, while the part allocates nothing once it kept a state of every step.
 TEST_F(Animator2DTest, RollsBackItsClipCrossfadeAndLayersThroughAPartOfTheSnapshots) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "wave"}});
     animator.setSkeleton(hero());
     animator.addLayer("flap", {.clip = "flap", .weight = 0.0F});
@@ -309,7 +310,7 @@ TEST_F(Animator2DTest, RollsBackItsClipCrossfadeAndLayersThroughAPartOfTheSnapsh
 }
 
 TEST_F(Animator2DTest, RefusesWhatItCannotPlay) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     const nodes2d::Node2D character = tree->add({.name = "Hero"});
     Animator2D animator = addAnimator(character);
     EXPECT_THROW(animator.addLayer("wave", {.clip = "wave"}), std::invalid_argument);

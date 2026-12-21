@@ -15,10 +15,11 @@ class VehicleComponentLuaTest : public ::testing::Test {
             m = require('haylen.math')
             nodes3d = require('haylen.nodes3d')
             physics3d = require('haylen.physics3d')
-            world = physics3d.newWorld()
+            nodes = require('haylen.nodes')
+            place = nodes.newWorld()
+            world = physics3d.world(place)
             floor = world:addBody({type = 'static', shape = physics3d.newBox({1000, 1, 1000}), position = {0, -0.5, 0}, friction = 1})
-            tree = nodes3d.newTree()
-            physics3d.attachTree(tree, world)
+            tree = nodes3d.tree(place)
         )");
         // clang-format on
     }
@@ -72,7 +73,8 @@ TEST_F(VehicleComponentLuaTest, DrivesAndTurnsACarOfNodes) {
 TEST_F(VehicleComponentLuaTest, RefusesWithSentences) {
     // clang-format off
     fixture.runLua(R"(
-        lonely = nodes3d.newTree():add({name = 'cart'})
+        lonelyPlace = nodes.newWorld()
+        lonely = nodes3d.tree(lonelyPlace):add({name = 'cart'})
         loose = physics3d.vehicle(lonely:addComponent('vehicle3d'))
         car = tree:add({name = 'car'})
         component = car:addComponent('vehicle3d')

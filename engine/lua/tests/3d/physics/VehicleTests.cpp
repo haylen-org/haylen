@@ -11,7 +11,9 @@ TEST(PhysicsVehicle3DLuaTest, DrivesACarAndReportsItsWheels) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         floor = world:addBody({type = 'static', shape = physics3d.newBox({1000, 1, 1000}), position = {0, -0.5, 0}, friction = 1})
         car = world:addWheeledVehicle({
             shape = physics3d.newBox({1.8, 0.6, 4}),
@@ -60,7 +62,9 @@ TEST(PhysicsVehicle3DLuaTest, DrivesATankOnItsTracksAndTurnsItOnTheSpot) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         floor = world:addBody({type = 'static', shape = physics3d.newBox({1000, 1, 1000}), position = {0, -0.5, 0}, friction = 1})
         local wheels = {}
         for _, x in ipairs({-1.7, 1.7}) do
@@ -103,7 +107,9 @@ TEST(PhysicsVehicle3DLuaTest, SailsABoatOnWater) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         lake = world:addForceField({kind = 'buoyancy', position = {0, -5, 0}, size = {400, 10, 400}, linearDrag = 0.5, angularDrag = 0.05})
         hull = world:addBody({shape = physics3d.newBox({2, 1, 5}, {density = 300}), position = {0, 0.5, 0}})
         boat = world:addBoat({body = hull, water = lake, thrustPoint = {0, -0.4, 2.4}, maxThrust = 12000})
@@ -134,7 +140,9 @@ TEST(PhysicsVehicle3DLuaTest, OutlivesTheEndOfItsWorld) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         car = world:addWheeledVehicle({shape = physics3d.newBox({1.8, 0.6, 4}), position = {0, 1, 0}, wheels = {{position = {-0.9, -0.3, -1.4}}, {position = {0.9, -0.3, -1.4}}, {position = {-0.9, -0.3, 1.4}}, {position = {0.9, -0.3, 1.4}}}, differentials = {{leftWheel = 1, rightWheel = 2}}})
         hero = world:addCharacter({shape = physics3d.newCapsule(1.8, 0.3), position = {10, 1, 0}})
         world:step(1 / 60)

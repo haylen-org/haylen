@@ -33,7 +33,7 @@ local lights = document.extensions.KHR_lights_punctual.lights]]
 
 function CamerasLights:enter()
     self.document = gltf.read(CamerasLights.file)
-    self.model = Model(self.document, {world = self:renderWorld(), position = m.vec3(0, CamerasLights.lift, 0)})
+    self.model = Model(self.document, {owner = self, world = self:renderWorld(), position = m.vec3(0, CamerasLights.lift, 0)})
     self.model:addLights()
 
     -- Every node of the file with a camera is a view the person looks through.

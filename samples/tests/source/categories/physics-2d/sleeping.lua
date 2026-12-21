@@ -3,6 +3,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -14,7 +15,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local Sleeping = haylen.class('Sleeping', PhysicsTest)
 
 Sleeping.code = [[
-local world = physics2d.newWorld({sleepEnabled = true})
+local world = physics2d.world(nodes.newWorld({owner = self}), {sleepEnabled = true})
 local block = world:addBody({position = {0, 345}, sleepVelocity = 3.2})
 local asleep = not block.awake
 world:wakeAll()
@@ -54,14 +55,15 @@ end
 function Sleeping:build()
     if self.halves then
         for _, half in ipairs(self.halves) do
-            half.world:destroy()
+            half.nodesWorld:destroy()
         end
     end
     self.halves = {}
     local size = Sleeping.size
     for index, sleeping in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
-        local world = physics2d.newWorld({owner = self, sleepEnabled = sleeping})
+        local nodesWorld = nodes.newWorld({owner = self})
+        local world = physics2d.world(nodesWorld, {sleepEnabled = sleeping})
         world:addBody({type = 'static', shape = Sleeping.groundShape, position = {origin, Sleeping.ground + 30}})
         local blocks = {}
         for row = 0, Sleeping.rows - 1 do
@@ -72,7 +74,7 @@ function Sleeping:build()
                 blocks[#blocks + 1] = {body = block, look = block.data.look}
             end
         end
-        self.halves[index] = {world = world, origin = origin, blocks = blocks, grab = Grab(world), balls = {}, total = 0, steps = 0, awake = #blocks, cost = 0}
+        self.halves[index] = {nodesWorld = nodesWorld, world = world, origin = origin, blocks = blocks, grab = Grab(world), balls = {}, total = 0, steps = 0, awake = #blocks, cost = 0}
     end
 end
 

@@ -30,7 +30,7 @@ function DepthTransitions:enter()
     world:add({mesh = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 0.22, bottomRadius = 0.26, height = 1.5, radialSegments = 48})), materials = {self:material('stone')}, transform = m.compose({1.0, 0.75, -1.0})})
 
     -- The scene that the test pushes shows a world of its own under the same rig, so neither set casts its shadows into the scene of the other.
-    local visit, _, sun = OrbitView.newWorld(DepthTransitions.yaw)
+    local visit, _, sun = OrbitView.newWorld(DepthTransitions.yaw, self)
     self.visitWorld = visit
     self.visitSun = sun
     self:ground({world = visit})

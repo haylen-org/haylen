@@ -12,28 +12,31 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`nodes3d.newTree()`](#nodes3dnewtree) | An empty tree of nodes | [NodeTree3D](#nodetree3d) |
+| [`nodes3d.tree(world)`](#nodes3dtreeworld) | The 3D tree of a world | [NodeTree3D](#nodetree3d) |
 
 The descriptions, prefabs and components that trees of both dimensions share belong to [`haylen.nodes`](nodes.md).
 
 ## NodeTree3D
 
-A `NodeTree3D` holds nodes, which `nodes3d.newTree` creates. Two tree values compare equal with `==` when they refer to the same tree. A tree is a part of [`snapshots.add`](snapshots.md#snapshotsaddname-part-options), as [rolling a tree back](../3d/nodes.md#rolling-a-tree-back) explains.
+A `NodeTree3D` holds the 3D nodes of a [`World`](nodes.md#world), which [`nodes3d.tree`](#nodes3dtreeworld) returns. Two tree values compare equal with `==` when they refer to the same tree. A tree is a part of [`snapshots.add`](snapshots.md#snapshotsaddname-part-options), as [rolling a tree back](../3d/nodes.md#rolling-a-tree-back) explains.
 
-### nodes3d.newTree()
+### nodes3d.tree(world)
 
-Creates an empty [`NodeTree3D`](#nodetree3d).
+Returns the [`NodeTree3D`](#nodetree3d) of the [`World`](nodes.md#world) `world`, which the world makes empty the first time it is asked for, so every call returns the same tree. Its components run while the world is not paused, its bodies build in the 3D physics world of the same world, and its meshes show in its render world. The tree ends with its world, and a destroyed world raises the sentence of [`World`](nodes.md#world).
 
 ```lua
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local scene = require('haylen.scene')
 
-local tree = nodes3d.newTree()
-local mill = tree:add({name = 'mill', position = m.vec3(0, 0, -20)})
-local sails = mill:add({name = 'sails', position = m.vec3(0, 8, 1)})
+local tree, mill, sails
 
 scene.push({
+    enter = function(self)
+        tree = nodes3d.tree(scene.world(self))
+        mill = tree:add({name = 'mill', position = m.vec3(0, 0, -20)})
+        sails = mill:add({name = 'sails', position = m.vec3(0, 8, 1)})
+    end,
     update = function(self, dt)
         sails.rotation = sails.rotation * m.fromAxisAngle(m.vec3(0, 0, 1), dt)
     end,
@@ -78,9 +81,11 @@ These errors can come up:
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local robot = tree:add({
     name = 'robot',
     position = m.vec3(0, 0, -5),
@@ -108,9 +113,11 @@ Returns the node whose [`key`](#node3d) is `key`, or `nil` once that node is gon
 Returns a list of every node with the tag, in no particular order, or an empty list.
 
 ```lua
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 tree:add({name = 'goblin', tags = {'enemy'}})
 tree:add({name = 'bat', tags = {'enemy', 'flying'}})
 for _, enemy in ipairs(tree:findTagged('enemy')) do
@@ -146,11 +153,12 @@ Listens to the event `'destroyed'` of every node of the tree, which calls the li
 local nodes3d = require('haylen.nodes3d')
 local scene = require('haylen.scene')
 
-local tree = nodes3d.newTree()
-tree:add({name = 'crate', children = {{name = 'lid'}}})
+local tree
 
 scene.push({
     enter = function(self)
+        tree = nodes3d.tree(scene.world(self))
+        tree:add({name = 'crate', children = {{name = 'lid'}}})
         tree:on('destroyed', function(node) print(node.path .. ' is gone.') end, {owner = self})
         tree:clear()
     end,
@@ -172,9 +180,11 @@ Copies the world position and rotation of every node of the list into the buffer
 ```lua
 local collections = require('haylen.collections')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local flock = {}
 for index = 1, 100 do
     flock[index] = tree:add({position = m.vec3(index, 10, 0)})
@@ -226,10 +236,12 @@ The properties `position`, `x`, `y`, `z`, `rotation`, `scale`, `worldPosition` a
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 local tween = require('haylen.tween')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local lamp = tree:add({name = 'lamp', position = m.vec3(0, 3, 0), layers = 3})
 local bulb = lamp:add({name = 'bulb', position = m.vec3(0, 0.2, 0)})
 bulb.data.watts = 60
@@ -258,9 +270,11 @@ Moves the node and its subtree under `parent`, a node of the same tree, or to th
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local truck = tree:add({name = 'truck', position = m.vec3(12, 0, 0)})
 local crate = truck:add({name = 'crate', position = m.vec3(0, 1, -2)})
 crate:reparent(nil, {keepWorld = true})
@@ -273,9 +287,11 @@ Copies the node and its descendants with their names, local state, flags, tags a
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local post = tree:add({name = 'post', children = {{name = 'lamp', position = m.vec3(0, 4, 0)}}})
 for index = 1, 10 do
     local copy = post:clone({parent = false})
@@ -306,9 +322,11 @@ Returns the point of the space of the node at a point of the world. A node scale
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local gun = tree:add({position = m.vec3(2, 1, 0), rotation = m.fromAxisAngle(m.up(), 0.4)})
 local muzzle = gun:toWorld(m.vec3(0, 0, -1.2))
 print(muzzle, gun:toLocal(muzzle))
@@ -346,11 +364,12 @@ Listens to an event of the node and returns a `Connection`. The listener receive
 local nodes3d = require('haylen.nodes3d')
 local scene = require('haylen.scene')
 
-local tree = nodes3d.newTree()
-local cart = tree:add({name = 'cart'})
+local tree, cart
 
 scene.push({
     enter = function(self)
+        tree = nodes3d.tree(scene.world(self))
+        cart = tree:add({name = 'cart'})
         cart:on('childAdded', function(child) print(child.name .. ' got on.') end, {owner = self})
         cart:on('enabledChanged', function(node) print(node.name .. ' on: ' .. tostring(node.worldEnabled)) end, {owner = self})
         cart:add({name = 'rider'})

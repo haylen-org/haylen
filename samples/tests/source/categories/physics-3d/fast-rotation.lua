@@ -26,7 +26,7 @@ function FastRotation:enter()
     self.halves = {}
     local blade = physics3d.newBox({3, 0.15, 0.1})
     for index, raised in ipairs({false, true}) do
-        local world = physics3d.newWorld({owner = self, gravity = {0, 0, 0}})
+        local world = physics3d.world(self:nodesWorld(index), {gravity = {0, 0, 0}})
         local options = {shape = blade, position = {0, 3, 0}, angularDamping = 0}
         if raised then
             options.maxAngularSpeed = self.limit

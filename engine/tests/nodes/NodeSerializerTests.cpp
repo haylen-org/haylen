@@ -35,7 +35,8 @@ class NodeSerializerTest : public ::testing::Test {
 
     // Returns the message that a description raises as it loads into a tree of 2D nodes, or an empty text when it loads.
     [[nodiscard]] std::string loadMessage(const char* text) {
-        const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+        const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+        const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
         try {
             (void)NodeSerializer::load(*tree, {}, core::Json::parse(text), getNodes().getComponentTypes());
         } catch (const std::invalid_argument& error) {
@@ -66,7 +67,8 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtreesWithTheirComponent
     // clang-format on
     EXPECT_EQ(prefab.getDimension(), Dimension::TwoD);
 
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D tank = nodes2d::Node2D::from(prefab.instantiate(*tree, {}, core::Json::parse(R"({"x": 300, "y": 40, "name": "first"})"), getNodes().getComponentTypes()));
     EXPECT_EQ(tank.getName(), "first");
     test::VectorExpectations::expectNear(tank.getPosition(), {300.0F, 40.0F});
@@ -89,7 +91,8 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtreesWithTheirComponent
 }
 
 TEST_F(NodeSerializerTest, SavesAndLoadsTheNodesOf3D) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = getNodes().createTree<nodes3d::NodeTree3D>();
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = world->getTree<nodes3d::NodeTree3D>();
     const nodes3d::Node3D lamp = tree->add({.name = "lamp", .position = {1.0F, 2.0F, 3.0F}, .layers = 5U, .isStatic = true});
     (void)lamp.add({.name = "bulb", .scale = {2.0F, 2.0F, 2.0F}});
 
@@ -124,7 +127,8 @@ TEST_F(NodeSerializerTest, NamesTheNodeAndTheKeyOfBadDescriptions) {
     deepest["dimension"] = 2;
     EXPECT_NO_THROW(NodeSerializer::validate(deepest));
 
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     nodes2d::Node2D node = tree->add({.name = "n"});
     for (int level = 0; level < NodeSerializer::kMaxDepth; ++level) {
         node = node.add({.name = "n"});

@@ -2,6 +2,7 @@
 local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 local tween = require('haylen.tween')
 local ui = require('haylen.ui')
 
@@ -48,7 +49,7 @@ Parents.reach = 0.45
 Parents.fallTime = 0.7
 
 function Parents:enter()
-    self.tree = nodes3d.newTree()
+    self.tree = nodes3d.tree(scene.world(self))
     self.results = Results(self.entry.code)
     self.turn = Parents.spots[1].turn
     self.run = Parents.spots[1].run

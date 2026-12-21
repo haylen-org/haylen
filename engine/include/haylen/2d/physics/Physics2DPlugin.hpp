@@ -24,11 +24,8 @@ class JobSystem;
 namespace haylen::nodes {
 class Component;
 class ComponentType;
+class World2D;
 } // namespace haylen::nodes
-
-namespace haylen::nodes2d {
-class NodeTree2D;
-}
 
 namespace haylen::physics2d {
 class World2D;
@@ -38,31 +35,19 @@ class BodyComponent2D;
 
 namespace haylen::physics2d {
 
-// Holds the backends of 2D physics, with the built-in `box2d` registered as the selected one, and makes the worlds of the app with the settings that the `physics2d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `body2d` component type of 2D nodes, which builds in the world that its tree is attached to with `attachTree`. It draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
+// Holds the backends of 2D physics, with the built-in `box2d` registered as the selected one, and makes the worlds of the app with the settings that the `physics2d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It keeps the physics world of each `nodes::World` that asks for one, and registers the `body2d` component type of 2D nodes, which builds in the physics world of the world of its tree. It draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
 class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     static constexpr std::string_view kDrawing = "physics2d";
     static constexpr std::string_view kSection = "physics2d";
 
-    // The world of an owner, which ends with its owner, such as the scene that made it, and destroys the world. Blocking it changes nothing, since the app decides when a world steps.
-    class OwnedWorld final : public core::Connection::Link {
-      public:
-        explicit OwnedWorld(const std::shared_ptr<World2D>& owned);
-
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override;
-        void setBlocked(bool value) override;
-        [[nodiscard]] bool isBlocked() const noexcept override;
-
-      private:
-        std::weak_ptr<World2D> world;
-        bool blocked = false;
-    };
-
     // Worlds step on at most this many threads unless their settings ask for more, because the solver gains little from more workers and slow cores hold it back.
     static constexpr int kDefaultThreads = 4;
 
     static constexpr std::string_view kService = "haylen.physics2d.Physics2D";
+
+    // The key of the part of a `nodes::World` that holds its physics world.
+    static constexpr std::string_view kWorldPart = "haylen.physics2d";
 
     Physics2DPlugin();
     ~Physics2DPlugin() override;
@@ -90,23 +75,22 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
         return categories;
     }
 
-    // Makes a world with the selected backend, or with a backend of `getBackends`, on the job system of the engine, which the debug drawing shows and whose awake bodies ask for the frames of an app that redraws on change while it lives and is not destroyed. Throws as `World2D` does.
-    [[nodiscard]] std::shared_ptr<World2D> createWorld(const WorldSettings2D& settings);
-    [[nodiscard]] std::shared_ptr<World2D> createWorld(const WorldSettings2D& settings, Backend2D& backend);
+    // The physics world of a world of nodes, which the plugin makes the first time it is asked for, and again once it was destroyed, with the settings of `getDefaultSettings` and the selected backend.
+    [[nodiscard]] std::shared_ptr<World2D> getWorld(nodes::World& world);
 
-    // Attaches a tree of 2D nodes to a world, in place of the world it had, so the physics components of the tree, such as its bodies, build in that world. The attachment ends with the tree, with the world or with `detachTree`.
-    void attachTree(const std::shared_ptr<nodes2d::NodeTree2D>& tree, const std::shared_ptr<World2D>& world);
-    void detachTree(const nodes2d::NodeTree2D& tree);
+    // Makes the physics world of a world of nodes with the settings and the selected backend, or a backend of `getBackends`, on the job system of the engine, in place of the one it had, which it destroys. The 2D tree of the world takes it, so the physics components of the tree, such as its bodies, build in it, the debug drawing shows it, and its awake bodies ask for the frames of an app that redraws on change. It ends with the world. Throws as `World2D` does, and `std::logic_error` for a destroyed world.
+    std::shared_ptr<World2D> createWorld(nodes::World& world, const WorldSettings2D& settings);
+    std::shared_ptr<World2D> createWorld(nodes::World& world, const WorldSettings2D& settings, Backend2D& backend);
 
-    // The world that the tree is attached to while it lives, or null.
-    [[nodiscard]] std::shared_ptr<World2D> findTreeWorld(const nodes2d::NodeTree2D& tree) const;
+    // The physics world of a world of nodes while it is not destroyed, or null.
+    [[nodiscard]] std::shared_ptr<World2D> findWorld(const nodes::World& world) const;
 
     // The `body2d` component type, a rigid body whose dynamic body moves its node, and the body that a component of it built, or nothing while it waits for a world or for its node to turn on. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBodyType() const noexcept;
     [[nodiscard]] std::optional<Body2D> findBody(const nodes::Component& component) const;
 
   private:
-    // Whether a world that its owner does not hold has awake bodies, which move at its next step.
+    // Whether a world has awake bodies, which move at its next step.
     [[nodiscard]] bool isMoving() const;
 
     // Worlds draw in world and render target canvases, whose units are the units of the worlds.

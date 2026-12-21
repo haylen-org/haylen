@@ -6,18 +6,15 @@
 
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
-#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/SnapshotSubjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Vec3.hpp"
-#include "haylen/nodes/NodesPlugin.hpp"
 #include "nodes/NodeBinding.hpp"
 
 namespace haylen::lua::nodes3d {
@@ -27,6 +24,10 @@ using haylen::nodes3d::Node3D;
 using haylen::nodes3d::NodeProperties3D;
 using haylen::nodes3d::NodeTree3D;
 using lua::nodes::NodeBinding;
+
+void Nodes3DBinding::emplaceTree(lua_State* L, const std::shared_ptr<haylen::nodes::NodeTree>& tree) {
+    lua::Userdata::emplace<NodeTree3D>(L, std::static_pointer_cast<NodeTree3D>(tree));
+}
 
 void Nodes3DBinding::emplaceNode(lua_State* L, const haylen::nodes::Node& node) {
     lua::Userdata::emplace<Node3D>(L, Node3D::from(node));
@@ -74,12 +75,9 @@ haylen::nodes::Node Nodes3DBinding::buildNode(lua_State* L, haylen::nodes::NodeT
     return parent.isValid() ? tree3d.add(Node3D::from(parent), properties) : tree3d.add(properties);
 }
 
-// The trees of the state are trees of the nodes plugin, whose components run with the frames.
-int Nodes3DBinding::newTree(lua_State* L) {
-    std::shared_ptr<NodeTree3D> tree = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().createTree<NodeTree3D>();
-    NodeTree3D& created = *tree;
-    lua::Userdata::emplace<NodeTree3D>(L, std::move(tree));
-    NodeBinding::addTree(L, created);
+// Returns the tree of 3D nodes of a world with `tree(world)`, which the world makes the first time it is asked for and whose components run with the frames while the world is not paused.
+int Nodes3DBinding::tree(lua_State* L) {
+    NodeBinding::pushWorldTree(L, 1, haylen::nodes::Dimension::ThreeD);
     return 1;
 }
 
@@ -131,7 +129,7 @@ int Nodes3DBinding::nodeLookAt(lua_State* L) {
 
 int Nodes3DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newTree", &lua::Binding::native<&newTree>},
+        {"tree", &lua::Binding::native<&tree>},
         {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
@@ -139,7 +137,7 @@ int Nodes3DBinding::open(lua_State* L) {
 }
 
 void Nodes3DBinding::install(lua_State* L) {
-    NodeBinding::install(L, haylen::nodes::Dimension::ThreeD, {.emplaceNode = &emplaceNode, .testNode = &testNode, .testTree = &testTree});
+    NodeBinding::install(L, haylen::nodes::Dimension::ThreeD, {.emplaceTree = &emplaceTree, .emplaceNode = &emplaceNode, .testNode = &testNode, .testTree = &testTree});
 
     lua::ClassBuilder<NodeTree3D> trees(L);
     NodeBinding::addTreeMembers(trees);

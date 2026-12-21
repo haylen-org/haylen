@@ -13,6 +13,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/math/Transform2D.hpp"
+#include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/VectorExpectations.hpp"
@@ -125,7 +126,8 @@ TEST_F(NodeTree2DTest, PlacesTheListenerOfTheAudioAtItsNode) {
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
     nodes::NodesPlugin& plugin = engine.getService<nodes::NodesPlugin>();
-    const std::shared_ptr<NodeTree2D> tree = plugin.createTree<NodeTree2D>();
+    const std::shared_ptr<nodes::World> world = plugin.createWorld();
+    const std::shared_ptr<NodeTree2D> tree = world->getTree<NodeTree2D>();
     const Node2D parent = tree->add({.position = {100.0F, 0.0F}, .rotation = 1.5707964F});
     Node2D ear = parent.add({.position = {10.0F, 0.0F}, .rotation = -1.5707964F});
     (void)ear.addComponent(plugin.getComponentTypes().find("listener2d"));

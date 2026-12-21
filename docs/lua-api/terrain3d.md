@@ -194,10 +194,12 @@ Builds the [`Mesh3D`](graphics3d.md#mesh3d) of a chunk on the GPU, with position
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 local terrain3d = require('haylen.terrain3d')
 
 local field = terrain3d.newTerrain({resolution = 33, size = 32, chunkCells = 8})
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local ground = graphics3d.newMaterial({baseColor = {r = 0.35, g = 0.55, b = 0.25, a = 1}})
 for _, chunk in ipairs(field:selectChunks({16, 8, 16})) do
     world:add({mesh = field:newChunkMesh(chunk), materials = {ground}, transform = m.compose(chunk.origin)})
@@ -209,11 +211,13 @@ end
 Returns the heightfield [`CollisionShape3D`](physics3d.md#collisionshape3d) of the terrain, with its spacing, position and holes, for a static body. The shape belongs to the selected backend of 3D physics unless the `backend` of the table `options`, which is optional, names another.
 
 ```lua
+local nodes = require('haylen.nodes')
 local physics3d = require('haylen.physics3d')
 local terrain3d = require('haylen.terrain3d')
 
 local field = terrain3d.newTerrain({resolution = 33, size = 32, chunkCells = 8})
-local world = physics3d.newWorld()
+local nodesWorld = nodes.newWorld()
+local world = physics3d.world(nodesWorld)
 world:addBody({type = 'static', shape = field:newCollisionShape()})
 ```
 

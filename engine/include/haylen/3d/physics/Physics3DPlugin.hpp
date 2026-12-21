@@ -25,6 +25,7 @@
 namespace haylen::nodes {
 class Component;
 class ComponentType;
+class World;
 } // namespace haylen::nodes
 
 namespace haylen::nodes3d {
@@ -40,29 +41,17 @@ class VehicleWheelComponent3D;
 
 namespace haylen::physics3d {
 
-// Holds the backends of 3D physics, with the built-in `jolt` registered as the selected one, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `body3d`, `vehicle3d` and `vehicleWheel3d` component types of 3D nodes, which build in the world that their tree is attached to with `attachTree`. It draws the bodies and joints of every world it made for the `physics3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
+// Holds the backends of 3D physics, with the built-in `jolt` registered as the selected one, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `body3d`, `vehicle3d` and `vehicleWheel3d` component types of 3D nodes, which build in the physics world of the world of their tree. It keeps the physics world of each `nodes::World` that asks for one. It draws the bodies and joints of every physics world it made for the `physics3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
 class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
-    // The world of an owner, which ends with its owner, such as the scene that made it. Blocking it changes nothing, since the app decides when a world steps.
-    class OwnedWorld final : public core::Connection::Link {
-      public:
-        explicit OwnedWorld(const std::shared_ptr<World>& owned);
-
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override;
-        void setBlocked(bool value) override;
-        [[nodiscard]] bool isBlocked() const noexcept override;
-
-      private:
-        std::weak_ptr<World> world;
-        bool blocked = false;
-    };
-
     // Worlds step on at most this many threads unless their settings ask for more.
     static constexpr int kDefaultThreads = 4;
 
     static constexpr std::string_view kService = "haylen.physics3d.Physics3D";
     static constexpr std::string_view kDrawing = "physics3d";
+
+    // The key of the part of a `nodes::World` that holds its physics world.
+    static constexpr std::string_view kWorldPart = "haylen.physics3d";
 
     // The section of `haylen.json` that the plugin reads before any Lua runs, with the settings that every world starts from.
     static constexpr std::string_view kSection = "physics3d";
@@ -93,9 +82,15 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
         return categories;
     }
 
-    // Makes a world with the selected backend, or with a backend of `getBackends`, on the job system of the engine, which the plugin follows while it lives. Throws as `World` does.
-    [[nodiscard]] std::shared_ptr<World> createWorld(const WorldSettings& settings);
-    [[nodiscard]] std::shared_ptr<World> createWorld(const WorldSettings& settings, Backend& backend);
+    // The physics world of a world of nodes, which the plugin makes the first time it is asked for, and again once it was destroyed, with the settings of `getDefaultSettings` and the selected backend.
+    [[nodiscard]] std::shared_ptr<World> getWorld(nodes::World& world);
+
+    // Makes the physics world of a world of nodes with the settings and the selected backend, or a backend of `getBackends`, on the job system of the engine, in place of the one it had, which it destroys. The 3D tree of the world takes it, so the physics components of the tree, such as its bodies and vehicles, build in it, and the debug drawing shows it. It ends with the world. Throws as `World` does, and `std::logic_error` for a destroyed world.
+    std::shared_ptr<World> createWorld(nodes::World& world, const WorldSettings& settings);
+    std::shared_ptr<World> createWorld(nodes::World& world, const WorldSettings& settings, Backend& backend);
+
+    // The physics world of a world of nodes while it is not destroyed, or null.
+    [[nodiscard]] std::shared_ptr<World> findWorld(const nodes::World& world) const;
 
     // Makes a shape with the selected backend. Throws as `Backend::createShape` does.
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> createShape(const CollisionShape3D::Settings& settings) const;
@@ -111,11 +106,7 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const;
     void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend& backend, SoftBodyShapeCompletion completion) const;
 
-    // Attaches a tree of 3D nodes to a world, in place of the world it had, so the physics components of the tree, such as its vehicles, build in that world. The attachment ends with the tree, with the world or with `detachTree`.
-    void attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<World>& world);
-    void detachTree(const nodes3d::NodeTree3D& tree);
-
-    // The world that the tree is attached to while it lives, or null.
+    // The physics world of the world of the tree while it lives, or null.
     [[nodiscard]] std::shared_ptr<World> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
 
     // The `vehicle3d` component type, whose handle is `Vehicle3D`, and the `vehicleWheel3d` type of its wheels.

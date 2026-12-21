@@ -287,15 +287,16 @@ local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local tree = nodes2d.newTree()
-local knight = tree:add({name = 'knight', y = 200, components = {animator2d = {clip = 'walk'}, skeleton2d = {layer = 2}}})
-local animator = animation2d.animator(knight:component('animator2d'))
-animator.skeleton = assets.load('characters/knight.skeleton')
-animator.pose.skin = 'blue'
-animator:addLayer('slash', {clip = 'slash', weight = 0})
+local tree, knight, animator
 
 scene.push({
     enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        knight = tree:add({name = 'knight', y = 200, components = {animator2d = {clip = 'walk'}, skeleton2d = {layer = 2}}})
+        animator = animation2d.animator(knight:component('animator2d'))
+        animator.skeleton = assets.load('characters/knight.skeleton')
+        animator.pose.skin = 'blue'
+        animator:addLayer('slash', {clip = 'slash', weight = 0})
         animator:on('event', function(event)
             if event.name == 'step' then
                 print('Footstep of the ' .. event.data.foot .. ' foot.')

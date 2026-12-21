@@ -97,7 +97,8 @@ class Frame3DTest : public ::testing::Test {
 
     void build() {
         const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-        tree = fixture.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
+        nodesWorld = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
+        tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
         addBoxes();
         addCharacter(gltf::Reader::read(*files, "character.glb"));
         addFace(gltf::Reader::read(*files, "morph.glb"));
@@ -115,7 +116,7 @@ class Frame3DTest : public ::testing::Test {
     // A floor without friction, and boxes that spin on it without end, each moving its node from its body.
     void addBoxes() {
         physics3d::Physics3DPlugin& physics = fixture.engine().getService<physics3d::Physics3DPlugin>();
-        physicsWorld = physics.createWorld(physics.getDefaultSettings());
+        physicsWorld = physics.createWorld(*nodesWorld, physics.getDefaultSettings());
         const math::Vec3 floorSize{20.0F, 1.0F, 20.0F};
         const std::shared_ptr<const physics3d::CollisionShape3D> floorShape = physics.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = floorSize}});
         static_cast<void>(physicsWorld->addBody({.type = physics3d::Body::Type::Static, .shape = floorShape, .position = {0.0F, -0.5F, 0.0F}, .friction = 0.0F}));
@@ -257,6 +258,7 @@ class Frame3DTest : public ::testing::Test {
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
     Material3D material = Material3D::create();
     Camera3D camera;
+    std::shared_ptr<nodes::World> nodesWorld;
     std::shared_ptr<nodes3d::NodeTree3D> tree;
 
     // The meshes that follow nodes, with the matrices that each frame reads from the nodes.

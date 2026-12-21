@@ -36,11 +36,11 @@ ToyBin.kinds = {
 ToyBin.cell = 144
 ToyBin.gutter = 8
 
--- Makes the bin of the toys of `texture`, whose world ends with `owner`.
-function ToyBin.new(owner, texture, random)
+-- Makes the bin of the toys of `texture` in the physics world of the world `place`, which ends with that world.
+function ToyBin.new(place, texture, random)
     local self = setmetatable({}, ToyBin)
     self.random = random
-    self.world = physics2d.newWorld({owner = owner, interpolate = true})
+    self.world = physics2d.world(place, {interpolate = true})
     self.bodies = {}
     self.pending = 0
     self.shake = 0

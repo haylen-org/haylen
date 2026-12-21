@@ -3,6 +3,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -49,7 +50,7 @@ function Filtering:enter()
     self.random = m.random(31)
     self.raining = true
     self.social = {false, false, false}
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.grab = Grab(self.world)
     self.balls = {}
     self:build()

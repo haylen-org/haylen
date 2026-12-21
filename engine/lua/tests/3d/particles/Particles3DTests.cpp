@@ -15,7 +15,8 @@ class Particles3DTest : public ::testing::Test {
             m = require('haylen.math')
             graphics3d = require('haylen.graphics3d')
             particles3d = require('haylen.particles3d')
-            world = graphics3d.newRenderWorld()
+            nodesWorld = require('haylen.nodes').newWorld()
+            world = graphics3d.renderWorld(nodesWorld)
             sparks = world:add({mesh = particles3d.newQuadMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.getShader('particle'), alphaMode = 'blend'})}})
         )");
         // clang-format on

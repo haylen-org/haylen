@@ -64,7 +64,7 @@ function StretchyJoints:build()
     self.halves = {}
     local top, bottom = StretchyJoints.top, StretchyJoints.top - StretchyJoints.links * StretchyJoints.linkLength
     for index, tethered in ipairs({false, true}) do
-        local world = physics3d.newWorld({owner = self, velocitySteps = self.passes})
+        local world = physics3d.world(self:nodesWorld(index), {velocitySteps = self.passes})
         local anchor = world:addBody({type = 'static', shape = physics3d.newBox({0.4, 0.1, 0.4}), position = {0, top + 0.05, 0}})
         self:show(anchor, {pane = index})
         self:showPart(function() return m.vec3(StretchyJoints.postX, (StretchyJoints.top + 0.2) / 2, 0), m.quat() end, {shape = StretchyJoints.post, pane = index, color = 'wood'})

@@ -25,7 +25,7 @@ world:add({mesh = mesh, materials = {material}})]]
 
 function Materials:enter()
     local world = self:renderWorld()
-    self.model = Model(gltf.read(Materials.file), {world = world})
+    self.model = Model(gltf.read(Materials.file), {owner = self, world = world})
     self.lamp = world:addLight({type = 'point', color = {r = 1, g = 0.9, b = 0.75, a = 1}, intensity = 12, range = 6, position = m.vec3(1.2, Materials.lampHeight, 1.2)})
 
     -- Every sphere of the file is a node with a mesh and a name that tells its material, and the stand under them is the one other.

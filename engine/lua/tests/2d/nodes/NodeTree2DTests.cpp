@@ -13,7 +13,8 @@ TEST(Nodes2DLuaTest, BuildsSavesAndDestroysTreesFromLua) {
         collections = require('haylen.collections')
         m = require('haylen.math')
         nodes2d = require('haylen.nodes2d')
-        tree = nodes2d.newTree()
+        nodesWorld = require('haylen.nodes').newWorld()
+        tree = nodes2d.tree(nodesWorld)
         hull = tree:add({name = 'hull', x = 100, y = 50, rotation = math.pi / 2, components = {sprite2d = {texture = 'units/tank.png'}}, data = {health = 3}})
         gun = hull:add({name = 'gun', x = 10, children = {{name = 'tip', x = 5, components = {text2d = {text = 'Bang'}}}}})
         tree:update()
@@ -72,7 +73,8 @@ TEST(Nodes2DLuaTest, DrawsTheComponentsThatCodeChanges) {
         graphics2d = require('haylen.graphics2d')
         nodes2d = require('haylen.nodes2d')
         particles2d = require('haylen.particles2d')
-        tree = nodes2d.newTree()
+        nodesWorld = require('haylen.nodes').newWorld()
+        tree = nodes2d.tree(nodesWorld)
         near = tree:add({components = {sprite2d = {texture = 'units/tank.png'}}})
         far = tree:add({x = 1000000, components = {sprite2d = {texture = 'units/tank.png'}}})
         camera = graphics2d.newCamera()
@@ -109,7 +111,7 @@ TEST(Nodes2DLuaTest, DrawsTheComponentsThatCodeChanges) {
 
 TEST(Nodes2DLuaTest, TweensNodesNatively) {
     test::LuaFixture fixture;
-    fixture.runLua("nodes2d = require('haylen.nodes2d') tween = require('haylen.tween') tree = nodes2d.newTree() node = tree:add({}) tween.to(node, 0.5, {x = 100, color = '#FF000000'})");
+    fixture.runLua("nodes2d = require('haylen.nodes2d') tween = require('haylen.tween') nodesWorld = require('haylen.nodes').newWorld() tree = nodes2d.tree(nodesWorld) node = tree:add({}) tween.to(node, 0.5, {x = 100, color = '#FF000000'})");
     fixture.frames(60);
     EXPECT_EQ(fixture.lua("return string.format('%.1f %.1f', node.x, node.color.r)"), "100.0 0.0");
 }

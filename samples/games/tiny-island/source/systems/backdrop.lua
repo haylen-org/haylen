@@ -1,5 +1,6 @@
 -- The island behind the menus at dusk: the four survivors rest around the fire with a few sheep grazing nearby while the camera drifts, or frames the one being chosen.
 local graphics2d = require('haylen.graphics2d')
+local nodes = require('haylen.nodes')
 
 local art = require('systems.art')
 local classes = require('data.classes')
@@ -21,9 +22,11 @@ function backdrop.figure(name, x, y, facing)
     return {x = x, y = y, animator = animator, sprite = sprite}
 end
 
+-- The backdrop passes from screen to screen, so the island stands in a world of its own, which lives as long as the backdrop holds it.
 function backdrop.new()
     local self = setmetatable({time = 0, units = {}, figures = {}, trees = {}}, backdrop)
-    self.island = island.new()
+    self.place = nodes.newWorld()
+    self.island = island.new(self.place)
     self.fire = flame.new(self.island.fire.x, self.island.fire.y)
     for _, spot in ipairs(self.island:treeSpots()) do
         self.trees[#self.trees + 1] = tree.new(self.island.world, spot.x, spot.y, spot.variant)

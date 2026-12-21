@@ -20,6 +20,7 @@
 #include "haylen/nodes/Prefab.hpp"
 #include "nodes/NodesBinding.hpp"
 #include "nodes/ScriptedTreePart.hpp"
+#include "nodes/WorldBinding.hpp"
 
 namespace haylen::lua::nodes {
 
@@ -369,23 +370,62 @@ int NodeBinding::treeLoad(lua_State* L) {
 int NodeBinding::treeInstantiate(lua_State* L) {
     NodeTree& tree = checkTree(L, 1);
     const haylen::nodes::Prefab& prefab = NodesBinding::checkPrefab(L, 2);
-    haylen::core::Json overrides = haylen::core::Json::object();
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         lua::Table::checkFields(L, 3, {kInstanceFields});
-        if (lua_getfield(L, 3, "overrides") != LUA_TNIL) {
-            lua::Table::requireType(L, "overrides", LUA_TTABLE);
-            const haylen::core::Json read = lua::JsonConverter::read(L, -1);
-            overrides = read.is_array() && read.empty() ? haylen::core::Json::object() : read;
-        }
-
-        lua_pop(L, 1);
     }
 
+    const haylen::core::Json overrides = readOverrides(L, 3);
     const Node parent = readParent(L, 3);
     const CallScope scope(L);
     pushNode(L, prefab.instantiate(tree, parent, overrides, lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes()));
     return 1;
+}
+
+// The tree joins the parts of the world before its node is pushed, so the node finds the object of its tree.
+int NodeBinding::worldInstantiate(lua_State* L) {
+    haylen::nodes::World& world = WorldBinding::check(L, 1);
+    const haylen::nodes::Prefab& prefab = NodesBinding::checkPrefab(L, 2);
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua::Table::checkFields(L, 3, {kWorldInstanceFields});
+    }
+
+    const haylen::core::Json overrides = readOverrides(L, 3);
+    pushWorldTree(L, 1, prefab.getDimension());
+    lua_pop(L, 1);
+    const CallScope scope(L);
+    pushNode(L, world.instantiate(prefab, overrides));
+    return 1;
+}
+
+haylen::core::Json NodeBinding::readOverrides(lua_State* L, int options) {
+    if (lua_isnoneornil(L, options)) {
+        return haylen::core::Json::object();
+    }
+
+    haylen::core::Json overrides = haylen::core::Json::object();
+    if (lua_getfield(L, options, "overrides") != LUA_TNIL) {
+        lua::Table::requireType(L, "overrides", LUA_TTABLE);
+        const haylen::core::Json read = lua::JsonConverter::read(L, -1);
+        overrides = read.is_array() && read.empty() ? haylen::core::Json::object() : read;
+    }
+
+    lua_pop(L, 1);
+    return overrides;
+}
+
+// The object of a tree of a world lives as long as the world holds the tree, so the data tables of its nodes last as long as its nodes.
+void NodeBinding::pushWorldTree(lua_State* L, int world, haylen::nodes::Dimension dimension) {
+    haylen::nodes::World& held = WorldBinding::check(L, world);
+    const std::shared_ptr<NodeTree> tree = held.getTree(dimension);
+    if (pushTree(L, tree.get())) {
+        return;
+    }
+
+    getClasses(dimension).emplaceTree(L, tree);
+    addTree(L, *tree);
+    WorldBinding::keepPart(L, held, kTreeParts[static_cast<std::size_t>(dimension) - static_cast<std::size_t>(haylen::nodes::Dimension::TwoD)], -1);
 }
 
 int NodeBinding::treeUpdate(lua_State* L) {

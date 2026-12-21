@@ -25,6 +25,8 @@ class NodeTree2D final : public nodes::NodeTree {
     };
 
   public:
+    static constexpr nodes::Dimension kDimension = nodes::Dimension::TwoD;
+
     // The floats of one node in `writeTransforms` and `readTransforms`: `x`, `y` and the rotation.
     static constexpr std::size_t kTransformFloats = 3;
 
@@ -37,7 +39,7 @@ class NodeTree2D final : public nodes::NodeTree {
     [[nodiscard]] static std::shared_ptr<NodeTree2D> create();
 
     [[nodiscard]] nodes::Dimension getDimension() const noexcept override {
-        return nodes::Dimension::TwoD;
+        return kDimension;
     }
 
     // Adds a node at the root, after the roots the tree has, or under a parent of this tree. Throws `std::length_error` past `kMaxNodes` nodes.

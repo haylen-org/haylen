@@ -3,6 +3,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Grab = require('categories.physics-2d.grab')
@@ -50,7 +51,7 @@ function Joints:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.grab = Grab(self.world)
     self.bodies, self.statics, self.labels = {}, {}, {}
     self.springs, self.wheels = {}, {}

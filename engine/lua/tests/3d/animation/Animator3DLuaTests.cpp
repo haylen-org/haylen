@@ -27,7 +27,8 @@ class Animator3DLuaTest : public ::testing::Test {
                 events = {{time = 0.25, name = 'step'}},
             })
             arm = animation3d.newSkeleton({{name = 'Root'}, {name = 'Hand', parent = 1}})
-            tree = nodes3d.newTree()
+            nodesWorld = require('haylen.nodes').newWorld()
+            tree = nodes3d.tree(nodesWorld)
             character = tree:add({name = 'Character', children = {{name = 'Hips'}}})
             component = character:addComponent('animator3d', {clip = 'walk', loop = 'once'})
             animator = animation3d.animator(component)

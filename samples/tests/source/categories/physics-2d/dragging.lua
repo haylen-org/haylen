@@ -2,6 +2,7 @@
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -55,13 +56,14 @@ end
 function Dragging:build()
     if self.halves then
         for _, half in ipairs(self.halves) do
-            half.world:destroy()
+            half.nodesWorld:destroy()
         end
     end
     self.halves = {}
     for index, grabber in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
-        local world = physics2d.newWorld({owner = self})
+        local nodesWorld = nodes.newWorld({owner = self})
+        local world = physics2d.world(nodesWorld)
         local ground = world:addBody({type = 'static', position = {origin, Dragging.ground + 30}})
         local wall = physics2d.newBox({20, 800})
         ground:addChild(physics2d.newBox({800, 60}))
@@ -76,7 +78,7 @@ function Dragging:build()
             world:addBody({type = 'static', shape = physics2d.newBox({right - left, Dragging.ground - top}), friction = 0.8, position = {(left + right) / 2, (top + Dragging.ground) / 2}})
             steps[step] = {left = left, right = right, top = top}
         end
-        local half = {world = world, origin = origin, steps = steps, grabber = grabber}
+        local half = {nodesWorld = nodesWorld, world = world, origin = origin, steps = steps, grabber = grabber}
         half.doll = world:addRagdoll({position = {origin - 250, Dragging.ground - Dragging.height * 0.42}, height = Dragging.height, stiffness = Dragging.stiffness})
         half.outfit = Figure.dress(half.doll, index)
         local top = steps[Dragging.steps].top

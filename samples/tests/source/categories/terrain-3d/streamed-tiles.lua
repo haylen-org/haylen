@@ -3,6 +3,7 @@ local collections = require('haylen.collections')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local scene = require('haylen.scene')
 local terrain3d = require('haylen.terrain3d')
 local ui = require('haylen.ui')
 
@@ -45,7 +46,7 @@ function StreamedTiles:enter()
     self.speed = 0.12
     self.noise = m.noise2d(17)
     self.heights = collections.newFloatBuffer(StreamedTiles.resolution * StreamedTiles.resolution)
-    self.world = graphics3d.newRenderWorld()
+    self.world = graphics3d.renderWorld(scene.world(self))
     self.greens = {}
     for index, color in ipairs(StreamedTiles.greens) do
         self.greens[index] = graphics3d.newMaterial({baseColor = m.color(color), roughness = 0.95})

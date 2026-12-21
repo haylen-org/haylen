@@ -74,9 +74,7 @@ class Physics3DBinding final {
     [[nodiscard]] static haylen::physics3d::Backend& readBackend(lua_State* L, int options);
 
   private:
-    static constexpr std::array<std::string_view, 2> kWorldFields{"owner", "backend"};
-
-    static int newWorld(lua_State* L);
+    static int world(lua_State* L);
     static int getBackends(lua_State* L);
     static int getCategory(lua_State* L);
     static int getCategories(lua_State* L);

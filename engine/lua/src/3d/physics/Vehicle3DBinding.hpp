@@ -17,27 +17,28 @@ template <> struct Type<haylen::physics3d::Vehicle3D> {
 
 namespace haylen::lua::physics3d {
 
-// Installs the `Vehicle3D` class of `haylen.physics3d`, the handle of the `vehicle3d` component of a 3D node, the function that finds the body of a `body3d` component, and the functions that attach the trees of 3D nodes to worlds, whose physics components build in them.
+// Installs the `Vehicle3D` class of `haylen.physics3d`, the handle of the `vehicle3d` component of a 3D node, and the function that finds the body of a `body3d` component, whose physics components build in the physics world of the world of their tree.
 class Vehicle3DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Adds `attachTree`, `detachTree`, `vehicle` and `body` to the module table on the top of the stack.
+    // Adds `vehicle` and `body` to the module table on the top of the stack.
     static void addFunctions(lua_State* L);
 
+    // Keeps the physics world object at the index for the vehicles and bodies of the components that build in its world.
+    static void addWorld(lua_State* L, int index);
+
   private:
-    // The world objects of the state that trees were attached to, by the address of their world, held weakly, so a vehicle hands out its chassis with the world object of its tree.
+    // The physics world objects of the state, by the address of their world, held weakly, so a vehicle hands out its chassis with the world object of its tree.
     static constexpr const char* kWorlds = "haylen.attachedWorlds3D";
 
-    static int attachTree(lua_State* L);
-    static int detachTree(lua_State* L);
     static int create(lua_State* L);
     static int componentBody(lua_State* L);
 
     [[nodiscard]] static haylen::physics3d::Vehicle3D& check(lua_State* L);
     // Pushes the world object of the tree of the vehicle, or throws when the tree has none.
     static void pushWorld(lua_State* L, const haylen::physics3d::Vehicle3D& vehicle);
-    // Pushes the world object of the world that the tree of the node is attached to, or nil when Lua holds none.
+    // Pushes the physics world object of the world of the tree of the node, or nil when Lua holds none.
     static void pushTreeWorld(lua_State* L, const haylen::nodes::Node& node);
 
     template <float haylen::physics3d::Vehicle3D::Input::* Member> static int getInput(lua_State* L);

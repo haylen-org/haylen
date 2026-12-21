@@ -335,6 +335,8 @@ set(HAYLEN_LUA_SOURCES
   src/nodes/ScriptedTreePart.cpp
   src/nodes/NodeBinding.cpp
   src/nodes/NodesBinding.cpp
+  src/nodes/OwnedWorld.cpp
+  src/nodes/WorldBinding.cpp
   src/platform/AccessibilityBinding.cpp
   src/platform/BridgeBinding.cpp
   src/platform/DisplayBinding.cpp

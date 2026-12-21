@@ -4,20 +4,21 @@ struct lua_State;
 
 namespace haylen::lua::physics2d {
 
-// Installs the functions of `haylen.physics2d` that attach the trees of 2D nodes to worlds, whose `body2d` components build in them, and that find the body of a `body2d` component.
+// Installs the function of `haylen.physics2d` that finds the body of a `body2d` component, which builds in the physics world of the world of its tree.
 class BodyComponent2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Adds `attachTree`, `detachTree` and `body` to the module table on the top of the stack.
+    // Adds `body` to the module table on the top of the stack.
     static void addFunctions(lua_State* L);
 
+    // Keeps the physics world object at the index for the bodies of the components that build in its world.
+    static void addWorld(lua_State* L, int index);
+
   private:
-    // The world objects of the state that trees were attached to, by the address of their world, held weakly, so a component hands out its body with the world object of its tree.
+    // The physics world objects of the state, by the address of their world, held weakly, so a component hands out its body with the world object of its tree.
     static constexpr const char* kWorlds = "haylen.attachedWorlds2D";
 
-    static int attachTree(lua_State* L);
-    static int detachTree(lua_State* L);
     static int componentBody(lua_State* L);
 };
 

@@ -6,6 +6,7 @@ local haylen = require('haylen')
 local lighting2d = require('haylen.lighting2d')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local tiled = require('haylen.tiled')
 local ui = require('haylen.ui')
 
@@ -44,8 +45,6 @@ function Occluders:init(entry)
     Occluders.super.init(self, entry)
     self.ambientLight = '#FF2A2E40'
     self.map = tiled.newMap(assets.load('lighting-2d/walls.tmj'))
-    self.world = physics2d.newWorld({owner = self})
-    self.collision = self.world:addTileCollision(self.map)
     self.walls = Occluders.shadeBehind(lighting2d.occludersFromMap(self.map, 'walls'))
     self.lamp = lighting2d.newLight({radius = 1100, color = '#FFFFE4B8', intensity = 1.3, shadows = true, shadowFilter = 'pcf5', shadowSmoothness = 1})
     self.bricks = Room.bricks()
@@ -54,6 +53,12 @@ function Occluders:init(entry)
     self.crateTexture = assets.texture(Room.tileset, {filter = 'linear'})
     self.floorTop = self:findFloorTop()
     self.ground = {vertices = {{}, {}, {}, {}}, indices = {1, 2, 3, 1, 3, 4}, edge = {0, 0, 0, 0}, stroke = {width = 6, color = '#FF1E1B33', layer = 2}}
+end
+
+-- The walls of the map and the first crates stand in the physics world of the scene, which the scene holds from its load.
+function Occluders:load()
+    self.world = physics2d.world(scene.world(self))
+    self.collision = self.world:addTileCollision(self.map)
     self.crates = {}
     for _, drop in ipairs(Occluders.drops) do
         self:drop(drop[1], drop[2])

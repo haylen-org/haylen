@@ -108,7 +108,7 @@ function BrokenFiles:show(path, document, failure)
     self.waiting = not document and not failure
     self.crate.visible = self.failure ~= nil
     if document then
-        self.model = Model(document, {world = self:renderWorld()})
+        self.model = Model(document, {owner = self, world = self:renderWorld()})
     end
     self:showCode()
 end
@@ -131,7 +131,7 @@ function BrokenFiles:showCode()
             'end',
         }
     end
-    lines[#lines + 1] = self.failure and "world:add({mesh = crate, materials = {red}})" or 'local model = Model(document, {world = world})'
+    lines[#lines + 1] = self.failure and "world:add({mesh = crate, materials = {red}})" or 'local model = Model(document, {owner = self, world = world})'
     local text = table.concat(lines, '\n')
     if text ~= self.shownCode then
         self.shownCode = text

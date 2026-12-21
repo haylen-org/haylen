@@ -10,7 +10,7 @@ namespace haylen::physics3d {
 class TrackedVehicle3D;
 class WheeledVehicle3D;
 
-// Handle to the `vehicle3d` component of a 3D node, which `Physics3DPlugin::getVehicleType` names: a car, a motorcycle or a tracked vehicle built from its node, the chassis, and the child nodes that hold a `vehicleWheel3d` component, its wheels. The vehicle builds in the world that its tree is attached to through `Physics3DPlugin::attachTree`, at the place of its node, and builds again when a property of it or of a wheel changes or a wheel joins or leaves, keeping its speed. After every frame it places its node where its chassis is and turns, steers and lowers the children of each wheel node as the wheel rides. The input of the driver stays with the component, so it drives a vehicle that builds again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no vehicle.
+// Handle to the `vehicle3d` component of a 3D node, which `Physics3DPlugin::getVehicleType` names: a car, a motorcycle or a tracked vehicle built from its node, the chassis, and the child nodes that hold a `vehicleWheel3d` component, its wheels. The vehicle builds in the physics world of the `nodes::World` of its tree, which `Physics3DPlugin::getWorld` gives, at the place of its node, and builds again when a property of it or of a wheel changes or a wheel joins or leaves, keeping its speed. After every frame it places its node where its chassis is and turns, steers and lowers the children of each wheel node as the wheel rides. The input of the driver stays with the component, so it drives a vehicle that builds again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no vehicle.
 class Vehicle3D final {
   public:
     // What the driver does, with the meanings of `WheeledVehicle3D::Input` for a vehicle on wheels and of `TrackedVehicle3D::Input` for one on tracks: the throttle, the steering, the brake and the hand brake from 0 to 1, and the share of speed of each track.
@@ -37,7 +37,7 @@ class Vehicle3D final {
     [[nodiscard]] Input getInput() const;
     void setInput(const Input& value);
 
-    // The vehicle that the component built, of the kind its `drive` names, or null until its tree is attached to a world and the late phase of a frame built it.
+    // The vehicle that the component built, of the kind its `drive` names, or null until the world of its tree has a physics world and the late phase of a frame built it.
     [[nodiscard]] WheeledVehicle3D* getWheeled() const;
     [[nodiscard]] TrackedVehicle3D* getTracked() const;
 

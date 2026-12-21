@@ -51,12 +51,12 @@ Stage3D.leastFill = 0.65
 Stage3D.mostFill = 0.85
 
 -- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press`, `hint`, `drawViews` and `hasPendingSteps`.
-Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'showLabel', 'moveLabel', 'removeLabel', 'screenBox', 'placeLabels', 'legend', 'legendColor', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'checkHiddenOverlays', 'drawBands', 'drawLegend', 'paletteColors'}
+Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'showLabel', 'moveLabel', 'removeLabel', 'screenBox', 'placeLabels', 'legend', 'legendColor', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'nodesWorld', 'rayAt', 'covers', 'checkFraming', 'checkHiddenOverlays', 'drawBands', 'drawLegend', 'paletteColors'}
 
 function Stage3D:init(entry)
     Stage3D.super.init(self, entry)
     self:checkOwned(Stage3D)
-    self.orbit = OrbitView({panes = self.panes, caption = self.panes > 1 and self.caption or 0, yaw = self.yaw, pitch = self.pitch})
+    self.orbit = OrbitView({owner = self, panes = self.panes, caption = self.panes > 1 and self.caption or 0, yaw = self.yaw, pitch = self.pitch})
     self.input = StageInput(self)
     self.stageMaterials = {}
     self.stageLabels = Labels3D(self)
@@ -297,6 +297,11 @@ end
 -- The render world of the pane of the index.
 function Stage3D:renderWorld(pane)
     return self.orbit.panes[pane or 1].world
+end
+
+-- The world of nodes of the pane of the index, which holds its render world, so its trees show their meshes in the pane and its physics world steps what the pane shows. The stage holds it until the test unloads.
+function Stage3D:nodesWorld(pane)
+    return self.orbit.panes[pane or 1].place
 end
 
 -- Called with the ray of the world and the pane where the person acts: a tap of the play area, or the action button at the aim cursor. Tests that act override it.

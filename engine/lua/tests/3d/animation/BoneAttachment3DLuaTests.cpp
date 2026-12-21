@@ -19,7 +19,8 @@ class BoneAttachment3DLuaTest : public ::testing::Test {
                 name = 'reach',
                 tracks = {animation3d.newTrack({target = 'Hand', property = 'position', type = 'vec3', times = {0, 1}, values = {1, 0, 0, 2, 0, 0}})},
             })
-            tree = nodes3d.newTree()
+            nodesWorld = require('haylen.nodes').newWorld()
+            tree = nodes3d.tree(nodesWorld)
             character = tree:add({name = 'Character', position = m.vec3(10, 0, 0), children = {{name = 'Sword'}}})
             animator = animation3d.animator(character:addComponent('animator3d', {clip = 'reach'}))
             animator.skeleton = animation3d.newSkeleton({{name = 'Root'}, {name = 'Hand', parent = 1}})

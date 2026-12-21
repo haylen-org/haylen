@@ -28,10 +28,10 @@ class VehicleComponent3DTest : public ::testing::Test {
   protected:
     static constexpr double kStep = 1.0 / 60.0;
 
-    void SetUp() override {
-        world = physics().createWorld(physics().getDefaultSettings());
+    // Gives the world of the tree a physics world with a ground, in place of the one it had.
+    void makeWorld() {
+        world = physics().createWorld(*nodesWorld, physics().getDefaultSettings());
         world->addBody({.type = Body::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {400.0F, 1.0F, 400.0F}}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F});
-        tree = app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
     }
 
     [[nodiscard]] physics3d::Physics3DPlugin& physics() {
@@ -84,8 +84,9 @@ class VehicleComponent3DTest : public ::testing::Test {
     }
 
     test::EngineFixture app;
+    std::shared_ptr<nodes::World> nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
+    std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
     std::shared_ptr<World> world;
-    std::shared_ptr<nodes3d::NodeTree3D> tree;
 };
 
 TEST_F(VehicleComponent3DTest, DrivesACarOfNodesAndTurnsItsWheelModels) {
@@ -93,11 +94,11 @@ TEST_F(VehicleComponent3DTest, DrivesACarOfNodesAndTurnsItsWheelModels) {
     const nodes3d::Node3D node = nodes3d::Node3D::from(car.getComponent().getNode());
     const nodes3d::Node3D tire = node.find("frontLeft/tire");
 
-    // Without a world the car waits, and it builds once its tree joins one.
+    // Without a physics world the car waits, and it builds once the world of its tree has one.
     app.frames(2, kStep);
     EXPECT_EQ(car.getWheeled(), nullptr);
     EXPECT_FALSE(car.getBody());
-    physics().attachTree(tree, world);
+    makeWorld();
     drive(60);
     ASSERT_NE(car.getWheeled(), nullptr);
     EXPECT_EQ(car.getTracked(), nullptr);
@@ -129,7 +130,7 @@ TEST_F(VehicleComponent3DTest, DrivesACarOfNodesAndTurnsItsWheelModels) {
 TEST_F(VehicleComponent3DTest, BuildsAgainWithItsSpeedAndLetsGoWithItsWorld) {
     Vehicle3D car = addCar({0.0F, 1.0F, 0.0F});
     const nodes3d::Node3D node = nodes3d::Node3D::from(car.getComponent().getNode());
-    physics().attachTree(tree, world);
+    makeWorld();
     car.setInput({.forward = 1.0F});
     drive(120);
     const float speed = car.getBody()->getLinearVelocity().getLength();
@@ -153,20 +154,13 @@ TEST_F(VehicleComponent3DTest, BuildsAgainWithItsSpeedAndLetsGoWithItsWorld) {
     EXPECT_EQ(saved.at("drive"), "wheels");
     EXPECT_EQ(saved.at("gearbox"), "automatic");
 
-    // A detached tree takes its vehicles out of the world, and its nodes stay where they were.
-    const int bodies = world->getStats().bodies;
-    physics().detachTree(*tree);
-    app.frames(1, kStep);
-    EXPECT_EQ(car.getWheeled(), nullptr);
-    EXPECT_EQ(world->getStats().bodies, bodies - 1);
-
-    // A world that is destroyed lets go of the vehicles of its tree too.
-    physics().attachTree(tree, world);
-    app.frames(1, kStep);
-    ASSERT_NE(car.getWheeled(), nullptr);
+    // A physics world that is destroyed lets go of the vehicles of its tree, and the car builds again in the next physics world of its world.
     world->destroy();
     app.frames(1, kStep);
     EXPECT_EQ(car.getWheeled(), nullptr);
+    makeWorld();
+    app.frames(1, kStep);
+    EXPECT_NE(car.getWheeled(), nullptr);
 }
 
 TEST_F(VehicleComponent3DTest, TurnsATankOfNodesOnTheSpot) {
@@ -178,7 +172,7 @@ TEST_F(VehicleComponent3DTest, TurnsATankOfNodesOnTheSpot) {
         }
     }
 
-    physics().attachTree(tree, world);
+    makeWorld();
     drive(60);
     ASSERT_NE(vehicle.getTracked(), nullptr);
     const math::Vec3 start = tank.getWorldPosition();
@@ -201,7 +195,7 @@ TEST_F(VehicleComponent3DTest, HandsTheFrictionOfItsWheelsToTheVehicleItBuilds) 
     const nodes3d::Node3D node = nodes3d::Node3D::from(car.getComponent().getNode());
     nodes::Component rearLeft = node.find("rearLeft").getComponents().front();
     rearLeft.set("lateralFriction", core::Variant::of(std::vector<math::Vec2>{{0.0F, 0.0F}, {0.05F, 1.4F}, {0.35F, 1.2F}}));
-    physics().attachTree(tree, world);
+    makeWorld();
     drive(1);
     ASSERT_NE(car.getWheeled(), nullptr);
     const std::vector<WheeledVehicle3D::Wheel>& wheels = car.getWheeled()->getOptions().wheels;
@@ -222,7 +216,7 @@ TEST_F(VehicleComponent3DTest, HandsTheFrictionOfItsTracksToTheTankItBuilds) {
         }
     }
 
-    physics().attachTree(tree, world);
+    makeWorld();
     drive(1);
     ASSERT_NE(vehicle.getTracked(), nullptr);
     EXPECT_EQ(vehicle.getTracked()->getOptions().wheels.front().lateralFriction, 0.6F);

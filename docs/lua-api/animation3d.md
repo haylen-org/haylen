@@ -46,9 +46,11 @@ Another property raises `The "boneAttachment3d" component has no property "<name
 ```lua
 local animation3d = require('haylen.animation3d')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local robot = tree:add({name = 'Robot', children = {{name = 'Lamp'}}})
 local animator = animation3d.animator(robot:addComponent('animator3d'))
 animator.skeleton = animation3d.newSkeleton({{name = 'Body'}, {name = 'Head', parent = 1, position = m.vec3(0, 1.6, 0)}})
@@ -374,9 +376,11 @@ Returns the [`Animator3D`](#animator3d) handle of a `Component` of the type `ani
 
 ```lua
 local animation3d = require('haylen.animation3d')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local door = tree:add({name = 'Door', children = {{name = 'Hinge'}}})
 local animator = animation3d.animator(door:addComponent('animator3d', {clip = 'open', speed = 2}))
 ```
@@ -468,16 +472,17 @@ local scene = require('haylen.scene')
 
 local document = gltf.read('models/robot.glb')
 local skeleton = animation3d.skeletonFromGltf(document, document.skins[1])
-local tree = nodes3d.newTree()
-local robot = tree:add({name = 'Robot'})
-local animator = animation3d.animator(robot:addComponent('animator3d', {clip = 'wave', loop = 'once'}))
-animator.skeleton = skeleton
-for _, clip in ipairs(animation3d.clipsFromGltf(document)) do
-    animator:addClip(clip)
-end
+local tree, robot, animator
 
 scene.push({
     enter = function(self)
+        tree = nodes3d.tree(scene.world(self))
+        robot = tree:add({name = 'Robot'})
+        animator = animation3d.animator(robot:addComponent('animator3d', {clip = 'wave', loop = 'once'}))
+        animator.skeleton = skeleton
+        for _, clip in ipairs(animation3d.clipsFromGltf(document)) do
+            animator:addClip(clip)
+        end
         animator:on('complete', function() print(animator:modelMatrix('Hand'):translation()) end, {owner = self})
     end,
 })

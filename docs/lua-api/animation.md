@@ -152,10 +152,12 @@ Another target raises `A state graph plays on a sprite animator, an animated bat
 local animation = require('haylen.animation')
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
 local graph = animation.newStateGraph('animation/villager.graph.json')
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local villager = tree:add({name = 'villager', components = {skeleton2d = {}}})
 local animator = animation2d.animator(villager:addComponent('animator2d'))
 animator.skeleton = assets.load('animation/puppet.skeleton')

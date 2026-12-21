@@ -38,7 +38,7 @@ function Tunneling:enter()
     self.shot = physics3d.newSphere(self.radius)
     self.halves = {}
     for index, quality in ipairs({'discrete', 'linearCast'}) do
-        local world = physics3d.newWorld({owner = self})
+        local world = physics3d.world(self:nodesWorld(index))
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({12, 0.2, 6}), position = {0, -0.1, 0}})
         local wall = world:addBody({type = 'static', shape = self:wallShape(), position = {Tunneling.wallX, Tunneling.wallHeight / 2, 0}})
         local half = {world = world, quality = quality, wall = wall, shots = {}, through = 0, stopped = 0, pane = index}

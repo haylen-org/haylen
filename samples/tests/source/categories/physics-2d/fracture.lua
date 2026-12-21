@@ -2,6 +2,7 @@
 local haylen = require('haylen')
 local input = require('haylen.input')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -63,7 +64,7 @@ function Fracture:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.whole, self.fragments = {}, 0
     self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), position = {0, Fracture.ground + 30}})
 

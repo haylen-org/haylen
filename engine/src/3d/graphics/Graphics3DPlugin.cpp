@@ -8,7 +8,9 @@
 #include <vector>
 
 #include "3d/graphics/MeshComponent3D.hpp"
+#include "3d/graphics/RenderWorldPart3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -23,6 +25,7 @@
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Window.hpp"
@@ -130,12 +133,21 @@ void Graphics3DPlugin::syncMeshes(core::Engine&, const core::Plugin::StageContex
     mesh->sync();
 }
 
-void Graphics3DPlugin::attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<RenderWorld3D>& world) {
-    mesh->attach(tree, world);
+std::shared_ptr<RenderWorld3D> Graphics3DPlugin::getRenderWorld(nodes::World& world) {
+    if (std::shared_ptr<RenderWorld3D> found = findRenderWorld(world)) {
+        return found;
+    }
+
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = world.getTree<nodes3d::NodeTree3D>();
+    auto made = std::make_shared<RenderWorld3D>();
+    world.setPart(kWorldPart, std::make_unique<RenderWorldPart3D>(made));
+    mesh->attach(tree, made);
+    return made;
 }
 
-void Graphics3DPlugin::detachTree(const nodes3d::NodeTree3D& tree) {
-    mesh->detach(tree);
+std::shared_ptr<RenderWorld3D> Graphics3DPlugin::findRenderWorld(const nodes::World& world) const {
+    const auto* part = static_cast<const RenderWorldPart3D*>(world.findPart(kWorldPart));
+    return part != nullptr ? part->getWorld() : nullptr;
 }
 
 std::shared_ptr<RenderWorld3D> Graphics3DPlugin::findTreeWorld(const nodes3d::NodeTree3D& tree) const {

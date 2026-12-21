@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local physics2d = require('haylen.physics2d')
 local profiler = require('haylen.debug')
+local scene = require('haylen.scene')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 
@@ -30,7 +31,7 @@ function Senses:enter()
         hint = 'Lead the thief with the pointer. It walks when the pointer is near and runs, making noise, when the pointer is far. A guard turns red when it sees or hears the thief, searches in yellow where it lost the thief and goes back to its watch in green once it forgets.',
         code = Senses.code,
     }
-    self.world = physics2d.newWorld({gravity = {0, 0}})
+    self.world = physics2d.world(scene.world(self), {gravity = {0, 0}})
     for _, box in ipairs(kWallBoxes) do
         self.world:addBody({type = 'static', shape = physics2d.newBox({box[3], box[4]}), category = kWalls, position = {box[1] + box[3] / 2, box[2] + box[4] / 2}})
     end

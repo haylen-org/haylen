@@ -26,16 +26,16 @@
 
 namespace haylen::physics2d {
 
-// Builds bodies from the `body2d` components of 2D nodes over a ground of a world that the tree is attached to, with y down, and checks that their nodes follow them.
+// Builds bodies from the `body2d` components of 2D nodes over a ground of the physics world of the world of the tree, with y down, and checks that their nodes follow them.
 class BodyComponent2DTest : public ::testing::Test {
   protected:
     static constexpr double kStep = 1.0 / 60.0;
 
     void SetUp() override {
-        world = physics().createWorld(physics().getDefaultSettings());
+        nodesWorld = nodes().createWorld();
+        world = physics().createWorld(*nodesWorld, physics().getDefaultSettings());
         world->addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{.size = {4000.0F, 40.0F}}), .position = {0.0F, 320.0F}});
-        tree = nodes().createTree<nodes2d::NodeTree2D>();
-        physics().attachTree(tree, world);
+        tree = nodesWorld->getTree<nodes2d::NodeTree2D>();
     }
 
     [[nodiscard]] Physics2DPlugin& physics() {
@@ -59,6 +59,7 @@ class BodyComponent2DTest : public ::testing::Test {
     }
 
     test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "physics2d": {"categories": ["ground", "player", "coin"]}})"}}};
+    std::shared_ptr<nodes::World> nodesWorld;
     std::shared_ptr<World2D> world;
     std::shared_ptr<nodes2d::NodeTree2D> tree;
 };

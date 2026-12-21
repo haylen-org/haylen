@@ -3,6 +3,7 @@ local gltf = require('haylen.gltf')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local PhysicsView3D = require('categories.physics-3d.physics-view')
@@ -22,7 +23,7 @@ GltfPhysics.checkTime = 1.5
 function GltfPhysics:enter()
     self.document = gltf.read(GltfPhysics.file)
     self.picked = GltfPhysics.firstNode
-    self.world = physics3d.newWorld({owner = self})
+    self.world = physics3d.world(scene.world(self))
     self.inside = 0
     -- Only the zone of the file that the world holds now counts, so a zone that was taken out with the file before counts nothing.
     self.world:on('sensorBegin', function(sensor)

@@ -5,6 +5,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Look = require('categories.physics-2d.look')
@@ -87,7 +88,7 @@ function Thrusters:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self, gravity = {0, Thrusters.gravity}})
+    self.world = physics2d.world(scene.world(self), {gravity = {0, Thrusters.gravity}})
     self.fuel, self.state, self.still, self.touchdown = Thrusters.fuelTank, 'flying', 0, 0
     self.readoutTime, self.fuelShown = Test.statusInterval, 100
     self.throttles = {0, 0}

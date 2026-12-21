@@ -1300,10 +1300,13 @@ local graphics2d = require('haylen.graphics2d')
 local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
-local tree = nodes2d.newTree()
-local camera = graphics2d.newCamera()
+local tree, camera
 
 scene.push({
+    enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        camera = graphics2d.newCamera()
+    end,
     render = function(self)
         graphics2d.beginWorld(camera)
         tree:draw()

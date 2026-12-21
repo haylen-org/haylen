@@ -5,6 +5,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Pointer = require('harness.pointer')
@@ -74,7 +75,7 @@ function NodeTree:unload()
 end
 
 function NodeTree:enter()
-    self.tree = nodes2d.newTree()
+    self.tree = nodes2d.tree(scene.world(self))
     self.prefab = assets.load('nodes-2d/tank.prefab')
     self.wheelRadius = self.prefab.description.children[1].components.sprite2d.size[1] / 2
     self.loop = NodeTree.road + NodeTree.margin * 2

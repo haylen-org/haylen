@@ -78,7 +78,7 @@ function Ragdolls:build()
     self.halves = {}
     self:writePose()
     for index = 1, 2 do
-        local world = physics3d.newWorld({owner = self})
+        local world = physics3d.world(self:nodesWorld(index))
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({6, 0.2, 4}), position = {0, -0.1, 0}})
         local ragdoll = world:addRagdoll({skeleton = self.skeleton, parts = self.parts})
         local stand = world:addJoint('fixed', ragdoll:body(1), nil)

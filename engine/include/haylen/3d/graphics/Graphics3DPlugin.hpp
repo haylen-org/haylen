@@ -24,6 +24,7 @@ class MeshComponent3D;
 namespace haylen::nodes {
 class Component;
 class ComponentType;
+class World;
 } // namespace haylen::nodes
 
 namespace haylen::nodes3d {
@@ -32,11 +33,14 @@ class NodeTree3D;
 
 namespace haylen::graphics3d {
 
-// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and adds the renderer to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, and offers the scene transitions of 3D to the scene manager by their names. A plugin draws in 3D through `getRenderer`. It registers the `mesh3d` component type of 3D nodes, whose instances show in the render world that their tree is attached to with `attachTree`.
+// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and adds the renderer to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, and offers the scene transitions of 3D to the scene manager by their names. A plugin draws in 3D through `getRenderer`. It keeps the render world of each `nodes::World` that asks for one, and registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree.
 class Graphics3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics3d.Graphics3D";
     static constexpr std::string_view kSection = "graphics3d";
+
+    // The key of the part of a `nodes::World` that holds its render world.
+    static constexpr std::string_view kWorldPart = "haylen.graphics3d";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -66,11 +70,13 @@ class Graphics3DPlugin final : public core::Plugin {
     // Places the instances of the `mesh3d` components of every tree before the frame draws, which costs as much as the nodes that moved.
     void syncMeshes(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Attaches a tree of 3D nodes to a render world, in place of the world it had, so the meshes of the tree show in that world. The attachment ends with the tree, with the world or with `detachTree`.
-    void attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<RenderWorld3D>& world);
-    void detachTree(const nodes3d::NodeTree3D& tree);
+    // The render world of a world of nodes, which the plugin makes the first time it is asked for. The 3D tree of the world takes it, so the meshes of the tree show in it, and it ends with the world. Throws `std::logic_error` for a destroyed world.
+    [[nodiscard]] std::shared_ptr<RenderWorld3D> getRenderWorld(nodes::World& world);
 
-    // The render world that the tree is attached to while both live, or null.
+    // The render world of a world of nodes, or null before something asked for it.
+    [[nodiscard]] std::shared_ptr<RenderWorld3D> findRenderWorld(const nodes::World& world) const;
+
+    // The render world of the world of the tree while both live, or null.
     [[nodiscard]] std::shared_ptr<RenderWorld3D> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
 
     // The `mesh3d` component type, and the mesh and materials that a component of it shows from the next frame. Throws `std::invalid_argument` for a component of another type, an invalid mesh, no material or an invalid material, and as `nodes::Component` does once its node is gone.

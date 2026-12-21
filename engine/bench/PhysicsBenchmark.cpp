@@ -42,6 +42,8 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
@@ -88,16 +90,17 @@ class PhysicsBenchmark final {
         }
 
         physics3d::Physics3DPlugin& physics3d = engine.getService<physics3d::Physics3DPlugin>();
+        const std::shared_ptr<nodes::World> nodesWorld = engine.getService<nodes::NodesPlugin>().createWorld();
         for (const int threads : {1, 4}) {
-            measurePile3D(physics3d, threads);
+            measurePile3D(physics3d, *nodesWorld, threads);
         }
 
-        measureRoomyPile3D(physics3d);
-        measureChain3D(physics3d);
-        measureSync3D(physics3d);
-        measureQueries3D(physics3d);
-        measureSenses3D(physics3d);
-        measureEvents3D(physics3d);
+        measureRoomyPile3D(physics3d, *nodesWorld);
+        measureChain3D(physics3d, *nodesWorld);
+        measureSync3D(physics3d, *nodesWorld);
+        measureQueries3D(physics3d, *nodesWorld);
+        measureSenses3D(physics3d, *nodesWorld);
+        measureEvents3D(physics3d, *nodesWorld);
         measureQueries(backend);
         measureSync(backend);
         measureDebugDraw(engine, gpu);
@@ -197,28 +200,28 @@ class PhysicsBenchmark final {
         return bodies;
     }
 
-    static void measurePile3D(physics3d::Physics3DPlugin& physics3d, int threads) {
+    static void measurePile3D(physics3d::Physics3DPlugin& physics3d, nodes::World& nodesWorld, int threads) {
         physics3d::WorldSettings settings = physics3d.getDefaultSettings();
         settings.threads = threads;
-        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(settings);
+        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(nodesWorld, settings);
         static_cast<void>(addPile3D(physics3d, *world, 4000));
         measureSteps3D("3D pile of 4000 boxes falling, " + threadCount(threads), *world, 0, 240);
     }
 
     // The same pile in a world with room for 65536 contacts, as a bin of thousands of toys asks for, whose steps lay out a contact of the largest kind for each of them.
-    static void measureRoomyPile3D(physics3d::Physics3DPlugin& physics3d) {
+    static void measureRoomyPile3D(physics3d::Physics3DPlugin& physics3d, nodes::World& nodesWorld) {
         physics3d::WorldSettings settings = physics3d.getDefaultSettings();
         settings.threads = 1;
         settings.maxBodyPairs = 131072;
         settings.maxContactConstraints = 65536;
-        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(settings);
+        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(nodesWorld, settings);
         static_cast<void>(addPile3D(physics3d, *world, 4000));
         measureSteps3D("3D pile of 4000 boxes falling, 1 thread, room for 65536 contacts", *world, 0, 240);
     }
 
     // A chain of 100 links on point joints that hangs from the world and swings.
-    static void measureChain3D(physics3d::Physics3DPlugin& physics3d) {
-        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(physics3d.getDefaultSettings());
+    static void measureChain3D(physics3d::Physics3DPlugin& physics3d, nodes::World& nodesWorld) {
+        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(nodesWorld, physics3d.getDefaultSettings());
         const std::shared_ptr<const physics3d::CollisionShape3D> link = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Capsule{.height = 0.6F, .radius = 0.1F}});
         std::optional<physics3d::Body> previous;
         for (int index = 0; index < 100; ++index) {
@@ -231,11 +234,11 @@ class PhysicsBenchmark final {
         measureSteps3D("3D chain of 100 links on point joints", *world, 0, 240);
     }
 
-    static void measureSync3D(physics3d::Physics3DPlugin& physics3d) {
+    static void measureSync3D(physics3d::Physics3DPlugin& physics3d, nodes::World& nodesWorld) {
         for (const bool blended : {false, true}) {
             physics3d::WorldSettings settings = physics3d.getDefaultSettings();
             settings.interpolate = blended;
-            const std::shared_ptr<physics3d::World> world = physics3d.createWorld(settings);
+            const std::shared_ptr<physics3d::World> world = physics3d.createWorld(nodesWorld, settings);
             const std::vector<physics3d::Body> bodies = addPile3D(physics3d, *world, 5000);
             world->step(kStep);
             std::vector<float> values(bodies.size() * physics3d::World::kTransformFloats);
@@ -245,9 +248,9 @@ class PhysicsBenchmark final {
     }
 
     // A thousand guards stand in a grid among a hundred players and look with sights of 12 meters, and listen to a noise of each player, which the world steps with and without the senses.
-    static void measureSenses3D(physics3d::Physics3DPlugin& physics3d) {
+    static void measureSenses3D(physics3d::Physics3DPlugin& physics3d, nodes::World& nodesWorld) {
         for (const bool sensing : {false, true}) {
-            const std::shared_ptr<physics3d::World> world = physics3d.createWorld(physics3d.getDefaultSettings());
+            const std::shared_ptr<physics3d::World> world = physics3d.createWorld(nodesWorld, physics3d.getDefaultSettings());
             const std::shared_ptr<const physics3d::CollisionShape3D> guardShape = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.6F, 1.8F, 0.6F}}});
             physics3d::Senses3D senses(*world);
             std::vector<std::unique_ptr<physics3d::Sight3D>> sights;
@@ -281,8 +284,8 @@ class PhysicsBenchmark final {
     }
 
     // Rays, spheres, moving shapes and a batch on the workers meet a settled pile of 2000 crates, from the same random points.
-    static void measureQueries3D(physics3d::Physics3DPlugin& physics3d) {
-        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(physics3d.getDefaultSettings());
+    static void measureQueries3D(physics3d::Physics3DPlugin& physics3d, nodes::World& nodesWorld) {
+        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(nodesWorld, physics3d.getDefaultSettings());
         static_cast<void>(addPile3D(physics3d, *world, 2000));
         for (int step = 0; step < 300; ++step) {
             world->step(kStep);
@@ -323,10 +326,10 @@ class PhysicsBenchmark final {
     }
 
     // The pile of crates steps with the events of every contact reported, then inside a wind field that acts on every crate before each step.
-    static void measureEvents3D(physics3d::Physics3DPlugin& physics3d) {
+    static void measureEvents3D(physics3d::Physics3DPlugin& physics3d, nodes::World& nodesWorld) {
         physics3d::WorldSettings settings = physics3d.getDefaultSettings();
         settings.sleepEnabled = false;
-        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(settings);
+        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(nodesWorld, settings);
         for (const physics3d::Body& body : addPile3D(physics3d, *world, 2000)) {
             physics3d::Body crate = body;
             crate.setEvents({.persist = true, .hit = true});
@@ -517,9 +520,13 @@ class PhysicsBenchmark final {
         lua_State* L = engine.getService<lua::ScriptPlugin>().getState();
         // clang-format off
         const char* setup = R"(
+            local nodes = require('haylen.nodes')
             local physics2d = require('haylen.physics2d')
+            benchmarkPlaces = {}
             function benchmarkPile()
-                local world = physics2d.newWorld({threads = 1})
+                local place = nodes.newWorld()
+                benchmarkPlaces[#benchmarkPlaces + 1] = place
+                local world = physics2d.world(place, {threads = 1})
                 local wall = physics2d.newBox({40, 3000})
                 world:addBody({type = 'static', shape = physics2d.newCompound({
                     {shape = physics2d.newBox({2400, 40}), position = {0, 20}},
@@ -558,7 +565,7 @@ class PhysicsBenchmark final {
         lua_getglobal(L, "benchmarkEvents");
         BenchmarkTable::printValue("Events that reached Lua", std::format("{:.0f}", lua_tonumber(L, -1)));
         lua_pop(L, 1);
-        (void)BenchmarkLua::run(L, "quietWorld, busyWorld, benchmarkStep = nil, nil, nil collectgarbage()");
+        (void)BenchmarkLua::run(L, "for _, place in ipairs(benchmarkPlaces) do place:destroy() end quietWorld, busyWorld, benchmarkStep, benchmarkPlaces = nil, nil, nil, nil collectgarbage()");
     }
     // Hands 4000 3D bodies over to the mesh instances of a render world from Lua, as a frame of a game does, while they rest and while they move. Only the hand-over is timed, not the steps between.
     static void measureLuaHandOver3D(core::Engine& engine) {
@@ -568,8 +575,10 @@ class PhysicsBenchmark final {
             local physics3d = require('haylen.physics3d')
             local graphics3d = require('haylen.graphics3d')
             local collections = require('haylen.collections')
-            handOverWorld = physics3d.newWorld({threads = 1, interpolate = true, maxBodies = 4100, gravity = {0, 0, 0}})
-            handOverView = graphics3d.newRenderWorld()
+            local nodes = require('haylen.nodes')
+            handOverPlace = nodes.newWorld()
+            handOverWorld = physics3d.world(handOverPlace, {threads = 1, interpolate = true, maxBodies = 4100, gravity = {0, 0, 0}})
+            handOverView = graphics3d.renderWorld(handOverPlace)
             local shape = physics3d.newBox({0.5, 0.5, 0.5})
             local mesh = graphics3d.newMesh({positions = shape:triangles()})
             local material = graphics3d.newMaterial()
@@ -620,7 +629,7 @@ class PhysicsBenchmark final {
             BenchmarkTable::addRow(moving ? "Hand-over of 4000 moving 3D bodies to meshes from Lua" : "Hand-over of 4000 3D bodies at rest to meshes from Lua", milliseconds);
         }
 
-        (void)BenchmarkLua::run(L, "handOverWorld, handOverView, handOverBodies, handOverMeshes = nil, nil, nil, nil collectgarbage()");
+        (void)BenchmarkLua::run(L, "handOverPlace:destroy() handOverPlace, handOverWorld, handOverView, handOverBodies, handOverMeshes = nil, nil, nil, nil, nil collectgarbage()");
     }
 };
 

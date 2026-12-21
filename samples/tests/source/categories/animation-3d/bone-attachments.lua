@@ -4,6 +4,7 @@ local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local NodeMeshes = require('categories.animation-3d.node-meshes')
@@ -120,7 +121,7 @@ function Attachments:enter()
     self.turn = 0
     self.showBones = true
     self.results = Results(self.entry.code)
-    self.tree = nodes3d.newTree()
+    self.tree = nodes3d.tree(scene.world(self))
     self.skeleton = animation3d.newSkeleton(Attachments.skeletonBones())
 
     self.puppet = self.tree:add({name = 'Puppet'})

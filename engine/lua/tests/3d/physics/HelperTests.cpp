@@ -11,7 +11,9 @@ TEST(PhysicsHelper3DLuaTest, PushesASleepingBodyOnlyWhenTheForceOrTorqueWakesIt)
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
         ball = world:addBody({shape = physics3d.newSphere(0.25), position = {0, 0.25, 0}})
         for step = 1, 120 do world:step(1 / 60) end
@@ -32,7 +34,9 @@ TEST(PhysicsHelper3DLuaTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTh
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         ball = world:addBody({shape = physics3d.newSphere(0.5), linearDamping = 0})
         order = {}
         owner = {}
@@ -61,8 +65,10 @@ TEST(PhysicsHelper3DLuaTest, PullsWithForceFieldsPushesWithExplosionsAndDragsWit
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         m = require('haylen.math')
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         ball = world:addBody({shape = physics3d.newSphere(0.25), position = {4, 0, 0}, linearDamping = 0})
         crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 0, -20}, linearDamping = 0})
         planet = world:addForceField({kind = 'radial', radius = 10, strength = 5})
@@ -89,7 +95,9 @@ TEST(PhysicsHelper3DLuaTest, FloatsABodyFromAStepHook) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 2, 0}})
         water = {surface = {0, 0, 0}, buoyancy = 2, linearDrag = 0.5}
         floated = 0

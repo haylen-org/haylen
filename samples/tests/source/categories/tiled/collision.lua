@@ -5,6 +5,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local MapTest = require('categories.tiled.map-test')
@@ -13,7 +14,7 @@ local outlines = require('categories.tiled.outlines')
 local Collision = haylen.class('Collision', MapTest)
 
 Collision.code = [[
-local world = physics2d.newWorld({gravity = {0, 0}})
+local world = physics2d.world(scene.world(self), {gravity = {0, 0}})
 local walls = world:addTileCollision(map)  -- Holds one static body per tile layer that collides and per object layer with collision.
 world:on('sensorBegin', function(sensor, visitor) visitor.data.wet = true end)  -- The pond and the pit are sensors.
 local ball = world:addBody({shape = physics2d.newCircle(10), restitution = 0.8, mask = 0xFFFFFFFF & ~2, position = {x, y}, linearVelocity = {320, 0}, linearDamping = 0.3})  -- Passes the fences of category 2.]]
@@ -52,7 +53,7 @@ function Collision:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
+    self.world = physics2d.world(scene.world(self), {gravity = {0, 0}})
     self.collision = self.world:addTileCollision(self.map)
     self.walls = self.collision:bodies()
     self.balls = {}

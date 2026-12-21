@@ -11,13 +11,16 @@ local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
 local scene = require('haylen.scene')
 
-local world = graphics3d.newRenderWorld()
-local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
-world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
-world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
-local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3)})
+local world, mesh, camera
 
 scene.push({
+    enter = function(self)
+        world = graphics3d.renderWorld(scene.world(self))
+        mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+        world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
+        world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
+        camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3)})
+    end,
     render = function()
         graphics3d.render(world, camera)
     end,
@@ -95,13 +98,16 @@ local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local scene = require('haylen.scene')
 
-local world = graphics3d.newRenderWorld()
-local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
-world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
-world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
-local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3), clear = 'depth'})
+local world, mesh, camera
 
 scene.push({
+    enter = function(self)
+        world = graphics3d.renderWorld(scene.world(self))
+        mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+        world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
+        world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
+        camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3), clear = 'depth'})
+    end,
     render = function()
         graphics2d.beginScreen({order = -1})
         graphics2d.drawRect({x = 0, y = 0, width = 4000, height = 4000}, {r = 0.3, g = 0.5, b = 0.8, a = 1})
@@ -205,8 +211,10 @@ The size of the source of the light sets the penumbra of `pcf` and `pcss`: `sour
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 world:addLight({type = 'spot', intensity = 40, range = 8, position = m.vec3(0, 3.5, 0), castsShadows = true, shadowFilter = 'pcss', sourceRadius = 0.1})
 world:addLight({type = 'directional', direction = m.vec3(-1, -2, -0.5), castsShadows = true, shadowFilter = 'vsm', shadowBlur = 3})
 ```
@@ -220,8 +228,10 @@ Opaque, masked and hashed surfaces still cast their depth into the atlas, which 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 world:addLight({type = 'directional', direction = m.vec3(-1, -2, -0.5), castsShadows = true})
 local redGlass = graphics3d.newMaterial({baseColor = {r = 1, g = 0.2, b = 0.2, a = 1}, transmission = 1, roughness = 0.05})
 local smoke = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 0.5, g = 0.5, b = 0.5, a = 0.4}, alphaMode = 'blend'})

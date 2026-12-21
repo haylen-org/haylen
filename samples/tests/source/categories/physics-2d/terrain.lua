@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -74,7 +75,7 @@ function Terrain:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.crates = {}
     self.terrain = self.world:addTerrain({columns = Terrain.columns, rows = Terrain.rows, cellSize = Terrain.cellSize, position = {Terrain.origin.x, Terrain.origin.y}})
     local noise = m.noise2d(self.random:integer(1, 1000))

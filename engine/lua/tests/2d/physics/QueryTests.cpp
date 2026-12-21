@@ -17,7 +17,8 @@ class PhysicsQuery2DLuaTest : public ::testing::Test {
         fixture.runLua(R"(
             physics2d = require('haylen.physics2d')
             m = require('haylen.math')
-            world = physics2d.newWorld({gravity = {0, 0}})
+            nodesWorld = require('haylen.nodes').newWorld()
+            world = physics2d.world(nodesWorld, {gravity = {0, 0}})
             posts = {}
             local post = physics2d.newBox({10, 100})
             for index = 1, 3 do
@@ -174,7 +175,8 @@ TEST_F(PhysicsQuery2DLuaTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTh
             batch:setRay(1, across)
             return batch
         end
-        doomed = physics2d.newWorld()
+        doomedWorld = require('haylen.nodes').newWorld()
+        doomed = physics2d.world(doomedWorld)
         giveUp('world:raycastBatchAsync', 'owner', world:raycastBatchAsync(aimed(), {owner = owner}))
         giveUp('world:raycastBatchAsync', 'cancel', world:raycastBatchAsync(aimed(), {cancel = cancellation}))
         giveUp('world:raycastBatchAsync', 'destroyed', doomed:raycastBatchAsync(aimed()))
@@ -198,7 +200,7 @@ TEST_F(PhysicsQuery2DLuaTest, RefusesQueriesWithSentencesThatSayWhatToChange) {
 
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.raycast, world, across, {limit = 2}) return message:match('Unknown.*')"), "Unknown option \"limit\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.raycast, world, across, {mask = 1.5}) return message:match('The option.*')"), "The option \"mask\" of a 2D physics query takes whole numbers of 32 bits.");
-    EXPECT_EQ(fixture.lua("local other = physics2d.newWorld() local stranger = other:addBody({type = 'static', shape = ball}) local ok, message = pcall(world.raycast, world, across, {ignore = {stranger}}) return message:match('The bodies.*')"), "The bodies that a 2D physics query ignores must be live bodies of its world.");
+    EXPECT_EQ(fixture.lua("local otherWorld = require('haylen.nodes').newWorld() local other = physics2d.world(otherWorld) local stranger = other:addBody({type = 'static', shape = ball}) local ok, message = pcall(world.raycast, world, across, {ignore = {stranger}}) return message:match('The bodies.*')"), "The bodies that a 2D physics query ignores must be live bodies of its world.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.raycast, world, m.ray2d({1e8, 0}, {1, 0}, 10)) return message:match('The origin.*')"), "The origin of a 2D physics query must be a point of finite numbers within the hundred kilometers around the origin that a 2D world holds.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.pick, world, {200, 0}, {radius = -1}) return message:match('The radius.*')"), "The radius of a 2D physics query must be a number from 0 to a hundred kilometers.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.pick, world, {200, 0}, {group = 1}) return message:match('Unknown.*')"), "Unknown option \"group\".");

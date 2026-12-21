@@ -17,11 +17,14 @@ TEST(Physics3DLuaTest, MakesAndStepsWorldsInMeters) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         math3d = require('haylen.math')
-        world = physics3d.newWorld()
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         for i = 1, 30 do world:step(1 / 60) end
         stats = world:stats()
-        roomy = physics3d.newWorld({maxContactConstraints = 65536}):stats()
+        roomyPlace = nodes.newWorld()
+        roomy = physics3d.world(roomyPlace, {maxContactConstraints = 65536}):stats()
     )");
     // clang-format on
 
@@ -35,14 +38,14 @@ TEST(Physics3DLuaTest, MakesAndStepsWorldsInMeters) {
 // The worlds of Lua draw in the views of 3D under the drawing `physics3d` while they live.
 TEST(Physics3DLuaTest, DrawsItsWorldsWhileTheDrawingIsOn) {
     test::LuaFixture fixture;
-    fixture.runLua("physics3d = require('haylen.physics3d') world = physics3d.newWorld() world:addBody({shape = physics3d.newBox({1, 1, 1})}) require('haylen.debug').setDrawing('physics3d', true)");
+    fixture.runLua("physics3d = require('haylen.physics3d') place = require('haylen.nodes').newWorld() world = physics3d.world(place) world:addBody({shape = physics3d.newBox({1, 1, 1})}) require('haylen.debug').setDrawing('physics3d', true)");
     haylen::debug::DebugPlugin& debugging = fixture.engine().getService<haylen::debug::DebugPlugin>();
     haylen::graphics3d::DebugDraw3D draw;
     draw.begin(haylen::math::Vec3::right(), haylen::math::Vec3::up());
     debugging.draw(draw.getClient());
     EXPECT_GT(draw.getLines().size(), 0U);
 
-    fixture.runLua("world = nil collectgarbage() collectgarbage()");
+    fixture.runLua("world, place = nil, nil collectgarbage() collectgarbage()");
     draw.begin(haylen::math::Vec3::right(), haylen::math::Vec3::up());
     debugging.draw(draw.getClient());
     EXPECT_TRUE(draw.getLines().empty());
@@ -50,7 +53,7 @@ TEST(Physics3DLuaTest, DrawsItsWorldsWhileTheDrawingIsOn) {
 
 TEST(Physics3DLuaTest, MovesTheOriginOfAWorldWithItsBodies) {
     test::LuaFixture fixture;
-    fixture.runLua("physics3d = require('haylen.physics3d') world = physics3d.newWorld({gravity = {0, 0, 0}}) ball = world:addBody({shape = physics3d.newSphere(0.5), position = {1000, 2, 500}, linearVelocity = {3, 0, 0}}) world:shiftOrigin({1000, 0, 500})");
+    fixture.runLua("physics3d = require('haylen.physics3d') place = require('haylen.nodes').newWorld() world = physics3d.world(place, {gravity = {0, 0, 0}}) ball = world:addBody({shape = physics3d.newSphere(0.5), position = {1000, 2, 500}, linearVelocity = {3, 0, 0}}) world:shiftOrigin({1000, 0, 500})");
     EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f %.2f %.2f', ball.x, ball.y, ball.z, ball.linearVelocity.x)"), "0.00 2.00 0.00 3.00");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.shiftOrigin, world, {0 / 0, 0, 0}) return message:match('The offset.*')"), "The offset of the origin of a 3D physics world must be a vector of three finite numbers.");
 }
@@ -60,7 +63,9 @@ TEST(Physics3DLuaTest, MakesWorldsAndShapesWithTheBackendThatTheirOptionsName) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld({backend = 'jolt'})
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place, {backend = 'jolt'})
         box = physics3d.newBox({1, 1, 1}, {backend = 'jolt'})
         mesh = physics3d.newMesh({0, 0, 0, 1, 0, 0, 0, 0, 1}, nil, {backend = 'jolt'})
         scaled = physics3d.newScaled(box, 2)
@@ -71,7 +76,7 @@ TEST(Physics3DLuaTest, MakesWorldsAndShapesWithTheBackendThatTheirOptionsName) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return table.concat({world.backend, box.backend, mesh.backend, scaled.backend, compound.backend, cloth.backend, world.bodyCount}, ' ')"), "jolt jolt jolt jolt jolt jolt 1");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newWorld, {backend = 'acme'}) return message:match('No 3D.*')"), "No 3D physics backend is named \"acme\". The registered backends are \"jolt\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.world, nodes.newWorld(), {backend = 'acme'}) return message:match('No 3D.*')"), "No 3D physics backend is named \"acme\". The registered backends are \"jolt\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newSphere, 1, {backend = 'acme'}) return message:match('No 3D.*')"), "No 3D physics backend is named \"acme\". The registered backends are \"jolt\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newSoftBox, {backend = 'acme'}) return message:match('No 3D.*')"), "No 3D physics backend is named \"acme\". The registered backends are \"jolt\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newBox, {1, 1, 1}, {backend = 1}) return tostring(message:find('string expected, got number', 1, true) ~= nil)"), "true");
@@ -82,7 +87,9 @@ TEST(Physics3DLuaTest, ChangesTheSettingsOfAWorldAndRefusesValuesOutOfRange) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld({gravity = {0, -1.62, 0}, velocitySteps = 6, sleepEnabled = false, maxBodies = 512, threads = 1})
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, -1.62, 0}, velocitySteps = 6, sleepEnabled = false, maxBodies = 512, threads = 1})
         world.positionSteps = 3
         world.restitutionThreshold = 0.5
     )");
@@ -90,19 +97,22 @@ TEST(Physics3DLuaTest, ChangesTheSettingsOfAWorldAndRefusesValuesOutOfRange) {
 
     EXPECT_EQ(fixture.lua("return string.format('%.2f %d %d %s %d %d %.1f', world.gravity.y, world.velocitySteps, world.positionSteps, tostring(world.sleepEnabled), world.maxBodies, world.threads, world.restitutionThreshold)"), "-1.62 6 3 false 512 1 0.5");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world.velocitySteps = 1 end) return message:match('The value.*')"), "The value of \"velocitySteps\" must be from 2 to 64.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newWorld, {maxBodies = 0}) return message:match('The value.*')"), "The value of \"maxBodies\" must be from 1 to 8388607.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newWorld, {velocity = 8}) return message:match('Unknown.*')"), "Unknown option \"velocity\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.world, nodes.newWorld(), {maxBodies = 0}) return message:match('The value.*')"), "The value of \"maxBodies\" must be from 1 to 8388607.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.world, nodes.newWorld(), {velocity = 8}) return message:match('Unknown.*')"), "Unknown option \"velocity\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:step(-1) end) return message:match('A step.*')"), "A step of a 3D physics world takes a time of zero seconds or more.");
 }
 
-TEST(Physics3DLuaTest, EndsAWorldWithItsOwnerOrWhenDestroyed) {
+// A physics world ends with its world, which the owner of the world holds until the owner ends.
+TEST(Physics3DLuaTest, EndsAWorldWithTheOwnerOfItsWorldOrWhenDestroyed) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         owner = {}
-        owned = physics3d.newWorld({owner = owner})
-        kept = physics3d.newWorld()
+        owned = physics3d.world(nodes.newWorld({owner = owner}))
+        keptPlace = nodes.newWorld()
+        kept = physics3d.world(keptPlace)
         kept:destroy()
         owner = nil
         collectgarbage()
@@ -117,22 +127,24 @@ TEST(Physics3DLuaTest, EndsAWorldWithItsOwnerOrWhenDestroyed) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return owned.gravity end) return message:match('The 3D.*')"), "The 3D physics world was destroyed.");
 }
 
-// A world tells its listeners that it ended at once when Lua destroys it, and in a later frame when its owner ends it.
+// A world tells its listeners that it ended at once when Lua destroys it, and in a later frame when the owner of its world ends it.
 TEST(Physics3DLuaTest, TellsItsListenersThatTheWorldEnded) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         heard = {}
         listeners = {}
-        destroyed = physics3d.newWorld()
+        destroyedPlace = nodes.newWorld()
+        destroyed = physics3d.world(destroyedPlace)
         destroyed:on('destroyed', function(world)
             heard[#heard + 1] = 'destroyed:' .. tostring(world == destroyed)
         end, {owner = listeners})
         destroyed:destroy()
         destroyed:destroy()
         owner = {}
-        owned = physics3d.newWorld({owner = owner})
+        owned = physics3d.world(nodes.newWorld({owner = owner}))
         owned:on('destroyed', function(world)
             heard[#heard + 1] = 'owned:' .. tostring(world == owned) .. ':' .. tostring(world.destroyed)
         end, {owner = listeners})
@@ -169,7 +181,7 @@ TEST(Physics3DLuaTest, DescribesItsTypesThroughTheTypeRegistry) {
 
 TEST(Physics3DLuaTest, StartsEveryWorldFromThePhysics3DSectionOfHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Moon Base", "identifier": "com.haylen.app.moon", "physics3d": {"gravity": [0, -1.62, 0], "velocitySteps": 8, "maxContactConstraints": 4096}})"}});
-    EXPECT_EQ(fixture.lua("local world = require('haylen.physics3d').newWorld({positionSteps = 1}) return string.format('%.2f %d %d %d', world.gravity.y, world.velocitySteps, world.positionSteps, world.maxContactConstraints)"), "-1.62 8 1 4096");
+    EXPECT_EQ(fixture.lua("local place = require('haylen.nodes').newWorld() local world = require('haylen.physics3d').world(place, {positionSteps = 1}) return string.format('%.2f %d %d %d', world.gravity.y, world.velocitySteps, world.positionSteps, world.maxContactConstraints)"), "-1.62 8 1 4096");
 }
 
 TEST(Physics3DLuaTest, MakesShapesInMetersWithTheirVolumeAndMass) {
@@ -334,7 +346,9 @@ TEST(Physics3DLuaTest, MakesBodiesThatFallRestAndKeepTheirData) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
         ball = world:addBody({shape = physics3d.newSphere(0.25), position = {0, 3, 0}, friction = 0.4, restitutionCombine = 'maximum'})
         ball.data = {name = 'marble'}
@@ -352,8 +366,10 @@ TEST(Physics3DLuaTest, PushesMovesAndTeleportsBodies) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         m = require('haylen.math')
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), mass = 2, linearDamping = 0, angularDamping = 0})
         crate:applyImpulse({4, 0, 0})
         crate:applyImpulse({0, 0, 1}, {0.5, 0, 0})
@@ -380,8 +396,10 @@ TEST(Physics3DLuaTest, ReadsTheInverseInertiaOfABodyInTheAxesOfTheWorld) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         m = require('haylen.math')
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         hull = world:addBody({shape = physics3d.newBox({2, 1, 1}), inertia = {1, 2, 4}})
         wall = world:addBody({type = 'static', shape = physics3d.newBox({1, 1, 1}), position = {0, 5, 0}})
     )");
@@ -397,9 +415,11 @@ TEST(Physics3DLuaTest, TweensTheTransformOfABodyNatively) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         tween = require('haylen.tween')
         m = require('haylen.math')
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         door = world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 2, 0.1})})
         tween.to(door, 1, {position = m.vec3(4, 0, 0), rotation = m.fromAxisAngle({0, 1, 0}, math.pi / 2)})
         gone = world:addBody({type = 'kinematic', shape = physics3d.newSphere(1)})
@@ -420,8 +440,10 @@ TEST(Physics3DLuaTest, ReadsAndWritesTheTransformsOfManyBodiesThroughABuffer) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         collections = require('haylen.collections')
-        world = physics3d.newWorld({gravity = {0, 0, 0}, interpolate = true})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}, interpolate = true})
         ball = physics3d.newSphere(0.5)
         bodies = world:newBodyList()
         for i = 1, 3 do bodies[i] = world:addBody({shape = ball, position = {i, 0, 0}, linearVelocity = {0, 6, 0}, linearDamping = 0}) end
@@ -448,8 +470,10 @@ TEST(Physics3DLuaTest, KeepsTheBodiesOfAListInOrder) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         collections = require('haylen.collections')
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         ball = physics3d.newSphere(0.5)
         made = {}
         for i = 1, 4 do made[i] = world:addBody({shape = ball, position = {i, 0, 0}}) end
@@ -467,8 +491,8 @@ TEST(Physics3DLuaTest, KeepsTheBodiesOfAListInOrder) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return string.format('%d %.0f %.0f %.0f %.0f %.0f %s', #bodies, removed.x, last.x, walked, buffer[1], buffer[8], tostring(bodies[3]))"), "2 2 4 3 1 2 nil");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() bodies:add(physics3d.newWorld():addBody({shape = ball})) end) return message:match('This.*')"), "This 3D body belongs to another 3D physics world.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:readTransforms(physics3d.newWorld():newBodyList(), buffer) end) return message:match('This.*')"), "This list of bodies belongs to another 3D physics world.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() local other = nodes.newWorld() bodies:add(physics3d.world(other):addBody({shape = ball})) end) return message:match('This.*')"), "This 3D body belongs to another 3D physics world.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() local other = nodes.newWorld() world:readTransforms(physics3d.world(other):newBodyList(), buffer) end) return message:match('This.*')"), "This list of bodies belongs to another 3D physics world.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() bodies[2] = nil end) return message:match('A list.*')"), "A list holds no nil. Take a value out with \"remove\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() bodies[5] = made[1] end) return message:match('The list.*')"), "The list holds 2 values, so a value goes at a position from 1 to 3.");
     EXPECT_EQ(fixture.lua("made[2]:destroy() local ok, message = pcall(function() world:readTransforms(bodies, buffer) end) return message:match('Body.*')"), "Body transforms need live bodies of this world.");
@@ -480,7 +504,9 @@ TEST(Physics3DLuaTest, ChangesTheChildrenOfTheOwnCompoundOfABody) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         crate = physics3d.newBox({1, 1, 1})
         ship = physics3d.newCompound({{shape = crate}}, {mutable = true})
         first = world:addBody({shape = ship})
@@ -500,12 +526,15 @@ TEST(Physics3DLuaTest, RefusesBodiesThatTheirOptionsDoNotSuitAndHandlesThatOutli
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         ball = physics3d.newSphere(0.5)
         body = world:addBody({shape = ball})
         body.data = 'kept'
         body:destroy()
-        other = physics3d.newWorld()
+        otherPlace = nodes.newWorld()
+        other = physics3d.world(otherPlace)
         stranger = other:addBody({shape = ball})
         other:destroy()
     )");
@@ -524,7 +553,9 @@ TEST(Physics3DLuaTest, FiltersCollisionsByTheCategoriesOfHaylenJson) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         crate = physics3d.newBox({1, 1, 1})
         world:addBody({type = 'static', shape = physics3d.newBox({40, 1, 40}), position = {0, -0.5, 0}, category = 'ground'})
         hero = world:addBody({shape = crate, position = {-3, 1, 0}, category = 'player', mask = {'ground', 'player'}})
@@ -545,8 +576,10 @@ TEST(Physics3DLuaTest, HoldsBodiesWithJointsAndReportsEachBreakOnce) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         m = require('haylen.math')
-        world = physics3d.newWorld({sleepEnabled = false})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {sleepEnabled = false})
         crate = physics3d.newBox({1, 1, 1})
         lamp = world:addBody({shape = crate, position = {0, -1, 0}})
         cord = world:addJoint('fixed', lamp, nil, {point = {0, -0.5, 0}, breakForce = 2 * lamp.mass * m.standardGravity})
@@ -579,8 +612,10 @@ TEST(Physics3DLuaTest, MakesSixDofPathAndGearJointsFromTables) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         m = require('haylen.math')
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         crate = physics3d.newBox({1, 1, 1})
         base = world:addBody({type = 'static', shape = crate, position = {0, -5, 0}})
         slider = world:addBody({shape = crate})
@@ -605,8 +640,12 @@ TEST(Physics3DLuaTest, SavesAStateInMemoryAndStepsFromItToTheSameHash) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
+        places = {}
         function build()
-            local made = physics3d.newWorld()
+            local place = nodes.newWorld()
+            places[#places + 1] = place
+            local made = physics3d.world(place)
             made:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
             made:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 4, 0}})
             return made
@@ -635,8 +674,10 @@ TEST(Physics3DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         snapshots = require('haylen.snapshots')
-        world = physics3d.newWorld()
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
         crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 4, 0}})
         snapshots.add('physics3d', world)
@@ -660,8 +701,12 @@ TEST(Physics3DLuaTest, RestoresAPortableStateFromBytesIntoAWorldBuiltInTheSameOr
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
+        places = {}
         function build()
-            local made = physics3d.newWorld()
+            local place = nodes.newWorld()
+            places[#places + 1] = place
+            local made = physics3d.world(place)
             made:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
             crate = made:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 4, 0}})
             door = made:addBody({shape = physics3d.newBox({1, 2, 0.1}), position = {3, 1, 0}})

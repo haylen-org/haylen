@@ -5,6 +5,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Look = require('categories.physics-2d.look')
@@ -65,7 +66,7 @@ function Vehicle:enter()
 end
 
 function Vehicle:build()
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     local noise = m.noise2d(4)
     -- Every segment of an open chain collides, so the walls at both ends close the road.
     local road = {{Vehicle.start, -600}, {Vehicle.start, 300}}

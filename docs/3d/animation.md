@@ -276,15 +276,16 @@ local nodes3d = require('haylen.nodes3d')
 local scene = require('haylen.scene')
 
 local document = gltf.read('models/door.glb')
-local tree = nodes3d.newTree()
-local door = tree:add({name = 'Door', children = {{name = 'Hinge'}}})
-local animator = animation3d.animator(door:addComponent('animator3d', {clip = 'open', loop = 'once'}))
-for _, clip in ipairs(animation3d.clipsFromGltf(document)) do
-    animator:addClip(clip)
-end
+local tree, door, animator
 
 scene.push({
     enter = function(self)
+        tree = nodes3d.tree(scene.world(self))
+        door = tree:add({name = 'Door', children = {{name = 'Hinge'}}})
+        animator = animation3d.animator(door:addComponent('animator3d', {clip = 'open', loop = 'once'}))
+        for _, clip in ipairs(animation3d.clipsFromGltf(document)) do
+            animator:addClip(clip)
+        end
         animator:on('complete', function() print('The door is open.') end, {owner = self})
     end,
 })
@@ -357,10 +358,12 @@ A clone of a node copies its animator and its attachments. The animator of the c
 local animation3d = require('haylen.animation3d')
 local gltf = require('haylen.gltf')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
 local document = gltf.read('models/knight.glb')
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local knight = tree:add({name = 'Knight', children = {{name = 'Sword'}}})
 local animator = animation3d.animator(knight:addComponent('animator3d', {clip = 'walk'}))
 animator.skeleton = animation3d.skeletonFromGltf(document, document.skins[1])

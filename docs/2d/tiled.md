@@ -203,11 +203,13 @@ The collision follows the map as it changes. Before each step of the world, it r
 
 ```lua
 local assets = require('haylen.assets')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local tiled = require('haylen.tiled')
 
 local map = tiled.newMap(assets.load('maps/cave.tmj'))
-local world = physics2d.newWorld({gravity = {0, 980}, pixelsPerMeter = 64})
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld, {gravity = {0, 980}, pixelsPerMeter = 64})
 local walls = world:addTileCollision(map)
 -- Digs one cell out of the ground, and the collision follows before the next step.
 map:setTile('ground', 12, 9, 0)
@@ -448,12 +450,14 @@ The file `island.lua` uses these conventions in a few lines. It adds the physics
 ```lua
 local assets = require('haylen.assets')
 local navigation2d = require('haylen.navigation2d')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local tiled = require('haylen.tiled')
 
 local island = {spawns = {}}
 island.map = tiled.newMap(assets.load('maps/island.tmj', nil, {filter = 'linear'}))
-island.world = physics2d.newWorld({gravity = {0, 0}, pixelsPerMeter = 64})
+local nodesWorld = nodes.newWorld()
+island.world = physics2d.world(nodesWorld, {gravity = {0, 0}, pixelsPerMeter = 64})
 island.walls = island.world:addTileCollision(island.map)
 
 island.grid = navigation2d.newGrid(island.map.width, island.map.height)

@@ -9,7 +9,7 @@ namespace haylen::lua::physics2d {
 class CollisionShape2DLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
-        fixture.runLua("physics2d = require('haylen.physics2d') m = require('haylen.math') world = physics2d.newWorld({gravity = {0, 0}}) function run(steps) for i = 1, steps do world:step(1 / 60) end end");
+        fixture.runLua("physics2d = require('haylen.physics2d') m = require('haylen.math') nodesWorld = require('haylen.nodes').newWorld() world = physics2d.world(nodesWorld, {gravity = {0, 0}}) function run(steps) for i = 1, steps do world:step(1 / 60) end end");
     }
 
     std::string lua(const std::string& source) {

@@ -23,16 +23,16 @@
 
 namespace haylen::physics3d {
 
-// Builds bodies from the `body3d` components of 3D nodes on a ground of a world that the tree is attached to, and checks that their nodes follow them.
+// Builds bodies from the `body3d` components of 3D nodes on a ground of the physics world of the world of the tree, and checks that their nodes follow them.
 class BodyComponent3DTest : public ::testing::Test {
   protected:
     static constexpr double kStep = 1.0 / 60.0;
 
     void SetUp() override {
-        world = physics().createWorld(physics().getDefaultSettings());
+        nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
+        world = physics().createWorld(*nodesWorld, physics().getDefaultSettings());
         world->addBody({.type = Body::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {400.0F, 1.0F, 400.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
-        tree = app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
-        physics().attachTree(tree, world);
+        tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
     }
 
     [[nodiscard]] physics3d::Physics3DPlugin& physics() {
@@ -52,6 +52,7 @@ class BodyComponent3DTest : public ::testing::Test {
     }
 
     test::EngineFixture app;
+    std::shared_ptr<nodes::World> nodesWorld;
     std::shared_ptr<World> world;
     std::shared_ptr<nodes3d::NodeTree3D> tree;
 };

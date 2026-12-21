@@ -74,7 +74,7 @@ function Water:build()
     self:clear()
     self.halves = {}
     for index = 1, 2 do
-        local world = physics3d.newWorld({owner = self})
+        local world = physics3d.world(self:nodesWorld(index))
         local boat = world:addBody({shape = self.hull, position = {1.5, 0, 0}, sleepEnabled = false})
         local cargo = world:addBody({shape = self.cargoShape, position = {1.5, 0, 0}, sleepEnabled = false})
         local light = world:addBody({shape = self.crateShape, position = {-3, 0.5, 0}, sleepEnabled = false})

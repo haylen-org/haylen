@@ -339,6 +339,7 @@ set(HAYLEN_TEST_SOURCES
   net/quic/QpackTests.cpp
   net/quic/WebTransportWireTests.cpp
   nodes/NodeSerializerTests.cpp
+  nodes/WorldTests.cpp
   runtime/AccessibilityServiceTests.cpp
   platform/AccessibilityTests.cpp
   runtime/android/AccessibilityTests.cpp

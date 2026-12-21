@@ -10,7 +10,9 @@
 #include "3d/physics/TreeWorlds3D.hpp"
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
+#include "3d/physics/WorldPart3D.hpp"
 #include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
@@ -25,6 +27,7 @@
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 
 namespace haylen::physics3d {
 
@@ -85,14 +88,34 @@ void Physics3DPlugin::stop(core::Engine&) {
     running = nullptr;
 }
 
-std::shared_ptr<World> Physics3DPlugin::createWorld(const WorldSettings& settings) {
-    return createWorld(settings, backends.getSelected());
+std::shared_ptr<World> Physics3DPlugin::getWorld(nodes::World& world) {
+    if (std::shared_ptr<World> found = findWorld(world)) {
+        return found;
+    }
+
+    return createWorld(world, defaults);
 }
 
-std::shared_ptr<World> Physics3DPlugin::createWorld(const WorldSettings& settings, Backend& backend) {
-    const std::shared_ptr<World> world = std::make_shared<World>(settings, backend, &running->getJobs());
-    worlds.add(world);
-    return world;
+std::shared_ptr<World> Physics3DPlugin::createWorld(nodes::World& world, const WorldSettings& settings) {
+    return createWorld(world, settings, backends.getSelected());
+}
+
+std::shared_ptr<World> Physics3DPlugin::createWorld(nodes::World& world, const WorldSettings& settings, Backend& backend) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = world.getTree<nodes3d::NodeTree3D>();
+    auto made = std::make_shared<World>(settings, backend, &running->getJobs());
+    world.setPart(kWorldPart, std::make_unique<WorldPart3D>(made));
+    worlds.add(made);
+    treeWorlds->attach(tree, made);
+    return made;
+}
+
+std::shared_ptr<World> Physics3DPlugin::findWorld(const nodes::World& world) const {
+    const auto* part = static_cast<const WorldPart3D*>(world.findPart(kWorldPart));
+    if (part == nullptr || part->getWorld()->isDestroyed()) {
+        return nullptr;
+    }
+
+    return part->getWorld();
 }
 
 std::shared_ptr<const CollisionShape3D> Physics3DPlugin::createShape(const CollisionShape3D::Settings& settings) const {
@@ -118,14 +141,6 @@ void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings setting
 
 void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend& backend, SoftBodyShapeCompletion completion) const {
     running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createSoftBodyShape(settings); }, std::move(completion));
-}
-
-void Physics3DPlugin::attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<World>& world) {
-    treeWorlds->attach(tree, world);
-}
-
-void Physics3DPlugin::detachTree(const nodes3d::NodeTree3D& tree) {
-    treeWorlds->detach(tree);
 }
 
 std::shared_ptr<World> Physics3DPlugin::findTreeWorld(const nodes3d::NodeTree3D& tree) const {
@@ -160,29 +175,6 @@ void Physics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::St
 
 bool Physics3DPlugin::isMoving() const {
     return worlds.any([](const World& world) { return !world.isDestroyed() && world.getStats().activeBodies > 0; });
-}
-
-Physics3DPlugin::OwnedWorld::OwnedWorld(const std::shared_ptr<World>& owned) : world(owned) {}
-
-void Physics3DPlugin::OwnedWorld::disconnect() {
-    if (const std::shared_ptr<World> owned = world.lock()) {
-        owned->destroy();
-    }
-
-    world.reset();
-}
-
-bool Physics3DPlugin::OwnedWorld::isConnected() const noexcept {
-    const std::shared_ptr<World> owned = world.lock();
-    return owned != nullptr && !owned->isDestroyed();
-}
-
-void Physics3DPlugin::OwnedWorld::setBlocked(bool value) {
-    blocked = value;
-}
-
-bool Physics3DPlugin::OwnedWorld::isBlocked() const noexcept {
-    return blocked;
 }
 
 void Physics3DPlugin::draw(debug::DebugDrawClient target) {

@@ -53,7 +53,8 @@ class Animation3DRedrawTest : public ::testing::Test {
 };
 
 TEST_F(Animation3DRedrawTest, DrawsWhileAnAnimatorPlays) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
+    const std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = world->getTree<nodes3d::NodeTree3D>();
     const nodes3d::Node3D arm = tree->add({.name = "Arm"});
     const nodes3d::Node3D hand = arm.add({.name = "Hand"});
     Animator3D animator(arm.addComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType(), {{"clip", "raise"}}));

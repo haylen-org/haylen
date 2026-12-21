@@ -17,7 +17,8 @@ TEST(ComponentLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
         m = require('haylen.math')
         nodes = require('haylen.nodes')
         nodes3d = require('haylen.nodes3d')
-        tree = nodes3d.newTree()
+        world = nodes.newWorld()
+        tree = nodes3d.tree(world)
         wheel = tree:add({name = 'wheel'})
         spin = wheel:addComponent('spinner', {speed = 6, axis = m.vec3(0, 1, 0)})
     )");
@@ -57,7 +58,8 @@ TEST(ComponentLuaTest, RunsComponentTypesOfLuaOncePerPhase) {
             calls[#calls + 1] = #list .. ':' .. total .. ':' .. phase
         end
         nodes.addComponentType({name = 'wobble', dimensions = {3}, phases = {'update', 'lateUpdate'}, properties = {speed = 2, label = 'calm'}, run = wobble}, {owner = owner})
-        trees = {nodes3d.newTree(), nodes3d.newTree()}
+        worlds = {nodes.newWorld(), nodes.newWorld()}
+        trees = {nodes3d.tree(worlds[1]), nodes3d.tree(worlds[2])}
         first = trees[1]:add({name = 'first'})
         first:addComponent('wobble', {speed = 5})
         trees[2]:add({name = 'second'}):addComponent('wobble')

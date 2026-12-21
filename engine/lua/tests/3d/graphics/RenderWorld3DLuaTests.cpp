@@ -19,7 +19,9 @@ class RenderWorld3DLuaTest : public ::testing::Test {
             graphics3d = require('haylen.graphics3d')
             mesh = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}})
             material = graphics3d.newMaterial({baseColor = {r = 1, g = 0.5, b = 0.25, a = 1}})
-            world = graphics3d.newRenderWorld()
+            nodes = require('haylen.nodes')
+            nodesWorld = nodes.newWorld()
+            world = graphics3d.renderWorld(nodesWorld)
             function f(...)
                 local texts = {}
                 for index, value in ipairs({...}) do
@@ -87,7 +89,7 @@ TEST_F(RenderWorld3DLuaTest, OccludersReadAndWriteTheirWorld) {
     fixture.runLua("wall.size = m.vec2(6, 3) wall.layers = 2");
     EXPECT_EQ(lua("return f(wall.size.x, wall.size.y) .. ' ' .. wall.layers"), "6.00 3.00 2");
     EXPECT_NE(lua("wall.size = m.vec2(0, 3)").find("The size of an occluder must have finite sides above 0."), std::string::npos);
-    EXPECT_NE(lua("graphics3d.newRenderWorld():removeOccluder(wall)").find("This occluder belongs to another render world."), std::string::npos);
+    EXPECT_NE(lua("local other = nodes.newWorld() graphics3d.renderWorld(other):removeOccluder(wall)").find("This occluder belongs to another render world."), std::string::npos);
     EXPECT_NE(lua("world:addOccluder({depth = 1})").find("Unknown option \"depth\"."), std::string::npos);
 
     fixture.runLua("world:removeOccluder(wall)");
@@ -128,7 +130,7 @@ TEST_F(RenderWorld3DLuaTest, PlacesInstancesFromTheTransformsOfBodiesInFramesTha
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        physics = physics3d.newWorld({interpolate = true})
+        physics = physics3d.world(nodesWorld, {interpolate = true})
         bodies, meshes = physics:newBodyList(), world:newInstanceList()
         for index = 1, 100 do
             bodies[index] = physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {index, 2, 0}, rotation = m.fromAxisAngle(m.vec3(0, 1, 0), index)})
@@ -151,7 +153,7 @@ TEST_F(RenderWorld3DLuaTest, PlacesInstancesFromTheTransformsOfBodiesInFramesTha
 }
 
 TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
-    fixture.runLua("instance = world:add({mesh = mesh, materials = {material}}) other = graphics3d.newRenderWorld() instances = world:newInstanceList({instance})");
+    fixture.runLua("instance = world:add({mesh = mesh, materials = {material}}) otherWorld = nodes.newWorld() other = graphics3d.renderWorld(otherWorld) instances = world:newInstanceList({instance})");
 
     EXPECT_NE(lua("graphics3d.newMaterial({alphaCuttof = 1})").find("Unknown option \"alphaCuttof\"."), std::string::npos);
     EXPECT_NE(lua("material.alphaCutoff = 2").find("The alpha cutoff of a material must lie from 0 to 1."), std::string::npos);
@@ -280,13 +282,12 @@ TEST_F(RenderWorld3DLuaTest, TakesAnOutlineAsAnOptionAndAProperty) {
     EXPECT_EQ(lua("return tostring(instance.outline)"), "nil");
 }
 
-// The `mesh3d` component of a 3D node shows its mesh in the render world of its tree from the next frame and follows its node.
+// The `mesh3d` component of a 3D node shows its mesh in the render world of the world of its tree from the next frame and follows its node, until the world is destroyed with its nodes.
 TEST_F(RenderWorld3DLuaTest, NodesShowTheirMeshesInTheWorldOfTheirTree) {
     // clang-format off
     fixture.runLua(R"(
         nodes3d = require('haylen.nodes3d')
-        tree = nodes3d.newTree()
-        graphics3d.attachTree(tree, world)
+        tree = nodes3d.tree(nodesWorld)
         crate = tree:add({position = m.vec3(0, 1, 0)})
         graphics3d.setMesh(crate:addComponent('mesh3d', {castsShadows = false}), mesh, {material})
     )");
@@ -300,7 +301,7 @@ TEST_F(RenderWorld3DLuaTest, NodesShowTheirMeshesInTheWorldOfTheirTree) {
     EXPECT_NE(lua("graphics3d.setMesh(crate:component('mesh3d'), mesh, {})").find("A mesh component needs at least one material"), std::string::npos);
     EXPECT_NE(lua("graphics3d.setMesh(tree:add({}):addComponent('mesh3d'), material, {material})").find("haylen.Mesh3D"), std::string::npos);
 
-    fixture.runLua("graphics3d.detachTree(tree)");
+    fixture.runLua("nodesWorld:destroy()");
     fixture.frames(1);
     EXPECT_EQ(lua("return world.size"), "0");
 }

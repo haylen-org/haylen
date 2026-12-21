@@ -12,7 +12,8 @@ TEST(Nodes3DLuaTest, BuildsFindsAndPlacesNodesFromLua) {
         nodes3d = require('haylen.nodes3d')
         round = function(value) return string.format('%.1f', math.floor(value * 10 + 0.5) / 10) end
         place = function(v) return round(v.x) .. ' ' .. round(v.y) .. ' ' .. round(v.z) end
-        tree = nodes3d.newTree()
+        nodesWorld = require('haylen.nodes').newWorld()
+        tree = nodes3d.tree(nodesWorld)
         tank = tree:add({name = 'tank', position = m.vec3(10, 0, -4), rotation = m.fromAxisAngle(m.up(), math.pi / 2), scale = m.vec3(2, 2, 2), tags = {'vehicle'}, data = {health = 3}})
         gun = tank:add({name = 'gun', position = m.vec3(1, 0, 0), children = {{name = 'tip', position = m.vec3(0, 0, -1), layers = 4, renderOrder = 2}}})
     )");
@@ -47,7 +48,8 @@ TEST(Nodes3DLuaTest, CallsListenersWithTheirOwnersAndRefusesGoneNodes) {
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
         local nodes3d = require('haylen.nodes3d')
-        local tree = nodes3d.newTree()
+        local world = require('haylen.nodes').newWorld()
+        local tree = nodes3d.tree(world)
         local root = tree:add({name = 'root'})
         local other = tree:add({name = 'other'})
         local child = root:add({name = 'child'})
@@ -76,7 +78,8 @@ TEST(Nodes3DLuaTest, MovesManyNodesAndUpdatesOnTheJobSystem) {
         local collections = require('haylen.collections')
         local m = require('haylen.math')
         local nodes3d = require('haylen.nodes3d')
-        local tree = nodes3d.newTree()
+        local world = require('haylen.nodes').newWorld()
+        local tree = nodes3d.tree(world)
         local parent = tree:add({position = m.vec3(0, 10, 0)})
         local list = {}
         for index = 1, 10 do list[index] = parent:add({}) end
@@ -97,7 +100,7 @@ TEST(Nodes3DLuaTest, MovesManyNodesAndUpdatesOnTheJobSystem) {
 
 TEST(Nodes3DLuaTest, TweensNodesNatively) {
     test::LuaFixture fixture;
-    fixture.runLua("m = require('haylen.math') nodes3d = require('haylen.nodes3d') tween = require('haylen.tween') tree = nodes3d.newTree() node = tree:add({}) tween.to(node, 0.5, {x = 100, rotation = m.fromAxisAngle(m.up(), math.pi / 2)})");
+    fixture.runLua("m = require('haylen.math') nodes3d = require('haylen.nodes3d') tween = require('haylen.tween') nodesWorld = require('haylen.nodes').newWorld() tree = nodes3d.tree(nodesWorld) node = tree:add({}) tween.to(node, 0.5, {x = 100, rotation = m.fromAxisAngle(m.up(), math.pi / 2)})");
     fixture.frames(60);
     EXPECT_EQ(fixture.lua("local r = node.worldRotation return string.format('%.1f %.3f %.3f', node.x, r.y, r.w)"), "100.0 0.707 0.707");
 }
@@ -112,7 +115,8 @@ TEST(Nodes3DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsNodes) {
         nodes3d = require('haylen.nodes3d')
         snapshots = require('haylen.snapshots')
         nodes.addComponentType({name = 'drift', dimensions = {3}, phases = {'update'}, properties = {speed = 1}, run = function() end})
-        tree = nodes3d.newTree()
+        nodesWorld = nodes.newWorld()
+        tree = nodes3d.tree(nodesWorld)
         base = tree:add({name = 'base'})
         crate = tree:add({name = 'crate', tags = {'loot'}})
         crate:addComponent('drift', {speed = 4})
@@ -135,7 +139,8 @@ TEST(Nodes3DLuaTest, RollsBackTheDataTablesOfItsNodesThroughTheSnapshots) {
     fixture.runLua(R"(
         nodes3d = require('haylen.nodes3d')
         snapshots = require('haylen.snapshots')
-        tree = nodes3d.newTree()
+        nodesWorld = require('haylen.nodes').newWorld()
+        tree = nodes3d.tree(nodesWorld)
         base = tree:add({name = 'base', data = {health = 10}})
         crate = tree:add({name = 'crate'})
         crate.data.coins = 3

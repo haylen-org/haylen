@@ -7,6 +7,8 @@
 #include "2d/nodes/ListenerComponent2D.hpp"
 #include "3d/nodes/ListenerComponent3D.hpp"
 #include "3d/nodes/SoundComponent3D.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
 #include "haylen/core/Engine.hpp"
@@ -53,7 +55,7 @@ void NodesPlugin::start(core::Engine& engine) {
 }
 
 void NodesPlugin::stop(core::Engine&) {
-    trees.clear();
+    worlds.clear();
     for (const std::shared_ptr<OwnedType>& owned : ownedTypes) {
         owned->plugin = nullptr;
         owned->ownerEnd.disconnect();
@@ -62,6 +64,20 @@ void NodesPlugin::stop(core::Engine&) {
     ownedTypes.clear();
     phaseTypes.clear();
     clock = nullptr;
+}
+
+std::shared_ptr<World> NodesPlugin::createWorld() {
+    auto world = std::make_shared<World>(*this, World::Passkey{});
+    worlds.add(world);
+    return world;
+}
+
+std::shared_ptr<NodeTree> NodesPlugin::createTree(Dimension dimension) const {
+    if (dimension == Dimension::TwoD) {
+        return nodes2d::NodeTree2D::create();
+    }
+
+    return nodes3d::NodeTree3D::create();
 }
 
 core::Connection NodesPlugin::addComponentType(std::shared_ptr<const ComponentType> type, core::Lifetime owner) {
@@ -93,7 +109,7 @@ void NodesPlugin::OwnedType::disconnect() {
 
 // The link of the type goes last, since it holds the type that the trees and the registry let go of, and the caller of `OwnedType::disconnect` holds the link until it returns.
 void NodesPlugin::removeComponentType(const ComponentType& type) {
-    trees.forEach([&type](NodeTree& tree) { tree.getComponents().removeType(type); });
+    forEachTree(false, [&type](NodeTree& tree) { tree.getComponents().removeType(type); });
     types.remove(type);
     std::erase_if(ownedTypes, [&type](const std::shared_ptr<OwnedType>& owned) { return &owned->getType() == &type; });
 }
@@ -105,7 +121,22 @@ void NodesPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageC
 }
 
 bool NodesPlugin::isMoving() const {
-    return clock != nullptr && trees.any([this](const NodeTree& tree) { return clock->canProcess(tree.getProcessMode()) && tree.getComponents().isAnimating(); });
+    return clock != nullptr && worlds.any([this](const World& world) { return isAnimating(world); });
+}
+
+bool NodesPlugin::isAnimating(const World& world) const {
+    if (world.isPaused()) {
+        return false;
+    }
+
+    for (const Dimension dimension : World::kDimensions) {
+        const std::shared_ptr<NodeTree> tree = world.findTree(dimension);
+        if (tree && clock->canProcess(tree->getProcessMode()) && tree->getComponents().isAnimating()) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void NodesPlugin::fixedUpdate(core::Engine&, const core::Plugin::StageContext& context) {
@@ -123,12 +154,12 @@ void NodesPlugin::lateUpdate(core::Engine& engine, const core::Plugin::StageCont
     const float deltaSeconds = context.delta;
     run(ComponentType::Phase::LateUpdate, deltaSeconds);
     core::JobSystem& jobs = engine.getJobs();
-    trees.forEach([&jobs](NodeTree& tree) { tree.update(&jobs); });
+    forEachTree(false, [&jobs](NodeTree& tree) { tree.update(&jobs); });
 }
 
 void NodesPlugin::run(ComponentType::Phase phase, float seconds) {
     // clang-format off
-    trees.forEach([this, phase, seconds](NodeTree& tree) {
+    forEachTree(true, [this, phase, seconds](NodeTree& tree) {
         if (clock->canProcess(tree.getProcessMode())) {
             tree.getComponents().run(phase, seconds);
         }

@@ -128,7 +128,8 @@ TEST(Particles2DLuaTest, ReadsParticlesAndSteersEmitters) {
         bolt = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, speed = 0, shape = 'polyline', shapePoints = {{0, 0}, {1, 0}}})
         bolt:setShapePoints({{0, 50}, {0, 100}})
         bolt:burst(5)
-        world = physics2d.newWorld({gravity = {0, 0}})
+        nodesWorld = require('haylen.nodes').newWorld()
+        world = physics2d.world(nodesWorld, {gravity = {0, 0}})
         wall = world:addBody({type = 'static', position = {60, 0}, shape = physics2d.newBox({10, 200})})
         rain = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, lifetime = 5, speed = 300, direction = 0, spread = 0, collision = {type = 'world', result = 'die'}})
         rain:setCollisionWorld(world, {mask = 1})
@@ -181,11 +182,12 @@ TEST(Particles2DLuaTest, CreatesSystemsTrailsAndImageShapes) {
     EXPECT_NE(fixture.lua("particles2d.newEmitter(blast)").find("create it with \"particles2d.newSystem\""), std::string::npos);
     EXPECT_EQ(fixture.lua("return particles2d.newSystem(assets.load('effects/spark.particles')).alive"), "true");
 
-    // An emitter of a system keeps colliding with its world after the world and the userdata that gave it the world are collected.
+    // An emitter of a system keeps colliding with its world after the Lua values that gave it the world are collected, while the world of nodes that holds the physics world lives.
     // clang-format off
     fixture.runLua(R"(
         local physics = require('haylen.physics2d')
-        local world = physics.newWorld({gravity = {0, 0}})
+        ringWorld = require('haylen.nodes').newWorld()
+        local world = physics.world(ringWorld, {gravity = {0, 0}})
         world:addBody({type = 'static', position = {200, 0}, shape = physics.newBox({10, 400})})
         local ring = system:emitter('ring')
         ring:configure({bursts = {}, speed = 300, direction = 0, spread = 0, lifetime = 5, collision = {type = 'world', result = 'die'}})

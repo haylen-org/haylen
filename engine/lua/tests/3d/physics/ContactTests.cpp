@@ -11,7 +11,9 @@ TEST(PhysicsContact3DLuaTest, CallsTheListenersOfContactsAndHitsAfterTheStep) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld({hitThreshold = 2, sleepEnabled = false})
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place, {hitThreshold = 2, sleepEnabled = false})
         floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
         ball = world:addBody({shape = physics3d.newSphere(0.5), position = {0, 2, 0}, hitEvents = true, persistEvents = true})
         begins, persists, hits, ends = {}, 0, {}, 0
@@ -38,7 +40,9 @@ TEST(PhysicsContact3DLuaTest, CallsTheListenersOfSensorsAndOfBodiesThatSleepOrWa
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         zone = world:addBody({type = 'static', shape = physics3d.newBox({4, 2, 4}), position = {0, 5, 0}, sensor = true})
         floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
         ball = world:addBody({shape = physics3d.newSphere(0.5), position = {0, 8, 0}, sleepEvents = true})

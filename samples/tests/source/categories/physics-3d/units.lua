@@ -61,7 +61,7 @@ function Units:build()
     self:clear()
     self.halves = {}
     for index, unit in ipairs({Units.perMeter[self.unit], 1}) do
-        local world = physics3d.newWorld({owner = self})
+        local world = physics3d.world(self:nodesWorld(index))
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({8 * unit, 0.2 * unit, 4 * unit}), position = {0, -0.1 * unit, 0}})
         local crate = world:addBody({shape = physics3d.newBox({unit, unit, unit}), position = {0, self.height * unit, 0}})
         -- Each half draws its world at a scale that shows its crate at the same size.

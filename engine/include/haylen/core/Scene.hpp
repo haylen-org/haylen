@@ -18,11 +18,15 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/Variant.hpp"
 
+namespace haylen::nodes {
+class World;
+}
+
 namespace haylen::core {
 
 class Engine;
 
-// A screen of the app, such as a menu or a level. Every scene goes through the same states: it loads, enters the stack, is covered while other scenes sit on top of it, exits and unloads, and a scene that unloaded can load again. Only the top scene updates and hears the input of the player, when it is not covered and its process mode lets it run in the current pause state, and scenes below a transparent scene keep rendering. A scene hears that input through `input::Input::listen` with its lifetime as the owner, and its listener checks `SceneManager::isTakingInput`. Connections a scene listens with, and any connection added to its scope, end when it unloads.
+// A screen of the app, such as a menu or a level. Every scene goes through the same states: it loads, enters the stack, is covered while other scenes sit on top of it, exits and unloads, and a scene that unloaded can load again. Only the top scene updates and hears the input of the player, when it is not covered and its process mode lets it run in the current pause state, and scenes below a transparent scene keep rendering. A scene hears that input through `input::Input::listen` with its lifetime as the owner, and its listener checks `SceneManager::isTakingInput`. Connections a scene listens with, and any connection added to its scope, end when it unloads. Every scene owns a `nodes::World` from the start of its load until it unloads, with its trees of nodes and the parts of its world, such as its physics worlds and its render world, which pauses while the scene is covered and is destroyed once the scene unloaded.
 class Scene {
   public:
     enum class State : std::uint8_t {
@@ -99,6 +103,9 @@ class Scene {
         return connections;
     }
 
+    // The world of the scene, which it owns from the start of its load until it unloads. Throws `std::logic_error` outside that time and in an app that leaves out the plugin of the nodes.
+    [[nodiscard]] const std::shared_ptr<nodes::World>& getWorld() const;
+
     // The lifetime that ends when the scene unloads, which owns the listeners, timers, tweens and jobs that the scene registers with it. A scene that loads again gives a new one.
     [[nodiscard]] Lifetime getLifetime() const noexcept {
         return lifetime.getLifetime();
@@ -109,6 +116,7 @@ class Scene {
 
     State state = State::Created;
     std::shared_ptr<SceneLoad> loading;
+    std::shared_ptr<nodes::World> world;
     ConnectionScope connections;
     LifetimeSource lifetime;
 };

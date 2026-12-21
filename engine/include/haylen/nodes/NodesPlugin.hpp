@@ -11,11 +11,13 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/NodeTree.hpp"
+#include "haylen/nodes/World.hpp"
 
 namespace haylen::nodes {
 
-// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread, the `listener2d` and `listener3d` component types, which place the listener of the audio service while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees that it follows: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree, and then the update of each tree on the job system, so the world state of every node is current before anything draws.
+// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread, the `listener2d` and `listener3d` component types, which place the listener of the audio service while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws.
 class NodesPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.nodes.Nodes";
@@ -37,14 +39,12 @@ class NodesPlugin final : public core::Plugin {
     // Registers a type that leaves when its connection disconnects or its owner ends, which takes its components out of every tree, such as a type of Lua whose module reloads. Throws as `ComponentTypes::add` does.
     core::Connection addComponentType(std::shared_ptr<const ComponentType> type, core::Lifetime owner = {});
 
-    // Makes a tree of a dimension, such as `nodes3d::NodeTree3D`, that the plugin follows while something else holds it.
-    template <typename Tree> [[nodiscard]] std::shared_ptr<Tree> createTree() {
-        std::shared_ptr<Tree> tree = Tree::create();
-        trees.add(tree);
-        return tree;
-    }
+    // Makes a world, whose trees the plugin runs while something else holds the world, such as the scene that owns it.
+    [[nodiscard]] std::shared_ptr<World> createWorld();
 
   private:
+    friend class World;
+
     // A type that `addComponentType` registered, which the plugin holds until it leaves. Blocking it changes nothing, since its trees decide when it runs.
     class OwnedType final : public core::Connection::Link {
       public:
@@ -81,6 +81,29 @@ class NodesPlugin final : public core::Plugin {
 
     void run(ComponentType::Phase phase, float seconds);
 
+    // Makes an empty tree of the dimension for a world.
+    [[nodiscard]] std::shared_ptr<NodeTree> createTree(Dimension dimension) const;
+
+    // Visits every tree of the worlds that live, and only those of the worlds that are not paused when `running` asks for it. The visit holds the tree, so a component that destroys its world finishes its run.
+    template <typename Visit> void forEachTree(bool running, Visit visit) {
+        // clang-format off
+        worlds.forEach([running, &visit](World& world) {
+            if (running && world.isPaused()) {
+                return;
+            }
+
+            for (const Dimension dimension : World::kDimensions) {
+                if (const std::shared_ptr<NodeTree> tree = world.findTree(dimension)) {
+                    visit(*tree);
+                }
+            }
+        });
+        // clang-format on
+    }
+
+    // Whether a component of a tree of the world that runs moves by itself.
+    [[nodiscard]] bool isAnimating(const World& world) const;
+
     // The clock of the engine, whose pause decides which trees run.
     const core::FrameClock* clock = nullptr;
     ComponentTypes types;
@@ -89,7 +112,7 @@ class NodesPlugin final : public core::Plugin {
     // The types that run a phase, taken before any of them finishes it, so a type that a script adds or removes then changes nothing of the phase.
     std::vector<std::shared_ptr<const ComponentType>> phaseTypes;
     HaylenObject audioObject{};
-    core::LiveObjects<NodeTree> trees;
+    core::LiveObjects<World> worlds;
 };
 
 } // namespace haylen::nodes

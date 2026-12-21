@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local NodeMeshes = require('categories.animation-3d.node-meshes')
@@ -41,8 +42,10 @@ Components.turningColor = '#FF6FDCA0'
 Components.restingColor = '#FFFF8A84'
 
 function Components:enter()
-    self.millTree = nodes3d.newTree()
-    self.copyTree = nodes3d.newTree()
+    -- Each windmill stands in a tree of its own, so the process modes of the two trees differ: the left one in the world of the scene, the right one in a second world that the scene owns.
+    self.millTree = nodes3d.tree(scene.world(self))
+    self.copyWorld = nodes.newWorld({owner = self})
+    self.copyTree = nodes3d.tree(self.copyWorld)
     self.results = Results(self.entry.code)
     self.spin = Components.spinClip()
     self.properties = {clip = 'spin', speed = 1, loop = 'loop'}

@@ -13,6 +13,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::physics3d {
@@ -37,11 +39,12 @@ class PhysicsDrawing3DTest : public ::testing::Test {
     }
 
     test::EngineFixture fixture;
+    std::shared_ptr<nodes::World> nodesWorld = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
 };
 
 // A static ground and a dynamic crate draw the edges of their boxes in different colors, a joint adds the lines of its limits, and a destroyed world draws nothing.
 TEST_F(PhysicsDrawing3DTest, DrawsTheShapesOfItsBodiesAndItsJoints) {
-    const std::shared_ptr<World> world = physics().createWorld(physics().getDefaultSettings());
+    const std::shared_ptr<World> world = physics().createWorld(*nodesWorld, physics().getDefaultSettings());
     EXPECT_EQ(countLines(*world), 0U);
 
     static_cast<void>(world->addBody({.type = Body::Type::Static, .shape = makeBox({20.0F, 1.0F, 20.0F}), .position = {0.0F, -0.5F, 0.0F}}));
@@ -66,10 +69,10 @@ TEST_F(PhysicsDrawing3DTest, DrawsTheShapesOfItsBodiesAndItsJoints) {
     EXPECT_EQ(countLines(*world), 0U);
 }
 
-// The plugin draws the worlds it made into a view of 3D while the drawing is on, and nothing once they are gone.
+// The plugin draws the worlds it made into a view of 3D while the drawing is on, and nothing once their world is destroyed.
 TEST_F(PhysicsDrawing3DTest, DrawsTheWorldsOfThePluginWhileTheDrawingIsOn) {
     debug::DebugPlugin& debugging = fixture.engine().getService<debug::DebugPlugin>();
-    std::shared_ptr<World> world = physics().createWorld(physics().getDefaultSettings());
+    const std::shared_ptr<World> world = physics().createWorld(*nodesWorld, physics().getDefaultSettings());
     static_cast<void>(world->addBody({.shape = makeBox({1.0F, 1.0F, 1.0F}), .position = {0.0F, 2.0F, 0.0F}}));
 
     graphics3d::DebugDraw3D draw;
@@ -81,7 +84,7 @@ TEST_F(PhysicsDrawing3DTest, DrawsTheWorldsOfThePluginWhileTheDrawingIsOn) {
     debugging.draw(draw.getClient());
     EXPECT_EQ(draw.getLines().size(), countLines(*world));
 
-    world.reset();
+    nodesWorld->destroy();
     draw.begin(math::Vec3::right(), math::Vec3::up());
     debugging.draw(draw.getClient());
     EXPECT_TRUE(draw.getLines().empty());

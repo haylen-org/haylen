@@ -3,6 +3,7 @@ local collections = require('haylen.collections')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local scene = require('haylen.scene')
 local terrain3d = require('haylen.terrain3d')
 local ui = require('haylen.ui')
 
@@ -28,7 +29,7 @@ surface:update(hills, ground)]]
 
 function Terrain:enter()
     self.time = 0
-    self.world = graphics3d.newRenderWorld()
+    self.world = graphics3d.renderWorld(scene.world(self))
     self.hills = terrain3d.newTerrain({resolution = kResolution, size = kSize, height = 16, position = m.vec3(-kSize / 2, 0, -kSize / 2), chunkCells = 16, layers = 3})
     self.hills:setHeights(Terrain.heights())
     self:paint()

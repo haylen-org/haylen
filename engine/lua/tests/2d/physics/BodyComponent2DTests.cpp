@@ -14,10 +14,10 @@ class BodyComponent2DLuaTest : public ::testing::Test {
         fixture.runLua(R"(
             nodes2d = require('haylen.nodes2d')
             physics2d = require('haylen.physics2d')
-            world = physics2d.newWorld()
+            nodesWorld = require('haylen.nodes').newWorld()
+            world = physics2d.world(nodesWorld)
             ground = world:addBody({type = 'static', shape = physics2d.newBox({4000, 40}), position = {0, 320}})
-            tree = nodes2d.newTree()
-            physics2d.attachTree(tree, world)
+            tree = nodes2d.tree(nodesWorld)
         )");
         // clang-format on
     }
@@ -55,8 +55,8 @@ TEST_F(BodyComponent2DLuaTest, DropsACrateOfNodes) {
     EXPECT_NE(lua("physics2d.body(tree:add({}):addComponent('sprite2d'))").find("body2d"), std::string::npos);
 }
 
-// A chain of points makes the ground of a node, and a kinematic platform follows its node until the tree leaves its world.
-TEST_F(BodyComponent2DLuaTest, FollowsNodesUntilTheTreeLeavesItsWorld) {
+// A chain of points makes the ground of a node, and a kinematic platform follows its node until the physics world of its world is destroyed.
+TEST_F(BodyComponent2DLuaTest, FollowsNodesUntilTheirPhysicsWorldIsDestroyed) {
     // clang-format off
     fixture.runLua(R"(
         hill = tree:add({name = 'hill', y = 200}):addComponent('body2d', {type = 'static', shape = 'chain', points = {{-100, 0}, {0, -20}, {100, 0}}})
@@ -71,8 +71,8 @@ TEST_F(BodyComponent2DLuaTest, FollowsNodesUntilTheTreeLeavesItsWorld) {
     run(3);
     EXPECT_EQ(lua("return string.format('%.0f', physics2d.body(lift).y)"), "60");
 
-    fixture.runLua("physics2d.detachTree(tree)");
-    run(1);
+    fixture.runLua("world:destroy()");
+    fixture.frames(1);
     EXPECT_EQ(lua("return tostring(physics2d.body(lift))"), "nil");
 }
 

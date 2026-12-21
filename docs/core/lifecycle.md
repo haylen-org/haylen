@@ -766,6 +766,37 @@ scene.push(tracked('inventory'), {duration = 0.4, color = '#FF000000'})
 scene.pop({duration = 0.2})
 ```
 
+### The world of a scene
+
+Every scene owns a world of nodes, a `nodes::World`, from the start of its load until it unloads. The world holds the 2D tree and the 3D tree of the scene and the subsystems that work on them: its 2D and 3D physics worlds, its render world of 3D and the listener components that place the audio listener. Each one is made the first time the scene asks for it, and the trees take the physics world and the render world of their world by themselves, so a body or a mesh of a node needs no code that joins them.
+
+- **The load.** The engine makes the world when the load of the scene starts, so the `load` hook already builds its nodes, its bodies and its meshes. A scene that loads again gets a new world.
+- **Covered.** While another scene covers the scene, its world pauses, and the components of its trees do not run. The world goes on when the scene comes back to the top.
+- **The unload.** The engine destroys the world right after the `unload` hook, with its trees, their nodes and every subsystem in it. So nothing of a scene that is gone keeps simulating or drawing.
+
+Lua reads the world with [`scene.world(self)`](../lua-api/scene.md#sceneworldscene) and C++ with `Scene::getWorld()`. A space of its own next to the world of the scene, such as the preview of an item that turns in a menu, comes from [`nodes.newWorld`](../lua-api/nodes.md#nodesnewworldoptions), which takes an owner that destroys it when it ends.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    load = function(self)
+        local world = scene.world(self)
+        self.physics = physics3d.world(world)
+        local crate = nodes3d.tree(world):add({name = 'crate', position = m.vec3(0, 3, 0)})
+        crate:addComponent('body3d', {size = m.vec3(1, 1, 1)})
+        graphics3d.setMesh(crate:addComponent('mesh3d'), graphics3d.newMesh(graphics3d.primitives.box()), {graphics3d.newMaterial()})
+    end,
+    fixedUpdate = function(self, seconds)
+        self.physics:step(seconds)
+    end,
+})
+```
+
 ## Pause and process modes
 
 The function `haylen.setPaused(true)` pauses the game, and `haylen.paused()` reads whether it is paused. The pause belongs to the game and has nothing to do with the app states:
@@ -986,6 +1017,7 @@ C++ code sees the same lifecycle through the engine.
 | C++ | What it does |
 | --- | --- |
 | `Engine::getAppState()` and the events `Engine::AppActive`, `AppInactive` and `AppBackground` | Follow the app states. |
+| `Scene::getWorld()` and `nodes::NodesPlugin::createWorld()` | Return the world of a scene and make a world for a space beside it. |
 | `Engine::isAppCovered()` | Tells whether native UI covers the app. |
 | `Engine::getScreens()` | Opens the screens of plugins. |
 | `Engine::getReservedInsets()` | Returns the edges that native views reserve, in framebuffer pixels. |

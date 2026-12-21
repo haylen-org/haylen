@@ -18,7 +18,7 @@ template <> struct Type<haylen::nodes::Prefab> {
 
 namespace haylen::lua::nodes {
 
-// Installs `haylen.nodes`, the part of the nodes that no dimension owns: the `Prefab` class, prefabs made in code and the list of the registered component types.
+// Installs `haylen.nodes`, the part of the nodes that no dimension owns: the `World` class with the worlds made in code, the `Prefab` class, prefabs made in code and the list of the registered component types.
 class NodesBinding final {
   public:
     static void install(lua_State* L);

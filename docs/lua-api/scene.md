@@ -676,6 +676,31 @@ scene.push({
 })
 ```
 
+### The world
+
+Every scene owns a [`World`](nodes.md#world) of nodes from the start of its load until it unloads, with its 2D and 3D trees, its physics worlds and its render world. The world pauses while another scene covers the scene, so the components of its trees stop, and it is destroyed once the scene unloads, as the [lifecycle guide](../core/lifecycle.md#the-world-of-a-scene) explains.
+
+#### scene.world(scene)
+
+Returns the world of the scene of a table. A table that is no scene that loads or runs raises `The table is no scene that loads or runs, so it has no world. Call "scene.world" from the hooks of a scene, from its load until it unloads.`.
+
+```lua
+local nodes2d = require('haylen.nodes2d')
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    load = function(self)
+        local world = scene.world(self)
+        self.physics = physics2d.world(world, {gravity = {0, 900}})
+        nodes2d.tree(world):add({name = 'player', x = 120, y = 80})
+    end,
+    fixedUpdate = function(self, seconds)
+        self.physics:step(seconds)
+    end,
+})
+```
+
 ### Owners
 
 A scene table is an owner: what it owns ends when the scene unloads, as [subscription scopes](../core/lifecycle.md#subscription-scopes) explain. Every function that registers a listener or starts a task takes the scene in its option `owner`, such as [`events.on`](events.md#eventsonname-fn-options), [`sig:connect`](signal.md#sigconnectfn-options), [`timer.after`](timer.md#timerafterseconds-callback-options) and [`haylen.spawn`](haylen.md#haylenspawnfn-options). A task that the scene owns stops for good when the scene unloads, so it never resumes, even when a promise it waits for settles later, and its to-be-closed variables close.

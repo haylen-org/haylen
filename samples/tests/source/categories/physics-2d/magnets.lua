@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Look = require('categories.physics-2d.look')
@@ -57,7 +58,7 @@ function Magnets:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.crates, self.held = {}, nil
 
     self.world:addBody({type = 'static', shape = physics2d.newBox({4000, 40}), position = {0, Magnets.ground + 20}})

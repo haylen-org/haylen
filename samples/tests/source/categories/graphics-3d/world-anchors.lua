@@ -3,6 +3,7 @@ local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 
@@ -31,7 +32,7 @@ ui.mount(ui.panel{padding = 8, ui.label{text = 'Objective'}}, {owner = self}):an
 function WorldAnchors:enter()
     self.time = 0
     self.mode = 'fade'
-    self.world = graphics3d.newRenderWorld()
+    self.world = graphics3d.renderWorld(scene.world(self))
     local grass = graphics3d.newMaterial({baseColor = m.color('#FF6FA04E'), roughness = 0.95})
     local stone = graphics3d.newMaterial({baseColor = m.color('#FFD9D0BF'), roughness = 0.8})
     local gold = graphics3d.newMaterial({baseColor = m.color('#FFFFC93C'), metallic = 1, roughness = 0.35})

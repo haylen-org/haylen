@@ -42,10 +42,12 @@ Each chunk carries a `revision`. An app keeps the mesh of each chunk and builds 
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 local terrain3d = require('haylen.terrain3d')
 
 local ground = terrain3d.newTerrain({resolution = 257, size = 256, chunkCells = 32})
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local grass = graphics3d.newMaterial({baseColor = {r = 0.3, g = 0.5, b = 0.2, a = 1}})
 
 local shown = {}
@@ -129,12 +131,14 @@ end
 A terrain becomes the heightfield shape of 3D physics with the same triangles and holes, for a static body. It also adds its triangles to the geometry that a navigation mesh bakes from, in an area of its own when the app wants a cost for walking on it.
 
 ```lua
+local nodes = require('haylen.nodes')
 local physics3d = require('haylen.physics3d')
 local navigation3d = require('haylen.navigation3d')
 local terrain3d = require('haylen.terrain3d')
 
 local hills = terrain3d.newTerrain({resolution = 65, size = 64, chunkCells = 8})
-local world = physics3d.newWorld()
+local nodesWorld = nodes.newWorld()
+local world = physics3d.world(nodesWorld)
 world:addBody({type = 'static', shape = hills:newCollisionShape()})
 
 local level = navigation3d.newSourceGeometry()

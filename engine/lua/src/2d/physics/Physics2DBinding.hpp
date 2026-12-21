@@ -85,10 +85,10 @@ class Physics2DBinding final {
     }
 
   private:
-    static constexpr std::array<std::string_view, 15> kWorldFields{"gravity", "pixelsPerMeter", "subSteps", "threads", "continuous", "sleepEnabled", "interpolate", "contactHertz", "contactDampingRatio", "contactPushSpeed", "maxLinearSpeed", "restitutionThreshold", "hitThreshold", "backend", "owner"};
+    static constexpr std::array<std::string_view, 14> kWorldFields{"gravity", "pixelsPerMeter", "subSteps", "threads", "continuous", "sleepEnabled", "interpolate", "contactHertz", "contactDampingRatio", "contactPushSpeed", "maxLinearSpeed", "restitutionThreshold", "hitThreshold", "backend"};
 
     static void setNumber(lua_State* L, const char* name, float value);
-    static int newWorld(lua_State* L);
+    static int world(lua_State* L);
     // Returns the backend that the option `backend` of the table at `options` names, or the selected backend without one. Throws as `BackendRegistry2D::get` does for a name that no backend has.
     [[nodiscard]] static haylen::physics2d::Backend2D& readBackend(lua_State* L, int options);
     static int getBackends(lua_State* L);

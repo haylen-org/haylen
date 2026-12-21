@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Grab = require('categories.physics-2d.grab')
@@ -80,7 +81,7 @@ function Wind:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.grab = Grab(self.world)
     self.bodies, self.leaves, self.balloons = {}, {}, {}
 

@@ -146,6 +146,7 @@ A cellular automaton makes caves that look carved by water. It can leave small p
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local procedural2d = require('haylen.procedural2d')
 local spatial2d = require('haylen.spatial2d')
@@ -187,7 +188,8 @@ for y = 0, cave.height - 1 do
         pixels[#pixels + 1] = cave:get(x, y)
     end
 end
-local world = physics2d.newWorld()
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld)
 local rock = world:addBody({type = 'static'})
 for _, outline in ipairs(m.marchingSquares.traceBitmap(pixels, cave.width, cave.height, {spacing = 16})) do
     rock:addChild(physics2d.newChain(outline, {loop = true}))

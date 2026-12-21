@@ -2,6 +2,7 @@
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -51,13 +52,14 @@ end
 function CenterOfMass:build()
     if self.halves then
         for _, half in ipairs(self.halves) do
-            half.world:destroy()
+            half.nodesWorld:destroy()
         end
     end
     self.halves = {}
     for index, weighted in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
-        local world = physics2d.newWorld({owner = self})
+        local nodesWorld = nodes.newWorld({owner = self})
+        local world = physics2d.world(nodesWorld)
         world:addBody({type = 'static', shape = physics2d.newBox({800, 60}), position = {origin, CenterOfMass.ground + 30}})
         local blocks = {}
         local blockShape = physics2d.newBox({CenterOfMass.width, CenterOfMass.height})
@@ -69,7 +71,7 @@ function CenterOfMass:build()
             end
             blocks[slot] = block
         end
-        self.halves[index] = {world = world, origin = origin, blocks = blocks, grab = Grab(world), weighted = weighted}
+        self.halves[index] = {nodesWorld = nodesWorld, world = world, origin = origin, blocks = blocks, grab = Grab(world), weighted = weighted}
     end
 end
 

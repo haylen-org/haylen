@@ -41,6 +41,7 @@ class Nodes2DBinding final {
   private:
     static constexpr std::array<std::string_view, 10> kPropertyFields{"x", "y", "rotation", "scaleX", "scaleY", "color", "visible", "layer", "depth", "sortOffset"};
 
+    static void emplaceTree(lua_State* L, const std::shared_ptr<haylen::nodes::NodeTree>& tree);
     static void emplaceNode(lua_State* L, const haylen::nodes::Node& node);
     [[nodiscard]] static haylen::nodes::Node* testNode(lua_State* L, int index);
     [[nodiscard]] static haylen::nodes::NodeTree* testTree(lua_State* L, int index);
@@ -49,7 +50,7 @@ class Nodes2DBinding final {
     [[nodiscard]] static haylen::nodes2d::NodeProperties2D readProperties(lua_State* L, int index);
     [[nodiscard]] static haylen::nodes::Node buildNode(lua_State* L, haylen::nodes::NodeTree& tree, const haylen::nodes::Node& parent, int table);
 
-    static int newTree(lua_State* L);
+    static int tree(lua_State* L);
 
     static int add(lua_State* L);
     static int treeDraw(lua_State* L);

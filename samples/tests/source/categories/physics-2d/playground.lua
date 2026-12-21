@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Grab = require('categories.physics-2d.grab')
@@ -81,7 +82,7 @@ function Playground:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self, gravity = {self.values.gravityX, self.values.gravityY}})
+    self.world = physics2d.world(scene.world(self), {gravity = {self.values.gravityX, self.values.gravityY}})
     self.grab = Grab(self.world)
     self.bodies, self.shots = {}, {}
     local room = self.world:addBody({type = 'static'})

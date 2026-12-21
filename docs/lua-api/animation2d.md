@@ -851,9 +851,11 @@ Returns the [`Animator2D`](#animator2d) handle of a `Component` of the type `ani
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local knight = tree:add({name = 'knight', components = {skeleton2d = {}}})
 local animator = animation2d.animator(knight:addComponent('animator2d', {clip = 'walk', speed = 1.5}))
 animator.skeleton = assets.load('characters/knight.skeleton')
@@ -900,13 +902,14 @@ local assets = require('haylen.assets')
 local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
-local tree = nodes2d.newTree()
-local puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
-local animator = animation2d.animator(puppet:addComponent('animator2d', {clip = 'walk'}))
-animator.skeleton = assets.load('animation/puppet.skeleton')
+local tree, puppet, animator
 
 scene.push({
     enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
+        animator = animation2d.animator(puppet:addComponent('animator2d', {clip = 'walk'}))
+        animator.skeleton = assets.load('animation/puppet.skeleton')
         animator:on('event', function(event) print(event.name, event.time, event.data and event.data.foot) end, {owner = self})
     end,
 })

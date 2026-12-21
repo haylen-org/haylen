@@ -5,6 +5,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -75,7 +76,7 @@ function Cannon:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), position = {0, Cannon.ground + 30}})
     local stake = self.world:addBody({type = 'static', shape = physics2d.newBox({18, 60}), position = {-760, Cannon.ground - 30}})
     Look.dress(stake, 'darkWood')

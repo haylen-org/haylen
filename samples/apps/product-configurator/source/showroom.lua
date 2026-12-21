@@ -4,6 +4,7 @@ local graphics = require('haylen.graphics')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Product = require('product')
@@ -41,9 +42,9 @@ Showroom.notes = {
     {part = 'finish', at = m.vec3(0.33, 0.06, 0.3), offset = m.vec3(0.36, 0.12, 0.2)},
 }
 
--- Builds the world and the camera, and the notes as GUIs that end with `owner`.
+-- Builds the render world in the world of the scene `owner`, the camera, and the notes as GUIs that end with `owner`.
 function Showroom:init(owner)
-    self.world = graphics3d.newRenderWorld()
+    self.world = graphics3d.renderWorld(scene.world(owner))
     self.fabrics = Showroom.materials(Product.part('fabric'))
     self.finishes = Showroom.materials(Product.part('finish'))
     self.notesShown = true

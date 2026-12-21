@@ -1625,9 +1625,11 @@ Draws the text of a `text2d` component in a font. No font raises `A text compone
 ```lua
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local card = tree:add({components = {sprite2d = {size = {64, 96}}}})
 local sprite = card:component('sprite2d')
 graphics2d.setTexture(sprite, graphics.whiteTexture())

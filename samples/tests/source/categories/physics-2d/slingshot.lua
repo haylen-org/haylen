@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Burst = require('categories.physics-2d.burst')
@@ -78,7 +79,7 @@ function Slingshot:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), category = Slingshot.worldCategory, position = {0, Slingshot.ground + 30}})
 
     self.blocks, self.critters, self.shots = {}, {}, {}

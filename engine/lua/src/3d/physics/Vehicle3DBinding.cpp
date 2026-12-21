@@ -41,32 +41,19 @@ void Vehicle3DBinding::install(lua_State* L) {
 }
 
 void Vehicle3DBinding::addFunctions(lua_State* L) {
-    lua_pushcfunction(L, &lua::Binding::native<&attachTree>);
-    lua_setfield(L, -2, "attachTree");
-    lua_pushcfunction(L, &lua::Binding::native<&detachTree>);
-    lua_setfield(L, -2, "detachTree");
     lua_pushcfunction(L, &lua::Binding::native<&create>);
     lua_setfield(L, -2, "vehicle");
     lua_pushcfunction(L, &lua::Binding::native<&componentBody>);
     lua_setfield(L, -2, "body");
 }
 
-// Attaches a tree to a world with `attachTree(tree, world)`, and keeps the world object for the vehicles of the tree.
-int Vehicle3DBinding::attachTree(lua_State* L) {
-    const std::shared_ptr<haylen::nodes3d::NodeTree3D>& tree = lua::Userdata::checkShared<haylen::nodes3d::NodeTree3D>(L, 1);
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 2);
-    lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().attachTree(tree, world);
+void Vehicle3DBinding::addWorld(lua_State* L, int index) {
+    const int object = lua_absindex(L, index);
+    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, object);
     lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
-    lua_pushvalue(L, 2);
+    lua_pushvalue(L, object);
     lua_rawsetp(L, -2, world.get());
     lua_pop(L, 1);
-    return 0;
-}
-
-int Vehicle3DBinding::detachTree(lua_State* L) {
-    const haylen::nodes3d::NodeTree3D& tree = lua::Userdata::check<haylen::nodes3d::NodeTree3D>(L, 1);
-    lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().detachTree(tree);
-    return 0;
 }
 
 // Returns the handle of a vehicle component with `vehicle(component)`.
@@ -83,7 +70,7 @@ Vehicle3D& Vehicle3DBinding::check(lua_State* L) {
 void Vehicle3DBinding::pushWorld(lua_State* L, const Vehicle3D& vehicle) {
     pushTreeWorld(L, vehicle.getComponent().getNode());
     if (lua_isnil(L, -1)) {
-        throw std::logic_error("The vehicle has no world. Attach its tree to a world with \"physics3d.attachTree\" first.");
+        throw std::logic_error("The vehicle has no physics world. Give the world of its tree one with \"physics3d.world\" first.");
     }
 }
 
@@ -177,7 +164,7 @@ int Vehicle3DBinding::setGear(lua_State* L) {
         return 0;
     }
 
-    throw std::logic_error("The vehicle has not built yet, so it has no gearbox. Attach its tree to a world with \"physics3d.attachTree\" first.");
+    throw std::logic_error("The vehicle has not built yet, so it has no gearbox. Give the world of its tree a physics world with \"physics3d.world\" first.");
 }
 
 int Vehicle3DBinding::wheelCount(lua_State* L) {

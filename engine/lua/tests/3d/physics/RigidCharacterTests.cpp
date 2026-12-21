@@ -11,7 +11,9 @@ TEST(PhysicsRigidCharacter3DLuaTest, StandsWalksAndReportsItsGroundAndBody) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
         shape = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
         hero = world:addRigidCharacter({shape = shape, position = {0, 1, 0}, mass = 80, category = 2})

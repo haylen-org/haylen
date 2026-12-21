@@ -11,8 +11,10 @@ TEST(Water3DLuaTest, FloatsBodiesOnWavesCurrentsAndExclusions) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         m = require('haylen.math')
-        world = physics3d.newWorld()
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         wood = physics3d.newBox({1, 1, 1}, {density = 500})
         crate = world:addBody({shape = wood, position = {0, 0, 0}, sleepEnabled = false})
         dry = world:addBody({shape = wood, position = {10, -1, 0}})
@@ -44,7 +46,9 @@ TEST(Water3DLuaTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         hull = world:addBody({shape = physics3d.newBox({2, 1, 1}, {density = 500}), position = {4, 3, 0}})
         sea = world:addForceField({kind = 'buoyancy', position = {0, -5, 0}, size = {60, 10, 60}, exclusions = {{position = {0, -2, 0}, size = {4, 2, 6}}, {body = hull, position = {0.5, 0.25, 0}, size = {1, 0.5, 0.8}}}})
         boxes = sea:exclusionBoxes()

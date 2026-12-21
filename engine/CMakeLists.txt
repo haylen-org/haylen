@@ -218,6 +218,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/ValueValidator2D.cpp
   src/2d/physics/Vehicle2D.cpp
   src/2d/physics/World2D.cpp
+  src/2d/physics/WorldPart2D.cpp
   src/2d/physics/WorldQueries2D.cpp
   src/2d/physics/WorldSettings2D.cpp
   src/2d/physics/WorldSlots2D.cpp
@@ -441,6 +442,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/VehicleWheelComponent3D.cpp
   src/3d/physics/WheeledVehicle3D.cpp
   src/3d/physics/World.cpp
+  src/3d/physics/WorldPart3D.cpp
   src/3d/physics/WorldSettings.cpp
   src/3d/physics/WorldSlots.cpp
   src/3d/physics/jolt/Backend.cpp
@@ -909,6 +911,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/NodesPlugin.cpp
   src/nodes/Prefab.cpp
   src/nodes/PropertyJson.cpp
+  src/nodes/World.cpp
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElements.cpp
   src/platform/AccessibilityText.cpp

@@ -20,7 +20,8 @@ class PostMaterial3DLuaTest : public ::testing::Test {
             assets = require('haylen.assets')
             graphics = require('haylen.graphics')
             graphics3d = require('haylen.graphics3d')
-            world = graphics3d.newRenderWorld()
+            nodesWorld = require('haylen.nodes').newWorld()
+            world = graphics3d.renderWorld(nodesWorld)
             world:add({mesh = graphics3d.newMesh(graphics3d.primitives.box()), materials = {graphics3d.newMaterial()}})
             camera = graphics3d.newCamera({position = m.vec3(0, 1, 4)})
         )");

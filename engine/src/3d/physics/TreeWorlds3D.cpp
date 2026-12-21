@@ -14,10 +14,6 @@ void TreeWorlds3D::attach(const std::shared_ptr<nodes3d::NodeTree3D>& tree, cons
     links.push_back({.tree = tree, .world = world});
 }
 
-void TreeWorlds3D::detach(const nodes3d::NodeTree3D& tree) {
-    std::erase_if(links, [&tree](const Link& link) { return link.tree.lock().get() == &tree; });
-}
-
 std::shared_ptr<World> TreeWorlds3D::find(const nodes3d::NodeTree3D& tree) const {
     for (const Link& link : links) {
         if (link.tree.lock().get() != &tree) {

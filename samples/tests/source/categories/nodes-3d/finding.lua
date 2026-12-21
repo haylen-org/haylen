@@ -3,6 +3,7 @@ local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local NodeMeshes = require('categories.animation-3d.node-meshes')
@@ -57,7 +58,7 @@ Finding.heights = {tulip = 0.46, daisy = 0.36, sunflower = 1.35, shrub = 0.5, tr
 Finding.widths = {tulip = 0.12, daisy = 0.14, sunflower = 0.22, shrub = 0.28, tree = 0.42}
 
 function Finding:enter()
-    self.tree = nodes3d.newTree()
+    self.tree = nodes3d.tree(scene.world(self))
     self.results = Results(self.entry.code)
     self.tag = 'red'
     self.removed = {}

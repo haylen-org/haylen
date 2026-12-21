@@ -8,23 +8,25 @@ A world is one 3D simulation. It holds bodies and moves them each time the app s
 
 ```lua
 local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
 
-function scene:load()
-    self.world = physics3d.newWorld({owner = self})
-end
-
-function scene:fixedUpdate(seconds)
-    self.world:step(seconds)
-end
+scene.push({
+    load = function(self)
+        self.world = physics3d.world(scene.world(self))
+    end,
+    fixedUpdate = function(self, seconds)
+        self.world:step(seconds)
+    end,
+})
 ```
 
-A world belongs to its owner, such as the scene that made it, and ends with it, so a world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone. Its bodies, joints, characters, vehicles, soft bodies and ragdolls end with it, so their `valid` turns `false`, and destroying one of them afterward does nothing.
+A physics world belongs to a [world of nodes](../lua-api/nodes.md#world), such as the one that every scene owns, and [`physics3d.world`](../lua-api/physics3d.md#physics3dworldworld-options) makes it the first time it is asked for and returns the same one afterward. It ends with its world of nodes, so a physics world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone. Its bodies, joints, characters, vehicles, soft bodies and ragdolls end with it, so their `valid` turns `false`, and destroying one of them afterward does nothing.
 
-An app makes as many worlds as it needs, such as one for the level and one for a preview of an object that turns in a menu. Worlds never touch each other.
+An app makes as many worlds as it needs, such as the world of the level and the world of a preview of an object that turns in a menu, which [`nodes.newWorld`](../lua-api/nodes.md#nodesnewworldoptions) gives its own world of nodes. Worlds never touch each other.
 
 ## Settings
 
-The section `physics3d` of `haylen.json` gives the settings that every world of the app starts from, and `physics3d.newWorld` changes any of them for one world. The engine reads the section before any Lua runs, and a key it does not know or a value out of its range stops the app with a sentence that names the key, such as `physics3d.velocitySteps`.
+The section `physics3d` of `haylen.json` gives the settings that every world of the app starts from, and the options of `physics3d.world` change any of them for one world. The engine reads the section before any Lua runs, and a key it does not know or a value out of its range stops the app with a sentence that names the key, such as `physics3d.velocitySteps`.
 
 ```json
 {
@@ -48,7 +50,7 @@ A step advances the world by the time it receives. Step a world in the `fixedUpd
 Each step solves in passes. The velocity passes, `velocitySteps`, make bodies push each other with the right impulses, and the position passes, `positionSteps`, move overlapping bodies apart. A step can also split into `collisionSteps` equal parts, each of which finds the collisions again. A game that steps at 30 hertz with fast bodies keeps the accuracy of 60 hertz with two collision steps.
 
 ```lua
-local racing = physics3d.newWorld({collisionSteps = 2, velocitySteps = 12})
+local racing = physics3d.world(scene.world(self), {collisionSteps = 2, velocitySteps = 12})
 ```
 
 Contacts start a little before bodies touch, within `speculativeContactDistance`, so a fast body stops at the surface instead of sinking into it. The solver leaves `penetrationSlop` of overlap between resting bodies, so a pile does not jitter, and a body bounces only when it hits faster than `restitutionThreshold`, so a box set down gently stays down.
@@ -374,11 +376,10 @@ engine.getService<haylen::debug::DebugPlugin>().watch("door", door, lifetime.get
 
 ### Bodies made of nodes
 
-A scene of 3D nodes gives a node a body with the `body3d` component instead of code that copies the place of every body to its model each frame. The component builds a rigid body of a box, a sphere, a capsule or a cylinder at the place of its node in the world that the tree is attached to with `physics3d.attachTree(tree, world)`. A dynamic body moves its node after every update of the scene, a kinematic body follows its node, so the app moves a platform by moving its node, and a static body stays where it was built. The property `sync` turns that around for a body that needs the other way: `body` makes the node follow the body, such as a kinematic cart that the app drives through its velocity, and `node` makes the body follow the node through its velocities, such as a dynamic crate that a hand holds and that still pushes what it meets. The engine places only the nodes of the bodies that the world reports awake, and once more the node of a body that just fell asleep, so a scene of ten thousand crates at rest costs nothing to keep in place and a frame at rest allocates nothing. A change of a property builds the body again at the place of its node, and `physics3d.body(component)` hands out the body that the component built, or `nil` while it waits for a world:
+A scene of 3D nodes gives a node a body with the `body3d` component instead of code that copies the place of every body to its model each frame. The component builds a rigid body of a box, a sphere, a capsule or a cylinder at the place of its node in the physics world of the world of the tree, which `physics3d.world(world)` gives. A dynamic body moves its node after every update of the scene, a kinematic body follows its node, so the app moves a platform by moving its node, and a static body stays where it was built. The property `sync` turns that around for a body that needs the other way: `body` makes the node follow the body, such as a kinematic cart that the app drives through its velocity, and `node` makes the body follow the node through its velocities, such as a dynamic crate that a hand holds and that still pushes what it meets. The engine places only the nodes of the bodies that the world reports awake, and once more the node of a body that just fell asleep, so a scene of ten thousand crates at rest costs nothing to keep in place and a frame at rest allocates nothing. A change of a property builds the body again at the place of its node, and `physics3d.body(component)` hands out the body that the component built, or `nil` while it waits for a world:
 
 ```lua
-local tree = nodes3d.newTree()
-physics3d.attachTree(tree, world)
+local tree = nodes3d.tree(scene.world(self))
 local crate = tree:add({name = 'crate', position = m.vec3(0, 3, 0), children = {{name = 'model'}}})
 local component = crate:addComponent('body3d', {shape = 'box', size = m.vec3(1, 1, 1), mass = 20})
 
@@ -617,18 +618,19 @@ A drift car takes the same curves on every wheel, or rear tires that grip less, 
 
 ### Vehicles made of nodes
 
-A car of a scene is often a tree of 3D nodes: a node for the body with the model of the chassis, and a node at each wheel with the model of the tire. The `vehicle3d` component turns such a tree into a vehicle without code that copies poses. Its node is the chassis, and each child node with a `vehicleWheel3d` component is a wheel, placed where the suspension holds it. The component builds the vehicle in the world that the tree is attached to with `physics3d.attachTree(tree, world)`, and after every update of the scene it moves its node to the chassis and turns the children of each wheel node, the models, as the wheel spins, steers and rides its suspension. So the wheel nodes keep their places, and a tree that is saved and loaded again builds the same vehicle.
+A car of a scene is often a tree of 3D nodes: a node for the body with the model of the chassis, and a node at each wheel with the model of the tire. The `vehicle3d` component turns such a tree into a vehicle without code that copies poses. Its node is the chassis, and each child node with a `vehicleWheel3d` component is a wheel, placed where the suspension holds it. The component builds the vehicle in the physics world of the world of the tree, and after every update of the scene it moves its node to the chassis and turns the children of each wheel node, the models, as the wheel spins, steers and rides its suspension. So the wheel nodes keep their places, and a tree that is saved and loaded again builds the same vehicle.
 
 The component reads its wheels from its children. Two wheels at the same distance along the length of the chassis are an axle, the left one at the lower `x`. A driven axle gets a differential, a lone driven wheel, such as the rear wheel of a motorcycle, gets one of its own, and the engine splits its torque evenly among them. Each axle gets an anti-roll bar of `antiRollStiffness`. A wheel takes the friction curves of its tire in `longitudinalFriction` and `lateralFriction`, as the [tires](#tires) of a `WheeledVehicle3D` do, and grips as a road tire without them. A vehicle whose `drive` is `'tracks'` runs on two tracks instead: each wheel names its `track`, `'left'` or `'right'`, and the driven wheel of each track, and takes the frictions of its track in `trackLongitudinalFriction` and `trackLateralFriction`. A change of a property, a wheel added or removed, or another world builds the vehicle again, and a rebuild in the same world keeps the chassis where it is and moving as fast as it was.
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 local physics3d = require('haylen.physics3d')
 
-local world = physics3d.newWorld({interpolate = true})
-local tree = nodes3d.newTree()
-physics3d.attachTree(tree, world)
+local nodesWorld = nodes.newWorld()
+local world = physics3d.world(nodesWorld, {interpolate = true})
+local tree = nodes3d.tree(nodesWorld)
 
 local car = tree:add({name = 'car', position = m.vec3(0, 1, 0)})
 local chassis = car:addComponent('vehicle3d', {size = m.vec3(1.8, 0.6, 4), mass = 1300})
@@ -647,7 +649,7 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
-The handle `physics3d.vehicle(component)` drives the vehicle with the inputs of both kinds, `forward`, `right`, `brake` and `handBrake` for wheels and `leftRatio` and `rightRatio` for tracks, and reads its engine, its gear, its wheels and its chassis once it built. The inputs stay with the component, so they carry over a rebuild. In C++, `Physics3DPlugin::attachTree` attaches a tree, and `physics3d::Vehicle3D` is the same handle, made from the `nodes::Component` of the component.
+The handle `physics3d.vehicle(component)` drives the vehicle with the inputs of both kinds, `forward`, `right`, `brake` and `handBrake` for wheels and `leftRatio` and `rightRatio` for tracks, and reads its engine, its gear, its wheels and its chassis once it built. The inputs stay with the component, so they carry over a rebuild. In C++, `Physics3DPlugin::getWorld` gives a `nodes::World` its physics world, and `physics3d::Vehicle3D` is the same handle, made from the `nodes::Component` of the component.
 
 ## Soft bodies
 
@@ -861,9 +863,11 @@ A query allocates nothing once the lists it fills have grown, and a ray without 
 Physics knows what blocks a line, so the eyes and ears of agents live here. A [`Sight3D`](../lua-api/physics3d.md#sight3d) on a body finds the bodies near its eye with the broad phase, keeps those inside its cone and range, and casts one ray to each, which a wall in between stops. A [`Hearing3D`](../lua-api/physics3d.md#hearing3d) measures each noise of [`world:reportNoise`](../lua-api/physics3d.md#worldreportnoiseposition-options) at its ear, which fades over the range of the noise and can lose strength behind walls. Both act in a step hook after the simulation advanced, so they see the bodies where the step left them, and they spread their work over the job system of the world. What they find goes into an [`ai` perception](../core/ai.md#perception), whose events run as `world:step` returns.
 
 ```lua
+local nodes = require('haylen.nodes')
 local physics3d = require('haylen.physics3d')
 
-local world = physics3d.newWorld()
+local nodesWorld = nodes.newWorld()
+local world = physics3d.world(nodesWorld)
 local turret = world:addBody({type = 'static', shape = physics3d.newCylinder(1, 0.5), position = {0, 0.5, 0}})
 local sight = physics3d.newSight(turret, {angle = math.pi, range = 30, eye = {0, 0.5, 0}})
 
@@ -880,7 +884,7 @@ In C++, `physics3d::Senses3D` holds the senses of one world, and each `Sight3D` 
 A world steps at the fixed rate of the app, and the screen refreshes at its own rate, so a body drawn where it is jumps a little when frames and steps do not line up. A world made with `interpolate` keeps the transforms of the last two steps of every body that moves, and `body:renderTransform` and `world:readTransforms` with `interpolated` give each body between them by how far the frame is into the next step.
 
 ```lua
-local world = physics3d.newWorld({interpolate = true, owner = self})
+local world = physics3d.world(scene.world(self), {interpolate = true})
 
 function scene:draw()
     self.world:readTransforms(self.crates, self.transforms, 1, true)
@@ -975,15 +979,20 @@ haylen app bake fracture --model models/statue.glb --node Statue --pieces 16
 
 ## Debug drawing
 
-The debug drawing `physics3d` shows what every world simulates over every view of 3D, so a person sees at once where the shapes of the bodies really are and why a body stops or falls through. Each body and soft body draws the edges of its shape, grey when it is static, green when it is kinematic, yellow when it is dynamic and red while it sleeps, and each joint draws its points and axes with the range of its limits. A character draws through its inner body, which moves with it. The drawing shows every world that `physics3d.newWorld` made while it lives, and the key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn it on, as every drawing of the engine.
+The debug drawing `physics3d` shows what every world simulates over every view of 3D, so a person sees at once where the shapes of the bodies really are and why a body stops or falls through. Each body and soft body draws the edges of its shape, grey when it is static, green when it is kinematic, yellow when it is dynamic and red while it sleeps, and each joint draws its points and axes with the range of its limits. A character draws through its inner body, which moves with it. The drawing shows every physics world while it lives, and the key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn it on, as every drawing of the engine.
 
 ```lua
 local debugging = require('haylen.debug')
 local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
 
-local world = physics3d.newWorld({owner = self})
-world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20})})
-debugging.setDrawing('physics3d', true)
+scene.push({
+    load = function(self)
+        local world = physics3d.world(scene.world(self))
+        world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20})})
+        debugging.setDrawing('physics3d', true)
+    end,
+})
 ```
 
 The drawing walks the bodies only while it is on, so a world costs nothing for it otherwise. A backend of a plugin draws its worlds through `Simulation::drawDebug`, and C++ draws one world into any debug drawing of a view with `World::drawDebug`. A shape draws its edges at full detail, so a large mesh or terrain draws many lines and can reach the most lines that a view draws in a frame, which the log says once.
@@ -1005,7 +1014,7 @@ world:addBody({shape = bullet, motionQuality = 'linearCast', linearVelocity = {3
 A body that slides over a mesh can catch on the edges between its triangles, as if the floor had seams, and `P3D-008` shows a crate that hops over them. The option `enhancedInternalEdgeRemoval` of a body, or of the world for every new body, removes the contacts with those edges, so the body slides smoothly. A heightfield and a mesh already leave out the edges between triangles that lie flat against each other.
 
 ```lua
-local world = physics3d.newWorld({enhancedInternalEdgeRemoval = true})
+local world = physics3d.world(scene.world(self), {enhancedInternalEdgeRemoval = true})
 ```
 
 ### Piles that jitter
@@ -1070,12 +1079,14 @@ void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
-Each world picks its backend when it is made, so one app runs some worlds on one backend and others on another, such as a world of a plugin backend for a large crowd next to the worlds of `jolt`. A world takes the selected backend unless Lua names another with the option `backend` of `physics3d.newWorld`, or C++ hands one of the registry to `Physics3DPlugin::createWorld`. Shapes belong to one backend, since each backend builds its own form of them, so the shapes of a world come from the same backend, through the option `backend` of the functions that make shapes in Lua, or through `Backend::createShape` in C++.
+Each world picks its backend when it is made, so one app runs some worlds on one backend and others on another, such as a world of a plugin backend for a large crowd next to the worlds of `jolt`. A world takes the selected backend unless Lua names another with the option `backend` of `physics3d.world`, or C++ hands one of the registry to `Physics3DPlugin::createWorld`. Shapes belong to one backend, since each backend builds its own form of them, so the shapes of a world come from the same backend, through the option `backend` of the functions that make shapes in Lua, or through `Backend::createShape` in C++.
 
 ```lua
+local nodes = require('haylen.nodes')
 local physics3d = require('haylen.physics3d')
 
-local crowd = physics3d.newWorld({backend = 'acme'})
+local nodesWorld = nodes.newWorld()
+local crowd = physics3d.world(nodesWorld, {backend = 'acme'})
 local walker = physics3d.newCapsule(1.8, 0.3, {backend = 'acme'})
 crowd:addBody({type = 'kinematic', shape = walker})
 ```
@@ -1083,7 +1094,7 @@ crowd:addBody({type = 'kinematic', shape = walker})
 ```cpp
 haylen::physics3d::Physics3DPlugin& physics3d = engine.getService<haylen::physics3d::Physics3DPlugin>();
 haylen::physics3d::Backend& acme = physics3d.getBackends().get("acme");
-const std::shared_ptr<haylen::physics3d::World> crowd = physics3d.createWorld(physics3d.getDefaultSettings(), acme);
+const std::shared_ptr<haylen::physics3d::World> crowd = physics3d.createWorld(*scene.getWorld(), physics3d.getDefaultSettings(), acme);
 const std::shared_ptr<const haylen::physics3d::CollisionShape3D> walker = acme.createShape({.geometry = haylen::physics3d::CollisionShape3D::Capsule{.height = 1.8F, .radius = 0.3F}});
 ```
 

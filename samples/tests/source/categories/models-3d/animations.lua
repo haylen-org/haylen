@@ -38,7 +38,7 @@ animator.loop = 'loop']]
 
 function Animations:enter()
     self.document = gltf.read(Animations.file)
-    self.model = Model(self.document, {world = self:renderWorld(), position = m.vec3(0, Animations.lift, 0)})
+    self.model = Model(self.document, {owner = self, world = self:renderWorld(), position = m.vec3(0, Animations.lift, 0)})
     self.results = Results(self.entry.code)
 
     -- Each animation of the file moves one node, which plays it through an animator of its own, so every animation plays at once.

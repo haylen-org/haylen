@@ -83,7 +83,7 @@ function ModelFiles:show(pane, document, failure, took, how)
         self.results:set('read' .. pane, 'fail', 'The file ' .. ModelFiles.files[pane] .. ' reads', tostring(failure))
         return
     end
-    self.models[pane] = Model(document, {world = self:renderWorld(pane), position = self.places[pane]})
+    self.models[pane] = Model(document, {owner = self, world = self:renderWorld(pane), position = self.places[pane]})
     self.reads[pane] = {document = document, took = took, how = how}
     self:compare()
 end

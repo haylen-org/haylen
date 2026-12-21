@@ -1,6 +1,7 @@
 -- Joints under heavy loads side by side, the problems on the left and their solutions on the right. A rope of light segments holds a heavy weight: without `limitLength` it stretches like rubber, and with it a slack joint between its ends keeps its length. A heavy ball hangs from a chain: with links nine hundred times lighter than the ball the chain stretches, and with links ten times denser, eight sub-steps and stiffer joints through `constraintSpring` it holds. A dashed line marks where each load hangs at rest, and an arrow how far below it the load sags. The plates under the loads and the status show the same stretch.
 local haylen = require('haylen')
 local input = require('haylen.input')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -12,7 +13,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local JointStability = haylen.class('JointStability', PhysicsTest)
 
 JointStability.code = [[
-local world = physics2d.newWorld({subSteps = 8})
+local world = physics2d.world(nodes.newWorld({owner = self}), {subSteps = 8})
 world:addRope({start = top, ['end'] = bottom, startBody = beam, endBody = weight, limitLength = true})
 world:addBody({shape = physics2d.newBox({10, 22}), density = 10})  -- Links closer in mass to the load.
 joint.constraintSpring = {frequency = 240, damping = 2}  -- Stiffer than the default of 60 hertz.]]
@@ -44,7 +45,7 @@ end
 function JointStability:build()
     if self.cases then
         for _, case in ipairs(self.cases) do
-            case.world:destroy()
+            case.nodesWorld:destroy()
         end
     end
     self.cases = {}
@@ -56,7 +57,8 @@ function JointStability:build()
     }
     for _, case in ipairs(layout) do
         case.top = JointStability.top
-        case.world = physics2d.newWorld({owner = self, subSteps = case.subSteps})
+        case.nodesWorld = nodes.newWorld({owner = self})
+        case.world = physics2d.world(case.nodesWorld, {subSteps = case.subSteps})
         case.grab = Grab(case.world)
         case.anchor = case.world:addBody({type = 'static', shape = physics2d.newBox({80, 14}), position = {case.x, case.top}})
         if case.kind == 'rope' then

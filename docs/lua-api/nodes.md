@@ -1,6 +1,6 @@
 # 📖 `haylen.nodes`
 
-The module `haylen.nodes` holds what node trees of both dimensions share: the descriptions that save and build nodes, prefabs, components and the registry of component types. The trees themselves come from [`haylen.nodes2d`](nodes2d.md) and [`haylen.nodes3d`](nodes3d.md), and the [3D nodes guide](../3d/nodes.md) and the [2D nodes guide](../2d/nodes.md) explain how they work.
+The module `haylen.nodes` holds what node trees of both dimensions share: the worlds that hold the trees, the descriptions that save and build nodes, prefabs, components and the registry of component types. The trees themselves come from [`haylen.nodes2d`](nodes2d.md) and [`haylen.nodes3d`](nodes3d.md), and the [3D nodes guide](../3d/nodes.md) and the [2D nodes guide](../2d/nodes.md) explain how they work.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -12,6 +12,7 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
+| [`nodes.newWorld(options)`](#nodesnewworldoptions) | A new world | [World](#world) |
 | [`nodes.newPrefab(description)`](#nodesnewprefabdescription) | A prefab of a description | [Prefab](#prefab) |
 | [`nodes.addComponentType(type, options)`](#nodesaddcomponenttypetype-options) | A `Connection` that removes the type | [Component](#component) |
 | [`nodes.componentTypes()`](#nodescomponenttypes) | The registered component types | [Component](#component) |
@@ -50,9 +51,11 @@ The local state of a node takes the keys of its dimension: the [keys of 2D nodes
 Builds the node of a description table and its descendants and returns it, on a tree of either dimension. The optional table `options` takes `parent`, a node of the tree, and the node goes at the root without one. The assets of the components load through `haylen.assets` and its cache. A build that fails, such as on an asset that does not load, raises its error and leaves none of the subtree in the tree.
 
 ```lua
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local board = tree:load({dimension = 2, name = 'board', children = {{name = 'title', components = {text2d = {text = 'Scores', size = 40}}}}})
 print(board:find('title').path)
 ```
@@ -63,9 +66,11 @@ Builds the subtree of a [`Prefab`](#prefab) and returns its root, as `tree:load`
 
 ```lua
 local assets = require('haylen.assets')
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local tank = assets.load('prefabs/tank.prefab')
 for index = 1, 5 do
     tree:instantiate(tank, {overrides = {name = 'tank' .. index, x = index * 160, y = 300}})
@@ -79,9 +84,11 @@ Returns the description of a node and its descendants as a table, with the `dime
 ```lua
 local json = require('json')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local crate = tree:add({name = 'crate', position = m.vec3(0, 0.5, 0), children = {{name = 'lid'}}})
 print(json.encode(crate:save()))
 ```
@@ -101,6 +108,58 @@ Every error names the node by its path of names, written here as `<path>`, and t
 - `The "<type>" component of the node "<path>" has no option "<key>".`, and the sentence of the type for a value that it refuses.
 - `The description of the node "<path>" nests deeper than 64 levels.` for a node below 64 levels of descriptions.
 
+## World
+
+A `World`, named `haylen.World` in messages, holds the node trees of one space, a 2D tree and a 3D tree, and the parts that work on them, such as the physics world that [`physics2d.world`](physics2d.md#physics2dworldworld-options) and [`physics3d.world`](physics3d.md#physics3dworldworld-options) give it and the render world of [`graphics3d.renderWorld`](graphics3d.md#graphics3drenderworldworld). Every scene owns one, which [`scene.world`](scene.md#sceneworldscene) returns, and the [lifecycle guide](../core/lifecycle.md#the-world-of-a-scene) explains how it follows its scene. A tree of the world, which [`nodes2d.tree`](nodes2d.md#nodes2dtreeworld) and [`nodes3d.tree`](nodes3d.md#nodes3dtreeworld) return, builds its bodies in the physics world of the same world and draws its meshes through its render world, so nothing joins them by hand. Two world values compare equal with `==` when they are the same world. Every function that takes a destroyed world raises `The world is destroyed, so it holds no trees or parts anymore. Use the world of the scene that runs, or make a new one with "nodes.newWorld".`.
+
+### nodes.newWorld(options)
+
+Creates an empty world and returns it, for a space of its own next to the world of the scene, such as a preview, a minimap or a level that loads in the background. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | The default owner | What the world belongs to. The world is destroyed when its owner ends, and a world without an owner lives while Lua holds it. |
+
+```lua
+local nodes = require('haylen.nodes')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.preview = nodes.newWorld({owner = self})
+        nodes3d.tree(self.preview):add({name = 'turntable'})
+    end,
+})
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `destroyed` | boolean | read | Whether the world was destroyed. |
+| `paused` | boolean | read | Whether the world is paused, such as the world of a scene that another scene covers. The components of its trees do not run while it is paused. |
+
+### world:destroy()
+
+Destroys the world with its trees, their nodes and its parts, such as its physics world and its render world. A world that was destroyed already stays as it is.
+
+### world:instantiate(prefab, options)
+
+Builds the subtree of a [`Prefab`](#prefab) at the root of the tree of its dimension and returns its root node. The optional table `options` takes `overrides`, as [`tree:instantiate`](#treeinstantiateprefab-options) does.
+
+```lua
+local assets = require('haylen.assets')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        local tank = assets.load('prefabs/tank.prefab')
+        scene.world(self):instantiate(tank, {overrides = {x = 160, y = 300}})
+    end,
+})
+```
+
 ## Prefab
 
 A `Prefab` is a description whose shape is checked. It comes from a `.prefab` file, which `assets.load` loads as the asset type `prefab` and checks on a worker thread, or from `nodes.newPrefab`. A build checks the keys of the dimension of its tree. Two prefab values compare equal with `==` when they are the same prefab.
@@ -114,7 +173,8 @@ local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
 local marker = nodes.newPrefab({dimension = 2, name = 'marker', children = {{name = 'label', y = -24, components = {text2d = {text = 'Here', size = 20, anchor = {0.5, 1}}}}}})
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 tree:instantiate(marker, {overrides = {x = 200, y = 100}})
 ```
 
@@ -220,9 +280,11 @@ Returns the components of the node as a table of the properties of each componen
 Adds the components of a table that `node:saveComponents` returned. A type that no plugin registered raises its error before any component is added.
 
 ```lua
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local lamp = tree:add({name = 'lamp'})
 for _, component in ipairs(lamp:components()) do
     print(component.type)
@@ -251,7 +313,9 @@ Takes the component off its node.
 
 | Message | Cause |
 | --- | --- |
-| `The overrides of a prefab must be an object of the keys of a description.` | Raised by `tree:instantiate`, as its section explains. |
+| `The overrides of a prefab must be an object of the keys of a description.` | Raised by `tree:instantiate` and `world:instantiate`, as their sections explain. |
+| `The world is destroyed, so it holds no trees or parts anymore. Use the world of the scene that runs, or make a new one with "nodes.newWorld".` | Raised by [World](#world), as its section explains. |
+| `Unknown option "<key>".` | Raised by `nodes.newWorld`, as its section explains. |
 | `The description of the node "<path>" nests deeper than 64 levels.` | Raised by `node:save`, as its section explains. |
 | `The key "rotation" of the node "<path>" must be a rotation with a length.` | Raised by [Errors of descriptions](#errors-of-descriptions), as its section explains. |
 | `A component type of Lua needs a "name" of letters and digits that starts with a lowercase letter, such as "spinner".` | Raised by `nodes.addComponentType`, as its section explains. |

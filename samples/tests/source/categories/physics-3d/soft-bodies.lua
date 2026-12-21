@@ -63,7 +63,7 @@ function SoftBodies:build()
     self.halves = {}
     self.craneBase = SoftBodies.craneHome
     for index, tether in ipairs({'none', 'geodesic'}) do
-        local world = physics3d.newWorld({owner = self})
+        local world = physics3d.world(self:nodesWorld(index))
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({12, 1, 4}), position = {0, -0.5, 0}})
         -- The curtains never sleep, so the wind, which never wakes what it blows on, always reaches them.
         local curtain = world:addSoftBody({shape = physics3d.newCloth({width = 2, height = SoftBodies.length, columns = 9, rows = 33, pin = 'topEdge', tether = tether, stretchCompliance = 0.001}), position = {-3, SoftBodies.rail - SoftBodies.length / 2, 0}, iterations = self.passes, linearDamping = 0.5, sleepEnabled = false})

@@ -12,7 +12,7 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`nodes2d.newTree()`](#nodes2dnewtree) | An empty tree of nodes | [NodeTree2D](#nodetree2d) |
+| [`nodes2d.tree(world)`](#nodes2dtreeworld) | The 2D tree of a world | [NodeTree2D](#nodetree2d) |
 
 ### Descriptions of 2D nodes
 
@@ -128,9 +128,11 @@ Places the listener of the audio at the world position of its node after the sce
 | `doppler` | boolean | `true` | Whether the listener measures the speed of its node for the Doppler effect. |
 
 ```lua
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local hero = tree:add({name = 'hero', x = 200, y = 300, components = {listener2d = {}}})
 local sword = hero:add({name = 'sword', x = 24, components = {sprite2d = {texture = 'items/sword.png', pivot = {0, 0.5}}}})
 sword:component('sprite2d'):set('flipHorizontal', true)
@@ -138,7 +140,7 @@ sword:component('sprite2d'):set('flipHorizontal', true)
 
 #### body2d
 
-A rigid body of 2D physics at its node, which builds in the world that the tree is attached to and moves its node or follows it. The engine registers it with the 2D physics, and [`haylen.physics2d`](physics2d.md#the-body2d-component) lists its properties and finds the body that it built.
+A rigid body of 2D physics at its node, which builds in the physics world of the world of its tree and moves its node or follows it. The engine registers it with the 2D physics, and [`haylen.physics2d`](physics2d.md#the-body2d-component) lists its properties and finds the body that it built.
 
 #### animator2d
 
@@ -146,11 +148,11 @@ An animator of the clips of a skeleton at its node, which poses the pose that th
 
 ## NodeTree2D
 
-A `NodeTree2D` holds nodes, which `nodes2d.newTree` creates. The engine runs its components and updates it after the scenes update. Two tree values compare equal with `==` when they refer to the same tree. A tree is a part of [`snapshots.add`](snapshots.md#snapshotsaddname-part-options), as [rolling a tree back](../2d/nodes.md#rolling-a-tree-back) explains.
+A `NodeTree2D` holds the 2D nodes of a [`World`](nodes.md#world), which [`nodes2d.tree`](#nodes2dtreeworld) returns. The engine runs its components and updates it after the scenes update. Two tree values compare equal with `==` when they refer to the same tree. A tree is a part of [`snapshots.add`](snapshots.md#snapshotsaddname-part-options), as [rolling a tree back](../2d/nodes.md#rolling-a-tree-back) explains.
 
-### nodes2d.newTree()
+### nodes2d.tree(world)
 
-Creates an empty [`NodeTree2D`](#nodetree2d).
+Returns the [`NodeTree2D`](#nodetree2d) of the [`World`](nodes.md#world) `world`, which the world makes empty the first time it is asked for, so every call returns the same tree. Its components run while the world is not paused, its bodies build in the 2D physics world of the same world. The tree ends with its world, and a destroyed world raises the sentence of [`World`](nodes.md#world).
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -159,11 +161,14 @@ local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local tree = nodes2d.newTree()
-local tank = tree:add({name = 'tank', components = {sprite2d = {texture = 'units/tank.png'}}})
-local turret = tank:add({name = 'turret', x = 10, components = {sprite2d = {texture = 'units/turret.png', pivot = {0, 0.5}}}})
+local tree, tank, turret
 
 scene.push({
+    enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        tank = tree:add({name = 'tank', components = {sprite2d = {texture = 'units/tank.png'}}})
+        turret = tank:add({name = 'turret', x = 10, components = {sprite2d = {texture = 'units/turret.png', pivot = {0, 0.5}}}})
+    end,
     update = function(self, dt)
         tank.rotation = tank.rotation + dt * 0.3
         turret.rotation = turret.rotation - dt
@@ -206,9 +211,11 @@ These errors can come up:
 - A tree holds at most 16,777,216 nodes, and one more raises `A node tree holds at most 16777216 nodes.`
 
 ```lua
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local unit = tree:add({
     name = 'knight',
     x = 300,
@@ -250,9 +257,11 @@ Returns a list of every node with the tag, in no particular order, or an empty l
 Returns the nodes at the root, in order.
 
 ```lua
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local key = tree:add({name = 'tank', tags = {'vehicle'}, children = {{name = 'turret'}}}).key
 tree:add({name = 'sky'})
 print(tree:find('tank/turret').path, tree:findByKey(key).name, #tree:findTagged('vehicle'), #tree:roots())
@@ -272,10 +281,13 @@ local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local tree = nodes2d.newTree()
-tree:add({components = {text2d = {text = 'Hello'}}})
+local tree
 
 scene.push({
+    enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        tree:add({components = {text2d = {text = 'Hello'}}})
+    end,
     render = function(self)
         graphics2d.beginWorld(camera)
         graphics2d.pushLayerOffset(10)
@@ -298,11 +310,12 @@ Listens to the event `'destroyed'` of every node of the tree, which calls the li
 local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
-local tree = nodes2d.newTree()
-tree:add({name = 'crate', children = {{name = 'lid'}}})
+local tree
 
 scene.push({
     enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        tree:add({name = 'crate', children = {{name = 'lid'}}})
         tree:on('destroyed', function(node) print(node.path .. ' is gone.') end, {owner = self})
         tree:clear()
     end,
@@ -323,9 +336,11 @@ Copies the world position and rotation of each node of the list into three value
 
 ```lua
 local collections = require('haylen.collections')
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local units = {}
 for index = 1, 100 do
     units[index] = tree:add({})
@@ -372,10 +387,12 @@ The properties `position`, `x`, `y`, `rotation`, `scale`, `scaleX`, `scaleY`, `c
 | `valid` | boolean | read | Whether the node exists. |
 
 ```lua
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 local tween = require('haylen.tween')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local door = tree:add({name = 'door', components = {text2d = {text = 'Door'}}})
 door.data.locked = true
 local hinge = door:add({name = 'hinge', x = -20, depth = 1, sortOffset = 4})
@@ -400,9 +417,11 @@ Returns the descendant at a path of names below the node, or `nil`.
 Returns the children of the node, in order.
 
 ```lua
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local menu = tree:add({name = 'menu', children = {{name = 'play'}, {name = 'quit'}}})
 print(menu:find('quit').name, #menu:children(), menu.childCount)
 ```
@@ -437,9 +456,11 @@ Returns the point of the node at a `Vec2` of the world. A node whose world trans
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local base = tree:add({x = 100, rotation = math.pi / 2})
 local tip = base:add({x = 50})
 print(tip:toWorld(m.vec2(0, 0)))
@@ -467,11 +488,12 @@ Listens to an event of the node and returns a `Connection`, as [`node:on`](nodes
 local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
-local tree = nodes2d.newTree()
-local crate = tree:add({name = 'crate', children = {{name = 'lid'}}})
+local tree, crate
 
 scene.push({
     enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        crate = tree:add({name = 'crate', children = {{name = 'lid'}}})
         crate:on('destroyed', function(node) print(node.name .. ' broke.') end, {owner = self})
         crate:destroy()
     end,
@@ -489,13 +511,16 @@ local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
 local sheet = assets.texture('units/warrior.png')
-local tree = nodes2d.newTree()
-local warrior = tree:add({components = {sprite2d = {texture = 'units/warrior.png'}}})
-local animator = animation2d.newSpriteAnimator(warrior:component('sprite2d'))
-animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 32, frameHeight = 32, framesPerSecond = 12}))
-animator:play('run')
+local tree, warrior, animator
 
 scene.push({
+    enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        warrior = tree:add({components = {sprite2d = {texture = 'units/warrior.png'}}})
+        animator = animation2d.newSpriteAnimator(warrior:component('sprite2d'))
+        animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 32, frameHeight = 32, framesPerSecond = 12}))
+        animator:play('run')
+    end,
     update = function(self, dt)
         animator:update(dt)
     end,

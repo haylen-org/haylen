@@ -2,6 +2,7 @@
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local PhysicsView3D = require('categories.physics-3d.physics-view')
@@ -50,7 +51,7 @@ function BodiesShapes:enter()
         compound = physics3d.newCompound({{shape = physics3d.newBox({1, 0.2, 0.3})}, {shape = physics3d.newSphere(0.25), position = {0.5, 0, 0}}}),
     }
 
-    local world = physics3d.newWorld({owner = self})
+    local world = physics3d.world(scene.world(self))
     self.world = world
     self.floor = world:addBody({type = 'static', shape = physics3d.newBox({12, 0.2, 7}), position = {0, -0.1, 0}})
     self.statics = {

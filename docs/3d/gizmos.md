@@ -12,13 +12,16 @@ local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local scene = require('haylen.scene')
 
-local world = graphics3d.newRenderWorld()
-local camera = graphics3d.newCamera({position = m.vec3(4, 3, 6), target = m.vec3(0, 0, 0)})
-local tree = nodes3d.newTree()
-local crate = tree:add({name = 'crate', position = m.vec3(0, 0.5, 0)})
-local gizmo = graphics3d.newGizmo({world = world, position = crate.position})
+local world, camera, tree, crate, gizmo
 
 scene.push({
+    enter = function(self)
+        world = graphics3d.renderWorld(scene.world(self))
+        camera = graphics3d.newCamera({position = m.vec3(4, 3, 6), target = m.vec3(0, 0, 0)})
+        tree = nodes3d.tree(scene.world(self))
+        crate = tree:add({name = 'crate', position = m.vec3(0, 0.5, 0)})
+        gizmo = graphics3d.newGizmo({world = world, position = crate.position})
+    end,
     update = function(self, dt)
         if gizmo:update(camera, dt) then
             crate.position = gizmo.position

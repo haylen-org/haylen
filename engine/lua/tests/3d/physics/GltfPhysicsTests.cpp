@@ -23,9 +23,11 @@ TEST_F(PhysicsGltf3DLuaTest, AddsTheBodiesTriggersAndJointsOfADocument) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         gltf = require('haylen.gltf')
         document = gltf.read('physics.gltf')
-        world = physics3d.newWorld()
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         physics = world:addGltf(document, {position = {0, 10, 0}})
         ball = physics:body(document.nodes[2])
     )");

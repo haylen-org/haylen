@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Hero = require('categories.physics-2d.hero')
@@ -65,7 +66,7 @@ function OneWay:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self, gravity = {0, 2200}})
+    self.world = physics2d.world(scene.world(self), {gravity = {0, 2200}})
     self.platforms = {}
     self.time = 0
 

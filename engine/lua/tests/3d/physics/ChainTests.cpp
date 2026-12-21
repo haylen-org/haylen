@@ -15,10 +15,13 @@ TEST_F(Chain3DLuaTest, HoldsLightLinksAtTheirLengthUnderAHeavyWeightWithItsTethe
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         weight = world:addBody({shape = physics3d.newSphere(0.25), position = {0, 1.65, 0}, mass = 20})
         chain = world:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, shape = physics3d.newBox({0.06, 0.3, 0.06}), mass = 0.2, pinStart = true, endBody = weight})
-        loose = physics3d.newWorld()
+        loosePlace = nodes.newWorld()
+        loose = physics3d.world(loosePlace)
         looseWeight = loose:addBody({shape = physics3d.newSphere(0.25), position = {0, 1.65, 0}, mass = 20})
         looseChain = loose:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, shape = physics3d.newBox({0.06, 0.3, 0.06}), mass = 0.2, pinStart = true, endBody = looseWeight})
         looseChain.tethered = false
@@ -39,7 +42,9 @@ TEST_F(Chain3DLuaTest, RaisesOnBadOptionsAndOnceItIsGone) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         free = world:addChain({start = {0, 2, 0}, ['end'] = {1, 2, 0}, links = 2})
     )");
     // clang-format on

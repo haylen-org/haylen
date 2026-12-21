@@ -29,7 +29,7 @@ hook.inheritRotation = true
 crane.position = m.vec3(0.00, 0.00, 0.00)]]
 
 function NodeHierarchy:enter()
-    self.model = Model(gltf.read(NodeHierarchy.file), {world = self:renderWorld()})
+    self.model = Model(gltf.read(NodeHierarchy.file), {owner = self, world = self:renderWorld()})
     self.joints = {}
     local items = {}
     for _, part in ipairs(NodeHierarchy.parts) do

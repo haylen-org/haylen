@@ -23,7 +23,8 @@ class Renderer3DLuaTest : public ::testing::Test {
             m = require('haylen.math')
             graphics3d = require('haylen.graphics3d')
             mesh = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}})
-            world = graphics3d.newRenderWorld()
+            nodesWorld = require('haylen.nodes').newWorld()
+            world = graphics3d.renderWorld(nodesWorld)
             near = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
             behind = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}, transform = m.compose({0, 0, 20})})
             camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)})
@@ -397,15 +398,15 @@ TEST(Renderer3DTurnLuaTest, DrawsAPaneLaidOutBeforeTheWindowTurned) {
         local m = require('haylen.math')
         local graphics3d = require('haylen.graphics3d')
         local viewport = require('haylen.viewport')
-        local world = graphics3d.newRenderWorld()
+        local scene = require('haylen.scene')
         local camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)})
         local stage
-        require('haylen.scene').push({render = function()
+        scene.push({render = function(self)
             local visible = viewport.visibleRect()
             local view = stage or visible
             local ok, message = pcall(function()
                 camera.viewport = {x = (view.x - visible.x) / visible.width, y = (view.y - visible.y) / visible.height, width = view.width / visible.width, height = view.height / visible.height}
-                graphics3d.render(world, camera)
+                graphics3d.render(graphics3d.renderWorld(scene.world(self)), camera)
             end)
             left = camera.viewport.x
             renderError = renderError or (not ok and message or nil)

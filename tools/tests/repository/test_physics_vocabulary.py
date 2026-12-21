@@ -91,8 +91,8 @@ class PhysicsVocabularyTest:
         root = Repository.ROOT
         two_d = LuaReferenceNames.read(root / PhysicsVocabularyTest.TWO_D, parameters=False)
         three_d = LuaReferenceNames.read(root / PhysicsVocabularyTest.THREE_D, parameters=True)
-        assert {"newWorld", "addBody", "applyForce", "raycast", "contactBegin", "linearVelocity", "activeBodies"} <= two_d.keys()
-        assert {"newWorld", "addBody", "applyForce", "raycast", "contactBegin", "linearVelocity", "activeBodies", "children"} <= three_d.keys()
+        assert {"world", "addBody", "applyForce", "raycast", "contactBegin", "linearVelocity", "activeBodies"} <= two_d.keys()
+        assert {"world", "addBody", "applyForce", "raycast", "contactBegin", "linearVelocity", "activeBodies", "children"} <= three_d.keys()
 
     def test_every_word_of_2d_physics_is_a_word_of_3d_physics(self):
         outside = PhysicsVocabularyTest.outside()

@@ -14,8 +14,10 @@ class PhysicsQuery3DLuaTest : public ::testing::Test {
         // clang-format off
         fixture.runLua(R"(
             physics3d = require('haylen.physics3d')
+            nodes = require('haylen.nodes')
             m = require('haylen.math')
-            world = physics3d.newWorld()
+            place = nodes.newWorld()
+            world = physics3d.world(place)
             floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
             crate = world:addBody({type = 'static', shape = physics3d.newBox({1, 1, 1}), position = {0, 2, 0}, category = 8})
             zone = world:addBody({type = 'static', shape = physics3d.newBox({1, 1, 1}), position = {0, 5, 0}, sensor = true})
@@ -75,7 +77,7 @@ TEST_F(PhysicsQuery3DLuaTest, RefusesQueriesWithSentencesThatSayWhatToChange) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.raycast, world, m.ray3d({0, 2e6, 0}, {0, -1, 0})) return message:match('The origin.*')"), "The origin of a 3D physics query must be a point of finite numbers within a thousand kilometers of the origin.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.castShape, world, physics3d.newPlane({0, 1, 0}, 0), {0, 0, 0}, {0, -1, 0}) return message:match('A 3D.*')"), "A 3D physics query takes a shape with a volume, and a plane has none. Give the query a convex shape or a compound of convex shapes.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.raycast, world, down, {mask = 1.5}) return message:match('The option.*')"), "The option \"mask\" of a 3D physics query takes the names of categories or whole numbers of 32 bits.");
-    EXPECT_EQ(fixture.lua("local other = physics3d.newWorld() local stranger = other:addBody({type = 'static', shape = ball}) local ok, message = pcall(world.raycast, world, down, {ignore = {stranger}}) return message:match('The bodies.*')"), "The bodies that a 3D physics query ignores must be live bodies of its world.");
+    EXPECT_EQ(fixture.lua("local otherPlace = nodes.newWorld() local other = physics3d.world(otherPlace) local stranger = other:addBody({type = 'static', shape = ball}) local ok, message = pcall(world.raycast, world, down, {ignore = {stranger}}) return message:match('The bodies.*')"), "The bodies that a 3D physics query ignores must be live bodies of its world.");
 }
 
 TEST_F(PhysicsQuery3DLuaTest, CastsABatchOfRaysThroughFloatBuffersAndInTheBackground) {
@@ -126,7 +128,8 @@ TEST_F(PhysicsQuery3DLuaTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTh
             batch:setRay(1, down)
             return batch
         end
-        doomed = physics3d.newWorld()
+        doomedPlace = nodes.newWorld()
+        doomed = physics3d.world(doomedPlace)
         giveUp('world:raycastBatchAsync', 'owner', world:raycastBatchAsync(aimed(), {owner = owner}))
         giveUp('world:raycastBatchAsync', 'cancel', world:raycastBatchAsync(aimed(), {cancel = cancellation}))
         giveUp('world:raycastBatchAsync', 'destroyed', doomed:raycastBatchAsync(aimed()))

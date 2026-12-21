@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -13,7 +14,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local Tunneling = haylen.class('Tunneling', PhysicsTest)
 
 Tunneling.code = [[
-local world = physics2d.newWorld({continuous = true})  -- Fast bodies stop at thin static walls.
+local world = physics2d.world(nodes.newWorld({owner = self}), {continuous = true})  -- Fast bodies stop at thin static walls.
 -- A bullet also stops at moving bodies.
 local ball = world:addBody({shape = physics2d.newCircle(15), position = {-330, 0}, linearVelocity = {6000, 0}, gravityScale = 0, bullet = true})
 local wall = world:addBody({type = 'static', shape = physics2d.newSegment({210, -240}, {210, -100})})]]
@@ -56,13 +57,14 @@ end
 function Tunneling:build()
     if self.halves then
         for _, half in ipairs(self.halves) do
-            half.world:destroy()
+            half.nodesWorld:destroy()
         end
     end
     self.halves = {}
     for index, fixed in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
-        local world = physics2d.newWorld({owner = self, continuous = fixed})
+        local nodesWorld = nodes.newWorld({owner = self})
+        local world = physics2d.world(nodesWorld, {continuous = fixed})
         world:addBody({type = 'static', shape = physics2d.newBox({800, 60}), position = {origin, Tunneling.ground + 30}})
         local wall = world:addBody({type = 'static', shape = physics2d.newSegment({origin + Tunneling.wallX, Tunneling.staticLane - 70}, {origin + Tunneling.wallX, Tunneling.staticLane + 70})})
         Look.dress(wall, 'steel', {thickness = 5})
@@ -71,7 +73,7 @@ function Tunneling:build()
         local plate = world:addBody({shape = physics2d.newBox({5, 160}), density = 20, position = {origin + Tunneling.wallX, Tunneling.movingLane}})
         Look.dress(plate, 'steel')
         world:addJoint('hinge', plate, nil, {point = {origin + Tunneling.wallX, Tunneling.movingLane - 80}, motor = {state = 'position', spring = {frequency = 2, damping = 0.5}}})
-        self.halves[index] = {world = world, origin = origin, bullet = fixed, statics = {wall, shelf, plate}, plate = plate, shots = {}, through = {0, 0, 0}, stopped = {0, 0, 0}}
+        self.halves[index] = {nodesWorld = nodesWorld, world = world, origin = origin, bullet = fixed, statics = {wall, shelf, plate}, plate = plate, shots = {}, through = {0, 0, 0}, stopped = {0, 0, 0}}
     end
     self.clock = 0
 end

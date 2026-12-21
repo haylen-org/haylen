@@ -26,7 +26,7 @@
 
 namespace haylen::graphics3d {
 
-// The `mesh3d` component type of 3D nodes: an instance of a mesh with its materials in the render world that the tree is attached to, at the world transform of its node. The type runs in no phase of the nodes: before each frame draws, `sync` places only the instances of the nodes whose world state changed since, so a tree at rest costs nothing however many meshes it holds. It places its instances for the pick of the debug tools as the transforms of their nodes, which the app edits.
+// The `mesh3d` component type of 3D nodes: an instance of a mesh with its materials in the render world of the world of its tree, at the world transform of its node. The type runs in no phase of the nodes: before each frame draws, `sync` places only the instances of the nodes whose world state changed since, so a tree at rest costs nothing however many meshes it holds. It places its instances for the pick of the debug tools as the transforms of their nodes, which the app edits.
 class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::PickSource {
   public:
     // The values of an instance that a component sets, with the meanings of `RenderWorld3D::InstanceOptions`. An instance shows while its component is visible and its node is visible in the hierarchy.
@@ -123,9 +123,8 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     // Registers the values of a mesh in the types of the engine.
     explicit MeshComponent3D(core::TypeRegistry& types);
 
-    // Attaches a tree to a render world, in place of the world it had, so the meshes of the tree show in that world. The attachment ends with the tree, with the world or with `detach`.
+    // Attaches a tree to a render world, in place of the world it had, so the meshes of the tree show in that world. The attachment ends with the tree or with the world.
     void attach(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<RenderWorld3D>& world);
-    void detach(const nodes3d::NodeTree3D& tree);
     [[nodiscard]] std::shared_ptr<RenderWorld3D> find(const nodes3d::NodeTree3D& tree) const;
 
     // Places the instances of every tree, which the 3D graphics plugin runs before each frame draws.

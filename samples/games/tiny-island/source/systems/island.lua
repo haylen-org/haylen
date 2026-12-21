@@ -14,11 +14,12 @@ island.__index = island
 
 local groundLayers = {'water', 'foam', 'sand', 'grass', 'path', 'shadow', 'cliffs', 'plateau'}
 
-function island.new()
+-- Builds the island in the physics world of the world `place`.
+function island.new(place)
     local self = setmetatable({}, island)
     self.map = tiled.newMap(assets.load('maps/island.tmj', nil, art.options))
     self.renderer = graphics2d.newTileMapRenderer(self.map)
-    self.world = physics2d.newWorld({gravity = {0, 0}, pixelsPerMeter = 64})
+    self.world = physics2d.world(place, {gravity = {0, 0}, pixelsPerMeter = 64})
     self.collision = self.world:addTileCollision(self.map)
     self.bounds = self.map.pixelBounds
 

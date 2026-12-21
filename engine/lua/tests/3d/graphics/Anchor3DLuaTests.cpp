@@ -25,7 +25,7 @@ TEST_F(Anchor3DLuaTest, CreatesAnchorsWhoseOptionsAreTheirProperties) {
 
     // A point target reads back as its point, and a node takes its place.
     EXPECT_EQ(lua("anchor.target = m.vec3(2, 0, 0) return anchor.target.x"), "2.0");
-    EXPECT_EQ(lua("local nodes3d = require('haylen.nodes3d') local tree = nodes3d.newTree() local node = tree:add({name = 'hero'}) anchor.target = node return anchor.target.name"), "hero");
+    EXPECT_EQ(lua("local nodes3d = require('haylen.nodes3d') local world = require('haylen.nodes').newWorld() local tree = nodes3d.tree(world) local node = tree:add({name = 'hero'}) anchor.target = node return anchor.target.name"), "hero");
     EXPECT_EQ(lua("anchor.occlusion = 'hide' anchor.fadeTime = 0.5 return anchor.occlusion .. ' ' .. anchor.fadeTime"), "hide 0.5");
 }
 

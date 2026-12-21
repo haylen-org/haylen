@@ -2,6 +2,7 @@
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local PhysicsView3D = require('categories.physics-3d.physics-view')
@@ -26,7 +27,7 @@ function Queries:enter()
     self.castShape = physics3d.newSphere(self.ballRadius)
     self.direction = m.vec3(1, 0, 0)
 
-    local world = physics3d.newWorld({owner = self})
+    local world = physics3d.world(scene.world(self))
     self.world = world
     self.statics = {world:addBody({type = 'static', shape = physics3d.newBox({12, 0.2, 6}), position = {0, -0.1, 0}})}
     self.zone = world:addBody({type = 'static', sensor = true, shape = physics3d.newBox({2.4, 2, 2}), position = {4.6, 1, 0}})

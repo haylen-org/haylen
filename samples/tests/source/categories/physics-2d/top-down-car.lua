@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Look = require('categories.physics-2d.look')
@@ -12,7 +13,7 @@ local PhysicsTest = require('categories.physics-2d.physics-test')
 local TopDownCar = haylen.class('TopDownCar', PhysicsTest)
 
 TopDownCar.code = [[
-local world = physics2d.newWorld({gravity = {0, 0}})
+local world = physics2d.world(scene.world(self), {gravity = {0, 0}})
 local car = world:addTopDownVehicle({length = 96, width = 48, grip = 1400})
 car.forward = input.value('throttle')
 car.right = input.value('steer')
@@ -125,7 +126,7 @@ end
 -- The outer wall is a loop listed counterclockwise on screen, which holds the car inside it, and the inner wall a loop listed clockwise, which is solid from the outside.
 function TopDownCar:build()
     local outer, inner = TopDownCar.outerRadius, TopDownCar.innerRadius
-    self.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
+    self.world = physics2d.world(scene.world(self), {gravity = {0, 0}})
     self.outer = TopDownCar.ellipse(outer, 64, false)
     self.inner = TopDownCar.ellipse(inner, 48, true)
     self.outerEdge = TopDownCar.flatten(self.outer)

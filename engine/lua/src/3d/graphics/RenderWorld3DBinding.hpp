@@ -45,8 +45,8 @@ class RenderWorld3DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates an empty world with `newRenderWorld()`.
-    static int create(lua_State* L);
+    // Returns the render world of a world with `renderWorld(world)`, which the world makes the first time it is asked for, whose 3D tree shows its meshes in it and which ends with the world.
+    static int renderWorld(lua_State* L);
 
     // The world of the instance at the index, which stays on the stack while the reference is in use.
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& pushWorldOf(lua_State* L, int index);

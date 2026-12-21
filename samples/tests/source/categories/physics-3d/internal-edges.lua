@@ -34,7 +34,7 @@ function InternalEdges:enter()
     self.crate = physics3d.newBox({InternalEdges.crateSize, InternalEdges.crateSize, InternalEdges.crateSize})
     self.halves = {}
     for index, removal in ipairs({false, true}) do
-        local world = physics3d.newWorld({owner = self, enhancedInternalEdgeRemoval = removal})
+        local world = physics3d.world(self:nodesWorld(index), {enhancedInternalEdgeRemoval = removal})
         self.halves[index] = {world = world, crates = {}, highest = 0, pane = index}
         self:reach(world, {pane = index})
     end
@@ -193,7 +193,7 @@ function InternalEdges:codeText()
     local velocity = self.direction * self.speed
     return table.concat({
         string.format('local floor = physics3d.newMesh(positions, indices)  -- %d triangles of %.0f cm.', self.triangles, self.cell * 100),
-        'local world = physics3d.newWorld({enhancedInternalEdgeRemoval = true})',
+        'local world = physics3d.world(scene.world(self), {enhancedInternalEdgeRemoval = true})',
         "world:addBody({type = 'static', shape = floor})",
         string.format('world:addBody({shape = physics3d.newBox({0.4, 0.4, 0.4}), friction = %.2f,', self.friction),
         string.format('    linearVelocity = m.vec3(%.2f, 0, %.2f)})', velocity.x, velocity.z),

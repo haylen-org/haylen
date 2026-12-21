@@ -6,6 +6,7 @@ local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
 local profiler = require('haylen.debug')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Look = require('categories.physics-2d.look')
@@ -71,7 +72,7 @@ function Raycasts:enter()
 end
 
 function Raycasts:build()
-    self.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
+    self.world = physics2d.world(scene.world(self), {gravity = {0, 0}})
     self.bodies = {}
     local function add(kind, x, y, shape, category, material, name)
         local body = self.world:addBody({type = kind, shape = shape, category = category, position = {x, y}})

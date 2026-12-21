@@ -4,6 +4,7 @@ local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Models = require('harness.models')
@@ -43,7 +44,7 @@ ManyNodes.flockColor = '#FF6FDCA0'
 ManyNodes.birdColor = '#FFFFC93C'
 
 function ManyNodes:enter()
-    self.tree = nodes3d.newTree()
+    self.tree = nodes3d.tree(scene.world(self))
     self.results = Results(self.entry.code)
     self.speed = 1.5
     self.turn = 0

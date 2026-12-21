@@ -14,7 +14,8 @@ class PhysicsSenses2DLuaTest : public ::testing::Test {
         fixture.runLua(R"(
             physics2d = require('haylen.physics2d')
             ai = require('haylen.ai')
-            world = physics2d.newWorld({gravity = {0, 0}})
+            nodesWorld = require('haylen.nodes').newWorld()
+            world = physics2d.world(nodesWorld, {gravity = {0, 0}})
             guard = world:addBody({type = 'kinematic', shape = physics2d.newBox({20, 20})})
             player = world:addBody({type = 'kinematic', position = {200, 0}, shape = physics2d.newBox({20, 40}), category = 2})
         )");

@@ -5,6 +5,7 @@ local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 
@@ -67,7 +68,7 @@ function OrbitView.actions(options)
     return actions
 end
 
--- The table `options` takes the number of `panes`, one by default, the `bounds`, the box of the subject that the cameras frame, the `yaw` around the vertical and the `pitch` that the camera looks down at the start in radians, the fixed `distance` of a test that measures what the camera sees at a known distance, and the height of the `caption` that each pane keeps over its view in the units of the screen, none by default. Each pane of `panes` holds its `world`, its `sky` light, its `sun`, its camera `eye`, the `rect` of the screen it covers, the `view` under its caption that the camera draws into and the `free` part of the view that the overlays leave.
+-- The table `options` takes the `owner` of the worlds of the panes, such as the scene of the test, the number of `panes`, one by default, the `bounds`, the box of the subject that the cameras frame, the `yaw` around the vertical and the `pitch` that the camera looks down at the start in radians, the fixed `distance` of a test that measures what the camera sees at a known distance, and the height of the `caption` that each pane keeps over its view in the units of the screen, none by default. Each pane of `panes` holds its `place`, the world of nodes that the owner holds, its render `world`, its `sky` light, its `sun`, its camera `eye`, the `rect` of the screen it covers, the `view` under its caption that the camera draws into and the `free` part of the view that the overlays leave.
 function OrbitView:init(options)
     options = options or {}
     self.yaw = options.yaw or math.rad(-25)
@@ -78,9 +79,9 @@ function OrbitView:init(options)
     self.covers = {}
     self.panes = {}
     for index = 1, options.panes or 1 do
-        local world, sky, sun = OrbitView.newWorld(self.yaw)
+        local world, sky, sun, place = OrbitView.newWorld(self.yaw, options.owner)
         local eye = OrbitView.newEye()
-        self.panes[index] = {world = world, sky = sky, sun = sun, eye = eye, ownRig = false}
+        self.panes[index] = {place = place, world = world, sky = sky, sun = sun, eye = eye, ownRig = false}
     end
     self.press = nil
     self.pinch = nil
@@ -92,12 +93,13 @@ function OrbitView:init(options)
     end
 end
 
--- A render world under the light rig of the panes for a camera that starts at the yaw, with its sky and its sun. A test whose scenes show other worlds, such as a scene that it pushes, makes them with it, so every world of the stage looks alike.
-function OrbitView.newWorld(yaw)
-    local world = graphics3d.newRenderWorld()
+-- A world of nodes that the owner holds, whose render world stands under the light rig of the panes for a camera that starts at the yaw, with its sky and its sun, which it returns with the world of nodes. The trees of that world show their meshes in the render world and build their bodies in its physics world. A test whose scenes show other worlds, such as a scene that it pushes, makes them with it, so every world of the stage looks alike.
+function OrbitView.newWorld(yaw, owner)
+    local place = nodes.newWorld({owner = owner})
+    local world = graphics3d.renderWorld(place)
     local sky = world:addLight({type = 'hemisphere', color = OrbitView.skyColor, groundColor = OrbitView.groundColor, intensity = OrbitView.skyIntensity})
     local sun = world:addLight({type = 'directional', color = OrbitView.sunColor, intensity = OrbitView.sunIntensity, direction = OrbitView.sunDirection(yaw), castsShadows = true, shadowCascades = 2, shadowDistance = 30})
-    return world, sky, sun
+    return world, sky, sun, place
 end
 
 -- A camera of the conventions of the panes: a field of view of 40 degrees, the exposure and the tone mapping of the stage, ambient occlusion and the backdrop of the stage as the background image of its view. The table `options` takes the other properties of a camera, such as `fieldOfView` or `post`. A test that shows a world through cameras of its own, such as one that follows a car, makes them with it, so every view of the stage looks alike.

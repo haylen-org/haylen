@@ -25,6 +25,8 @@ class NodeTree3D final : public nodes::NodeTree {
     };
 
   public:
+    static constexpr nodes::Dimension kDimension = nodes::Dimension::ThreeD;
+
     // The floats of one node in `writeTransforms` and `readTransforms`: the position and the rotation as `x`, `y`, `z` and `w`.
     static constexpr std::size_t kTransformFloats = 7;
 
@@ -37,7 +39,7 @@ class NodeTree3D final : public nodes::NodeTree {
     [[nodiscard]] static std::shared_ptr<NodeTree3D> create();
 
     [[nodiscard]] nodes::Dimension getDimension() const noexcept override {
-        return nodes::Dimension::ThreeD;
+        return kDimension;
     }
 
     // Adds a node at the root, after the roots the tree has, or under a parent of this tree. Throws `std::length_error` past `kMaxNodes` nodes and `std::invalid_argument` for a rotation without a length.

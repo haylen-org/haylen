@@ -51,9 +51,11 @@ print(worldX, worldY, x1, y1, x2, y2)
 World units have no fixed size, so an app picks what one unit means, such as one pixel of its art. Physics needs meters, so each world of `haylen.physics2d` converts world units to meters with its `pixelsPerMeter` scale, 64 by default. Every value that physics takes and returns stays in world units, so a game keeps one set of numbers. The [physics guide](physics.md#units-and-scale) lists every quantity with its unit.
 
 ```lua
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 
-local world = physics2d.newWorld({pixelsPerMeter = 32})
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld, {pixelsPerMeter = 32})
 print(world.pixelsPerMeter) -- 32
 ```
 

@@ -8,7 +8,9 @@
 
 #include "2d/physics/BodyComponent2D.hpp"
 #include "2d/physics/TreeWorlds2D.hpp"
+#include "2d/physics/WorldPart2D.hpp"
 #include "2d/physics/box2d/Backend2D.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
@@ -21,6 +23,7 @@
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 
 namespace haylen::physics2d {
 
@@ -71,27 +74,35 @@ void Physics2DPlugin::stop(core::Engine&) {
     jobs = nullptr;
 }
 
-std::shared_ptr<World2D> Physics2DPlugin::createWorld(const WorldSettings2D& settings) {
-    return createWorld(settings, backends.getSelected());
+std::shared_ptr<World2D> Physics2DPlugin::getWorld(nodes::World& world) {
+    if (std::shared_ptr<World2D> found = findWorld(world)) {
+        return found;
+    }
+
+    return createWorld(world, defaults);
 }
 
-std::shared_ptr<World2D> Physics2DPlugin::createWorld(const WorldSettings2D& settings, Backend2D& backend) {
+std::shared_ptr<World2D> Physics2DPlugin::createWorld(nodes::World& world, const WorldSettings2D& settings) {
+    return createWorld(world, settings, backends.getSelected());
+}
+
+std::shared_ptr<World2D> Physics2DPlugin::createWorld(nodes::World& world, const WorldSettings2D& settings, Backend2D& backend) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world.getTree<nodes2d::NodeTree2D>();
     pruneWorlds();
-    std::shared_ptr<World2D> world = std::make_shared<World2D>(settings, backend, jobs);
-    worlds.emplace_back(world);
-    return world;
+    auto made = std::make_shared<World2D>(settings, backend, jobs);
+    world.setPart(kWorldPart, std::make_unique<WorldPart2D>(made));
+    worlds.emplace_back(made);
+    treeWorlds->attach(tree, made);
+    return made;
 }
 
-void Physics2DPlugin::attachTree(const std::shared_ptr<nodes2d::NodeTree2D>& tree, const std::shared_ptr<World2D>& world) {
-    treeWorlds->attach(tree, world);
-}
+std::shared_ptr<World2D> Physics2DPlugin::findWorld(const nodes::World& world) const {
+    const auto* part = static_cast<const WorldPart2D*>(world.findPart(kWorldPart));
+    if (part == nullptr || part->getWorld()->isDestroyed()) {
+        return nullptr;
+    }
 
-void Physics2DPlugin::detachTree(const nodes2d::NodeTree2D& tree) {
-    treeWorlds->detach(tree);
-}
-
-std::shared_ptr<World2D> Physics2DPlugin::findTreeWorld(const nodes2d::NodeTree2D& tree) const {
-    return treeWorlds->find(tree);
+    return part->getWorld();
 }
 
 std::shared_ptr<const nodes::ComponentType> Physics2DPlugin::getBodyType() const noexcept {
@@ -113,29 +124,6 @@ void Physics2DPlugin::pruneWorlds() {
         return world == nullptr || world->isDestroyed();
     });
     // clang-format on
-}
-
-Physics2DPlugin::OwnedWorld::OwnedWorld(const std::shared_ptr<World2D>& owned) : world(owned) {}
-
-void Physics2DPlugin::OwnedWorld::disconnect() {
-    if (const std::shared_ptr<World2D> owned = world.lock()) {
-        owned->destroy();
-    }
-
-    world.reset();
-}
-
-bool Physics2DPlugin::OwnedWorld::isConnected() const noexcept {
-    const std::shared_ptr<World2D> owned = world.lock();
-    return owned != nullptr && !owned->isDestroyed();
-}
-
-void Physics2DPlugin::OwnedWorld::setBlocked(bool value) {
-    blocked = value;
-}
-
-bool Physics2DPlugin::OwnedWorld::isBlocked() const noexcept {
-    return blocked;
 }
 
 void Physics2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {

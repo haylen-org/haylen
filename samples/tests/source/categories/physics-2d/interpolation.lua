@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Look = require('categories.physics-2d.look')
@@ -13,7 +14,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local Interpolation = haylen.class('Interpolation', PhysicsTest)
 
 Interpolation.code = [[
-local world = physics2d.newWorld({interpolate = true})
+local world = physics2d.world(scene.world(self), {interpolate = true})
 local position, rotation = ball:renderTransform()  -- Between the last two steps.
 haylen.setTimeScale(0.1)  -- Slow motion, with several frames for each fixed step.]]
 
@@ -79,7 +80,7 @@ function Interpolation:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self, interpolate = true})
+    self.world = physics2d.world(scene.world(self), {interpolate = true})
     local pivot, hub = Interpolation.pivot, Interpolation.hub
     local ball = physics2d.newCircle(Interpolation.radius)
     self.pendulum = self.world:addBody({shape = ball, density = 2, position = {pivot[1] + Interpolation.length, pivot[2]}})

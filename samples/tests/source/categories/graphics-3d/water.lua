@@ -2,6 +2,7 @@
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -43,7 +44,7 @@ graphics3d.setWaves(sea, waves, world.time)
 local height, normal = waves:sample(m.vec2(x, z), world.time)]]
 
 function Water:enter()
-    self.world = graphics3d.newRenderWorld()
+    self.world = graphics3d.renderWorld(scene.world(self))
     self.sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
     self.sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
     self.sea:set('water_surface', {0.05, 0.25, 1.5, 0.4})

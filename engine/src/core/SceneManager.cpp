@@ -16,6 +16,8 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "haylen/platform/Accessibility.hpp"
 
 namespace haylen::core {
@@ -280,6 +282,10 @@ void SceneManager::startLoad(const std::shared_ptr<Scene>& scene, Variant parame
     auto load = std::make_shared<SceneLoad>(*engine, std::move(parameters));
     scene->state = Scene::State::Loading;
     scene->loading = load;
+    if (nodes::NodesPlugin* nodes = engine->findService<nodes::NodesPlugin>()) {
+        scene->world = nodes->createWorld();
+    }
+
     publish<SceneLoading>(*scene);
 
     if (scene->loading != load) {
@@ -1012,6 +1018,16 @@ void SceneManager::unloadScene(const std::shared_ptr<Scene>& scene) {
 
     scene->lifetime.restart();
     scene->connections.clear();
+    if (const std::shared_ptr<nodes::World> world = std::exchange(scene->world, {})) {
+        try {
+            world->destroy();
+        } catch (...) {
+            if (!failure) {
+                failure = std::current_exception();
+            }
+        }
+    }
+
     scene->state = Scene::State::Unloaded;
 
     if (failure) {
@@ -1045,6 +1061,7 @@ void SceneManager::retire(const std::shared_ptr<Scene>& scene) {
 
 void SceneManager::coverScene(const std::shared_ptr<Scene>& scene) {
     scene->state = Scene::State::Covered;
+    setWorldPaused(*scene, true);
     const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
     scene->pause(*engine);
 
@@ -1055,11 +1072,18 @@ void SceneManager::coverScene(const std::shared_ptr<Scene>& scene) {
 
 void SceneManager::uncoverScene(const std::shared_ptr<Scene>& scene) {
     scene->state = Scene::State::Entering;
+    setWorldPaused(*scene, false);
     const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
     scene->resume(*engine);
 
     if (scene->state == Scene::State::Entering) {
         publish<SceneResumed>(*scene);
+    }
+}
+
+void SceneManager::setWorldPaused(const Scene& scene, bool value) noexcept {
+    if (scene.world) {
+        scene.world->setPaused(value);
     }
 }
 

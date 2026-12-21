@@ -21,7 +21,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/nodes/NodesPlugin.hpp"
 #include "nodes/NodeBinding.hpp"
 
 namespace haylen::lua::nodes2d {
@@ -30,6 +29,10 @@ using haylen::nodes2d::Node2D;
 using haylen::nodes2d::NodeProperties2D;
 using haylen::nodes2d::NodeTree2D;
 using lua::nodes::NodeBinding;
+
+void Nodes2DBinding::emplaceTree(lua_State* L, const std::shared_ptr<haylen::nodes::NodeTree>& tree) {
+    lua::Userdata::emplace<NodeTree2D>(L, std::static_pointer_cast<NodeTree2D>(tree));
+}
 
 void Nodes2DBinding::emplaceNode(lua_State* L, const haylen::nodes::Node& node) {
     lua::Userdata::emplace<Node2D>(L, Node2D::from(node));
@@ -72,12 +75,9 @@ haylen::nodes::Node Nodes2DBinding::buildNode(lua_State* L, haylen::nodes::NodeT
     return parent.isValid() ? tree2d.add(Node2D::from(parent), properties) : tree2d.add(properties);
 }
 
-// The trees of the state are trees of the nodes plugin, whose components run with the frames.
-int Nodes2DBinding::newTree(lua_State* L) {
-    std::shared_ptr<NodeTree2D> tree = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().createTree<NodeTree2D>();
-    NodeTree2D& created = *tree;
-    lua::Userdata::emplace<NodeTree2D>(L, std::move(tree));
-    NodeBinding::addTree(L, created);
+// Returns the tree of 2D nodes of a world with `tree(world)`, which the world makes the first time it is asked for and whose components run with the frames while the world is not paused.
+int Nodes2DBinding::tree(lua_State* L) {
+    NodeBinding::pushWorldTree(L, 1, haylen::nodes::Dimension::TwoD);
     return 1;
 }
 
@@ -127,7 +127,7 @@ int Nodes2DBinding::treeReadTransforms(lua_State* L) {
 
 int Nodes2DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newTree", &lua::Binding::native<&newTree>},
+        {"tree", &lua::Binding::native<&tree>},
         {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
@@ -135,7 +135,7 @@ int Nodes2DBinding::open(lua_State* L) {
 }
 
 void Nodes2DBinding::install(lua_State* L) {
-    NodeBinding::install(L, haylen::nodes::Dimension::TwoD, {.emplaceNode = &emplaceNode, .testNode = &testNode, .testTree = &testTree});
+    NodeBinding::install(L, haylen::nodes::Dimension::TwoD, {.emplaceTree = &emplaceTree, .emplaceNode = &emplaceNode, .testNode = &testNode, .testTree = &testTree});
 
     lua::ClassBuilder<NodeTree2D> trees(L);
     NodeBinding::addTreeMembers(trees);

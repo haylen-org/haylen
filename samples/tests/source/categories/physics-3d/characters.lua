@@ -39,7 +39,7 @@ function Characters:enter()
     local visor = physics3d.newBox({0.36, 0.14, 0.14})
     self.halves = {}
     for index = 1, 2 do
-        local world = physics3d.newWorld({owner = self})
+        local world = physics3d.world(self:nodesWorld(index))
         local floor, statics = Characters.course(world)
         local half = {world = world, floor = floor, statics = statics, pane = index}
         half.lift = world:addBody({type = 'kinematic', shape = physics3d.newBox({1.6, 0.2, 2}), position = {3.2, 0.8, 0}})

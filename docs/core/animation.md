@@ -19,9 +19,11 @@ local animation2d = require('haylen.animation2d')
 local animation3d = require('haylen.animation3d')
 local assets = require('haylen.assets')
 local gltf = require('haylen.gltf')
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
 local cutout = animation2d.animator(puppet:addComponent('animator2d', {clip = 'walk', loop = 'loop'}))
 cutout.skeleton = assets.load('animation/puppet.skeleton')
@@ -101,16 +103,19 @@ local graph = animation.newStateGraph({
         {from = 'aim', to = 'rest', when = 'not aiming', fade = 0.1},
     },
 })
-local tree = nodes2d.newTree()
-local puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
-local animator = animation2d.animator(puppet:addComponent('animator2d'))
-animator.skeleton = assets.load('animation/puppet.skeleton')
-animator:addLayer('arms', {clip = 'rest'})
-local legs = graph:newPlayer(animator)
-local arms = graph:newPlayer(animator, {layer = 'arms'})
-arms:enter('rest')
+local tree, puppet, animator, legs, arms
 
 scene.push({
+    enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
+        animator = animation2d.animator(puppet:addComponent('animator2d'))
+        animator.skeleton = assets.load('animation/puppet.skeleton')
+        animator:addLayer('arms', {clip = 'rest'})
+        legs = graph:newPlayer(animator)
+        arms = graph:newPlayer(animator, {layer = 'arms'})
+        arms:enter('rest')
+    end,
     update = function(self, dt)
         legs:set('moving', true)
         arms:set('aiming', true)

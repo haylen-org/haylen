@@ -48,11 +48,11 @@ ManyBodies3D.actions = {
 function ManyBodies3D:enter()
     local reach = ManyBodies3D.half + ManyBodies3D.wall
     self:look({bounds = m.box3d({-reach, 0, -reach}, {reach, ManyBodies3D.wallHeight, reach})})
-    self.world = physics3d.newWorld({owner = self, interpolate = true, maxBodies = ManyBodies3D.maximum + 64, maxBodyPairs = 131072, maxContactConstraints = 65536})
+    -- The world of the pane holds the render world of the stage, so the tree of the toys shows its meshes there and builds its bodies in the physics world of the same world.
+    local place = self:nodesWorld()
+    self.world = physics3d.world(place, {interpolate = true, maxBodies = ManyBodies3D.maximum + 64, maxBodyPairs = 131072, maxContactConstraints = 65536})
     self:buildBin()
-    self.tree = nodes3d.newTree()
-    physics3d.attachTree(self.tree, self.world)
-    graphics3d.attachTree(self.tree, self:renderWorld())
+    self.tree = nodes3d.tree(place)
     self:makeKinds()
     self.flash = self:renderWorld():add({mesh = shapes.sphere(1), materials = {graphics3d.newMaterial({model = 'unlit', alphaMode = 'blend', baseColor = m.color(Stage3D.palette.accent.color)})}, castsShadows = false, visible = false})
 
@@ -238,9 +238,9 @@ end
 -- The card follows the count of toys on screen.
 function ManyBodies3D:showCode()
     local lines = {
-        'local world = physics3d.newWorld({interpolate = true, maxBodyPairs = 131072})',
-        'physics3d.attachTree(tree, world)',
-        'graphics3d.attachTree(tree, view)',
+        'local world = physics3d.world(scene.world(self), {interpolate = true, maxBodyPairs = 131072})',
+        'local view = graphics3d.renderWorld(scene.world(self))',
+        'local tree = nodes3d.tree(scene.world(self))',
         'local toy = tree:add({position = spout, rotation = turn})',
         "toy:addComponent('body3d', {shape = 'capsule', size = m.vec3(0.28, 0.52, 0.28), friction = 0.5})",
         string.format("graphics3d.setMesh(toy:addComponent('mesh3d', {tint = red}), pill, {plastic})  -- %s toys.", Readout.count(#self.toys)),

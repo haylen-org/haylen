@@ -5,6 +5,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -16,7 +17,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local Planets = haylen.class('Planets', PhysicsTest)
 
 Planets.code = [[
-local world = physics2d.newWorld({gravity = {0, 0}})
+local world = physics2d.world(scene.world(self), {gravity = {0, 0}})
 world:addForceField({kind = 'radial', position = {-330, 40}, radius = 560, strength = 1400,
     falloff = 'inverseSquare', minDistance = 120})
 local speed = math.sqrt(1400 * 120 ^ 2 / distance)  -- The speed of a circular orbit.
@@ -72,7 +73,7 @@ function Planets:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
+    self.world = physics2d.world(scene.world(self), {gravity = {0, 0}})
     self.planets, self.orbiters, self.ships = {}, {}, {}
     self.crashed, self.lost, self.steps = 0, 0, 0
 

@@ -255,7 +255,8 @@ TEST_F(Component3DTest, RunsInThePhasesOfThePluginByTheProcessModeOfTheTree) {
     })};
     // clang-format on
     nodes::NodesPlugin& plugin = app.engine().getService<nodes::NodesPlugin>();
-    const std::shared_ptr<NodeTree3D> tree = plugin.createTree<NodeTree3D>();
+    const std::shared_ptr<nodes::World> world = plugin.createWorld();
+    const std::shared_ptr<NodeTree3D> tree = world->getTree<NodeTree3D>();
     const Node3D node = tree->add({.name = "wheel"});
     const Node3D child = node.add({.position = {1.0F, 0.0F, 0.0F}});
     (void)node.addComponent(plugin.getComponentTypes().find("spinner"), {{"speed", 6.0F}});

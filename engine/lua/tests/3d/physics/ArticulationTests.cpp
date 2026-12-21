@@ -15,8 +15,10 @@ TEST_F(Articulation3DLuaTest, SwingsATreeOfLinksWhoseJointsStayClosed) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         m = require('haylen.math')
-        world = physics3d.newWorld()
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         links = {}
         for index = 1, 6 do
             local top = 5 - 0.5 * (index - 1)
@@ -44,7 +46,9 @@ TEST_F(Articulation3DLuaTest, HangsFromABodyFallsAsleepAndPlacesItsFreeRoot) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
         crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 0.5, 0}, mass = 50})
         arm = world:addArticulation({parent = crate, links = {{joint = 'revolute', shape = physics3d.newBox({1, 0.1, 0.1}), position = {1, 1.2, 0}, mass = 2, point = {0.5, 1.2, 0}, axis = {0, 1, 0}, damping = 5, stiffness = 50}}})
@@ -68,7 +72,9 @@ TEST_F(Articulation3DLuaTest, SinksTheBoatItRidesAndSwingsOnPlatformsAndWalls) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         boat = world:addBody({shape = physics3d.newBox({4, 1, 2}), mass = 100, linearDamping = 0, angularDamping = 0})
         crane = world:addArticulation({parent = boat, links = {{joint = 'fixed', shape = physics3d.newBox({0.2, 2, 0.2}), position = {0, 1.5, 0}, mass = 25, point = {0, 0.5, 0}}}})
         platform = world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 0.2, 1}), position = {10, 5, 0}})
@@ -96,7 +102,9 @@ TEST_F(Articulation3DLuaTest, RaisesOnBadOptionsWrongJointsAndOnceItIsGone) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         arm = world:addArticulation({links = {{joint = 'revolute', shape = physics3d.newBox({1, 0.1, 0.1}), position = {0.5, 0, 0}, axis = {0, 0, 1}, stiffness = 20}}})
     )");
     // clang-format on

@@ -1,6 +1,8 @@
 #include "2d/physics/Physics2DBinding.hpp"
 
+#include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 #include "2d/physics/AssemblyBinding.hpp"
@@ -19,6 +21,7 @@
 #include "2d/physics/WorldBinding.hpp"
 #include "2d/physics/WorldRaycastBinding.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
@@ -26,7 +29,9 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "runtime/Owners.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/nodes/World.hpp"
+#include "nodes/WorldBinding.hpp"
 
 namespace haylen::lua::physics2d {
 
@@ -82,37 +87,49 @@ void Physics2DBinding::setNumber(lua_State* L, const char* name, float value) {
     lua_setfield(L, -2, name);
 }
 
-// Creates a world with `newWorld({gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, backend, owner, ...})`, stepped on the job system of the engine, whose backend is the selected one unless `backend` names another. Its owner ends it, as `world:destroy()` does.
-int Physics2DBinding::newWorld(lua_State* L) {
+// Returns the 2D physics world of a world with `world(world, {gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, backend, ...})`, which the world makes the first time it is asked for, and again once it was destroyed, with the settings of `haylen.json` and the options, stepped on the job system of the engine, whose backend is the selected one unless `backend` names another. It ends with the world, and options for a world that already has a physics world raise an error.
+int Physics2DBinding::world(lua_State* L) {
+    haylen::nodes::World& nodesWorld = lua::nodes::WorldBinding::check(L, 1);
     haylen::physics2d::Physics2DPlugin& physics = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>();
-    haylen::physics2d::WorldSettings2D settings = physics.getDefaultSettings();
-    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kWorldFields});
-    if (fields) {
-        fields->read("gravity", settings.gravity);
-        fields->read("pixelsPerMeter", settings.pixelsPerMeter);
-        fields->read("subSteps", settings.subSteps);
-        fields->read("threads", settings.threads);
-        fields->read("continuous", settings.continuous);
-        fields->read("sleepEnabled", settings.sleepEnabled);
-        fields->read("interpolate", settings.interpolate);
-        fields->read("contactHertz", settings.contactHertz);
-        fields->read("contactDampingRatio", settings.contactDampingRatio);
-        fields->read("contactPushSpeed", settings.contactPushSpeed);
-        fields->read("maxLinearSpeed", settings.maxLinearSpeed);
-        fields->read("restitutionThreshold", settings.restitutionThreshold);
-        fields->read("hitThreshold", settings.hitThreshold);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kWorldFields});
+    std::shared_ptr<haylen::physics2d::World2D> held = physics.findWorld(nodesWorld);
+    if (held && fields) {
+        throw std::logic_error("The world already has a 2D physics world. Destroy it with \"destroy\" before you give the world one with other options.");
     }
 
-    haylen::physics2d::Backend2D& backend = readBackend(L, 1);
-    const int owner = lua::Owners::pushOwner(L, fields);
-    const std::shared_ptr<haylen::physics2d::World2D> world = physics.createWorld(settings, backend);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, std::make_shared<haylen::physics2d::Physics2DPlugin::OwnedWorld>(world));
-        lua_remove(L, owner);
+    if (held && lua::nodes::WorldBinding::pushPart(L, nodesWorld, haylen::physics2d::Physics2DPlugin::kWorldPart)) {
+        if (lua::Userdata::checkShared<haylen::physics2d::World2D>(L, -1) == held) {
+            return 1;
+        }
+
+        lua_pop(L, 1);
     }
 
-    lua::Userdata::emplace<haylen::physics2d::World2D>(L, world);
+    if (!held) {
+        haylen::physics2d::WorldSettings2D settings = physics.getDefaultSettings();
+        if (fields) {
+            fields->read("gravity", settings.gravity);
+            fields->read("pixelsPerMeter", settings.pixelsPerMeter);
+            fields->read("subSteps", settings.subSteps);
+            fields->read("threads", settings.threads);
+            fields->read("continuous", settings.continuous);
+            fields->read("sleepEnabled", settings.sleepEnabled);
+            fields->read("interpolate", settings.interpolate);
+            fields->read("contactHertz", settings.contactHertz);
+            fields->read("contactDampingRatio", settings.contactDampingRatio);
+            fields->read("contactPushSpeed", settings.contactPushSpeed);
+            fields->read("maxLinearSpeed", settings.maxLinearSpeed);
+            fields->read("restitutionThreshold", settings.restitutionThreshold);
+            fields->read("hitThreshold", settings.hitThreshold);
+        }
+
+        held = physics.createWorld(nodesWorld, settings, readBackend(L, 2));
+    }
+
+    lua::Userdata::emplace<haylen::physics2d::World2D>(L, held);
     WorldBinding::resetState(L, -1);
+    BodyComponent2DBinding::addWorld(L, -1);
+    lua::nodes::WorldBinding::keepPart(L, nodesWorld, haylen::physics2d::Physics2DPlugin::kWorldPart, -1);
     return 1;
 }
 
@@ -154,7 +171,7 @@ int Physics2DBinding::getCategories(lua_State* L) {
 
 int Physics2DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newWorld", &lua::Binding::native<&newWorld>}, {"backends", &lua::Binding::native<&getBackends>}, {"category", &lua::Binding::native<&getCategory>}, {"categories", &lua::Binding::native<&getCategories>}, {nullptr, nullptr},
+        {"world", &lua::Binding::native<&world>}, {"backends", &lua::Binding::native<&getBackends>}, {"category", &lua::Binding::native<&getCategory>}, {"categories", &lua::Binding::native<&getCategories>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     DestructionBinding::addFunctions(L);

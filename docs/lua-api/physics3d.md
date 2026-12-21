@@ -12,7 +12,7 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`physics3d.newWorld(options)`](#physics3dnewworldoptions) | A [`PhysicsWorld3D`](#physicsworld3d) | [PhysicsWorld3D](#physicsworld3d) |
+| [`physics3d.world(world, options)`](#physics3dworldworld-options) | The [`PhysicsWorld3D`](#physicsworld3d) of a world | [PhysicsWorld3D](#physicsworld3d) |
 | [`physics3d.backends()`](#physics3dbackends) | The names of the registered backends | [Backends and categories](#backends-and-categories) |
 | [`physics3d.category(name)`](#physics3dcategoryname) | The bit of a collision category | [Backends and categories](#backends-and-categories) |
 | [`physics3d.categories()`](#physics3dcategories) | The names of the collision categories | [Backends and categories](#backends-and-categories) |
@@ -44,8 +44,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.newSoftSphere(options)`](#physics3dnewsoftsphereoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.newSoftBodyShape(options)`](#physics3dnewsoftbodyshapeoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.newSoftBodyShapeAsync(options)`](#physics3dnewsoftbodyshapeasyncoptions) | A promise of a `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
-| [`physics3d.attachTree(tree, world)`](#physics3dattachtreetree-world) | Nothing | [Vehicle3D](#vehicle3d) |
-| [`physics3d.detachTree(tree)`](#physics3ddetachtreetree) | Nothing | [Vehicle3D](#vehicle3d) |
 | [`physics3d.body(component)`](#physics3dbodycomponent) | A [`Body3D`](#body3d) or `nil` | [The body component](#the-body-component) |
 | [`physics3d.vehicle(component)`](#physics3dvehiclecomponent) | A [`Vehicle3D`](#vehicle3d) | [Vehicle3D](#vehicle3d) |
 
@@ -55,12 +53,12 @@ Every distance and position is in meters, every speed in meters per second, ever
 
 ### The body component
 
-The `body3d` component of a [3D node](nodes.md#component) builds a rigid body at the place of its node in the world that its tree is attached to with [`physics3d.attachTree`](#physics3dattachtreetree-world). A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built, unless the property `sync` chooses the other way. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
+The `body3d` component of a [3D node](nodes.md#component) builds a rigid body at the place of its node in the physics world of the [world](nodes.md#world) of its tree, which [`physics3d.world`](#physics3dworldworld-options) gives. A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built, unless the property `sync` chooses the other way. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
 
 ```lua
-local tree = nodes3d.newTree()
-physics3d.attachTree(tree, world)
-local ball = tree:add({position = m.vec3(0, 4, 0)}):addComponent('body3d', {shape = 'sphere', size = m.vec3(0.5, 0.5, 0.5), restitution = 0.6})
+local world = scene.world(self)
+physics3d.world(world, {gravity = {0, -9.81, 0}})
+local ball = nodes3d.tree(world):add({position = m.vec3(0, 4, 0)}):addComponent('body3d', {shape = 'sphere', size = m.vec3(0.5, 0.5, 0.5), restitution = 0.6})
 ```
 
 #### physics3d.body(component)
@@ -217,10 +215,12 @@ These functions name the backends that simulate worlds and the collision categor
 Returns the names of the registered backends in alphabetical order, such as `{'jolt'}`. The built-in backend is `jolt`, and a C++ plugin may register and select another one, as the [guide](../3d/physics.md#backends) explains. A world and a shape take the selected backend unless the option `backend` names another, so one app simulates some worlds with one backend and others with another, each world with shapes of its own backend.
 
 ```lua
+local nodes = require('haylen.nodes')
 local physics3d = require('haylen.physics3d')
 
 print(table.concat(physics3d.backends(), ', ')) -- acme, jolt
-local world = physics3d.newWorld({backend = 'acme'})
+local nodesWorld = nodes.newWorld()
+local world = physics3d.world(nodesWorld, {backend = 'acme'})
 local crate = physics3d.newBox({1, 1, 1}, {backend = 'acme'})
 world:addBody({shape = crate, position = {0, 2, 0}})
 ```
@@ -241,9 +241,11 @@ Returns the names of the categories of `physics3d.categories` in `haylen.json`, 
 
 A `PhysicsWorld3D`, named `haylen.PhysicsWorld3D` in messages, holds the bodies of a 3D simulation and moves them when the app steps it. Every member of a destroyed world, but `destroyed` and `destroy`, raises `The 3D physics world was destroyed.`. The world keeps every helper that it makes, a ray or shape cast, a force field, a grabber, a character, a vehicle, a boat, a ragdoll, a chain or the physics of a glTF document, until the helper is destroyed or the world ends, so a helper acts while the app keeps no handle of it, and the `valid` of the helper turns false after either.
 
-### physics3d.newWorld(options)
+### physics3d.world(world, options)
 
-Creates an empty world and returns it. Its settings start from the `physics3d` section of `haylen.json`, and the table `options`, which is optional, changes any of them for this world. An unknown key raises `Unknown option "<key>".`, and a value out of its range raises a sentence that names it, such as `The value of "velocitySteps" must be from 2 to 64.`.
+Returns the 3D physics world of the [`World`](nodes.md#world) `world`, which a scene owns and [`scene.world`](scene.md#sceneworldscene) returns. The first call makes it empty, with the settings of the `physics3d` section of `haylen.json` that the table `options` changes, and later calls return the same object. The 3D tree of the world builds the [`body3d`](#the-body-component) and `vehicle3d` components of its nodes in it. The table `options` is optional, an unknown key raises `Unknown option "<key>".`, and a value out of its range raises a sentence that names it, such as `The value of "velocitySteps" must be from 2 to 64.`.
+
+A call with options while the physics world lives raises `The world already has a 3D physics world. Destroy it with "destroy" before you give the world one with other options.`. After [`world:destroy()`](#worlddestroy), the next call makes a new physics world with its own options. A destroyed world of nodes raises the sentence of [`World`](nodes.md#world).
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -265,12 +267,19 @@ Creates an empty world and returns it. Its settings start from the `physics3d` s
 | `interpolate` | boolean | `false` | Whether the world keeps the transforms of the last two steps of the bodies that move, so they draw smoothly between fixed steps. |
 | `enhancedInternalEdgeRemoval` | boolean | `false` | Whether new bodies slide smoothly over the edges inside meshes unless they set their own. |
 | `backend` | string | The selected backend | The name of the [backend](#backends-and-categories) that simulates the world, which takes only shapes of that backend. A name that no backend has raises `No 3D physics backend is named "<name>". The registered backends are "<names>".`. |
-| `owner` | table or userdata | The default owner | What the world belongs to. The world ends with its owner. |
 
 ```lua
 local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
 
-local moon = physics3d.newWorld({gravity = {0, -1.62, 0}, velocitySteps = 12, owner = self})
+scene.push({
+    load = function(self)
+        self.moon = physics3d.world(scene.world(self), {gravity = {0, -1.62, 0}, velocitySteps = 12})
+    end,
+    fixedUpdate = function(self, seconds)
+        self.moon:step(seconds)
+    end,
+})
 ```
 
 ### world:step(seconds)
@@ -1524,11 +1533,12 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 
 ## Vehicle3D
 
-A `Vehicle3D`, named `haylen.Vehicle3D` in messages, is the handle of the `vehicle3d` component of a [3D node](nodes.md#component), a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel3d` component are its wheels. The component builds a [`WheeledVehicle3D`](#wheeledvehicle3d) or a [`TrackedVehicle3D`](#trackedvehicle3d) in the world that its tree is attached to, and after every update of the scene it moves its node to the chassis and poses the children of its wheel nodes, as the [guide](../3d/physics.md#vehicles-made-of-nodes) explains. Two handles compare equal with `==` when they name the same component.
+A `Vehicle3D`, named `haylen.Vehicle3D` in messages, is the handle of the `vehicle3d` component of a [3D node](nodes.md#component), a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel3d` component are its wheels. The component builds a [`WheeledVehicle3D`](#wheeledvehicle3d) or a [`TrackedVehicle3D`](#trackedvehicle3d) in the physics world of the [world](nodes.md#world) of its tree, and after every update of the scene it moves its node to the chassis and poses the children of its wheel nodes, as the [guide](../3d/physics.md#vehicles-made-of-nodes) explains. Two handles compare equal with `==` when they name the same component.
 
 ```lua
-local tree = nodes3d.newTree()
-physics3d.attachTree(tree, world)
+local world = scene.world(self)
+physics3d.world(world)
+local tree = nodes3d.tree(world)
 local bike = tree:add({name = 'bike', position = m.vec3(0, 1, 0)})
 local frame = bike:addComponent('vehicle3d', {size = m.vec3(0.3, 0.5, 1.6), mass = 220, lean = true})
 bike:add({name = 'front', position = m.vec3(0, -0.3, -0.7)}):addComponent('vehicleWheel3d', {radius = 0.33, maxSteerAngle = 0.4})
@@ -1536,14 +1546,6 @@ bike:add({name = 'rear', position = m.vec3(0, -0.3, 0.7)}):addComponent('vehicle
 local ride = physics3d.vehicle(frame)
 ride.forward = 0.5
 ```
-
-### physics3d.attachTree(tree, world)
-
-Attaches the [`NodeTree3D`](nodes3d.md#nodetree3d) `tree` to the [`PhysicsWorld3D`](#physicsworld3d) `world`, in place of the world it had, so the vehicles of the tree build in that world. The attachment ends with the tree, with the world or with `physics3d.detachTree`.
-
-### physics3d.detachTree(tree)
-
-Ends the attachment of `tree`, whose vehicles let their chassis go at the next update and wait for another world.
 
 ### physics3d.vehicle(component)
 
@@ -1595,12 +1597,12 @@ Another key raises `The "vehicleWheel3d" component has no property "<key>".`, a 
 | `leftRatio`, `rightRatio` | number | read and write | The shares of the tracks of a vehicle on tracks, with the meanings of a [`TrackedVehicle3D`](#trackedvehicle3d-properties), `1` by default. |
 | `built` | boolean | read | Whether the vehicle is built in a world. |
 | `rpm` | number | read | The revolutions per minute of the engine, `0` before it builds. |
-| `gear` | integer | read and write | The gear, `0` before it builds. Writing it before it builds raises `The vehicle has not built yet, so it has no gearbox. Attach its tree to a world with "physics3d.attachTree" first.`. |
+| `gear` | integer | read and write | The gear, `0` before it builds. Writing it before it builds raises `The vehicle has not built yet, so it has no gearbox. Give the world of its tree a physics world with "physics3d.world" first.`. |
 | `wheelCount` | integer | read | The number of wheels it built with, `0` before it builds. |
 | `body` | Body3D | read | The chassis, or `nil` before it builds, which belongs to the vehicle as the chassis of a `WheeledVehicle3D` does. |
 | `valid` | boolean | read | Whether the component still lives. |
 
-The inputs belong to the component, so they stay over a rebuild, and an input out of its range raises the sentence of the vehicle of its kind. Reading `body` or a wheel of a vehicle whose tree has no world raises `The vehicle has no world. Attach its tree to a world with "physics3d.attachTree" first.`.
+The inputs belong to the component, so they stay over a rebuild, and an input out of its range raises the sentence of the vehicle of its kind. Reading `body` or a wheel of a vehicle whose world has no physics world raises `The vehicle has no physics world. Give the world of its tree one with "physics3d.world" first.`.
 
 ### Vehicle3D methods
 
@@ -2198,9 +2200,11 @@ Makes a sight on the `Body3D` `body`. The table `options` is optional, and an un
 - A forward of zero raises `The forward direction of a 3D sight must be a vector of finite numbers that is not zero.`.
 
 ```lua
+local nodes = require('haylen.nodes')
 local physics3d = require('haylen.physics3d')
 
-local world = physics3d.newWorld()
+local nodesWorld = nodes.newWorld()
+local world = physics3d.world(nodesWorld)
 local guard = world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 2, 1})})
 local eyes = physics3d.newSight(guard, {angle = math.rad(100), range = 25, eye = {0, 0.8, 0}, mask = 'player', occluders = 'walls'})
 eyes.perception:on('perceived', function(record)
@@ -2315,10 +2319,15 @@ Makes a body and returns it. The table `options` needs `shape`, and every other 
 
 ```lua
 local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
 
-local world = physics3d.newWorld({owner = self})
-world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
-local crate = world:addBody({shape = physics3d.newBox({1, 1, 1}, {density = 600}), position = {0, 4, 0}, friction = 0.6})
+scene.push({
+    load = function(self)
+        local world = physics3d.world(scene.world(self))
+        world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
+        local crate = world:addBody({shape = physics3d.newBox({1, 1, 1}, {density = 600}), position = {0, 4, 0}, friction = 0.6})
+    end,
+})
 ```
 
 ### body:applyForce(force, point, options)
@@ -2860,8 +2869,9 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | Message | Cause |
 | --- | --- |
 | `The 3D physics world was destroyed.` | Raised by [PhysicsWorld3D](#physicsworld3d), as its section explains. |
-| `Unknown option "<key>".` | Raised by `physics3d.newWorld`, as its section explains. |
-| `No 3D physics backend is named "<name>". The registered backends are "<names>".` | Raised by `physics3d.newWorld`, as its section explains. |
+| `Unknown option "<key>".` | Raised by `physics3d.world`, as its section explains. |
+| `No 3D physics backend is named "<name>". The registered backends are "<names>".` | Raised by `physics3d.world`, as its section explains. |
+| `The world already has a 3D physics world. Destroy it with "destroy" before you give the world one with other options.` | Raised by `physics3d.world`, as its section explains. |
 | `A step of a 3D physics world takes a time of zero seconds or more.` | Raised by `world:step`, as its section explains. |
 | `The 3D physics world has no event "<name>". Its events are "contactBegin", "contactPersist", "contactEnd", "hit", "sensorBegin", "sensorEnd", "bodyWake", "bodySleep", "jointBreak" and "destroyed".` | Raised by `world:on`, as its section explains. |
 | `This list of bodies belongs to another 3D physics world.` | Raised by `world:readTransforms`, as its section explains. |
@@ -2956,8 +2966,8 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The "vehicle3d" component has no property "<key>".` | Raised by [The vehicle component](#the-vehicle-component), as its section explains. |
 | `The vehicle of the node "<path>" does not build.` | Raised by [The vehicle component](#the-vehicle-component), as its section explains. |
 | `The "vehicleWheel3d" component has no property "<key>".` | Raised by [The vehicleWheel3d component](#the-vehiclewheel3d-component), as its section explains. |
-| `The vehicle has not built yet, so it has no gearbox. Attach its tree to a world with "physics3d.attachTree" first.` | Raised by [Vehicle3D properties](#vehicle3d-properties), as its section explains. |
-| `The vehicle has no world. Attach its tree to a world with "physics3d.attachTree" first.` | Raised by [Vehicle3D properties](#vehicle3d-properties), as its section explains. |
+| `The vehicle has not built yet, so it has no gearbox. Give the world of its tree a physics world with "physics3d.world" first.` | Raised by [Vehicle3D properties](#vehicle3d-properties), as its section explains. |
+| `The vehicle has no physics world. Give the world of its tree one with "physics3d.world" first.` | Raised by [Vehicle3D properties](#vehicle3d-properties), as its section explains. |
 | `A body of a node needs a component of the type "body3d".` | Raised by `physics3d.body`, as its section explains. |
 | `The "body3d" component has no property "<key>".` | Raised by [Body component properties](#body-component-properties), as its section explains. |
 | `The body of the node "<path>" does not build.` | Raised by [Body component properties](#body-component-properties), as its section explains. |

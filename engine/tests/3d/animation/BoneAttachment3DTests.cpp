@@ -50,8 +50,8 @@ class BoneAttachment3DTest : public ::testing::Test {
         return app.engine().getService<animation3d::Animation3DPlugin>();
     }
 
-    [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree() {
-        return app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
+    [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> getTree() {
+        return world->getTree<nodes3d::NodeTree3D>();
     }
 
     static void expectNear(math::Vec3 actual, math::Vec3 expected) {
@@ -61,11 +61,12 @@ class BoneAttachment3DTest : public ::testing::Test {
     }
 
     test::EngineFixture app;
+    std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
     std::shared_ptr<const Skeleton3D> skeleton = std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Root"}, {.name = "Hand", .parent = 0}});
 };
 
 TEST_F(BoneAttachment3DTest, FollowsItsBoneInTheWorldWithItsOffset) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const Character character = addCharacter(*tree);
     app.frames(30, 1.0 / 60.0);
     expectNear(character.sword.getWorldPosition(), {11.5F, 0.5F, 0.0F});
@@ -86,7 +87,7 @@ TEST_F(BoneAttachment3DTest, FollowsItsBoneInTheWorldWithItsOffset) {
 }
 
 TEST_F(BoneAttachment3DTest, StaysWhereItIsWithoutTheBone) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const Character character = addCharacter(*tree);
     nodes::Component attachment = character.sword.findComponent(plugin().getBoneAttachmentType());
     attachment.set("bone", core::Variant::fromString("Tail"));
@@ -112,7 +113,7 @@ TEST_F(BoneAttachment3DTest, StaysWhereItIsWithoutTheBone) {
 
 // A clone of an animated character shares its skeleton and clips, poses its own copy of the pose from the time of the original, and its attachments follow the bones of the clone.
 TEST_F(BoneAttachment3DTest, AClonedCharacterFollowsItsOwnPose) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const Character character = addCharacter(*tree);
     app.frames(15, 1.0 / 60.0);
 

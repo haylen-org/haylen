@@ -39,10 +39,6 @@ void MeshComponent3D::attach(const std::shared_ptr<nodes3d::NodeTree3D>& tree, c
     attachments->links.push_back({.tree = tree, .world = world});
 }
 
-void MeshComponent3D::detach(const nodes3d::NodeTree3D& tree) {
-    std::erase_if(attachments->links, [&tree](const Attachments::Link& link) { return link.tree.lock().get() == &tree; });
-}
-
 std::shared_ptr<RenderWorld3D> MeshComponent3D::find(const nodes3d::NodeTree3D& tree) const {
     return attachments->find(tree);
 }

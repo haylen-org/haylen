@@ -4,6 +4,7 @@ local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -27,7 +28,7 @@ local trees = world:add({mesh = graphics3d.newImpostorMesh(), materials = {impos
 function Foliage:enter()
     self.time = 0
     self.strength = 0.12
-    self.world = graphics3d.newRenderWorld()
+    self.world = graphics3d.renderWorld(scene.world(self))
     local soil = graphics3d.newMaterial({baseColor = {r = 0.28, g = 0.36, b = 0.16, a = 1}, roughness = 0.95})
     self.world:add({mesh = shapes.floor(60), materials = {soil}})
     self.grass = graphics3d.newMaterial({shader = graphics3d.getShader('foliage'), doubleSided = true})

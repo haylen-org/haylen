@@ -157,7 +157,7 @@ Only the engine takes the prefix `haylen.`. The plugin set refuses it for a plug
 
 | Meaning | Verb | Example |
 | --- | --- | --- |
-| Make a free object | `module.newX(options)` | `physics2d.newWorld{}` |
+| Make a free object | `module.newX(options)` | `nodes.newWorld({owner = self})` |
 | Make a part of a parent | `parent:addX(options)` | `world:addBody{}` |
 | Make a value | a lowercase factory | `m.vec3(1, 2, 3)` |
 | End a free object | `destroy()` | `world:destroy()` |

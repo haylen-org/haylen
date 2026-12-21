@@ -11,9 +11,11 @@ An emitter draws through a mesh instance of a render world: `emitter:writeTo(ins
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local particles3d = require('haylen.particles3d')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local material = graphics3d.newMaterial({shader = graphics3d.getShader('particle'), model = 'unlit', alphaMode = 'blend', softDistance = 0.3})
 local sparks = world:add({mesh = particles3d.newQuadMesh(), materials = {material}, castsShadows = false})
 

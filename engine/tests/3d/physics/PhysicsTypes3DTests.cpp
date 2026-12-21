@@ -24,6 +24,8 @@
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::physics3d {
@@ -34,7 +36,7 @@ class PhysicsTypes3DTest : public ::testing::Test {
     void SetUp() override {
         WorldSettings settings = physics().getDefaultSettings();
         settings.gravity = {};
-        world = physics().createWorld(settings);
+        world = physics().createWorld(*nodesWorld, settings);
         crate = world->addBody({.type = Body::Type::Dynamic, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}})});
     }
 
@@ -69,6 +71,7 @@ class PhysicsTypes3DTest : public ::testing::Test {
     }
 
     test::EngineFixture app;
+    std::shared_ptr<nodes::World> nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
     std::shared_ptr<World> world;
     Body crate;
     core::LifetimeSource lifetime;

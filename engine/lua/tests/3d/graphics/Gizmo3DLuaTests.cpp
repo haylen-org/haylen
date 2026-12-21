@@ -10,7 +10,7 @@ namespace haylen::lua::graphics3d {
 class Gizmo3DLuaTest : public ::testing::Test, public test::LuaUiFixture {
   protected:
     void SetUp() override {
-        getFixture().runLua("m = require('haylen.math') graphics3d = require('haylen.graphics3d') camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)}) world = graphics3d.newRenderWorld()");
+        getFixture().runLua("m = require('haylen.math') graphics3d = require('haylen.graphics3d') camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)}) nodesWorld = require('haylen.nodes').newWorld() world = graphics3d.renderWorld(nodesWorld)");
     }
 
     std::string lua(const std::string& source) {

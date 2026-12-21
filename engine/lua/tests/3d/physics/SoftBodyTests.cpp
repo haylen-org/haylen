@@ -12,9 +12,11 @@ TEST(SoftBody3DLuaTest, HangsAClothAndReadsItsVerticesInOneCall) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         collections = require('haylen.collections')
         m = require('haylen.math')
-        world = physics3d.newWorld()
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         shape = physics3d.newCloth({columns = 5, rows = 5, pin = 'topEdge', mass = 0.5})
         cloth = world:addSoftBody({shape = shape, position = {0, 2, 0}, rotation = m.fromAxisAngle({1, 0, 0}, math.pi / 2), linearDamping = 1})
         for step = 1, 300 do world:step(1 / 60) end
@@ -38,7 +40,9 @@ TEST(SoftBody3DLuaTest, MakesBoxesBalloonsRopesAndMeshesFromTables) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
         box = world:addSoftBody({shape = physics3d.newSoftBox({size = {1, 1, 1}, resolution = 3}), position = {0, 2, 0}, friction = 0.5})
         balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.5, rings = 6, segments = 12, stretchCompliance = 0.001}), position = {3, 2, 0}, pressure = 1000})
@@ -64,8 +68,10 @@ TEST(SoftBody3DLuaTest, AttachesMovesAndBlowsItsVertices) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         collections = require('haylen.collections')
-        world = physics3d.newWorld()
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         hook = world:addBody({type = 'kinematic', shape = physics3d.newBox({0.2, 0.2, 0.2}), position = {0, 2.1, 0}, linearVelocity = {1, 0, 0}})
         rope = world:addSoftBody({shape = physics3d.newRope({start = {0, 2, 0}, ['end'] = {0, 0, 0}, segments = 8, pinStart = false})})
         rope:attach(1, hook)
@@ -97,10 +103,12 @@ TEST(SoftBody3DLuaTest, SkinsAClothToMatricesOfAFloatBuffer) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         collections = require('haylen.collections')
         identity = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
         shape = physics3d.newSoftBodyShape({vertices = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, faces = {1, 2, 3}, inverseBinds = identity, skinned = {{vertex = 1, joints = {1}, weights = {1}}, {vertex = 2, joints = {1}, weights = {1}}, {vertex = 3, joints = {1}, weights = {1}, maxDistance = 0.2}}})
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         cloth = world:addSoftBody({shape = shape})
         joints = collections.newFloatBuffer(16)
         joints:set(1, identity)
@@ -121,7 +129,9 @@ TEST(SoftBody3DLuaTest, RaisesOnceTheSoftBodyOrItsWorldIsGone) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         shape = physics3d.newRope()
         rope = world:addSoftBody({shape = shape})
         same = rope

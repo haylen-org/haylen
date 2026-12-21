@@ -24,7 +24,7 @@ function gameplay:load(context)
 end
 
 function gameplay:enter()
-    self.game = game.new(self.class)
+    self.game = game.new(self.class, scene.world(self))
     self.hud = hud.new(self.game, function()
         self:openPause()
     end)

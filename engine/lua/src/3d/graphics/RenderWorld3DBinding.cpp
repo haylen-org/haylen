@@ -18,13 +18,18 @@
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/nodes/World.hpp"
+#include "nodes/WorldBinding.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -34,8 +39,15 @@ using haylen::graphics3d::MeshInstance3D;
 using haylen::graphics3d::OccluderInstance3D;
 using haylen::graphics3d::RenderWorld3D;
 
-int RenderWorld3DBinding::create(lua_State* L) {
-    lua::Userdata::emplace<RenderWorld3D>(L, std::make_shared<RenderWorld3D>());
+int RenderWorld3DBinding::renderWorld(lua_State* L) {
+    haylen::nodes::World& world = lua::nodes::WorldBinding::check(L, 1);
+    const std::shared_ptr<RenderWorld3D> held = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderWorld(world);
+    if (lua::nodes::WorldBinding::pushPart(L, world, haylen::graphics3d::Graphics3DPlugin::kWorldPart)) {
+        return 1;
+    }
+
+    lua::Userdata::emplace<RenderWorld3D>(L, held);
+    lua::nodes::WorldBinding::keepPart(L, world, haylen::graphics3d::Graphics3DPlugin::kWorldPart, -1);
     return 1;
 }
 

@@ -366,10 +366,12 @@ Returns the [`ParticleSystem`](#particlesystem) that the component plays for an 
 Returns the [`ParticleEmitter`](#particleemitter) that the component plays for emitter options, or `nil` while it plays none.
 
 ```lua
+local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 local particles2d = require('haylen.particles2d')
 
-local tree = nodes2d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
 local torch = tree:add({name = 'torch', x = 200, y = 300, components = {particles2d = {}}})
 local flame = torch:component('particles2d')
 particles2d.setEmitter(flame, {rate = 30, lifetime = {0.4, 0.8}, speed = {20, 40}})
@@ -585,10 +587,12 @@ Gives the `world` collision type the shapes of a physics world of [`haylen.physi
 
 ```lua
 local graphics = require('haylen.graphics')
+local nodes = require('haylen.nodes')
 local particles2d = require('haylen.particles2d')
 local physics2d = require('haylen.physics2d')
 
-local world = physics2d.newWorld()
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld)
 local ground = world:addBody({type = 'static', position = {0, 300}, shape = physics2d.newBox({2000, 40})})
 local water = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 200, speed = {600, 700}, direction = -0.6, spread = 0.06, gravity = {0, 1100}, collision = {type = 'world', result = 'die'}})
 water:setCollisionWorld(world, {mask = 1})

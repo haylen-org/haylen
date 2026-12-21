@@ -5,9 +5,7 @@
 #include <memory>
 #include <optional>
 
-#include "2d/nodes/Nodes2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
-#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -30,33 +28,20 @@ void BodyComponent2DBinding::install(lua_State* L) {
 }
 
 void BodyComponent2DBinding::addFunctions(lua_State* L) {
-    lua_pushcfunction(L, &lua::Binding::native<&attachTree>);
-    lua_setfield(L, -2, "attachTree");
-    lua_pushcfunction(L, &lua::Binding::native<&detachTree>);
-    lua_setfield(L, -2, "detachTree");
     lua_pushcfunction(L, &lua::Binding::native<&componentBody>);
     lua_setfield(L, -2, "body");
 }
 
-// Attaches a tree to a world with `attachTree(tree, world)`, and keeps the world object for the bodies of the tree.
-int BodyComponent2DBinding::attachTree(lua_State* L) {
-    const std::shared_ptr<haylen::nodes2d::NodeTree2D>& tree = lua::Userdata::checkShared<haylen::nodes2d::NodeTree2D>(L, 1);
-    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 2);
-    lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().attachTree(tree, world);
+void BodyComponent2DBinding::addWorld(lua_State* L, int index) {
+    const int object = lua_absindex(L, index);
+    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, object);
     lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
-    lua_pushvalue(L, 2);
+    lua_pushvalue(L, object);
     lua_rawsetp(L, -2, world.get());
     lua_pop(L, 1);
-    return 0;
 }
 
-int BodyComponent2DBinding::detachTree(lua_State* L) {
-    const haylen::nodes2d::NodeTree2D& tree = lua::Userdata::check<haylen::nodes2d::NodeTree2D>(L, 1);
-    lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().detachTree(tree);
-    return 0;
-}
-
-// Returns the body of a body component with `body(component)`, or nil while the body waits for a world or for its node to turn on, or while Lua holds no object of its world.
+// Returns the body of a body component with `body(component)`, or nil while the body waits for a physics world or for its node to turn on, or while Lua holds no object of its physics world.
 int BodyComponent2DBinding::componentBody(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
     const std::optional<haylen::physics2d::Body2D> built = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().findBody(component);

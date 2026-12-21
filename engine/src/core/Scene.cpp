@@ -1,6 +1,7 @@
 #include "haylen/core/Scene.hpp"
 
 #include <algorithm>
+#include <stdexcept>
 
 namespace haylen::core {
 
@@ -44,6 +45,14 @@ bool Scene::isTransparent() const {
 
 ProcessMode Scene::getProcessMode() const {
     return ProcessMode::Inherit;
+}
+
+const std::shared_ptr<nodes::World>& Scene::getWorld() const {
+    if (!world) {
+        throw std::logic_error("The scene has no world: a scene owns its world from the start of its load until it unloads, in an app that keeps the plugin \"haylen.nodes\".");
+    }
+
+    return world;
 }
 
 SceneLoad::Progress Scene::getLoadProgress() const {

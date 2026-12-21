@@ -42,6 +42,8 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -160,7 +162,8 @@ TEST_F(ObjectCounterTest, CountsEngineResources) {
     // Bodies and contacts follow the world, and particles follow their emitter.
     const std::uint64_t bodies = counted("PhysicsBody2D").alive;
     {
-        const std::shared_ptr<haylen::physics2d::World2D> world = fixture.engine().getService<haylen::physics2d::Physics2DPlugin>().createWorld({});
+        const std::shared_ptr<haylen::nodes::World> nodesWorld = fixture.engine().getService<haylen::nodes::NodesPlugin>().createWorld();
+        const std::shared_ptr<haylen::physics2d::World2D> world = fixture.engine().getService<haylen::physics2d::Physics2DPlugin>().createWorld(*nodesWorld, {});
         haylen::physics2d::Body2D body = world->addBody();
         world->addBody();
         EXPECT_EQ(counted("PhysicsBody2D").alive, bodies + 2);
@@ -242,9 +245,12 @@ TEST(StatsTest, CountsTheBodiesOfEachDimensionApart) {
         local physics2d = require('haylen.physics2d')
         local physics3d = require('haylen.physics3d')
         local before = debugging.stats().counts
-        world2d = physics2d.newWorld({gravity = {0, 0}})
+        local nodes = require('haylen.nodes')
+        nodesWorld2d = nodes.newWorld()
+        world2d = physics2d.world(nodesWorld2d, {gravity = {0, 0}})
         world2d:addBody({position = {0, 0}, shape = physics2d.newBox({10, 10})})
-        world3d = physics3d.newWorld()
+        nodesWorld3d = nodes.newWorld()
+        world3d = physics3d.world(nodesWorld3d)
         world3d:addBody({shape = physics3d.newSphere(0.5)})
         world3d:addBody({type = 'static', shape = physics3d.newBox({10, 1, 10})})
         local after = debugging.stats().counts

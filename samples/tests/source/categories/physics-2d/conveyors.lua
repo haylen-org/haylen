@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -48,7 +49,7 @@ function Conveyors:enter()
     }
     self.random = m.random(29)
     self.speed, self.direction, self.spawning = 1, 1, true
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.grab = Grab(self.world)
     self.breaks = Burst('level/crate-break', {count = 3, scale = 0.6, layer = 30})
     self.crates = {}

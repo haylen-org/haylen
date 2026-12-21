@@ -77,12 +77,12 @@ class NodeBenchmark final {
         return {text.begin(), text.end()};
     }
 
-    // A tree of `kRoots` units of a body and `kChildren` parts each, every node a sprite, spread over an area of 32000 by 32000 units.
-    [[nodiscard]] static std::pair<std::shared_ptr<nodes2d::NodeTree2D>, std::vector<nodes2d::Node2D>> makeTree(core::Engine& engine, const graphics::Texture& texture) {
+    // Fills the 2D tree of the world with `kRoots` units of a body and `kChildren` parts each, every node a sprite, spread over an area of 32000 by 32000 units.
+    [[nodiscard]] static std::pair<std::shared_ptr<nodes2d::NodeTree2D>, std::vector<nodes2d::Node2D>> makeTree(core::Engine& engine, nodes::World& world, const graphics::Texture& texture) {
         nodes::NodesPlugin& plugin = engine.getService<nodes::NodesPlugin>();
         graphics2d::Graphics2DPlugin& graphics = engine.getService<graphics2d::Graphics2DPlugin>();
         const std::shared_ptr<const nodes::ComponentType> sprites = plugin.getComponentTypes().find("sprite2d");
-        auto tree = plugin.createTree<nodes2d::NodeTree2D>();
+        auto tree = world.getTree<nodes2d::NodeTree2D>();
         std::vector<nodes2d::Node2D> roots;
         for (int root = 0; root < kRoots; ++root) {
             const math::Vec2 place{static_cast<float>(root % 32) * 1000.0F, static_cast<float>(root / 32) * 1000.0F};
@@ -100,7 +100,8 @@ class NodeBenchmark final {
 
     // Moves every `stride`-th root each frame and times the update that follows.
     static void measureUpdate(core::Engine& engine, const graphics::Texture& texture, bool parallel, int stride) {
-        auto [tree, roots] = makeTree(engine, texture);
+        const std::shared_ptr<nodes::World> world = engine.getService<nodes::NodesPlugin>().createWorld();
+        auto [tree, roots] = makeTree(engine, *world, texture);
         std::vector<double> milliseconds;
         for (int frame = 0; frame < kFrames; ++frame) {
             for (std::size_t root = static_cast<std::size_t>(frame % stride); root < roots.size(); root += static_cast<std::size_t>(stride)) {
@@ -118,7 +119,8 @@ class NodeBenchmark final {
 
     // Moves every `stride`-th root of a 3D tree of `kRoots` roots with `kChildren` children each and times the update that follows, which computes the world matrices of the subtrees that moved.
     static void measureUpdate3D(core::Engine& engine, bool parallel, int stride) {
-        const std::shared_ptr<nodes3d::NodeTree3D> tree = engine.getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
+        const std::shared_ptr<nodes::World> world = engine.getService<nodes::NodesPlugin>().createWorld();
+        const std::shared_ptr<nodes3d::NodeTree3D> tree = world->getTree<nodes3d::NodeTree3D>();
         std::vector<nodes3d::Node3D> roots;
         for (int root = 0; root < kRoots; ++root) {
             roots.push_back(tree->add({.position = {static_cast<float>(root % 32) * 20.0F, 0.0F, static_cast<float>(root / 32) * -20.0F}}));
@@ -145,7 +147,8 @@ class NodeBenchmark final {
 
     // Times the draw of the whole tree into a world canvas whose view covers every node, or a corner of 2000 by 1000 units.
     static void measureDraw(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture, bool culled) {
-        auto [tree, roots] = makeTree(engine, texture);
+        const std::shared_ptr<nodes::World> world = engine.getService<nodes::NodesPlugin>().createWorld();
+        auto [tree, roots] = makeTree(engine, *world, texture);
         graphics2d::Graphics2DPlugin& graphics = engine.getService<graphics2d::Graphics2DPlugin>();
         graphics2d::Renderer2D& renderer = graphics.getRenderer();
         graphics2d::Camera camera;

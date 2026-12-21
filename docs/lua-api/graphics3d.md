@@ -35,9 +35,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setWaves(material, waves, time)`](#graphics3dsetwavesmaterial-waves-time) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
-| [`graphics3d.newRenderWorld()`](#graphics3dnewrenderworld) | An empty render world | [RenderWorld3D](#renderworld3d) |
-| [`graphics3d.attachTree(tree, world)`](#graphics3dattachtreetree-world) | Nothing | [The mesh component](#the-mesh-component) |
-| [`graphics3d.detachTree(tree)`](#graphics3ddetachtreetree) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.renderWorld(world)`](#graphics3drenderworldworld) | The render world of a world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.renderGroup(world, group, subcameras, options)`](#graphics3drendergroupworld-group-subcameras-options) | Nothing | [Views](#views) |
@@ -420,25 +418,15 @@ tools.undo(clay, undo)
 
 ### The mesh component
 
-The `mesh3d` component of a [3D node](nodes.md#component) shows a mesh at the world transform of its node in the render world that its tree is attached to. Before each frame draws, the engine places only the instances of the nodes that moved or changed their visibility, as the [render worlds guide](../3d/render-worlds.md#meshes-of-nodes) explains. Its instance shows while the component is `visible` and its node is visible in the hierarchy, and a clone of its node shows the same mesh.
+The `mesh3d` component of a [3D node](nodes.md#component) shows a mesh at the world transform of its node in the render world of the [world](nodes.md#world) of its tree. Before each frame draws, the engine places only the instances of the nodes that moved or changed their visibility, as the [render worlds guide](../3d/render-worlds.md#meshes-of-nodes) explains. Its instance shows while the component is `visible` and its node is visible in the hierarchy, and a clone of its node shows the same mesh.
 
 ```lua
-local world = graphics3d.newRenderWorld()
 local bulb = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.1}))
 local glow = graphics3d.newMaterial({emissiveColor = {r = 1, g = 0.9, b = 0.6, a = 1}, emissiveStrength = 4})
-local tree = nodes3d.newTree()
-graphics3d.attachTree(tree, world)
+local tree = nodes3d.tree(scene.world(self))
 local lamp = tree:add({position = m.vec3(0, 2, 0)})
 graphics3d.setMesh(lamp:addComponent('mesh3d', {castsShadows = false}), bulb, {glow})
 ```
-
-#### graphics3d.attachTree(tree, world)
-
-Attaches the [`NodeTree3D`](nodes3d.md#nodetree3d) `tree` to the [`RenderWorld3D`](#renderworld3d) `world`, in place of the world it had, so the meshes of the tree show in that world from the next frame. The attachment ends with the tree, with the world or with `graphics3d.detachTree`.
-
-#### graphics3d.detachTree(tree)
-
-Ends the attachment of `tree`, whose instances leave the world at the next frame.
 
 #### graphics3d.setMesh(component, mesh, materials)
 
@@ -548,13 +536,16 @@ local graphics3d = require('haylen.graphics3d')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local world = graphics3d.newRenderWorld()
-local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
-world:add({mesh = mesh, materials = {graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.6, b = 0.2, a = 1}})}})
-world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
-local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3), clearColor = {r = 0.1, g = 0.12, b = 0.16, a = 1}})
+local world, mesh, camera
 
 scene.push({
+    enter = function(self)
+        world = graphics3d.renderWorld(scene.world(self))
+        mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+        world:add({mesh = mesh, materials = {graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.6, b = 0.2, a = 1}})}})
+        world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
+        camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3), clearColor = {r = 0.1, g = 0.12, b = 0.16, a = 1}})
+    end,
     render = function()
         graphics3d.render(world, camera)
         graphics2d.beginScreen({order = 1})
@@ -1846,14 +1837,16 @@ What the 3D renderer draws: mesh instances placed in the world in meters and the
 | `time` | number | `0` | The time of the world in seconds, which surface shaders read to move grass, waves and particles, and which every frame that draws the world moves by the time of the frame times `timeScale`, as the [surface shaders guide](../3d/surfaces.md#the-time-of-a-world) explains. A time that is not finite raises `The time of a render world must be a finite number of seconds.` |
 | `timeScale` | number | `1` | How fast the time of the world moves, 0 to hold it still. A scale below 0 or not finite raises `The time scale of a render world must be a finite number of 0 or more.` |
 
-### graphics3d.newRenderWorld()
+### graphics3d.renderWorld(world)
 
-Returns a new empty [`RenderWorld3D`](#renderworld3d).
+Returns the [`RenderWorld3D`](#renderworld3d) of the [`World`](nodes.md#world) `world`, which the world makes empty the first time it is asked for and keeps until it ends, so every call returns the same object. The `mesh3d` components of the 3D tree of the world show their meshes in it, and a view draws it through [`graphics3d.render`](#graphics3drenderworld-camera-options) or a camera. A destroyed world raises the sentence of [`World`](nodes.md#world).
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 print(world.size, world.lightCount) -- 0 0
 ```
 
@@ -1864,8 +1857,10 @@ Adds a [`MeshInstance3D`](#meshinstance3d) and returns it. The table `options` t
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 local crate = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}, transform = m.compose({0, 0, -5})})
 print(world:contains(crate)) -- true
@@ -1878,8 +1873,10 @@ Removes an instance of the world. The instance then reads `valid` as `false`, an
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 local spark = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
 world:remove(spark)
@@ -1921,9 +1918,12 @@ Returns whether the instance is in this world.
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local first = graphics3d.newRenderWorld()
-local second = graphics3d.newRenderWorld()
+local firstWorld = nodes.newWorld()
+local secondWorld = nodes.newWorld()
+local first = graphics3d.renderWorld(firstWorld)
+local second = graphics3d.renderWorld(secondWorld)
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 local rock = first:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
 print(first:contains(rock), second:contains(rock)) -- true false
@@ -1946,8 +1946,10 @@ Places many instances in one call from a `FloatBuffer` of [`haylen.collections`]
 local m = require('haylen.math')
 local collections = require('haylen.collections')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 local material = graphics3d.newMaterial()
 local trees = world:newInstanceList()
@@ -1969,12 +1971,14 @@ Places many instances in one call from a `FloatBuffer`, 7 floats for each instan
 local collections = require('haylen.collections')
 local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local physics3d = require('haylen.physics3d')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local mesh = graphics3d.newMesh({positions = physics3d.newBox({1, 1, 1}):triangles(), generateNormals = math.rad(30)})
 local material = graphics3d.newMaterial()
-local physics = physics3d.newWorld({interpolate = true})
+local physics = physics3d.world(nodesWorld, {interpolate = true})
 local crates, meshes = physics:newBodyList(), world:newInstanceList()
 for index = 1, 100 do
     crates:add(physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, index * 1.5, 0}}))
@@ -2020,8 +2024,10 @@ Adds a [`LightInstance3D`](#lightinstance3d) and returns it. The table `options`
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local sun = world:addLight({intensity = 3, direction = m.vec3(-1, -2, -1)})
 local lamp = world:addLight({type = 'point', color = {r = 1, g = 0.7, b = 0.4, a = 1}, intensity = 20, position = m.vec3(0, 2, 0), range = 6})
 print(world.lightCount) -- 2
@@ -2033,8 +2039,10 @@ Removes a light of the world. The light then reads `valid` as `false`, and its o
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local flash = world:addLight({type = 'ambient', intensity = 10})
 world:removeLight(flash)
 print(flash.valid) -- false
@@ -2046,9 +2054,12 @@ Returns whether the light is in this world.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local first = graphics3d.newRenderWorld()
-local second = graphics3d.newRenderWorld()
+local firstWorld = nodes.newWorld()
+local secondWorld = nodes.newWorld()
+local first = graphics3d.renderWorld(firstWorld)
+local second = graphics3d.renderWorld(secondWorld)
 local sun = first:addLight()
 print(first:containsLight(sun), second:containsLight(sun)) -- true false
 ```
@@ -2060,8 +2071,10 @@ Adds an [`OccluderInstance3D`](#occluderinstance3d), a rectangle that hides from
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local wall = world:addOccluder({transform = m.compose({0, 2, -10}), size = m.vec2(20, 4)})
 ```
 
@@ -2138,8 +2151,10 @@ Two handles of one instance of one world are `==`.
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 local marker = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
 marker.transform = m.compose({0, 2, 0})
@@ -2213,8 +2228,10 @@ A color that is not finite raises `The colors of a light must hold finite number
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local torch = world:addLight({type = 'spot', intensity = 200, position = m.vec3(0, 1.6, 0), direction = m.vec3(0, 0, -1), range = 15, innerConeAngle = 0.2, outerConeAngle = 0.35})
 torch.position = m.vec3(2, 1.6, 0)
 torch.visible = false
@@ -2270,9 +2287,11 @@ Returns a new anchor of the camera `camera` that follows `target`, with the prop
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local ui = require('haylen.ui')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local camera = graphics3d.newCamera({position = m.vec3(0, 3, 8)})
 local hero = world:add({mesh = mesh, materials = {material}})
 local name = ui.mount(ui.panel{padding = 8, ui.label{text = 'Ada'}})
@@ -2327,8 +2346,10 @@ Returns a new [`Gizmo3D`](#gizmo3d) with the properties of the table `options`, 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local gizmo = graphics3d.newGizmo({world = world, modes = {'move', 'rotate'}, space = 'local', snap = {move = 0.25}, position = m.vec3(0, 1, 0)})
 ```
 

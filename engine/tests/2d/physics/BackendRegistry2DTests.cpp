@@ -18,6 +18,9 @@
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::physics2d {
@@ -441,9 +444,12 @@ TEST_F(BackendRegistry2DTest, APluginSwapsTheBackendOf2DPhysicsAndListensToConta
 
     backends.add(std::make_unique<RecordingBackend>("acme", record));
     backends.select("acme");
-    const std::shared_ptr<World2D> world = physics.createWorld({.gravity = {}});
+    nodes::NodesPlugin& worlds = fixture.engine().getService<nodes::NodesPlugin>();
+    const std::shared_ptr<nodes::World> nodesWorld = worlds.createWorld();
+    const std::shared_ptr<World2D> world = physics.createWorld(*nodesWorld, {.gravity = {}});
     EXPECT_EQ(world->getBackendName(), "acme");
-    EXPECT_EQ(physics.createWorld({}, backends.get("box2d"))->getBackendName(), "box2d");
+    const std::shared_ptr<nodes::World> otherWorld = worlds.createWorld();
+    EXPECT_EQ(physics.createWorld(*otherWorld, {}, backends.get("box2d"))->getBackendName(), "box2d");
 
     const Body2D crate = world->addBody({.position = {0.0F, 0.0F}});
     const Body2D floor = world->addBody({.type = Body2D::Type::Static, .position = {0.0F, 40.0F}});

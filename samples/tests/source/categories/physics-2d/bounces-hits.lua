@@ -2,6 +2,7 @@
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -12,8 +13,8 @@ local Scenery = require('categories.physics-2d.scenery')
 local BouncesHits = haylen.class('BouncesHits', PhysicsTest)
 
 BouncesHits.code = [[
-local world = physics2d.newWorld({pixelsPerMeter = 300})  -- Bounces and hits from 300 units per second.
-local lively = physics2d.newWorld({pixelsPerMeter = 300, restitutionThreshold = 4, hitThreshold = 8})
+local world = physics2d.world(nodes.newWorld({owner = self}), {pixelsPerMeter = 300})  -- Bounces and hits from 300 units per second.
+local lively = physics2d.world(nodes.newWorld({owner = self}), {pixelsPerMeter = 300, restitutionThreshold = 4, hitThreshold = 8})
 world:addBody({shape = physics2d.newCircle(24), restitution = 0.9})
 world:on('hit', function(a, b, contact) flash(a, b) end)  -- Every impact faster than the hit threshold.]]
 
@@ -49,19 +50,20 @@ end
 function BouncesHits:build()
     if self.halves then
         for _, half in ipairs(self.halves) do
-            half.world:destroy()
+            half.nodesWorld:destroy()
         end
     end
     self.halves = {}
     for index, low in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
-        local options = {pixelsPerMeter = BouncesHits.pixelsPerMeter, owner = self}
+        local options = {pixelsPerMeter = BouncesHits.pixelsPerMeter}
         if low then
             options.restitutionThreshold, options.hitThreshold = 4, 8
         end
-        local world = physics2d.newWorld(options)
+        local nodesWorld = nodes.newWorld({owner = self})
+        local world = physics2d.world(nodesWorld, options)
         world:addBody({type = 'static', shape = BouncesHits.floorShape, position = {origin, BouncesHits.ground + 30}})
-        local half = {world = world, origin = origin, balls = {}, hits = 0}
+        local half = {nodesWorld = nodesWorld, world = world, origin = origin, balls = {}, hits = 0}
         for slot = 1, #BouncesHits.heights do
             local ball = world:addBody({shape = BouncesHits.ballShape, restitution = self.restitution, position = {origin + (slot - 3) * 130, 0}})
             ball.data = {flash = 0, slot = slot}

@@ -1,16 +1,18 @@
 # 🌍 3D render worlds
 
-This guide explains what the 3D renderer draws: render worlds, the mesh instances that place meshes in them, the materials that say how each surface draws and reflects light, the lights that light a world, how instances and lights keep their handles, how to find what lies under the pointer, how far an instance draws and which level of detail it draws with, how a world tells the renderer what changed and how to move many instances in one call. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#graphics3dnewrenderworld) lists every function and property.
+This guide explains what the 3D renderer draws: render worlds, the mesh instances that place meshes in them, the materials that say how each surface draws and reflects light, the lights that light a world, how instances and lights keep their handles, how to find what lies under the pointer, how far an instance draws and which level of detail it draws with, how a world tells the renderer what changed and how to move many instances in one call. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#graphics3drenderworldworld) lists every function and property.
 
 ## What a render world is
 
-A render world holds mesh instances and lights. An instance places one [mesh](meshes.md) in the world with a world matrix in meters and draws each submesh of the mesh with a material, and a light lights the instances of its world. A world knows nothing of nodes or physics, so an app fills it directly, and a tree of nodes keeps it through its components. Views draw a world through their [cameras](cameras.md), as the [rendering guide](rendering.md) explains.
+A render world holds mesh instances and lights. An instance places one [mesh](meshes.md) in the world with a world matrix in meters and draws each submesh of the mesh with a material, and a light lights the instances of its world. Each [world of nodes](../lua-api/nodes.md#world), such as the one that a scene owns, holds one render world, which [`graphics3d.renderWorld(world)`](../lua-api/graphics3d.md#graphics3drenderworldworld) returns. A render world knows nothing of nodes or physics, so an app fills it directly, and the 3D tree of its world keeps it through its components. Views draw a world through their [cameras](cameras.md), as the [rendering guide](rendering.md) explains.
 
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 local red = graphics3d.newMaterial({baseColor = {r = 1, g = 0.2, b = 0.2, a = 1}})
 local marker = world:add({mesh = mesh, materials = {red}, transform = m.compose({0, 0, -5})})
@@ -254,9 +256,11 @@ Bodies of [3D physics](physics.md) and [3D nodes](nodes.md) hand over their tran
 
 ```lua
 local collections = require('haylen.collections')
+local nodes = require('haylen.nodes')
 local physics3d = require('haylen.physics3d')
 
-local physics = physics3d.newWorld({interpolate = true})
+local nodesWorld = nodes.newWorld()
+local physics = physics3d.world(nodesWorld, {interpolate = true})
 local crates, meshes = physics:newBodyList(), world:newInstanceList()
 for index = 1, 64 do
     crates:add(physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {index, 2, 0}}))
@@ -272,21 +276,19 @@ end
 
 ## Meshes of nodes
 
-A scene built of 3D nodes shows a mesh at a node with the `mesh3d` component instead of code that copies the transform of every node to its instance each frame. `graphics3d.attachTree(tree, world)` gives the tree its render world, and `graphics3d.setMesh(component, mesh, materials)` gives a component the mesh and the materials it shows. Before each frame draws, the engine adds the instances that wait and places only the instances of the nodes whose world transform or visibility changed, so a scene of thousands of still meshes costs nothing to keep in place, and a frame of still nodes allocates nothing. The instance shows while its component is `visible` and its node is visible in the hierarchy, and it goes with its node, its component or the attachment of its tree. With the [`body3d` component of 3D physics](physics.md#bodies-made-of-nodes) on the same node, a crate falls and its mesh follows without a line of code each frame:
+A scene built of 3D nodes shows a mesh at a node with the `mesh3d` component instead of code that copies the transform of every node to its instance each frame. The tree of a [world](../lua-api/nodes.md#world) shows its meshes in the render world of the same world, and `graphics3d.setMesh(component, mesh, materials)` gives a component the mesh and the materials it shows. Before each frame draws, the engine adds the instances that wait and places only the instances of the nodes whose world transform or visibility changed, so a scene of thousands of still meshes costs nothing to keep in place, and a frame of still nodes allocates nothing. The instance shows while its component is `visible` and its node is visible in the hierarchy, and it goes with its node, its component or its world. With the [`body3d` component of 3D physics](physics.md#bodies-made-of-nodes) on the same node, a crate falls and its mesh follows without a line of code each frame:
 
 ```lua
-local world = graphics3d.newRenderWorld()
-local physicsWorld = physics3d.newWorld()
+local world = scene.world(self)
+physics3d.world(world)
 local wood = graphics3d.newMaterial({baseColor = {r = 0.6, g = 0.4, b = 0.2, a = 1}})
-local tree = nodes3d.newTree()
-graphics3d.attachTree(tree, world)
-physics3d.attachTree(tree, physicsWorld)
+local tree = nodes3d.tree(world)
 local crate = tree:add({position = m.vec3(0, 3, 0)})
 crate:addComponent('body3d', {size = m.vec3(1, 1, 1)})
 graphics3d.setMesh(crate:addComponent('mesh3d'), graphics3d.newMesh(graphics3d.primitives.box()), {wood})
 ```
 
-In C++, `Graphics3DPlugin::attachTree` attaches a tree, `Graphics3DPlugin::getMeshType` names the component type and `Graphics3DPlugin::setMesh` gives a component its mesh.
+In C++, `Graphics3DPlugin::getRenderWorld` gives a `nodes::World` its render world, `Graphics3DPlugin::getMeshType` names the component type and `Graphics3DPlugin::setMesh` gives a component its mesh.
 
 ## Skinned and morphed instances
 

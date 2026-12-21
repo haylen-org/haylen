@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Grab = require('categories.physics-2d.grab')
@@ -65,7 +66,7 @@ function Collisions:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.grab = Grab(self.world)
     local wall = physics2d.newBox({20, 1000})
     self:fixture('the ground', physics2d.newCompound({{shape = physics2d.newBox({4000, 40}), position = {0, Collisions.ground + 20}}}))

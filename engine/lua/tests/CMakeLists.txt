@@ -198,6 +198,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   net/NetworkExtensionsLuaTests.cpp
   net/PeerLuaTests.cpp
   nodes/ComponentTests.cpp
+  nodes/WorldTests.cpp
   platform/AccessibilityTests.cpp
   platform/AppCoverTests.cpp
   platform/AppPluginTests.cpp

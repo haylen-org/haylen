@@ -6,6 +6,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local AnimationTest = require('categories.animation-2d.animation-test')
@@ -48,7 +49,7 @@ animator:on('event', function(event) self:record(event) end, {owner = self})]]
 function Skeletons:enter()
     self.skeleton = assets.load('animation-2d/puppet.skeleton', 'skeleton2d', AnimationTest.linear)
     self.backdrop = Backdrop()
-    self.tree = nodes2d.newTree()
+    self.tree = nodes2d.tree(scene.world(self))
     self.puppet = self.tree:add({name = 'puppet', x = -170, y = Skeletons.ground, scaleX = Skeletons.scale, scaleY = Skeletons.scale, components = {skeleton2d = {layer = 1}, animator2d = {}}})
     self.animator = animation2d.animator(self.puppet:component('animator2d'))
     self.animator.skeleton = self.skeleton

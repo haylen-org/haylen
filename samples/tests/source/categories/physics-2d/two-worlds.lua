@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -15,7 +16,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local TwoWorlds = haylen.class('TwoWorlds', PhysicsTest)
 
 TwoWorlds.code = [[
-local home = physics2d.newWorld({gravity = {0, 0}})  -- Each planet has a world of its own, without gravity.
+local home = physics2d.world(nodes.newWorld({owner = self}), {gravity = {0, 0}})  -- Each planet has a world of its own, without gravity.
 home:addForceField({kind = 'radial', position = {-470, 120}, radius = 310, strength = 520})
 moon:addForceField({kind = 'radial', position = {430, -30}, radius = 330, strength = 820, linearDrag = 0.35})
 if shot.world == home and insideBubble(moonPlanet, shot) then
@@ -93,7 +94,8 @@ end
 -- Makes a world for a planet with the planet itself and the bubble of its pull.
 function TwoWorlds:makePlanet(spec)
     local planet = {spec = spec, pull = spec.pull}
-    planet.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
+    planet.nodesWorld = nodes.newWorld({owner = self})
+    planet.world = physics2d.world(planet.nodesWorld, {gravity = {0, 0}})
     planet.body = planet.world:addBody({type = 'static', shape = physics2d.newCircle(spec.radius), friction = spec.friction, position = {spec.x, spec.y}})
     planet.field = planet.world:addForceField({kind = 'radial', position = {spec.x, spec.y}, radius = spec.reach, strength = spec.pull, linearDrag = spec.drag})
     return planet
@@ -101,8 +103,8 @@ end
 
 function TwoWorlds:build()
     if self.home then
-        self.home.world:destroy()
-        self.moon.world:destroy()
+        self.home.nodesWorld:destroy()
+        self.moon.nodesWorld:destroy()
     end
     self.home = self:makePlanet(TwoWorlds.planets.home)
     self.moon = self:makePlanet(TwoWorlds.planets.moon)

@@ -3,6 +3,7 @@ local graphics = require('haylen.graphics')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
 local Model = haylen.class('Model')
@@ -15,13 +16,14 @@ Model.mipmapFilters = {nearestMipmapNearest = true, linearMipmapNearest = true, 
 -- The largest side of an image of a file that the model decodes.
 Model.maxImageSize = 2048
 
--- The table `options` takes the `world` that shows the model, the `position`, `rotation` and `scale` of its root, `samplers = false` to give every texture the filter and the wrap of the engine instead of those of the file, and `webp = false` to read the PNG image of a texture of the extension `EXT_texture_webp` instead of its WebP image.
+-- The table `options` takes the `world` that shows the model, the `owner` of the world of nodes of the model, such as the scene of the test, the `position`, `rotation` and `scale` of its root, `samplers = false` to give every texture the filter and the wrap of the engine instead of those of the file, and `webp = false` to read the PNG image of a texture of the extension `EXT_texture_webp` instead of its WebP image.
 function Model:init(document, options)
     self.document = document
     self.world = options.world
     self.samplers = options.samplers ~= false
     self.webp = options.webp ~= false
-    self.tree = nodes3d.newTree()
+    self.place = nodes.newWorld({owner = options.owner})
+    self.tree = nodes3d.tree(self.place)
     self.root = self.tree:add({name = 'model', position = options.position, rotation = options.rotation, scale = options.scale})
     self.nodes = {}
     self.meshes = {}
@@ -213,7 +215,7 @@ function Model:triangles()
     return count
 end
 
--- Takes the instances and the lights of the model out of its world.
+-- Takes the instances and the lights of the model out of its render world and destroys the world of its nodes.
 function Model:remove()
     for _, entry in ipairs(self.instances) do
         self.world:remove(entry.instance)
@@ -222,7 +224,7 @@ function Model:remove()
         self.world:removeLight(entry.light)
     end
     self.instances, self.lights = {}, {}
-    self.tree:clear()
+    self.place:destroy()
 end
 
 return Model

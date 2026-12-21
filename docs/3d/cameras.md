@@ -76,9 +76,11 @@ A viewport may reach past the edges of the destination, such as a pane of the UI
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
 local viewport = require('haylen.viewport')
 
-local world = graphics3d.newRenderWorld()
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
 local camera = graphics3d.newCamera({position = m.vec3(0, 1, 5)})
 
 -- The pane starts a quarter of its width left of the screen, and the view draws its right three quarters.

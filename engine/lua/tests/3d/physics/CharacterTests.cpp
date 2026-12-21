@@ -11,7 +11,9 @@ TEST(PhysicsCharacter3DLuaTest, WalksStandsAndReportsItsGround) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
         body = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
         crouched = physics3d.newCompound({{shape = physics3d.newCapsule(1.0, 0.3), position = {0, 0.5, 0}}})
@@ -35,8 +37,10 @@ TEST(PhysicsCharacter3DLuaTest, HasABodyUnlessItsOptionsTurnItOff) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
         m = require('haylen.math')
-        world = physics3d.newWorld()
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
         shape = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
         hero = world:addCharacter({shape = shape, category = 4})

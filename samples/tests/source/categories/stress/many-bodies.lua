@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Readout = require('categories.stress.readout')
@@ -14,7 +15,7 @@ local ToyBin = require('categories.stress.toy-bin')
 local ManyBodies = haylen.class('ManyBodies', Test)
 
 ManyBodies.code = [[
-local world = physics2d.newWorld({owner = self, interpolate = true})
+local world = physics2d.world(scene.world(self), {interpolate = true})
 world:addBody({shape = pill, friction = 0.5, contactEvents = false, hitEvents = true, sensorEvents = false})  -- Every pill shares one shape.
 world:readTransforms(bodies, buffer, 1, true)  -- The interpolated place of every toy in one call.
 batch:writeFields(buffer, {'x', 'y', 'rotation'})  -- The whole pile is one draw call.
@@ -44,7 +45,7 @@ function ManyBodies:enter()
     self:hearInput({'mouseScroll'}, ManyBodies.zoomWithWheel)
     self.atlas = assets.texture('stress/playroom/playroom.png', {filter = 'linear', mipmaps = true})
     self.wallpaper = assets.texture('stress/playroom/wallpaper.png', {filter = 'linear', wrap = 'repeat'})
-    self.bin = ToyBin.new(self, self.atlas, m.random(11))
+    self.bin = ToyBin.new(scene.world(self), self.atlas, m.random(11))
     self.bin:pour(ManyBodies.start)
     self.planks = graphics2d.newNineSlice(self.atlas, {source = ManyBodies.plankSource, borders = {40, 40, 40, 40}, fill = 'tile'})
     self.room = graphics2d.newParallax(self.wallpaper, {size = {256, 256}, repeatX = true, repeatY = true, scrollScale = {0.5, 0.5}})

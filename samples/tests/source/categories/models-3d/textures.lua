@@ -54,7 +54,7 @@ function Textures:build()
     if self.model then
         self.model:remove()
     end
-    self.model = Model(self.document, {world = self:renderWorld(), samplers = self.samplers, webp = self.webp})
+    self.model = Model(self.document, {owner = self, world = self:renderWorld(), samplers = self.samplers, webp = self.webp})
 end
 
 function Textures:choose(key, value)

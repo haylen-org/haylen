@@ -204,7 +204,7 @@ TEST_F(RedrawTest, ParticlesThatLiveKeepDrawing) {
 
 TEST_F(RedrawTest, AwakeBodiesKeepDrawing) {
     const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    fixture->runLua("world = require('haylen.physics2d').newWorld({gravity = {0, 0}}) body = world:addBody({type = 'dynamic', position = {0, 0}})");
+    fixture->runLua("nodesWorld = require('haylen.nodes').newWorld() world = require('haylen.physics2d').world(nodesWorld, {gravity = {0, 0}}) body = world:addBody({type = 'dynamic', position = {0, 0}})");
     EXPECT_EQ(drawn(*fixture, 5), 5U);
 
     fixture->runLua("world:destroy()");
@@ -218,7 +218,8 @@ TEST_F(RedrawTest, AnimatorOf3DThatPlaysKeepsDrawing) {
     fixture->runLua(R"(
         local animation3d = require('haylen.animation3d')
         local walk = animation3d.newClip({name = 'walk', tracks = {animation3d.newTrack({target = 'Hips', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 0, 0, 1, 0}})}})
-        tree = require('haylen.nodes3d').newTree()
+        nodesWorld = require('haylen.nodes').newWorld()
+        tree = require('haylen.nodes3d').tree(nodesWorld)
         local character = tree:add({name = 'Character', children = {{name = 'Hips'}}})
         animator = animation3d.animator(character:addComponent('animator3d', {clip = 'walk'}))
         animator:addClip(walk)

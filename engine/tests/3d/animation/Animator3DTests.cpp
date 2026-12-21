@@ -73,15 +73,16 @@ class Animator3DTest : public ::testing::Test {
         return app.engine().getService<animation3d::Animation3DPlugin>();
     }
 
-    [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree() {
-        return app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
+    [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> getTree() {
+        return world->getTree<nodes3d::NodeTree3D>();
     }
 
     test::EngineFixture app;
+    std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
 };
 
 TEST_F(Animator3DTest, PlaysTheClipItNamesOnTheNodesOfItsSubtree) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D door = tree->add({.name = "Door"});
     const nodes3d::Node3D hinge = door.add({.name = "Hinge"});
     const nodes3d::Node3D outside = tree->add({.name = "Hinge"});
@@ -114,7 +115,7 @@ TEST_F(Animator3DTest, PlaysTheClipItNamesOnTheNodesOfItsSubtree) {
 }
 
 TEST_F(Animator3DTest, MovesTheBonesOfItsSkeletonInItsPose) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});
     const nodes3d::Node3D hand = character.add({.name = "Hand"});
     Animator3D animator = addAnimator(character);
@@ -139,7 +140,7 @@ TEST_F(Animator3DTest, MovesTheBonesOfItsSkeletonInItsPose) {
 }
 
 TEST_F(Animator3DTest, ReportsEventsAfterTheUpdateOfEveryAnimator) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D door = tree->add({.name = "Door"});
     const nodes3d::Node3D hinge = door.add({.name = "Hinge"});
     Animator3D animator = addAnimator(door, {{"clip", "open"}, {"loop", "once"}});
@@ -168,7 +169,7 @@ TEST_F(Animator3DTest, ReportsEventsAfterTheUpdateOfEveryAnimator) {
 }
 
 TEST_F(Animator3DTest, SavesTheNameOfItsClipAndTheWayItPlays) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D door = tree->add({.name = "Door"});
     (void)door.add({.name = "Hinge"});
     Animator3D animator = addAnimator(door, {{"clip", "open"}, {"speed", 0.5F}, {"loop", "pingPong"}});
@@ -191,7 +192,7 @@ TEST_F(Animator3DTest, SavesTheNameOfItsClipAndTheWayItPlays) {
 }
 
 TEST_F(Animator3DTest, CopiesItsClipsTimeAndSkeletonToAClone) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D door = tree->add({.name = "Door"});
     const nodes3d::Node3D hinge = door.add({.name = "Hinge"});
     Animator3D animator = addAnimator(door, {{"clip", "open"}});
@@ -214,7 +215,7 @@ TEST_F(Animator3DTest, CopiesItsClipsTimeAndSkeletonToAClone) {
 
 // The layers go over the clip in order: an override layer moves the bones of its mask toward its clip by its weight, an additive layer adds its clip, and the bones that no clip moves stand at their rest.
 TEST_F(Animator3DTest, PutsItsLayersOverItsClipByWeightAndMask) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});
     Animator3D animator = addAnimator(character);
     animator.setSkeleton(arm());
@@ -255,7 +256,7 @@ TEST_F(Animator3DTest, PutsItsLayersOverItsClipByWeightAndMask) {
 }
 
 TEST_F(Animator3DTest, UpdatesItsLayersWithoutAllocating) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});
     Animator3D animator = addAnimator(character);
     animator.setSkeleton(arm());
@@ -276,7 +277,7 @@ TEST_F(Animator3DTest, UpdatesItsLayersWithoutAllocating) {
 
 // A simulation that rolls back takes the clip, the layers and their fades back to a step through the part of the animator, and the steps after it reach the same state as the first time, while the part allocates nothing once it kept a state of every step.
 TEST_F(Animator3DTest, RollsBackItsClipLayersAndFadesThroughAPartOfTheSnapshots) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});
     Animator3D animator = addAnimator(character);
     animator.setSkeleton(arm());
@@ -330,7 +331,7 @@ TEST_F(Animator3DTest, RollsBackItsClipLayersAndFadesThroughAPartOfTheSnapshots)
 }
 
 TEST_F(Animator3DTest, RefusesLayersItCannotPlay) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});
     Animator3D animator = addAnimator(character);
     animator.setSkeleton(arm());
@@ -353,7 +354,7 @@ TEST_F(Animator3DTest, RefusesLayersItCannotPlay) {
 }
 
 TEST_F(Animator3DTest, WeighsItsLayersWithTheWeightsOfItsScriptNodes) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});
     Animator3D animator = addAnimator(character);
     animator.setSkeleton(arm());
@@ -399,7 +400,7 @@ TEST_F(Animator3DTest, WeighsItsLayersWithTheWeightsOfItsScriptNodes) {
 }
 
 TEST_F(Animator3DTest, RefusesScriptNodesAndWeightsItCannotUse) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});
     Animator3D animator = addAnimator(character);
     animator.addClip(rise());
@@ -435,7 +436,7 @@ TEST_F(Animator3DTest, RefusesScriptNodesAndWeightsItCannotUse) {
 
 // A transition of a state graph crossfades: the clip of the state before plays on without its events and gives way to the new clip over the fade.
 TEST_F(Animator3DTest, CrossfadesTheTransitionsOfAStateGraph) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D door = tree->add({.name = "Door"});
     const nodes3d::Node3D hinge = door.add({.name = "Hinge"});
     Animator3D animator = addAnimator(door);
@@ -478,7 +479,7 @@ TEST_F(Animator3DTest, CrossfadesTheTransitionsOfAStateGraph) {
 }
 
 TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D door = tree->add({.name = "Door"});
     Animator3D animator = addAnimator(door);
     animator.addClip(rise());

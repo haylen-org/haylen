@@ -2,6 +2,7 @@
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local PhysicsView3D = require('categories.physics-3d.physics-view')
@@ -19,7 +20,7 @@ function Joints:enter()
     self.broken = 0
     self.lastForce = nil
 
-    local world = physics3d.newWorld({owner = self})
+    local world = physics3d.world(scene.world(self))
     self.world = world
     self:look({yaw = math.rad(-18), bounds = m.box3d({-8.4, 0, -0.8}, {7.6, 6.4, 0.8})})
     self.floor = world:addBody({type = 'static', shape = physics3d.newBox({17, 0.25, 4}), position = {0, -0.125, 0}})

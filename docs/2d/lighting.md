@@ -184,13 +184,16 @@ local lighting2d = require('haylen.lighting2d')
 local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
-local world = physics2d.newWorld()
-local crate = world:addBody({position = {0, -200}, shape = physics2d.newBox({40, 40})})
-local shadows = crate:occluders()
-local camera = graphics2d.newCamera()
-local lamp = lighting2d.newLight({x = -250, y = 0, radius = 600, shadows = true})
+local world, crate, shadows, camera, lamp
 
 scene.push({
+    enter = function(self)
+        world = physics2d.world(scene.world(self))
+        crate = world:addBody({position = {0, -200}, shape = physics2d.newBox({40, 40})})
+        shadows = crate:occluders()
+        camera = graphics2d.newCamera()
+        lamp = lighting2d.newLight({x = -250, y = 0, radius = 600, shadows = true})
+    end,
     update = function(self, dt)
         world:step(dt)
         for _, shadow in ipairs(shadows) do

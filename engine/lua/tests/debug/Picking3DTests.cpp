@@ -28,13 +28,13 @@ class Picking3DTest : public ::testing::Test, public test::LuaUiFixture {
             graphics3d = require('haylen.graphics3d')
             nodes3d = require('haylen.nodes3d')
             m = require('haylen.math')
-            world = graphics3d.newRenderWorld()
+            nodesWorld = require('haylen.nodes').newWorld()
+            world = graphics3d.renderWorld(nodesWorld)
             camera = graphics3d.newCamera()
             camera.position = m.vec3(0, 0, 6)
             material = graphics3d.newMaterial({})
             triangle = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}, pickable = true})
-            tree = nodes3d.newTree()
-            graphics3d.attachTree(tree, world)
+            tree = nodes3d.tree(nodesWorld)
             require('haylen.scene').push({
                 update = function(self, dt) tree:update() end,
                 render = function(self) graphics3d.render(world, camera) end,

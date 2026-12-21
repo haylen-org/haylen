@@ -7,6 +7,7 @@
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "nodes/ComponentBinding.hpp"
+#include "nodes/WorldBinding.hpp"
 
 namespace haylen::lua::nodes {
 
@@ -35,16 +36,14 @@ int NodesBinding::prefabDimension(lua_State* L) {
 
 int NodesBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newPrefab", &lua::Binding::native<&newPrefab>},
-        {"addComponentType", &lua::Binding::native<&ComponentBinding::addType>},
-        {"componentTypes", &lua::Binding::native<&ComponentBinding::types>},
-        {nullptr, nullptr},
+        {"newPrefab", &lua::Binding::native<&newPrefab>}, {"newWorld", &lua::Binding::native<&WorldBinding::create>}, {"addComponentType", &lua::Binding::native<&ComponentBinding::addType>}, {"componentTypes", &lua::Binding::native<&ComponentBinding::types>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
 }
 
 void NodesBinding::install(lua_State* L) {
+    WorldBinding::install(L);
     lua::ClassBuilder<haylen::nodes::Prefab>(L).property("description", &lua::Binding::native<&prefabDescription>).property("dimension", &lua::Binding::native<&prefabDimension>).meta("__eq", &lua::Userdata::equal<haylen::nodes::Prefab>).install();
     lua::Binding::preload(L, "haylen.nodes", &open);
 }

@@ -10,7 +10,7 @@ namespace haylen::lua::physics2d {
 class PhysicsFeaturesLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
-        fixture.runLua("physics2d = require('haylen.physics2d') world = physics2d.newWorld() function run(seconds) for i = 1, math.floor(seconds * 60) do world:step(1 / 60) end end");
+        fixture.runLua("physics2d = require('haylen.physics2d') nodes = require('haylen.nodes') nodesWorld = nodes.newWorld() world = physics2d.world(nodesWorld) function run(seconds) for i = 1, math.floor(seconds * 60) do world:step(1 / 60) end end");
     }
 
     std::string lua(const std::string& source) {
@@ -81,7 +81,8 @@ TEST_F(PhysicsFeaturesLuaTest, ReadsAndWritesTheTransformsOfBodiesInFramesThatAl
 TEST_F(PhysicsFeaturesLuaTest, MovesABodyToAnotherWorldWithItsData) {
     // clang-format off
     fixture.runLua(R"(
-        space = physics2d.newWorld({gravity = {0, 0}})
+        spaceWorld = nodes.newWorld()
+        space = physics2d.world(spaceWorld, {gravity = {0, 0}})
         floor = space:addBody({type = 'static', position = {0, 200}, shape = physics2d.newBox({400, 20})})
         touched = 0
         space:on('contactBegin', function() touched = touched + 1 end)
@@ -251,7 +252,8 @@ TEST_F(PhysicsFeaturesLuaTest, ReleasesTheDataOfBodiesHoweverTheyAreDestroyed) {
 TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     // clang-format off
     fixture.runLua(R"(
-        tuned = physics2d.newWorld({gravity = {0, 980}, subSteps = 6, threads = 2, continuous = false, sleepEnabled = false, interpolate = true, contactHertz = 40, contactDampingRatio = 5, contactPushSpeed = 300, maxLinearSpeed = 50000, restitutionThreshold = 10, hitThreshold = 20})
+        tunedWorld = nodes.newWorld()
+        tuned = physics2d.world(tunedWorld, {gravity = {0, 980}, subSteps = 6, threads = 2, continuous = false, sleepEnabled = false, interpolate = true, contactHertz = 40, contactDampingRatio = 5, contactPushSpeed = 300, maxLinearSpeed = 50000, restitutionThreshold = 10, hitThreshold = 20})
         floor = tuned:addBody({type = 'static', position = {0, 100}, shape = physics2d.newBox({1000, 20})})
         crate = tuned:addBody({position = {0, 0}, fastRotation = true, sleepVelocity = 4, shape = physics2d.newBox({20, 20})})
         for i = 1, 30 do tuned:step(1 / 60) end
@@ -286,10 +288,10 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     // clang-format on
     EXPECT_EQ(lua("return tostring(intact) .. ' ' .. tostring(fixed.valid) .. ' ' .. tostring(broken.valid) .. ' ' .. tostring(broken.first == holder) .. ' ' .. tostring(broken.second == shelf) .. ' ' .. tostring(broken.force > 0)"), "true false false true true true");
     EXPECT_NE(lua("tuned.subSteps = 0").find("from 1 to 64 sub-steps"), std::string::npos);
-    EXPECT_NE(lua("physics2d.newWorld({threads = 0})").find("at least one thread"), std::string::npos);
+    EXPECT_NE(lua("physics2d.world(nodes.newWorld(), {threads = 0})").find("at least one thread"), std::string::npos);
     EXPECT_NE(lua("tuned.maxLinearSpeed = -1").find("A physics speed needs to be finite and zero or more."), std::string::npos);
-    EXPECT_NE(lua("physics2d.newWorld({warp = 1})").find("Unknown option \"warp\""), std::string::npos);
-    EXPECT_NE(lua("physics2d.newWorld():readTransforms({}, require('haylen.collections').newFloatBuffer(3), 1, true)").find("interpolation"), std::string::npos);
+    EXPECT_NE(lua("physics2d.world(nodes.newWorld(), {warp = 1})").find("Unknown option \"warp\""), std::string::npos);
+    EXPECT_NE(lua("local other = nodes.newWorld() physics2d.world(other):readTransforms({}, require('haylen.collections').newFloatBuffer(3), 1, true)").find("interpolation"), std::string::npos);
 }
 
 TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesAndJointsWhileRunning) {
@@ -399,7 +401,8 @@ TEST_F(PhysicsFeaturesLuaTest, MovesCharactersAndDragsBodies) {
 TEST_F(PhysicsFeaturesLuaTest, PushesBodiesWithFieldsAndDrivesTopDownCars) {
     // clang-format off
     fixture.runLua(R"(
-        space = physics2d.newWorld({gravity = {0, 0}})
+        spaceWorld = nodes.newWorld()
+        space = physics2d.world(spaceWorld, {gravity = {0, 0}})
         ball = space:addBody({position = {200, 0}, shape = physics2d.newCircle(10)})
         magnet = space:addForceField({kind = 'radial', position = {0, 0}, radius = 400, strength = 1000, falloff = 'linear', linearDrag = 1, mask = 1})
         wind = space:addForceField({kind = 'directional', position = {0, 2000}, size = {400, 400}, strength = 500, direction = {0, -1}, acceleration = false, enabled = false})

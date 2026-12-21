@@ -4,6 +4,7 @@ local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local NodeMeshes = require('categories.animation-3d.node-meshes')
@@ -46,7 +47,7 @@ Clones.rootColor = '#FF8FB0FF'
 Clones.prefabColor = '#FFE8EAF2'
 
 function Clones:enter()
-    self.tree = nodes3d.newTree()
+    self.tree = nodes3d.tree(scene.world(self))
     self.results = Results(self.entry.code)
     self.from = 'prefab'
     self.parent = 'street'

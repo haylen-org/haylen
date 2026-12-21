@@ -33,7 +33,7 @@ function Fracture:enter()
     self.ball = physics3d.newSphere(0.35, {density = 8000})
     self.halves = {}
     for index = 1, 2 do
-        local world = physics3d.newWorld({owner = self})
+        local world = physics3d.world(self:nodesWorld(index))
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({8, 0.2, 4}), position = {0, -0.1, 0}})
         self:show(floor, {pane = index, color = 'ground'})
         for _, x in ipairs({-0.9, 0.9}) do

@@ -3,7 +3,9 @@
 #include "3d/physics/Chain3DBinding.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,47 +39,59 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "runtime/Owners.hpp"
+#include "haylen/nodes/World.hpp"
+#include "nodes/WorldBinding.hpp"
 
 namespace haylen::lua::physics3d {
 
-// Creates a world with `newWorld({gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, interpolate, enhancedInternalEdgeRemoval, backend, owner})`, whose settings start from the `physics3d` section of `haylen.json` and whose backend is the selected one unless `backend` names another. The world ends with its owner.
-int Physics3DBinding::newWorld(lua_State* L) {
+// Returns the 3D physics world of a world with `world(world, {gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, interpolate, enhancedInternalEdgeRemoval, backend})`, which the world makes the first time it is asked for, and again once it was destroyed, with the settings of the `physics3d` section of `haylen.json` and the options, and whose backend is the selected one unless `backend` names another. It ends with the world, and options for a world that already has a physics world raise an error.
+int Physics3DBinding::world(lua_State* L) {
+    haylen::nodes::World& nodesWorld = lua::nodes::WorldBinding::check(L, 1);
     haylen::physics3d::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>();
-    haylen::physics3d::WorldSettings settings = plugin.getDefaultSettings();
-    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {haylen::physics3d::WorldSettings::kKeys, kWorldFields});
-    if (fields) {
-        fields->read("gravity", settings.gravity);
-        fields->read("collisionSteps", settings.collisionSteps);
-        fields->read("velocitySteps", settings.velocitySteps);
-        fields->read("positionSteps", settings.positionSteps);
-        fields->read("sleepEnabled", settings.sleepEnabled);
-        fields->read("timeBeforeSleep", settings.timeBeforeSleep);
-        fields->read("sleepVelocity", settings.sleepVelocity);
-        fields->read("speculativeContactDistance", settings.speculativeContactDistance);
-        fields->read("penetrationSlop", settings.penetrationSlop);
-        fields->read("restitutionThreshold", settings.restitutionThreshold);
-        fields->read("hitThreshold", settings.hitThreshold);
-        fields->read("maxBodies", settings.maxBodies);
-        fields->read("maxBodyPairs", settings.maxBodyPairs);
-        fields->read("maxContactConstraints", settings.maxContactConstraints);
-        fields->read("threads", settings.threads);
-        fields->read("interpolate", settings.interpolate);
-        fields->read("enhancedInternalEdgeRemoval", settings.enhancedInternalEdgeRemoval);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {haylen::physics3d::WorldSettings::kKeys, kBackendFields});
+    std::shared_ptr<haylen::physics3d::World> held = plugin.findWorld(nodesWorld);
+    if (held && fields) {
+        throw std::logic_error("The world already has a 3D physics world. Destroy it with \"destroy\" before you give the world one with other options.");
     }
 
-    haylen::physics3d::Backend& backend = readBackend(L, 1);
-    const int owner = lua::Owners::pushOwner(L, fields);
+    if (held && lua::nodes::WorldBinding::pushPart(L, nodesWorld, haylen::physics3d::Physics3DPlugin::kWorldPart)) {
+        if (lua::Userdata::checkShared<haylen::physics3d::World>(L, -1) == held) {
+            return 1;
+        }
 
-    const std::shared_ptr<haylen::physics3d::World> world = plugin.createWorld(settings, backend);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, std::make_shared<haylen::physics3d::Physics3DPlugin::OwnedWorld>(world));
-        lua_remove(L, owner);
+        lua_pop(L, 1);
     }
 
-    lua::Userdata::emplace<haylen::physics3d::World>(L, world);
+    if (!held) {
+        haylen::physics3d::WorldSettings settings = plugin.getDefaultSettings();
+        if (fields) {
+            fields->read("gravity", settings.gravity);
+            fields->read("collisionSteps", settings.collisionSteps);
+            fields->read("velocitySteps", settings.velocitySteps);
+            fields->read("positionSteps", settings.positionSteps);
+            fields->read("sleepEnabled", settings.sleepEnabled);
+            fields->read("timeBeforeSleep", settings.timeBeforeSleep);
+            fields->read("sleepVelocity", settings.sleepVelocity);
+            fields->read("speculativeContactDistance", settings.speculativeContactDistance);
+            fields->read("penetrationSlop", settings.penetrationSlop);
+            fields->read("restitutionThreshold", settings.restitutionThreshold);
+            fields->read("hitThreshold", settings.hitThreshold);
+            fields->read("maxBodies", settings.maxBodies);
+            fields->read("maxBodyPairs", settings.maxBodyPairs);
+            fields->read("maxContactConstraints", settings.maxContactConstraints);
+            fields->read("threads", settings.threads);
+            fields->read("interpolate", settings.interpolate);
+            fields->read("enhancedInternalEdgeRemoval", settings.enhancedInternalEdgeRemoval);
+        }
+
+        held = plugin.createWorld(nodesWorld, settings, readBackend(L, 2));
+    }
+
+    lua::Userdata::emplace<haylen::physics3d::World>(L, held);
     WorldBinding::resetState(L, -1);
     WorldBinding::follow(L, -1);
+    Vehicle3DBinding::addWorld(L, -1);
+    lua::nodes::WorldBinding::keepPart(L, nodesWorld, haylen::physics3d::Physics3DPlugin::kWorldPart, -1);
     return 1;
 }
 
@@ -134,7 +148,7 @@ int Physics3DBinding::getBackends(lua_State* L) {
 
 int Physics3DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newWorld", &lua::Binding::native<&newWorld>}, {"backends", &lua::Binding::native<&getBackends>}, {"category", &lua::Binding::native<&getCategory>}, {"categories", &lua::Binding::native<&getCategories>}, {nullptr, nullptr},
+        {"world", &lua::Binding::native<&world>}, {"backends", &lua::Binding::native<&getBackends>}, {"category", &lua::Binding::native<&getCategory>}, {"categories", &lua::Binding::native<&getCategories>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     CollisionShape3DBinding::addFunctions(L);

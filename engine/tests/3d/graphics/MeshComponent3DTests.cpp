@@ -20,7 +20,7 @@
 
 namespace haylen::graphics3d {
 
-// Shows the `mesh3d` components of a tree of 3D nodes in the render world the tree is attached to, as the frames of the engine draw.
+// Shows the `mesh3d` components of the 3D tree of a world in the render world of the world, as the frames of the engine draw.
 class MeshComponent3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -29,8 +29,8 @@ class MeshComponent3DTest : public ::testing::Test {
         data.indices = {0, 1, 2};
         mesh = Mesh3D::create(app.engine().getGraphics(), data);
         material = Material3D::create();
-        tree = app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
-        graphics().attachTree(tree, world);
+        world = graphics().getRenderWorld(*nodesWorld);
+        tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
     }
 
     [[nodiscard]] graphics3d::Graphics3DPlugin& graphics() {
@@ -46,7 +46,8 @@ class MeshComponent3DTest : public ::testing::Test {
     test::EngineFixture app;
     Mesh3D mesh;
     Material3D material;
-    std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+    std::shared_ptr<nodes::World> nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
+    std::shared_ptr<RenderWorld3D> world;
     std::shared_ptr<nodes3d::NodeTree3D> tree;
 };
 
@@ -77,7 +78,7 @@ TEST_F(MeshComponent3DTest, ShowsAnInstanceThatFollowsItsNode) {
     EXPECT_THROW(graphics().setMesh(component, Mesh3D(), {material}), std::logic_error);
 }
 
-// Once the meshes are in place, a frame whose nodes hold still places no instance and allocates nothing in the sync, and a tree that leaves its world takes its instances along.
+// Once the meshes are in place, a frame whose nodes hold still places no instance and allocates nothing in the sync, and a world that is destroyed takes the instances of its tree along.
 TEST_F(MeshComponent3DTest, LeavesStillNodesAlone) {
     for (int index = 0; index < 500; ++index) {
         addMesh({static_cast<float>(index), 0.0F, 0.0F});
@@ -92,7 +93,7 @@ TEST_F(MeshComponent3DTest, LeavesStillNodesAlone) {
     }
 
     EXPECT_THROW(graphics().setMesh(tree->add({}).addComponent(graphics().getMeshType()), mesh, {}), std::invalid_argument);
-    graphics().detachTree(*tree);
+    nodesWorld->destroy();
     app.frames(1);
     EXPECT_EQ(world->size(), 0U);
 }

@@ -1,0 +1,98 @@
+#include <gtest/gtest.h>
+
+#include "support/LuaFixture.hpp"
+
+namespace haylen::lua::nodes {
+
+// The world of a Lua scene holds its trees and the physics worlds of its plugins from its load until it unloads, and a world that a script makes ends with its owner.
+class WorldLuaTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        // clang-format off
+        fixture.runLua(R"(
+            nodes = require('haylen.nodes')
+            nodes2d = require('haylen.nodes2d')
+            physics2d = require('haylen.physics2d')
+            physics3d = require('haylen.physics3d')
+            scene = require('haylen.scene')
+            Level = {}
+            function Level.new()
+                return {load = Level.load}
+            end
+            function Level.load(self)
+                self.world = scene.world(self)
+                self.physics = physics2d.world(self.world, {gravity = {0, 0}})
+                self.tree = nodes2d.tree(self.world)
+                self.crate = self.tree:add({name = 'crate'})
+                self.body = self.crate:addComponent('body2d')
+            end
+        )");
+        // clang-format on
+    }
+
+    test::LuaFixture fixture;
+};
+
+TEST_F(WorldLuaTest, LoadsEntersPausesExitsAndUnloadsWithItsScene) {
+    fixture.runLua("level = Level.new() scene.push(level)");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(scene.world(level) == level.world) .. ' ' .. tostring(level.world.paused) .. ' ' .. tostring(level.world.destroyed)"), "true false false");
+    EXPECT_EQ(fixture.lua("return tostring(rawequal(physics2d.world(level.world), level.physics)) .. ' ' .. tostring(rawequal(nodes2d.tree(level.world), level.tree)) .. ' ' .. level.physics.bodyCount"), "true true 1");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics2d.world, level.world, {gravity = {0, 10}}) return message:match('The world.*')"), "The world already has a 2D physics world. Destroy it with \"destroy\" before you give the world one with other options.");
+
+    // A scene that covers it pauses its world and keeps a world of its own, which it takes along as it leaves.
+    fixture.runLua("cover = Level.new() scene.push(cover)");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(level.world.paused) .. ' ' .. tostring(cover.world == level.world) .. ' ' .. tostring(rawequal(cover.physics, level.physics))"), "true false false");
+    fixture.runLua("scene.pop()");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(level.world.paused) .. ' ' .. tostring(cover.world.destroyed) .. ' ' .. tostring(cover.physics.destroyed) .. ' ' .. level.physics.bodyCount"), "false true true 1");
+
+    // Once the scene unloaded, its world, its nodes and its physics world are gone, and the scene has no world until it loads again.
+    fixture.runLua("scene.pop()");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(level.world.destroyed) .. ' ' .. tostring(level.physics.destroyed) .. ' ' .. tostring(level.crate.valid) .. ' ' .. tostring(level.body.valid)"), "true true false false");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(scene.world, level) return message:match('The table.*')"), "The table is no scene that loads or runs, so it has no world. Call \"scene.world\" from the hooks of a scene, from its load until it unloads.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(nodes2d.tree, level.world) return message:match('The world.*')"), "The world is destroyed, so it holds no trees or parts anymore. Use the world of the scene that runs, or make a new one with \"nodes.newWorld\".");
+}
+
+TEST_F(WorldLuaTest, KeepsThePhysicsWorldsOfStackedScenesApart) {
+    fixture.runLua("below = Level.new() scene.push(below)");
+    fixture.frames(2);
+    fixture.runLua("above = Level.new() scene.push(above)");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(rawequal(below.physics, above.physics)) .. ' ' .. below.physics.bodyCount .. ' ' .. above.physics.bodyCount"), "false 1 1");
+
+    fixture.runLua("above.physics:addBody({position = {0, 0}})");
+    EXPECT_EQ(fixture.lua("return below.physics.bodyCount .. ' ' .. above.physics.bodyCount"), "1 2");
+
+    fixture.runLua("scene.pop()");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(above.physics.destroyed) .. ' ' .. tostring(below.physics.destroyed) .. ' ' .. below.physics.bodyCount"), "true false 1");
+}
+
+// A world that a script makes builds prefabs in the tree of their dimension, holds a physics world of each dimension, and its owner destroys it as it ends, while a world without an owner lives as long as a script holds it.
+TEST_F(WorldLuaTest, EndsTheWorldsThatScriptsMakeWithTheirOwner) {
+    // clang-format off
+    fixture.runLua(R"(
+        owner = {}
+        world = nodes.newWorld({owner = owner})
+        crate = world:instantiate(nodes.newPrefab({dimension = 2, name = 'crate'}), {overrides = {name = 'box'}})
+        flat = physics2d.world(world)
+        deep = physics3d.world(world)
+        free = nodes.newWorld()
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return crate.name .. ' ' .. nodes2d.tree(world).size .. ' ' .. tostring(rawequal(physics2d.world(world), flat))"), "box 1 true");
+    EXPECT_EQ(fixture.lua("return tostring(world == free) .. ' ' .. tostring(free.destroyed)"), "false false");
+
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(world.destroyed) .. ' ' .. tostring(flat.destroyed) .. ' ' .. tostring(deep.destroyed) .. ' ' .. tostring(crate.valid) .. ' ' .. tostring(free.destroyed)"), "true true true false false");
+
+    // A physics world that is destroyed leaves the world free to make another one.
+    fixture.runLua("first = physics2d.world(free) first:destroy() second = physics2d.world(free, {gravity = {0, 0}})");
+    EXPECT_EQ(fixture.lua("return tostring(first.destroyed) .. ' ' .. tostring(second.destroyed) .. ' ' .. tostring(rawequal(first, second))"), "true false false");
+}
+
+} // namespace haylen::lua::nodes

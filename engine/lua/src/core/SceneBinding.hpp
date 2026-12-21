@@ -58,6 +58,7 @@ class SceneBinding final {
     static int loadingViewOpacity(lua_State* L);
     static int state(lua_State* L);
     static int sceneLoadProgress(lua_State* L);
+    static int world(lua_State* L);
     static int loadProgress(lua_State* L);
     static int loadPreload(lua_State* L);
     static int loadParameters(lua_State* L);

@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -53,15 +54,16 @@ end
 function MovingPlatforms:build()
     if self.halves then
         for _, half in ipairs(self.halves) do
-            half.world:destroy()
+            half.nodesWorld:destroy()
         end
     end
     self.halves = {}
     for index = 1, 2 do
         local origin = index == 1 and -400 or 400
-        local world = physics2d.newWorld({owner = self, gravity = {0, MovingPlatforms.gravity}})
+        local nodesWorld = nodes.newWorld({owner = self})
+        local world = physics2d.world(nodesWorld, {gravity = {0, MovingPlatforms.gravity}})
         world:addBody({type = 'static', shape = MovingPlatforms.groundShape, position = {origin, MovingPlatforms.ground + 30}})
-        local half = {world = world, origin = origin, platforms = {}, loads = {}, lost = 0}
+        local half = {nodesWorld = nodesWorld, world = world, origin = origin, platforms = {}, loads = {}, lost = 0}
         half.platforms[1] = self:platform(half, 'slider', 200, 18)
         half.platforms[2] = self:platform(half, 'lift', 160, 18)
         half.platforms[3] = self:platform(half, 'turner', 240, 18)

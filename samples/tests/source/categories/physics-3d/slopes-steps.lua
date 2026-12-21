@@ -34,7 +34,7 @@ function SlopesSteps:enter()
     local standing = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
     self.halves = {}
     for index = 1, 2 do
-        local world = physics3d.newWorld({owner = self})
+        local world = physics3d.world(self:nodesWorld(index))
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({12, 0.2, 4}), position = {-1, -0.1, 0}})
         local statics = {world:addBody({type = 'static', shape = physics3d.newBox({SlopesSteps.slopeLength, SlopesSteps.slopeThickness, 4})})}
         for stair = 1, 4 do

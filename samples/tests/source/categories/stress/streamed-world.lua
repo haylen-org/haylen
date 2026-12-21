@@ -63,7 +63,7 @@ StreamedWorld.actions = {
 function StreamedWorld:enter()
     self.startedBudget = jobs.budget()
     jobs.setBudget(StreamedWorld.startBudget)
-    self.orbit = OrbitView({bounds = m.box3d(-StreamedWorld.followReach, StreamedWorld.followReach), yaw = StreamedWorld.yaw, pitch = StreamedWorld.pitch})
+    self.orbit = OrbitView({owner = self, bounds = m.box3d(-StreamedWorld.followReach, StreamedWorld.followReach), yaw = StreamedWorld.yaw, pitch = StreamedWorld.pitch})
     local pane = self.orbit.panes[1]
     local world = pane.world
     pane.ownRig = true

@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -55,7 +56,7 @@ function Explosions:build()
     if self.world then
         self.world:destroy()
     end
-    self.world = physics2d.newWorld({owner = self})
+    self.world = physics2d.world(scene.world(self))
     self.bodies = {}
     self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), position = {0, Explosions.ground + 30}})
     local wall = self.world:addBody({type = 'static', shape = physics2d.newBox({64, 260}), position = {380, Explosions.ground - 130}})

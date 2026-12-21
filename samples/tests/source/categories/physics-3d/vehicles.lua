@@ -4,6 +4,7 @@ local input = require('haylen.input')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Models = require('harness.models')
@@ -123,9 +124,8 @@ function Vehicles:build()
         self.tree:clear()
     end
     self:clear()
-    self.world = physics3d.newWorld({owner = self, interpolate = true})
-    self.tree = nodes3d.newTree()
-    physics3d.attachTree(self.tree, self.world)
+    self.world = physics3d.world(scene.world(self), {interpolate = true})
+    self.tree = nodes3d.tree(scene.world(self))
     self.statics = self:course()
     self.nodeParts = {}
     self.rides = {}
@@ -444,7 +444,7 @@ function Vehicles:codeText()
         wheel = tire .. '\n' .. string.format("rearWheel:addComponent('vehicleWheel3d', {radius = %g, driven = true, lateralFriction = rearTire})", kind.wheel.radius)
     end
     return table.concat({
-        'physics3d.attachTree(tree, world)',
+        'local tree = nodes3d.tree(scene.world(self))',
         string.format("local chassis = %s:addComponent('vehicle3d', {size = m.vec3(%g, %g, %g), mass = %d, maxTorque = %d%s})", self.picked, spec.size.x, spec.size.y, spec.size.z, spec.mass, spec.maxTorque, spec.lean and ', lean = true' or spec.drive and ", drive = 'tracks'" or ''),
         wheel,
         'local drive = physics3d.vehicle(chassis)',

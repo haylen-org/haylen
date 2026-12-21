@@ -7,6 +7,7 @@ local gltf = require('haylen.gltf')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Model = require('categories.models-3d.model')
@@ -44,7 +45,7 @@ graphics.endCapture()
 graphics2d.draw(target.texture, x, y, {rotation = 0.00, blend = 'premultiplied'})]]
 
 function ViewInInterface:enter()
-    self.world = graphics3d.newRenderWorld()
+    self.world = graphics3d.renderWorld(scene.world(self))
     self.world:addLight({type = 'hemisphere', color = {r = 0.62, g = 0.74, b = 1, a = 1}, groundColor = {r = 0.32, g = 0.27, b = 0.22, a = 1}, intensity = 0.9})
     self.world:addLight({type = 'directional', color = {r = 1, g = 0.95, b = 0.86, a = 1}, intensity = 3, direction = m.vec3(-0.6, -2, -0.9), castsShadows = true})
     self.eye3d = graphics3d.newCamera({fieldOfView = math.rad(40), farPlane = 100, clear = 'depth'})

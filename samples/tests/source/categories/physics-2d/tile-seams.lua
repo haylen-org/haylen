@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -65,7 +66,7 @@ end
 function TileSeams:build()
     if self.halves then
         for _, half in ipairs(self.halves) do
-            half.world:destroy()
+            half.nodesWorld:destroy()
         end
     end
     self.halves = {}
@@ -74,7 +75,8 @@ function TileSeams:build()
     for index, merged in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
         local left, right = origin - TileSeams.tiles * tile / 2, origin + TileSeams.tiles * tile / 2
-        local world = physics2d.newWorld({owner = self})
+        local nodesWorld = nodes.newWorld({owner = self})
+        local world = physics2d.world(nodesWorld)
         local floor = world:addBody({type = 'static'})
         for _, top in ipairs(TileSeams.rows) do
             if merged then
@@ -85,7 +87,7 @@ function TileSeams:build()
                 end
             end
         end
-        self.halves[index] = {world = world, origin = origin, left = left, right = right, shots = {}, marks = {}, distances = {0, 0, 0}, launched = {0, 0, 0}}
+        self.halves[index] = {nodesWorld = nodesWorld, world = world, origin = origin, left = left, right = right, shots = {}, marks = {}, distances = {0, 0, 0}, launched = {0, 0, 0}}
     end
     self.clock = 0
 end

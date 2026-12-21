@@ -33,7 +33,8 @@ class PickingTest : public ::testing::Test, public test::LuaUiFixture {
             camera = graphics2d.newCamera()
             camera.zoom = {2, 2}
             box = graphics2d.newSprite(graphics.whiteTexture(), {x = 40, y = 20, width = 40, height = 20})
-            tree = nodes2d.newTree()
+            nodesWorld = require('haylen.nodes').newWorld()
+            tree = nodes2d.tree(nodesWorld)
             parent = tree:add({name = 'parent', x = -60, y = 30, scaleX = 2, scaleY = 2})
             child = parent:add({name = 'child', x = 10, components = {sprite2d = {size = require('haylen.math').vec2(10, 10)}}})
             graphics2d.setTexture(child:component('sprite2d'), graphics.whiteTexture())

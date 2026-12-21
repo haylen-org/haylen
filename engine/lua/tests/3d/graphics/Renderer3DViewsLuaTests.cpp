@@ -19,7 +19,8 @@ class Renderer3DViewsLuaTest : public ::testing::Test {
             m = require('haylen.math')
             graphics3d = require('haylen.graphics3d')
             mesh = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}})
-            world = graphics3d.newRenderWorld()
+            nodesWorld = require('haylen.nodes').newWorld()
+            world = graphics3d.renderWorld(nodesWorld)
             world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
             camera = graphics3d.newCamera({position = m.vec3(0.5, 0, 3)})
             wall = {lowerLeft = m.vec3(-1, -1, 0), lowerRight = m.vec3(1, -1, 0), upperLeft = m.vec3(-1, 1, 0)}

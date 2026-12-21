@@ -11,7 +11,9 @@ TEST(PhysicsFracture3DLuaTest, BreaksACrateThatFallsHardIntoPiecesThatKeepItsMas
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld()
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         world:addBody({type = 'static', shape = physics3d.newBox({40, 1, 40}), position = {0, -0.5, 0}})
         crate = world:addBody({shape = physics3d.newBox({0.6, 0.6, 0.6}), position = {0, 6, 0}})
         mass = crate.mass
@@ -35,7 +37,9 @@ TEST(PhysicsFracture3DLuaTest, CutsAndSplitsShapesIntoPiecesThatShatterUses) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         crate = physics3d.newBox({1, 1, 1})
         cut = physics3d.cutShape(crate, {0, 0, 0}, {cuts = 2, seed = 3})
         cells = physics3d.splitVoronoi(crate, 6, {seed = 2})

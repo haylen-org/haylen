@@ -16,7 +16,8 @@ class SurfaceShaders3DLuaTest : public ::testing::Test {
             collections = require('haylen.collections')
             graphics3d = require('haylen.graphics3d')
             mesh = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}})
-            world = graphics3d.newRenderWorld()
+            nodesWorld = require('haylen.nodes').newWorld()
+            world = graphics3d.renderWorld(nodesWorld)
         )");
         // clang-format on
     }

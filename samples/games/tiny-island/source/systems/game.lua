@@ -31,9 +31,10 @@ function game.distanceSquared(ax, ay, bx, by)
     return (bx - ax) ^ 2 + (by - ay) ^ 2
 end
 
-function game.new(class)
+-- Starts a run of the class on an island in the world `place`, such as the world of the scene that plays it.
+function game.new(class, place)
     local self = setmetatable({class = class, enemies = {}, herd = {}, fallen = {}, trees = {}, pickups = {}, projectiles = {}, flashes = {}, kills = 0, pending = {}, spawnTime = 0}, game)
-    self.island = island.new()
+    self.island = island.new(place)
     self.effects = effects.new()
     self.campfire = campfire.new(self.island.world, self.island.fire.x, self.island.fire.y)
     self.player = player.new(self, class, self.island.start.x, self.island.start.y)

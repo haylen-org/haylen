@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 local ui = require('haylen.ui')
 
@@ -88,16 +89,17 @@ end
 function SlopesSteps:build()
     if self.halves then
         for _, half in ipairs(self.halves) do
-            half.world:destroy()
+            half.nodesWorld:destroy()
         end
     end
     self.halves = {}
     local outline = physics2d.newChain(SlopesSteps.outline)
     for index = 1, 2 do
         local origin = index == 1 and -400 or 400
-        local world = physics2d.newWorld({owner = self, gravity = {0, SlopesSteps.gravity}})
+        local nodesWorld = nodes.newWorld({owner = self})
+        local world = physics2d.world(nodesWorld, {gravity = {0, SlopesSteps.gravity}})
         world:addBody({type = 'static', shape = outline, friction = 0.6, position = {origin, 0}})
-        self.halves[index] = {world = world, origin = origin}
+        self.halves[index] = {nodesWorld = nodesWorld, world = world, origin = origin}
     end
 
     local left, right = self.halves[1], self.halves[2]

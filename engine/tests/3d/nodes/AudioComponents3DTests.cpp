@@ -44,7 +44,8 @@ class AudioComponents3DTest : public ::testing::Test {
     }
 
     test::EngineFixture fixture{makeFiles()};
-    std::shared_ptr<NodeTree3D> tree = fixture.engine().getService<nodes::NodesPlugin>().createTree<NodeTree3D>();
+    std::shared_ptr<nodes::World> world = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
+    std::shared_ptr<NodeTree3D> tree = world->getTree<NodeTree3D>();
 };
 
 // The listener stands at the first node that holds one and faces the `-z` of the node, and it measures its velocity from the motion of the node over the frame.

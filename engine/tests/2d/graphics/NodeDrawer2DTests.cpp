@@ -59,7 +59,8 @@ class NodeDrawer2DTest : public ::testing::Test {
 };
 
 TEST_F(NodeDrawer2DTest, DrawsVisibleNodesInOneBatchAndCullsTheOthers) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D row = tree->add({});
     for (int index = 0; index < 10; ++index) {
         (void)add(row.add({.position = {static_cast<float>(index) * 400.0F, 0.0F}}), "sprite2d", {{"texture", "units/tank.png"}});
@@ -94,7 +95,8 @@ TEST_F(NodeDrawer2DTest, DrawsVisibleNodesInOneBatchAndCullsTheOthers) {
 
 // A texture made in code shows until the settings name a path again, and the sprite that an animation shows writes its source back into the settings.
 TEST_F(NodeDrawer2DTest, ShowsTexturesAndSpritesThatCodeGives) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D node = tree->add({.name = "tank"});
     nodes::Component sprite = add(node, "sprite2d", {{"texture", "units/tank.png"}, {"filter", "linear"}});
     EXPECT_EQ(getGraphics().getSprite(sprite).texture.getOptions().filter, graphics::Texture::Filter::Linear);
@@ -121,7 +123,8 @@ TEST_F(NodeDrawer2DTest, ShowsTexturesAndSpritesThatCodeGives) {
 }
 
 TEST_F(NodeDrawer2DTest, RefusesFramesThatTheirTextureCannotCut) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D node = tree->add({});
     EXPECT_THROW((void)add(node, "frame2d", {{"texture", "units/tank.png"}, {"size", {-1.0F, 4.0F}}}), std::invalid_argument);
     EXPECT_THROW((void)add(node, "frame2d", {{"texture", "units/tank.png"}, {"borders", {10.0F, 10.0F, 10.0F, 10.0F}}}), std::invalid_argument);
@@ -133,7 +136,8 @@ TEST_F(NodeDrawer2DTest, RefusesFramesThatTheirTextureCannotCut) {
 
 // Nine pieces that an atlas packs apart take the place of the source and the borders, and each piece draws as a sprite.
 TEST_F(NodeDrawer2DTest, CutsFramesFromNinePieces) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D node = tree->add({});
     core::Json pieces = core::Json::array();
     for (int row = 0; row < 3; ++row) {
@@ -160,7 +164,8 @@ TEST_F(NodeDrawer2DTest, CutsFramesFromNinePieces) {
 // The particles of an emitter are born at the world place of their node and advance with the frames while the node is on.
 // A skeleton draws the pose of the animator of its node, and a node without a pose draws nothing.
 TEST_F(NodeDrawer2DTest, DrawsThePoseOfTheAnimatorOfItsNode) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D hero = tree->add({.name = "Hero", .position = {100.0F, 100.0F}});
     (void)add(hero, "skeleton2d", {{"layer", 2}});
     const nodes2d::Node2D statue = tree->add({.name = "Statue"});
@@ -182,7 +187,8 @@ TEST_F(NodeDrawer2DTest, DrawsThePoseOfTheAnimatorOfItsNode) {
 }
 
 TEST_F(NodeDrawer2DTest, PlaysParticlesAtTheirNode) {
-    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D parent = tree->add({.position = {50.0F, 20.0F}});
     nodes2d::Node2D node = parent.add({.position = {5.0F, 0.0F}});
     const nodes::Component particles = add(node, "particles2d");

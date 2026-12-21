@@ -149,7 +149,8 @@ TEST_F(DebugDrawingTest, DrawsThePhysicsWorldsOfLuaInWorldCanvases) {
     // clang-format off
     fixture.runLua(R"(
         physics2d = require('haylen.physics2d') graphics2d = require('haylen.graphics2d') scene = require('haylen.scene')
-        world = physics2d.newWorld({gravity = {0, 0}})
+        nodesWorld = require('haylen.nodes').newWorld()
+        world = physics2d.world(nodesWorld, {gravity = {0, 0}})
         crate = world:addBody({position = {100, 100}, shape = physics2d.newBox({40, 40})})
         scene.push({render = function()
             graphics2d.beginScreen()
@@ -179,7 +180,7 @@ TEST_F(DebugDrawingTest, EndsTheWorldsOfOwnersThatEnded) {
         render = function() graphics2d.beginWorld(camera) graphics2d.drawRect({0, 0, 10, 10}, '#FFFFFFFF') end
         scene.push({render = render})
         level = {render = render}
-        world = physics2d.newWorld({gravity = {0, 0}, owner = level})
+        world = physics2d.world(require('haylen.nodes').newWorld({owner = level}), {gravity = {0, 0}})
         crate = world:addBody({position = {100, 100}, shape = physics2d.newBox({40, 40})})
         scene.push(level)
     )");
@@ -193,7 +194,7 @@ TEST_F(DebugDrawingTest, EndsTheWorldsOfOwnersThatEnded) {
     fixture.frames(2);
     EXPECT_LT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, drawn);
     EXPECT_EQ(fixture.lua("return tostring(world.destroyed)"), "true");
-    EXPECT_NE(fixture.lua("physics2d.newWorld({owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
+    EXPECT_NE(fixture.lua("require('haylen.nodes').newWorld({owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
@@ -204,7 +205,7 @@ TEST_F(DebugDrawingTest, StopsDrawingAWorldOnceItIsDestroyed) {
         physics2d = require('haylen.physics2d') graphics2d = require('haylen.graphics2d') scene = require('haylen.scene')
         camera = graphics2d.newCamera()
         level = {render = function() graphics2d.beginWorld(camera) graphics2d.drawRect({0, 0, 10, 10}, '#FFFFFFFF') end}
-        world = physics2d.newWorld({gravity = {0, 0}, owner = level})
+        world = physics2d.world(require('haylen.nodes').newWorld({owner = level}), {gravity = {0, 0}})
         crate = world:addBody({position = {100, 100}, shape = physics2d.newBox({40, 40})})
         scene.push(level)
     )");

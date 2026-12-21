@@ -10,9 +10,11 @@ Each node has a local transform: a `position` in meters, a `rotation` as a quate
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local car = tree:add({name = 'car', position = m.vec3(0, 0, -10)})
 local wheel = car:add({name = 'wheel', position = m.vec3(0.8, 0.3, -1.2)})
 car.rotation = m.fromAxisAngle(m.up(), 0.5)
@@ -27,20 +29,23 @@ A node reads its world state through `worldMatrix`, `worldPosition`, `worldRotat
 
 The tree only computes the subtrees that changed. It marks each node whose local state changes, and before the next read it walks only the subtrees under the highest marked nodes. A tree of a hundred thousand nodes where one wheel turned computes that wheel and its children, and nothing else. A tree where nothing changed costs almost nothing to read.
 
-Every frame, after the scenes updated, the engine updates each tree that `nodes3d.newTree` made. The update does the same work as a read, but it splits large changes over the worker threads of the job system. A change of 4096 nodes or more runs in parallel, even inside one deep subtree, because the tree splits a subtree below its root. Call `tree:update()` to run that work earlier, such as in the middle of the update of a scene that moved many nodes and then reads them. The property `tree.updatedCount` tells how many nodes the last update computed.
+Every frame, after the scenes updated, the engine updates the 3D tree of each [world](../lua-api/nodes.md#world) that is not paused, such as the world that every scene owns and that [`nodes3d.tree(world)`](../lua-api/nodes3d.md#nodes3dtreeworld) returns. The update does the same work as a read, but it splits large changes over the worker threads of the job system. A change of 4096 nodes or more runs in parallel, even inside one deep subtree, because the tree splits a subtree below its root. Call `tree:update()` to run that work earlier, such as in the middle of the update of a scene that moved many nodes and then reads them. The property `tree.updatedCount` tells how many nodes the last update computed.
 
 ```lua
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local scene = require('haylen.scene')
 
-local tree = nodes3d.newTree()
-local fans = {}
-for index = 1, 500 do
-    fans[index] = tree:add({position = m.vec3(index * 2, 0, 0), children = {{name = 'blade'}}})
-end
+local tree, fans
 
 scene.push({
+    enter = function(self)
+        tree = nodes3d.tree(scene.world(self))
+        fans = {}
+        for index = 1, 500 do
+            fans[index] = tree:add({position = m.vec3(index * 2, 0, 0), children = {{name = 'blade'}}})
+        end
+    end,
     update = function(self, dt)
         for _, fan in ipairs(fans) do
             fan.rotation = fan.rotation * m.fromAxisAngle(m.up(), dt)
@@ -61,9 +66,11 @@ You can also set the world position and the world rotation. The tree then sets t
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local tower = tree:add({name = 'tower', position = m.vec3(0, 0, 0), scale = m.vec3(2, 2, 2)})
 local cannon = tower:add({name = 'cannon', position = m.vec3(0, 3, 0)})
 cannon:lookAt(m.vec3(10, 0, -20))
@@ -83,9 +90,11 @@ A node that takes every part multiplies the matrices, which keeps the shear abov
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local ship = tree:add({name = 'ship', rotation = m.fromAxisAngle(m.up(), 1.2)})
 local compass = ship:add({name = 'compass', position = m.vec3(0, 2, 0), inheritRotation = false})
 print(compass.worldRotation) -- the rotation of the world, not the ship's
@@ -121,9 +130,11 @@ To move a node and its subtree under another parent, call `node:reparent(parent)
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local car = tree:add({name = 'car', position = m.vec3(5, 0, 0), children = {{name = 'door', position = m.vec3(1, 0.5, 0), tags = {'loose'}}}})
 for _, part in ipairs(tree:findTagged('loose')) do
     part:reparent(nil, {keepWorld = true})
@@ -139,9 +150,11 @@ The data table of each node is copied as a new table with the same keys and valu
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local oak = tree:add({name = 'oak', data = {kind = 'oak'}})
 for index = 1, 20 do
     local copy = oak:clone()
@@ -172,12 +185,13 @@ Each node also has a `data` table for the app, such as the health of a unit. Eve
 local nodes3d = require('haylen.nodes3d')
 local scene = require('haylen.scene')
 
-local tree = nodes3d.newTree()
-local crate = tree:add({name = 'crate', data = {coins = 3}})
-local lid = crate:add({name = 'lid'})
+local tree, crate, lid
 
 scene.push({
     enter = function(self)
+        tree = nodes3d.tree(scene.world(self))
+        crate = tree:add({name = 'crate', data = {coins = 3}})
+        lid = crate:add({name = 'lid'})
         crate:on('childRemoved', function(child) print(child.name .. ' came off.') end, {owner = self})
         crate:on('destroyed', function(node) print('Coins in the crate: ' .. node.data.coins) end, {owner = self})
         lid:reparent(nil)
@@ -230,7 +244,8 @@ A node saves to a description, a plain table of its local state, its components 
 local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local crate = nodes.newPrefab({dimension = 3, name = 'crate', position = {0, 0.5, 0}, children = {{name = 'lid', position = {0, 0.5, 0}}}})
 for index = 1, 4 do
     tree:instantiate(crate, {overrides = {name = 'crate' .. index, position = {index * 2, 0.5, 0}}})
@@ -249,10 +264,12 @@ A tree joins the [snapshots](../lua-api/snapshots.md) of a simulation as a part,
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 local snapshots = require('haylen.snapshots')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local crate = tree:add({name = 'crate', data = {coins = 3}})
 snapshots.add('nodes', tree)
 snapshots.save(0)
@@ -270,9 +287,11 @@ Some apps simulate many objects themselves, such as a flock of birds. They can m
 
 ```lua
 local collections = require('haylen.collections')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local birds = {}
 for index = 1, 50 do
     birds[index] = tree:add({name = 'bird' .. index})
@@ -292,10 +311,12 @@ The `position`, `x`, `y`, `z`, `rotation` and `scale` of a node and its `worldPo
 
 ```lua
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 local tween = require('haylen.tween')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 local door = tree:add({name = 'door'})
 tween.to(door, 0.8, {rotation = m.fromAxisAngle(m.up(), math.pi / 2)})
 ```
@@ -317,7 +338,7 @@ These are the numbers of a Linux machine in Release with 32 workers. When one ro
 
 ## From C++
 
-The same tree is `haylen::nodes3d::NodeTree3D` in `haylen/3d/nodes/NodeTree3D.hpp`. It lives in a shared pointer that `NodeTree3D::create()` makes. The tree derives from `haylen::nodes::NodeTree` of `haylen/nodes/NodeTree.hpp`, which holds what nodes of every dimension share: the hierarchy, names, tags, data, events, clones and components. A `Node3D` handle derives from `nodes::Node` the same way, watches the tree and reports `isValid()` as `false` from the moment its node or the tree is gone. `Node3D::from(node)` turns a `nodes::Node` that a component or an event hands over into a `Node3D`, and throws for a node of another dimension.
+The same tree is `haylen::nodes3d::NodeTree3D` in `haylen/3d/nodes/NodeTree3D.hpp`. The `nodes::World` of a scene, which `core::Scene::getWorld()` returns, holds the tree that the engine runs, which `getTree<nodes3d::NodeTree3D>()` gives, and `NodeTree3D::create()` makes a tree in a shared pointer that nothing runs. The tree derives from `haylen::nodes::NodeTree` of `haylen/nodes/NodeTree.hpp`, which holds what nodes of every dimension share: the hierarchy, names, tags, data, events, clones and components. A `Node3D` handle derives from `nodes::Node` the same way, watches the tree and reports `isValid()` as `false` from the moment its node or the tree is gone. `Node3D::from(node)` turns a `nodes::Node` that a component or an event hands over into a `Node3D`, and throws for a node of another dimension.
 
 - The struct `NodeProperties3D` describes a new node, with `Inheritance3D` for the parts of the parent it takes and `data` for a JSON value of the app.
 - The method `update(jobs)` brings the tree up to date on a job system, and every world read of a `Node3D` brings it up to date on the calling thread.
@@ -326,7 +347,7 @@ The same tree is `haylen::nodes3d::NodeTree3D` in `haylen/3d/nodes/NodeTree3D.hp
 - The methods `save(State&)`, `restore(const State&)` and `computeStateHash()` of `nodes::NodeTree` copy and take back the whole tree, so a tree of either dimension joins the snapshots through `core::StatePart<nodes3d::NodeTree3D>`, as [the network architecture](../network/architecture.md#the-pieces-of-a-network-model) shows.
 - The methods `writeTransforms` and `readTransforms` move and read many nodes from spans of floats.
 - The classes `nodes::NodeSerializer` and `nodes::Prefab` of `haylen/nodes/` read and write the descriptions of nodes of both dimensions, and `NodesPlugin` loads `.prefab` files as the asset type `prefab`.
-- A component type derives from `nodes::ComponentType`: it names its phases and the dimensions of the nodes it goes on, and hands its constructor the `core::TypeDescriptor` of the struct of the values of one component, which it registers in `Engine::getTypes()` with a static `describe` next to the struct. The properties of that struct marked `serialize` are the options and the saves of the component, and those marked `inspect` show in the inspector. For each tree the type makes a `nodes::ComponentPool`, which keeps the components of the tree in arrays by index, hands the store the values of each one through `getValues`, checks and takes in new values in `apply` and runs the components in one call per phase with a `nodes::ComponentPool::Batch` of their nodes and of whether each node is on. A plugin creates its types in its `start`, once the engine holds its type registry, and registers them in `nodes::NodesPlugin::getComponentTypes()`, and `nodes::NodesPlugin::createTree<nodes3d::NodeTree3D>()` makes a tree that the plugin runs. A type that leaves while the app runs, such as one whose plugin reloads, registers through `nodes::NodesPlugin::addComponentType` with an owner instead, whose `core::Connection` takes the type out of the registry and its components out of every tree. A type whose work spans every tree overrides `nodes::ComponentType::finishPhase`, which the plugin calls once after every tree ran a phase of the type, as the types of Lua do to call their script once. A clone calls `nodes::ComponentPool::copy` once every node of the copy is in the tree, parents first. Its default adds a component and copies every property that can be written, and a pool overrides it to copy state that the values do not carry. A pool whose components move by themselves, such as animators that play, answers `nodes::ComponentPool::isAnimating`, so an app that redraws on change keeps drawing while one of them moves. `nodes::ComponentStore::locate` returns the pool and the index of the component of a node, which is how a typed handle of a type reaches the state of its component. A type of a group, such as `drawable2d` for what a 2D node shows, names the group in `nodes::ComponentType::getGroup`, and a node holds at most one component of each group. `nodes::ComponentStore::getColumn` hands a part that walks the nodes of a tree, such as a drawer, the pool of each type with the index of the component of each node. `Node3D::addComponent` returns a `nodes::Component` handle, and `NodeTree3D::getComponents()` returns the `nodes::ComponentStore` of the tree.
+- A component type derives from `nodes::ComponentType`: it names its phases and the dimensions of the nodes it goes on, and hands its constructor the `core::TypeDescriptor` of the struct of the values of one component, which it registers in `Engine::getTypes()` with a static `describe` next to the struct. The properties of that struct marked `serialize` are the options and the saves of the component, and those marked `inspect` show in the inspector. For each tree the type makes a `nodes::ComponentPool`, which keeps the components of the tree in arrays by index, hands the store the values of each one through `getValues`, checks and takes in new values in `apply` and runs the components in one call per phase with a `nodes::ComponentPool::Batch` of their nodes and of whether each node is on. A plugin creates its types in its `start`, once the engine holds its type registry, and registers them in `nodes::NodesPlugin::getComponentTypes()`, and the plugin runs the components of the trees of every `nodes::World` that is not paused. A type that leaves while the app runs, such as one whose plugin reloads, registers through `nodes::NodesPlugin::addComponentType` with an owner instead, whose `core::Connection` takes the type out of the registry and its components out of every tree. A type whose work spans every tree overrides `nodes::ComponentType::finishPhase`, which the plugin calls once after every tree ran a phase of the type, as the types of Lua do to call their script once. A clone calls `nodes::ComponentPool::copy` once every node of the copy is in the tree, parents first. Its default adds a component and copies every property that can be written, and a pool overrides it to copy state that the values do not carry. A pool whose components move by themselves, such as animators that play, answers `nodes::ComponentPool::isAnimating`, so an app that redraws on change keeps drawing while one of them moves. `nodes::ComponentStore::locate` returns the pool and the index of the component of a node, which is how a typed handle of a type reaches the state of its component. A type of a group, such as `drawable2d` for what a 2D node shows, names the group in `nodes::ComponentType::getGroup`, and a node holds at most one component of each group. `nodes::ComponentStore::getColumn` hands a part that walks the nodes of a tree, such as a drawer, the pool of each type with the index of the component of each node. `Node3D::addComponent` returns a `nodes::Component` handle, and `NodeTree3D::getComponents()` returns the `nodes::ComponentStore` of the tree.
 
 ```cpp
 #include <memory>

@@ -31,6 +31,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "modules/SceneModule.hpp"
+#include "nodes/WorldBinding.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua {
@@ -309,6 +310,18 @@ int SceneBinding::state(lua_State* L) {
     return 1;
 }
 
+// Returns the world of the scene of a table, which the scene owns from the start of its load until it unloads.
+int SceneBinding::world(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::find(L, 1);
+    if (!scene || !scene->getWorld()) {
+        throw std::logic_error("The table is no scene that loads or runs, so it has no world. Call \"scene.world\" from the hooks of a scene, from its load until it unloads.");
+    }
+
+    lua::nodes::WorldBinding::push(L, scene->getWorld());
+    return 1;
+}
+
 // Returns the progress of the load of a scene and its message.
 int SceneBinding::sceneLoadProgress(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
@@ -403,7 +416,7 @@ std::shared_ptr<haylen::core::TransitionEffect> SceneBinding::makeEffect(const l
 
 int SceneBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preloadAsync>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"addEffect", &lua::Binding::native<&addEffect>}, {nullptr, nullptr},
+        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preloadAsync>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"world", &lua::Binding::native<&world>}, {"addEffect", &lua::Binding::native<&addEffect>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

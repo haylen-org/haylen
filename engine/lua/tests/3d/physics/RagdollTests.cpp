@@ -39,7 +39,8 @@ class Ragdoll3DLuaTest : public ::testing::Test {
 TEST_F(Ragdoll3DLuaTest, FallsLimpAndHandsOutItsBodiesAndJoints) {
     // clang-format off
     fixture.runLua(R"(
-        world = physics3d.newWorld()
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         world:addBody({type = 'static', shape = physics3d.newBox({40, 1, 40}), position = {0, -0.5, 0}})
         ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts, position = {0, 1, 0}})
         for step = 1, 240 do world:step(1 / 60) end
@@ -55,7 +56,8 @@ TEST_F(Ragdoll3DLuaTest, FallsLimpAndHandsOutItsBodiesAndJoints) {
 TEST_F(Ragdoll3DLuaTest, FollowsAPoseWithItsMotorsAndReadsItBack) {
     // clang-format off
     fixture.runLua(R"(
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts})
         pose:setTransform('spine', m.transform3d({0, 0.3, 0}, m.fromAxisAngle({0, 0, 1}, 0.6)))
         ragdoll:driveToPose(pose)
@@ -75,7 +77,8 @@ TEST_F(Ragdoll3DLuaTest, FollowsAPoseWithItsMotorsAndReadsItBack) {
 TEST_F(Ragdoll3DLuaTest, MovesAlongAnAnimationAndFallsOnFromIt) {
     // clang-format off
     fixture.runLua(R"(
-        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        place = nodes.newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
         ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts})
         ragdoll.kinematic = true
         for step = 1, 30 do
@@ -94,7 +97,8 @@ TEST_F(Ragdoll3DLuaTest, MovesAlongAnAnimationAndFallsOnFromIt) {
 TEST_F(Ragdoll3DLuaTest, RaisesOnBadPartsAndOnceItIsGone) {
     // clang-format off
     fixture.runLua(R"(
-        world = physics3d.newWorld()
+        place = nodes.newWorld()
+        world = physics3d.world(place)
         ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts})
     )");
     // clang-format on

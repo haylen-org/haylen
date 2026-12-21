@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
 #include "haylen/core/SnapshotPartProvider.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -14,6 +15,7 @@
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/NodeTree.hpp"
+#include "haylen/nodes/World.hpp"
 #include "nodes/ComponentBinding.hpp"
 #include "runtime/Owners.hpp"
 
@@ -24,6 +26,7 @@ class NodeBinding final {
   public:
     // How the module of a dimension pushes and finds the userdata of its nodes and trees, which it hands over as it installs.
     struct Classes {
+        void (*emplaceTree)(lua_State* L, const std::shared_ptr<haylen::nodes::NodeTree>& tree);
         void (*emplaceNode)(lua_State* L, const haylen::nodes::Node& node);
         haylen::nodes::Node* (*testNode)(lua_State* L, int index);
         haylen::nodes::NodeTree* (*testTree)(lua_State* L, int index);
@@ -41,6 +44,12 @@ class NodeBinding final {
 
     // Registers the tree whose userdata lies on top of the stack, so its nodes find it, the data tables of its nodes follow them and the copy of a node takes a copy of its table.
     static void addTree(lua_State* L, haylen::nodes::NodeTree& tree);
+
+    // Pushes the tree of the dimension of the world at the index, which the world makes the first time it is asked for, with the one object that the tree has while the world holds it.
+    static void pushWorldTree(lua_State* L, int world, haylen::nodes::Dimension dimension);
+
+    // Builds a prefab at the root of the tree of its dimension of the world with `world:instantiate(prefab, {overrides = {x = 10}})`, whose overrides replace keys of its root.
+    static int worldInstantiate(lua_State* L);
 
     // Return the tree or the node of either dimension at the index, and throw `std::invalid_argument` for another value.
     [[nodiscard]] static haylen::nodes::NodeTree& checkTree(lua_State* L, int index);
@@ -81,6 +90,10 @@ class NodeBinding final {
   private:
     static constexpr std::array<std::string_view, 1> kParentFields{"parent"};
     static constexpr std::array<std::string_view, 2> kInstanceFields{"parent", "overrides"};
+    static constexpr std::array<std::string_view, 1> kWorldInstanceFields{"overrides"};
+
+    // The keys of the trees among the parts of a world, in the order of `nodes::World::kDimensions`.
+    static constexpr std::array<std::string_view, 2> kTreeParts{"tree2d", "tree3d"};
     static constexpr std::array<std::string_view, 1> kReparentFields{"keepWorld"};
 
     // The trees of the state by their address, held weakly, so a node that C++ hands out finds the userdata of its tree.
@@ -118,6 +131,9 @@ class NodeBinding final {
 
     // Reads the optional parent of the options at the index, a node of the tree or `nil` for the root.
     [[nodiscard]] static haylen::nodes::Node readParent(lua_State* L, int options);
+
+    // Reads the optional overrides of the options at the index, an object of the keys of a description.
+    [[nodiscard]] static haylen::core::Json readOverrides(lua_State* L, int options);
 
     // Pushes the data tables of a tree, creating them when asked, and returns whether it pushed them.
     static bool pushDataTables(lua_State* L, const haylen::nodes::NodeTree* tree, bool create);

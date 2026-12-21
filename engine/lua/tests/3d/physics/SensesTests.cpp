@@ -13,8 +13,10 @@ class PhysicsSenses3DLuaTest : public ::testing::Test {
         // clang-format off
         fixture.runLua(R"(
             physics3d = require('haylen.physics3d')
+            nodes = require('haylen.nodes')
             ai = require('haylen.ai')
-            world = physics3d.newWorld({gravity = {0, 0, 0}})
+            place = nodes.newWorld()
+            world = physics3d.world(place, {gravity = {0, 0, 0}})
             guard = world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 1, 1})})
             player = world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 2, 1}), position = {0, 0, -10}, category = 2})
         )");
@@ -69,7 +71,7 @@ TEST_F(PhysicsSenses3DLuaTest, HearsNoisesIntoAPerceptionThatSensesShare) {
     EXPECT_NE(lua("world:reportNoise({0, 0, 0}, {loudness = 2})").find("The loudness of a noise must be a number from 0 to 1."), std::string::npos);
 
     // A perception serves the senses of one world.
-    EXPECT_NE(lua("local other = physics3d.newWorld() local body = other:addBody({type = 'static', shape = physics3d.newBox({1, 1, 1})}) physics3d.newSight(body, {perception = memory})").find("A perception serves the senses of one physics world."), std::string::npos);
+    EXPECT_NE(lua("local otherPlace = nodes.newWorld() local other = physics3d.world(otherPlace) local body = other:addBody({type = 'static', shape = physics3d.newBox({1, 1, 1})}) physics3d.newSight(body, {perception = memory})").find("A perception serves the senses of one physics world."), std::string::npos);
     EXPECT_EQ(lua("sight:destroy() return tostring(sight.valid)"), "false");
     EXPECT_NE(lua("return sight.range").find("The 3D sense was destroyed."), std::string::npos);
 }

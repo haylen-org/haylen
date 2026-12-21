@@ -15,13 +15,16 @@ class PhysicsHelperLifetime3DLuaTest : public ::testing::Test {
         // clang-format off
         fixture.runLua(R"(
             physics3d = require('haylen.physics3d')
+            nodes = require('haylen.nodes')
             animation3d = require('haylen.animation3d')
             gltf = require('haylen.gltf')
             m = require('haylen.math')
             kept = setmetatable({}, {__mode = 'v'})
             worlds = {}
+            places = {}
             local function world(name, floor)
-                local made = physics3d.newWorld()
+                places[name] = nodes.newWorld()
+                local made = physics3d.world(places[name])
                 if floor ~= false then
                     made:addBody({type = 'static', shape = physics3d.newBox({200, 1, 200}), position = {0, -0.5, 0}, friction = 1})
                 end

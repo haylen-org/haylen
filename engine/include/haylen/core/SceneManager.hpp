@@ -417,6 +417,9 @@ class SceneManager final {
     void retire(const std::shared_ptr<Scene>& scene);
     void coverScene(const std::shared_ptr<Scene>& scene);
     void uncoverScene(const std::shared_ptr<Scene>& scene);
+
+    // The world of a covered scene pauses, since only the top scene updates.
+    static void setWorldPaused(const Scene& scene, bool value) noexcept;
     template <typename Published> void publish(const Scene& scene);
     template <typename Published> void publishPhase(const Change& change);
     [[nodiscard]] const Scene* findPhaseTarget(const Change& change) const;

@@ -657,9 +657,11 @@ The `listener3d` component of a 3D node places the listener of the audio at the 
 | `doppler` | boolean | `true` | Whether the listener measures the speed of its node for the Doppler effect. |
 
 ```lua
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 
-local tree = nodes3d.newTree()
+local nodesWorld = nodes.newWorld()
+local tree = nodes3d.tree(nodesWorld)
 tree:add({name = 'player', position = {0, 1.7, 0}, components = {listener3d = {}}})
 local radio = tree:add({name = 'radio', position = {3, 1, -4}, components = {sound3d = {sound = 'audio/radio.ogg', outerAngle = math.pi, outerHighGain = 0.3}}})
 radio:component('sound3d'):set('volume', 0.5)
