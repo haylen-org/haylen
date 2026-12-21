@@ -3,7 +3,7 @@ from tests.support.enum_tables import EnumTables
 
 
 class EnumNamesTest:
-    """Every enum names its values in one `core::EnumNames` specialization, which derives `core::EnumTable` and sits in the header that declares the enum, and every name is its value with a lowercase first letter. The names that a file format of others gives the values, such as the draw orders of Tiled, live in a class of their own that derives `core::EnumTable`."""
+    """Every enum names its values in one `core::EnumNames` specialization, which derives `core::EnumTable` and sits in the header that declares the enum, and every name is its value with a lowercase first letter and a lowercase dimension at its end, such as `physics2d` of `Physics2D`. The names that a file format of others gives the values, such as the draw orders of Tiled, live in a class of their own that derives `core::EnumTable`."""
 
     def test_every_specialization_lives_with_its_enum(self):
         problems = []

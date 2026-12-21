@@ -72,8 +72,14 @@ class EnumTables:
         return stray
 
     @staticmethod
+    def expected_name(value: str) -> str:
+        """The name of a value, which is the value with a lowercase first letter and with the dimension that ends it in lowercase, as the Lua names of one dimension write it."""
+        name = value[0].lower() + value[1:]
+        return re.sub(r"([23])D$", r"\1d", name)
+
+    @staticmethod
     def name_problems(enum: str, entries: list[tuple[str, str]], values: list[str] | None) -> list[str]:
-        problems = [f'names "{value}" as "{name}" instead of "{value[0].lower() + value[1:]}"' for name, value in entries if name != value[0].lower() + value[1:]]
+        problems = [f'names "{value}" as "{name}" instead of "{EnumTables.expected_name(value)}"' for name, value in entries if name != EnumTables.expected_name(value)]
         named = [value for _, value in entries]
         problems += [f'names "{value}" twice' for value in sorted({value for value in named if named.count(value) > 1})]
         if values is not None:

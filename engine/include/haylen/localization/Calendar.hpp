@@ -1,13 +1,10 @@
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string_view>
-#include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::localization {
 
@@ -60,54 +57,16 @@ class Calendar final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::localization::Calendar::Weekday> {
-    using Value = haylen::localization::Calendar::Weekday;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 7> kNames{{
-        {"sunday", Value::Sunday},
-        {"monday", Value::Monday},
-        {"tuesday", Value::Tuesday},
-        {"wednesday", Value::Wednesday},
-        {"thursday", Value::Thursday},
-        {"friday", Value::Friday},
-        {"saturday", Value::Saturday},
-    }};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::localization::Calendar::Weekday> : EnumTable<haylen::localization::Calendar::Weekday> {
+    static constexpr std::array<Entry, 7> kNames{{{"sunday", Value::Sunday}, {"monday", Value::Monday}, {"tuesday", Value::Tuesday}, {"wednesday", Value::Wednesday}, {"thursday", Value::Thursday}, {"friday", Value::Friday}, {"saturday", Value::Saturday}}};
 };
 
-template <> struct EnumNames<haylen::localization::Calendar::Width> {
-    using Value = haylen::localization::Calendar::Width;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"short", Value::Short}, {"long", Value::Long}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::localization::Calendar::Width> : EnumTable<haylen::localization::Calendar::Width> {
+    static constexpr std::array<Entry, 2> kNames{{{"short", Value::Short}, {"long", Value::Long}}};
 };
 
-template <> struct EnumNames<haylen::localization::Calendar::HourCycle> {
-    using Value = haylen::localization::Calendar::HourCycle;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"h12", Value::H12}, {"h23", Value::H23}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::localization::Calendar::HourCycle> : EnumTable<haylen::localization::Calendar::HourCycle> {
+    static constexpr std::array<Entry, 2> kNames{{{"h12", Value::H12}, {"h23", Value::H23}}};
 };
 
 } // namespace haylen::core
