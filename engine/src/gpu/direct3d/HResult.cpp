@@ -5,6 +5,8 @@
 #include <format>
 #include <stdexcept>
 
+#include "gpu/Desktop.hpp"
+
 namespace haylen::gpu::direct3d {
 
 void HResult::check(HRESULT result, std::string_view action) {
@@ -34,7 +36,7 @@ std::string HResult::describe(HRESULT result) {
     case DXGI_ERROR_NOT_FOUND:
         return "the system found no such object";
     case DXGI_ERROR_NOT_CURRENTLY_AVAILABLE:
-        return "Windows gives this process no desktop to show a window on, as for a service";
+        return std::string(Desktop::kMissing);
     case DXGI_ERROR_SDK_COMPONENT_MISSING:
         return "the Graphics Tools of Windows are not installed";
     default:

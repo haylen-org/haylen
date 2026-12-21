@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "gpu/support/GpuFixture.hpp"
@@ -157,9 +158,18 @@ TEST_F(VulkanDeviceTest, LetsGoOfTheSurfacesOfAFrameThatALossAbandoned) {
 
     auto windowed = std::make_unique<Device>(window->getSurface(), Device::Settings{.validation = true});
     const int number = windowed->addSurface(output->getSurface());
-    for (const int surface : {0, number}) {
-        windowed->beginPass({.load = gpu::Device::Load::Clear, .label = "haylen-test-lost-frame", .surface = surface});
-        windowed->endPass();
+    try {
+        for (const int surface : {0, number}) {
+            windowed->beginPass({.load = gpu::Device::Load::Clear, .label = "haylen-test-lost-frame", .surface = surface});
+            windowed->endPass();
+        }
+    } catch (const std::runtime_error& error) {
+        // Windows makes no swapchain for a process without a desktop, such as one that a service or a remote shell starts.
+        if (std::string(error.what()).find("no desktop") == std::string::npos) {
+            throw;
+        }
+
+        GTEST_SKIP() << error.what();
     }
 
     lose(*windowed);

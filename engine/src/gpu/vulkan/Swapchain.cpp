@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <format>
 #include <stdexcept>
 #include <utility>
 
+#include "gpu/Desktop.hpp"
 #include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Conversions.hpp"
 #include "haylen/core/Log.hpp"
@@ -252,8 +254,13 @@ bool Swapchain::configure(const Settings& settings) {
         return false;
     }
 
+    // A process without a desktop gets a surface that takes no swapchain, which Vulkan reports as an error of the formats, so the device names the desktop that is missing.
     if (result != VK_SUCCESS) {
         handle = VK_NULL_HANDLE;
+        if (Desktop::isMissing()) {
+            throw std::runtime_error(std::format("The Vulkan device could not make the swapchain of the window, because {}.", Desktop::kMissing));
+        }
+
         Context::check(result, "make the swapchain of the window");
     }
 
