@@ -4808,7 +4808,7 @@ ui.mount(ui.column{
 
 ### The events of every kind
 
-Every node reports these events. The events `focus` and `blur` always report, and the others report only while the node has a handler for them, since watching them costs a check every frame. They reach the listeners of `ui.onEvent` for those nodes too. A GUI mounted from C++ turns them on with `Gui::listen`.
+Every node reports these events. The events `focus` and `blur` always report, and the others report only while the node has a handler for them, since watching them costs a check every frame. They reach the listeners of [`ui.on`](#uionname-listener-options) for those nodes too. A GUI mounted from C++ turns them on with `Gui::listen`.
 
 | Event | Values | When |
 | --- | --- | --- |

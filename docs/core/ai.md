@@ -83,7 +83,7 @@ knight.mind = ai.newStateMachine({
 knight.mind:change('guard')
 ```
 
-A change that a state function asks for while another change runs waits for it to end, and then runs in the order of the requests. So an `enter` may change again at once, such as a `hurt` state that moves on to `dead` when the health runs out. The function [`machine.onChange`](../lua-api/ai.md#machineonchange) hears every change with its old and new state, which suits animations, sounds and logs that follow the state from one place.
+A change that a state function asks for while another change runs waits for it to end, and then runs in the order of the requests. So an `enter` may change again at once, such as a `hurt` state that moves on to `dead` when the health runs out. The event `'change'` of [`machine:on`](../lua-api/ai.md#machineonevent-listener-options) hears every change with its old and new state, which suits animations, sounds and logs that follow the state from one place.
 
 ```lua
 local ai = require('haylen.ai')
@@ -91,9 +91,9 @@ local ai = require('haylen.ai')
 local hero = ai.newStateMachine({idle = {}, run = {}, jump = {}})
 local animations = {idle = 'hero-idle', run = 'hero-run', jump = 'hero-jump'}
 
-hero.onChange = function(machine, from, to)
+hero:on('change', function(from, to)
     print(string.format('Play the animation "%s".', animations[to]))
-end
+end)
 
 hero:change('idle')
 hero:change('jump')

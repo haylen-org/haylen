@@ -25,7 +25,7 @@ TEST(AiLuaTest, RunsLuaStatesWithArguments) {
             },
             rest = {},
         })
-        machine.onChange = function(m, from, to) record(tostring(from) .. '>' .. to) end
+        changes = machine:on('change', function(from, to) record(tostring(from) .. '>' .. to) end)
     )");
     // clang-format on
 
@@ -40,7 +40,7 @@ TEST(AiLuaTest, RunsLuaStatesWithArguments) {
     EXPECT_NE(fixture.lua("machine:change('fly')").find("no state named \"fly\""), std::string::npos);
     EXPECT_NE(fixture.lua("ai.newStateMachine({idle = 3})").find("each state must be a table"), std::string::npos);
     EXPECT_NE(fixture.lua("ai.newStateMachine({[1] = {}})").find("state names must be strings"), std::string::npos);
-    EXPECT_NE(fixture.lua("machine.onChange = 5").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("machine:on('enter', print)").find("The state machine has no event \"enter\". Its only event is \"change\"."), std::string::npos);
 
     // A failing enter leaves its queued change and arguments behind, and the next change still gets its own arguments.
     // clang-format off
@@ -54,7 +54,7 @@ TEST(AiLuaTest, RunsLuaStatesWithArguments) {
     // clang-format on
     EXPECT_NE(fixture.lua("fragile:change('broken')").find("enter failed"), std::string::npos);
     EXPECT_EQ(fixture.lua("fragile:change('calm', 'fresh') return table.concat(seen, ',') .. ' ' .. fragile.current"), "fresh calm");
-    EXPECT_EQ(fixture.lua("machine.onChange = nil machine:change('idle') return tostring(machine.onChange)"), "nil");
+    EXPECT_EQ(fixture.lua("log = {} changes:disconnect() machine:change('idle') return table.concat(log, ', ')"), "enter idle nil");
 }
 
 TEST(AiLuaTest, ChangesQueuedByAnEnterKeepTheirOwnArguments) {

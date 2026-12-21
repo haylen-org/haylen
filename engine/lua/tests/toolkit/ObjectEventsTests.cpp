@@ -2,7 +2,11 @@
 #include <lua.hpp>
 
 #include <array>
+#include <cctype>
 #include <cstdint>
+#include <format>
+#include <set>
+#include <string>
 #include <string_view>
 #include <type_traits>
 
@@ -30,6 +34,9 @@ class ObjectEventsTest : public ::testing::Test {
     static int listen(lua_State* L);
     static int report(lua_State* L);
     static int heard(lua_State* L);
+
+    // Adds the writable properties of the metatable at the top of the stack that are named after an event, such as `onChange`, as `<type>.<property>`.
+    static void collectListenerProperties(lua_State* L, std::string_view type, std::set<std::string>& found);
 
     test::LuaFixture fixture;
 };
@@ -78,6 +85,26 @@ int ObjectEventsTest::report(lua_State* L) {
 int ObjectEventsTest::heard(lua_State* L) {
     Stack::push(L, Userdata::check<ObjectEvents>(L, 1).isHeard(readEvent(L, 2)));
     return 1;
+}
+
+void ObjectEventsTest::collectListenerProperties(lua_State* L, std::string_view type, std::set<std::string>& found) {
+    lua_pushstring(L, "__writable");
+    if (lua_rawget(L, -2) != LUA_TTABLE) {
+        lua_pop(L, 1);
+        return;
+    }
+
+    lua_pushnil(L);
+    while (lua_next(L, -2) != 0) {
+        const std::string_view name = lua_type(L, -2) == LUA_TSTRING ? Stack::read<std::string_view>(L, -2) : std::string_view{};
+        if (name.size() > 2 && name.starts_with("on") && std::isupper(static_cast<unsigned char>(name[2])) != 0) {
+            found.insert(std::format("{}.{}", type, name));
+        }
+
+        lua_pop(L, 1);
+    }
+
+    lua_pop(L, 1);
 }
 
 TEST_F(ObjectEventsTest, CallsTheListenersOfAnEventInTheOrderTheyConnectedUntilTheyDisconnect) {
@@ -144,6 +171,40 @@ TEST_F(ObjectEventsTest, PassesTheErrorOfAListenerToTheCaller) {
     fixture.runLua("listen(events, 'end', function(value) error('The listener of ' .. value .. ' failed.') end)");
 
     EXPECT_EQ(fixture.lua("local ok, message = pcall(report, events, 'end', 'the end') return tostring(ok) .. ' ' .. message:match('The listener.*')"), "false The listener of the end failed.");
+}
+
+// Every bound object reports its events through `on`, so no type of any module takes a listener as a property.
+TEST_F(ObjectEventsTest, GivesNoBoundTypeAPropertyThatTakesAListener) {
+    // clang-format off
+    const std::string required = fixture.lua(R"(
+        local names = {}
+        for name in pairs(package.preload) do
+            if name:match('^haylen%.') then names[#names + 1] = name end
+        end
+        table.sort(names)
+        for _, name in ipairs(names) do require(name) end
+        return #names
+    )");
+    // clang-format on
+    ASSERT_EQ(required.find("error: "), std::string::npos) << required;
+
+    lua_State* L = fixture.lua();
+    std::set<std::string> found;
+    lua_pushnil(L);
+    while (lua_next(L, LUA_REGISTRYINDEX) != 0) {
+        if (lua_type(L, -2) == LUA_TSTRING && lua_istable(L, -1)) {
+            collectListenerProperties(L, Stack::read<std::string_view>(L, -2), found);
+        }
+
+        lua_pop(L, 1);
+    }
+
+    std::string properties;
+    for (const std::string& property : found) {
+        properties += std::format(" \"{}\"", property);
+    }
+
+    EXPECT_TRUE(found.empty()) << "These properties take listeners, which an object takes through \"on\":" << properties;
 }
 
 } // namespace haylen::lua

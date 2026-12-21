@@ -1,8 +1,12 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "haylen/ai/StateMachine.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 struct lua_State;
 
@@ -11,6 +15,11 @@ namespace haylen::lua::ai {
 // Installs `haylen.ai` with the `StateMachine` class, whose states are Lua tables of `enter`, `update` and `exit` functions, and the behavior trees, utility selectors and influence maps of the other AI bindings.
 class AiBinding final {
   public:
+    // The events of a state machine, which `machine:on(event, listener, options)` hears.
+    enum class MachineEvent : std::uint8_t {
+        Change,
+    };
+
     // A state machine created from Lua. Its callbacks run on whichever Lua thread is inside a machine method, with the machine at stack index 1.
     struct Scripted {
         haylen::ai::StateMachine machine;
@@ -28,6 +37,7 @@ class AiBinding final {
     static void enterState(Scripted& self, const std::string& name);
     static void callState(Scripted& self, const std::string& name, const char* callback, const float* deltaSeconds);
     static void pushName(lua_State* L, const std::string& name);
+    static void dispatchChange(Scripted& self, std::string_view from, std::string_view to);
 
     static int newStateMachine(lua_State* L);
     static int machineChange(lua_State* L);
@@ -36,9 +46,18 @@ class AiBinding final {
     static int machineCurrent(lua_State* L);
     static int machinePrevious(lua_State* L);
     static int machineElapsed(lua_State* L);
-    static int machineGetOnChange(lua_State* L);
-    static int machineSetOnChange(lua_State* L);
+    static int machineOn(lua_State* L);
     static int open(lua_State* L);
 };
 
 } // namespace haylen::lua::ai
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::ai::AiBinding::MachineEvent> : EnumTable<haylen::lua::ai::AiBinding::MachineEvent> {
+    static constexpr std::array<Entry, 1> kNames{{
+        {"change", Value::Change},
+    }};
+};
+
+} // namespace haylen::core

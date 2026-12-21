@@ -73,12 +73,12 @@ A `StateMachine`, named `haylen.StateMachine` in messages, is the machine that [
 Changes to the state `name`. These steps run in order:
 
 1. The `exit` function of the current state, when there is one.
-2. The function [`machine.onChange`](#machineonchange). Before it runs, `machine.current` already names the new state and `machine.elapsed` is back at `0`.
+2. The listeners of the event [`'change'`](#machineonevent-listener-options). Before they run, `machine.current` already names the new state and `machine.elapsed` is back at `0`.
 3. The `enter` function of the new state, with the extra arguments of `change`.
 
 Changing to the current state leaves it and enters it again.
 
-A change that `enter`, `exit` or `onChange` asks for waits until the running change finishes. Then it runs with its own arguments, in the order of the requests. An error raised by a state function reaches the caller of `change`, and the changes that waited in that transition are dropped. An unknown name raises `The state machine has no state named "<name>".`.
+A change that `enter`, `exit` or a listener of `'change'` asks for waits until the running change finishes. Then it runs with its own arguments, in the order of the requests. An error raised by a state function reaches the caller of `change`, and the changes that waited in that transition are dropped. An unknown name raises `The state machine has no state named "<name>".`.
 
 ```lua
 local ai = require('haylen.ai')
@@ -215,22 +215,22 @@ turret:update(1)
 print(turret.current) -- firing
 ```
 
-### machine.onChange
+### machine:on(event, listener, options)
 
-A function that runs on every change as `onChange(machine, from, to)`, after the `exit` of the old state and before the `enter` of the new one. The argument `from` is `nil` on the first change. The property can be read and written, and it is `nil` until you set it. Assign `nil` to remove the function. Assigning a value that is neither a function nor `nil` raises `bad argument #3 to 'newindex' (function expected, got <type>)`.
+Calls `listener` on every change as `listener(from, to)` and returns the connection. The event `'change'` is the only event of a machine. It comes after the `exit` of the old state and before the `enter` of the new one, and `from` is `nil` on the first change. The listener ends with the `owner` of `options`, or the default owner without one, or when you call `disconnect` on the connection. A name the machine lacks raises `The state machine has no event "<name>". Its only event is "change".`.
 
 ```lua
 local ai = require('haylen.ai')
 
 local hero = ai.newStateMachine({idle = {}, run = {}, jump = {}})
 
-hero.onChange = function(machine, from, to)
+local changes = hero:on('change', function(from, to)
     print(string.format('The hero went from %s to %s.', tostring(from), to))
-end
+end)
 
 hero:change('idle')
 hero:change('run')
-hero.onChange = nil
+changes:disconnect()
 ```
 
 ## Behavior trees
@@ -1038,7 +1038,7 @@ Forget one target, which returns whether the perception knew it, or every target
 | `bad argument #1 to 'newStateMachine' (each state must be a table)` | A state of `ai.newStateMachine` is not a table. |
 | `A state needs a name.` | A state of `ai.newStateMachine` has an empty name. |
 | `The state machine has no state named "<name>".` | The method `machine:change` names an unknown state. |
-| `bad argument #3 to 'newindex' (function expected, got <type>)` | A value other than a function or `nil` was assigned to `machine.onChange`. |
+| `The state machine has no event "<name>". Its only event is "change".` | The event of `machine:on` is not `'change'`. |
 | `bad argument #3 to 'newindex' (table expected, got <type>)` | A value other than a table was assigned to `tree.blackboard`. |
 | `Unknown behavior tree node "<kind>". The kind of a node is "sequence", "selector", "parallel", "inverter", "succeeder", "failer", "repeater", "retry", "cooldown", "timeout", "wait", "condition" or "action".` | A node description has no `kind` or an unknown one. |
 | `A behavior tree leaf needs a function in "fn", not <type>.` | A condition or action description has no function. |

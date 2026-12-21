@@ -1,6 +1,8 @@
 #include "ai/AiBinding.hpp"
 
 #include <string>
+#include <string_view>
+#include <type_traits>
 #include <utility>
 
 #include "ai/BehaviorTreeBinding.hpp"
@@ -9,6 +11,7 @@
 #include "ai/UtilityBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/ObjectEvents.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -133,26 +136,32 @@ int AiBinding::newStateMachine(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    // clang-format off
-    self.machine.onChange = [&self](std::string_view from, std::string_view to) {
-        lua_State* caller = self.caller;
-        if (!lua::Userdata::pushFunction(caller, 1, "onChange")) {
-            return;
-        }
-
-        lua_pushvalue(caller, 1);
-
-        if (from.empty()) {
-            lua_pushnil(caller);
-        } else {
-            lua::Stack::push(caller, from);
-        }
-
-        lua::Stack::push(caller, to);
-        lua_call(caller, 3, 0);
-    };
-    // clang-format on
+    lua::Userdata::emplace<lua::ObjectEvents>(L, "state machine", std::type_identity<MachineEvent>{});
+    lua::Userdata::setField(L, owner, "events", -1);
+    lua_pop(L, 1);
+    self.machine.onChange = [&self](std::string_view from, std::string_view to) { dispatchChange(self, from, to); };
     return 1;
+}
+
+// Calls the listeners of `change` with the name of the old state, `nil` on the first change, and the name of the new one.
+void AiBinding::dispatchChange(Scripted& self, std::string_view from, std::string_view to) {
+    lua_State* L = self.caller;
+    lua::Userdata::pushField(L, 1, "events");
+    lua::ObjectEvents& events = lua::Userdata::check<lua::ObjectEvents>(L, -1);
+    if (!events.isHeard(MachineEvent::Change)) {
+        lua_pop(L, 1);
+        return;
+    }
+
+    if (from.empty()) {
+        lua_pushnil(L);
+    } else {
+        lua::Stack::push(L, from);
+    }
+
+    lua::Stack::push(L, to);
+    events.dispatch(L, MachineEvent::Change, 2);
+    lua_pop(L, 1);
 }
 
 // Changes state with `change(name, ...)`, passing the extra arguments to the `enter` function of the new state.
@@ -235,21 +244,14 @@ int AiBinding::machineElapsed(lua_State* L) {
     return 1;
 }
 
-int AiBinding::machineGetOnChange(lua_State* L) {
-    (void)lua::Userdata::check<Scripted>(L, 1);
-    lua::Userdata::pushField(L, 1, "onChange");
+// Listens with `on(event, listener[, {owner}])` and returns the connection, which ends with the owner or the default owner.
+int AiBinding::machineOn(lua_State* L) {
+    static_cast<void>(lua::Userdata::check<Scripted>(L, 1));
+    lua::Userdata::pushField(L, 1, "events");
+    lua::ObjectEvents& events = lua::Userdata::check<lua::ObjectEvents>(L, -1);
+    lua_pop(L, 1);
+    events.connect(L, 2);
     return 1;
-}
-
-int AiBinding::machineSetOnChange(lua_State* L) {
-    (void)lua::Userdata::check<Scripted>(L, 1);
-
-    if (!lua_isnil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TFUNCTION);
-    }
-
-    lua::Userdata::setField(L, 1, "onChange", 3);
-    return 0;
 }
 
 int AiBinding::open(lua_State* L) {
@@ -266,7 +268,7 @@ int AiBinding::open(lua_State* L) {
 }
 
 void AiBinding::install(lua_State* L) {
-    lua::ClassBuilder<Scripted>(L).function("change", &lua::Binding::native<&machineChange>).function("update", &lua::Binding::native<&machineUpdate>).function("has", &lua::Binding::native<&machineHas>).property("current", &machineCurrent).property("previous", &machinePrevious).property("elapsed", &machineElapsed).property("onChange", &machineGetOnChange, &machineSetOnChange).install();
+    lua::ClassBuilder<Scripted>(L).function("change", &lua::Binding::native<&machineChange>).function("update", &lua::Binding::native<&machineUpdate>).function("has", &lua::Binding::native<&machineHas>).function("on", &lua::Binding::native<&machineOn>).property("current", &machineCurrent).property("previous", &machinePrevious).property("elapsed", &machineElapsed).install();
     BehaviorTreeBinding::install(L);
     UtilityBinding::install(L);
     InfluenceMapBinding::install(L);
