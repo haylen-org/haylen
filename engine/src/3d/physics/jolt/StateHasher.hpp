@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "haylen/core/Fnv1a.hpp"
+
 namespace haylen::physics3d::jolt {
 
 // Hashes the bytes of the state that a world saves with FNV-1a as Jolt writes them, so a state hash allocates nothing and covers every body, contact and constraint the world advances.
@@ -24,14 +26,11 @@ class StateHasher final : public JPH::StateRecorder {
     }
 
     [[nodiscard]] std::uint64_t getHash() const noexcept {
-        return hash;
+        return hash.getValue();
     }
 
   private:
-    static constexpr std::uint64_t kOffsetBasis = 14695981039346656037ULL;
-    static constexpr std::uint64_t kPrime = 1099511628211ULL;
-
-    std::uint64_t hash = kOffsetBasis;
+    core::Fnv1a<std::uint64_t> hash;
     bool failed = false;
 };
 
