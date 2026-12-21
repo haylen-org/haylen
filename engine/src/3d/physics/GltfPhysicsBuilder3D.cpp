@@ -359,18 +359,18 @@ void GltfPhysicsBuilder3D::applyLimit(Joint::Options& joint, const Parser::Limit
 void GltfPhysicsBuilder3D::applyDrive(Joint::Options& joint, const Parser::Drive& drive, std::size_t node, bool reversed) const {
     const float sign = reversed ? -1.0F : 1.0F;
     const auto axis = static_cast<std::size_t>(drive.axis);
-    Joint::Motor& motor = joint.axes[(drive.angular ? 3 : 0) + axis].motor;
+    Joint::Motor& motor = joint.axes[(drive.type == Parser::Drive::Type::Angular ? 3 : 0) + axis].motor;
     if (drive.maxForce) {
-        (drive.angular ? motor.maxTorque : motor.maxForce) = *drive.maxForce;
+        (drive.type == Parser::Drive::Type::Angular ? motor.maxTorque : motor.maxForce) = *drive.maxForce;
     }
 
     if (drive.stiffness > 0.0F) {
         motor.state = Joint::MotorState::Position;
         const float frequency = std::sqrt(drive.stiffness) / math::Math::kTau;
         const float ratio = drive.damping / (2.0F * std::sqrt(drive.stiffness));
-        motor.spring = drive.acceleration ? Joint::Spring{.mode = Joint::SpringMode::Frequency, .frequency = frequency, .damping = ratio} : Joint::Spring{.mode = Joint::SpringMode::Stiffness, .stiffness = drive.stiffness, .damping = drive.damping};
+        motor.spring = drive.mode == Parser::Drive::Mode::Acceleration ? Joint::Spring{.mode = Joint::SpringMode::Frequency, .frequency = frequency, .damping = ratio} : Joint::Spring{.mode = Joint::SpringMode::Stiffness, .stiffness = drive.stiffness, .damping = drive.damping};
         const float target = sign * drive.positionTarget.value_or(0.0F);
-        if (!drive.angular) {
+        if (drive.type == Parser::Drive::Type::Linear) {
             motor.targetPosition = target;
             return;
         }

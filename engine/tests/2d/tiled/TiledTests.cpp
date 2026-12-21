@@ -86,7 +86,7 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     EXPECT_EQ(things.objects[2].shape, Object::Shape::Ellipse);
     EXPECT_EQ(things.objects[3].points.size(), 3U);
     EXPECT_EQ(things.objects[4].shape, Object::Shape::Polyline);
-    EXPECT_EQ(things.objects[5].text.horizontalAlign, "center");
+    EXPECT_EQ(things.objects[5].text.horizontalAlign, Object::HorizontalAlign::Center);
     EXPECT_EQ(things.objects[5].text.color, haylen::math::Color::fromHex(0x00FF00FFU));
     EXPECT_EQ(things.objects[6].shape, Object::Shape::Tile);
 

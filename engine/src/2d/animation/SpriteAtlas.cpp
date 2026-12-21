@@ -91,12 +91,17 @@ void SpriteAtlas::readFrameSlice(const Document& slice) {
     }
 }
 
-animation::Loop SpriteAtlas::readTagLoop(const Document& tag) {
-    const std::string direction = tag.value("direction", std::string("forward"));
-    if (direction != "forward" && direction != "reverse" && direction != "pingpong" && direction != "pingpong_reverse") {
-        throw std::invalid_argument("The direction of a frame tag must be \"forward\", \"reverse\", \"pingpong\" or \"pingpong_reverse\", not \"" + direction + "\".");
+SpriteAtlas::Direction SpriteAtlas::readTagDirection(const Document& tag) {
+    const std::string name = tag.value("direction", std::string(Directions::name(Direction::Forward)));
+    const std::optional<Direction> direction = Directions::fromName(name);
+    if (!direction) {
+        throw std::invalid_argument("The direction of a frame tag must be \"forward\", \"reverse\", \"pingpong\" or \"pingpong_reverse\", not \"" + name + "\".");
     }
 
+    return *direction;
+}
+
+animation::Loop SpriteAtlas::readTagLoop(const Document& tag, Direction direction) {
     // The repeat count is stored as text, and an absent or zero count means forever.
     const int repeats = tag.contains("repeat") ? std::stoi(tag.at("repeat").get<std::string>()) : 0;
     if (repeats > 1) {
@@ -107,7 +112,7 @@ animation::Loop SpriteAtlas::readTagLoop(const Document& tag) {
         return animation::Loop::Once;
     }
 
-    return direction.starts_with("pingpong") ? animation::Loop::PingPong : animation::Loop::Loop;
+    return direction == Direction::PingPong || direction == Direction::PingPongReverse ? animation::Loop::PingPong : animation::Loop::Loop;
 }
 
 SpriteAtlas SpriteAtlas::assemble(graphics::Texture image, std::vector<std::pair<std::string, SpriteFrame>> frameList, std::vector<std::pair<std::string, SpriteAnimation2D>> animationList) {
@@ -224,13 +229,13 @@ SpriteAtlas SpriteAtlas::parse(const Document& document, graphics::Texture image
             throw std::out_of_range("A frame tag refers to frames that do not exist.");
         }
 
-        SpriteAnimation2D animation{.texture = atlas.texture, .loop = readTagLoop(tag)};
+        const Direction direction = readTagDirection(tag);
+        SpriteAnimation2D animation{.texture = atlas.texture, .loop = readTagLoop(tag, direction)};
         for (std::size_t index = from; index <= to; ++index) {
             animation.frames.push_back(atlas.frames.at(atlas.frameOrder[index]));
         }
 
-        const std::string direction = tag.value("direction", std::string("forward"));
-        if (direction == "reverse" || direction == "pingpong_reverse") {
+        if (direction == Direction::Reverse || direction == Direction::PingPongReverse) {
             std::reverse(animation.frames.begin(), animation.frames.end());
         }
 

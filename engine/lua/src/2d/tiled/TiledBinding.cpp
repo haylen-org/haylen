@@ -8,6 +8,7 @@
 #include "2d/tiled/MapBuilderBinding.hpp"
 #include "2d/tiled/MapQueryBinding.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
+#include "haylen/2d/tiled/Object.hpp"
 #include "haylen/2d/tiled/World.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -139,8 +140,8 @@ void TiledBinding::pushObject(lua_State* L, const haylen::tiled::Object& object)
         setBoolean(L, "underline", object.text.underline);
         setBoolean(L, "strikeout", object.text.strikeout);
         setBoolean(L, "kerning", object.text.kerning);
-        setString(L, "horizontalAlign", object.text.horizontalAlign);
-        setString(L, "verticalAlign", object.text.verticalAlign);
+        setString(L, "horizontalAlign", haylen::core::EnumNames<haylen::tiled::Object::HorizontalAlign>::name(object.text.horizontalAlign));
+        setString(L, "verticalAlign", haylen::core::EnumNames<haylen::tiled::Object::VerticalAlign>::name(object.text.verticalAlign));
         lua_setfield(L, -2, "text");
     }
 }

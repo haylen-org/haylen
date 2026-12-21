@@ -76,10 +76,20 @@ class GltfPhysicsParser3D final {
         float damping = 0.0F;
     };
 
-    // A drive of a joint along or around one axis of its frame, whose spring takes forces, or accelerations when `acceleration` is set.
+    // A drive of a joint along or around one axis of its frame, whose spring takes forces, or accelerations in the mode `acceleration`.
     struct Drive {
-        bool angular = false;
-        bool acceleration = false;
+        enum class Type : std::uint8_t {
+            Linear,
+            Angular,
+        };
+
+        enum class Mode : std::uint8_t {
+            Force,
+            Acceleration,
+        };
+
+        Type type = Type::Linear;
+        Mode mode = Mode::Force;
         int axis = 0;
         std::optional<float> maxForce{};
         std::optional<float> positionTarget{};
@@ -177,6 +187,14 @@ class GltfPhysicsParser3D final {
 } // namespace haylen::physics3d
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::GltfPhysicsParser3D::Drive::Type> : EnumTable<haylen::physics3d::GltfPhysicsParser3D::Drive::Type> {
+    static constexpr std::array<Entry, 2> kNames{{{"linear", Value::Linear}, {"angular", Value::Angular}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::GltfPhysicsParser3D::Drive::Mode> : EnumTable<haylen::physics3d::GltfPhysicsParser3D::Drive::Mode> {
+    static constexpr std::array<Entry, 2> kNames{{{"force", Value::Force}, {"acceleration", Value::Acceleration}}};
+};
 
 template <> struct EnumNames<haylen::physics3d::GltfPhysicsParser3D::ImplicitShape::Kind> : EnumTable<haylen::physics3d::GltfPhysicsParser3D::ImplicitShape::Kind> {
     static constexpr std::array<Entry, 5> kNames{{{"sphere", Value::Sphere}, {"box", Value::Box}, {"capsule", Value::Capsule}, {"cylinder", Value::Cylinder}, {"plane", Value::Plane}}};

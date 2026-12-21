@@ -292,10 +292,12 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer& la
             }
 
             const tiled::Object::Text& text = object->text;
-            const text::Alignment align = text.horizontalAlign == "center" ? text::Alignment::Center : (text.horizontalAlign == "right" ? text::Alignment::Right : (text.horizontalAlign == "justify" ? text::Alignment::Fill : text::Alignment::Left));
+            using HorizontalAlign = tiled::Object::HorizontalAlign;
+            using VerticalAlign = tiled::Object::VerticalAlign;
+            const text::Alignment align = text.horizontalAlign == HorizontalAlign::Center ? text::Alignment::Center : (text.horizontalAlign == HorizontalAlign::Right ? text::Alignment::Right : (text.horizontalAlign == HorizontalAlign::Justify ? text::Alignment::Fill : text::Alignment::Left));
             const float height = font->measure(text.text, {.size = text.pixelSize, .maxWidth = text.wrap ? object->size.x : 0.0F, .bold = text.bold, .italic = text.italic}).y;
             const float slack = object->size.y - height;
-            const float down = text.verticalAlign == "center" ? slack * 0.5F : (text.verticalAlign == "bottom" ? slack : 0.0F);
+            const float down = text.verticalAlign == VerticalAlign::Center ? slack * 0.5F : (text.verticalAlign == VerticalAlign::Bottom ? slack : 0.0F);
             const float across = align == text::Alignment::Center ? object->size.x * 0.5F : (align == text::Alignment::Right ? object->size.x : 0.0F);
             const math::Vec2 origin = tiled::MapQuery::rotateAround(position + math::Vec2{across, down}, position, object->rotation);
             const DrawOrder order = options.ysort ? groundOrder(options.order, position.y + object->size.y, origin.y) : options.order;

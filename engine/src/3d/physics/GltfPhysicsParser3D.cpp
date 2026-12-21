@@ -204,17 +204,19 @@ GltfPhysicsParser3D::Drive GltfPhysicsParser3D::readDrive(const core::Json& valu
     const core::Json& object = requireObject(value, owner);
     const core::Json* type = find(object, "type");
     const core::Json* mode = find(object, "mode");
-    if (type == nullptr || !type->is_string() || (*type != "linear" && *type != "angular")) {
+    const std::optional<Drive::Type> typeValue = type != nullptr && type->is_string() ? core::EnumNames<Drive::Type>::fromName(type->get_ref<const std::string&>()) : std::nullopt;
+    if (!typeValue) {
         wrong("type", owner, "\"linear\" or \"angular\"");
     }
 
-    if (mode == nullptr || !mode->is_string() || (*mode != "force" && *mode != "acceleration")) {
+    const std::optional<Drive::Mode> modeValue = mode != nullptr && mode->is_string() ? core::EnumNames<Drive::Mode>::fromName(mode->get_ref<const std::string&>()) : std::nullopt;
+    if (!modeValue) {
         wrong("mode", owner, "\"force\" or \"acceleration\"");
     }
 
     Drive drive;
-    drive.angular = *type == "angular";
-    drive.acceleration = *mode == "acceleration";
+    drive.type = *typeValue;
+    drive.mode = *modeValue;
     const std::optional<std::size_t> axis = readIndex(object, "axis", owner, 3);
     if (!axis) {
         wrong("axis", owner, "the axis 0, 1 or 2 of the frame of the joint");

@@ -120,7 +120,7 @@ core::Json MapWriter::writeObject(const Object& object, std::string_view directo
         entry["polyline"] = writePoints(object.points);
         break;
     case Object::Shape::Text:
-        entry["text"] = {{"text", object.text.text}, {"fontfamily", object.text.fontFamily}, {"pixelsize", object.text.pixelSize}, {"wrap", object.text.wrap}, {"color", object.text.color.toHex()}, {"bold", object.text.bold}, {"italic", object.text.italic}, {"underline", object.text.underline}, {"strikeout", object.text.strikeout}, {"kerning", object.text.kerning}, {"halign", object.text.horizontalAlign}, {"valign", object.text.verticalAlign}};
+        entry["text"] = {{"text", object.text.text}, {"fontfamily", object.text.fontFamily}, {"pixelsize", object.text.pixelSize}, {"wrap", object.text.wrap}, {"color", object.text.color.toHex()}, {"bold", object.text.bold}, {"italic", object.text.italic}, {"underline", object.text.underline}, {"strikeout", object.text.strikeout}, {"kerning", object.text.kerning}, {"halign", TiledNames::HorizontalAligns::name(object.text.horizontalAlign)}, {"valign", TiledNames::VerticalAligns::name(object.text.verticalAlign)}};
         break;
     case Object::Shape::Rectangle:
     case Object::Shape::Tile:

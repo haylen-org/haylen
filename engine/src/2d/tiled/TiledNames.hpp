@@ -4,6 +4,7 @@
 
 #include "haylen/2d/tiled/AutoMapper.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
+#include "haylen/2d/tiled/Object.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 
@@ -26,6 +27,17 @@ class TiledNames final {
     class BlendModes final : public core::EnumTable<graphics::BlendMode::Type, BlendModes> {
       public:
         static constexpr std::array<Entry, 13> kNames{{{"normal", Value::Alpha}, {"add", Value::Additive}, {"multiply", Value::Multiply}, {"screen", Value::Screen}, {"overlay", Value::Overlay}, {"darken", Value::Darken}, {"lighten", Value::Lighten}, {"color-dodge", Value::ColorDodge}, {"color-burn", Value::ColorBurn}, {"hard-light", Value::HardLight}, {"soft-light", Value::SoftLight}, {"difference", Value::Difference}, {"exclusion", Value::Exclusion}}};
+    };
+
+    // The `halign` and `valign` of the text of text objects.
+    class HorizontalAligns final : public core::EnumTable<Object::HorizontalAlign, HorizontalAligns> {
+      public:
+        static constexpr std::array<Entry, 4> kNames{{{"left", Value::Left}, {"center", Value::Center}, {"right", Value::Right}, {"justify", Value::Justify}}};
+    };
+
+    class VerticalAligns final : public core::EnumTable<Object::VerticalAlign, VerticalAligns> {
+      public:
+        static constexpr std::array<Entry, 3> kNames{{{"top", Value::Top}, {"center", Value::Center}, {"bottom", Value::Bottom}}};
     };
 
     // The `MatchType` of the tiles of automapping rules.

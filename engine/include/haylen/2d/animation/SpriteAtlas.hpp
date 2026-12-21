@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <map>
 #include <string>
 #include <string_view>
@@ -8,6 +10,7 @@
 
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Insets.hpp"
@@ -60,11 +63,26 @@ class SpriteAtlas final {
   private:
     using Document = nlohmann::ordered_json;
 
+    // The order in which a frame tag plays its frames.
+    enum class Direction : std::uint8_t {
+        Forward,
+        Reverse,
+        PingPong,
+        PingPongReverse,
+    };
+
+    // The names that the JSON files of sprite sheet editors give the directions of frame tags.
+    class Directions final : public core::EnumTable<Direction, Directions> {
+      public:
+        static constexpr std::array<Entry, 4> kNames{{{"forward", Value::Forward}, {"reverse", Value::Reverse}, {"pingpong", Value::PingPong}, {"pingpong_reverse", Value::PingPongReverse}}};
+    };
+
     [[nodiscard]] static math::Rect2D readRect(const Document& value);
     [[nodiscard]] static SpriteFrame readFrame(const Document& entry);
     // Throws for a frame that has no area or reaches past the image of the atlas, which would draw pixels the image does not hold.
     static void checkFrame(const std::string& name, const math::Rect2D& source, const graphics::Texture& texture);
-    [[nodiscard]] static animation::Loop readTagLoop(const Document& tag);
+    [[nodiscard]] static Direction readTagDirection(const Document& tag);
+    [[nodiscard]] static animation::Loop readTagLoop(const Document& tag, Direction direction);
     void readFrameSlice(const Document& slice);
 
     graphics::Texture texture;

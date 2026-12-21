@@ -432,7 +432,7 @@ Returns the objects of the object layer `layer`, or of every object layer in map
 | `template` | string | The template path inside the content folder, or an empty string. |
 | `points` | table | The points of a polygon or a polyline, as `{x, y}` tables relative to the position of the object. It is empty for other shapes. |
 | `properties`, `propertyTypes` | table | The custom properties, merged with those of the template, and their type names. |
-| `text` | table | Text objects only. It has the fields `text`, `fontFamily`, `pixelSize`, `wrap`, `color`, a `Color`, `bold`, `italic`, `underline`, `strikeout`, `kerning`, `horizontalAlign` and `verticalAlign`. |
+| `text` | table | Text objects only. It has the fields `text`, `fontFamily`, `pixelSize`, `wrap`, `color`, a `Color`, `bold`, `italic`, `underline`, `strikeout`, `kerning`, `horizontalAlign`, which is `'left'`, `'center'`, `'right'` or `'justify'`, and `verticalAlign`, which is `'top'`, `'center'` or `'bottom'`. |
 
 ```lua
 local assets = require('haylen.assets')

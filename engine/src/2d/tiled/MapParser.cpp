@@ -429,6 +429,8 @@ Object MapParser::readObject(const core::JsonReader& source, std::string_view di
         result.shape = Object::Shape::Tile;
     } else if (text) {
         result.shape = Object::Shape::Text;
+        const std::optional<core::JsonReader> horizontal = text->find("halign");
+        const std::optional<core::JsonReader> vertical = text->find("valign");
         result.text = {
             .text = text->readText("text", ""),
             .fontFamily = text->readText("fontfamily", "sans-serif"),
@@ -440,8 +442,8 @@ Object MapParser::readObject(const core::JsonReader& source, std::string_view di
             .underline = text->readBool("underline", false),
             .strikeout = text->readBool("strikeout", false),
             .kerning = text->readBool("kerning", true),
-            .horizontalAlign = text->readText("halign", "left"),
-            .verticalAlign = text->readText("valign", "top"),
+            .horizontalAlign = horizontal ? readTiledName<TiledNames::HorizontalAligns>(*horizontal) : Object::HorizontalAlign::Left,
+            .verticalAlign = vertical ? readTiledName<TiledNames::VerticalAligns>(*vertical) : Object::VerticalAlign::Top,
         };
     } else if (readField(source, base, "ellipse", false)) {
         result.shape = Object::Shape::Ellipse;
