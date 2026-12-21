@@ -11,7 +11,7 @@
 
 namespace haylen::platform {
 
-WindowsCrashHandlers::ExceptionFilter WindowsCrashHandlers::previousFilter = nullptr;
+WindowsCrashHandlers::ExceptionFilter& WindowsCrashHandlers::previousFilter = *new ExceptionFilter(nullptr);
 
 void WindowsCrashHandlers::install() {
     previousFilter = SetUnhandledExceptionFilter(&handleException);

@@ -20,7 +20,8 @@ class WindowsCrashHandlers final {
     static long __stdcall handleException(_EXCEPTION_POINTERS* info);
     [[nodiscard]] static std::string_view describeException(unsigned long code) noexcept;
 
-    static ExceptionFilter previousFilter;
+    // The filter lives as long as the process, since an exception may reach it while the process ends.
+    static ExceptionFilter& previousFilter;
 };
 
 } // namespace haylen::platform
