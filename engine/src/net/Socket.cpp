@@ -40,12 +40,6 @@ struct Socket::Connection {
 
 const Socket::Options& Socket::kDefaultOptions = *new const Options();
 
-const std::array<std::pair<std::string_view, Socket::State>, 3> Socket::kStateNames{{{"connecting", State::Connecting}, {"open", State::Open}, {"closed", State::Closed}}};
-
-std::string_view Socket::stateName(State value) noexcept {
-    return std::ranges::find(kStateNames, value, &std::pair<std::string_view, State>::second)->first;
-}
-
 Socket::Socket(core::JobSystem& jobSystem, std::string hostName, int portNumber, Options options) : host(std::move(hostName)), port(portNumber), failureHint(std::move(options.failureHint)), connection(std::make_shared<Connection>()) {
     if (host.empty()) {
         throw std::invalid_argument("A socket needs the name or the address of the host to connect to.");

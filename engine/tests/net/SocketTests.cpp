@@ -109,7 +109,6 @@ TEST_F(SocketTest, ExchangesBytesAndClosesOnceBothSidesEnd) {
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == Socket::State::Closed; }));
     EXPECT_EQ(events, (std::vector<std::string>{"opened", "received", "ended", "closed"}));
     EXPECT_EQ(failure, "");
-    EXPECT_EQ(Socket::stateName(socket.getState()), "closed");
 }
 
 // A server that refuses the connection fails the socket with a sentence that names the address and ends with the hint, and the socket closes without opening.

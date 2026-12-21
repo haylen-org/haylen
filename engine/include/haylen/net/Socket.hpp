@@ -7,8 +7,8 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
 
 namespace haylen::core {
@@ -41,9 +41,6 @@ class Socket final {
 
     Socket(const Socket&) = delete;
     Socket& operator=(const Socket&) = delete;
-
-    // Returns `connecting`, `open` or `closed`.
-    [[nodiscard]] static std::string_view stateName(State value) noexcept;
 
     void send(std::span<const std::uint8_t> bytes);
 
@@ -89,7 +86,6 @@ class Socket final {
     struct Connection;
 
     static const Options& kDefaultOptions;
-    static const std::array<std::pair<std::string_view, State>, 3> kStateNames;
     static constexpr float kMaxConnectTimeout = 3600.0F;
     static constexpr int kMaxPort = 65535;
 
@@ -113,3 +109,11 @@ class Socket final {
 };
 
 } // namespace haylen::net
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::net::Socket::State> : EnumTable<haylen::net::Socket::State> {
+    static constexpr std::array<Entry, 3> kNames{{{"connecting", Value::Connecting}, {"open", Value::Open}, {"closed", Value::Closed}}};
+};
+
+} // namespace haylen::core
