@@ -308,6 +308,25 @@ TEST(CoreLuaTest, WritesLogsAtTheCurrentLevel) {
     EXPECT_NE(fixture.lua("log.setLevel('loud')").find("bad argument #1 to 'setLevel' (unknown value 'loud')"), std::string::npos);
 }
 
+// The format of the platform log changes from a script while the listeners keep hearing the text of each line.
+TEST(CoreLuaTest, WritesTheLinesOfThePlatformLogInTheFormatOfTheScript) {
+    test::LuaFixture fixture;
+    std::vector<std::string> lines;
+    test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
+    fixture.runLua("log = require('haylen.log')");
+    EXPECT_EQ(fixture.lua("return log.format()"), "text");
+
+    fixture.runLua("log.setFormat('json') log.info('In JSON')");
+    EXPECT_EQ(haylen::core::Log::getFormat(), haylen::core::Log::Format::Json);
+    EXPECT_EQ(fixture.lua("return log.format()"), "json");
+    fixture.runLua("log.setFormat('text')");
+
+    listener.stop();
+    ASSERT_EQ(lines.size(), 1U);
+    EXPECT_TRUE(lines[0].ends_with("] [info] In JSON")) << lines[0];
+    EXPECT_NE(fixture.lua("log.setFormat('xml')").find("bad argument #1 to 'setFormat' (unknown value 'xml')"), std::string::npos);
+}
+
 // The lines of the log reach a sink in one list once in each frame, from scripts, from C++ and from other threads alike, at its level or above.
 TEST(CoreLuaTest, HandsTheLinesOfTheLogToSinksOnceInEachFrame) {
     test::LuaFixture fixture;

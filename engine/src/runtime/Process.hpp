@@ -7,11 +7,13 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/platform/Event.hpp"
@@ -55,6 +57,9 @@ class Process final {
         std::function<void(core::PluginSet& set)> configureProcess = &core::Application::configureProcess;
         std::function<std::span<const core::AppPlugins::Entry>()> appPlugins = &core::AppPlugins::getEntries;
         std::function<void(NativeLibraries& libraries)> nativeLibraries = &AppNativeLibraries::add;
+
+        // Why an engine starts for the window of the runtime, which scripts read as `haylen.launchReason()`, such as `server` for a window that no person sees.
+        std::string_view windowLaunchReason = core::Engine::kWindowLaunchReason;
     };
 
     // Starts the process with the plugin of the runtime and the services of its capabilities, which the first launch phase starts, and provides the player as `haylen.core.Embedding`. Throws `std::logic_error` while another process lives, and `std::invalid_argument` when the runtime provides no system, folders of user data or displays, or opens no bundled package.
@@ -87,6 +92,11 @@ class Process final {
     // Makes the application of the next app that the player starts.
     [[nodiscard]] std::unique_ptr<core::Application> createApplication() const {
         return applications();
+    }
+
+    // Why an engine starts for the window of the runtime.
+    [[nodiscard]] std::string_view getWindowLaunchReason() const noexcept {
+        return windowLaunchReason;
     }
 
     // The plugins of the contract that every engine of the process adds after the built-ins: those that the executable links in, then those of the libraries that the player loaded.
@@ -229,6 +239,7 @@ class Process final {
     std::function<std::shared_ptr<io::Package>()> bundledPackage;
     std::function<std::unique_ptr<core::Application>()> applications;
     std::function<void(core::PluginSet& set)> processPlugins;
+    std::string windowLaunchReason;
     PluginLibraries pluginLibraries;
     std::vector<core::AppPlugins::Entry> appPlugins;
     std::unique_ptr<Player> player;

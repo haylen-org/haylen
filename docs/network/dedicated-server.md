@@ -1,0 +1,113 @@
+# 🖥️ Dedicated server
+
+This guide shows how the same app, in Lua or in C++, runs as a dedicated server: a program without a window that a person sees, without a GPU and without an audio device, which plays the app at a fixed tick rate for the players of a match. It explains how to start the server, its options and variables, the ticks, how it stops, its health checks and metrics, its log and how the app knows that it runs as a server.
+
+## What the server is
+
+The server is the program `haylen-server`. It plays an app package the way the player does, through the same engine and the same Lua API, but on a device that has no screen. The app draws nothing that a person sees and plays no sound, so the server spends its time on the code of the app, its physics and its network. A match on a server usually opens a [WebSocket server](../lua-api/net.md#netnewwebsocketserveroptions), a [UDP session](../lua-api/net.md#netnewudpsessionoptions) or a WebTransport server, which the [network architecture guide](architecture.md) describes, and the clients of every platform connect to it.
+
+Run the server with the folder or the zip file of the app. Without one, it plays the app that ships next to it, in the folder `app` beside the program.
+
+```sh
+haylen-server my-game --tick-rate 60 --health-port 8081 -- --port 7400
+```
+
+Every argument after `--` reaches the app as its launch arguments, which [`haylen.launchArguments()`](../lua-api/haylen.md#haylenlauncharguments) returns, so the app reads its own options, such as the port of its match.
+
+## Options
+
+Each option of the command line has a variable of the environment, which suits containers. The command line wins over the variable, and every option has a default, so the server runs with none.
+
+| Option | Variable | Default | Meaning |
+| --- | --- | --- | --- |
+| `--tick-rate <ticks>` | `HAYLEN_SERVER_TICK_RATE` | The `window.frameRate` of `haylen.json`, or `30` | The ticks in each second, from `1` to `1000`. |
+| `--health-port <port>` | `HAYLEN_SERVER_HEALTH_PORT` | None | The port of the health checks and the metrics. Without it the server answers none. |
+| `--health-host <address>` | `HAYLEN_SERVER_HEALTH_HOST` | `0.0.0.0` | The address of the health checks. `0.0.0.0` takes every network of the machine. |
+| `--stop-seconds <seconds>` | `HAYLEN_SERVER_STOP_SECONDS` | `8` | How long the app may take to quit after the first stop signal, from `0` to `3600`. |
+| `--data <folder>` | `HAYLEN_SERVER_DATA` | `data` in the current folder | The folder of the user data of the app and of the content store of a protected release. |
+| `--log-format <format>` | `HAYLEN_SERVER_LOG_FORMAT` | `text` | The format of the log, `text` or `json`. |
+| `--dev` | None | Off | Runs the app in development with hot reload of its folder. |
+| `--dev-server <address>` | None | None | Runs the app in development with the development server at the address, which pushes saved files. |
+| `--plugins <list>` | None | None | The list of the libraries of the plugins of the app, as for the player. |
+| `--help` | None | None | Prints the options. |
+
+A value that the server cannot take stops it before the app starts, with a sentence that names the option or the variable and what it takes, and the exit status `2`.
+
+```text
+The value of "--tick-rate" is "0", and it takes a whole number from 1 to 1000.
+```
+
+## Ticks
+
+The server plays one frame of the app in each tick, and every tick hands the app the same time step, one second divided by the tick rate, so the simulation of a match advances the same way on every run. A tick that ends late lets the next ticks run back to back until the server catches up. A server that falls more than five ticks behind drops the ticks that it missed instead of running them all at once, and its metrics count them, so a slow moment never turns into a burst of fast ticks.
+
+The app picks its tick rate with `window.frameRate` in its `haylen.json`, and `--tick-rate` changes it for one server.
+
+```json
+{
+    "window": {
+        "frameRate": 60
+    }
+}
+```
+
+## Stopping
+
+The server stops when the app quits, such as through [`haylen.quit()`](../lua-api/haylen.md#haylenquitoptions). The stop signals of the system, `SIGTERM` and `SIGINT` on Linux and macOS and Control+C on Windows, ask it to stop too. The first signal makes the app hear `appQuitRequested`, so it tells its players that the match ends, saves what it keeps and quits. Once the app quit, the server ends with the status the app quit with. An app that does not quit within `--stop-seconds` is stopped there, and a second signal stops the server at once. Both end with the status `1`.
+
+Container platforms send `SIGTERM` and wait a moment before they end the process, ten seconds by default for Docker and thirty for Kubernetes, so the default of eight seconds fits both. A server that needs longer raises `--stop-seconds` together with the wait of its platform.
+
+```lua
+local events = require('haylen.events')
+local haylen = require('haylen')
+
+-- Tells every player that the match ends before the server stops.
+local match = {host = nil, players = {}}
+events.on('appQuitRequested', function()
+    for _, player in ipairs(match.players) do
+        match.host:send(player, 'The server is closing.')
+    end
+    haylen.quit()
+end, {owner = match})
+```
+
+No person reads the error screen of a server, so an error that stops the app ends the server with the status `1`, and the platform that runs it starts it again. In development the server keeps running, so a fix that hot reload brings resumes the app.
+
+## Health checks and metrics
+
+With `--health-port`, the server answers HTTP requests on that port between its ticks.
+
+| Path | Answer |
+| --- | --- |
+| `/health` | `200` while the process runs, for the liveness check of a container platform. |
+| `/ready` | `200` once the app plays its first complete frame and until the first stop signal, and `503` before and after, for the readiness check that decides whether players reach the server. |
+| `/metrics` | The metrics in the text format of Prometheus. |
+
+The metrics are `haylen_server_ticks_total`, the ticks that the server played, `haylen_server_late_ticks_total`, the ticks that ended after their time, `haylen_server_skipped_ticks_total`, the ticks that the server dropped after it fell behind, `haylen_server_tick_rate`, `haylen_server_tick_seconds`, the time that the last tick took, `haylen_server_tick_seconds_max`, the longest one, `haylen_server_uptime_seconds` and `haylen_server_ready`, which is `1` while `/ready` answers `200`.
+
+```sh
+curl http://127.0.0.1:8081/ready
+```
+
+## Log
+
+The server writes its log to the standard output, with warnings and errors on the standard error, as every desktop app does. With `--log-format json`, each line is one JSON object, which the log collectors of container platforms read field by field, as the [formats of `haylen.log`](../lua-api/log.md#formats) describe.
+
+```json
+{"time":"2026-01-02T10:00:00.123Z","level":"info","name":"haylen","message":"The match started."}
+```
+
+## Knowing the server
+
+The engine of the server starts with the launch reason `'server'`, which [`haylen.launchReason()`](../lua-api/haylen.md#haylenlaunchreason) returns, so one app holds the code of the client and of the server and picks its first scene by it.
+
+```lua
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+
+if haylen.launchReason() == 'server' then
+    scene.push(require('scenes.match-server')())
+else
+    scene.push(require('scenes.menu')())
+end
+```

@@ -17,7 +17,7 @@ namespace haylen::platform {
 Process* Process::current = nullptr;
 
 // The runtime provides the services of its capabilities before the plugin joins the process, and the services that every platform provides are checked whole before the process starts.
-Process::Process(const Runtime& value) : bundledPackage(value.openBundledPackage), applications(value.createApplication), processPlugins(value.configureProcess) {
+Process::Process(const Runtime& value) : bundledPackage(value.openBundledPackage), applications(value.createApplication), processPlugins(value.configureProcess), windowLaunchReason(value.windowLaunchReason) {
     if (value.appPlugins) {
         const std::span<const core::AppPlugins::Entry> linked = value.appPlugins();
         appPlugins.assign(linked.begin(), linked.end());

@@ -18,6 +18,7 @@ struct Log::Listeners {
 };
 
 std::atomic<Log::Level> Log::currentLevel{applyDefaults()};
+std::atomic<Log::Format> Log::currentFormat{Format::Text};
 
 // The listeners are never destroyed, because an `exit()` on another thread runs the destructors of static objects while the frame thread still logs.
 Log::Listeners& Log::getListeners() {
@@ -77,6 +78,19 @@ void Log::setLevel(Level value) noexcept {
 
 Log::Level Log::getLevel() noexcept {
     return currentLevel.load(std::memory_order_relaxed);
+}
+
+void Log::setFormat(Format value) noexcept {
+    currentFormat.store(value, std::memory_order_relaxed);
+    varn::log::Log::setFormat(toVarnFormat(value));
+}
+
+Log::Format Log::getFormat() noexcept {
+    return currentFormat.load(std::memory_order_relaxed);
+}
+
+varn::log::Format Log::toVarnFormat(Format value) noexcept {
+    return value == Format::Json ? varn::log::Format::Json : varn::log::Format::Text;
 }
 
 void Log::write(Level level, std::string_view message) {

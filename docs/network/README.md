@@ -6,6 +6,7 @@ Network reaches servers and peers from every platform, with every result on the 
 
 | Name | Description | Link |
 | --- | --- | --- |
+| Dedicated server | How the same app runs as a dedicated server without a window, GPU or audio at a fixed tick rate: its options and variables, the ticks, the stop signals, the health checks and metrics, the JSON log and the launch reason. | [`dedicated-server.md`](dedicated-server.md) |
 | Network architecture | How the network stands in layers: the transports, the peers of a session that every transport offers, the local network, threads, what each platform carries, peers of plugins, the clock of a match, the pieces of a network model and the performance goals. | [`architecture.md`](architecture.md) |
 | Networking | How an app reaches servers and peers: when to use HTTP, WebSockets, raw TCP and UDP or a server inside the app, with examples, what each platform allows, timeouts, owners, backpressure and errors. | [`networking.md`](networking.md) |
 

@@ -11,7 +11,8 @@
 
 namespace varn::log {
 enum class Level;
-}
+enum class Format;
+} // namespace varn::log
 
 namespace haylen::core {
 
@@ -25,6 +26,12 @@ class Log final {
         Error,
     };
 
+    // How the platform log writes each line: as text, its time, its level and its message, or as one JSON object per line with `time`, `level`, `name` and `message`, which the collectors of logs of servers read field by field.
+    enum class Format : std::uint8_t {
+        Text,
+        Json,
+    };
+
     // Listeners receive every printed line, from engine code and scripts alike, on whatever thread wrote it. They must not log, add listeners or remove listeners themselves. Once `removeListener` returns, the listener is never called again.
     using Listener = std::function<void(Level level, std::string_view line)>;
 
@@ -33,6 +40,10 @@ class Log final {
     static void setLevel(Level value) noexcept;
     [[nodiscard]] static Level getLevel() noexcept;
     static void write(Level level, std::string_view message);
+
+    // The format of the lines of the platform log, which the files of the log and the listeners keep as text. It belongs to the process.
+    static void setFormat(Format value) noexcept;
+    [[nodiscard]] static Format getFormat() noexcept;
 
     static std::uint64_t addListener(Listener listener);
     static void removeListener(std::uint64_t id);
@@ -63,6 +74,7 @@ class Log final {
 
     // Varn's logger starts at `Debug`, so the engine default reaches it at startup and lines from Varn's own log module obey the same level.
     static std::atomic<Level> currentLevel;
+    static std::atomic<Format> currentFormat;
 
     template <typename... Args> static void emit(Level messageLevel, std::format_string<Args...> format, Args&&... args) {
         if (messageLevel < getLevel()) {
@@ -76,11 +88,16 @@ class Log final {
     [[nodiscard]] static Level applyDefaults();
     [[nodiscard]] static Level fromVarnLevel(varn::log::Level value) noexcept;
     [[nodiscard]] static varn::log::Level toVarnLevel(Level value) noexcept;
+    [[nodiscard]] static varn::log::Format toVarnFormat(Format value) noexcept;
     static void dispatch(varn::log::Level level, std::string_view line);
 };
 
 template <> struct EnumNames<Log::Level> : EnumTable<Log::Level> {
     static constexpr std::array<Entry, 4> kNames{{{"debug", Value::Debug}, {"info", Value::Info}, {"warning", Value::Warning}, {"error", Value::Error}}};
+};
+
+template <> struct EnumNames<Log::Format> : EnumTable<Log::Format> {
+    static constexpr std::array<Entry, 2> kNames{{{"text", Value::Text}, {"json", Value::Json}}};
 };
 
 } // namespace haylen::core

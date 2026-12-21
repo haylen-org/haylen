@@ -1761,6 +1761,33 @@ if(HAYLEN_BUILD_PLAYER AND HAYLEN_DESKTOP)
   haylen_enable_warnings(haylen-headless)
 endif()
 
+# The dedicated server plays an app at a fixed tick rate through the player on the headless device, without a window that a person sees, a GPU or an audio device, with the stop signals of the system, health checks and metrics, so the tests reach its parts without its entry point. The `haylen-server` program runs any package with the app of the Lua player, and a C++ app links the server player, a static library whose `main` the link of a program takes from it.
+if(HAYLEN_DESKTOP)
+  add_library(haylen-server-runtime OBJECT
+    src/runtime/server/HealthServer.cpp
+    src/runtime/server/Metrics.cpp
+    src/runtime/server/Options.cpp
+    src/runtime/server/Player.cpp
+    src/runtime/server/${HAYLEN_SYSTEM_API}/EnvironmentVariables.cpp
+    src/runtime/server/${HAYLEN_SYSTEM_API}/StopSignals.cpp
+  )
+  target_include_directories(haylen-server-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
+  target_link_libraries(haylen-server-runtime PUBLIC haylen::headless)
+  haylen_enable_warnings(haylen-server-runtime)
+
+  add_library(haylen-server-player STATIC src/runtime/server/Main.cpp)
+  add_library(haylen::server-player ALIAS haylen-server-player)
+  target_include_directories(haylen-server-player PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
+  target_link_libraries(haylen-server-player PUBLIC haylen-server-runtime haylen::headless)
+  haylen_enable_warnings(haylen-server-player)
+endif()
+if(HAYLEN_BUILD_PLAYER AND HAYLEN_DESKTOP)
+  add_executable(haylen-server src/core/AppPlugins.cpp src/platform/native/AppNativeLibraries.cpp)
+  target_link_libraries(haylen-server PRIVATE haylen::server-player haylen::player)
+  set_target_properties(haylen-server PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  haylen_enable_warnings(haylen-server)
+endif()
+
 # Each slice of the Apple SDK merges the engine, its dependencies and the runtime into the library of `Haylen.xcframework`, and the Lua layer with the Lua player into the library of `HaylenLua.xcframework`.
 if(HAYLEN_BUILD_FRAMEWORK)
   include(haylen-framework)

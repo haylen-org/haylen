@@ -586,6 +586,11 @@ if(WIN32)
 endif()
 # The objects of the headless runtime reach only the programs that link it themselves.
 target_link_libraries(haylen-tests PRIVATE haylen-test-support haylen::headless haylen-system-readers)
+# The tests of the dedicated server run where the server builds, on the desktops.
+if(TARGET haylen-server-runtime)
+  target_sources(haylen-tests PRIVATE runtime/server/MetricsTests.cpp runtime/server/OptionsTests.cpp)
+  target_link_libraries(haylen-tests PRIVATE haylen-server-runtime)
+endif()
 # The tests of the backend of Jolt build bodies with the API of Jolt itself.
 target_link_libraries(haylen-tests PRIVATE Jolt)
 # The tests of QUIC run where the engine builds it, and its private headers name the connections of ngtcp2 and the TLS of OpenSSL.

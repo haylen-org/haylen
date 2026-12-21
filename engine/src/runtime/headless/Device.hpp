@@ -211,6 +211,10 @@ class Device : public NativeWindow {
         focusable = value;
     }
     void keepScreenOn(bool value, const std::function<void(SystemAnswer answer)>& callback);
+    // The frame rate that the app asks for with `window.frameRate`, or 0 for the refresh of the display.
+    [[nodiscard]] int getFrameRate() const noexcept {
+        return frameRate;
+    }
     void setFrameRate(int value) noexcept {
         frameRate = value;
     }

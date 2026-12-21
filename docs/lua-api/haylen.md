@@ -734,7 +734,7 @@ end
 
 #### haylen.launchReason()
 
-Returns why the engine of the app started, as a string: `'window'` for the window of the app, or the reason of the hold that started it without a window, such as `'car'` for the car display of CarPlay, `'mediaBrowser'` for a media service that a car connects to or `'companion'` for a message from a watch. The plugin that holds the engine names the reason, as the [lifecycle guide](../core/lifecycle.md#the-engine-without-a-window) describes. A window that comes later leaves the reason as it was.
+Returns why the engine of the app started, as a string: `'window'` for the window of the app, `'server'` for a [dedicated server](../network/dedicated-server.md), or the reason of the hold that started it without a window, such as `'car'` for the car display of CarPlay, `'mediaBrowser'` for a media service that a car connects to or `'companion'` for a message from a watch. The plugin that holds the engine names the reason, as the [lifecycle guide](../core/lifecycle.md#the-engine-without-a-window) describes. A window that comes later leaves the reason as it was.
 
 ```lua
 local haylen = require('haylen')

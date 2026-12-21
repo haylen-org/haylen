@@ -642,8 +642,8 @@ void Player::launch() {
         session->setOverlay(std::dynamic_pointer_cast<io::OverlayPackage>(app.package));
     }
 
-    // An engine that starts without a window starts for the oldest hold that keeps it.
-    launchReason = reported.isWindowAttached() ? std::string(core::Engine::kWindowLaunchReason) : getKernel().getEngineHolds().getReason();
+    // An engine that starts without a window starts for the oldest hold that keeps it, and one with a window for the reason of the runtime.
+    launchReason = reported.isWindowAttached() ? std::string(Process::getCurrent().getWindowLaunchReason()) : getKernel().getEngineHolds().getReason();
 
     try {
         if (!launchProcess(core::Kernel::Phase::Ready)) {
