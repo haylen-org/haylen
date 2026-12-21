@@ -22,6 +22,8 @@ from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
 from haylen.model.package_request import PackageRequest
 from haylen.model.platform_description import PlatformDescription
+from haylen.model.prebuild_request import PrebuildRequest
+from haylen.model.prebuilt_library import PrebuiltLibrary
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
@@ -39,6 +41,7 @@ from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_launcher import AndroidLauncher
 from haylen.platforms.android.android_platform import AndroidPlatform
+from haylen.platforms.android.android_prebuild import AndroidPrebuild
 from haylen.platforms.android.android_project import AndroidProject
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
 from haylen.platforms.android.android_template import AndroidTemplate
@@ -73,7 +76,9 @@ class AndroidBackend(PlatformBackend):
             release_profile=AndroidPlatform.RELEASE_PROFILE,
             description="Phones, tablets and Android TV, in one APK with every ABI it is built for.",
         )
-        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.DEVICES, Operation.PACKAGE, Operation.SIGN, Operation.TEST, Operation.CHECK})
+        operations = frozenset(
+            {Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.PREBUILD, Operation.RUN, Operation.DEVICES, Operation.PACKAGE, Operation.SIGN, Operation.TEST, Operation.CHECK}
+        )
         return PlatformDescription(
             name=AndroidBackend.NAME,
             contract=Contract.BACKEND,
@@ -136,6 +141,9 @@ class AndroidBackend(PlatformBackend):
 
     def run_architectures(self, target: str, device: str | None) -> tuple[str, ...] | None:
         return AndroidLauncher(self.context).architectures(device)
+
+    def prebuild(self, request: PrebuildRequest) -> tuple[PrebuiltLibrary, ...]:
+        return AndroidPrebuild(self.context).build(request)
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         AndroidLauncher(self.context).run(product, launch)

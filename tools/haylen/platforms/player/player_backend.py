@@ -21,6 +21,8 @@ from haylen.model.operation import Operation
 from haylen.model.package_layout import PackageLayout
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.plugin_part import PluginPart
+from haylen.model.prebuild_request import PrebuildRequest
+from haylen.model.prebuilt_library import PrebuiltLibrary
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
@@ -34,6 +36,7 @@ from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
+from haylen.platforms.player.player_prebuild import PlayerPrebuild
 
 
 class PlayerBackend(PlatformBackend):
@@ -60,7 +63,7 @@ class PlayerBackend(PlatformBackend):
             release_profile="",
             description="The desktop player of this machine, which runs a Lua app in development with hot reload.",
         )
-        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.PREBUILD, Operation.RUN})
         return PlatformDescription(
             name=PlayerBackend.NAME,
             contract=Contract.BACKEND,
@@ -126,6 +129,9 @@ class PlayerBackend(PlatformBackend):
         if not checks:
             checks.append(VerificationCheck.passed("package", f"The staged package holds the app and its {len(resolved.plugins)} plugins.", PlayerBackend.SOURCE))
         return VerificationReport(checks=tuple(checks))
+
+    def prebuild(self, request: PrebuildRequest) -> tuple[PrebuiltLibrary, ...]:
+        return PlayerPrebuild(self.context).build(request)
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         """Runs the staged package in the player in development, which connects to the development server of the run through the loopback address of this machine, with the folder of the native libraries and the list of the engine parts of the plugins."""

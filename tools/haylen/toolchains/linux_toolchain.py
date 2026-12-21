@@ -23,6 +23,8 @@ class LinuxToolchain:
     CLANGXX = "clang++"
     LLD = "ld.lld"
     ARCHIVER = "llvm-ar"
+    OBJCOPY = "llvm-objcopy"
+    NM = "llvm-nm"
 
     @staticmethod
     def install(release: str | None) -> str:
@@ -62,6 +64,12 @@ class LinuxToolchain:
     @staticmethod
     def statuses(process: Process) -> tuple[ToolStatus, ...]:
         return tuple(tool.status(process) for tool in LinuxToolchain.tools())
+
+    @staticmethod
+    def tool(name: str) -> Path:
+        """One tool of LLVM on the path, such as `llvm-objcopy`, which the prebuilt engine parts of plugins need besides the tools of every Linux build, failing with the command that installs the toolchain."""
+        hint = LinuxToolchain.install(LinuxToolchain.release())
+        return PathTool(name, f"Prebuilt engine parts of Linux are made with the tools of LLVM. {hint}").require()
 
     @staticmethod
     def compilers() -> tuple[Path, Path] | None:
