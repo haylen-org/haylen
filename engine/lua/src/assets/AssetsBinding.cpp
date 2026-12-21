@@ -301,6 +301,12 @@ int AssetsBinding::cachedCount(lua_State* L) {
     return 1;
 }
 
+// Answers with `loaded(type, path)` whether something keeps the asset loaded, so a load of it answers at once without reading its file.
+int AssetsBinding::loaded(lua_State* L) {
+    lua::Stack::push(L, getAssets(L).isLoaded(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string_view>(L, 2)));
+    return 1;
+}
+
 int AssetsBinding::pendingCount(lua_State* L) {
     lua::Stack::push(L, getAssets(L).getPendingCount());
     return 1;
@@ -451,7 +457,7 @@ int AssetsBinding::uploadCount(lua_State* L) {
 
 int AssetsBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &hasType}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"groupPaths", &lua::Binding::native<&groupPaths>}, {"cachedCount", &cachedCount}, {"pendingCount", &pendingCount}, {"addSource", &lua::Binding::native<&addSource>}, {"addExtensions", &lua::Binding::native<&addExtensions>}, {"addType", &lua::Binding::native<&addType>}, {"replaceType", &lua::Binding::native<&replaceType>}, {"normalizeOptions", &lua::Binding::native<&normalizeOptions>}, {"reload", &lua::Binding::native<&reload>}, {"acquireAsync", &lua::Binding::native<&acquireAsync>}, {"requireLocal", &lua::Binding::native<&requireLocal>}, {"releaseUnused", &releaseUnused}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &uploadBudget}, {"uploadCount", &uploadCount}, {nullptr, nullptr},
+        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &hasType}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"groupPaths", &lua::Binding::native<&groupPaths>}, {"cachedCount", &cachedCount}, {"loaded", &lua::Binding::native<&loaded>}, {"pendingCount", &pendingCount}, {"addSource", &lua::Binding::native<&addSource>}, {"addExtensions", &lua::Binding::native<&addExtensions>}, {"addType", &lua::Binding::native<&addType>}, {"replaceType", &lua::Binding::native<&replaceType>}, {"normalizeOptions", &lua::Binding::native<&normalizeOptions>}, {"reload", &lua::Binding::native<&reload>}, {"acquireAsync", &lua::Binding::native<&acquireAsync>}, {"requireLocal", &lua::Binding::native<&requireLocal>}, {"releaseUnused", &releaseUnused}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &uploadBudget}, {"uploadCount", &uploadCount}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

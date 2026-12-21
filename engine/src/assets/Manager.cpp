@@ -216,6 +216,11 @@ std::shared_ptr<void> Manager::findCached(const std::string& key) const {
     return found == cache.end() ? nullptr : found->second.asset.lock();
 }
 
+std::shared_ptr<void> Manager::findResource(std::string_view typeName, std::string_view path) const {
+    const Request loading = makeRequest(typeName, path, core::Json::object());
+    return findCached(cacheKey(loading.type, loading.path, loading.options));
+}
+
 // The manager refuses the options that the type does not name, so a type validates only the values of its own. A null value is a load without options, as a `core::Json` that C++ leaves empty.
 core::Json Manager::normalizeOptions(std::string_view typeName, const core::Json& options) const {
     const std::shared_ptr<const TypeEntry> source = getType(typeName);

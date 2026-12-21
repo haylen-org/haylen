@@ -172,13 +172,14 @@ TEST_F(AssetsLuaTest, InspectsTypesFilesAndTheCache) {
     EXPECT_EQ(lua("return assets.bytes('data/notes.txt')"), "notes");
     EXPECT_NE(lua("return assets.bytes('data/missing.bin')").find("error: "), std::string::npos);
 
+    EXPECT_EQ(lua("return tostring(assets.loaded('texture', 'images/hero.png'))"), "false");
     lua("base = assets.cachedCount() hero = assets.texture('images/hero.png') tree = assets.texture('images/tree.png')");
-    EXPECT_EQ(lua("return assets.cachedCount() - base .. ' ' .. assets.pendingCount()"), "2 0");
+    EXPECT_EQ(lua("return assets.cachedCount() - base .. ' ' .. assets.pendingCount() .. ' ' .. tostring(assets.loaded('texture', 'images/hero.png'))"), "2 0 true");
     lua("pending = assets.loadAsync('data/level.json')");
     EXPECT_EQ(lua("return assets.pendingCount()"), "1");
     ASSERT_TRUE(waitFor("assets.pendingCount() == 0"));
     lua("hero = nil tree = nil pending = nil collectgarbage() collectgarbage() assets.releaseUnused()");
-    EXPECT_EQ(lua("return assets.cachedCount() - base"), "0");
+    EXPECT_EQ(lua("return assets.cachedCount() - base .. ' ' .. tostring(assets.loaded('texture', 'images/hero.png'))"), "0 false");
 }
 
 // Extensions that a script adds load as their type until the connection or the owner ends.

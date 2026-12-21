@@ -64,6 +64,7 @@ class AssetsBinding final {
     static int groups(lua_State* L);
     static int groupPaths(lua_State* L);
     static int cachedCount(lua_State* L);
+    static int loaded(lua_State* L);
     static int pendingCount(lua_State* L);
     static int addSource(lua_State* L);
     static int addExtensions(lua_State* L);

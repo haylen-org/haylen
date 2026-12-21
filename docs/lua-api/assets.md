@@ -762,6 +762,17 @@ local assets = require('haylen.assets')
 print('Assets in memory', assets.cachedCount())
 ```
 
+#### assets.loaded(type, path)
+
+Returns whether something keeps the asset of the type and the path loaded with the default options of its type, so `assets.load` answers at once without reading its file. It never loads the asset. An [image view](ui.md#uiimageviewproperties) reads the colors of pixels from the CPU while its picture is loaded as an `image`.
+
+```lua
+local assets = require('haylen.assets')
+
+local photo = assets.load('image', 'art/photo.png')
+print(assets.loaded('image', 'art/photo.png'))
+```
+
 #### assets.pendingCount()
 
 Returns how many assets load in the background. Each asset counts once, however many `assets.loadAsync()` calls or preload groups wait for it.
