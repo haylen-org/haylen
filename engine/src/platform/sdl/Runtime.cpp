@@ -34,24 +34,50 @@
 #include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/sdl/Hints.hpp"
+#include "platform/sdl/Layer.hpp"
 #include "platform/sdl/WindowService.hpp"
 
 namespace haylen::platform::sdl {
 
-int Runtime::run(int argc, char* argv[], Parts value) {
+Layer& Runtime::getLayer() {
+    return platform::Process::getCurrent().getCapabilities().get<Layer>();
+}
+
+#if !defined(__APPLE__) || TARGET_OS_OSX
+Runtime::Runtime(const Parts& parts) : gamepads(parts.labelsGamepadsByVendor) {}
+#else
+Runtime::Runtime(const Parts&) {}
+#endif
+
+Runtime& Runtime::getRunning() {
+    Runtime* running = getLayer().running;
+    if (running == nullptr) {
+        throw std::logic_error("The window of the app closed before its outputs. Open and close outputs while the window lives.");
+    }
+
+    return *running;
+}
+
+Runtime* Runtime::find() noexcept {
+    const Layer* layer = platform::Process::getCurrent().getCapabilities().find<Layer>();
+    return layer != nullptr ? layer->running : nullptr;
+}
+
+int Runtime::run(int argc, char* argv[]) {
     if (!Player::launchProcess(core::Kernel::Phase::Early)) {
         return Player::getExitStatus();
     }
 
-    parts = new Parts(std::move(value));
-    commandCount = argc;
-    commandArguments = argv;
-    if (parts->prepare) {
-        parts->prepare();
+    Layer& layer = getLayer();
+    const Parts& parts = layer.parts;
+    layer.commandCount = argc;
+    layer.commandArguments = argv;
+    if (parts.prepare) {
+        parts.prepare();
     }
 
     const int status = SDL_RunApp(argc, argv, &Runtime::enter, nullptr);
-    if (!parts->playsOnAfterReturn) {
+    if (!parts.playsOnAfterReturn) {
         Player::shutdownProcess();
     }
 
@@ -63,6 +89,7 @@ void Runtime::post(const platform::Event& event) {
 }
 
 void Runtime::scroll(math::Vec2 value, bool precise, input::KeyModifiers modifiers) {
+    Runtime* running = find();
     if (running == nullptr || !running->started) {
         return;
     }
@@ -89,19 +116,19 @@ void Runtime::filterBack() {
 
 #if !defined(__APPLE__) || TARGET_OS_OSX
 void Runtime::pollGamepads(std::span<input::GamepadState> states) {
-    if (running != nullptr) {
+    if (Runtime* running = find()) {
         running->gamepads.poll(states);
     }
 }
 
 void Runtime::rumbleGamepad(std::size_t slot, float low, float high, float seconds) {
-    if (running != nullptr) {
+    if (Runtime* running = find()) {
         running->gamepads.rumble(slot, low, high, seconds);
     }
 }
 
 void Runtime::setGamepadMotion(input::GamepadMotion::Sensors sensors) {
-    if (running != nullptr) {
+    if (Runtime* running = find()) {
         running->gamepads.setMotion(sensors);
     }
 }
@@ -115,8 +142,9 @@ std::string Runtime::openOutput(std::uint32_t number, std::string_view display, 
         return "The display \"" + std::string(display) + "\" disconnected before its output opened.";
     }
 
+    Runtime& running = getRunning();
     try {
-        running->outputs.open(number, *found, options, running->window);
+        running.outputs.open(number, *found, options, running.window);
     } catch (const std::runtime_error& error) {
         return error.what();
     }
@@ -125,11 +153,11 @@ std::string Runtime::openOutput(std::uint32_t number, std::string_view display, 
 }
 
 void Runtime::closeOutput(std::uint32_t number) {
-    running->outputs.close(number);
+    getRunning().outputs.close(number);
 }
 
 OutputReport Runtime::getOutputReport(std::uint32_t number) {
-    return running->outputs.getReport(number);
+    return getRunning().outputs.getReport(number);
 }
 
 void Runtime::requestQuit() {
@@ -156,7 +184,8 @@ bool Runtime::pumpHaltedEvents() {
 }
 
 int Runtime::enterMainCallbacks() {
-    return enter(commandCount, commandArguments);
+    const Layer& layer = getLayer();
+    return enter(layer.commandCount, layer.commandArguments);
 }
 
 int Runtime::enter(int argc, char* argv[]) {
@@ -167,7 +196,7 @@ int Runtime::enter(int argc, char* argv[]) {
 SDL_AppResult Runtime::onInitialize(void** state, int argc, char* argv[]) {
     // clang-format off
     return BoundaryGuard::run(__func__, SDL_APP_FAILURE, [&]() -> SDL_AppResult {
-        auto* runtime = new Runtime();
+        auto* runtime = new Runtime(getLayer().parts);
         *state = runtime;
         return runtime->initialize(argc, argv);
     });
@@ -219,16 +248,16 @@ void Runtime::onQuit(void* state, SDL_AppResult) {
 }
 
 void Runtime::listenToPlayer() {
-    if (parts->hearPlayer != nullptr) {
-        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(parts->hearPlayer), {});
+    if (getLayer().parts.hearPlayer != nullptr) {
+        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(getLayer().parts.hearPlayer), {});
     }
 }
 
 // Debug builds validate every call of the graphics API, and the app picks the GPU of a machine that has two.
 SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
-    running = this;
+    getLayer().running = this;
     try {
-        Player::create(argc, argv, parts->player);
+        Player::create(argc, argv, getLayer().parts.player);
         playerCreated = true;
         listenToPlayer();
     } catch (const std::exception& error) {
@@ -253,8 +282,8 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     }
 
     posted.start();
-    if (parts->initialize) {
-        parts->initialize(*this);
+    if (getLayer().parts.initialize) {
+        getLayer().parts.initialize(*this);
     }
 
     // AppKit and UIKit lay out the views of the services over the window as soon as they create it, before the first frame initializes the app.
@@ -279,8 +308,8 @@ SDL_AppResult Runtime::start() {
         return failStart(error.what());
     }
 
-    if (parts->start) {
-        parts->start(*this);
+    if (getLayer().parts.start) {
+        getLayer().parts.start(*this);
     }
 
     Player::initialize();
@@ -301,17 +330,17 @@ void Runtime::showWhenComplete() {
 
 // A desktop window, which no launch screen covers, stays hidden until the app drew its first complete frame, so it never shows empty. The windows of phones, televisions and pages show at once under the splash screen of their platform.
 bool Runtime::isHiddenUntilComplete() noexcept {
-    return RuntimeServices::find<DesktopClient>(Player::getKernel()).isPresent() && !(parts->showsWindowAtOnce && parts->showsWindowAtOnce());
+    return RuntimeServices::find<DesktopClient>(Player::getKernel()).isPresent() && !(getLayer().parts.showsWindowAtOnce && getLayer().parts.showsWindowAtOnce());
 }
 
 SDL_DisplayID Runtime::findDisplay(const Display& display) {
-    return parts->findDisplay ? parts->findDisplay(display) : Window::findDisplay(display);
+    return getLayer().parts.findDisplay ? getLayer().parts.findDisplay(display) : Window::findDisplay(display);
 }
 
 // The graphics startup opens the window and starts the device of the first graphics API of the app that starts. The services of the platform place the window where `haylen.json` puts it on the desktop, since they know the desktop points of each monitor. A window without area, such as a canvas that its page hides, holds the start until it has one, so no device starts on a drawable without pixels.
 bool Runtime::openWindow() {
-    if (parts->prepareWindow) {
-        parts->prepareWindow(Player::getOpeningConfig());
+    if (getLayer().parts.prepareWindow) {
+        getLayer().parts.prepareWindow(Player::getOpeningConfig());
     }
 
     return Player::openGpuDevice();
@@ -350,8 +379,8 @@ SDL_AppResult Runtime::iterate() {
     }
 
     followPresents();
-    if (parts->followFrame) {
-        parts->followFrame();
+    if (getLayer().parts.followFrame) {
+        getLayer().parts.followFrame();
     }
 
     return closing ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
@@ -418,8 +447,8 @@ void Runtime::deliver(const SDL_Event& event) {
 
     for (const platform::Event& translatedEvent : translated) {
         const bool focusChanged = translatedEvent.type == platform::Event::Type::FocusGained || translatedEvent.type == platform::Event::Type::FocusLost;
-        if (focusChanged && parts->followFocus) {
-            parts->followFocus(translatedEvent.type == platform::Event::Type::FocusGained);
+        if (focusChanged && getLayer().parts.followFocus) {
+            getLayer().parts.followFocus(translatedEvent.type == platform::Event::Type::FocusGained);
         }
 
         Player::handleEvent(translatedEvent);
@@ -441,12 +470,12 @@ void Runtime::quit() noexcept {
         Player::cleanup();
     }
 
-    if (parts->releaseWindow) {
-        parts->releaseWindow();
+    if (getLayer().parts.releaseWindow) {
+        getLayer().parts.releaseWindow();
     }
 
     // A page plays on after the entry returned, so the process ends with the runtime that the page disposes of.
-    if (parts->playsOnAfterReturn) {
+    if (getLayer().parts.playsOnAfterReturn) {
         Player::shutdownProcess();
     }
 
@@ -460,20 +489,20 @@ void Runtime::quit() noexcept {
     platform::Process::getCurrent().setWindow(nullptr);
     outputs.closeAll();
     window.close();
-    running = nullptr;
+    getLayer().running = nullptr;
 }
 
 // The keys that reach the native field that edits a text field of the UI belong to that field, except the release of a key that the app heard go down before the field took the keyboard. Fingers count only on the screen itself, not on the trackpads that SDL also reports, and a pen hovers only over the window of the app.
 bool Runtime::takes(const SDL_Event& event) const {
     switch (event.type) {
     case SDL_EVENT_MOUSE_WHEEL:
-        return parts->readsWheel;
+        return getLayer().parts.readsWheel;
     case SDL_EVENT_KEY_UP:
         return !isTextFieldFocused() || events.isHeld(event.key.scancode);
     case SDL_EVENT_KEY_DOWN:
         return !isTextFieldFocused();
     case SDL_EVENT_TEXT_INPUT:
-        return parts->readsText && !isTextFieldFocused();
+        return getLayer().parts.readsText && !isTextFieldFocused();
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_MOTION:
     case SDL_EVENT_FINGER_UP:
@@ -489,7 +518,7 @@ bool Runtime::takes(const SDL_Event& event) const {
 }
 
 bool Runtime::isTextFieldFocused() {
-    return parts->isTextFieldFocused && parts->isTextFieldFocused();
+    return getLayer().parts.isTextFieldFocused && getLayer().parts.isTextFieldFocused();
 }
 
 Events::Context Runtime::getContext() const noexcept {
@@ -601,7 +630,7 @@ void Runtime::updateCallbackRate() {
     }
 
     int rate = hidden ? hiddenRate : target;
-    if (!hidden && parts->followsAnimationFrames) {
+    if (!hidden && getLayer().parts.followsAnimationFrames) {
         rate = 0;
     } else if (!hidden && !presenting && target == 0) {
         rate = getRefreshRate();

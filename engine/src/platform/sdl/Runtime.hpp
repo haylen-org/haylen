@@ -42,6 +42,8 @@
 
 namespace haylen::platform::sdl {
 
+struct Layer;
+
 // Plays apps in the window that SDL opens, through the main callbacks of SDL, which run the same frames on the desktops, on the display link of UIKit and on the animation frames of the browser. It opens the window for the graphics API that starts first among the ones the app prefers, calls the player of the platform as the window opens, draws its frames, receives its events and closes, and hands the player the GPU device of that window.
 class Runtime final {
   public:
@@ -83,16 +85,17 @@ class Runtime final {
         std::function<bool()> showsWindowAtOnce{};
     };
 
-    // Plays the command line with the parts of the platform until the window closes, once the entry of the platform started the process, and returns the status the process exits with. UIKit and the browser keep running the frames once it returns.
-    static int run(int argc, char* argv[], Parts value);
+    // Plays the command line with the parts of the platform that the layer of the process holds until the window closes, once the entry of the platform started the process with the layer among the capabilities of its runtime, and returns the status the process exits with. UIKit and the browser keep running the frames once it returns.
+    static int run(int argc, char* argv[]);
 
     // Enters the main callbacks of SDL with the command line of the process, as `run` does, for a platform that starts the app on its own, such as UIKit for a hold of the engine that comes before any scene.
     static int enterMainCallbacks();
 
     // The runtime of the process while its window lives, which the application delegate of macOS reaches when the system asks the app to quit.
-    [[nodiscard]] static Runtime* find() noexcept {
-        return running;
-    }
+    [[nodiscard]] static Runtime* find() noexcept;
+
+    // Plays with the parts that the layer of the process holds.
+    explicit Runtime(const Parts& parts);
 
     [[nodiscard]] Window& getWindow() noexcept {
         return window;
@@ -188,14 +191,11 @@ class Runtime final {
     static constexpr SDL_InitFlags kSubsystems = SDL_INIT_VIDEO;
 #endif
 
-    static inline Runtime* running = nullptr;
+    // The layer of the process, which holds the parts of the platform and the command line that a platform that starts the app on its own hands on as SDL does.
+    [[nodiscard]] static Layer& getLayer();
 
-    // The parts of the platform, which live as long as the process, since UIKit and the browser run the frames after `run` returned.
-    static inline Parts* parts = nullptr;
-
-    // The command line that the process ran with, which a platform that starts the app on its own hands on as SDL does.
-    static inline int commandCount = 0;
-    static inline char** commandArguments = nullptr;
+    // The runtime whose window lives. Throws `std::logic_error` once the window closed.
+    [[nodiscard]] static Runtime& getRunning();
 
     static int enter(int argc, char* argv[]);
     static SDL_AppResult onInitialize(void** state, int argc, char* argv[]);
@@ -227,7 +227,7 @@ class Runtime final {
     OutputWindows outputs;
     Events events;
 #if !defined(__APPLE__) || TARGET_OS_OSX
-    Gamepads gamepads{parts->labelsGamepadsByVendor};
+    Gamepads gamepads;
 #endif
 #if defined(_WIN32) || defined(__linux__)
     TextInput textInput{window};
