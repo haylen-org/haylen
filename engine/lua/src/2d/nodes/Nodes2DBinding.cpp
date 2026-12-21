@@ -619,6 +619,26 @@ int Nodes2DBinding::nodeOn(lua_State* L) {
     return 1;
 }
 
+// Listens with `on('destroyed', function, {owner = owner})`, called with every node of the tree right before it goes, descendants before their parents. A listener ends with its owner, and without one it takes the default owner.
+int Nodes2DBinding::treeOn(lua_State* L) {
+    haylen::nodes2d::NodeTree2D& tree = lua::Userdata::check<haylen::nodes2d::NodeTree2D>(L, 1);
+    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
+    if (event != "destroyed") {
+        return luaL_error(L, "Unknown node tree event \"%s\". Node trees report \"destroyed\".", std::string(event).c_str());
+    }
+
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    lua_State* main = lua::Runtime::getMainThread(L);
+
+    // clang-format off
+    haylen::core::Connection connection = tree.destroyed.connect([function = listener.function, main](const haylen::nodes2d::Node2D& gone) {
+        notifyDestroyed(*function, main, gone);
+    }, {.owner = listener.lifetime});
+    // clang-format on
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
 int Nodes2DBinding::prefabDescription(lua_State* L) {
     lua::JsonConverter::push(L, lua::Userdata::check<haylen::nodes2d::Prefab>(L, 1).getDescription());
     return 1;
@@ -643,7 +663,7 @@ void Nodes2DBinding::install(lua_State* L) {
     lua_setmetatable(L, -2);
     lua_setfield(L, LUA_REGISTRYINDEX, kTrees);
 
-    lua::ClassBuilder<haylen::nodes2d::NodeTree2D>(L).function("add", &lua::Binding::native<&treeAdd>).function("instantiate", &lua::Binding::native<&treeInstantiate>).function("load", &lua::Binding::native<&treeLoad>).function("find", &lua::Binding::native<&treeFind>).function("roots", &lua::Binding::native<&treeRoots>).function("findByKey", &lua::Binding::native<&treeFindByKey>).function("update", &lua::Binding::native<&treeUpdate>).function("draw", &lua::Binding::native<&treeDraw>).function("clear", &lua::Binding::native<&treeClear>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>).property("size", &treeSize).property("drawnCount", &treeDrawnCount).property("culledCount", &treeCulledCount).meta("__eq", &lua::Userdata::equal<haylen::nodes2d::NodeTree2D>).install();
+    lua::ClassBuilder<haylen::nodes2d::NodeTree2D>(L).function("add", &lua::Binding::native<&treeAdd>).function("instantiate", &lua::Binding::native<&treeInstantiate>).function("load", &lua::Binding::native<&treeLoad>).function("find", &lua::Binding::native<&treeFind>).function("roots", &lua::Binding::native<&treeRoots>).function("findByKey", &lua::Binding::native<&treeFindByKey>).function("update", &lua::Binding::native<&treeUpdate>).function("draw", &lua::Binding::native<&treeDraw>).function("clear", &lua::Binding::native<&treeClear>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>).property("size", &treeSize).property("drawnCount", &treeDrawnCount).property("culledCount", &treeCulledCount).function("on", &lua::Binding::native<&treeOn>).meta("__eq", &lua::Userdata::equal<haylen::nodes2d::NodeTree2D>).install();
 
     lua::ClassBuilder<haylen::nodes2d::Node2D>(L).accessor<&haylen::nodes2d::Node2D::getName, &haylen::nodes2d::Node2D::setName>("name").accessor<&haylen::nodes2d::Node2D::getX, &haylen::nodes2d::Node2D::setX>("x").accessor<&haylen::nodes2d::Node2D::getY, &haylen::nodes2d::Node2D::setY>("y").accessor<&haylen::nodes2d::Node2D::getPosition, &haylen::nodes2d::Node2D::setPosition>("position").accessor<&haylen::nodes2d::Node2D::getRotation, &haylen::nodes2d::Node2D::setRotation>("rotation").accessor<&haylen::nodes2d::Node2D::getScaleX, &haylen::nodes2d::Node2D::setScaleX>("scaleX").accessor<&haylen::nodes2d::Node2D::getScaleY, &haylen::nodes2d::Node2D::setScaleY>("scaleY").accessor<&haylen::nodes2d::Node2D::getColor, &haylen::nodes2d::Node2D::setColor>("color").accessor<&haylen::nodes2d::Node2D::isVisible, &haylen::nodes2d::Node2D::setVisible>("visible").accessor<&haylen::nodes2d::Node2D::getLayer, &haylen::nodes2d::Node2D::setLayer>("layer").accessor<&haylen::nodes2d::Node2D::getDepth, &haylen::nodes2d::Node2D::setDepth>("depth").accessor<&haylen::nodes2d::Node2D::getSortOffset, &haylen::nodes2d::Node2D::setSortOffset>("sortOffset").property("worldColor", &lua::Binding::method<&haylen::nodes2d::Node2D::getWorldColor>).property("worldLayer", &lua::Binding::method<&haylen::nodes2d::Node2D::getWorldLayer>).property("worldVisible", &lua::Binding::method<&haylen::nodes2d::Node2D::isWorldVisible>).property("valid", &nodeValid).property("key", &lua::Binding::native<&nodeKey>).property("path", &lua::Binding::native<&nodePath>).property("childCount", &lua::Binding::native<&nodeChildCount>).property("content", &lua::Binding::native<&nodeContent>).property("parent", &lua::Binding::native<&nodeGetParent>, &lua::Binding::native<&nodeSetParent>).property("sprite", &lua::Binding::native<&nodeGetSprite>, &lua::Binding::native<&nodeSetSprite>).property("text", &lua::Binding::native<&nodeGetText>, &lua::Binding::native<&nodeSetText>).property("body", &lua::Binding::native<&nodeGetBody>, &lua::Binding::native<&nodeSetBody>).property("data", &lua::Binding::native<&nodeData>).function("add", &lua::Binding::native<&nodeAdd>).function("find", &lua::Binding::native<&nodeFind>).function("children", &lua::Binding::native<&nodeChildren>).function("show", &lua::Binding::native<&nodeShow>).function("toWorld", &lua::Binding::native<&nodeToWorld>).function("toLocal", &lua::Binding::native<&nodeToLocal>).function("worldTransform", &lua::Binding::native<&nodeWorldTransform>).function("destroy", &lua::Binding::native<&nodeDestroy>).function("on", &lua::Binding::native<&nodeOn>).meta("__eq", &lua::Userdata::equal<haylen::nodes2d::Node2D>).install();
 

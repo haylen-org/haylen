@@ -122,6 +122,7 @@ class Nodes2DBinding final {
     static int treeSize(lua_State* L);
     static int treeDrawnCount(lua_State* L);
     static int treeCulledCount(lua_State* L);
+    static int treeOn(lua_State* L);
 
     static int nodeValid(lua_State* L);
     static int nodeKey(lua_State* L);

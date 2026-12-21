@@ -301,6 +301,25 @@ tree:clear()
 print(tree.size)
 ```
 
+### tree:on(event, listener, options)
+
+Listens to the event `'destroyed'` of every node of the tree, which calls the listener with each node right before it goes, descendants before their parents and before the listeners of the node itself, and returns a `Connection`. The optional table `options` takes `owner`, which ends the listener with its owner. Without one, the listener takes the default owner. Another event raises `Unknown node tree event "<event>". Node trees report "destroyed".`.
+
+```lua
+local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
+
+local tree = nodes2d.newTree()
+tree:add({name = 'crate', children = {{name = 'lid'}}})
+
+scene.push({
+    enter = function(self)
+        tree:on('destroyed', function(node) print(node.path .. ' is gone.') end, {owner = self})
+        tree:clear()
+    end,
+})
+```
+
 ### tree:writeTransforms(nodes, buffer)
 
 Sets the `x`, `y` and `rotation` of each node of the list `nodes` from three values of the [`FloatBuffer`](collections.md#float-buffers), in order. It moves many nodes in one call. A buffer with fewer than three values for each node raises `The values hold three floats for each node: x, y and rotation.`.

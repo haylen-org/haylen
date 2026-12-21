@@ -37,11 +37,13 @@ TEST(Nodes2DLuaTest, BuildsDrawsAndDestroysTreesFromLua) {
         local owner = {}
         gun:on('destroyed', function(node) heard[#heard + 1] = node.name end, {owner = owner})
         tree:find('hull/gun/tip'):on('destroyed', function(node) heard[#heard + 1] = node.name end)
+        tree:on('destroyed', function(node) heard[#heard + 1] = 'tree:' .. node.name end, {owner = owner})
         hull:destroy()
         return table.concat(heard, ',') .. ' ' .. tostring(gun.valid) .. ' ' .. tree.size
-    )"), "tip,gun false 4");
+    )"), "tree:tip,tip,tree:gun,gun,tree:hull false 4");
     // clang-format on
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return gun.x end) return message:match('The node.*')"), "The node was destroyed.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.on, tree, 'added', function() end) return message:match('Unknown.*')"), "Unknown node tree event \"added\". Node trees report \"destroyed\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.add, tree, {speed = 2}) return message:match('Unknown option.*')"), "Unknown option \"speed\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.add, tree, {sprite = graphics2d.newSprite(assets.texture('units/tank.png')), text = 'Hi'}) return message"), "A node shows one of \"sprite\", \"text\", \"frame\" and \"particles\".");
 
