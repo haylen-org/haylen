@@ -802,6 +802,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/NativeWebSocket.cpp
   src/net/NetPlugin.cpp
   src/net/Peer.cpp
+  src/net/PeerEvents.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
   src/net/WebRtcPeer.cpp
@@ -809,7 +810,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/WebTransportPeer.cpp
   src/net/WebTransportSession.cpp
   src/net/WebSocket.cpp
+  src/net/WebSocketPeer.cpp
   src/net/WebSocketProtocol.cpp
+  src/net/WebSocketServer.cpp
+  src/net/WebSocketServerPeer.cpp
   src/net/WebSocketTransport.cpp
   src/nodes/Component.cpp
   src/nodes/ComponentPool.cpp
@@ -1173,6 +1177,13 @@ if("dynamicLibraries" IN_LIST HAYLEN_CAPABILITIES AND HAYLEN_SYSTEM_API MATCHES 
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/${HAYLEN_SYSTEM_API}/LibraryLoader.cpp)
 else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/native/unavailable/LibraryLoader.cpp)
+endif()
+
+# A WebSocket server listens through the HTTP server of Varn, which its driver `POCO` builds on every platform that accepts connections, while a page of a browser and a port without that driver open no server.
+if(VARN_HTTP_SERVER_DRIVER STREQUAL "POCO")
+  list(APPEND HAYLEN_ENGINE_SOURCES src/net/poco/WebSocketListener.cpp)
+else()
+  list(APPEND HAYLEN_ENGINE_SOURCES src/net/unavailable/WebSocketListener.cpp)
 endif()
 
 # Native callbacks are the closures of libffi, which Varn builds with its driver `LIBFFI`, and which a port writes into memory only where it allows `executableMemory`, while the platforms of the engine without that capability take the closures that libffi makes from trampolines it ships. A platform without them makes no callback.

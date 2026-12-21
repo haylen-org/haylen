@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
+#include "net/WebSocketPeer.hpp"
 #include "net/WebSocketProtocol.hpp"
 #include "net/WebSocketTransport.hpp"
 
@@ -145,6 +146,37 @@ void WebSocket::close(int code, std::string_view reason) {
     transport->close(code, std::string(reason));
 }
 
+Peer WebSocket::addPeer() {
+    if (reconnect.enabled) {
+        throw std::logic_error("A WebSocket that reconnects carries no peer, since every connection of a session is a new player.");
+    }
+
+    if (state == State::Closing || state == State::Closed) {
+        throw std::logic_error("The WebSocket to \"" + url + "\" closes, so it carries no peer.");
+    }
+
+    if (peer) {
+        throw std::logic_error("The WebSocket to \"" + url + "\" carries one peer, which it already has.");
+    }
+
+    peer = std::make_unique<WebSocketPeer>(shared_from_this());
+    return Peer(peer->getClient());
+}
+
+// Removing the peer destroys it, which the peer leaves to the end of its own release.
+void WebSocket::removePeer() {
+    if (state != State::Closing && state != State::Closed) {
+        close();
+    }
+
+    peer.reset();
+}
+
+void WebSocket::refuse(std::string_view sentence) {
+    failed.emit(sentence);
+    close();
+}
+
 bool WebSocket::canReconnect() const noexcept {
     return reconnect.enabled && !closeRequested && (reconnect.maxAttempts == 0 || attempt < reconnect.maxAttempts);
 }
@@ -189,7 +221,12 @@ bool WebSocket::pump() {
             opened.emit();
             break;
         case WebSocketTransport::Event::Kind::Received:
-            received.emit(event.text, event.binary);
+            if (peer) {
+                peer->hear(event.text, event.binary);
+            } else {
+                received.emit(event.text, event.binary);
+            }
+
             break;
         case WebSocketTransport::Event::Kind::Ponged:
             if (pendingPing == event.text) {
@@ -222,6 +259,9 @@ bool WebSocket::pump() {
 bool WebSocket::finishConnection(int code, std::string_view reason) {
     transport.reset();
     state = canReconnect() ? State::Reconnecting : State::Closed;
+    if (peer) {
+        peer->hearEnd();
+    }
 
     if (std::exchange(connected, false)) {
         disconnected.emit(code, reason);

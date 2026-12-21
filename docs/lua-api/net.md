@@ -1,6 +1,6 @@
 # 📖 `haylen.net`
 
-The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app or over the WebRTC and WebTransport connections of a browser. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
+The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server or over the WebRTC and WebTransport connections of a browser. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
 
 ```lua
 local net = require('haylen.net')
@@ -184,6 +184,26 @@ local session = net.newWebRtcSession({
 })
 ```
 
+### net.newWebSocketServer(options)
+
+Makes a WebSocket server for a session of players and returns a [`WebSocketServer`](#websocketserver), which a dedicated server or an app on a desktop opens for clients of every platform, the page of a browser included. It listens once its peer is added with [`server:addPeer`](#serveraddpeer), and each client joins through [`socket:addPeer`](#socketaddpeer). A page of a browser accepts no connections, so in the browser build `server:addPeer` raises `This platform accepts no connections, as the page of a browser does not, so it opens no WebSocket server.`. The [network architecture guide](../network/architecture.md#websocket-sessions) explains it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `host` | string | `'0.0.0.0'` | The address to listen on. `'0.0.0.0'` takes every network of the machine, and `'127.0.0.1'` takes only this machine. |
+| `port` | integer | `0` | The port to listen on, from `0` to `65535`. With `0` the system picks a free port, which [`server.port`](#serverport) reads. |
+| `maxMessageSize` | integer | `262144` | The largest message in bytes of every channel, from `1` to `2147483646`, which the server sends its clients so both sides take the same. |
+| `certificateFile` | string | none | The path of the certificate in a PEM file, so clients connect with `wss://` addresses. It goes with `keyFile`. |
+| `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
+
+```lua
+local net = require('haylen.net')
+
+local server = net.newWebSocketServer({port = 7400})
+local host = server:addPeer()
+print('Players connect to port ' .. server.port .. ' of this machine.')
+```
+
 ### net.newWebTransportSession(options)
 
 Makes the session of a connection from the player of this app to the server of a session over WebTransport, and returns a [`WebTransportSession`](#webtransportsession). Its datagrams bring messages that may be lost to the browser. Only the browser build offers WebTransport, and other platforms raise `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webtransport) explains it.
@@ -301,6 +321,25 @@ end)
 socket:on('closed', function(code, reason)
     print('Left the match with code ' .. code .. '.')
 end)
+```
+
+### socket:addPeer()
+
+Makes the [peer](#peer) of a client of a session over the socket and returns it. The peer joins the server of [`net.newWebSocketServer`](#netnewwebsocketserveroptions), or a server of another language that speaks its form, once the welcome of the server arrives, and its `localPlayer` is the ID that the welcome gives, `0` before. Every message of the socket then reaches the peer, and the `message` event hears none. Add the peer right after connecting or in the `connected` event, before the first message of the server arrives. A server that breaks the form of the messages reaches the `error` event with a sentence that says why, and the socket closes. The peer hears the server leave when the connection ends, and closing the peer closes the socket.
+
+```lua
+local net = require('haylen.net')
+
+local socket = net.connectWebSocket('ws://192.168.1.20:7400')
+local client = socket:addPeer()
+
+function scene:update(dt)
+    for _, event in ipairs(client:receive()) do
+        if event.kind == 'joined' then
+            print('Joined as player ' .. client.localPlayer .. '.')
+        end
+    end
+end
 ```
 
 ### socket.state
@@ -584,7 +623,7 @@ print(client:maxMessageSize('unreliable')) -- 1200
 
 ### peer:stats(player)
 
-Returns how the connection to a player performs, as a table with `roundTrip`, the seconds that a message and its answer take, `loss`, the share of the packets lost from `0` to `1`, and `sentBytes` and `receivedBytes`. A peer of WebRTC reports the round trip that the browser measures, and a loss of `0`, since its reliable channels send again what was lost.
+Returns how the connection to a player performs, as a table with `roundTrip`, the seconds that a message and its answer take, `loss`, the share of the packets lost from `0` to `1`, and `sentBytes` and `receivedBytes`. A peer of WebRTC reports the round trip that the browser measures, and a loss of `0`, since its reliable channels send again what was lost. A peer of a WebSocket loses nothing, and its round trip is the one of the last ping of the socket of a client, and `0` on the server.
 
 ```lua
 local stats = client:stats(server.localPlayer)
@@ -621,6 +660,37 @@ Read-only string with the place of the peer in its session: `'server'`, `'client
 
 ```lua
 print(server.role) -- server
+```
+
+## WebSocketServer
+
+A `WebSocketServer`, named `haylen.WebSocketServer` in messages, is the server that [`net.newWebSocketServer`](#netnewwebsocketserveroptions) makes. Its peer is the server of the session, the player `1`, and every client that connects joins as the next ID from `2` up. A WebSocket delivers every message once and in order, so the channel `'unreliable'` arrives as the reliable ones do. The peer keeps the server alive, and the engine ends its connections when the app stops.
+
+### server:addPeer()
+
+Starts listening and returns the peer of the server. Closing the peer ends every connection, so every client hears the server leave, and stops listening, so a later call starts a new session. A server holds one peer at a time. A port that another program holds raises a sentence that names the address.
+
+```lua
+local net = require('haylen.net')
+
+local server = net.newWebSocketServer({port = 7400})
+local host = server:addPeer()
+
+function scene:update(dt)
+    for _, event in ipairs(host:receive()) do
+        if event.kind == 'joined' then
+            host:send(event.player, net.encodeMessagePack({welcome = true}))
+        end
+    end
+end
+```
+
+### server.port
+
+Read-only integer with the port that the server listens on while it holds its peer, which the system picks when the option `port` is `0`, and `0` otherwise.
+
+```lua
+print(server.port) -- 7400
 ```
 
 ## WebRtcSession
@@ -765,6 +835,16 @@ These messages are raised by the functions and methods.
 | `The player <id> does not reach the player <other>.` | The methods `peer:send`, `peer:stats` or `peer:disconnect` name a player that the peer does not reach. |
 | `A message of <size> bytes is larger than the <largest> bytes that the channel "<channel>" carries.` | The data of `peer:send` is larger than `peer:maxMessageSize` of its channel. |
 | `The peer is closed.` | A method of a peer ran after `peer:close`. |
+| `A WebSocket server needs the address to listen on in "host", such as "0.0.0.0" for every network of the machine.` | The option `host` of `net.newWebSocketServer` is empty. |
+| `A WebSocket server listens on a port from 0 to 65535, where 0 lets the system pick one.` | The option `port` of `net.newWebSocketServer` is out of its range. |
+| `A WebSocket server needs a largest message between 1 and 2147483646 bytes.` | The option `maxMessageSize` of `net.newWebSocketServer` is out of its range. |
+| `A WebSocket server with TLS needs both "certificateFile" and "keyFile".` | Only one of the two options was given. |
+| `A WebSocket server holds one peer at a time, which it already has.` | The method `server:addPeer` ran while the server holds a peer. |
+| `This platform accepts no connections, as the page of a browser does not, so it opens no WebSocket server.` | The method `server:addPeer` ran in the browser build. |
+| `The address <host>:<port> is already in use.` | Another program listens on the address of `server:addPeer`. |
+| `A WebSocket that reconnects carries no peer, since every connection of a session is a new player.` | The method `socket:addPeer` ran on a socket with the option `reconnect`. |
+| `The WebSocket to "<url>" closes, so it carries no peer.` | The method `socket:addPeer` ran on a socket that closes. |
+| `The WebSocket to "<url>" carries one peer, which it already has.` | The method `socket:addPeer` ran a second time. |
 
 These messages reach the `error` event of a socket.
 
@@ -781,6 +861,10 @@ These messages reach the `error` event of a socket.
 | `The WebSocket connection to "<url>" failed. No CA trust store was found for certificate verification: <searched places>.` | A native build outside Windows found no trust store to check certificates with. |
 | `The WebSocket connection to "<url>" failed. No trusted root certificate was found in the system store of Windows.` | A Windows build found no trusted root certificate to check certificates with. |
 | `The server sent a WebSocket message larger than the maximum of <size> bytes.` | A message passed `maxMessageSize`, on native builds. The socket then closes with code `1009`. |
+| `The server at "<url>" is no server of a session of players, since it sent a message of a channel before its welcome.` | The socket carries a peer, and the first message of the server was no welcome. The socket then closes. |
+| `The server at "<url>" is no server of a session of players. <sentence>` | The socket carries a peer, and the welcome of the server is no JSON object with valid IDs and a valid largest message, which the second sentence names, such as `The welcome of the server lacks the key "player".`. The socket then closes. |
+| `The server at "<url>" sent a text message after its welcome, while a session carries binary messages alone.` | The socket carries a peer, and the server broke the form of its messages. The socket then closes. |
+| `The connection carried a message that is damaged or was not made by this version of Haylen.` | The socket carries a peer, and a message of the server names no channel. The socket then closes. |
 | `The WebSocket connection to "<url>" failed.` | The browser build failed to connect. Browsers hide the cause from pages, and when the browser refuses the address itself, its own reason follows. |
 
 On Android, the message of an app that lacks the permission `android.permission.INTERNET` ends with a sentence that names the permission and how to add it, as [Android permissions](system.md#android-permissions) describes.

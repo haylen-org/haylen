@@ -294,11 +294,13 @@ set(HAYLEN_TEST_SOURCES
   net/MessageFramingTests.cpp
   net/NetRedrawTests.cpp
   net/PeerContractTests.cpp
+  net/PeerMembersContractTests.cpp
   net/SocketTests.cpp
   net/SocketsServiceTests.cpp
   net/WebRtcSessionTests.cpp
   net/WebTransportSessionTests.cpp
   net/WebSocketProtocolTests.cpp
+  net/WebSocketServerTests.cpp
   net/WebSocketTests.cpp
   nodes/NodeSerializerTests.cpp
   platform/AccessibilityServiceTests.cpp

@@ -46,6 +46,7 @@ class NetBinding final {
     static int getAttempt(lua_State* L);
     static int getBufferedAmount(lua_State* L);
     static int getRoundTrip(lua_State* L);
+    static int addPeer(lua_State* L);
     static int open(lua_State* L);
 };
 

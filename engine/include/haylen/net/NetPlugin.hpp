@@ -14,6 +14,7 @@
 #include "haylen/net/SocketsProvider.hpp"
 #include "haylen/net/WebRtcSession.hpp"
 #include "haylen/net/WebSocket.hpp"
+#include "haylen/net/WebSocketServer.hpp"
 #include "haylen/net/WebTransportSession.hpp"
 #include "haylen/platform/NetworkClient.hpp"
 #include "haylen/platform/PeerConnectionsClient.hpp"
@@ -23,6 +24,7 @@
 namespace haylen::net {
 
 // Opens WebSockets and TCP sockets and delivers their events at the start of every frame. The plugin keeps each socket alive until it closes, so an app can hold on to its listeners alone, and it closes whatever is still open when the app stops. Every socket publishes the events `WebSocketConnected`, `WebSocketDisconnected` and `WebSocketReconnecting` of `SocketsClient` with its address, and plugins of every language count the sockets through `haylen.net.Sockets`.
+// The plugin ends the connections of its WebSocket servers when the app stops, and an app that redraws on change updates once something reached one of them.
 // The plugin reads `haylen.platform.Network` where the platform provides it: the failures of every socket end with the sentence that the platform reports while the project of the app lacks what network access needs, and a socket that the platform blocked, such as one that Local Network Protection of Android drops, fails with the reason the platform gives. Its WebSockets connect through `haylen.platform.WebSockets` where the platform provides it, such as the page of a browser. Its WebRTC sessions connect through `haylen.platform.PeerConnections` and its WebTransport sessions through `haylen.platform.WebTransports`, and an app that redraws on change updates once something reached one of them.
 // A plugin that replaces the network of the engine derives from it and provides its service under an id of its own.
 class NetPlugin : public core::Plugin, public SocketsProvider {
@@ -46,6 +48,9 @@ class NetPlugin : public core::Plugin, public SocketsProvider {
     // Throws `core::ContractError` with `unsupported` on a platform without a WebTransport client.
     [[nodiscard]] std::shared_ptr<WebTransportSession> createWebTransportSession(WebTransportSession::Options options);
 
+    // Throws `std::invalid_argument` for options out of their ranges.
+    [[nodiscard]] std::shared_ptr<WebSocketServer> createWebSocketServer(const WebSocketServer::Options& options);
+
     [[nodiscard]] std::uint64_t getOpenSocketCount() noexcept override {
         return sockets.size() + tcpSockets.size();
     }
@@ -54,7 +59,7 @@ class NetPlugin : public core::Plugin, public SocketsProvider {
     // A socket with bytes that wait to be written keeps an app that redraws on change updating, so code that sends as fast as the connection carries sees the count fall.
     [[nodiscard]] bool isMoving() const;
 
-    // Whether one of the WebRTC or WebTransport sessions of the app has events that its app has not read yet, which forgets the sessions that the app let go.
+    // Whether one of the WebRTC or WebTransport sessions or the WebSocket servers of the app has events that its app has not read yet, which forgets the ones that the app let go.
     [[nodiscard]] bool hasSessionEvents();
 
     void publishEvents(WebSocket& socket);
@@ -80,6 +85,7 @@ class NetPlugin : public core::Plugin, public SocketsProvider {
     std::vector<std::shared_ptr<Socket>> pumpingTcp;
     std::vector<std::weak_ptr<WebRtcSession>> webRtcSessions;
     std::vector<std::weak_ptr<WebTransportSession>> webTransportSessions;
+    std::vector<std::weak_ptr<WebSocketServer>> webSocketServers;
 };
 
 } // namespace haylen::net

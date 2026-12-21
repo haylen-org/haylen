@@ -1,0 +1,129 @@
+#include "net/WebSocketListener.hpp"
+
+#include <map>
+#include <utility>
+
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/net/MessageFraming.hpp"
+#include "varn/http/HttpTypes.h"
+#include "varn/http/drivers/reactor/ReactorHttpServer.h"
+
+namespace haylen::net {
+
+// The HTTP server of Varn, which answers a request that is no WebSocket with 426, and the connections of the players that joined.
+struct WebSocketListener::Connections {
+    std::unique_ptr<varn::http::ReactorHttpServer> http;
+    std::map<std::uint32_t, std::shared_ptr<varn::http::WebSocketConnection>> open;
+};
+
+WebSocketListener::WebSocketListener(core::JobSystem& jobs, const WebSocketServer::Options& options, std::weak_ptr<WebSocketServer> owner) : connections(std::make_unique<Connections>()) {
+    varn::http::HttpServerOptions settings;
+    settings.host = options.host;
+    settings.port = options.port;
+    settings.tls = !options.certificateFile.empty();
+    settings.certFile = options.certificateFile;
+    settings.keyFile = options.keyFile;
+    settings.compress = false;
+
+    // clang-format off
+    const varn::http::HttpHandler answerUpgrade = [](varn::http::HttpRequest, std::shared_ptr<varn::http::HttpResponse> response) {
+        response->setStatus(426);
+        response->setHeader("Upgrade", "websocket");
+        response->end("This server takes WebSocket connections alone.");
+    };
+    const varn::http::WebSocketHandler acceptConnection = [owner](const varn::http::HttpRequest&, std::shared_ptr<varn::http::WebSocketConnection> connection) {
+        accept(owner, connection);
+    };
+    // clang-format on
+
+    connections->http = std::make_unique<varn::http::ReactorHttpServer>(jobs.getScheduler(), settings, answerUpgrade, acceptConnection);
+    connections->http->start();
+}
+
+// The connections leave the list before they close, so their closes, which may come at once, find no player.
+WebSocketListener::~WebSocketListener() {
+    const std::map<std::uint32_t, std::shared_ptr<varn::http::WebSocketConnection>> ending = std::exchange(connections->open, {});
+    for (const auto& [player, connection] : ending) {
+        connection->close(1001, "The server closed.");
+    }
+
+    connections->http->close(false, 0, {});
+}
+
+int WebSocketListener::getPort() const noexcept {
+    return connections->http->port();
+}
+
+void WebSocketListener::sendText(std::uint32_t player, std::string text) {
+    connections->open.at(player)->send(std::make_shared<const std::string>(std::move(text)), false, {});
+}
+
+void WebSocketListener::sendBinary(std::uint32_t player, std::span<const std::byte> data) {
+    auto message = std::make_shared<const std::string>(reinterpret_cast<const char*>(data.data()), data.size());
+    connections->open.at(player)->send(std::move(message), true, {});
+}
+
+void WebSocketListener::close(std::uint32_t player, int code, std::string_view reason) {
+    const auto found = connections->open.find(player);
+    if (found == connections->open.end()) {
+        return;
+    }
+
+    const std::shared_ptr<varn::http::WebSocketConnection> connection = found->second;
+    connections->open.erase(found);
+    connection->close(code, std::string(reason));
+}
+
+WebSocketListener* WebSocketListener::findOpen(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t player) {
+    const std::shared_ptr<WebSocketServer> server = owner.lock();
+    WebSocketListener* listener = server ? server->listener.get() : nullptr;
+    return listener != nullptr && listener->connections->open.contains(player) ? listener : nullptr;
+}
+
+// A server without its peer holds no listener, so a connection that arrives once it stopped is refused.
+void WebSocketListener::accept(const std::weak_ptr<WebSocketServer>& owner, const std::shared_ptr<varn::http::WebSocketConnection>& connection) {
+    const std::shared_ptr<WebSocketServer> server = owner.lock();
+    WebSocketListener* listener = server ? server->listener.get() : nullptr;
+    if (listener == nullptr) {
+        connection->reject(503);
+        return;
+    }
+
+    const std::uint32_t player = server->admit();
+    varn::http::WebSocketOptions settings;
+    settings.maxMessageBytes = static_cast<std::size_t>(server->options.maxMessageSize) + MessageFraming::kPacketHeaderSize;
+    connection->accept(settings);
+    listener->connections->open.emplace(player, connection);
+
+    // clang-format off
+    connection->onMessage([owner, player](const std::string& message, bool binary) {
+        deliver(owner, player, message, binary);
+    });
+    connection->onClose([owner, player](int, const std::string&) {
+        end(owner, player);
+    });
+    // clang-format on
+
+    server->join(player);
+}
+
+void WebSocketListener::deliver(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t player, const std::string& message, bool binary) {
+    if (findOpen(owner, player) == nullptr) {
+        return;
+    }
+
+    const std::span<const std::byte> bytes = std::as_bytes(std::span(message.data(), message.size()));
+    owner.lock()->hear(player, bytes, binary);
+}
+
+void WebSocketListener::end(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t player) {
+    WebSocketListener* listener = findOpen(owner, player);
+    if (listener == nullptr) {
+        return;
+    }
+
+    listener->connections->open.erase(player);
+    owner.lock()->leave(player);
+}
+
+} // namespace haylen::net

@@ -18,6 +18,7 @@
 #include "haylen/platform/PeerConnectionsClient.hpp"
 #include "haylen/platform/PeerConnectionsProvider.hpp"
 #include "net/PeerContractTest.hpp"
+#include "net/PeerMembersContractTest.hpp"
 
 namespace haylen::net {
 
@@ -127,7 +128,7 @@ class WebRtcSessionTest : public ::testing::Test {
     };
 
     // The sessions of players on one double of the connections of a platform, whose step first carries the signals of every session to the session of the player they name, as the server of an app would.
-    class Harness final : public PeerHarness {
+    class Harness final : public PeerMembersHarness {
       public:
         [[nodiscard]] std::string_view getName() const noexcept override {
             return "WebRtcSession";
@@ -142,10 +143,6 @@ class WebRtcSessionTest : public ::testing::Test {
             }
 
             return peers;
-        }
-
-        [[nodiscard]] bool hasMembers() const noexcept override {
-            return true;
         }
 
         [[nodiscard]] std::vector<Peer> startMembers(std::size_t count) override {
@@ -216,6 +213,10 @@ class WebRtcSessionTest : public ::testing::Test {
         return std::make_unique<Harness>();
     }
 
+    [[nodiscard]] static std::unique_ptr<PeerMembersHarness> makeMembersHarness() {
+        return std::make_unique<Harness>();
+    }
+
   protected:
     // The events that the session handed the app.
     [[nodiscard]] static std::vector<std::pair<WebRtcSession::EventKind, std::string>> readEvents(WebRtcSession& session) {
@@ -228,6 +229,7 @@ class WebRtcSessionTest : public ::testing::Test {
 };
 
 INSTANTIATE_TEST_SUITE_P(WebRtcSession, PeerContractTest, ::testing::Values(&WebRtcSessionTest::makeHarness));
+INSTANTIATE_TEST_SUITE_P(WebRtcSession, PeerMembersContractTest, ::testing::Values(&WebRtcSessionTest::makeMembersHarness));
 
 TEST_F(WebRtcSessionTest, IsUnsupportedWhereThePlatformHasNoConnections) {
     try {

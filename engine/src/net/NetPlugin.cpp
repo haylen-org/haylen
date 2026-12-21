@@ -74,6 +74,12 @@ std::shared_ptr<WebTransportSession> NetPlugin::createWebTransportSession(WebTra
     return session;
 }
 
+std::shared_ptr<WebSocketServer> NetPlugin::createWebSocketServer(const WebSocketServer::Options& options) {
+    std::shared_ptr<WebSocketServer> server = WebSocketServer::create(*jobs, options);
+    webSocketServers.push_back(server);
+    return server;
+}
+
 // The socket drops these listeners when it closes, and the plugin drops them when it stops, so they never outlive the events of the engine.
 void NetPlugin::publishEvents(WebSocket& socket) {
     const std::string url = socket.getUrl();
@@ -102,10 +108,17 @@ void NetPlugin::stop(core::Engine&) {
         socket->detach();
     }
 
+    for (const std::weak_ptr<WebSocketServer>& server : webSocketServers) {
+        if (const std::shared_ptr<WebSocketServer> held = server.lock()) {
+            held->detach();
+        }
+    }
+
     sockets.clear();
     tcpSockets.clear();
     webRtcSessions.clear();
     webTransportSessions.clear();
+    webSocketServers.clear();
 }
 
 // Listeners run during the pump, so the sockets are pumped from a copy, and sockets they open wait for the next frame. The copy keeps its memory from frame to frame.
@@ -141,6 +154,7 @@ void NetPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageCon
 bool NetPlugin::hasSessionEvents() {
     std::erase_if(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) { return session.expired(); });
     std::erase_if(webTransportSessions, [](const std::weak_ptr<WebTransportSession>& session) { return session.expired(); });
+    std::erase_if(webSocketServers, [](const std::weak_ptr<WebSocketServer>& server) { return server.expired(); });
     // clang-format off
     const bool webRtc = std::ranges::any_of(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) {
         const std::shared_ptr<WebRtcSession> held = session.lock();
@@ -150,8 +164,12 @@ bool NetPlugin::hasSessionEvents() {
         const std::shared_ptr<WebTransportSession> held = session.lock();
         return held && held->hasEvents();
     });
+    const bool servers = std::ranges::any_of(webSocketServers, [](const std::weak_ptr<WebSocketServer>& server) {
+        const std::shared_ptr<WebSocketServer> held = server.lock();
+        return held && held->hasEvents();
+    });
     // clang-format on
-    return webRtc || webTransport;
+    return webRtc || webTransport || servers;
 }
 
 bool NetPlugin::isMoving() const {

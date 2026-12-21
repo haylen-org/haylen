@@ -312,10 +312,6 @@ class WebTransportSessionTest : public ::testing::Test {
             return "WebTransportSession";
         }
 
-        [[nodiscard]] bool hasMembers() const noexcept override {
-            return false;
-        }
-
         [[nodiscard]] std::vector<Peer> startServer(std::size_t clients) override {
             std::vector<Peer> peers;
             peers.push_back(transports->getServer());
@@ -326,10 +322,6 @@ class WebTransportSessionTest : public ::testing::Test {
             }
 
             return peers;
-        }
-
-        [[nodiscard]] std::vector<Peer> startMembers(std::size_t) override {
-            return {};
         }
 
         void step() override {

@@ -1,0 +1,100 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/net/Peer.hpp"
+
+namespace haylen::core {
+class JobSystem;
+}
+
+namespace haylen::net {
+
+class PeerEvents;
+class WebSocketListener;
+class WebSocketServerPeer;
+
+// A WebSocket server for a session of players, which a dedicated server or an app on a desktop opens for clients of every platform, the page of a browser included, whose WebSockets join it through `WebSocket::addPeer`. It listens while it holds its peer, the server of the session with the ID 1, and every client that connects joins the peer as the next ID from 2 up. The server first sends each client a text message with the IDs, `{"player":2,"server":1,"maxMessageSize":262144}`, and then carries every message of a channel as one binary message in the form of `MessageFraming`, so a server or a client of another language reaches it. A WebSocket delivers every message once and in order, so the `unreliable` channel arrives as the reliable ones do. Its connections run on the event loop of the job system it was given, and the peer keeps the server alive.
+class WebSocketServer final : public std::enable_shared_from_this<WebSocketServer> {
+  public:
+    // The address and the port to listen on, where the port 0 lets the system pick one, the largest message of every channel, and the certificate and its key in PEM files for `wss://` addresses.
+    struct Options {
+        std::string host = "0.0.0.0";
+        int port = 0;
+        std::uint64_t maxMessageSize = 262144;
+        std::string certificateFile{};
+        std::string keyFile{};
+    };
+
+    static constexpr std::uint32_t kServerPlayer = 1;
+
+    // The largest message that a server takes, which leaves its channel byte room in the largest message of a WebSocket.
+    static constexpr std::uint64_t kMaxMessageSize = 2147483646;
+
+    // Throws `std::invalid_argument` for options out of their ranges.
+    [[nodiscard]] static std::shared_ptr<WebSocketServer> create(core::JobSystem& jobSystem, const Options& settings);
+
+    WebSocketServer(const WebSocketServer&) = delete;
+    WebSocketServer& operator=(const WebSocketServer&) = delete;
+    ~WebSocketServer();
+
+    // Starts listening and answers the peer of the server, which ends every connection and stops listening once it is released, so a later call starts a new session. Throws `core::ContractError` with `unsupported` on a platform that accepts no connections, such as the page of a browser, `std::runtime_error` with the reason when it cannot listen, and `std::logic_error` while the server holds a peer.
+    [[nodiscard]] Peer addPeer();
+
+    // The port that the server listens on while it holds its peer, which the system picks when the options name the port 0, and 0 otherwise.
+    [[nodiscard]] int getPort() const noexcept;
+
+    // Whether events of the peer wait for its reader.
+    [[nodiscard]] bool hasEvents() const noexcept;
+
+    // Ends every connection and stops listening at once, without telling the peer, which the owner of the job system does before the job system ends, such as an engine that stops. The peer reaches no player after.
+    void detach() noexcept;
+
+  private:
+    friend class WebSocketListener;
+    friend class WebSocketServerPeer;
+
+    // What the server knows of a client that joined.
+    struct Client {
+        std::uint64_t sentBytes = 0;
+        std::uint64_t receivedBytes = 0;
+    };
+
+    WebSocketServer(core::JobSystem& jobSystem, const Options& value);
+
+    [[nodiscard]] Client& getClient(std::uint32_t player);
+    [[nodiscard]] std::string writeWelcome(std::uint32_t player) const;
+
+    // The listener asks for the ID of a connection that opens and then tells what reaches its player.
+    [[nodiscard]] std::uint32_t admit() noexcept;
+    void join(std::uint32_t player);
+    void hear(std::uint32_t player, std::span<const std::byte> message, bool binary);
+    void leave(std::uint32_t player);
+
+    // Ends the connection of the player with the code and the reason, and tells the peer that the player left.
+    void drop(std::uint32_t player, int code, std::string_view reason);
+
+    void send(std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data);
+    void receive(HaylenSink events);
+    [[nodiscard]] Peer::Stats getStats(std::uint32_t player);
+    void disconnect(std::uint32_t player);
+    void remove() noexcept;
+
+    core::JobSystem& jobs;
+    Options options;
+    std::unique_ptr<WebSocketListener> listener;
+    std::unique_ptr<WebSocketServerPeer> provider;
+    std::unique_ptr<PeerEvents> events;
+    std::map<std::uint32_t, Client> clients;
+    std::vector<std::byte> packet;
+    std::uint32_t nextPlayer = kServerPlayer + 1;
+};
+
+} // namespace haylen::net

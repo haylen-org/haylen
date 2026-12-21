@@ -13,6 +13,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "net/PeerContractTest.hpp"
+#include "net/PeerMembersContractTest.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::net {
@@ -20,7 +21,7 @@ namespace haylen::net {
 class LocalNetworkTest : public ::testing::Test {
   public:
     // The local network as a transport of the contract suite, with latency, jitter and loss, which each step moves by 10 milliseconds.
-    class Harness final : public PeerHarness {
+    class Harness final : public PeerMembersHarness {
       public:
         [[nodiscard]] std::string_view getName() const noexcept override {
             return "LocalNetwork";
@@ -34,10 +35,6 @@ class LocalNetworkTest : public ::testing::Test {
             }
 
             return peers;
-        }
-
-        [[nodiscard]] bool hasMembers() const noexcept override {
-            return true;
         }
 
         [[nodiscard]] std::vector<Peer> startMembers(std::size_t count) override {
@@ -61,6 +58,10 @@ class LocalNetworkTest : public ::testing::Test {
         return std::make_unique<Harness>();
     }
 
+    [[nodiscard]] static std::unique_ptr<PeerMembersHarness> makeMembersHarness() {
+        return std::make_unique<Harness>();
+    }
+
   protected:
     // The message of the refusal of an action, or an empty text when the action goes through.
     [[nodiscard]] static std::string refusalOf(const std::function<void()>& action) {
@@ -71,11 +72,6 @@ class LocalNetworkTest : public ::testing::Test {
         }
 
         return {};
-    }
-
-    [[nodiscard]] static std::vector<std::byte> bytesOf(std::string_view text) {
-        const auto* first = reinterpret_cast<const std::byte*>(text.data());
-        return {first, first + text.size()};
     }
 
     // The texts of the messages that a peer received, in the order they arrived.
@@ -111,7 +107,7 @@ class LocalNetworkTest : public ::testing::Test {
         const Peer first = network->addPeer(Peer::Role::Member);
         const Peer second = network->addPeer(Peer::Role::Member);
         for (int index = 0; index < 64; ++index) {
-            first.send(second.getLocalPlayer(), Peer::Channel::Unreliable, bytesOf(std::to_string(index)));
+            first.send(second.getLocalPlayer(), Peer::Channel::Unreliable, PeerHarness::bytesOf(std::to_string(index)));
         }
 
         network->advance(1.0);
@@ -120,12 +116,13 @@ class LocalNetworkTest : public ::testing::Test {
 };
 
 INSTANTIATE_TEST_SUITE_P(LocalNetwork, PeerContractTest, ::testing::Values(&LocalNetworkTest::makeHarness));
+INSTANTIATE_TEST_SUITE_P(LocalNetwork, PeerMembersContractTest, ::testing::Values(&LocalNetworkTest::makeMembersHarness));
 
 TEST_F(LocalNetworkTest, DeliversAMessageOnceItsLatencyPassed) {
     const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({.latency = 0.1});
     const Peer server = network->addPeer(Peer::Role::Server);
     const Peer client = network->addPeer(Peer::Role::Client);
-    client.send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, bytesOf("Hello."));
+    client.send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Hello."));
 
     network->advance(0.09);
     EXPECT_TRUE(readTexts(server).empty());
@@ -150,7 +147,7 @@ TEST_F(LocalNetworkTest, DropsTheMessagesOnTheWayToAPlayerThatLeft) {
     network->advance(0.2);
     (void)readTexts(server);
 
-    clients[0].send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, bytesOf("Late."));
+    clients[0].send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Late."));
     clients.clear();
     network->advance(0.2);
     EXPECT_TRUE(readTexts(server).empty());
@@ -176,7 +173,7 @@ TEST_F(LocalNetworkTest, SendsCarriesAndReceivesWithoutAllocatingOnceWarm) {
     const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({.latency = 0.02, .jitter = 0.01});
     const Peer server = network->addPeer(Peer::Role::Server);
     const Peer client = network->addPeer(Peer::Role::Client);
-    const std::vector<std::byte> data = bytesOf("A state of 32 bytes for a frame.");
+    const std::vector<std::byte> data = PeerHarness::bytesOf("A state of 32 bytes for a frame.");
     for (int warm = 0; warm < 4; ++warm) {
         (void)exchange(*network, server, client, data);
     }

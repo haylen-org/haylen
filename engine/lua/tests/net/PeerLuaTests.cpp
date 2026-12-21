@@ -1,12 +1,30 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <string>
+#include <thread>
 
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::net {
 
-class PeerLuaTest : public ::testing::Test {};
+class PeerLuaTest : public ::testing::Test {
+  protected:
+    // Plays frames until the Lua condition answers true, as the frames of the engine carry the connections, and answers whether it did within the bound.
+    static bool playUntil(test::LuaFixture& fixture, const std::string& condition) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (fixture.lua("return tostring(" + condition + ")") != "true") {
+            if (std::chrono::steady_clock::now() >= deadline) {
+                return false;
+            }
+
+            fixture.frames(1);
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+
+        return true;
+    }
+};
 
 TEST_F(PeerLuaTest, PlaysASessionOnALocalNetworkFromLua) {
     test::LuaFixture fixture;
@@ -40,6 +58,42 @@ TEST_F(PeerLuaTest, PlaysASessionOnALocalNetworkFromLua) {
     EXPECT_NE(fixture.lua("server:send(1, 'Hello.', {reliable = true})").find("Unknown option \"reliable\""), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen.net').newLocalNetwork({loss = 1})").find("A local network needs a loss from 0 up to below 1."), std::string::npos);
     EXPECT_NE(fixture.lua("network:addPeer('server')").find("A local network holds one server at most."), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+TEST_F(PeerLuaTest, PlaysASessionOverAWebSocketServerFromLua) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        server = net.newWebSocketServer({host = '127.0.0.1', maxMessageSize = 1024})
+        host = server:addPeer()
+        socket = net.connectWebSocket('ws://127.0.0.1:' .. server.port)
+        client = socket:addPeer()
+        heard = {host = {}, client = {}}
+        function listen()
+            for _, event in ipairs(host:receive()) do heard.host[#heard.host + 1] = event end
+            for _, event in ipairs(client:receive()) do heard.client[#heard.client + 1] = event end
+        end
+    )");
+    // clang-format on
+
+    ASSERT_TRUE(playUntil(fixture, "listen() or (#heard.host == 1 and #heard.client == 1)"));
+    EXPECT_EQ(fixture.lua("return heard.host[1].kind .. ' ' .. heard.host[1].player .. ' ' .. heard.client[1].kind .. ' ' .. heard.client[1].player"), "joined 2 joined 1");
+    EXPECT_EQ(fixture.lua("return host.role .. ' ' .. host.localPlayer .. ' ' .. client.role .. ' ' .. client.localPlayer .. ' ' .. client:maxMessageSize('unreliable')"), "server 1 client 2 1024");
+
+    fixture.runLua("client:send(1, 'Move left.') host:send(2, 'State.', {channel = 'unreliable'})");
+    ASSERT_TRUE(playUntil(fixture, "listen() or (#heard.host == 2 and #heard.client == 2)"));
+    EXPECT_EQ(fixture.lua("return heard.host[2].data .. ' ' .. heard.client[2].data .. ' ' .. heard.client[2].channel"), "Move left. State. unreliable");
+    EXPECT_EQ(fixture.lua("return client:stats(1).sentBytes .. ' ' .. host:stats(2).receivedBytes"), "10 10");
+
+    fixture.runLua("client:close()");
+    ASSERT_TRUE(playUntil(fixture, "listen() or #heard.host == 3"));
+    EXPECT_EQ(fixture.lua("return heard.host[3].kind .. ' ' .. heard.host[3].player"), "left 2");
+    EXPECT_NE(fixture.lua("server:addPeer()").find("A WebSocket server holds one peer at a time, which it already has."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newWebSocketServer({port = 70000})").find("A WebSocket server listens on a port from 0 to 65535"), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newWebSocketServer({address = '::'})").find("Unknown option \"address\""), std::string::npos);
+    EXPECT_NE(fixture.lua("net.connectWebSocket('ws://127.0.0.1:1', {reconnect = true}):addPeer()").find("A WebSocket that reconnects carries no peer"), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

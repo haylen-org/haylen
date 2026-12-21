@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the WebRTC and WebTransport sessions of the browser, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the WebRTC and WebTransport sessions of the browser, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
 
 ## The layers
 
@@ -9,7 +9,7 @@ Each layer reaches only the layer under it, so a layer changes without touching 
 | Layer | What it holds | Where it lives |
 | --- | --- | --- |
 | Transports | The HTTP client, the WebSocket client, the TCP and UDP sockets and servers of Varn, and MessagePack. | The engine, on every platform that allows each one. |
-| Peers | `net::Peer`, the connection of one player to a session of players, the local network, the WebRTC session and the WebTransport session. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
+| Peers | `net::Peer`, the connection of one player to a session of players, the local network, the WebSocket server with its clients, the WebRTC session and the WebTransport session. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
 | Sessions and models | Matchmaking, the server of a game and the models that keep a match in step, such as one that rolls back. | Plugins and apps. |
 
 The code of the top layer reaches the network only through `net::Peer`, so it runs on every transport. The engine holds only the general pieces that every model of a match uses, and each model is a plugin that apps choose. A client of the game server of another company is a plugin too, written in Lua on the transports of the first layer with the model of its own server, so it skips the peers.
@@ -73,6 +73,39 @@ for index = 1, 4 do
     members[index] = network:addPeer('member')
 end
 ```
+
+## WebSocket sessions
+
+A WebSocket server carries a session of a server and its clients on every platform, since the page of a browser connects to it too, which makes it the transport of a dedicated server and of a player who hosts a match on a desktop. The server listens while it holds its peer, the server of the session with the ID `1`, and every client that connects joins as the next ID from `2` up. A client is a WebSocket of the engine that makes its peer with `addPeer`, and the peer joins once the welcome of the server arrives. A WebSocket delivers every message once and in order, so all three channels arrive as `reliableOrdered` does, and a lost packet holds the messages behind it. A match that needs messages that may get lost in the browser takes WebRTC.
+
+```lua
+local net = require('haylen.net')
+
+-- The app that hosts the match.
+local server = net.newWebSocketServer({port = 7400})
+local host = server:addPeer()
+
+-- Every player, on any platform.
+local socket = net.connectWebSocket('ws://192.168.1.20:7400')
+local client = socket:addPeer()
+client:send(1, net.encodeMessagePack({input = 'left'}))
+```
+
+```cpp
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/WebSocketServer.hpp"
+
+haylen::net::NetPlugin& plugin = engine.getService<haylen::net::NetPlugin>();
+const std::shared_ptr<haylen::net::WebSocketServer> server = plugin.createWebSocketServer({.port = 7400});
+const haylen::net::Peer host = server->addPeer();
+
+const std::shared_ptr<haylen::net::WebSocket> socket = plugin.connectWebSocket("ws://192.168.1.20:7400");
+const haylen::net::Peer client = socket->addPeer();
+```
+
+The form of the connection is open, so a server or a client of another language joins the same session. The server first sends each client one text message with the IDs and the largest message of every channel, such as `{"player":2,"server":1,"maxMessageSize":262144}`. After it, each message of a channel is one binary message in the form of `net::MessageFraming`, a channel byte and the bytes, in both directions. A client that sends text or a message without a channel loses its connection, with the close code `1003` or `1002`, and a client peer closes its socket when the server breaks the form, with the reason on the `error` event of the socket.
+
+The server runs on the HTTP server of Varn on the event loop of the engine, so its connections and their events stay on the frame thread. The server answers an HTTP request that is no WebSocket with the status `426`, and with a certificate and its key it takes `wss://` addresses. A page of a browser accepts no connections, so in the browser build `addPeer` of a server fails with `unsupported`, while the page joins a server as a client. The tests `WebSocketServerTest` run the suite `PeerContractTest` on a server and its clients on the loopback address of the machine.
 
 ## WebRTC
 
@@ -178,7 +211,7 @@ A browser without WebTransport fails the session with a sentence that says so.
 
 Every peer and every transport of the engine works on the frame thread, and no call of a peer blocks it. A message of the local network is a copy in the memory of the network, which `advance` moves to the peer it goes to. Once the buffers of the network have grown to the size of a step, a send, a step and a receive allocate nothing.
 
-A WebSocket of the engine runs on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
+A WebSocket of the engine, and the WebSocket server, run on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
 
 ## What each platform carries
 
@@ -188,6 +221,7 @@ A WebSocket of the engine runs on the sockets of the event loop of the engine on
 | WebRTC session | No, since the engine holds no library of WebRTC | No, for the same reason | No, for the same reason | Yes, through the `RTCPeerConnection` of the page |
 | WebTransport session | No, since the engine holds no library of QUIC and HTTP/3 | No, for the same reason | No, for the same reason | Yes, through the `WebTransport` of the browser |
 | WebSocket client | Yes | Yes | Yes | Yes, through the WebSocket of the page |
+| WebSocket session | Server and client | Server and client | Server and client | Client alone, since a page cannot accept connections |
 | HTTP client | Yes | Yes, through `NSURLSession` | Yes, through `HttpURLConnection` | Yes, through `fetch` of the page |
 | TCP and UDP sockets | Yes | Yes | Yes | No, since browsers open no raw sockets |
 | HTTP and WebSocket servers | Yes | Yes | Yes | No, since a page cannot accept connections |
@@ -235,7 +269,7 @@ while (reader.next(message)) {
 }
 ```
 
-The suite `PeerContractTest` of `engine/tests/net/PeerContractTests.cpp` checks these rules on any peer: joins, the delivery of each channel under loss, the refusals, the leaves and the counts of bytes. A transport runs it through a `PeerHarness` of `engine/tests/net/PeerHarness.hpp`, which starts its sessions, tells whether its sessions hold members, which a transport of a server and its clients alone has none of, and lets its transport carry what was sent for one step. The tests of the local network instantiate it in `engine/tests/net/LocalNetworkTests.cpp`, and a plugin compiles the suite into its own test program with a harness of its peer the same way.
+The suite `PeerContractTest` of `engine/tests/net/PeerContractTests.cpp` checks these rules on any peer: joins, the delivery of each channel under loss, the refusals, the leaves and the counts of bytes. A transport runs it through a `PeerHarness` of `engine/tests/net/PeerHarness.hpp`, which starts its sessions, lets its transport carry what was sent for one step and waits for the events. A transport whose peers also join as members runs the suite `PeerMembersContractTest` too, through a `PeerMembersHarness`. The tests of the local network instantiate both in `engine/tests/net/LocalNetworkTests.cpp`, and a plugin compiles the suites into its own test program with a harness of its peer the same way.
 
 ## Performance goals
 

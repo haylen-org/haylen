@@ -15,6 +15,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/net/Peer.hpp"
 #include "haylen/platform/WebSocketsClient.hpp"
 
 namespace haylen::core {
@@ -23,11 +24,12 @@ class JobSystem;
 
 namespace haylen::net {
 
+class WebSocketPeer;
 class WebSocketTransport;
 
 // A WebSocket client connection to a `ws://` or `wss://` address, which throws `std::invalid_argument` for an address it cannot read. It connects in the background, and its signals fire on the thread that pumps it, which is the thread that polls the event loop of the job system it was given. After the close event it drops its listeners.
 // The socket runs its connection on that event loop and checks certificates against the roots of the system, unless the platform provides `haylen.platform.WebSockets`, such as the browser, whose WebSocket of the page it connects through. Reconnection works the same way on both.
-class WebSocket final {
+class WebSocket final : public std::enable_shared_from_this<WebSocket> {
   public:
     // Reconnecting waits between a lost connection or a failed attempt and the next attempt.
     enum class State : std::uint8_t {
@@ -83,6 +85,9 @@ class WebSocket final {
     // Sends a ping frame with a payload of at most 125 bytes, which the server answers with a pong that `ponged` reports. Browsers cannot send ping frames, so a socket that connects through the WebSockets of the platform throws `std::logic_error`.
     void ping(std::string_view payload = {});
 
+    // Makes the peer of a client of a session over this socket, which a shared pointer holds, so a `WebSocketServer`, or a server of another language that speaks its form, reaches the app as the other players of a match do. Every message of the socket then reaches the peer instead of `received`, and the peer joins the server once its welcome arrives, with the ID of the welcome as its local player, which is 0 before. The peer leaves when the connection ends and keeps the socket alive, and releasing it closes the socket. Add it before the first message of the server arrives, such as right after connecting or when the socket opens. Throws `std::logic_error` for a socket that reconnects, since every connection is a new player, for a socket that closes and for a second peer.
+    [[nodiscard]] Peer addPeer();
+
     // Starts the closing handshake, or ends a wait for the next attempt. The code is 1000 or between 3000 and 4999 and the reason fits in 123 bytes, as browsers require. A socket closed while it connects never opens.
     void close(int code = 1000, std::string_view reason = {});
 
@@ -135,6 +140,8 @@ class WebSocket final {
     core::Signal<int, std::string_view> closed;
 
   private:
+    friend class WebSocketPeer;
+
     struct Inbox;
 
     static const Options& kDefaultOptions;
@@ -155,6 +162,10 @@ class WebSocket final {
     void checkConnectTimeout();
     [[nodiscard]] std::string describeFailure(const std::string& message) const;
 
+    // Ends the peer and closes the socket, or tells the app why the server broke the form of the messages of its peer and closes it.
+    void removePeer();
+    void refuse(std::string_view sentence);
+
     std::string url;
     std::vector<std::string> protocols;
     std::size_t maxMessageSize = 0;
@@ -169,6 +180,7 @@ class WebSocket final {
     State state = State::Connecting;
     std::shared_ptr<Inbox> inbox;
     std::unique_ptr<WebSocketTransport> transport;
+    std::unique_ptr<WebSocketPeer> peer;
     double nextAttemptAt = 0.0;
     double attemptStartedAt = 0.0;
     std::optional<std::string> pendingPing;
