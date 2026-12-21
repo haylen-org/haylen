@@ -12,13 +12,11 @@
 
 namespace haylen::platform {
 
-std::atomic<std::uint64_t> Screens::nextId{1};
-
-Screens::Screens(ScreensClient platform, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), bridge(channel), appState(std::move(state)) {}
+Screens::Screens(ScreensClient platform, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), relay(screenRelay), bridge(channel), appState(std::move(state)) {}
 
 Screens::~Screens() {
     if (requested) {
-        ScreenRelay::forget(requested->id);
+        relay.forget(requested->id);
     }
 }
 
@@ -34,8 +32,8 @@ std::uint64_t Screens::open(std::string plugin, std::string screen, Bridge::Payl
     }
 
     // A screen that cannot open fails at the next pump, like every other answer.
-    const std::uint64_t id = nextId.fetch_add(1);
-    if (ScreenRelay::getShowing() || waiting) {
+    const std::uint64_t id = relay.takeId();
+    if (relay.getShowing() || waiting) {
         failed.emplace_back(std::move(callback), Bridge::Result{.error = {.message = std::format("The screen \"{}\" of \"{}\" cannot open while another screen shows or waits to show.", screen, plugin), .code = "busy"}});
         return id;
     }
@@ -69,7 +67,7 @@ Bridge::Result Screens::backgroundFailure(const std::string& plugin, const std::
 }
 
 void Screens::show(ScreenRequest request) {
-    ScreenRelay::show({.id = request.id, .plugin = request.plugin, .name = request.screen, .state = request.state, .opaque = request.opaque});
+    relay.show({.id = request.id, .plugin = request.plugin, .name = request.screen, .state = request.state, .opaque = request.opaque});
     requested = std::move(request);
 }
 
@@ -111,7 +109,7 @@ void Screens::present() {
     }
 
     if (!platformScreens.isPresent()) {
-        ScreenRelay::finish(request.id, false, core::Json{{"message", std::format("No native screen is registered for \"{}.{}\".", request.plugin, request.screen)}, {"code", "noHandler"}}.dump());
+        relay.finish(request.id, false, core::Json{{"message", std::format("No native screen is registered for \"{}.{}\".", request.plugin, request.screen)}, {"code", "noHandler"}}.dump());
         return;
     }
 
@@ -145,11 +143,11 @@ void Screens::giveUp(std::uint64_t id, const Pending& entry) {
 
     if (requested && requested->id == id) {
         requested.reset();
-        ScreenRelay::forget(id);
+        relay.forget(id);
         return;
     }
 
-    ScreenRelay::abandon(id);
+    relay.abandon(id);
 
     if (!NativeApi::cancelScreen(entry.plugin, entry.screen, id) && platformScreens.isPresent()) {
         platformScreens.cancel(id);
@@ -157,11 +155,11 @@ void Screens::giveUp(std::uint64_t id, const Pending& entry) {
 }
 
 bool Screens::isShowing() const {
-    return ScreenRelay::getShowing().has_value();
+    return relay.getShowing().has_value();
 }
 
 bool Screens::pump() {
-    std::vector<ScreenRelay::Ending> endings = ScreenRelay::take();
+    std::vector<ScreenRelay::Ending> endings = relay.take();
     const bool delivered = !endings.empty() || !failed.empty();
     for (ScreenRelay::Ending& ending : endings) {
         const auto found = pending.find(ending.screen.id);

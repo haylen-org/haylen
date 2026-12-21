@@ -20,6 +20,7 @@
 #include "haylen/platform/Screens.hpp"
 #include "haylen/platform/native/HaylenNative.h"
 #include "haylen/platform/native/NativeApi.hpp"
+#include "platform/Process.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
 #include "support/LuaFixture.hpp"
@@ -39,11 +40,11 @@ class ScreensTest : public ::testing::Test {
     };
 
     void TearDown() override {
-        if (const std::optional<haylen::platform::ScreenRelay::Screen> showing = haylen::platform::ScreenRelay::getShowing()) {
-            haylen::platform::ScreenRelay::finish(showing->id, false, "null");
+        if (const std::optional<haylen::platform::ScreenRelay::Screen> showing = haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().getShowing()) {
+            haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(showing->id, false, "null");
         }
 
-        static_cast<void>(haylen::platform::ScreenRelay::take());
+        static_cast<void>(haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().take());
     }
 
     // An app with the plugin shop, whose Lua module opens its paywall and keeps what the screen answered and what the listener of screenRestored heard.
@@ -101,8 +102,8 @@ TEST_F(ScreensTest, OpensTheScreenOnceTheCoverHoldsAndAnswersWithItsResult) {
     // The end of the screen uncovers the app and answers the call in the same frame, and a second end changes nothing.
     fixture.frames(2);
     EXPECT_FALSE(answer);
-    haylen::platform::ScreenRelay::finish(id, true, R"({"bought": true, "receipt": {"$bytes": 0}})", {{std::byte{7}}});
-    haylen::platform::ScreenRelay::finish(id, false, R"("again")");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, true, R"({"bought": true, "receipt": {"$bytes": 0}})", {{std::byte{7}}});
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, false, R"("again")");
     fixture.frames(1);
     ASSERT_TRUE(answer);
     EXPECT_TRUE(answer->ok);
@@ -118,7 +119,7 @@ TEST_F(ScreensTest, OpensTheScreenOnceTheCoverHoldsAndAnswersWithItsResult) {
     answer.reset();
     const std::uint64_t closed = screens.open("shop", "paywall", {}, {}, [&answer](haylen::platform::Bridge::Result result) { answer = std::move(result); });
     fixture.frames(1);
-    haylen::platform::ScreenRelay::finish(closed, false, R"({"message": "The user closed the paywall.", "code": "cancelled"})");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(closed, false, R"({"message": "The user closed the paywall.", "code": "cancelled"})");
     fixture.frames(1);
     ASSERT_TRUE(answer);
     EXPECT_EQ(answer->error.message, "The user closed the paywall.");
@@ -128,7 +129,7 @@ TEST_F(ScreensTest, OpensTheScreenOnceTheCoverHoldsAndAnswersWithItsResult) {
     const std::uint64_t unheard = screens.open("shop", "paywall", {}, {}, nullptr);
     screens.open("shop", "offer", {}, {}, nullptr);
     fixture.frames(1);
-    haylen::platform::ScreenRelay::finish(unheard, true, "null");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(unheard, true, "null");
     fixture.frames(1);
     EXPECT_FALSE(screens.isShowing());
     EXPECT_EQ(screens.getPendingCount(), 0U);
@@ -147,14 +148,14 @@ TEST_F(ScreensTest, DrawsNothingUnderAnOpaqueScreen) {
     fixture.frames(3);
     EXPECT_TRUE(fixture.engine().isHalted());
     EXPECT_EQ(rendered() - before, 1);
-    haylen::platform::ScreenRelay::finish(translucent, true, "null");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(translucent, true, "null");
     fixture.frames(1);
 
     before = rendered();
     const std::uint64_t opaque = screens.open("shop", "paywall", {}, {}, [](const haylen::platform::Bridge::Result&) {});
     fixture.frames(3);
     EXPECT_EQ(rendered() - before, 0);
-    haylen::platform::ScreenRelay::finish(opaque, true, "null");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(opaque, true, "null");
     fixture.frames(1);
     EXPECT_EQ(rendered() - before, 1);
 }
@@ -174,7 +175,7 @@ TEST_F(ScreensTest, OpensOneScreenAtATime) {
     fixture.frames(1);
     EXPECT_EQ(codes, (std::vector<std::string>{"busy", "busy"}));
     EXPECT_EQ(fixture.device().getScreenRequests().size(), 1U);
-    haylen::platform::ScreenRelay::finish(first, true, "null");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(first, true, "null");
     fixture.frames(1);
     EXPECT_EQ(codes, (std::vector<std::string>{"busy", "busy", "ok"}));
     EXPECT_FALSE(screens.isShowing());
@@ -217,7 +218,7 @@ TEST_F(ScreensTest, WaitsUntilTheInactiveAppIsActiveAndThenOpens) {
     EXPECT_EQ(requests[0].id, id);
     EXPECT_EQ(requests[0].params.json.dump(), R"({"offer":"gold"})");
     EXPECT_EQ(requests[0].state.dump(), R"({"level":3})");
-    haylen::platform::ScreenRelay::finish(id, true, "null");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, true, "null");
     fixture.frames(1);
     EXPECT_EQ(codes, (std::vector<std::string>{"busy", "ok"}));
 
@@ -231,7 +232,7 @@ TEST_F(ScreensTest, WaitsUntilTheInactiveAppIsActiveAndThenOpens) {
     fixture.frames(2);
     ASSERT_EQ(requests.size(), 2U);
     EXPECT_EQ(requests[1].id, held);
-    haylen::platform::ScreenRelay::finish(held, true, "null");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(held, true, "null");
     fixture.frames(1);
     EXPECT_EQ(codes, (std::vector<std::string>{"busy", "ok", "ok"}));
     EXPECT_FALSE(engine.isAppCovered());
@@ -313,7 +314,7 @@ TEST_F(ScreensTest, KeepsTheAppCoveredUntilACancelledScreenIsGone) {
     EXPECT_TRUE(engine.isAppCovered());
     std::vector<std::string> restored;
     engine.getPlatform().on("shop.screenRestored", [&restored](const haylen::platform::Bridge::Payload& payload) { restored.push_back(payload.json.dump()); });
-    haylen::platform::ScreenRelay::finish(id, false, R"({"message": "Dismissed.", "code": "cancelled"})");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, false, R"({"message": "Dismissed.", "code": "cancelled"})");
     fixture.frames(1);
     EXPECT_FALSE(engine.isAppCovered());
     EXPECT_TRUE(restored.empty()) << "The app gave the screen up, so its end reaches nobody.";
@@ -338,7 +339,7 @@ TEST_F(ScreensTest, GivesUpAScreenWhoseTimeoutPassed) {
     EXPECT_EQ(answer->error.message, "The screen \"paywall\" of \"shop\" timed out.");
     EXPECT_EQ(fixture.device().getCancelledScreens(), (std::vector<std::uint64_t>{id}));
     EXPECT_TRUE(screens.isShowing());
-    haylen::platform::ScreenRelay::finish(id, false, R"({"message": "Dismissed.", "code": "cancelled"})");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, false, R"({"message": "Dismissed.", "code": "cancelled"})");
     fixture.frames(1);
     EXPECT_FALSE(screens.isShowing());
 }
@@ -359,7 +360,7 @@ TEST_F(ScreensTest, HandsTheEndToTheNextAppWithTheStateAfterARestart) {
     EXPECT_EQ(fixture.lua("return failure.code"), "busy");
 
     // The end waits for the first listener of screenRestored, however late it connects, with the state the earlier app gave.
-    haylen::platform::ScreenRelay::finish(id, true, R"({"bought": true, "receipt": {"$bytes": 0}})", {{std::byte{'o'}, std::byte{'k'}}});
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, true, R"({"bought": true, "receipt": {"$bytes": 0}})", {{std::byte{'o'}, std::byte{'k'}}});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return tostring(haylen.appCovered()) .. ' ' .. tostring(bridge.screenShowing())"), "false false");
     fixture.runLua("restored = {} shop:on('screenRestored', function(ending) restored[#restored + 1] = ending end)");
@@ -367,8 +368,8 @@ TEST_F(ScreensTest, HandsTheEndToTheNextAppWithTheStateAfterARestart) {
     EXPECT_EQ(fixture.lua("local ending = restored[1] return table.concat({#restored, ending.screen, tostring(ending.result.bought), ending.result.receipt, ending.state.level, ending.state.deck[2], tostring(ending.error)}, ' ')"), "1 paywall true ok 3 b nil");
 
     // A screen that the platform kept across the end of the process ends the same way, with its failure as the error.
-    haylen::platform::ScreenRelay::restore("shop", "paywall", R"({"level": 4})", false, R"({"message": "The user closed the paywall.", "code": "cancelled"})");
-    haylen::platform::ScreenRelay::restore("shop", "", "null", true, "null");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().restore("shop", "paywall", R"({"level": 4})", false, R"({"message": "The user closed the paywall.", "code": "cancelled"})");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().restore("shop", "", "null", true, "null");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("local ending = restored[2] return table.concat({#restored, ending.screen, ending.state.level, ending.error.code, ending.error.message, tostring(ending.result)}, ' ')"), "2 paywall 4 cancelled The user closed the paywall. nil");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -387,7 +388,7 @@ TEST_F(ScreensTest, OpensScreensFromLuaWithOptions) {
     EXPECT_FALSE(request.opaque);
 
     // The result settles the promise, whose await returns it, with the bytes of the platform as a string.
-    haylen::platform::ScreenRelay::finish(request.id, true, R"({"bought": true, "receipt": {"$bytes": 0}})", {{std::byte{'o'}, std::byte{'k'}}});
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(request.id, true, R"({"bought": true, "receipt": {"$bytes": 0}})", {{std::byte{'o'}, std::byte{'k'}}});
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return answer ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return table.concat({tostring(first:isDone()), tostring(answer.bought), answer.receipt, tostring(failure)}, ' ')"), "true true ok nil");
 
@@ -434,7 +435,7 @@ TEST_F(ScreensTest, OpensTheScreensThatNativeLibrariesRegister) {
     fixture.frames(1);
     EXPECT_EQ(library.opened.size(), 1U);
     ASSERT_EQ(fixture.device().getScreenRequests().size(), 1U);
-    haylen::platform::ScreenRelay::finish(platformScreen, true, "null");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(platformScreen, true, "null");
 
     // Covers of libraries nest, an uncover without a cover changes nothing, and a window reaches no null target.
     api.uncoverApp();
@@ -464,8 +465,8 @@ TEST_F(ScreensTest, TakesTheEndsOfScreensFromOtherThreads) {
         std::atomic<bool> done = false;
         // clang-format off
         std::jthread native([id, &done] {
-            haylen::platform::ScreenRelay::finish(id, true, R"({"round": true})");
-            haylen::platform::ScreenRelay::restore("shop", "paywall", "null", true, "null");
+            haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, true, R"({"round": true})");
+            haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().restore("shop", "paywall", "null", true, "null");
             done.store(true);
         });
         // clang-format on
@@ -490,7 +491,7 @@ TEST_F(ScreensTest, DropsTheEndThatArrivedBeforeTheAppGaveTheScreenUp) {
     // The platform ends the screen between two frames, and a timer of the app gives the screen up in the next frame, before the pump takes the end.
     const std::uint64_t id = screens.open("shop", "paywall", {}, {}, [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.ok ? "ok" : result.error.code.get<std::string>()); });
     fixture.frames(1);
-    haylen::platform::ScreenRelay::finish(id, true, R"({"bought": true})");
+    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, true, R"({"bought": true})");
     EXPECT_TRUE(screens.cancel(id));
     fixture.frames(2);
     EXPECT_EQ(codes, (std::vector<std::string>{"cancelled"}));

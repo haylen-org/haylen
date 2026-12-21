@@ -28,6 +28,7 @@
 #include "haylen/platform/native/NativeApi.hpp"
 #include "platform/ContractBuffers.hpp"
 #include "platform/ContractScreen.hpp"
+#include "platform/NativeRepliesService.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -54,7 +55,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.events);
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(kernel), RuntimeServices::require<SystemStateClient>(kernel));
-    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), *bridge, [this] { return appState; });
+    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
 }
 
 EnginePlatform::~EnginePlatform() = default;
@@ -410,7 +411,7 @@ core::Engine::AppState EnginePlatform::getForegroundState() const noexcept {
 
 // Covered content must never play under native UI, so a cover halts and mutes the app whatever the lifecycle options say. The covers of the platform, of native libraries and the screen of a plugin all count. The app state changes last, because its listeners may fail.
 void EnginePlatform::applyCover() {
-    const std::optional<ScreenRelay::Screen> screen = ScreenRelay::getShowing();
+    const std::optional<ScreenRelay::Screen> screen = state.nativeReplies.getScreenRelay().getShowing();
     hiddenByScreen = screen && screen->opaque;
     const bool coveredNow = state.nativeViews.isAppCovered() || NativeApi::isAppCovered() || screen.has_value();
     if (coveredNow == covered) {

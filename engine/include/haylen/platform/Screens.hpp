@@ -19,6 +19,8 @@
 
 namespace haylen::platform {
 
+class ScreenRelay;
+
 // Opens the screens of plugins, one at a time: native UI that takes over the app until it ends with one result, such as a paywall, a sign-in flow, a payment page or an activity of an SDK. The engine covers the app at the start of the frame after the request and only then hands the screen to the platform, so the app is inactive, halted and muted before the screen shows, and it draws nothing while an opaque screen shows. A screen that the app asks for while it is inactive in the foreground, such as right in the answer of a dialog, waits until the app is active and then opens the same way. The result answers the call. A screen whose call no longer exists, because the app restarted or the process ended while it showed, sends its end to the next app as the retained event `<plugin>.screenRestored` with the screen, the state and the result, or the error instead of the result. Screen ids are unique in the whole process.
 class Screens final {
   public:
@@ -31,8 +33,8 @@ class Screens final {
 
     using Callback = std::function<void(Bridge::Result)>;
 
-    // Screens go to the native libraries first and to the screens of the platform after them, which a platform without them answers with the code `noHandler`, and the ends of screens that earlier apps opened go out through the bridge. The function returns the state of the app, which decides whether a screen opens at once, waits until the app is active or fails.
-    Screens(ScreensClient platform, Bridge& channel, std::function<core::Engine::AppState()> state);
+    // Screens go to the native libraries first and to the screens of the platform after them, which a platform without them answers with the code `noHandler`, and the ends of screens that earlier apps opened go out through the bridge. The relay of the process keeps the screen that shows and the ends of screens across the apps that it runs. The function returns the state of the app, which decides whether a screen opens at once, waits until the app is active or fails.
+    Screens(ScreensClient platform, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state);
 
     // Forgets the screen that the platform has not received yet, while a screen that shows keeps showing for the next app.
     ~Screens();
@@ -64,8 +66,6 @@ class Screens final {
         std::optional<std::chrono::steady_clock::time_point> deadline{};
     };
 
-    static std::atomic<std::uint64_t> nextId;
-
     [[nodiscard]] static Bridge::Result backgroundFailure(const std::string& plugin, const std::string& screen);
 
     // Covers the app with the screen, which the platform receives at the start of the next frame.
@@ -81,6 +81,7 @@ class Screens final {
     bool expire();
 
     ScreensClient platformScreens;
+    ScreenRelay& relay;
     Bridge& bridge;
     std::function<core::Engine::AppState()> appState;
     std::unordered_map<std::uint64_t, Pending> pending;

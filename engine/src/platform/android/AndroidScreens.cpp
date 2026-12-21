@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "haylen/core/Json.hpp"
+#include "platform/Process.hpp"
 #include "platform/ScreenRelay.hpp"
 
 namespace haylen::platform {
@@ -27,7 +28,7 @@ void AndroidScreens::open(const ScreenRequest& request) {
     }
 
     if (!taken) {
-        ScreenRelay::finish(request.id, false, core::Json{{"message", "The screen \"" + request.plugin + "." + request.screen + "\" failed, because its Android code threw an exception, whose stack logcat shows under the tag \"System.err\"."}, {"code", "exception"}}.dump());
+        Process::getCurrent().getNativeReplies().getScreenRelay().finish(request.id, false, core::Json{{"message", "The screen \"" + request.plugin + "." + request.screen + "\" failed, because its Android code threw an exception, whose stack logcat shows under the tag \"System.err\"."}, {"code", "exception"}}.dump());
     }
 }
 

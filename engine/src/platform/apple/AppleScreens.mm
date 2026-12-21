@@ -4,6 +4,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/Process.hpp"
 #include "platform/ScreenRelay.hpp"
 #import "platform/apple/AppleBridge.hpp"
 #import "platform/apple/HaylenScreen+Runtime.h"
@@ -33,7 +34,7 @@ void AppleScreens::open(const ScreenRequest& request) {
     }
 
     if (handler == nil) {
-        ScreenRelay::finish(request.id, false, core::Json{{"message", "No screen is registered for \"" + request.plugin + "." + request.screen + "\"."}, {"code", "noHandler"}}.dump());
+        Process::getCurrent().getNativeReplies().getScreenRelay().finish(request.id, false, core::Json{{"message", "No screen is registered for \"" + request.plugin + "." + request.screen + "\"."}, {"code", "noHandler"}}.dump());
         return;
     }
 #if TARGET_OS_OSX
@@ -42,7 +43,7 @@ void AppleScreens::open(const ScreenRequest& request) {
     const bool windowed = ApplePresenter::getTopmost() != nil;
 #endif
     if (!windowed) {
-        ScreenRelay::finish(request.id, false, core::Json{{"message", "The app has no window to show the screen \"" + request.plugin + "." + request.screen + "\" over."}, {"code", "notActive"}}.dump());
+        Process::getCurrent().getNativeReplies().getScreenRelay().finish(request.id, false, core::Json{{"message", "The app has no window to show the screen \"" + request.plugin + "." + request.screen + "\" over."}, {"code", "notActive"}}.dump());
         return;
     }
 

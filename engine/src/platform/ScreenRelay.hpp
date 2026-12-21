@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -13,7 +14,7 @@
 
 namespace haylen::platform {
 
-// Keeps the screen of a plugin that shows over the app and carries the ends of screens to the engine. Both belong to the process, so a screen outlives the apps that restart under it, and an end that arrives while no app runs waits for the next app. Native code ends screens from any thread.
+// Keeps the screen of a plugin that shows over the app and carries the ends of screens to the engine. Both belong to the process, whose native replies keep the one relay, so a screen outlives the apps that restart under it, and an end that arrives while no app runs waits for the next app. Native code ends screens from any thread.
 class ScreenRelay final {
   public:
     // A screen that shows. A screen that the app gave up, with a cancel or a timeout, ends without reaching any app.
@@ -33,26 +34,30 @@ class ScreenRelay final {
     };
 
     // Records the screen that shows from now on, which the engine does only while none shows.
-    static void show(Screen screen);
-    [[nodiscard]] static std::optional<Screen> getShowing();
+    void show(Screen screen);
+    [[nodiscard]] std::optional<Screen> getShowing();
 
     // Marks the screen given up, so its end reaches no app, even an end that arrived already and waits for the next pump.
-    static void abandon(std::uint64_t id);
+    void abandon(std::uint64_t id);
 
     // Forgets a screen that never reached the platform, which therefore never ends it.
-    static void forget(std::uint64_t id);
+    void forget(std::uint64_t id);
 
     // Thread-safe entry points for native code. The function `finish` ends the screen that shows with the same id, with a result or a failure the way a platform call is answered, and drops any other end. The function `restore` ends a screen that the platform kept across the end of the process, with the state it saved as JSON text.
-    static void finish(std::uint64_t id, bool ok, std::string_view resultJson, std::vector<std::vector<std::byte>> buffers = {});
-    static void restore(std::string plugin, std::string name, std::string_view stateJson, bool ok, std::string_view resultJson, std::vector<std::vector<std::byte>> buffers = {});
+    void finish(std::uint64_t id, bool ok, std::string_view resultJson, std::vector<std::vector<std::byte>> buffers = {});
+    void restore(std::string plugin, std::string name, std::string_view stateJson, bool ok, std::string_view resultJson, std::vector<std::vector<std::byte>> buffers = {});
 
     // Hands the ends that arrived since the last call to the engine, in order.
-    [[nodiscard]] static std::vector<Ending> take();
+    [[nodiscard]] std::vector<Ending> take();
+
+    // The id of a new screen, unique in the whole process.
+    [[nodiscard]] std::uint64_t takeId() noexcept;
 
   private:
-    static std::mutex& mutex;
-    static std::optional<Screen>& showing;
-    static std::vector<Ending>& endings;
+    std::mutex mutex;
+    std::optional<Screen> showing;
+    std::vector<Ending> endings;
+    std::atomic<std::uint64_t> nextId = 1;
 };
 
 } // namespace haylen::platform

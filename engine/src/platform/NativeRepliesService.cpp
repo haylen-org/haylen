@@ -4,7 +4,6 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "platform/ContractBuffers.hpp"
-#include "platform/ScreenRelay.hpp"
 
 namespace haylen::platform {
 
@@ -28,11 +27,11 @@ void NativeRepliesService::emit(const NativeRepliesClient::Event& event) {
 }
 
 void NativeRepliesService::finishScreen(const NativeRepliesClient::Reply& reply) {
-    ScreenRelay::finish(reply.id, reply.ok, reply.value, ContractBuffers::copy(reply.buffers));
+    screenRelay.finish(reply.id, reply.ok, reply.value, ContractBuffers::copy(reply.buffers));
 }
 
 void NativeRepliesService::restoreScreen(const NativeRepliesClient::Restored& restored) {
-    ScreenRelay::restore(std::string(restored.plugin), std::string(restored.screen), restored.state, restored.ok, restored.value, ContractBuffers::copy(restored.buffers));
+    screenRelay.restore(std::string(restored.plugin), std::string(restored.screen), restored.state, restored.ok, restored.value, ContractBuffers::copy(restored.buffers));
 }
 
 } // namespace haylen::platform

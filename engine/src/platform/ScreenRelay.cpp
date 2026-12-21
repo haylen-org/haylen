@@ -6,10 +6,6 @@
 
 namespace haylen::platform {
 
-std::mutex& ScreenRelay::mutex = *new std::mutex();
-std::optional<ScreenRelay::Screen>& ScreenRelay::showing = *new std::optional<Screen>();
-std::vector<ScreenRelay::Ending>& ScreenRelay::endings = *new std::vector<Ending>();
-
 void ScreenRelay::show(Screen screen) {
     const std::scoped_lock lock(mutex);
     showing = std::move(screen);
@@ -68,6 +64,10 @@ void ScreenRelay::restore(std::string plugin, std::string name, std::string_view
 std::vector<ScreenRelay::Ending> ScreenRelay::take() {
     const std::scoped_lock lock(mutex);
     return std::exchange(endings, {});
+}
+
+std::uint64_t ScreenRelay::takeId() noexcept {
+    return nextId.fetch_add(1);
 }
 
 } // namespace haylen::platform

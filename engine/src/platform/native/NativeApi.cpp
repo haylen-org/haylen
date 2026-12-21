@@ -277,7 +277,7 @@ void NativeApi::registerScreen(const char* plugin, const char* name, HaylenNativ
 }
 
 void NativeApi::finishScreen(std::uint64_t screen, int ok, const char* resultJson, const HaylenNativeBuffer* buffers, std::size_t bufferCount) {
-    BoundaryGuard::run(__func__, [&] { ScreenRelay::finish(screen, ok != 0, resultJson != nullptr ? resultJson : "null", copyBuffers(buffers, bufferCount)); });
+    BoundaryGuard::run(__func__, [&] { Process::getCurrent().getNativeReplies().getScreenRelay().finish(screen, ok != 0, resultJson != nullptr ? resultJson : "null", copyBuffers(buffers, bufferCount)); });
 }
 
 int NativeApi::getWindow(HaylenNativeWindow* target) {

@@ -225,11 +225,11 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenTimeZone_nativeTimeZone(JNIEnv* env
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenScreen_nativeFinish(JNIEnv* env, jclass, jlong id, jboolean ok, jbyteArray json, jobjectArray buffers) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::ScreenRelay::finish(static_cast<std::uint64_t>(id), ok == JNI_TRUE, haylen::platform::AndroidJni::toString(*env, json), haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::AndroidJni>().toBuffers(*env, buffers)); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(static_cast<std::uint64_t>(id), ok == JNI_TRUE, haylen::platform::AndroidJni::toString(*env, json), haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::AndroidJni>().toBuffers(*env, buffers)); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenScreen_nativeRestore(JNIEnv* env, jclass, jbyteArray plugin, jbyteArray name, jbyteArray state, jboolean ok, jbyteArray json, jobjectArray buffers) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::ScreenRelay::restore(haylen::platform::AndroidJni::toString(*env, plugin), haylen::platform::AndroidJni::toString(*env, name), haylen::platform::AndroidJni::toString(*env, state), ok == JNI_TRUE, haylen::platform::AndroidJni::toString(*env, json), haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::AndroidJni>().toBuffers(*env, buffers)); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().restore(haylen::platform::AndroidJni::toString(*env, plugin), haylen::platform::AndroidJni::toString(*env, name), haylen::platform::AndroidJni::toString(*env, state), ok == JNI_TRUE, haylen::platform::AndroidJni::toString(*env, json), haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::AndroidJni>().toBuffers(*env, buffers)); });
 }
 
 JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenVideoStream_nativeOpen(JNIEnv* env, jclass, jbyteArray plugin, jbyteArray name, jint format, jint width, jint height) {

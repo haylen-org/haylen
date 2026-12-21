@@ -236,7 +236,7 @@ class TestDevice final : public platform::HeadlessDevice {
         return externalDisplays;
     }
 
-    // The ids of the plugins whose native part the platform reports as loaded, the calls, the screens and the reports that reach the native parts, which tests answer through `BridgeRelay` and `ScreenRelay` the way native code does.
+    // The ids of the plugins whose native part the platform reports as loaded, the calls, the screens and the reports that reach the native parts, which tests answer through the `BridgeRelay` and the `ScreenRelay` of the process the way native code does.
     void setNativePlugins(std::vector<std::string> value) {
         nativePlugins = std::move(value);
     }

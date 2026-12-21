@@ -90,11 +90,11 @@ void WebBridge::emit(const char* event, const char* json, const std::uint32_t* b
 }
 
 void WebBridge::finishScreen(double id, bool ok, const char* json, const std::uint32_t* buffers, int count) {
-    ScreenRelay::finish(static_cast<std::uint64_t>(id), ok, json, readBuffers(buffers, count));
+    Process::getCurrent().getNativeReplies().getScreenRelay().finish(static_cast<std::uint64_t>(id), ok, json, readBuffers(buffers, count));
 }
 
 void WebBridge::restoreScreen(const char* plugin, const char* screen, const char* state, bool ok, const char* json, const std::uint32_t* buffers, int count) {
-    ScreenRelay::restore(plugin, screen, state, ok, json, readBuffers(buffers, count));
+    Process::getCurrent().getNativeReplies().getScreenRelay().restore(plugin, screen, state, ok, json, readBuffers(buffers, count));
 }
 
 std::vector<std::uint32_t> WebBridge::describeBuffers(std::span<const std::vector<std::byte>> buffers) {

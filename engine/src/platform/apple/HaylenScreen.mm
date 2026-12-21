@@ -172,7 +172,7 @@ using haylen::platform::ScreenRelay;
         }
 
         relayed = YES;
-        ScreenRelay::finish(screenId, succeeded == YES, ending->json, std::move(ending->buffers));
+        Process::getCurrent().getNativeReplies().getScreenRelay().finish(screenId, succeeded == YES, ending->json, std::move(ending->buffers));
         Process::getCurrent().getCapabilities().get<AppleScreens>().forget(screenId);
     });
     // clang-format on
