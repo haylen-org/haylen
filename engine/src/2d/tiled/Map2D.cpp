@@ -15,7 +15,7 @@
 
 namespace haylen::tiled {
 
-Map2D Map2D::parse(const core::Json& document, std::string_view file, const JsonReader& read) {
+Map2D Map2D::parse(const core::Json& document, std::string_view file, const FileReader& read) {
     return MapParser::parse(document, file, read);
 }
 

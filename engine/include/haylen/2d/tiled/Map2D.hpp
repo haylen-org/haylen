@@ -95,7 +95,7 @@ class Map2D final {
         float rotation = 0.0F;
     };
 
-    using JsonReader = std::function<core::Json(const std::string& path)>;
+    using FileReader = std::function<core::Json(const std::string& path)>;
     using TextureLoader = std::function<graphics::Texture(const std::string& path)>;
     using ObjectVisitor = std::function<void(const Object& object, math::Vec2 position)>;
 
@@ -114,7 +114,7 @@ class Map2D final {
     }
 
     // Parses a map stored at `file` inside the package content folder. The reader loads external tilesets and templates by their resolved path.
-    [[nodiscard]] static Map2D parse(const core::Json& document, std::string_view file, const JsonReader& read);
+    [[nodiscard]] static Map2D parse(const core::Json& document, std::string_view file, const FileReader& read);
 
     // Lists every image the map needs once, resolved against the package content folder.
     [[nodiscard]] std::vector<Image> getImages() const;

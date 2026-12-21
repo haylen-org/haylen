@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "haylen/2d/tiled/Properties.hpp"
-#include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::tiled {
@@ -28,8 +27,8 @@ struct WangSet {
         std::array<std::uint8_t, 8> wangId{};
     };
 
-    // Reads one of the eight colors of a tile of the set, a whole number from 0 to 255, and throws `std::invalid_argument` naming the set and the tile for anything else.
-    [[nodiscard]] static std::uint8_t readColor(const core::Json& value, std::string_view set, std::uint32_t tile);
+    // Reads one of the eight colors of a tile of the set, a whole number from 0 to 255, and throws `std::invalid_argument` naming the set and the tile for any other number.
+    [[nodiscard]] static std::uint8_t readColor(std::int64_t value, std::string_view set, std::uint32_t tile);
 
     std::string name{};
     std::string type{};

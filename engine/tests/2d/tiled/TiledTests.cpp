@@ -111,21 +111,40 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
 
 TEST(MapTest, RejectsBrokenData) {
     const auto parse = [](haylen::core::Json document) { return Map2D::parse(document, "maps/broken.tmj", test::TiledMaps::reader()); };
+    // clang-format off
+    const auto failure = [&parse](const haylen::core::Json& document) {
+        try {
+            (void)parse(document);
+        } catch (const std::invalid_argument& error) {
+            return std::string(error.what());
+        }
+
+        return std::string("no error");
+    };
+    // clang-format on
     haylen::core::Json map = test::TiledMaps::orthogonalMap();
     map["orientation"] = "diagonal";
-    EXPECT_THROW((void)parse(map), std::invalid_argument);
+    EXPECT_EQ(failure(map), R"(The key "orientation" of "maps/broken.tmj" needs "orthogonal", "isometric", "staggered", "hexagonal" or "oblique", not "diagonal".)");
 
     map = test::TiledMaps::orthogonalMap();
     map["renderorder"] = "down";
-    EXPECT_THROW((void)parse(map), std::invalid_argument);
+    EXPECT_EQ(failure(map), R"(The key "renderorder" of "maps/broken.tmj" needs "right-down", "right-up", "left-down" or "left-up", not "down".)");
+
+    map = test::TiledMaps::orthogonalMap();
+    map["width"] = "wide";
+    EXPECT_EQ(failure(map), R"(The key "width" of "maps/broken.tmj" needs a whole number, not "wide".)");
+
+    map = test::TiledMaps::orthogonalMap();
+    map["properties"][3]["value"] = "yes";
+    EXPECT_EQ(failure(map), R"(The key "properties[3].value" of "maps/broken.tmj" needs true or false, not "yes".)");
 
     map = test::TiledMaps::orthogonalMap();
     map["layers"][0]["compression"] = "lz4";
-    EXPECT_THROW((void)parse(map), std::invalid_argument);
+    EXPECT_EQ(failure(map), R"(The compression of the tile layer "ground" of the Tiled map "maps/broken.tmj" must be "zlib", "gzip" or "zstd", not "lz4".)");
 
     map = test::TiledMaps::orthogonalMap();
     map["layers"][0]["data"] = "!!!!";
-    EXPECT_THROW((void)parse(map), std::invalid_argument);
+    EXPECT_EQ(failure(map), R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" is not valid base64.)");
 
     map = test::TiledMaps::orthogonalMap();
     map["layers"][0]["compression"] = "zstd";
@@ -145,59 +164,54 @@ TEST(MapTest, RejectsBrokenData) {
 
     map = test::TiledMaps::orthogonalMap();
     map["layers"][0]["data"] = haylen::core::Json::array({1, 2});
-    EXPECT_THROW((void)parse(map), std::invalid_argument);
+    EXPECT_EQ(failure(map), R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" does not match the size of the layer.)");
+
+    map = test::TiledMaps::orthogonalMap();
+    map["layers"][6]["layers"][0]["data"][5] = -1;
+    EXPECT_EQ(failure(map), R"(The key "layers[6].layers[0].data[5]" of "maps/broken.tmj" needs a whole number from 0 to 4294967295, not -1.)");
 
     map = test::TiledMaps::orthogonalMap();
     map["layers"][0]["type"] = "shapelayer";
-    EXPECT_THROW((void)parse(map), std::invalid_argument);
+    EXPECT_EQ(failure(map), R"(The key "layers[0].type" of "maps/broken.tmj" needs "tilelayer", "objectgroup", "imagelayer" or "group", not "shapelayer".)");
 
     map = test::TiledMaps::orthogonalMap();
     map["backgroundcolor"] = "blue";
-    EXPECT_THROW((void)parse(map), std::invalid_argument);
+    EXPECT_EQ(failure(map), R"(The key "backgroundcolor" of "maps/broken.tmj" needs a color such as "#RRGGBB" or "#AARRGGBB", not "blue".)");
 
+    // The rock template needs the terrain tileset.
     map = test::TiledMaps::orthogonalMap();
     map["tilesets"].erase(0);
-    EXPECT_THROW((void)parse(map), std::invalid_argument) << "The rock template needs the terrain tileset.";
+    EXPECT_EQ(failure(map), R"(The tile template "maps/templates/rock.tj" uses the tileset "maps/tiles/terrain.tsj", which the Tiled map "maps/broken.tmj" does not list.)");
 
+    // Layer caches tell layers apart by their ids.
     map = test::TiledMaps::orthogonalMap();
     map["layers"][2].erase("id");
-    EXPECT_THROW((void)parse(map), haylen::core::Json::out_of_range) << "Layer caches tell layers apart by their ids.";
+    EXPECT_EQ(failure(map), R"(The file "maps/broken.tmj" lacks the key "layers[2].id".)");
 
     // Sizes are checked before any cell is read, so a layer whose cell count overflows cannot pass with empty data.
-    // clang-format off
-    const auto failure = [&parse](const haylen::core::Json& document) {
-        try {
-            (void)parse(document);
-        } catch (const std::invalid_argument& error) {
-            return std::string(error.what());
-        }
-
-        return std::string("no error");
-    };
-    // clang-format on
     map = test::TiledMaps::orthogonalMap();
     map["layers"][3]["width"] = 65536;
     map["layers"][3]["height"] = 65536;
     map["layers"][3]["data"] = haylen::core::Json::array();
-    EXPECT_EQ(failure(map), "The Tiled tile layer \"raw\" has more cells than a layer can hold.");
+    EXPECT_EQ(failure(map), R"(The tile layer "raw" of the Tiled map "maps/broken.tmj" has more cells than a layer can hold.)");
     map["layers"][3]["width"] = -4;
     map["layers"][3]["height"] = -3;
-    EXPECT_EQ(failure(map), "The Tiled tile layer \"raw\" has a negative size.");
+    EXPECT_EQ(failure(map), R"(The tile layer "raw" of the Tiled map "maps/broken.tmj" has a negative size.)");
     map = test::TiledMaps::infiniteMap();
     map["layers"][0]["chunks"][1]["width"] = -2;
-    EXPECT_EQ(failure(map), "The Tiled tile layer \"ground\" has a negative size.");
+    EXPECT_EQ(failure(map), R"(The tile layer "ground" of the Tiled map "maps/broken.tmj" has a negative size.)");
     // A chunk whose cells reach far from the origin would overflow the arithmetic over its cells, so it is refused like any hostile file.
     map = test::TiledMaps::infiniteMap();
     map["layers"][0]["chunks"][1]["x"] = 2147483646;
-    EXPECT_EQ(failure(map), "The chunk at 2147483646, 0 of the Tiled tile layer \"ground\" reaches farther than 16777216 cells from the origin.");
+    EXPECT_EQ(failure(map), R"(The chunk at 2147483646, 0 of the tile layer "ground" of the Tiled map "maps/broken.tmj" reaches farther than 16777216 cells from the origin.)");
     map["layers"][0]["chunks"][1]["x"] = 16777215;
-    EXPECT_EQ(failure(map), "The chunk at 16777215, 0 of the Tiled tile layer \"ground\" reaches farther than 16777216 cells from the origin.");
+    EXPECT_EQ(failure(map), R"(The chunk at 16777215, 0 of the tile layer "ground" of the Tiled map "maps/broken.tmj" reaches farther than 16777216 cells from the origin.)");
     map["layers"][0]["chunks"][1]["x"] = -9223372036854775807LL;
-    EXPECT_EQ(failure(map), "The chunk at -9223372036854775807, 0 of the Tiled tile layer \"ground\" reaches farther than 16777216 cells from the origin.");
+    EXPECT_EQ(failure(map), R"(The chunk at -9223372036854775807, 0 of the tile layer "ground" of the Tiled map "maps/broken.tmj" reaches farther than 16777216 cells from the origin.)");
     map["layers"][0]["chunks"][1]["x"] = 18446744073709551615ULL;
-    EXPECT_EQ(failure(map), "The chunk at 18446744073709551615, 0 of the Tiled tile layer \"ground\" reaches farther than 16777216 cells from the origin.");
+    EXPECT_EQ(failure(map), R"(The key "layers[0].chunks[1].x" of "maps/broken.tmj" needs a whole number that fits in 64 bits, not 18446744073709551615.)");
     map["layers"][0]["chunks"][1]["x"] = 1e20;
-    EXPECT_EQ(failure(map), "A chunk of the Tiled tile layer \"ground\" has an \"x\" that is not an integer.");
+    EXPECT_EQ(failure(map), R"(The key "layers[0].chunks[1].x" of "maps/broken.tmj" needs a whole number, not 1e+20.)");
     map["layers"][0]["chunks"][1]["x"] = 16777214;
     EXPECT_EQ(failure(map), "no error");
     map = test::TiledMaps::orthogonalMap();
@@ -205,9 +219,9 @@ TEST(MapTest, RejectsBrokenData) {
     EXPECT_EQ(failure(map), "The Tiled map \"maps/broken.tmj\" has a negative size.");
     map = test::TiledMaps::orthogonalMap();
     map["tilesets"][1]["wangsets"] = haylen::core::Json::parse(R"([{"name": "cliff", "type": "corner", "colors": [{"name": "rock"}], "wangtiles": [{"tileid": 1, "wangid": [0, 1, 0, -1, 0, 1, 0, 1]}]}])");
-    EXPECT_EQ(failure(map), "The Wang set \"cliff\" gives the tile 1 the color -1, which is not a whole number from 0 to 255.");
+    EXPECT_EQ(failure(map), R"(The key "tilesets[1].wangsets[0].wangtiles[0].wangid[3]" of "maps/broken.tmj" needs a whole number from 0 to 255, not -1.)");
     map["tilesets"][1]["wangsets"][0]["wangtiles"][0]["wangid"][3] = 300;
-    EXPECT_EQ(failure(map), "The Wang set \"cliff\" gives the tile 1 the color 300, which is not a whole number from 0 to 255.");
+    EXPECT_EQ(failure(map), R"(The key "tilesets[1].wangsets[0].wangtiles[0].wangid[3]" of "maps/broken.tmj" needs a whole number from 0 to 255, not 300.)");
 
     map = test::TiledMaps::orthogonalMap();
     map["tilewidth"] = 0;
@@ -252,6 +266,14 @@ TEST(MapTest, RejectsBrokenData) {
     EXPECT_EQ(chunked.getGid(0, 0), 3U);
     EXPECT_THROW(chunked.setGid(5, 5, 1), std::out_of_range);
     EXPECT_THROW((void)Tileset{}.getSource(0), std::out_of_range);
+
+    const Properties titled({{.name = "title", .type = "string", .value = "Island"}});
+    try {
+        (void)titled.getBool("title", false);
+        FAIL() << "A text was read as true or false.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string(error.what()), R"(The Tiled property "title" needs true or false, not "Island".)");
+    }
 }
 
 TEST(MapTest, FindsTheTilesOfImageCollectionsPastTheirTileCount) {
@@ -356,7 +378,7 @@ TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
         (void)Map2D::parse(blended, "maps/blended.tmj", test::TiledMaps::reader());
         FAIL() << "The glow blend mode was accepted.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string(error.what()), "The Tiled layer \"inner\" uses the blend mode \"glow\", which Tiled does not offer. Layers can use \"normal\", \"add\", \"multiply\", \"screen\", \"overlay\", \"darken\", \"lighten\", \"color-dodge\", \"color-burn\", \"hard-light\", \"soft-light\", \"difference\" or \"exclusion\".");
+        EXPECT_EQ(std::string(error.what()), "The layer \"inner\" of the Tiled map \"maps/blended.tmj\" uses the blend mode \"glow\", which Tiled does not offer. Layers can use \"normal\", \"add\", \"multiply\", \"screen\", \"overlay\", \"darken\", \"lighten\", \"color-dodge\", \"color-burn\", \"hard-light\", \"soft-light\", \"difference\" or \"exclusion\".");
     }
 
     // Tiled draws the layers of a group with their own modes, so a group mode would silently change nothing.
@@ -367,7 +389,7 @@ TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
         (void)Map2D::parse(blendedGroup, "maps/group.tmj", test::TiledMaps::reader());
         FAIL() << "The group blend mode was accepted.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string(error.what()), "The Tiled group layer \"group\" uses the blend mode \"add\", which Tiled does not apply to the layers inside it. Set the blend mode on those layers.");
+        EXPECT_EQ(std::string(error.what()), "The group layer \"group\" of the Tiled map \"maps/group.tmj\" uses the blend mode \"add\", which Tiled does not apply to the layers inside it. Set the blend mode on those layers.");
     }
 
     blendedGroup["layers"][6]["mode"] = "normal";
@@ -394,7 +416,15 @@ TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
         (void)World::parse(named, "maps/world/level.world", {"maps/world/level_east_0.tmj"});
         FAIL() << "A capture that is not a number was accepted.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string(error.what()), R"(The pattern "level_(\w+)_(\d+)\.tmj" of a Tiled world captures "east", which is not a number.)");
+        EXPECT_EQ(std::string(error.what()), R"(The pattern "level_(\w+)_(\d+)\.tmj" of the Tiled world "maps/world/level.world" captures "east", which is not a number.)");
+    }
+
+    const haylen::core::Json unclosed = haylen::core::Json::parse(R"({"patterns": [{"regexp": "level_("}]})");
+    try {
+        (void)World::parse(unclosed, "maps/world/level.world", {});
+        FAIL() << "A pattern that is no regular expression was accepted.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string(error.what()), R"(The key "patterns[0].regexp" of "maps/world/level.world" needs a regular expression, not "level_(".)");
     }
 }
 

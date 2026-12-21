@@ -16,8 +16,11 @@
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/2d/tiled/Properties.hpp"
+#include "haylen/2d/tiled/Tile.hpp"
 #include "haylen/2d/tiled/Tileset.hpp"
+#include "haylen/2d/tiled/WangSet.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -27,13 +30,16 @@ namespace haylen::tiled {
 // Reads maps in the current Tiled JSON format, loading external tilesets and templates through the reader of the map.
 class MapParser final {
   public:
-    [[nodiscard]] static Map2D parse(const core::Json& document, std::string_view file, const Map2D::JsonReader& reader);
+    [[nodiscard]] static Map2D parse(const core::Json& document, std::string_view file, const Map2D::FileReader& reader);
 
     // Resolves a path relative to the file in `directory`, keeping an empty path empty.
     [[nodiscard]] static std::string resolve(std::string_view directory, std::string_view relative);
 
     // Names a blend mode as the `mode` of a Tiled layer, and throws `std::invalid_argument` for a mode Tiled lacks.
     [[nodiscard]] static std::string_view blendModeName(graphics::BlendMode::Type value);
+
+    // The readers of the items of the list at a key that the object may lack, such as the layers of a map, with no items without the key.
+    [[nodiscard]] static std::vector<core::JsonReader> listItems(const core::JsonReader& owner, std::string_view key);
 
   private:
     // A layer holds as many cells as a map does.
@@ -42,28 +48,31 @@ class MapParser final {
     // Compressed data grows its output by this many bytes at a time, so a layer whose size claims more cells than its data holds never allocates them.
     static constexpr std::size_t kDecompressStep = std::size_t{1} << 16U;
 
-    MapParser(const Map2D::JsonReader& reader, Map2D& target) noexcept : read(reader), map(target) {}
+    MapParser(const Map2D::FileReader& reader, Map2D& target) noexcept : read(reader), map(target) {}
 
-    [[nodiscard]] static std::size_t countCells(int width, int height, std::string_view layer);
-    [[nodiscard]] static std::vector<std::uint8_t> inflate(const std::vector<std::uint8_t>& compressed, bool gzip, std::size_t expected);
-    [[nodiscard]] static std::vector<std::uint8_t> decompressZstd(const std::vector<std::uint8_t>& compressed, std::size_t expected);
-    [[nodiscard]] static Layer::Chunk readChunkArea(const core::Json& chunk, std::string_view layer);
-    [[nodiscard]] static std::vector<std::uint32_t> readTileData(const core::Json& layer, const core::Json& data, std::size_t cells);
-    [[nodiscard]] static std::optional<math::Color> readOptionalColor(const core::Json& object, const char* key);
-    [[nodiscard]] static graphics::BlendMode::Type readBlendMode(const std::string& mode, std::string_view layer);
-    [[nodiscard]] static core::Json resolveValue(std::string_view type, core::Json value, std::string_view directory, int depth);
-    [[nodiscard]] static Properties readProperties(const core::Json& owner, std::string_view directory);
-    [[nodiscard]] static Map2D::Orientation readOrientation(const std::string& name);
-    [[nodiscard]] static Map2D::RenderOrder readRenderOrder(const std::string& name);
-    [[nodiscard]] static std::vector<math::Vec2> readPoints(const core::Json& points);
+    [[nodiscard]] static std::optional<std::vector<std::uint8_t>> inflate(const std::vector<std::uint8_t>& compressed, bool gzip, std::size_t expected);
+    [[nodiscard]] static std::optional<std::vector<std::uint8_t>> decompressZstd(const std::vector<std::uint8_t>& compressed, std::size_t expected);
+    [[nodiscard]] static std::optional<math::Color> readOptionalColor(const core::JsonReader& object, std::string_view key);
+    [[nodiscard]] static core::Json readValue(std::string_view type, const core::JsonReader& value, std::string_view directory, int depth);
+    [[nodiscard]] static Properties readProperties(const core::JsonReader& owner, std::string_view directory);
+    [[nodiscard]] static std::vector<math::Vec2> readPoints(const core::JsonReader& points);
+    [[nodiscard]] static std::optional<core::JsonReader> findField(const core::JsonReader& instance, const std::optional<core::JsonReader>& base, std::string_view key);
+    [[nodiscard]] static WangSet readWangSet(const core::JsonReader& entry, std::string_view directory);
+    template <typename Value> [[nodiscard]] static Value readField(const core::JsonReader& instance, const std::optional<core::JsonReader>& base, std::string_view key, Value fallback);
+    template <typename Names> [[nodiscard]] static typename Names::Value readTiledName(const core::JsonReader& value);
 
-    [[nodiscard]] Object readObject(const core::Json& source, std::string_view directory) const;
-    [[nodiscard]] std::uint32_t readTemplateGid(const core::Json& document, std::uint32_t gid, std::string_view directory) const;
-    [[nodiscard]] std::shared_ptr<Tileset> readTileset(const core::Json& document, std::string_view directory, std::string path) const;
-    [[nodiscard]] Layer readLayer(const core::Json& entry, std::string_view directory, int depth);
+    [[nodiscard]] std::size_t countCells(int width, int height, std::string_view layer) const;
+    [[nodiscard]] Layer::Chunk readChunkArea(const core::JsonReader& chunk, std::string_view layer) const;
+    [[nodiscard]] std::vector<std::uint32_t> readTileData(const core::JsonReader& data, std::string_view compression, std::string_view layer, std::size_t cells) const;
+    [[nodiscard]] graphics::BlendMode::Type readBlendMode(const std::string& mode, std::string_view layer) const;
+    [[nodiscard]] Object readObject(const core::JsonReader& source, std::string_view directory) const;
+    [[nodiscard]] std::uint32_t readTemplateGid(const core::JsonReader& document, std::string_view file, std::uint32_t gid) const;
+    [[nodiscard]] std::shared_ptr<Tileset> readTileset(const core::JsonReader& document, std::string_view directory, std::string path) const;
+    [[nodiscard]] Tile readTile(const core::JsonReader& entry, std::string_view directory) const;
+    [[nodiscard]] Layer readLayer(const core::JsonReader& entry, std::string_view directory, int depth);
     void takeCells(std::size_t cells);
 
-    const Map2D::JsonReader& read;
+    const Map2D::FileReader& read;
     Map2D& map;
     std::size_t totalCells = 0;
 };

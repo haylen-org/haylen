@@ -5,25 +5,37 @@
 #include <stdexcept>
 
 #include "2d/tiled/MapParser.hpp"
-#include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::tiled {
 
 World World::parse(const core::Json& document, std::string_view file, const std::vector<std::string>& files) {
-    const std::string directory{io::Path::directory(io::Path::normalize(file))};
+    const std::string path = io::Path::normalize(file);
+    const std::string directory{io::Path::directory(path)};
+    const core::JsonReader source(document, path);
+    source.requireObject();
+
     World world;
-    for (const core::Json& entry : document.value("maps", core::Json::array())) {
-        world.maps.push_back({.path = MapParser::resolve(directory, entry.at("fileName").get<std::string>()), .bounds = {core::JsonNumber::toFloat(entry, "x", 0.0F), core::JsonNumber::toFloat(entry, "y", 0.0F), core::JsonNumber::toFloat(entry, "width", 0.0F), core::JsonNumber::toFloat(entry, "height", 0.0F)}});
+    for (const core::JsonReader& entry : MapParser::listItems(source, "maps")) {
+        world.maps.push_back({.path = MapParser::resolve(directory, entry.at("fileName").readText()), .bounds = {entry.readFloat("x", 0.0F), entry.readFloat("y", 0.0F), entry.readFloat("width", 0.0F), entry.readFloat("height", 0.0F)}});
     }
 
-    for (const core::Json& pattern : document.value("patterns", core::Json::array())) {
-        const std::string regexp = pattern.at("regexp").get<std::string>();
-        const std::regex expression(regexp);
-        const math::Vec2 multiplier{core::JsonNumber::toFloat(pattern, "multiplierX", 1.0F), core::JsonNumber::toFloat(pattern, "multiplierY", 1.0F)};
-        const math::Vec2 offset{core::JsonNumber::toFloat(pattern, "offsetX", 0.0F), core::JsonNumber::toFloat(pattern, "offsetY", 0.0F)};
-        const math::Vec2 size{core::JsonNumber::toFloat(pattern, "mapWidth", 0.0F), core::JsonNumber::toFloat(pattern, "mapHeight", 0.0F)};
+    for (const core::JsonReader& pattern : MapParser::listItems(source, "patterns")) {
+        // A pattern that the regular expressions of the standard library cannot read fails as a value of the file, with the key that holds it.
+        const core::JsonReader regexpValue = pattern.at("regexp");
+        const std::string regexp = regexpValue.readText();
+        std::regex expression;
+        try {
+            expression = std::regex(regexp);
+        } catch (const std::regex_error&) {
+            regexpValue.fail("a regular expression");
+        }
+
+        const math::Vec2 multiplier{pattern.readFloat("multiplierX", 1.0F), pattern.readFloat("multiplierY", 1.0F)};
+        const math::Vec2 offset{pattern.readFloat("offsetX", 0.0F), pattern.readFloat("offsetY", 0.0F)};
+        const math::Vec2 size{pattern.readFloat("mapWidth", 0.0F), pattern.readFloat("mapHeight", 0.0F)};
         for (const std::string& candidate : files) {
             if (!directory.empty() && !candidate.starts_with(directory + "/")) {
                 continue;
@@ -35,7 +47,7 @@ World World::parse(const core::Json& document, std::string_view file, const std:
                 continue;
             }
 
-            const math::Vec2 cell{readCoordinate(match[1].str(), regexp), readCoordinate(match[2].str(), regexp)};
+            const math::Vec2 cell{readCoordinate(match[1].str(), regexp, path), readCoordinate(match[2].str(), regexp, path)};
             world.maps.push_back({.path = candidate, .bounds = {cell.x * multiplier.x + offset.x, cell.y * multiplier.y + offset.y, size.x, size.y}});
         }
     }
@@ -44,7 +56,7 @@ World World::parse(const core::Json& document, std::string_view file, const std:
 }
 
 // The first two capture groups of a pattern place a map on the grid of the world, so each one holds a whole number.
-float World::readCoordinate(const std::string& capture, const std::string& pattern) {
+float World::readCoordinate(const std::string& capture, const std::string& pattern, std::string_view file) {
     std::size_t used = 0;
     float value = 0.0F;
     try {
@@ -54,7 +66,7 @@ float World::readCoordinate(const std::string& capture, const std::string& patte
     }
 
     if (used == 0 || used != capture.size() || !std::isfinite(value)) {
-        throw std::invalid_argument("The pattern \"" + pattern + "\" of a Tiled world captures \"" + capture + "\", which is not a number.");
+        throw std::invalid_argument("The pattern \"" + pattern + "\" of the Tiled world \"" + std::string(file) + "\" captures \"" + capture + "\", which is not a number.");
     }
 
     return value;

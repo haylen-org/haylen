@@ -22,7 +22,7 @@ struct World {
     std::vector<Placement> maps;
 
   private:
-    [[nodiscard]] static float readCoordinate(const std::string& capture, const std::string& pattern);
+    [[nodiscard]] static float readCoordinate(const std::string& capture, const std::string& pattern, std::string_view file);
 };
 
 } // namespace haylen::tiled

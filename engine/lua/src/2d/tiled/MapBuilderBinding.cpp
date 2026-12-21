@@ -162,7 +162,7 @@ int MapBuilderBinding::addTileset(lua_State* L) {
 
                     haylen::tiled::WangSet::Tile parsed{.tileId = tile};
                     for (std::size_t corner = 0; corner < 8; ++corner) {
-                        parsed.wangId[corner] = haylen::tiled::WangSet::readColor(haylen::core::Json(wangId[corner]), set.name, tile);
+                        parsed.wangId[corner] = haylen::tiled::WangSet::readColor(wangId[corner], set.name, tile);
                     }
 
                     set.tiles.push_back(parsed);

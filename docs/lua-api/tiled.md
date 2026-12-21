@@ -903,30 +903,26 @@ Loading a map raises these errors, and the builders raise `The option "<option>"
 
 | Message | Cause |
 | --- | --- |
-| `The orientation of a Tiled map must be "orthogonal", "isometric", "staggered", "hexagonal" or "oblique", not "<name>".` | The map has another orientation. |
-| `The render order of a Tiled map must be "right-down", "right-up", "left-down" or "left-up", not "<name>".` | The map has another render order. |
-| `The type of a Tiled layer must be "tilelayer", "objectgroup", "imagelayer" or "group", not "<name>".` | A layer has another type. |
+| `The key "<key>" of "<path>" needs <what>, not <value>.` | A key of the map, of a tileset, of a template or of a world holds a value of the wrong kind. The message says what the key takes, such as `a whole number`, `true or false`, `a color such as "#RRGGBB" or "#AARRGGBB"`, `a regular expression` or the names of its list, such as `"orthogonal", "isometric", "staggered", "hexagonal" or "oblique"` for the orientation. The path of the key names its items, such as `layers[2].id`, and a property value needs the kind of its type, such as true or false for a `bool`. |
+| `The file "<path>" lacks the key "<key>".` | The map, a tileset, a template or a world lacks a key that it needs, such as the `id` of a layer. |
 | `The Tiled map "<path>" has a negative size.` | The width or the height of the map is negative. |
 | `The Tiled map "<path>" needs a positive tile size.` | The tile size of the map is not positive. |
 | `The skew of the oblique map "<path>" folds its grid onto a line.` | The skew of an oblique map leaves the grid without area. |
-| `The Tiled tile layer "<name>" has a negative size.` | A tile layer has a negative width or height. |
-| `The Tiled tile layer "<name>" has more cells than a layer can hold.` | A tile layer is too large. |
+| `The tile layer "<name>" of the Tiled map "<path>" has a negative size.` | A tile layer has a negative width or height. |
+| `The tile layer "<name>" of the Tiled map "<path>" has more cells than a layer can hold.` | A tile layer is too large. |
 | `The tile layers of the Tiled map "<path>" hold more than the 67108864 cells that a map holds in all.` | The tile layers and chunks of the map hold more than 67108864 cells together. |
 | `The Tiled map "<path>" nests its group layers deeper than 64 levels.` | Group layers nest more than 64 levels deep. |
 | `The list properties of a Tiled map nest deeper than 64 levels.` | Lists of properties nest more than 64 levels deep. |
-| `A chunk of the Tiled tile layer "<name>" has an "<key>" that is not an integer.` | The `x`, `y`, `width` or `height` of a chunk is not a whole number. |
-| `The chunk at <x>, <y> of the Tiled tile layer "<name>" reaches farther than 16777216 cells from the origin.` | A cell of a chunk lies more than 16777216 cells from the origin, which the arithmetic over its cells cannot hold. |
-| `The compression of a tile layer must be "zlib", "gzip" or "zstd", not "<name>".` | The tile data uses another compression. |
-| `Tile layer data is not valid base64.` | The base64 text of a tile layer is broken. |
-| `Tile layer data could not be decompressed.` | The compressed tile data is broken. |
-| `Tile layer data does not match the layer size.` | The tile data holds another number of cells than the layer. |
-| `The Tiled color "<text>" is not a "#RRGGBB" or "#AARRGGBB" color.` | A color of the map is written another way. |
-| `The Tiled layer "<name>" uses the blend mode "<mode>", which Tiled does not offer. Layers can use "normal", "add", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference" or "exclusion".` | A layer has a blend mode that Tiled does not offer. |
-| `The Tiled group layer "<name>" uses the blend mode "<mode>", which Tiled does not apply to the layers inside it. Set the blend mode on those layers.` | A group layer has a blend mode other than `normal`. |
-| `A tile template uses the tileset "<path>", which the map does not list.` | A tile template names a tileset that the map lacks. |
-| `The Wang set "<name>" gives the tile <tile> the color <color>, which is not a whole number from 0 to 255.` | A Wang tile of a tileset has a color outside 0 to 255. |
+| `The chunk at <x>, <y> of the tile layer "<name>" of the Tiled map "<path>" reaches farther than 16777216 cells from the origin.` | A cell of a chunk lies more than 16777216 cells from the origin, which the arithmetic over its cells cannot hold. |
+| `The compression of the tile layer "<name>" of the Tiled map "<path>" must be "zlib", "gzip" or "zstd", not "<compression>".` | The tile data uses another compression. |
+| `The tile data of the layer "<name>" of the Tiled map "<path>" is not valid base64.` | The base64 text of a tile layer is broken. |
+| `The tile data of the layer "<name>" of the Tiled map "<path>" could not be decompressed.` | The compressed tile data is broken. |
+| `The tile data of the layer "<name>" of the Tiled map "<path>" does not match the size of the layer.` | The tile data holds another number of cells than the layer. |
+| `The layer "<name>" of the Tiled map "<path>" uses the blend mode "<mode>", which Tiled does not offer. Layers can use "normal", "add", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference" or "exclusion".` | A layer has a blend mode that Tiled does not offer. |
+| `The group layer "<name>" of the Tiled map "<path>" uses the blend mode "<mode>", which Tiled does not apply to the layers inside it. Set the blend mode on those layers.` | A group layer has a blend mode other than `normal`. |
+| `The tile template "<path>" uses the tileset "<path>", which the Tiled map "<path>" does not list.` | A tile template names a tileset that the map lacks. |
 | `The "project" of a Tiled map is the path of its ".tiled-project" file.` | The option `project` is not a path. |
-| `The pattern "<regexp>" of a Tiled world captures "<text>", which is not a number.` | A capture group of a pattern of a world matched text that is not a number. |
+| `The pattern "<regexp>" of the Tiled world "<path>" captures "<text>", which is not a number.` | A capture group of a pattern of a world matched text that is not a number. |
 | `The class "<name>" of the Tiled project holds itself.` | A class of the project contains itself. |
 | `A class of the Tiled project has no name.` | A class of the project has no name. |
 | `A member of the class "<name>" of the Tiled project has no name.` | A member of a class of the project has no name. |

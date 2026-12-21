@@ -38,7 +38,7 @@ class AutoMapper final {
     explicit AutoMapper(std::vector<RuleMap> ruleMaps);
 
     // Loads a rules file, whose lines name rule maps, other rules files and `[filters]`, or one rule map, by its path inside the package content folder. Throws `std::invalid_argument` for rule maps without input or output layers and for rule maps with `regions` layers.
-    [[nodiscard]] static AutoMapper load(std::string_view path, const TextReader& readText, const Map2D::JsonReader& readJson);
+    [[nodiscard]] static AutoMapper load(std::string_view path, const TextReader& readText, const Map2D::FileReader& readJson);
 
     // Tells whether a filter of a rules file, where `*` stands for any text, matches the file name of a map.
     [[nodiscard]] static bool matchesFilter(std::string_view filter, std::string_view mapPath) noexcept;
@@ -149,7 +149,7 @@ class AutoMapper final {
     struct Target;
 
     static void collectLayers(std::vector<Layer>& layers, std::vector<Layer*>& found);
-    static void loadRules(std::string_view path, const TextReader& readText, const Map2D::JsonReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth);
+    static void loadRules(std::string_view path, const TextReader& readText, const Map2D::FileReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth);
     [[nodiscard]] static CompiledMap compile(const RuleMap& ruleMap);
     [[nodiscard]] static Match matchOf(const Map2D& map, std::uint32_t gid);
     [[nodiscard]] static Cell objectCell(const Object& object, math::Vec2 tileSize) noexcept;

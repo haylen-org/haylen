@@ -22,6 +22,7 @@ class Properties final {
     [[nodiscard]] bool has(std::string_view name) const noexcept {
         return find(name) != nullptr;
     }
+    // Returns the fallback without the property, and throws `std::invalid_argument` for a property that holds another kind of value, such as a text read as true or false.
     [[nodiscard]] bool getBool(std::string_view name, bool fallback) const;
     [[nodiscard]] double getNumber(std::string_view name, double fallback) const;
     [[nodiscard]] std::string getString(std::string_view name, std::string_view fallback) const;
@@ -30,6 +31,8 @@ class Properties final {
     [[nodiscard]] Properties merged(const Properties& overrides) const;
 
   private:
+    [[noreturn]] static void failKind(const Property& property, std::string_view needs);
+
     std::vector<Property> items;
 };
 

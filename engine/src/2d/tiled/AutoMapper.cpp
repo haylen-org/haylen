@@ -174,14 +174,14 @@ AutoMapper::AutoMapper(std::vector<RuleMap> maps) : ruleMaps(std::move(maps)) {
     }
 }
 
-AutoMapper AutoMapper::load(std::string_view path, const TextReader& readText, const Map2D::JsonReader& readJson) {
+AutoMapper AutoMapper::load(std::string_view path, const TextReader& readText, const Map2D::FileReader& readJson) {
     std::vector<RuleMap> found;
     loadRules(path, readText, readJson, {}, found, 0);
     return AutoMapper(std::move(found));
 }
 
 // A rules file lists rule maps and other rules files relative to itself, a line in square brackets filters the map names of the lines after it, and lines that start with "#" or "//" are comments.
-void AutoMapper::loadRules(std::string_view path, const TextReader& readText, const Map2D::JsonReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth) {
+void AutoMapper::loadRules(std::string_view path, const TextReader& readText, const Map2D::FileReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth) {
     if (depth > kMaxRulesDepth) {
         throw std::invalid_argument("The automapping rules file \"" + std::string(path) + "\" includes itself.");
     }

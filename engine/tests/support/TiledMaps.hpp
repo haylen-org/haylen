@@ -176,7 +176,7 @@ class TiledMaps final {
         return map;
     }
 
-    [[nodiscard]] static haylen::tiled::Map2D::JsonReader reader() {
+    [[nodiscard]] static haylen::tiled::Map2D::FileReader reader() {
         // clang-format off
         return [](const std::string& path) {
             if (path == "maps/tiles/terrain.tsj") {
