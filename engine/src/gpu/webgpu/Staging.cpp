@@ -1,14 +1,13 @@
 #include "gpu/webgpu/Staging.hpp"
 
-#include <stdexcept>
-#include <string>
+#include <span>
 
 #include "gpu/webgpu/Conversions.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::webgpu {
 
-Staging::Staging(WGPUDevice device, std::uint64_t bytes, std::string_view label) : size(bytes) {
+Staging::Staging(WGPUDevice device, std::uint64_t bytes, std::size_t pitch, std::string_view label) : size(bytes), rowPitch(pitch) {
     WGPUBufferDescriptor descriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
     descriptor.label = Conversions::toText(label);
     descriptor.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
@@ -42,24 +41,22 @@ void Staging::receiveMapping(WGPUMapAsyncStatus status, WGPUStringView, void* fi
     platform::BoundaryGuard::run(__func__, [&] { *static_cast<State*>(first) = status == WGPUMapAsyncStatus_Success ? State::Mapped : State::Failed; });
 }
 
-std::optional<std::span<const std::byte>> Staging::getMapped(std::string_view failure) const {
-    switch (state) {
-    case State::Mapping:
-    case State::Delivered:
-        return std::nullopt;
-    case State::Failed:
-        throw std::runtime_error(std::string(failure));
-    case State::Mapped:
-        break;
+MappedReadback::Staging::Status Staging::map(MappedReadback::Mapping& mapping) {
+    if (state == State::Mapping) {
+        return Status::Copying;
+    }
+
+    if (state == State::Failed) {
+        return Status::Failed;
     }
 
     const auto* mapped = static_cast<const std::byte*>(wgpuBufferGetConstMappedRange(buffer, 0, static_cast<std::size_t>(size)));
-    return std::span<const std::byte>(mapped, static_cast<std::size_t>(size));
+    mapping = {.bytes = std::span<const std::byte>(mapped, static_cast<std::size_t>(size)), .rowPitch = rowPitch};
+    return Status::Mapped;
 }
 
-void Staging::deliver() noexcept {
+void Staging::unmap() noexcept {
     wgpuBufferUnmap(buffer);
-    state = State::Delivered;
 }
 
 } // namespace haylen::gpu::webgpu

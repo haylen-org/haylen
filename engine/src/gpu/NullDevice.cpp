@@ -8,19 +8,19 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PipelineRules.hpp"
-#include "gpu/PixelConverter.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
 namespace haylen::gpu {
 
-std::optional<std::vector<std::uint8_t>> NullDevice::NullReadback::poll() {
-    if (!std::exchange(started, true) || std::exchange(delivered, true)) {
-        return std::nullopt;
+MappedReadback::Staging::Status NullDevice::Staging::map(MappedReadback::Mapping& mapping) {
+    if (!std::exchange(started, true)) {
+        return Status::Copying;
     }
 
-    return std::vector<std::uint8_t>(size, 0);
+    mapping = {.bytes = bytes, .rowPitch = rowPitch};
+    return Status::Mapped;
 }
 
 Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
@@ -557,14 +557,17 @@ void NullDevice::removeSurface(int surface) {
 
 std::unique_ptr<Device::Readback> NullDevice::readImage(Image image, int width, int height, ReadbackLayout layout) {
     rules.readImage();
-    ImageRules::checkReadback(getImage(image), width, height);
-    return std::make_unique<NullReadback>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * PixelConverter::getPixelBytes(layout));
+    const ImageRules::Description& description = getImage(image);
+    ImageRules::checkReadback(description, width, height);
+    const std::size_t rowBytes = ImageInfo::getRowBytes(description.format, width);
+    auto staging = std::make_unique<Staging>(rowBytes * static_cast<std::size_t>(height), rowBytes);
+    return std::make_unique<MappedReadback>(std::move(staging), MappedReadback::Pixels{.format = description.format, .layout = layout, .width = width, .height = height});
 }
 
 std::unique_ptr<Device::Readback> NullDevice::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
     rules.readBuffer();
     BufferRules::checkRead(getBuffer(buffer).description, offset, size);
-    return std::make_unique<NullReadback>(size);
+    return std::make_unique<MappedReadback>(std::make_unique<Staging>(size, size), size);
 }
 
 Device::CaptureSupport NullDevice::getCaptureSupport() const {

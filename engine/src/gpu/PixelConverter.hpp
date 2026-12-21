@@ -15,6 +15,9 @@ class PixelConverter final {
     [[nodiscard]] static std::size_t getPixelBytes(Device::ReadbackLayout layout) noexcept;
     static void convertRow(Device::PixelFormat format, Device::ReadbackLayout layout, std::span<const std::byte> row, std::span<std::uint8_t> pixels) noexcept;
 
+    // Converts the rows of an image of the size, top row first, which lie `rowPitch` bytes apart in the copy, into pixels that follow each other without padding.
+    static void convertImage(Device::PixelFormat format, Device::ReadbackLayout layout, int width, int height, std::span<const std::byte> rows, std::size_t rowPitch, std::span<std::uint8_t> pixels) noexcept;
+
   private:
     using Channels = std::array<float, 4>;
 

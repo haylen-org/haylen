@@ -1,11 +1,12 @@
 #include "gpu/metal/Staging.hpp"
 
 #include <format>
+#include <span>
 #include <stdexcept>
 
 namespace haylen::gpu::metal {
 
-Staging::Staging(id<MTLCommandQueue> queue, std::size_t size) {
+Staging::Staging(id<MTLCommandQueue> queue, std::size_t size, std::size_t pitch) : rowPitch(pitch) {
     buffer = [queue.device newBufferWithLength:size options:MTLResourceStorageModeShared];
     if (buffer == nil) {
         throw std::runtime_error(std::format("The GPU has no memory to read {} bytes back into.", size));
@@ -18,26 +19,27 @@ Staging::Staging(id<MTLCommandQueue> queue, std::size_t size) {
     }
 }
 
-// A copy that failed, such as on a lost device, still ends, so the caller never waits forever.
 void Staging::submit() {
     [blit endEncoding];
-    const std::shared_ptr<std::atomic<bool>> finished = done;
+    blit = nil;
     @autoreleasepool {
-        [commands addCompletedHandler:^(id<MTLCommandBuffer>) { finished->store(true, std::memory_order_release); }];
         [commands commit];
     }
-
-    blit = nil;
-    commands = nil;
 }
 
-std::optional<std::span<const std::byte>> Staging::take() noexcept {
-    if (delivered || !done->load(std::memory_order_acquire)) {
-        return std::nullopt;
+// A command buffer that the GPU could not run, such as on a lost device, ends with an error instead of completing.
+MappedReadback::Staging::Status Staging::map(MappedReadback::Mapping& mapping) {
+    const MTLCommandBufferStatus status = commands.status;
+    if (status == MTLCommandBufferStatusError) {
+        return Status::Failed;
     }
 
-    delivered = true;
-    return std::span<const std::byte>(static_cast<const std::byte*>(buffer.contents), buffer.length);
+    if (status != MTLCommandBufferStatusCompleted) {
+        return Status::Copying;
+    }
+
+    mapping = {.bytes = std::span<const std::byte>(static_cast<const std::byte*>(buffer.contents), buffer.length), .rowPitch = rowPitch};
+    return Status::Mapped;
 }
 
 } // namespace haylen::gpu::metal

@@ -12,8 +12,7 @@
 
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
-#include "gpu/d3d11/BufferReadback.hpp"
-#include "gpu/d3d11/ImageReadback.hpp"
+#include "gpu/MappedReadback.hpp"
 #include "gpu/d3d11/Staging.hpp"
 #include "gpu/d3d11/StateObjects.hpp"
 #include "gpu/direct3d/Adapter.hpp"
@@ -1470,7 +1469,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
     const D3D11_BOX box{.left = 0, .top = 0, .front = 0, .right = static_cast<UINT>(width), .bottom = static_cast<UINT>(height), .back = 1};
     context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, record.resource.Get(), 0, &box);
-    return std::make_unique<ImageReadback>(Staging(*device.Get(), context, std::move(staging)), description.format, layout, width, height);
+    auto copy = std::make_unique<Staging>(*device.Get(), context, std::move(staging), static_cast<std::size_t>(height), ImageInfo::getRowBytes(description.format, width));
+    return std::make_unique<MappedReadback>(std::move(copy), MappedReadback::Pixels{.format = description.format, .layout = layout, .width = width, .height = height});
 }
 
 // The copy follows the commands that the context holds, which hold the frames committed before it.
@@ -1489,7 +1489,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
 
     const D3D11_BOX box{.left = static_cast<UINT>(offset), .top = 0, .front = 0, .right = static_cast<UINT>(offset + size), .bottom = 1, .back = 1};
     context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, record.buffer.Get(), 0, &box);
-    return std::make_unique<BufferReadback>(Staging(*device.Get(), context, std::move(staging)), size);
+    auto copy = std::make_unique<Staging>(*device.Get(), context, std::move(staging), 1, size);
+    return std::make_unique<MappedReadback>(std::move(copy), size);
 }
 
 // A surface beyond the window draws through the pipelines of the swapchain, so its attachments take the samples of the window, and it makes its swapchain now, so a surface that Direct3D 11 cannot draw into fails at once.

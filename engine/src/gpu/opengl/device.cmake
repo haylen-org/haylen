@@ -2,7 +2,6 @@
 include_guard(GLOBAL)
 
 target_sources(haylen-gpu PRIVATE
-  "${CMAKE_CURRENT_LIST_DIR}/BufferReadback.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Conversions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/DebugOutput.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Device.cpp"
@@ -11,7 +10,6 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/FramebufferCache.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Gl.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/GpuTimer.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/PixelReadback.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/ScaledDrawable.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/ShaderProgram.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"

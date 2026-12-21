@@ -3,46 +3,35 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
-#include <string>
 #include <vector>
 
 #include <volk.h>
 
 #include <vk_mem_alloc.h>
 
+#include "gpu/MappedReadback.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::vulkan {
 
 class Context;
 
-// The copies of render targets and of ranges of buffers into memory the CPU reads. Each copy goes to the queue in a command buffer of its own with a fence, right after the frames that wrote what it reads, and the CPU takes its bytes once the fence signals, converting the pixels of a render target to the layout of its read, so no frame waits for it. Copies that nobody polls any more go once they finish, and the copies still running when the device goes finish first.
+// The copies of render targets and of ranges of buffers into memory the CPU reads. Each copy goes to the queue in a command buffer of its own with a fence, right after the frames that wrote what it reads, and the CPU maps it once the fence signals, so no frame waits for it. Copies that nobody reads any more go once they finish, and the copies still running when the device goes finish first.
 class ReadbackQueue final {
   public:
-    // The size and format of the pixels that the copy of a render target holds, and the layout that the CPU converts them to.
-    struct Pixels {
-        int width = 0;
-        int height = 0;
-        Device::PixelFormat format = Device::PixelFormat::Rgba8;
-        Device::ReadbackLayout pixelLayout = Device::ReadbackLayout::Rgba8;
-    };
-
-    // A copy as its readback sees it, which outlives the queue: the queue is null once the copy finished or the device went. The copy of a buffer has no pixels and hands its bytes over as they are.
+    // A copy as its staging object sees it, which outlives the queue: the queue is null once the copy was released or the device went. Its rows lie `rowPitch` bytes apart.
     struct Copy {
         ReadbackQueue* queue = nullptr;
         VkBuffer buffer = VK_NULL_HANDLE;
         VmaAllocation allocation = VK_NULL_HANDLE;
         const std::byte* data = nullptr;
         VkDeviceSize size = 0;
+        std::size_t rowPitch = 0;
         VkCommandBuffer commands = VK_NULL_HANDLE;
         VkFence fence = VK_NULL_HANDLE;
-        std::optional<Pixels> pixels{};
-        std::optional<std::vector<std::uint8_t>> bytes{};
-        std::string failure{};
     };
 
-    // What the copy of a render target reads, the image, the layout it rests in between passes and its size and format, and the layout of the pixels that the read hands over.
+    // What the copy of a render target reads, the image, the layout it rests in between passes and its size and format.
     struct ImageSource {
         VkImage image = VK_NULL_HANDLE;
         Device::TextureType type = Device::TextureType::Flat;
@@ -50,7 +39,6 @@ class ReadbackQueue final {
         int width = 0;
         int height = 0;
         Device::PixelFormat format = Device::PixelFormat::Rgba8;
-        Device::ReadbackLayout pixelLayout = Device::ReadbackLayout::Rgba8;
     };
 
     // What the copy of a buffer reads: a range of the buffer.
@@ -68,8 +56,11 @@ class ReadbackQueue final {
     [[nodiscard]] std::shared_ptr<Copy> start(const ImageSource& source);
     [[nodiscard]] std::shared_ptr<Copy> start(const BufferSource& source);
 
-    // Takes the bytes of the copy once the GPU finished it.
-    void update(Copy& copy);
+    // Makes the bytes of the copy visible to the CPU once the GPU finished it, and answers where the copy stands. A copy that the device lost before it finished is released.
+    [[nodiscard]] MappedReadback::Staging::Status check(Copy& copy);
+
+    // Lets go of the buffer, the command buffer and the fence of the copy.
+    void release(Copy& copy) const;
 
     // Lets go of the finished copies that no readback holds.
     void sweep();
@@ -83,9 +74,6 @@ class ReadbackQueue final {
     void recordImage(VkCommandBuffer commands, const ImageSource& source, VkBuffer buffer) const;
     void recordBuffer(VkCommandBuffer commands, const BufferSource& source, VkBuffer buffer) const;
     [[nodiscard]] static VkBufferMemoryBarrier makeHostBarrier(VkBuffer buffer) noexcept;
-    void finish(Copy& copy);
-    void release(Copy& copy) const;
-    [[nodiscard]] static std::vector<std::uint8_t> convert(const std::byte* data, const Pixels& pixels);
 
     const Context& context;
     VkCommandPool pool = VK_NULL_HANDLE;

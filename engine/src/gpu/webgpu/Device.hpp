@@ -123,6 +123,9 @@ class Device final : public gpu::Device {
     [[nodiscard]] std::filesystem::path endCapture() override;
 
   private:
+    // The alignment of the rows of a copy from a texture into a buffer.
+    static constexpr std::size_t kReadbackRowAlignment = 256;
+
     // WebGPU copies between buffers from offsets that are multiples of this many bytes.
     static constexpr std::uint32_t kCopyAlignment = 4;
 

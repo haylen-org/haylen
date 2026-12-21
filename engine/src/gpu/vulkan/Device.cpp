@@ -16,12 +16,13 @@
 #include "gpu/DriverIssues.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
+#include "gpu/MappedReadback.hpp"
 #include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Conversions.hpp"
-#include "gpu/vulkan/CopyReadback.hpp"
 #include "gpu/vulkan/ImageLayouts.hpp"
 #include "gpu/vulkan/Instance.hpp"
 #include "gpu/vulkan/PreparedModules.hpp"
+#include "gpu/vulkan/Staging.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -2508,7 +2509,9 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
-    return std::make_unique<CopyReadback>(readbacks.start(ReadbackQueue::ImageSource{.image = record.image, .type = record.description.type, .layout = record.restLayout, .width = width, .height = height, .format = record.description.format, .pixelLayout = layout}));
+    const PixelFormat format = record.description.format;
+    auto copy = std::make_unique<Staging>(readbacks.start(ReadbackQueue::ImageSource{.image = record.image, .type = record.description.type, .layout = record.restLayout, .width = width, .height = height, .format = format}));
+    return std::make_unique<MappedReadback>(std::move(copy), MappedReadback::Pixels{.format = format, .layout = layout, .width = width, .height = height});
 }
 
 // The copy goes to the queue after the frames that the device committed, so it reads what they left in the buffer.
@@ -2521,7 +2524,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
 
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkRead(record.description, offset, size);
-    return std::make_unique<CopyReadback>(readbacks.start(ReadbackQueue::BufferSource{.buffer = record.buffer, .offset = offset, .size = size}));
+    auto copy = std::make_unique<Staging>(readbacks.start(ReadbackQueue::BufferSource{.buffer = record.buffer, .offset = offset, .size = size}));
+    return std::make_unique<MappedReadback>(std::move(copy), size);
 }
 
 // RenderDoc names a Vulkan device by the dispatch table of its instance.

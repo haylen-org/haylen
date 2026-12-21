@@ -18,6 +18,7 @@
 #include "gpu/FrameRules.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
+#include "gpu/MappedReadback.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
@@ -302,16 +303,18 @@ class NullDevice final : public Device {
         SamplerRules::Description description{};
     };
 
-    // A copy that finishes the second time it is polled, as if the GPU took a frame, with transparent pixels.
-    class NullReadback final : public Readback {
+    // A copy that finishes the second time it is mapped, as if the GPU took a frame, with bytes of zero.
+    class Staging final : public MappedReadback::Staging {
       public:
-        explicit NullReadback(std::size_t bytes) : size(bytes) {}
-        [[nodiscard]] std::optional<std::vector<std::uint8_t>> poll() override;
+        Staging(std::size_t size, std::size_t pitch) : bytes(size), rowPitch(pitch) {}
+
+        [[nodiscard]] Status map(MappedReadback::Mapping& mapping) override;
+        void unmap() noexcept override {}
 
       private:
-        std::size_t size = 0;
+        std::vector<std::byte> bytes;
+        std::size_t rowPitch = 0;
         bool started = false;
-        bool delivered = false;
     };
 
     static void requireRoom(std::size_t used, int size, std::string_view message);

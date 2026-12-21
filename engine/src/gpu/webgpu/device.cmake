@@ -1,12 +1,10 @@
 # The WebGPU device draws through the WebGPU C API of the port of Dawn for Emscripten, which the web builds compile against and link through the port file of the package that `haylen-dependencies.cmake` pins, and the users of an SDK through the copy of the package that the SDK installs.
 target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/BindGroupCache.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/BufferReadback.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Connection.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Conversions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Device.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/GpuTimer.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/ImageReadback.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/MipmapGenerator.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/PassTimeline.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/ScaledDrawable.cpp"

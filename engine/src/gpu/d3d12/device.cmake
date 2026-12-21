@@ -4,13 +4,11 @@ include("${CMAKE_CURRENT_LIST_DIR}/../renderdoc/renderdoc.cmake")
 
 target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/BufferArena.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/BufferReadback.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Capturer.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/DescriptorHeap.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/DescriptorRing.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Device.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/GpuTimer.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/ImageReadback.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/MipmapGenerator.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/RootSignatures.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"

@@ -25,16 +25,16 @@
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
+#include "gpu/MappedReadback.hpp"
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
-#include "gpu/metal/BufferReadback.hpp"
 #include "gpu/metal/EncoderState.hpp"
 #include "gpu/metal/Formats.hpp"
 #include "gpu/metal/Graveyard.hpp"
-#include "gpu/metal/ImageReadback.hpp"
 #include "gpu/metal/LibraryCache.hpp"
+#include "gpu/metal/Staging.hpp"
 #include "gpu/metal/Swapchain.hpp"
 #include "gpu/metal/UploadRing.hpp"
 #include "haylen/core/Log.hpp"
@@ -1768,7 +1768,13 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
     native->rules.readImage();
     const Native::ImageEntry& entry = native->requireImage(image);
     ImageRules::checkReadback(entry.description, width, height);
-    return std::make_unique<ImageReadback>(native->queue, entry.texture, entry.description.format, layout, width, height);
+    const PixelFormat format = entry.description.format;
+    const std::size_t rowBytes = ImageInfo::getRowBytes(format, width);
+    auto staging = std::make_unique<Staging>(native->queue, rowBytes * static_cast<std::size_t>(height), rowBytes);
+    const MTLSize size = MTLSizeMake(static_cast<NSUInteger>(width), static_cast<NSUInteger>(height), 1);
+    [staging->getBlit() copyFromTexture:entry.texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:size toBuffer:staging->getBuffer() destinationOffset:0 destinationBytesPerRow:rowBytes destinationBytesPerImage:rowBytes * static_cast<NSUInteger>(height)];
+    staging->submit();
+    return std::make_unique<MappedReadback>(std::move(staging), MappedReadback::Pixels{.format = format, .layout = layout, .width = width, .height = height});
 }
 
 // A stream buffer is never a copy source, so the buffer holds its bytes from its start.
@@ -1776,7 +1782,10 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
     native->rules.readBuffer();
     const Native::BufferEntry& entry = native->requireBuffer(buffer);
     BufferRules::checkRead(entry.description, offset, size);
-    return std::make_unique<BufferReadback>(native->queue, entry.buffer, offset, size);
+    auto staging = std::make_unique<Staging>(native->queue, size, size);
+    [staging->getBlit() copyFromBuffer:entry.buffer sourceOffset:offset toBuffer:staging->getBuffer() destinationOffset:0 size:size];
+    staging->submit();
+    return std::make_unique<MappedReadback>(std::move(staging), size);
 }
 
 gpu::Device::CaptureSupport Device::getCaptureSupport() const {

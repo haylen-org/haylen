@@ -1,18 +1,13 @@
 #include "gpu/vulkan/ReadbackQueue.hpp"
 
 #include <algorithm>
-#include <cstring>
-#include <span>
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include "gpu/ImageInfo.hpp"
-#include "gpu/PixelConverter.hpp"
 #include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Conversions.hpp"
 #include "gpu/vulkan/ImageLayouts.hpp"
-#include "haylen/gpu/ContractError.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -25,7 +20,6 @@ ReadbackQueue::~ReadbackQueue() {
     for (const std::shared_ptr<Copy>& copy : copies) {
         if (copy->fence != VK_NULL_HANDLE) {
             context.getFunctions().vkWaitForFences(context.getDevice(), 1, &copy->fence, VK_TRUE, UINT64_MAX);
-            update(*copy);
         }
 
         release(*copy);
@@ -35,13 +29,9 @@ ReadbackQueue::~ReadbackQueue() {
 }
 
 std::shared_ptr<ReadbackQueue::Copy> ReadbackQueue::start(const ImageSource& source) {
-    if (ImageInfo::isDepth(source.format)) {
-        throw ContractError(ContractError::Rule::Readback);
-    }
-
     const auto size = static_cast<VkDeviceSize>(ImageInfo::getRegionBytes(source.format, source.width, source.height));
     std::shared_ptr<Copy> copy = open(size);
-    copy->pixels = Pixels{.width = source.width, .height = source.height, .format = source.format, .pixelLayout = source.pixelLayout};
+    copy->rowPitch = ImageInfo::getRowBytes(source.format, source.width);
     recordImage(copy->commands, source, copy->buffer);
     submit(copy);
     return copy;
@@ -49,6 +39,7 @@ std::shared_ptr<ReadbackQueue::Copy> ReadbackQueue::start(const ImageSource& sou
 
 std::shared_ptr<ReadbackQueue::Copy> ReadbackQueue::start(const BufferSource& source) {
     std::shared_ptr<Copy> copy = open(source.size);
+    copy->rowPitch = static_cast<std::size_t>(source.size);
     recordBuffer(copy->commands, source, copy->buffer);
     submit(copy);
     return copy;
@@ -123,39 +114,26 @@ VkBufferMemoryBarrier ReadbackQueue::makeHostBarrier(VkBuffer buffer) noexcept {
     return {.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT, .dstAccessMask = VK_ACCESS_HOST_READ_BIT, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .buffer = buffer, .offset = 0, .size = VK_WHOLE_SIZE};
 }
 
-void ReadbackQueue::update(Copy& copy) {
+MappedReadback::Staging::Status ReadbackQueue::check(Copy& copy) {
     if (copy.fence == VK_NULL_HANDLE) {
-        return;
+        return MappedReadback::Staging::Status::Failed;
     }
 
     const VkResult status = context.getFunctions().vkGetFenceStatus(context.getDevice(), copy.fence);
     if (status == VK_NOT_READY) {
-        return;
+        return MappedReadback::Staging::Status::Copying;
     }
 
     if (status != VK_SUCCESS) {
-        copy.failure = copy.pixels ? "The Vulkan device was lost before the copy of the render target finished." : "The Vulkan device was lost before the copy of the buffer finished.";
         release(copy);
-        return;
+        return MappedReadback::Staging::Status::Failed;
     }
 
-    finish(copy);
-}
-
-void ReadbackQueue::finish(Copy& copy) {
     vmaInvalidateAllocation(context.getAllocator(), copy.allocation, 0, VK_WHOLE_SIZE);
-    if (copy.pixels) {
-        copy.bytes = convert(copy.data, *copy.pixels);
-    } else {
-        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(copy.size));
-        std::memcpy(bytes.data(), copy.data, bytes.size());
-        copy.bytes = std::move(bytes);
-    }
-
-    release(copy);
+    return MappedReadback::Staging::Status::Mapped;
 }
 
-// A copy that its readback no longer holds goes without taking its bytes.
+// A copy that no staging object holds any more goes without handing its bytes over.
 void ReadbackQueue::sweep() {
     // clang-format off
     std::erase_if(copies, [this](const std::shared_ptr<Copy>& copy) {
@@ -193,17 +171,6 @@ void ReadbackQueue::release(Copy& copy) const {
     }
 
     copy.queue = nullptr;
-}
-
-std::vector<std::uint8_t> ReadbackQueue::convert(const std::byte* data, const Pixels& pixels) {
-    const std::size_t rowBytes = ImageInfo::getRowBytes(pixels.format, pixels.width);
-    const std::size_t pixelRow = static_cast<std::size_t>(pixels.width) * PixelConverter::getPixelBytes(pixels.pixelLayout);
-    std::vector<std::uint8_t> converted(pixelRow * static_cast<std::size_t>(pixels.height));
-    for (std::size_t row = 0; row < static_cast<std::size_t>(pixels.height); ++row) {
-        PixelConverter::convertRow(pixels.format, pixels.pixelLayout, {data + row * rowBytes, rowBytes}, std::span(converted).subspan(row * pixelRow, pixelRow));
-    }
-
-    return converted;
 }
 
 } // namespace haylen::gpu::vulkan

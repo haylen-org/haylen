@@ -8,9 +8,9 @@
 
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
-#include "gpu/webgpu/BufferReadback.hpp"
+#include "gpu/MappedReadback.hpp"
 #include "gpu/webgpu/Conversions.hpp"
-#include "gpu/webgpu/ImageReadback.hpp"
+#include "gpu/webgpu/Staging.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -1469,14 +1469,32 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
     rules.readImage();
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
-    return std::make_unique<ImageReadback>(device, queue, record.texture, record.description.format, layout, width, height);
+    // The rows of the copy are as wide as WebGPU aligns them.
+    const PixelFormat format = record.description.format;
+    const std::size_t rowBytes = (ImageInfo::getRowBytes(format, width) + kReadbackRowAlignment - 1) / kReadbackRowAlignment * kReadbackRowAlignment;
+    auto staging = std::make_unique<Staging>(device, static_cast<std::uint64_t>(rowBytes) * static_cast<std::uint64_t>(height), rowBytes, "haylen-readback");
+    WGPUCommandEncoder copyEncoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
+    WGPUTexelCopyTextureInfo from = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
+    from.texture = record.texture;
+    WGPUTexelCopyBufferInfo to = WGPU_TEXEL_COPY_BUFFER_INFO_INIT;
+    to.buffer = staging->getBuffer();
+    to.layout.bytesPerRow = static_cast<std::uint32_t>(rowBytes);
+    to.layout.rowsPerImage = static_cast<std::uint32_t>(height);
+    const WGPUExtent3D extent{.width = static_cast<std::uint32_t>(width), .height = static_cast<std::uint32_t>(height), .depthOrArrayLayers = 1};
+    wgpuCommandEncoderCopyTextureToBuffer(copyEncoder, &from, &to, &extent);
+    staging->submit(queue, copyEncoder);
+    return std::make_unique<MappedReadback>(std::move(staging), MappedReadback::Pixels{.format = format, .layout = layout, .width = width, .height = height});
 }
 
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
     rules.readBuffer();
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkRead(record.description, offset, size);
-    return std::make_unique<BufferReadback>(device, queue, record.buffer, offset, size);
+    auto staging = std::make_unique<Staging>(device, size, size, "haylen-buffer-readback");
+    WGPUCommandEncoder copyEncoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
+    wgpuCommandEncoderCopyBufferToBuffer(copyEncoder, record.buffer, offset, staging->getBuffer(), 0, size);
+    staging->submit(queue, copyEncoder);
+    return std::make_unique<MappedReadback>(std::move(staging), size);
 }
 
 gpu::Device::CaptureSupport Device::getCaptureSupport() const {
