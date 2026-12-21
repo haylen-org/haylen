@@ -278,7 +278,7 @@ void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) const {
 }
 
 void AnimatorComponent3D::Animator::addLayer(std::string_view name, const Animator3D::Layer& settings) {
-    const std::string& path = node.getPath();
+    const std::string path = node.getPath();
     if (name.empty()) {
         throw std::invalid_argument("A layer of the animator of \"" + path + "\" needs a name, which the animator finds it by.");
     }
