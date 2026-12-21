@@ -101,6 +101,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.registerTextIcon(name, texture, options)`](#graphics2dregistertexticonname-texture-options) | Nothing | [RichText](#richtext) |
 | [`graphics2d.textEffectNames()`](#graphics2dtexteffectnames) | The names of the registered text effects | [RichText](#richtext) |
 | [`graphics2d.newNineSlice(texture, options)`](#graphics2dnewnineslicetexture-options) | A nine-slice | [NineSlice](#nineslice) |
+| [`graphics2d.sprite(component)`](#graphics2dspritecomponent) | A copy of the sprite of a node | [Components of nodes](#components-of-nodes) |
+| [`graphics2d.setSprite(component, sprite)`](#graphics2dsetspritecomponent-sprite) | Nothing | [Components of nodes](#components-of-nodes) |
+| [`graphics2d.setTexture(component, texture)`](#graphics2dsettexturecomponent-texture) | Nothing | [Components of nodes](#components-of-nodes) |
+| [`graphics2d.setFont(component, font)`](#graphics2dsetfontcomponent-font) | Nothing | [Components of nodes](#components-of-nodes) |
 | [`graphics2d.drawNineSlice(slice, rect, color, options)`](#graphics2ddrawninesliceslice-rect-color-options) | Nothing | [NineSlice](#nineslice) |
 | [`graphics2d.drawVector(image, x, y, options)`](#graphics2ddrawvectorimage-x-y-options) | Nothing | [Vector images](#vector-images) |
 | [`graphics2d.beginGroup(options)`](#graphics2dbegingroupoptions) | Nothing | [Groups and masks](#groups-and-masks) |
@@ -4267,6 +4271,42 @@ scene.push({
         graphics2d.popMask()
     end,
 })
+```
+
+## Components of nodes
+
+The components `sprite2d`, `text2d` and `frame2d` of [2D nodes](nodes2d.md#components-of-2d-nodes) name their textures and fonts by their package paths. These functions hand them what code made, such as a texture drawn into a render target, a font that the app built or a sprite with an effect, which a saved description leaves out. A component of another type raises `This call needs a component of the type "<type>".`.
+
+### graphics2d.sprite(component)
+
+Returns a copy of the [`Sprite`](#sprite) that a `sprite2d` component shows.
+
+### graphics2d.setSprite(component, sprite)
+
+Shows a copy of the [`Sprite`](#sprite) in a `sprite2d` component, with what its properties do not describe, such as its effect or its material.
+
+### graphics2d.setTexture(component, texture)
+
+Shows a texture in a `sprite2d` or a `frame2d` component. The `texture` property of the component then names the package path of the texture, or nothing for a texture made in code, and a new path in it loads that texture instead.
+
+### graphics2d.setFont(component, font)
+
+Draws the text of a `text2d` component in a font. No font raises `A text component needs a font.`.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local nodes2d = require('haylen.nodes2d')
+
+local tree = nodes2d.newTree()
+local card = tree:add({components = {sprite2d = {size = {64, 96}}}})
+local sprite = card:component('sprite2d')
+graphics2d.setTexture(sprite, graphics.whiteTexture())
+local copy = graphics2d.sprite(sprite)
+copy.flash = '#80FFFFFF'
+graphics2d.setSprite(sprite, copy)
+local title = tree:add({y = -60, components = {text2d = {text = 'Ace'}}})
+graphics2d.setFont(title:component('text2d'), graphics2d.defaultFont())
 ```
 
 ## Image blends

@@ -34,6 +34,9 @@ TEST(Nodes3DLuaTest, BuildsFindsAndPlacesNodesFromLua) {
     EXPECT_EQ(fixture.lua("local copy = tank:clone() copy.data.health = 1 return copy.name .. ' ' .. copy.data.health .. ' ' .. tank.data.health .. ' ' .. tostring(copy ~= tank) .. ' ' .. #tree:findTagged('vehicle')"), "tank 1 3 true 2");
     EXPECT_EQ(fixture.lua("local copy = gun:clone({parent = tank}) return tostring(copy.parent == tank) .. ' ' .. copy.path"), "true tank/gun");
 
+    // A prefab made in code builds under a node, and the node saves back to a description of 3D nodes.
+    EXPECT_EQ(fixture.lua("local prefab = require('haylen.nodes').newPrefab({dimension = 3, name = 'crate', position = {1, 2, 3}}) local crate = tree:instantiate(prefab, {parent = tank}) local saved = crate:save() return prefab.dimension .. ' ' .. crate.path .. ' ' .. saved.dimension .. ' ' .. saved.position[2]"), "3 tank/crate 3 2.0");
+
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.add, tree, {speed = 2}) return message:match('Unknown option.*')"), "Unknown option \"speed\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() tank.parent = tank end) return message:match('A node.*')"), "A node cannot move under itself or under one of its descendants.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tank.on, tank, 'moved', function() end) return message:match('Unknown node.*')"), "Unknown node event \"moved\". Nodes report \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".");
@@ -87,8 +90,8 @@ TEST(Nodes3DLuaTest, MovesManyNodesAndUpdatesOnTheJobSystem) {
         local world = collections.newFloatBuffer(70)
         tree:readTransforms(list, world)
         local ok, message = pcall(tree.readTransforms, tree, list, collections.newFloatBuffer(69))
-        return world[64] .. ' ' .. world[65] .. ' ' .. world[70] .. ' ' .. tree.updatedCount .. ' ' .. message:match('Node3D transforms.*')
-    )"), "10.0 10.0 1.0 11 Node3D transforms take seven floats for each node.");
+        return world[64] .. ' ' .. world[65] .. ' ' .. world[70] .. ' ' .. tree.updatedCount .. ' ' .. message:match('The transforms.*')
+    )"), "10.0 10.0 1.0 11 The transforms of 3D nodes take seven floats for each node.");
     // clang-format on
 }
 

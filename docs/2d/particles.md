@@ -46,7 +46,7 @@ Many options take a range: a number, or a pair `{min, max}`. Each particle picks
 | One stream or burst of particles, such as sparks or rain. | A `ParticleEmitter`, from `particles2d.newEmitter`. |
 | An effect made of layers that play together, such as the flash, fireball, smoke and debris of an explosion. | A `ParticleSystem`, from `particles2d.newSystem` and a composite effect file. |
 | A ribbon behind one moving point, such as the tip of a blade or a comet, without particles. | A `Trail`, from `particles2d.newTrail`. |
-| Particles that follow an object made of parts, such as the exhaust of a ship. | A node of [`haylen.nodes2d`](nodes.md) that shows the particles and places them. |
+| Particles that follow an object made of parts, such as the exhaust of a ship. | The `particles2d` component of a node of [`haylen.nodes2d`](nodes.md#nodes-with-particles), which places the particles and advances them. |
 
 ## Effect files
 

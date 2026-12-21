@@ -35,9 +35,10 @@ class PickingTest : public ::testing::Test, public test::LuaUiFixture {
             box = graphics2d.newSprite(graphics.whiteTexture(), {x = 40, y = 20, width = 40, height = 20})
             tree = nodes2d.newTree()
             parent = tree:add({name = 'parent', x = -60, y = 30, scaleX = 2, scaleY = 2})
-            child = parent:add({name = 'child', x = 10, sprite = graphics2d.newSprite(graphics.whiteTexture(), {width = 10, height = 10})})
+            child = parent:add({name = 'child', x = 10, components = {sprite2d = {size = require('haylen.math').vec2(10, 10)}}})
+            graphics2d.setTexture(child:component('sprite2d'), graphics.whiteTexture())
             require('haylen.scene').push({
-                update = function(self, dt) tree:update(dt) end,
+                update = function(self, dt) tree:update() end,
                 render = function(self)
                     graphics2d.beginWorld(camera)
                     box:draw()

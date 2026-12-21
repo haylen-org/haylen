@@ -2,6 +2,10 @@
 
 #include <cstddef>
 #include <stdexcept>
+#include <string>
+
+#include "haylen/core/JsonNumber.hpp"
+#include "nodes/DescriptionReader.hpp"
 
 namespace haylen::nodes3d {
 
@@ -28,9 +32,16 @@ Node3D NodeTree3D::add(const Node3D& parent, const NodeProperties3D& properties)
 Node3D NodeTree3D::insertNode(std::int32_t parent, const NodeProperties3D& properties) {
     const math::Quat rotation = properties.rotation.getNormalized();
     const std::uint32_t index = insert(parent, {.name = properties.name, .enabled = properties.enabled, .tags = properties.tags, .data = properties.data});
+    setLocal(index, properties);
+    slots[index].rotation = rotation;
+    markChanged(index);
+    return nodeAt(static_cast<std::int32_t>(index));
+}
+
+void NodeTree3D::setLocal(std::uint32_t index, const NodeProperties3D& properties) {
     Slot& slot = slots[index];
     slot.position = properties.position;
-    slot.rotation = rotation;
+    slot.rotation = properties.rotation;
     slot.scale = properties.scale;
     slot.layers = properties.layers;
     slot.renderOrder = properties.renderOrder;
@@ -38,8 +49,6 @@ Node3D NodeTree3D::insertNode(std::int32_t parent, const NodeProperties3D& prope
     slot.visible = properties.visible;
     slot.isStatic = properties.isStatic;
     slot.frustumCulling = properties.frustumCulling;
-    markChanged(index);
-    return nodeAt(static_cast<std::int32_t>(index));
 }
 
 Node3D NodeTree3D::clone(const Node3D& source, const Node3D& parent) {
@@ -108,7 +117,7 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
 
 void NodeTree3D::writeTransforms(std::span<const Node3D> nodes, std::span<const float> values) {
     if (values.size() < nodes.size() * kTransformFloats) {
-        throw std::invalid_argument("Node3D transforms take seven floats for each node.");
+        throw std::invalid_argument("The transforms of 3D nodes take seven floats for each node.");
     }
 
     for (std::size_t place = 0; place < nodes.size(); ++place) {
@@ -129,7 +138,7 @@ void NodeTree3D::writeTransforms(std::span<const Node3D> nodes, std::span<const 
 
 void NodeTree3D::readTransforms(std::span<const Node3D> nodes, std::span<float> values) {
     if (values.size() < nodes.size() * kTransformFloats) {
-        throw std::invalid_argument("Node3D transforms take seven floats for each node.");
+        throw std::invalid_argument("The transforms of 3D nodes take seven floats for each node.");
     }
 
     refresh(nullptr);
@@ -236,6 +245,67 @@ void NodeTree3D::setWorldScale(std::uint32_t index, math::Vec3 value) {
     const std::int32_t parent = parents[index];
     slot.scale = parent == kNone || !slot.inheritance.scale ? value : value / slots[static_cast<std::size_t>(parent)].worldScale;
     markChanged(index);
+}
+
+NodeProperties3D NodeTree3D::readProperties(const core::Json& description, std::string_view path) {
+    using nodes::DescriptionReader;
+    const NodeProperties3D defaults;
+    return {
+        .position = DescriptionReader::vec3(description, "position", defaults.position, path),
+        .rotation = DescriptionReader::quat(description, "rotation", defaults.rotation, path),
+        .scale = DescriptionReader::vec3(description, "scale", defaults.scale, path),
+        .visible = DescriptionReader::flag(description, "visible", defaults.visible, path),
+        .layers = DescriptionReader::mask(description, "layers", defaults.layers, path),
+        .isStatic = DescriptionReader::flag(description, "static", defaults.isStatic, path),
+        .frustumCulling = DescriptionReader::flag(description, "frustumCulling", defaults.frustumCulling, path),
+        .renderOrder = DescriptionReader::integer(description, "renderOrder", defaults.renderOrder, path),
+        .inheritance =
+            {
+                .position = DescriptionReader::flag(description, "inheritPosition", defaults.inheritance.position, path),
+                .rotation = DescriptionReader::flag(description, "inheritRotation", defaults.inheritance.rotation, path),
+                .scale = DescriptionReader::flag(description, "inheritScale", defaults.inheritance.scale, path),
+            },
+    };
+}
+
+void NodeTree3D::checkLocal(const core::Json& description, std::string_view path) const {
+    (void)readProperties(description, path);
+}
+
+void NodeTree3D::readLocal(std::uint32_t index, const core::Json& description) {
+    setLocal(index, readProperties(description, {}));
+}
+
+void NodeTree3D::writeLocal(std::uint32_t index, core::Json& description) const {
+    const Slot& slot = slots[index];
+    const NodeProperties3D defaults;
+    if (slot.position != defaults.position) {
+        description["position"] = {core::JsonNumber::fromFloat(slot.position.x), core::JsonNumber::fromFloat(slot.position.y), core::JsonNumber::fromFloat(slot.position.z)};
+    }
+
+    if (slot.rotation != defaults.rotation) {
+        description["rotation"] = {core::JsonNumber::fromFloat(slot.rotation.x), core::JsonNumber::fromFloat(slot.rotation.y), core::JsonNumber::fromFloat(slot.rotation.z), core::JsonNumber::fromFloat(slot.rotation.w)};
+    }
+
+    if (slot.scale != defaults.scale) {
+        description["scale"] = {core::JsonNumber::fromFloat(slot.scale.x), core::JsonNumber::fromFloat(slot.scale.y), core::JsonNumber::fromFloat(slot.scale.z)};
+    }
+
+    // clang-format off
+    const auto put = [&description](std::string_view key, auto value, auto fallback) {
+        if (value != fallback) {
+            description[std::string(key)] = value;
+        }
+    };
+    // clang-format on
+    put("visible", slot.visible, defaults.visible);
+    put("layers", slot.layers, defaults.layers);
+    put("static", slot.isStatic, defaults.isStatic);
+    put("frustumCulling", slot.frustumCulling, defaults.frustumCulling);
+    put("renderOrder", slot.renderOrder, defaults.renderOrder);
+    put("inheritPosition", slot.inheritance.position, defaults.inheritance.position);
+    put("inheritRotation", slot.inheritance.rotation, defaults.inheritance.rotation);
+    put("inheritScale", slot.inheritance.scale, defaults.inheritance.scale);
 }
 
 } // namespace haylen::nodes3d

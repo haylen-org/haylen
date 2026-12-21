@@ -16,6 +16,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`particles2d.newEmitter(effect, overrides)`](#particles2dnewemittereffect-overrides) | An emitter of an effect of one emitter | [ParticleEmitter](#particleemitter) |
 | [`particles2d.newSystem(effect, options)`](#particles2dnewsystemeffect-options) | A system of the emitters of an effect | [ParticleSystem](#particlesystem) |
 | [`particles2d.newTrail(options)`](#particles2dnewtrailoptions) | A ribbon that follows a point | [Trail](#trail) |
+| [`particles2d.setEffect(component, effect)`](#particles2dseteffectcomponent-effect) | Nothing | [Particles of nodes](#particles-of-nodes) |
+| [`particles2d.setEmitter(component, options)`](#particles2dsetemittercomponent-options) | Nothing | [Particles of nodes](#particles-of-nodes) |
+| [`particles2d.system(component)`](#particles2dsystemcomponent) | The system that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
+| [`particles2d.emitter(component)`](#particles2demittercomponent) | The emitter that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
 
 ## Emitter options
 
@@ -697,6 +701,37 @@ scene.push({
         explosion:clear()
     end,
 })
+```
+
+## Particles of nodes
+
+The `particles2d` component of [2D nodes](nodes2d.md#particles2d) plays the particles of the `.particles` file that its `effect` names at the place of its node, and the engine advances them after the scenes update while their node is on. These functions hand it an effect or one emitter that code made, which a saved description leaves out, and give the system or the emitter that plays. A component of another type raises `This call needs a component of the type "particles2d".`.
+
+### particles2d.setEffect(component, effect)
+
+Plays the emitters of a [`ParticleEffect`](#particleeffect) in the component.
+
+### particles2d.setEmitter(component, options)
+
+Plays one emitter of the [emitter options](#emitter-options) in the component.
+
+### particles2d.system(component)
+
+Returns the [`ParticleSystem`](#particlesystem) that the component plays for an effect, or `nil` while it plays none.
+
+### particles2d.emitter(component)
+
+Returns the [`ParticleEmitter`](#particleemitter) that the component plays for emitter options, or `nil` while it plays none.
+
+```lua
+local nodes2d = require('haylen.nodes2d')
+local particles2d = require('haylen.particles2d')
+
+local tree = nodes2d.newTree()
+local torch = tree:add({name = 'torch', x = 200, y = 300, components = {particles2d = {}}})
+local flame = torch:component('particles2d')
+particles2d.setEmitter(flame, {rate = 30, lifetime = {0.4, 0.8}, speed = {20, 40}})
+print(particles2d.emitter(flame).count)
 ```
 
 ## Trail

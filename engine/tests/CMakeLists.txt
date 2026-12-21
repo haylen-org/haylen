@@ -15,6 +15,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/GroupTests.cpp
   2d/graphics/MeshFringeTests.cpp
   2d/graphics/NineSliceTests.cpp
+  2d/graphics/NodeDrawer2DTests.cpp
   2d/graphics/PathTests.cpp
   2d/graphics/Renderer2DPlacementTests.cpp
   2d/graphics/ShapeTests.cpp
@@ -286,6 +287,7 @@ set(HAYLEN_TEST_SOURCES
   net/SocketsServiceTests.cpp
   net/WebSocketProtocolTests.cpp
   net/WebSocketTests.cpp
+  nodes/NodeSerializerTests.cpp
   platform/AccessibilityServiceTests.cpp
   platform/AccessibilityTests.cpp
   platform/AndroidAccessibilityTests.cpp

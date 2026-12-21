@@ -117,6 +117,14 @@ Node NodeTree::findByKey(std::uint64_t key) const {
     return handle(static_cast<std::int32_t>(slot));
 }
 
+Node NodeTree::getNodeAt(std::uint32_t index) const {
+    if (index >= links.size() || !links[index].alive) {
+        return {};
+    }
+
+    return handle(static_cast<std::int32_t>(index));
+}
+
 void NodeTree::clear() {
     while (firstRoot != kNone) {
         release(firstRoot);

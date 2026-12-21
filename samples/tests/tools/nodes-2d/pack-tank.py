@@ -2,7 +2,7 @@
 
 The painting is `tank-parts.png`, the hull with its track, the turret, the gun barrel, a road wheel and the pennant of one toy tank on flat magenta, painted with the "codex" command line in the style of the README of the test project. The inside of the track of the hull is an empty band where the road wheels turn. Run it from the repository with `uv run samples/tests/tools/nodes-2d/pack-tank.py <folder of the painting>`.
 
-The tool cuts the parts, scales them so the hull is `HULL` units long at `DENSITY` pixels a unit, draws the pill of the name tag, and packs them into `content/nodes-2d/parts.png`. It finds the band of the track by its color and writes `content/nodes-2d/tank.prefab`: the hull with five road wheels spread along the band, the turret on the deck with the barrel and the pennant behind it, and above them the tag, a pill with the name of the tank, which stays readable when the tank faces left.
+The tool cuts the parts, scales them so the hull is `HULL` units long at `DENSITY` pixels a unit, draws the pill of the name tag, and packs them into `content/nodes-2d/parts.png`. It finds the band of the track by its color and writes `content/nodes-2d/tank.prefab`, a description of 2D nodes whose components show the parts: the hull with five road wheels spread along the band, the turret on the deck with the barrel and the pennant behind it, and above them the tag, a pill with the name of the tank, which stays readable when the tank faces left.
 """
 
 import json
@@ -95,10 +95,11 @@ class TankPacker:
 
     @staticmethod
     def sprite(places: dict[str, tuple[int, int, int, int]], name: str, **extra: object) -> dict:
-        """Returns the sprite of a part from its place in the atlas."""
+        """Returns the components of a node that shows the sprite of a part from its place in the atlas."""
         left, top, width, height = places[name]
         density = TankPacker.DENSITY
-        return {"texture": "nodes-2d/parts.png", "filter": "linear", "source": [left, top, width, height], "width": round(width / density, 2), "height": round(height / density, 2), **extra}
+        size = [round(width / density, 2), round(height / density, 2)]
+        return {"sprite2d": {"texture": "nodes-2d/parts.png", "filter": "linear", "source": [left, top, width, height], "size": size, **extra}}
 
     @staticmethod
     def middle(box: tuple[int, int, int, int]) -> tuple[float, float]:
@@ -149,7 +150,7 @@ class TankPacker:
         first, last = track[0] + wheel_size / 2, track[2] - wheel_size / 2
         count = TankPacker.WHEELS
         wheel = TankPacker.sprite(places, "wheel")
-        wheels = [{"name": f"wheel{index + 1}", "x": round((first + (last - first) * index / (count - 1) - hull_middle[0]) * unit, 2), "y": wheel_y, "sprite": wheel} for index in range(count)]
+        wheels = [{"name": f"wheel{index + 1}", "x": round((first + (last - first) * index / (count - 1) - hull_middle[0]) * unit, 2), "y": wheel_y, "components": wheel} for index in range(count)]
         barrel_pivot = round((TankPacker.COLLAR[0] - barrel_box[0]) / (barrel_box[2] - barrel_box[0]), 3)
         flag_pivot = round((TankPacker.POLE[0] - flag_box[0]) / (flag_box[2] - flag_box[0]), 3)
         pill_frame = {
@@ -157,27 +158,26 @@ class TankPacker:
             "filter": "linear",
             "source": list(places["pill"]),
             "borders": [pill[1] * density / 2] * 4,
-            "width": pill[0],
-            "height": pill[1],
+            "size": [pill[0], pill[1]],
             "borderScale": round(1 / density, 3),
         }
         turret = {
             "name": "turret",
             "x": turret_x,
             "y": turret_y,
-            "sprite": TankPacker.sprite(places, "turret"),
+            "components": TankPacker.sprite(places, "turret"),
             "children": [
-                {"name": "barrel", "x": barrel_x, "y": barrel_y, "layer": -1, "sprite": TankPacker.sprite(places, "barrel", pivotX=barrel_pivot)},
-                {"name": "flag", "x": flag_x, "y": flag_y, "layer": -1, "sprite": TankPacker.sprite(places, "flag", pivotX=flag_pivot, pivotY=1)},
+                {"name": "barrel", "x": barrel_x, "y": barrel_y, "layer": -1, "components": TankPacker.sprite(places, "barrel", pivot=[barrel_pivot, 0.5])},
+                {"name": "flag", "x": flag_x, "y": flag_y, "layer": -1, "components": TankPacker.sprite(places, "flag", pivot=[flag_pivot, 1])},
             ],
         }
         tag = {
             "name": "tag",
             "y": round(flag_top - TankPacker.TAG_GAP - pill[1] / 2, 2),
             "layer": 2,
-            "children": [{"name": "pill", "frame": pill_frame}, {"name": "label", "text": {"text": "Tank", **TankPacker.LABEL}}],
+            "children": [{"name": "pill", "components": {"frame2d": pill_frame}}, {"name": "label", "components": {"text2d": {"text": "Tank", **TankPacker.LABEL}}}],
         }
-        prefab = {"name": "tank", "sprite": TankPacker.sprite(places, "hull"), "children": [*wheels, turret, tag]}
+        prefab = {"dimension": 2, "name": "tank", "components": TankPacker.sprite(places, "hull"), "children": [*wheels, turret, tag]}
         (TankPacker.CONTENT / "tank.prefab").write_text(json.dumps(prefab, indent=4) + "\n", encoding="utf-8")
 
 

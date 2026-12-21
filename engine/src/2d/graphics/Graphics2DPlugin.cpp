@@ -3,11 +3,18 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
+#include "FrameComponent2D.hpp"
+#include "SpriteComponent2D.hpp"
+#include "TextComponent2D.hpp"
 #include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/text/Font.hpp"
 
 namespace haylen::graphics2d {
 
@@ -15,6 +22,7 @@ void Graphics2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics2d");
     definition.setName("2D graphics");
     definition.provide(*this);
+    definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
 }
 
 void Graphics2DPlugin::start(core::Engine& engine) {
@@ -31,6 +39,17 @@ void Graphics2DPlugin::start(core::Engine& engine) {
             return std::make_shared<SceneTransition>(kind, options);
         }));
         // clang-format on
+    }
+
+    // An app that leaves out the nodes has no trees, so the types join no registry of component types.
+    sprites = std::make_shared<SpriteComponent2D>(engine.getTypes(), engine.getAssets());
+    texts = std::make_shared<TextComponent2D>(engine.getTypes(), engine);
+    frames = std::make_shared<FrameComponent2D>(engine.getTypes(), engine.getAssets());
+    if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
+        nodes::ComponentTypes& types = plugin->getComponentTypes();
+        types.add(sprites);
+        types.add(texts);
+        types.add(frames);
     }
 }
 
@@ -57,6 +76,43 @@ Renderer2D& Graphics2DPlugin::getRenderer() const {
     }
 
     return *renderer;
+}
+
+NodeDrawer2D::Result Graphics2DPlugin::drawTree(nodes2d::NodeTree2D& tree) {
+    return drawer.draw(getRenderer(), tree);
+}
+
+void Graphics2DPlugin::setTexture(const nodes::Component& component, const graphics::Texture& texture) const {
+    if (component.getType() == sprites) {
+        Sprite sprite = SpriteComponent2D::getSprite(component);
+        sprite.texture = texture;
+        SpriteComponent2D::setSprite(component, sprite);
+        return;
+    }
+
+    requireType(component, frames);
+    FrameComponent2D::setTexture(component, texture);
+}
+
+void Graphics2DPlugin::setFont(const nodes::Component& component, std::shared_ptr<text::Font> font) const {
+    requireType(component, texts);
+    TextComponent2D::setFont(component, std::move(font));
+}
+
+const Sprite& Graphics2DPlugin::getSprite(const nodes::Component& component) const {
+    requireType(component, sprites);
+    return SpriteComponent2D::getSprite(component);
+}
+
+void Graphics2DPlugin::setSprite(const nodes::Component& component, const Sprite& sprite) const {
+    requireType(component, sprites);
+    SpriteComponent2D::setSprite(component, sprite);
+}
+
+void Graphics2DPlugin::requireType(const nodes::Component& component, const std::shared_ptr<const nodes::ComponentType>& type) {
+    if (component.getType() != type) {
+        throw std::invalid_argument("This call needs a component of the type \"" + std::string(type->getName()) + "\".");
+    }
 }
 
 } // namespace haylen::graphics2d

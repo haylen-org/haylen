@@ -9,7 +9,6 @@
 #include "graphics/GraphicsPlugin.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
-#include "haylen/2d/nodes/Nodes2DPlugin.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
@@ -48,6 +47,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<timers::TimersPlugin>());
     set.addBuiltIn(std::make_unique<tweens::TweensPlugin>());
     set.addBuiltIn(std::make_unique<graphics::GraphicsPlugin>());
+    set.addBuiltIn(std::make_unique<nodes::NodesPlugin>());
     set.addBuiltIn(std::make_unique<graphics2d::Graphics2DPlugin>());
     set.addBuiltIn(std::make_unique<graphics3d::Graphics3DPlugin>());
     set.addBuiltIn(std::make_unique<content::HttpTransportPlugin>());
@@ -58,9 +58,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(setup)));
     set.addBuiltIn(std::make_unique<graphics::VideoPlugin>());
     set.addBuiltIn(std::make_unique<tiled::TiledPlugin>());
-    set.addBuiltIn(std::make_unique<nodes2d::Nodes2DPlugin>());
     set.addBuiltIn(std::make_unique<gltf::GltfPlugin>());
-    set.addBuiltIn(std::make_unique<nodes::NodesPlugin>());
     set.addBuiltIn(std::make_unique<animation3d::Animation3DPlugin>());
     set.addBuiltIn(std::make_unique<navigation3d::Navigation3DPlugin>());
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());

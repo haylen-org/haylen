@@ -33,7 +33,7 @@ class Animation2DBinding final {
     [[nodiscard]] static haylen::animation2d::SpriteFrame readFrame(lua_State* L, int index, float duration);
     static void pushFrame(lua_State* L, const haylen::animation2d::SpriteFrame& frame);
 
-    // Returns the sprite at the index, or a copy of the sprite a node shows.
+    // Returns the sprite at the index, or a copy of the sprite of a `sprite2d` component.
     [[nodiscard]] static haylen::graphics2d::Sprite readSprite(lua_State* L, int index);
     static int fromGrid(lua_State* L);
     static int fromFrames(lua_State* L);

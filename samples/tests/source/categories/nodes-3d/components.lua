@@ -2,6 +2,7 @@
 local animation3d = require('haylen.animation3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
@@ -126,23 +127,34 @@ function Components:attach()
     animation3d.animator(self.component):addClip(self.spin)
 end
 
--- Every registered component type with its phases and its properties.
+-- Every registered component type of 3D nodes with its phases and its properties.
 function Components.describeTypes()
     local lines = {}
-    for _, type in ipairs(nodes3d.componentTypes()) do
-        local names = {}
-        for _, property in ipairs(type.properties) do
-            names[#names + 1] = property.name
+    for _, type in ipairs(nodes.componentTypes()) do
+        if Components.takes3D(type) then
+            local names = {}
+            for _, property in ipairs(type.properties) do
+                names[#names + 1] = property.name
+            end
+            lines[#lines + 1] = string.format('%s runs in %s and takes %s', type.name, table.concat(type.phases, ' and '), table.concat(names, ', '))
         end
-        lines[#lines + 1] = string.format('%s runs in %s and takes %s', type.name, table.concat(type.phases, ' and '), table.concat(names, ', '))
     end
     return lines
+end
+
+function Components.takes3D(type)
+    for _, dimension in ipairs(type.dimensions) do
+        if dimension == 3 then
+            return true
+        end
+    end
+    return false
 end
 
 -- The engine registers the animator and the bone attachment, each with its phases and properties.
 function Components:checkTypes()
     local found = {}
-    for _, type in ipairs(nodes3d.componentTypes()) do
+    for _, type in ipairs(nodes.componentTypes()) do
         found[type.name] = #type.properties
     end
     local ok = found.animator == 5 and found.boneAttachment == 3

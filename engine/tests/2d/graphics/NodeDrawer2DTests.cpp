@@ -1,0 +1,153 @@
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/NodeDrawer2D.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/2d/particles/EmitterConfig.hpp"
+#include "haylen/2d/particles/Particles2DPlugin.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec4.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/FrameRenderer.hpp"
+#include "support/TestFiles.hpp"
+#include "support/VectorExpectations.hpp"
+
+namespace haylen::graphics2d {
+
+class NodeDrawer2DTest : public ::testing::Test {
+  protected:
+    NodeDrawer2DTest() : fixture({{"content/units/tank.png", png(16, 16)}}) {}
+
+    [[nodiscard]] static std::string png(int width, int height) {
+        const std::vector<std::uint8_t> bytes = test::TestFiles::pngImage(width, height, 0xFFFFFFFFU);
+        return {bytes.begin(), bytes.end()};
+    }
+
+    [[nodiscard]] nodes::NodesPlugin& getNodes() {
+        return fixture.engine().getService<nodes::NodesPlugin>();
+    }
+
+    [[nodiscard]] Graphics2DPlugin& getGraphics() {
+        return fixture.engine().getService<Graphics2DPlugin>();
+    }
+
+    nodes::Component add(const nodes2d::Node2D& node, std::string_view type, const core::Json& options = core::Json::object()) {
+        return node.addComponent(getNodes().getComponentTypes().find(type), options);
+    }
+
+    test::EngineFixture fixture;
+};
+
+TEST_F(NodeDrawer2DTest, DrawsVisibleNodesInOneBatchAndCullsTheOthers) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D row = tree->add({});
+    for (int index = 0; index < 10; ++index) {
+        (void)add(row.add({.position = {static_cast<float>(index) * 400.0F, 0.0F}}), "sprite2d", {{"texture", "units/tank.png"}});
+    }
+
+    const nodes2d::Node2D hidden = tree->add({.visible = false});
+    (void)add(hidden.add({}), "sprite2d", {{"texture", "units/tank.png"}});
+
+    Camera camera;
+    camera.anchor = Camera::Anchor::TopLeft;
+    std::size_t inside = 0;
+    NodeDrawer2D::Result result;
+    // clang-format off
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
+        getGraphics().getRenderer().beginWorld(camera);
+        const math::Rect view = getGraphics().getRenderer().getCanvasBounds();
+        for (int index = 0; index < 10; ++index) {
+            inside += view.intersects(math::Rect::fromCenter({static_cast<float>(index) * 400.0F, 0.0F}, {16.0F, 16.0F})) ? 1U : 0U;
+        }
+
+        result = getGraphics().drawTree(*tree);
+    });
+    // clang-format on
+
+    EXPECT_GT(inside, 0U);
+    EXPECT_LT(inside, 10U);
+    EXPECT_EQ(result.drawn, inside);
+    EXPECT_EQ(result.culled, 10U - inside);
+    EXPECT_EQ(stats.sprites, inside);
+    EXPECT_EQ(stats.drawCalls, 1U);
+}
+
+// A texture made in code shows until the settings name a path again, and the sprite that an animation shows writes its source back into the settings.
+TEST_F(NodeDrawer2DTest, ShowsTexturesAndSpritesThatCodeGives) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D node = tree->add({.name = "tank"});
+    nodes::Component sprite = add(node, "sprite2d", {{"texture", "units/tank.png"}, {"filter", "linear"}});
+    EXPECT_EQ(getGraphics().getSprite(sprite).texture.getOptions().filter, graphics::Texture::Filter::Linear);
+
+    const graphics::Texture made = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4));
+    getGraphics().setTexture(sprite, made);
+    EXPECT_EQ(getGraphics().getSprite(sprite).texture, made);
+
+    Sprite shown = getGraphics().getSprite(sprite);
+    shown.source = {1.0F, 2.0F, 3.0F, 2.0F};
+    getGraphics().setSprite(sprite, shown);
+    const math::Vec4 source = sprite.get("source").getVec4();
+    EXPECT_EQ(source, (math::Vec4{1.0F, 2.0F, 3.0F, 2.0F}));
+
+    const nodes::Component text = add(tree->add({}), "text2d", {{"text", "Tank"}});
+    try {
+        getGraphics().setSprite(text, shown);
+        FAIL() << "A text component took a sprite.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "This call needs a component of the type \"sprite2d\".");
+    }
+
+    EXPECT_THROW(getGraphics().setFont(text, nullptr), std::invalid_argument);
+}
+
+TEST_F(NodeDrawer2DTest, RefusesFramesThatTheirTextureCannotCut) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D node = tree->add({});
+    EXPECT_THROW((void)add(node, "frame2d", {{"texture", "units/tank.png"}, {"size", {-1.0F, 4.0F}}}), std::invalid_argument);
+    EXPECT_THROW((void)add(node, "frame2d", {{"texture", "units/tank.png"}, {"borders", {10.0F, 10.0F, 10.0F, 10.0F}}}), std::invalid_argument);
+    EXPECT_TRUE(node.getComponents().empty());
+
+    const nodes::Component frame = add(node, "frame2d", {{"texture", "units/tank.png"}, {"borders", {4.0F, 4.0F, 4.0F, 4.0F}}, {"size", {64.0F, 32.0F}}});
+    EXPECT_TRUE(frame.isValid());
+}
+
+// The particles of an emitter are born at the world place of their node and advance with the frames while the node is on.
+TEST_F(NodeDrawer2DTest, PlaysParticlesAtTheirNode) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D parent = tree->add({.position = {50.0F, 20.0F}});
+    nodes2d::Node2D node = parent.add({.position = {5.0F, 0.0F}});
+    const nodes::Component particles = add(node, "particles2d");
+    particles2d::Particles2DPlugin& plugin = fixture.engine().getService<particles2d::Particles2DPlugin>();
+    plugin.setEmitter(particles, {.rate = 600.0F});
+    fixture.frames(10);
+
+    const std::shared_ptr<particles2d::Emitter> emitter = plugin.getEmitter(particles);
+    ASSERT_NE(emitter, nullptr);
+    EXPECT_GT(emitter->getCount(), 0U);
+    test::VectorExpectations::expectNear(emitter->position, {55.0F, 20.0F});
+
+    node.setEnabled(false);
+    const std::size_t count = emitter->getCount();
+    fixture.frames(10);
+    EXPECT_EQ(emitter->getCount(), count);
+}
+
+} // namespace haylen::graphics2d

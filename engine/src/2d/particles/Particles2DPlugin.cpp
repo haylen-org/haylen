@@ -3,8 +3,10 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "ParticlesComponent2D.hpp"
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -16,6 +18,8 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 
 namespace haylen::particles2d {
 
@@ -23,6 +27,7 @@ void Particles2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.particles2d");
     definition.setName("2D particles");
     definition.provide(*this);
+    definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Particles2DPlugin::requestFrames>(core::Stages::kPlatform);
 }
 
@@ -100,6 +105,12 @@ void Particles2DPlugin::start(core::Engine& engine) {
         .finalize = [](std::shared_ptr<ImageShape> shape, const assets::Manager::Request&) { return shape; },
     }, getLifetime());
     // clang-format on
+
+    // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
+    particles = std::make_shared<ParticlesComponent2D>(engine.getTypes(), engine.getAssets(), engine.getJobs());
+    if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
+        plugin->getComponentTypes().add(particles);
+    }
 }
 
 void Particles2DPlugin::stop(core::Engine&) {
@@ -128,6 +139,32 @@ void Particles2DPlugin::track(const std::shared_ptr<System>& system) {
 
 void Particles2DPlugin::track(const std::shared_ptr<Trail>& trail) {
     trails.add(trail);
+}
+
+void Particles2DPlugin::setEffect(const nodes::Component& component, std::shared_ptr<const Effect> effect) const {
+    requireType(component);
+    ParticlesComponent2D::setEffect(component, std::move(effect));
+}
+
+void Particles2DPlugin::setEmitter(const nodes::Component& component, const EmitterConfig& config) const {
+    requireType(component);
+    ParticlesComponent2D::setEmitter(component, config);
+}
+
+std::shared_ptr<System> Particles2DPlugin::getSystem(const nodes::Component& component) const {
+    requireType(component);
+    return ParticlesComponent2D::getEntry(component).system;
+}
+
+std::shared_ptr<Emitter> Particles2DPlugin::getEmitter(const nodes::Component& component) const {
+    requireType(component);
+    return ParticlesComponent2D::getEntry(component).emitter;
+}
+
+void Particles2DPlugin::requireType(const nodes::Component& component) const {
+    if (component.getType() != particles) {
+        throw std::invalid_argument("This call needs a component of the type \"particles2d\".");
+    }
 }
 
 } // namespace haylen::particles2d

@@ -1,0 +1,127 @@
+#include "2d/graphics/FrameComponent2D.hpp"
+
+#include <stdexcept>
+#include <utility>
+
+#include "2d/graphics/NodeTextures2D.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/math/Insets.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/NodeTree.hpp"
+
+namespace haylen::graphics2d {
+
+FrameComponent2D::FrameComponent2D(core::TypeRegistry& types, assets::Manager& manager) : ComponentType(types.add<Settings>()), assets(manager) {}
+
+void FrameComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
+    const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
+    const core::TypeDescriptor::Flags animated{.serialize = true, .animate = true, .inspect = true};
+    type.name("FrameComponent2D");
+    type.field<&Settings::texture>("texture", {.flags = saved});
+    type.field<&Settings::filter>("filter", {.flags = saved});
+    type.field<&Settings::wrap>("wrap", {.flags = saved});
+    type.field<&Settings::source>("source", {.flags = saved});
+    type.field<&Settings::borders>("borders", {.flags = saved});
+    type.field<&Settings::fill>("fill", {.flags = saved});
+    type.field<&Settings::size>("size", {.flags = animated});
+    type.field<&Settings::pivot>("pivot", {.flags = saved});
+    type.field<&Settings::color>("color", {.flags = animated});
+    type.field<&Settings::borderScale>("borderScale", {.flags = animated});
+    type.field<&Settings::layer>("layer", {.flags = saved});
+}
+
+void FrameComponent2D::setTexture(const nodes::Component& component, const graphics::Texture& value) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    static_cast<Pool&>(place.pool).setTexture(place.index, value);
+}
+
+std::unique_ptr<nodes::ComponentPool> FrameComponent2D::createPool(nodes::NodeTree&) const {
+    return std::make_unique<Pool>(*this, assets);
+}
+
+FrameComponent2D::Pool::Pool(const FrameComponent2D& frameType, assets::Manager& manager) : DrawablePool2D(frameType), assets(manager) {}
+
+void FrameComponent2D::Pool::add(const nodes::Node&) {
+    entries.emplace_back();
+}
+
+void FrameComponent2D::Pool::remove(std::size_t index) {
+    if (index != entries.size() - 1) {
+        entries[index] = std::move(entries.back());
+    }
+
+    entries.pop_back();
+}
+
+void FrameComponent2D::Pool::apply(std::size_t index) {
+    Entry& entry = entries[index];
+    const Settings& settings = entry.settings;
+    if (!(settings.size.x >= 0.0F && settings.size.y >= 0.0F && settings.borderScale > 0.0F)) {
+        throw std::invalid_argument("A frame component needs a size of at least 0 and a positive border scale.");
+    }
+
+    NodeTextures2D::resolve(assets, entry.slice.texture, settings.texture, settings.filter, settings.wrap);
+    cut(entry);
+}
+
+// A frame without a texture cuts nothing and draws nothing.
+void FrameComponent2D::Pool::cut(Entry& entry) {
+    const Settings& settings = entry.settings;
+    if (!entry.slice.texture.isValid()) {
+        return;
+    }
+
+    const math::Rect source{settings.source.x, settings.source.y, settings.source.z, settings.source.w};
+    const math::Insets borders{.left = settings.borders.x, .top = settings.borders.y, .right = settings.borders.z, .bottom = settings.borders.w};
+    NineSlice slice = NineSlice::fromBorders(entry.slice.texture, source, borders);
+    slice.fill = settings.fill;
+    entry.slice = std::move(slice);
+}
+
+void FrameComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
+    Entry copied = entries[index];
+    entries.push_back(std::move(copied));
+}
+
+void FrameComponent2D::Pool::run(Phase, const Batch&) {}
+
+void FrameComponent2D::Pool::setTexture(std::size_t index, const graphics::Texture& value) {
+    Entry& entry = entries[index];
+    entry.slice.texture = value;
+    NodeTextures2D::describe(value, entry.settings.texture, entry.settings.filter, entry.settings.wrap);
+    cut(entry);
+}
+
+std::optional<math::Rect> FrameComponent2D::Pool::getBounds(std::size_t index) const {
+    const Entry& entry = entries[index];
+    if (!entry.slice.isValid()) {
+        return std::nullopt;
+    }
+
+    const Settings& settings = entry.settings;
+    return math::Rect{-settings.pivot.x * settings.size.x, -settings.pivot.y * settings.size.y, settings.size.x, settings.size.y};
+}
+
+// Every piece of the frame is a sprite turned with the node, so frames turn and scale like sprites.
+void FrameComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) {
+    const Entry& entry = entries[index];
+    if (!entry.slice.isValid()) {
+        return;
+    }
+
+    const Settings& settings = entry.settings;
+    const math::Rect area{-settings.pivot.x * settings.size.x, -settings.pivot.y * settings.size.y, settings.size.x, settings.size.y};
+    patches.clear();
+    entry.slice.layout(area, settings.borderScale, patches);
+    const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world.transform);
+    pieces.clear();
+    for (const NineSlice::Patch& patch : patches) {
+        pieces.push_back({.position = world.transform.apply(patch.area.getCenter()), .size = patch.area.getSize() * placement.scale, .source = patch.source, .rotation = placement.rotation, .color = settings.color * world.color});
+    }
+
+    renderer.drawBatch(entry.slice.texture, pieces, {.layer = settings.layer + world.layer, .depth = world.depth, .sortOffset = world.sortOffset});
+}
+
+} // namespace haylen::graphics2d

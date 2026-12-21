@@ -1,10 +1,16 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 
+#include <memory>
+
+#include "2d/nodes/ListenerComponent2D.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/nodes/Prefab.hpp"
 
 namespace haylen::nodes {
 
@@ -12,6 +18,7 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.nodes");
     definition.setName("Nodes");
     definition.provide(*this);
+    definition.require(audio::Audio::kService, audioObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NodesPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&NodesPlugin::fixedUpdate>(core::Stages::kFixedUpdate);
     definition.hook<&NodesPlugin::update>(core::Stages::kUpdate);
@@ -20,6 +27,23 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
 
 void NodesPlugin::start(core::Engine& engine) {
     clock = &engine.getClock();
+
+    // clang-format off
+    engine.getAssets().addType<std::shared_ptr<Prefab>, std::shared_ptr<Prefab>, Prefab>({
+        .name = "prefab",
+        .extensions = {".prefab"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) {
+            return std::make_shared<Prefab>(Prefab::parse(core::Json::parse(request.bytes.begin(), request.bytes.end())));
+        },
+        .finalize = [](std::shared_ptr<Prefab> decoded, const assets::Manager::Request&) { return decoded; },
+    }, getLifetime());
+    // clang-format on
+
+    // The listener of 2D nodes places the listener of whichever audio the app runs, and an app without audio has none.
+    if (audio::Audio* sound = engine.findService<audio::Audio>()) {
+        types.add(std::make_shared<nodes2d::ListenerComponent2D>(engine.getTypes(), *sound));
+    }
 }
 
 void NodesPlugin::stop(core::Engine&) {

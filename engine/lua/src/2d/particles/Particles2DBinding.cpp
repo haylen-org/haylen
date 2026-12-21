@@ -28,6 +28,7 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "nodes/ComponentBinding.hpp"
 
 namespace haylen::lua {
 
@@ -1049,12 +1050,45 @@ int Particles2DBinding::shapeHeight(lua_State* L) {
     return 1;
 }
 
+int Particles2DBinding::setComponentEffect(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().setEffect(component, lua::Userdata::checkShared<haylen::particles2d::Effect>(L, 2));
+    return 0;
+}
+
+// Plays the particles of one emitter with `setEmitter(component, options)`, which take the options of `newEmitter`.
+int Particles2DBinding::setComponentEmitter(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    const haylen::particles2d::EmitterConfig config = readConfig(L, 2, {}, {});
+    lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().setEmitter(component, config);
+    return 0;
+}
+
+int Particles2DBinding::componentSystem(lua_State* L) {
+    std::shared_ptr<haylen::particles2d::System> system = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().getSystem(lua::Userdata::check<haylen::nodes::Component>(L, 1));
+    if (!system) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Userdata::emplace<haylen::particles2d::System>(L, std::move(system));
+    return 1;
+}
+
+int Particles2DBinding::componentEmitter(lua_State* L) {
+    std::shared_ptr<haylen::particles2d::Emitter> emitter = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().getEmitter(lua::Userdata::check<haylen::nodes::Component>(L, 1));
+    if (!emitter) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Userdata::emplace<haylen::particles2d::Emitter>(L, std::move(emitter));
+    return 1;
+}
+
 int Particles2DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newEmitter", &lua::Binding::native<&newEmitter>},
-        {"newSystem", &lua::Binding::native<&newSystem>},
-        {"newTrail", &lua::Binding::native<&newTrail>},
-        {nullptr, nullptr},
+        {"newEmitter", &lua::Binding::native<&newEmitter>}, {"newSystem", &lua::Binding::native<&newSystem>}, {"newTrail", &lua::Binding::native<&newTrail>}, {"setEffect", &lua::Binding::native<&setComponentEffect>}, {"setEmitter", &lua::Binding::native<&setComponentEmitter>}, {"system", &lua::Binding::native<&componentSystem>}, {"emitter", &lua::Binding::native<&componentEmitter>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

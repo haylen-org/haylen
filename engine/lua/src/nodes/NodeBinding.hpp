@@ -1,0 +1,171 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/Node.hpp"
+#include "haylen/nodes/NodeTree.hpp"
+#include "nodes/ComponentBinding.hpp"
+#include "runtime/Owners.hpp"
+
+namespace haylen::lua::nodes {
+
+// The parts of the trees and nodes of Lua that both dimensions share: the trees of the state, the data tables and the listeners of nodes, and the members of every tree and node, which the module of each dimension adds to its classes next to its own.
+class NodeBinding final {
+  public:
+    // How the module of a dimension pushes and finds the userdata of its nodes and trees, which it hands over as it installs.
+    struct Classes {
+        void (*emplaceNode)(lua_State* L, const haylen::nodes::Node& node) = nullptr;
+        haylen::nodes::Node* (*testNode)(lua_State* L, int index) = nullptr;
+        haylen::nodes::NodeTree* (*testTree)(lua_State* L, int index) = nullptr;
+    };
+
+    // Builds a node of a dimension from the table of its properties at the index under the parent, or at the root for an invalid parent. It reads the keys of its dimension with `name`, `enabled` and `tags` and refuses any other key but those of `kAddedFields`.
+    using Builder = haylen::nodes::Node (*)(lua_State* L, haylen::nodes::NodeTree& tree, const haylen::nodes::Node& parent, int table);
+
+    // The keys of a table of properties that every dimension reads, and those that this class reads after the builder made the node.
+    static constexpr std::array<std::string_view, 3> kCommonFields{"name", "enabled", "tags"};
+    static constexpr std::array<std::string_view, 3> kAddedFields{"data", "components", "children"};
+
+    // Takes the classes of a dimension and installs the registry of trees and the `Component` class once.
+    static void install(lua_State* L, haylen::nodes::Dimension dimension, const Classes& classes);
+
+    // Registers the tree whose userdata lies on top of the stack, so its nodes find it, the data tables of its nodes follow them and the copy of a node takes a copy of its table.
+    static void addTree(lua_State* L, haylen::nodes::NodeTree& tree);
+
+    // Return the tree or the node of either dimension at the index, and throw `std::invalid_argument` for another value.
+    [[nodiscard]] static haylen::nodes::NodeTree& checkTree(lua_State* L, int index);
+    [[nodiscard]] static haylen::nodes::Node& checkNode(lua_State* L, int index);
+
+    // Pushes the userdata of a node in the class of its dimension, or nil for a node that is gone.
+    static void pushNode(lua_State* L, const haylen::nodes::Node& node);
+
+    // Builds the node of the table of properties at index 2 under the tree or the node at index 1, which must be of the dimension of the builder, with its data, components and children, and pushes it.
+    static int add(lua_State* L, haylen::nodes::Dimension dimension, Builder builder);
+
+    // Reads a list of nodes of a dimension.
+    template <typename NodeType> [[nodiscard]] static std::vector<NodeType> readNodes(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const auto count = static_cast<std::size_t>(lua_rawlen(L, index));
+        std::vector<NodeType> nodes;
+        nodes.reserve(count);
+        for (std::size_t place = 1; place <= count; ++place) {
+            lua_rawgeti(L, index, static_cast<lua_Integer>(place));
+            nodes.push_back(lua::Userdata::check<NodeType>(L, -1));
+            lua_pop(L, 1);
+        }
+
+        return nodes;
+    }
+
+    // Add the members that every tree and every node has to the class of a dimension.
+    template <typename TreeType> static void addTreeMembers(lua::ClassBuilder<TreeType>& builder) {
+        builder.function("find", &lua::Binding::native<&treeFind>).function("findByKey", &lua::Binding::native<&treeFindByKey>).function("roots", &lua::Binding::native<&treeRoots>).function("findTagged", &lua::Binding::native<&treeFindTagged>).function("load", &lua::Binding::native<&treeLoad>).function("instantiate", &lua::Binding::native<&treeInstantiate>).function("update", &lua::Binding::native<&treeUpdate>).function("clear", &lua::Binding::native<&treeClear>).property("size", &lua::Binding::native<&treeSize>).property("updatedCount", &lua::Binding::native<&treeUpdatedCount>).property("componentCount", &lua::Binding::native<&treeComponentCount>).property("processMode", &lua::Binding::native<&treeGetProcessMode>, &lua::Binding::native<&treeSetProcessMode>).function("on", &lua::Binding::native<&treeOn>).meta("__eq", &lua::Userdata::equal<TreeType>);
+    }
+    template <typename NodeType> static void addNodeMembers(lua::ClassBuilder<NodeType>& builder) {
+        builder.property("name", &lua::Binding::native<&nodeGetName>, &lua::Binding::native<&nodeSetName>).property("enabled", &lua::Binding::native<&nodeGetEnabled>, &lua::Binding::native<&nodeSetEnabled>).property("parent", &lua::Binding::native<&nodeGetParent>, &lua::Binding::native<&nodeSetParentProperty>).property("tags", &lua::Binding::native<&nodeTags>).property("data", &lua::Binding::native<&nodeData>).property("valid", &lua::Binding::native<&nodeValid>).property("key", &lua::Binding::native<&nodeKey>).property("path", &lua::Binding::native<&nodePath>).property("childCount", &lua::Binding::native<&nodeChildCount>).property("worldEnabled", &lua::Binding::native<&nodeWorldEnabled>).function("find", &lua::Binding::native<&nodeFind>).function("children", &lua::Binding::native<&nodeChildren>).function("clone", &lua::Binding::native<&nodeClone>).function("setParent", &lua::Binding::native<&nodeSetParent>).function("addTag", &lua::Binding::native<&nodeAddTag>).function("removeTag", &lua::Binding::native<&nodeRemoveTag>).function("hasTag", &lua::Binding::native<&nodeHasTag>).function("save", &lua::Binding::native<&nodeSave>).function("destroy", &lua::Binding::native<&nodeDestroy>).function("on", &lua::Binding::native<&nodeOn>).function("addComponent", &lua::Binding::native<&ComponentBinding::addComponent>).function("component", &lua::Binding::native<&ComponentBinding::component>).function("components", &lua::Binding::native<&ComponentBinding::components>).function("removeComponent", &lua::Binding::native<&ComponentBinding::removeComponent>).function("saveComponents", &lua::Binding::native<&ComponentBinding::saveComponents>).function("loadComponents", &lua::Binding::native<&ComponentBinding::loadComponents>).meta("__eq", &lua::Userdata::equal<NodeType>);
+    }
+
+  private:
+    static constexpr std::array<std::string_view, 1> kParentFields{"parent"};
+    static constexpr std::array<std::string_view, 2> kInstanceFields{"parent", "overrides"};
+    static constexpr std::array<std::string_view, 1> kSetParentFields{"keepWorld"};
+
+    // The trees of the state by their address, held weakly, so a node that C++ hands out finds the userdata of its tree.
+    static constexpr const char* kTrees = "haylen.nodeTrees";
+
+    // The state of the Lua call that changes a tree, where the listeners that the change wakes run, so an error reaches the caller.
+    inline static lua_State* calling = nullptr;
+
+    // The classes of each dimension, by the dimension less two.
+    inline static std::array<Classes, 2> classes{};
+
+    // Points `calling` at a state while it lives, and back at the state before it.
+    class CallScope final {
+      public:
+        explicit CallScope(lua_State* L) noexcept : previous(calling) {
+            calling = L;
+        }
+        ~CallScope() {
+            calling = previous;
+        }
+
+        CallScope(const CallScope&) = delete;
+        CallScope& operator=(const CallScope&) = delete;
+
+      private:
+        lua_State* previous;
+    };
+
+    [[nodiscard]] static const Classes& getClasses(haylen::nodes::Dimension dimension) noexcept;
+    [[nodiscard]] static haylen::nodes::NodeTree* testTree(lua_State* L, int index);
+
+    // Pushes the userdata of a tree, and returns `false` without pushing when the state holds none for it.
+    static bool pushTree(lua_State* L, const haylen::nodes::NodeTree* tree);
+    static void pushNodes(lua_State* L, const std::vector<haylen::nodes::Node>& nodes);
+
+    // Reads the optional parent of the options at the index, a node of the tree or `nil` for the root.
+    [[nodiscard]] static haylen::nodes::Node readParent(lua_State* L, int options);
+
+    // Pushes the data tables of a tree, creating them when asked, and returns whether it pushed them.
+    static bool pushDataTables(lua_State* L, const haylen::nodes::NodeTree* tree, bool create);
+    static void forgetData(lua_State* L, const haylen::nodes::NodeTree* tree, std::uint64_t key);
+    static void copyData(lua_State* L, const haylen::nodes::NodeTree* tree, std::uint64_t source, std::uint64_t copy);
+
+    // Gives every node of the subtree whose data Lua read the data of its table, so a description holds what Lua changed.
+    static void storeData(lua_State* L, const haylen::nodes::Node& root);
+
+    // Builds the node of a table of properties and its children, leaving the node on the stack.
+    static haylen::nodes::Node addNode(lua_State* L, haylen::nodes::NodeTree& tree, const haylen::nodes::Node& parent, int properties, Builder builder, haylen::nodes::Node& built);
+
+    // Calls a listener with a node: on the Lua call that changed the tree, so an error reaches its caller, or reported from the main thread.
+    static void callListener(const lua::Owners::Function& function, lua_State* main, const haylen::nodes::Node& subject);
+
+    static int treeFind(lua_State* L);
+    static int treeFindByKey(lua_State* L);
+    static int treeRoots(lua_State* L);
+    static int treeFindTagged(lua_State* L);
+    static int treeLoad(lua_State* L);
+    static int treeInstantiate(lua_State* L);
+    static int treeUpdate(lua_State* L);
+    static int treeClear(lua_State* L);
+    static int treeSize(lua_State* L);
+    static int treeUpdatedCount(lua_State* L);
+    static int treeComponentCount(lua_State* L);
+    static int treeGetProcessMode(lua_State* L);
+    static int treeSetProcessMode(lua_State* L);
+    static int treeOn(lua_State* L);
+
+    static int nodeGetName(lua_State* L);
+    static int nodeSetName(lua_State* L);
+    static int nodeGetEnabled(lua_State* L);
+    static int nodeSetEnabled(lua_State* L);
+    static int nodeGetParent(lua_State* L);
+    static int nodeSetParentProperty(lua_State* L);
+    static int nodeTags(lua_State* L);
+    static int nodeData(lua_State* L);
+    static int nodeValid(lua_State* L);
+    static int nodeKey(lua_State* L);
+    static int nodePath(lua_State* L);
+    static int nodeChildCount(lua_State* L);
+    static int nodeWorldEnabled(lua_State* L);
+    static int nodeFind(lua_State* L);
+    static int nodeChildren(lua_State* L);
+    static int nodeClone(lua_State* L);
+    static int nodeSetParent(lua_State* L);
+    static int nodeAddTag(lua_State* L);
+    static int nodeRemoveTag(lua_State* L);
+    static int nodeHasTag(lua_State* L);
+    static int nodeSave(lua_State* L);
+    static int nodeDestroy(lua_State* L);
+    static int nodeOn(lua_State* L);
+};
+
+} // namespace haylen::lua::nodes

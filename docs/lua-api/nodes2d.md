@@ -1,6 +1,6 @@
 # 📖 `haylen.nodes2d`
 
-The module `haylen.nodes2d` keeps retained trees of 2D nodes, for objects made of parts that move together. The [nodes guide](../2d/nodes.md) explains how a tree works, when to use one and how nodes work with physics, tweens, animation and particles.
+The module `haylen.nodes2d` keeps retained trees of 2D nodes, for objects made of parts that move together. The [nodes guide](../2d/nodes.md) explains how a tree works, when to use one and how nodes work with components, tweens, animation and particles. The descriptions, prefabs and components that trees of both dimensions share belong to [`haylen.nodes`](nodes.md).
 
 ```lua
 local nodes2d = require('haylen.nodes2d')
@@ -13,16 +13,13 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`nodes2d.newTree()`](#nodes2dnewtree) | An empty tree of nodes | [NodeTree2D](#nodetree2d) |
-| [`nodes2d.newPrefab(description)`](#nodes2dnewprefabdescription) | A prefab of a description | [Prefab](#prefab) |
-| [`nodes2d.save(node)`](#nodes2dsavenode) | The description of a node and its descendants | [Descriptions](#descriptions) |
 
-## Descriptions
+## Descriptions of 2D nodes
 
-A description is a table, or the JSON of a `.prefab` file, with the local state of a node, what it shows and its `children`. These are its keys:
+A [description](nodes.md#descriptions) of 2D nodes names the `dimension` `2` at its root, and its nodes take these keys of their local state, besides the keys that every description takes:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `name` | string | `''` | The name that paths and `find` use. |
 | `x`, `y` | number | `0` | The position relative to the parent. |
 | `rotation` | number | `0` | The rotation in radians. |
 | `scaleX`, `scaleY` | number | `1` | The scale. |
@@ -30,98 +27,134 @@ A description is a table, or the JSON of a `.prefab` file, with the local state 
 | `visible` | boolean | `true` | Whether the node and its descendants show. |
 | `layer` | integer | `0` | Added to the layers of the ancestors. |
 | `depth`, `sortOffset` | number | `0` | Added to the depth and the sort offset of what the node shows. |
-| `sprite` | table | none | A sprite: `texture` (its package path), `filter`, `wrap`, `source` (`[x, y, width, height]`), `x`, `y`, `width`, `height`, `scaleX`, `scaleY`, `pivotX`, `pivotY`, `rotation`, `color`, `flipHorizontal`, `flipVertical` and `layer`. |
-| `text` | table | none | A block of text: `text`, `font` (a package path, the default font when absent), `size`, `color`, `outlineWidth`, `outlineColor`, `shadowOffset` (`[x, y]`), `shadowColor`, `shadowBlur`, `align`, `maxWidth`, `maxHeight`, `minScale`, `wrap`, `lineSpacing`, `lineHeight` (`'natural'` or `'uniform'`), `anchor` (`[x, y]`) and `layer`. The key `minScale` fits the text into its box as the [text style](graphics2d.md#graphics2ddrawtextfont-text-x-y-style) describes. |
-| `frame` | table | none | A nine-slice frame: `texture`, `filter`, `wrap`, `source`, `borders` (`[left, top, right, bottom]`), `fill`, `width`, `height`, `pivotX`, `pivotY`, `color`, `borderScale` and `layer`. |
-| `particles` | string | none | The package path of a `.particles` effect file. |
-| `children` | list | none | The descriptions of the children, in order. A description nests up to 64 levels of nodes. |
-
-A node shows at most one of `sprite`, `text`, `frame` and `particles`.
 
 ```json
 {
+    "dimension": 2,
     "name": "tank",
-    "sprite": {"texture": "units/tank.png", "filter": "linear", "pivotY": 0.7},
+    "components": {"sprite2d": {"texture": "units/tank.png", "filter": "linear", "pivot": [0.5, 0.7]}},
     "children": [
-        {"name": "turret", "y": -8, "sprite": {"texture": "units/turret.png", "filter": "linear", "pivotX": 0.2}},
-        {"name": "label", "y": -60, "text": {"text": "Tank", "size": 18, "anchor": [0.5, 1]}},
-        {"name": "smoke", "x": -30, "particles": "effects/smoke.particles"}
+        {"name": "turret", "y": -8, "components": {"sprite2d": {"texture": "units/turret.png", "filter": "linear", "pivot": [0.2, 0.5]}}},
+        {"name": "label", "y": -60, "components": {"text2d": {"text": "Tank", "size": 18, "anchor": [0.5, 1]}}},
+        {"name": "smoke", "x": -30, "components": {"particles2d": {"effect": "effects/smoke.particles"}}}
     ]
 }
 ```
 
-### nodes2d.save(node)
+## Components of 2D nodes
 
-Returns the [description](#descriptions) of a node and its descendants as a table. The functions `tree:load` and `nodes2d.newPrefab` read it back, and the `json` module of Varn writes it to a file. Values equal to their defaults are left out. A texture appears by the package path it was loaded from, a font by the path its description gave and particles by the path of their effect file.
+The engine registers these [component types](nodes.md#component) for 2D nodes. The first four belong to the group `drawable2d` of what a node shows, so a node holds at most one of them. A texture, a font and an effect load by their package paths, and the functions of [`haylen.graphics2d`](graphics2d.md#components-of-nodes) and [`haylen.particles2d`](particles2d.md#particles-of-nodes) hand a component what code made.
 
-Content made in code has no path, so it cannot be saved. It raises one of these errors, which name the node:
+### sprite2d
 
-- `The node "<path>" shows a texture that no package path names, so it cannot be saved.`
-- `The node "<path>" shows text in a font that no package path names, so it cannot be saved.`
-- `The node "<path>" shows a frame of separate pieces, which only a source and borders describe, so it cannot be saved.`
-- `The node "<path>" shows particles that no effect file names, so it cannot be saved.`
+A sprite placed at its node, whose world transform turns, scales and moves it, whose world color multiplies its color and whose world layer adds to its own.
 
-A node whose subtree is more than 64 levels deep raises `The description of the node "<path>" nests deeper than 64 levels.`, which names the first node too deep.
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `texture` | string | `''` | The package path of the texture, empty for a texture that code gave. |
+| `filter`, `wrap` | string | `'nearest'`, `'clamp'` | The filter and the wrap of the texture. |
+| `source` | Vec4 | all of the texture | The `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is `0`. |
+| `position` | Vec2 | `(0, 0)` | The offset of the sprite in its node. |
+| `size` | Vec2 | the size of the source | The size, the size of the source when it is `0`. |
+| `scale` | Vec2 | `(1, 1)` | The scale in its node. |
+| `pivot` | Vec2 | `(0.5, 0.5)` | The point of the sprite at its position, from `0` to `1`. |
+| `rotation` | number | `0` | The rotation in its node, in radians. |
+| `color`, `flash` | color | white, transparent | The color, and the color that the sprite flashes toward. |
+| `flipHorizontal`, `flipVertical` | boolean | `false` | Whether the sprite mirrors. |
+| `layer` | integer | `0` | The layer, which the world layer of the node adds to. |
+
+### text2d
+
+A block of text in a font at its node, whose world color multiplies the colors of the text, its outline and its shadow. The properties have the meanings of the [text style](graphics2d.md#graphics2ddrawtextfont-text-x-y-style).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `font` | string | `''` | The package path of the font, the default font of the engine when it is empty. |
+| `text` | string | `''` | The text. |
+| `size` | number | `32` | The size of the font. |
+| `color`, `outlineColor`, `shadowColor` | color | white, black, transparent | The colors of the text, its outline and its shadow. |
+| `outlineWidth`, `shadowBlur` | number | `0` | The width of the outline and the blur of the shadow. |
+| `shadowOffset` | Vec2 | `(0, 0)` | The offset of the shadow. |
+| `align` | string | `'start'` | The alignment of the lines. |
+| `maxWidth`, `maxHeight` | number | `0` | The box that the text wraps and fits in, none for `0`. |
+| `minScale` | number | `1` | The smallest scale that fits the text into its box. |
+| `wrap` | boolean | `true` | Whether the text wraps at `maxWidth`. |
+| `lineSpacing` | number | `1.2` | The spacing of the lines. |
+| `lineHeight` | string | `'natural'` | The height of the lines, `'natural'` or `'uniform'`. |
+| `anchor` | Vec2 | `(0, 0)` | The point of the block at the node, from `0` to `1`. |
+| `layer` | integer | `0` | The layer, which the world layer of the node adds to. |
+
+### frame2d
+
+A nine-slice frame of a size around its pivot, whose pieces turn and scale with its node. A size below `0` or a border scale that is not positive raises `A frame component needs a size of at least 0 and a positive border scale.`, and borders that do not fit the source raise the error of [`graphics2d.newNineSlice`](graphics2d.md#nineslice).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `texture` | string | `''` | The package path of the texture, empty for a texture that code gave. |
+| `filter`, `wrap` | string | `'nearest'`, `'clamp'` | The filter and the wrap of the texture. |
+| `source` | Vec4 | all of the texture | The part of the texture that the borders cut. |
+| `borders` | Vec4 | `(0, 0, 0, 0)` | The `left`, `top`, `right` and `bottom` borders in texture pixels. |
+| `fill` | string | `'stretch'` | How the middle fills, `'stretch'` or `'tile'`. |
+| `size` | Vec2 | `(0, 0)` | The size of the frame. |
+| `pivot` | Vec2 | `(0.5, 0.5)` | The point of the frame at its node. |
+| `color` | color | white | The color. |
+| `borderScale` | number | `1` | The scale of the borders. |
+| `layer` | integer | `0` | The layer, which the world layer of the node adds to. |
+
+### particles2d
+
+The particles of an effect or of one emitter, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. The draw never leaves them out. A clone of the node plays particles of its own.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `effect` | string | `''` | The package path of the `.particles` effect file, empty for particles that code gave. |
+
+### listener2d
+
+Places the listener of the audio at the world position of its node after the scenes update, with its right along the world rotation of the node, whichever mixer the app plays through. A tree places the listener from one node in a frame, the first whose listener is on. The engine registers it when the app has audio.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `doppler` | boolean | `true` | Whether the listener measures the speed of its node for the Doppler effect. |
 
 ```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local json = require('json')
 local nodes2d = require('haylen.nodes2d')
 
 local tree = nodes2d.newTree()
-local flag = tree:add({name = 'flag', x = 40, sprite = graphics2d.newSprite(assets.texture('props/flag.png'))})
-print(json.encode(nodes2d.save(flag)))
+local hero = tree:add({name = 'hero', x = 200, y = 300, components = {listener2d = {}}})
+local sword = hero:add({name = 'sword', x = 24, components = {sprite2d = {texture = 'items/sword.png', pivot = {0, 0.5}}}})
+sword:component('sprite2d'):set('flipHorizontal', true)
 ```
-
-### Errors of descriptions
-
-Every error names the node by its path of names, written here as `<path>`, and the key at fault, written as `<key>`. A key of a sprite, text or frame names its part too, such as `The key "fill" of the frame of the node "<path>"`.
-
-- `The description of the node "<path>" must be an object.` and `The sprite of the node "<path>" must be an object.`, with `text` and `frame` in place of `sprite`.
-- `The key "<key>" of the node "<path>" is unknown.`
-- `The key "<key>" of the node "<path>" must be <kind>.` for a value of the wrong type, where `<kind>` is `a number`, `an integer from -2147483648 to 2147483647` for a `layer`, `true or false`, `a string`, `a color such as "#FFFFFFFF"`, `a list of two numbers` or `a list of four numbers: x, y, width and height`.
-- `The key "filter" of the sprite of the node "<path>" must be "nearest" or "linear".` and `The key "wrap" of the sprite of the node "<path>" must be "clamp", "repeat" or "mirror".`, the same for frames.
-- `The key "children" of the node "<path>" must be a list of descriptions.`
-- `The option "<option>" of "<function>" is invalid: <reason>.` for a `data` or a `children` of a Lua table that is not a table, such as `The option "data" of "<function>" is invalid: table expected, got string.`.
-- `The description of the node "<path>" nests deeper than 64 levels.` for a node below 64 levels of descriptions.
-- `The node "<path>" shows more than one of "sprite", "text", "frame" and "particles".`
-- `The sprite of the node "<path>" needs the path of its texture.` and `The frame of the node "<path>" needs the path of its texture.`
-- `The key "minScale" of the text of the node "<path>" must be above 0 and at most 1.`
-- `The key "align" of the text of the node "<path>" must be "start", "end", "left", "center", "right" or "fill".`
-- `The key "fill" of the frame of the node "<path>" must be "stretch" or "tile".`
-- `The particles of the node "<path>" need the path of their effect file.`
 
 ## NodeTree2D
 
-A `NodeTree2D` holds nodes, which `nodes2d.newTree` creates. Two tree values compare equal with `==` when they refer to the same tree.
+A `NodeTree2D` holds nodes, which `nodes2d.newTree` creates. The engine runs its components and updates it after the scenes update. Two tree values compare equal with `==` when they refer to the same tree.
 
 ### nodes2d.newTree()
 
 Creates an empty [`NodeTree2D`](#nodetree2d).
 
 ```lua
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
 local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
 local tree = nodes2d.newTree()
-local tank = tree:add({name = 'tank', x = 0, y = 0, sprite = graphics2d.newSprite(graphics.whiteTexture(), {width = 80, height = 48, color = '#FF3A7D44'})})
-local turret = tank:add({name = 'turret', x = 10, sprite = graphics2d.newSprite(graphics.whiteTexture(), {width = 60, height = 12, pivotX = 0, color = '#FF2B5B33'})})
+local tank = tree:add({name = 'tank', components = {sprite2d = {texture = 'units/tank.png'}}})
+local turret = tank:add({name = 'turret', x = 10, components = {sprite2d = {texture = 'units/turret.png', pivot = {0, 0.5}}}})
 
 scene.push({
     update = function(self, dt)
         tank.rotation = tank.rotation + dt * 0.3
         turret.rotation = turret.rotation - dt
-        tree:update(dt)
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
         tree:draw()
-        local x, y = turret:toWorld(60, 0)
-        graphics2d.drawCircle(x, y, 4, '#FFFFFF40')
+        local tip = turret:toWorld(m.vec2(60, 0))
+        graphics2d.drawCircle(tip.x, tip.y, 4, '#FFFFFF40')
     end,
 })
 ```
@@ -131,104 +164,68 @@ scene.push({
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `size` | integer | read | The number of nodes. |
-| `drawnCount` | integer | read | The nodes the last draw drew. |
-| `culledCount` | integer | read | The nodes the last draw left out because they lay outside the view. |
+| `updatedCount` | integer | read | The nodes that the last update with changes to apply computed again, which a read of world state also counts. |
+| `componentCount` | integer | read | The components of every node of the tree. |
+| `processMode` | string | read and write | How the components of the tree run while the game is paused: `'inherit'` and `'pausable'` rest them, `'whenPaused'` runs them only then, `'always'` always and `'disabled'` never. `'inherit'` by default. |
 
 ### tree:add(properties)
 
-Adds a node at the root, after the roots the tree already has, and returns its [`Node2D`](#node2d). The table `properties` takes these keys:
+Adds a node at the root, after the roots the tree already has, and returns its [`Node2D`](#node2d). The table `properties` takes these keys, all optional:
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `name`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, `color`, `visible`, `layer`, `depth`, `sortOffset` | | The local state, as in a [description](#descriptions). |
-| `sprite` | Sprite | A [`Sprite`](graphics2d.md#sprite) that the node shows. The node keeps a copy. |
-| `text` | string or table | Text in the default font, or a table with `text`, `font` (a `Font`), the style keys of [`graphics2d.drawText`](graphics2d.md#graphics2ddrawtextfont-text-x-y-style) and the draw order keys. |
-| `frame` | table | A frame with `slice` (a [`NineSlice`](graphics2d.md#nineslice)), `width`, `height`, `pivotX` and `pivotY` (both `0.5` by default), `color`, `borderScale` and the draw order keys. |
-| `particles` | ParticleEmitter, ParticleSystem or string | Particles that the node places, or the package path of an effect file. |
-| `body` | Body2D | A [`Body2D`](physics2d.md#body2d) that the node follows, as [`node.body`](#node2d) does. |
+| `name`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, `color`, `visible`, `layer`, `depth`, `sortOffset` | | The local state, as in a [description](#descriptions-of-2d-nodes). |
+| `enabled` | boolean | Whether the node and its descendants are on, `true` by default. |
+| `tags` | list of strings | The tags of the node, which [`tree:findTagged`](#treefindtaggedtag) finds. |
+| `components` | table | The options of each [component](#components-of-2d-nodes) by the name of its type. |
 | `data` | table | The table that [`node.data`](#node2d) returns. |
 | `children` | list | Properties tables of children, added in order. |
 
 These errors can come up:
 
 - Any other key raises `Unknown option "<key>".`
-- A sprite without a texture raises `A sprite node needs a texture.`
-- A frame without a nine-slice raises `A frame needs the nine-slice it draws in "slice".`, a nine-slice without a texture raises `A frame node needs a nine-slice with a texture.` and a negative size or a border scale that is not positive raises `A frame node needs a size of at least 0 and a positive border scale.`
-- More than one kind of content raises `A node shows one of "sprite", "text", "frame" and "particles".`
+- A component that the node cannot take raises the errors of [`node:addComponent`](nodes.md#nodeaddcomponenttype-options), and the node is not added.
 - A tree holds at most 16,777,216 nodes, and one more raises `A node tree holds at most 16777216 nodes.`
 
 ```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
 local nodes2d = require('haylen.nodes2d')
 
 local tree = nodes2d.newTree()
-local panel = graphics2d.newNineSlice(assets.texture('ui/panel.png'), {borders = {12, 12, 12, 12}})
 local unit = tree:add({
     name = 'knight',
     x = 300,
     y = 200,
-    sprite = graphics2d.newSprite(assets.texture('units/knight.png'), {pivotY = 1}),
+    tags = {'unit'},
+    components = {sprite2d = {texture = 'units/knight.png', pivot = {0.5, 1}}},
     data = {health = 10},
     children = {
-        {name = 'bar', y = -90, frame = {slice = panel, width = 64, height = 14}},
-        {name = 'name', y = -110, text = {text = 'Knight', size = 18, anchor = {0.5, 1}}},
-        {name = 'dust', particles = 'effects/dust.particles'},
+        {name = 'bar', y = -90, components = {frame2d = {texture = 'ui/panel.png', borders = {12, 12, 12, 12}, size = {64, 14}}}},
+        {name = 'name', y = -110, components = {text2d = {text = 'Knight', size = 18, anchor = {0.5, 1}}}},
+        {name = 'dust', components = {particles2d = {effect = 'effects/dust.particles'}}},
     },
 })
 print(unit.data.health, tree.size)
 ```
 
-### tree:instantiate(prefab, overrides, parent)
+### tree:load(description, options)
 
-Builds the subtree of a [`Prefab`](#prefab) and returns its root. The node goes under `parent`, a `Node2D` of the tree, or at the root without one. The optional table `overrides` takes the keys of a [description](#descriptions) and replaces those keys of the root description, such as its place and its name. Overrides that are not a table of keys raise `The overrides of a prefab must be an object of the keys of a description.`. The assets of the description load through `haylen.assets` and its cache. An asset that fails to load raises its error and leaves none of the subtree in the tree.
+Builds a node and its descendants from a [description](nodes.md#descriptions) whose `dimension` is `2`, as [`tree:load`](nodes.md#treeloaddescription-options) of `haylen.nodes` describes.
 
-```lua
-local assets = require('haylen.assets')
-local nodes2d = require('haylen.nodes2d')
+### tree:instantiate(prefab, options)
 
-local tree = nodes2d.newTree()
-local tank = assets.load('prefabs/tank.prefab')
-for index = 1, 5 do
-    tree:instantiate(tank, {name = 'tank' .. index, x = index * 160, y = 300})
-end
-```
-
-### tree:load(description, parent)
-
-Builds the node of a [description](#descriptions) table and its descendants under `parent`, or at the root without one, and returns it. It reopens what `nodes2d.save` wrote. An asset that fails to load raises its error and leaves none of the subtree in the tree.
-
-```lua
-local nodes2d = require('haylen.nodes2d')
-
-local tree = nodes2d.newTree()
-local board = tree:load({name = 'board', children = {{name = 'title', text = {text = 'Scores', size = 40}}}})
-print(board:find('title').text)
-```
+Builds the subtree of a [`Prefab`](nodes.md#prefab) of 2D nodes, as [`tree:instantiate`](nodes.md#treeinstantiateprefab-options) of `haylen.nodes` describes.
 
 ### tree:find(path)
 
 Returns the node at a path of names from the roots, separated by slashes, such as `'tank/turret'`, or `nil` when no node has that path.
 
-```lua
-local nodes2d = require('haylen.nodes2d')
-
-local tree = nodes2d.newTree()
-tree:add({name = 'tank', children = {{name = 'turret'}}})
-print(tree:find('tank/turret').path, tree:find('tank/wheel'))
-```
-
 ### tree:findByKey(key)
 
 Returns the node whose `key` is the number, or `nil` once that node is gone, such as a node that an app keeps by its key in a save or a message.
 
-```lua
-local nodes2d = require('haylen.nodes2d')
+### tree:findTagged(tag)
 
-local tree = nodes2d.newTree()
-local key = tree:add({name = 'tank'}).key
-print(tree:findByKey(key).name)
-```
+Returns a list of every node with the tag, in no particular order, or an empty list.
 
 ### tree:roots()
 
@@ -238,35 +235,18 @@ Returns the nodes at the root, in order.
 local nodes2d = require('haylen.nodes2d')
 
 local tree = nodes2d.newTree()
-tree:add({name = 'ground'})
+local key = tree:add({name = 'tank', tags = {'vehicle'}, children = {{name = 'turret'}}}).key
 tree:add({name = 'sky'})
-for _, root in ipairs(tree:roots()) do
-    print(root.name)
-end
+print(tree:find('tank/turret').path, tree:findByKey(key).name, #tree:findTagged('vehicle'), #tree:roots())
 ```
 
-### tree:update(dt)
+### tree:update()
 
-Brings the world state of the changed nodes up to date. It also moves the nodes that follow bodies to the place between the last two steps of their worlds, by `haylen.interpolation()`, and advances the particles of the nodes by `dt` seconds. The scene that calls it decides the process mode and the pause, as for `emitter:update(dt)`.
-
-```lua
-local nodes2d = require('haylen.nodes2d')
-local scene = require('haylen.scene')
-
-local tree = nodes2d.newTree()
-local wheel = tree:add({name = 'wheel'})
-
-scene.push({
-    update = function(self, dt)
-        wheel.rotation = wheel.rotation + dt * 2
-        tree:update(dt)
-    end,
-})
-```
+Computes the world state of every node whose local state changed, and of its descendants, on the worker threads of the job system when 4096 nodes or more changed. The engine runs it for every tree after the scenes update, and reads of world state and draws are current without it, so a call suits a scene that moves many nodes and reads them in the same update.
 
 ### tree:draw()
 
-Draws every visible node into the open canvas, parents before their children, and leaves out the nodes whose bounds lie outside its view. Wrap it in [`graphics2d.pushLayerOffset`](graphics2d.md#graphics2dpushlayeroffsetoffset) to raise the whole tree above other draws.
+Draws every visible node into the open canvas, parents before their children, through the component of the group `drawable2d` of each node, and leaves out the nodes whose bounds lie outside its view. It returns how many components it drew and how many it left out. Wrap it in [`graphics2d.pushLayerOffset`](graphics2d.md#graphics2dpushlayeroffsetoffset) to raise the whole tree above other draws.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -275,31 +255,22 @@ local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
 local tree = nodes2d.newTree()
-tree:add({text = 'Hello'})
+tree:add({components = {text2d = {text = 'Hello'}}})
 
 scene.push({
     render = function(self)
         graphics2d.beginWorld(camera)
         graphics2d.pushLayerOffset(10)
-        tree:draw()
+        local drawn, culled = tree:draw()
         graphics2d.popLayerOffset()
-        print(tree.drawnCount, tree.culledCount)
+        print(drawn, culled)
     end,
 })
 ```
 
 ### tree:clear()
 
-Destroys every node and calls the `destroyed` listeners of each one.
-
-```lua
-local nodes2d = require('haylen.nodes2d')
-
-local tree = nodes2d.newTree()
-tree:add({name = 'a'})
-tree:clear()
-print(tree.size)
-```
+Destroys every node, deepest first, and calls their listeners.
 
 ### tree:on(event, listener, options)
 
@@ -320,13 +291,17 @@ scene.push({
 })
 ```
 
-### tree:writeTransforms(nodes, buffer)
+### tree:writeTransforms(nodes, buffer, first)
 
-Sets the `x`, `y` and `rotation` of each node of the list `nodes` from three values of the [`FloatBuffer`](collections.md#float-buffers), in order. It moves many nodes in one call. A buffer with fewer than three values for each node raises `The values hold three floats for each node: x, y and rotation.`.
+Sets the `x`, `y` and `rotation` of each node of the list `nodes` from three values of the [`FloatBuffer`](collections.md#float-buffers), in order, from the position `first`, 1 unless the call names another. It moves many nodes in one call.
 
-### tree:readTransforms(nodes, buffer)
+- A node that is gone or belongs to another tree raises `The node was destroyed.` or `The node belongs to another tree.` before any node moves.
+- A buffer without three values for each node from `first` raises `The transforms of 2D nodes take three floats for each node: x, y and rotation.`.
+- A `first` outside the buffer raises an error about that argument.
 
-Copies the world position and rotation of each node of the list `nodes` into three values of the buffer, as of the last update. A buffer with fewer than three values for each node raises `The values hold three floats for each node: x, y and rotation.`.
+### tree:readTransforms(nodes, buffer, first)
+
+Copies the world position and rotation of each node of the list into three values of the buffer, in the layout of [`tree:writeTransforms`](#treewritetransformsnodes-buffer-first), with its errors.
 
 ```lua
 local collections = require('haylen.collections')
@@ -342,7 +317,6 @@ for index = 1, 100 do
     places[index * 3 - 2] = index * 20
 end
 tree:writeTransforms(units, places)
-tree:update(0)
 local world = collections.newFloatBuffer(300)
 tree:readTransforms(units, world)
 print(world[298])
@@ -354,25 +328,27 @@ A `Node2D` is a handle to a node of a tree, which `tree:add`, `node:add`, `tree:
 
 ### Properties
 
-The number properties and `color` are native properties, so [tweens](tween.md) animate them without running Lua.
+The properties `position`, `x`, `y`, `rotation`, `scale`, `scaleX`, `scaleY`, `color`, `depth`, `worldPosition` and `worldRotation` are native properties, so [tweens](tween.md) animate them without running Lua. The world properties are always current: a read first computes what changed.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `name` | string | read and write | The name in paths. |
 | `x`, `y`, `rotation`, `scaleX`, `scaleY` | number | read and write | The local transform. |
-| `position` | Vec2 | read and write | The local position. |
+| `position`, `scale` | Vec2 | read and write | The local position and scale. |
 | `color` | Color | read and write | The local color. |
 | `visible` | boolean | read and write | Whether the node and its descendants show. |
+| `enabled` | boolean | read and write | Whether the node and its descendants are on. A node that is off is hidden too, and its components rest. |
 | `layer` | integer | read and write | Added to the layers of the ancestors. |
 | `depth`, `sortOffset` | number | read and write | Added to the depth and the sort offset of what the node shows. |
-| `worldColor`, `worldLayer`, `worldVisible` | Color, integer, boolean | read | The inherited state as of the last update. |
+| `worldTransform` | Transform2D | read | The transform that places the node in the world. |
+| `worldPosition` | Vec2 | read and write | The position in the world. |
+| `worldRotation` | number | read and write | The rotation in the world. |
+| `worldScale` | Vec2 | read | The scales of the chain combined. |
+| `worldColor`, `worldLayer`, `worldVisible`, `worldEnabled` | Color, integer, boolean, boolean | read | The state that the node inherits. |
 | `parent` | Node2D or nil | read and write | The parent, or `nil` at the root. Setting it moves the node and its subtree under another node of the tree, or to the root with `nil`, and keeps its local transform. A node set under itself or under one of its descendants raises `A node cannot move under itself or under one of its descendants.`. |
 | `childCount` | integer | read | The number of children. |
 | `path` | string | read | The names from the root, such as `'tank/turret'`. |
-| `content` | string | read | What the node shows: `'none'`, `'sprite'`, `'text'`, `'frame'` or `'particles'`. |
-| `sprite` | Sprite | read and write | Reading returns a copy of the sprite the node shows, and writing shows a new sprite. Reading a node without a sprite raises `The node shows no sprite.`. |
-| `text` | string or nil | read and write | The text the node shows, or `nil`. Setting it keeps the font and the style, and a node without text shows it in the default font. |
-| `body` | Body2D or nil | read and write | A body whose position and rotation in the world the node takes on every update, between the last two steps when its world interpolates, whatever its parent. The tree holds the body, which keeps its world alive, until the node stops following with `nil`. |
+| `tags` | list of strings | read | The tags of the node. |
 | `data` | table | read | A table for the app, the same for every handle of the node, which goes with the node. |
 | `key` | integer | read | A number that names the node among every node its tree has held. |
 | `valid` | boolean | read | Whether the node exists. |
@@ -382,32 +358,20 @@ local nodes2d = require('haylen.nodes2d')
 local tween = require('haylen.tween')
 
 local tree = nodes2d.newTree()
-local door = tree:add({name = 'door', text = 'Door'})
+local door = tree:add({name = 'door', components = {text2d = {text = 'Door'}}})
 door.data.locked = true
 local hinge = door:add({name = 'hinge', x = -20, depth = 1, sortOffset = 4})
 hinge.position = {-24, 0}
 hinge.scaleX, hinge.scaleY = 1, 2
 hinge.layer = 1
-hinge.visible = true
-hinge.parent = nil
-tree:update(0)
-print(hinge.worldColor, hinge.worldLayer, hinge.worldVisible, hinge.body)
+print(hinge.worldColor, hinge.worldLayer, hinge.worldVisible, hinge.worldPosition)
 tween.to(door, 0.5, {x = 120, color = '#FFFFC040'})
-print(door.content, door.data.locked, door.valid, door.key)
+print(door.data.locked, door.valid, door.key)
 ```
 
 ### node:add(properties)
 
-Adds a child after the children the node already has, with the keys of [`tree:add`](#treeaddproperties), and returns it.
-
-```lua
-local nodes2d = require('haylen.nodes2d')
-
-local tree = nodes2d.newTree()
-local arm = tree:add({name = 'arm'})
-local hand = arm:add({name = 'hand', x = 30})
-print(hand.path)
-```
+Adds a child after the children the node already has, with the keys of [`tree:add`](#treeaddproperties), and returns it. A node of a tree of 3D nodes raises `This "add" builds nodes of 2D, so it needs a tree or a node of that dimension.`.
 
 ### node:find(path)
 
@@ -425,53 +389,61 @@ local menu = tree:add({name = 'menu', children = {{name = 'play'}, {name = 'quit
 print(menu:find('quit').name, #menu:children(), menu.childCount)
 ```
 
-### node:show(content)
+### node:setParent(parent, options)
 
-Replaces what the node shows with one of the keys `sprite`, `text`, `frame` or `particles` of the table `content`, as `tree:add` takes them. Without a table, the node shows nothing. Any other key raises `Unknown option "<key>".`
+Moves the node and its subtree under `parent`, a node of the same tree, or to the root with `nil`. The optional table `options` takes `keepWorld`, which keeps the place of the node in the world instead of its local transform. A move under itself or one of its descendants raises `A node cannot move under itself or under one of its descendants.` before anything changes.
+
+### node:clone(options)
+
+Copies the node and its descendants with their names, local state, flags, tags, data and components, and returns the copy of the node. The copy goes under the parent of the node unless the optional table `options` names another `parent`, a node of the tree or `false` for the root. Listeners are not copied.
+
+### node:addTag(tag)
+
+Adds the tag to the node. A tag the node has already changes nothing.
+
+### node:removeTag(tag)
+
+Removes the tag from the node. A tag the node lacks changes nothing.
+
+### node:hasTag(tag)
+
+Returns whether the node has the tag.
+
+### node:toWorld(point)
+
+Returns the `Vec2` of the world where a point of the node lies, through its world transform.
+
+### node:toLocal(point)
+
+Returns the point of the node at a `Vec2` of the world. A node whose world transform squashes the plane flat, such as one with a scale of zero, has no inside, and the call raises `The transform has no inverse, because it squashes the plane flat and its determinant is zero.`.
 
 ```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local nodes2d = require('haylen.nodes2d')
-
-local tree = nodes2d.newTree()
-local slot = tree:add({name = 'slot'})
-slot:show({sprite = graphics2d.newSprite(graphics.whiteTexture(), {width = 32, height = 32})})
-slot:show()
-print(slot.content)
-```
-
-### node:toWorld(x, y)
-
-Returns the `x` and `y` in the world of a point of the node, through the world transform of the last update.
-
-### node:toLocal(x, y)
-
-Returns the `x` and `y` in the node of a point of the world, through the world transform of the last update. A node whose world transform squashes the plane flat, such as one with a scale of zero, has no inside, and the call raises `The transform has no inverse, because it squashes the plane flat and its determinant is zero.`.
-
-### node:worldTransform()
-
-Returns the world transform of the node as a `Transform2D`.
-
-```lua
+local m = require('haylen.math')
 local nodes2d = require('haylen.nodes2d')
 
 local tree = nodes2d.newTree()
 local base = tree:add({x = 100, rotation = math.pi / 2})
 local tip = base:add({x = 50})
-tree:update(0)
-print(tip:toWorld(0, 0))
-print(tip:toLocal(100, 50))
-print(tip:worldTransform():apply(0, 0))
+print(tip:toWorld(m.vec2(0, 0)))
+print(tip:toLocal(m.vec2(100, 50)))
+print(tip.worldTransform:apply(m.vec2(0, 0)))
 ```
+
+### node:save()
+
+Returns the [description](nodes.md#descriptions) of the node and its descendants, as [`node:save`](nodes.md#nodesave) of `haylen.nodes` describes.
+
+### Components of a node
+
+The methods `node:addComponent`, `node:component`, `node:components`, `node:removeComponent`, `node:saveComponents` and `node:loadComponents` add, find, remove, save and load the [components](nodes.md#component) of a node, as `haylen.nodes` describes.
 
 ### node:destroy()
 
-Destroys the node and its descendants, deepest first, and calls their `destroyed` listeners.
+Destroys the node and its descendants, deepest first, and calls their listeners.
 
 ### node:on(event, listener, options)
 
-Listens to the event `'destroyed'`, which calls the listener with the node right before it goes, and returns a `Connection`. The optional table `options` takes `owner`, which ends the listener with its owner. Without one, the listener takes the default owner. Another event raises `Unknown node event "<event>". Nodes report "destroyed".`.
+Listens to an event of the node and returns a `Connection`, as [`node:on`](nodes3d.md#nodeonevent-listener-options) of 3D nodes describes with its events: `destroyed`, `parentChanged`, `childAdded`, `childRemoved` and `enabledChanged`. The optional table `options` takes `owner`, which ends the listener with its owner.
 
 ```lua
 local nodes2d = require('haylen.nodes2d')
@@ -490,12 +462,11 @@ scene.push({
 
 ### Animating nodes
 
-The function [`animator:apply(node)`](animation2d.md#animatorapplysprite) of `haylen.animation2d` shows the current frame of an animator on the sprite of a node.
+The function [`animator:apply(component)`](animation2d.md#animatorapplysprite) of `haylen.animation2d` shows the current frame of an animator on the sprite of a `sprite2d` component.
 
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
 local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
@@ -504,42 +475,12 @@ local animator = animation2d.newAnimator()
 animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 32, frameHeight = 32, framesPerSecond = 12}))
 animator:play('run')
 local tree = nodes2d.newTree()
-local warrior = tree:add({sprite = graphics2d.newSprite(sheet)})
+local warrior = tree:add({components = {sprite2d = {texture = 'units/warrior.png'}}})
 
 scene.push({
     update = function(self, dt)
         animator:update(dt)
-        animator:apply(warrior)
-        tree:update(dt)
+        animator:apply(warrior:component('sprite2d'))
     end,
 })
-```
-
-## Prefab
-
-A `Prefab` is a checked description. It comes from a `.prefab` file loaded with `assets.load` or from `nodes2d.newPrefab`. Two prefab values compare equal with `==` when they are the same prefab.
-
-### nodes2d.newPrefab(description)
-
-Creates a [`Prefab`](#prefab) from a [description](#descriptions) table and checks it at once. A `.prefab` file loads as a prefab with `assets.load(path)` instead, checked on a worker thread. A description with a mistake raises an error that names the node by its path of names and names the key at fault, such as `The key "speed" of the node "tank/turret" is unknown.`. The [errors of descriptions](#errors-of-descriptions) list every message.
-
-```lua
-local nodes2d = require('haylen.nodes2d')
-
-local marker = nodes2d.newPrefab({name = 'marker', children = {{name = 'label', y = -24, text = {text = 'Here', size = 20, anchor = {0.5, 1}}}}})
-local tree = nodes2d.newTree()
-tree:instantiate(marker, {x = 200, y = 100})
-```
-
-### Properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `description` | table | read | The [description](#descriptions) as a table. |
-
-```lua
-local assets = require('haylen.assets')
-
-local tank = assets.load('prefabs/tank.prefab')
-print(tank.description.name)
 ```

@@ -180,6 +180,12 @@ class Graphics2DBinding final {
     static int lightTexture(lua_State* L);
     static int hdrLighting(lua_State* L);
     static int defaultFont(lua_State* L);
+
+    // The sprite, the texture and the font of the `sprite2d`, `frame2d` and `text2d` components of 2D nodes, which `Graphics2DPlugin` sets.
+    static int componentSprite(lua_State* L);
+    static int setComponentSprite(lua_State* L);
+    static int setComponentTexture(lua_State* L);
+    static int setComponentFont(lua_State* L);
     static int open(lua_State* L);
 };
 

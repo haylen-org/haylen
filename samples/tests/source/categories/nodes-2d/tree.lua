@@ -34,12 +34,11 @@ NodeTree.roadTop = {16 + 12 * 160, 16 + 5 * 160, 128, 128}
 NodeTree.roadBottom = {16 + 3 * 160, 16 + 5 * 160, 128, 128}
 
 NodeTree.code = [[
-local tank = tree:instantiate(prefab, {name = 'tank1', x = x, y = y})  -- The subtree of tank.prefab.
+local tank = tree:instantiate(prefab, {overrides = {name = 'tank1', x = x, y = y}})  -- The subtree of tank.prefab.
+tank:find('tag/label'):component('text2d'):set('text', 'Tank 1')
 tree:writeTransforms(moving, transforms)  -- Tanks, wheels, barrels and pennants in one call.
-tree:update(dt)  -- One pass over every changed node.
-tree:draw()  -- One call that culls and batches every node.
-local description = nodes2d.save(tank)
-local copy = tree:load(description)]]
+local drawn, culled = tree:draw()  -- One call that culls and batches every node.
+local copy = tree:load(tank:save())]]
 
 assets.defineGroups({groups = {nodes = {'nodes-2d/', {path = 'tiled/tiles/terrain.png', options = {filter = 'linear'}}, {path = 'tiled/tiles/transitions.png', options = {filter = 'linear'}}}}})
 
@@ -77,7 +76,7 @@ end
 function NodeTree:enter()
     self.tree = nodes2d.newTree()
     self.prefab = assets.load('nodes-2d/tank.prefab')
-    self.wheelRadius = self.prefab.description.children[1].sprite.width / 2
+    self.wheelRadius = self.prefab.description.children[1].components.sprite2d.size[1] / 2
     self.loop = NodeTree.road + NodeTree.margin * 2
     self.order = NodeTree.slotOrder()
     self.phases = {0, 0, 0}
@@ -89,6 +88,7 @@ function NodeTree:enter()
     self.created = 0
     self.copies = 0
     self.destroyedCount = 0
+    self.drawn, self.culled = 0, 0
     self.pointer = Pointer()
     self:buildGround()
     for _ = 1, NodeTree.starting do
@@ -172,13 +172,13 @@ end
 function NodeTree:addTank()
     self.created = self.created + 1
     local number = self.created
-    local tank = self:place(function(y) return self.tree:instantiate(self.prefab, {name = 'tank' .. number, y = y}) end)
+    local tank = self:place(function(y) return self.tree:instantiate(self.prefab, {overrides = {name = 'tank' .. number, y = y}}) end)
     if not tank then
         self.created = self.created - 1
         self:set('saved', {text = 'Every slot of the roads holds a tank.'})
         return
     end
-    tank:find('tag/label').text = 'Tank ' .. number
+    tank:find('tag/label'):component('text2d'):set('text', 'Tank ' .. number)
 end
 
 function NodeTree:destroyTank()
@@ -204,7 +204,7 @@ function NodeTree:copyTank()
     if not source then
         return
     end
-    local description = nodes2d.save(source)
+    local description = source:save()
     self.copies = self.copies + 1
     description.name = 'copy' .. self.copies
     local copy = self:place(function(y)
@@ -216,9 +216,9 @@ function NodeTree:copyTank()
         self:set('saved', {text = 'Every slot of the roads holds a tank.'})
         return
     end
-    copy:find('tag/label').text = 'Copy ' .. self.copies
+    copy:find('tag/label'):component('text2d'):set('text', 'Copy ' .. self.copies)
     copy:find('turret').visible = source:find('turret').visible
-    self:set('saved', {text = string.format('Saved %s with its %d parts into a description and loaded it back as copy %d.', source:find('tag/label').text:lower(), NodeTree.countParts(description), self.copies)})
+    self:set('saved', {text = string.format('Saved %s with its %d parts into a description and loaded it back as copy %d.', source:find('tag/label'):component('text2d'):get('text'):lower(), NodeTree.countParts(description), self.copies)})
 end
 
 -- Lists the nodes that move every frame, in the order of the values that move them.
@@ -286,11 +286,10 @@ function NodeTree:update(dt)
         self.transforms:set(1, values)
         self.tree:writeTransforms(self.moving, self.transforms)
     end
-    self.tree:update(dt)
 
     local tree = self.tree
-    local rest = tree.size - tree.drawnCount - tree.culledCount
-    local line = string.format('The tree holds %d nodes: %d drawn, %d culled outside the view and %d hidden or holding only other nodes. The frame takes %d draw calls.', tree.size, tree.drawnCount, tree.culledCount, rest, graphics2d.stats().drawCalls)
+    local rest = tree.size - self.drawn - self.culled
+    local line = string.format('The tree holds %d nodes: %d drawn, %d culled outside the view and %d hidden or holding only other nodes. The frame takes %d draw calls.', tree.size, self.drawn, self.culled, rest, graphics2d.stats().drawCalls)
     if self.destroyedCount > 0 then
         line = line .. string.format(' Tanks destroyed: %d.', self.destroyedCount)
     end
@@ -300,7 +299,7 @@ end
 function NodeTree:draw(area)
     self.grass:draw({layer = -20})
     self.roads:draw({layer = -19})
-    self.tree:draw()
+    self.drawn, self.culled = self.tree:draw()
 end
 
 function NodeTree:ui()

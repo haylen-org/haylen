@@ -6,14 +6,14 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.nodes2d` and how prefabs reach Lua as assets.
+// Installs `haylen.nodes2d`, with the trees of 2D nodes.
 class Nodes2DModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "haylen.nodes2d";
     }
     [[nodiscard]] std::string_view getPlugin() const noexcept override {
-        return "haylen.nodes2d";
+        return "haylen.nodes";
     }
     void install(haylen::core::Engine& engine, lua_State* L) override;
 };

@@ -1,0 +1,181 @@
+#include "2d/particles/ParticlesComponent2D.hpp"
+
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+
+namespace haylen::particles2d {
+
+ParticlesComponent2D::ParticlesComponent2D(core::TypeRegistry& types, assets::Manager& manager, core::JobSystem& workers) : ComponentType(types.add<Settings>()), assets(manager), jobs(workers) {}
+
+void ParticlesComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
+    type.name("ParticlesComponent2D");
+    type.field<&Settings::effect>("effect", {.flags = {.serialize = true, .inspect = true}});
+}
+
+ParticlesComponent2D::Pool& ParticlesComponent2D::poolOf(const nodes::Component& component, std::size_t& index) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    index = place.index;
+    return static_cast<Pool&>(place.pool);
+}
+
+void ParticlesComponent2D::setEffect(const nodes::Component& component, std::shared_ptr<const Effect> value) {
+    if (!value) {
+        throw std::invalid_argument("A particles component needs an effect.");
+    }
+
+    std::size_t index = 0;
+    poolOf(component, index).setEffect(index, std::move(value));
+}
+
+void ParticlesComponent2D::setEmitter(const nodes::Component& component, const EmitterConfig& value) {
+    std::size_t index = 0;
+    poolOf(component, index).setEmitter(index, value);
+}
+
+const ParticlesComponent2D::Entry& ParticlesComponent2D::getEntry(const nodes::Component& component) {
+    std::size_t index = 0;
+    return poolOf(component, index).at(index);
+}
+
+// The store makes pools only for the trees of the dimensions that the type supports, which is 2D alone.
+std::unique_ptr<nodes::ComponentPool> ParticlesComponent2D::createPool(nodes::NodeTree& tree) const {
+    return std::make_unique<Pool>(*this, static_cast<nodes2d::NodeTree2D&>(tree), assets, jobs);
+}
+
+ParticlesComponent2D::Pool::Pool(const ParticlesComponent2D& particlesType, nodes2d::NodeTree2D& owner, assets::Manager& manager, core::JobSystem& workers) : DrawablePool2D(particlesType), tree(owner), assets(manager), jobs(workers) {}
+
+void ParticlesComponent2D::Pool::add(const nodes::Node&) {
+    entries.emplace_back();
+}
+
+void ParticlesComponent2D::Pool::remove(std::size_t index) {
+    if (index != entries.size() - 1) {
+        entries[index] = std::move(entries.back());
+    }
+
+    entries.pop_back();
+}
+
+// Particles made in code stay while the path of the effect stays empty.
+void ParticlesComponent2D::Pool::apply(std::size_t index) {
+    Entry& entry = entries[index];
+    const std::string& path = entry.settings.effect;
+    if (path == entry.loaded) {
+        return;
+    }
+
+    if (path.empty()) {
+        entry.effect.reset();
+        entry.system.reset();
+        entry.emitter.reset();
+        entry.loaded.clear();
+        return;
+    }
+
+    std::shared_ptr<const Effect> effect = assets.load<std::shared_ptr<Effect>>("particles2d", path);
+    entry.system = std::make_shared<System>(*effect);
+    entry.effect = std::move(effect);
+    entry.emitter.reset();
+    entry.loaded = path;
+}
+
+// A clone plays particles of its own, made from the effect or the settings of the emitter of its source.
+void ParticlesComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
+    Entry copied{.settings = entries[index].settings, .loaded = entries[index].loaded, .effect = entries[index].effect};
+    if (copied.effect) {
+        copied.system = std::make_shared<System>(*copied.effect);
+    }
+
+    if (const std::shared_ptr<Emitter>& emitter = entries[index].emitter) {
+        copied.emitter = std::make_shared<Emitter>(emitter->getConfig());
+    }
+
+    entries.push_back(std::move(copied));
+}
+
+void ParticlesComponent2D::Pool::setEffect(std::size_t index, std::shared_ptr<const Effect> value) {
+    Entry& entry = entries[index];
+    entry.system = std::make_shared<System>(*value);
+    entry.effect = std::move(value);
+    entry.emitter.reset();
+    entry.settings.effect.clear();
+    entry.loaded.clear();
+}
+
+void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConfig& value) {
+    Entry& entry = entries[index];
+    entry.emitter = std::make_shared<Emitter>(value);
+    entry.effect.reset();
+    entry.system.reset();
+    entry.settings.effect.clear();
+    entry.loaded.clear();
+}
+
+// The tree brings its world state up to date first, so particles are born where their nodes moved this frame.
+void ParticlesComponent2D::Pool::run(Phase, const Batch& batch) {
+    tree.update(&jobs);
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        if (batch.active[index] == 0) {
+            continue;
+        }
+
+        Entry& entry = entries[index];
+        const math::Transform2D& world = tree.getWorldState(batch.nodes[index].getIndex()).transform;
+        const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world);
+        const float scale = std::sqrt(std::fabs(world.getDeterminant()));
+        if (entry.system) {
+            entry.system->position = placement.position;
+            entry.system->rotation = placement.rotation;
+            entry.system->scale = scale;
+            entry.system->update(batch.deltaSeconds, jobs);
+        } else if (entry.emitter) {
+            entry.emitter->position = placement.position;
+            entry.emitter->rotation = placement.rotation;
+            entry.emitter->scale = scale;
+            entry.emitter->update(batch.deltaSeconds, jobs);
+        }
+    }
+}
+
+bool ParticlesComponent2D::Pool::isAnimating(std::span<const std::uint8_t> active) const {
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        const Entry& entry = entries[index];
+        if (active[index] != 0 && ((entry.system && entry.system->isAlive()) || (entry.emitter && entry.emitter->isAlive()))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+std::optional<math::Rect> ParticlesComponent2D::Pool::getBounds(std::size_t) const {
+    return std::nullopt;
+}
+
+// The particles take the layer of their node, which a layer offset adds to the layers of their own draws.
+void ParticlesComponent2D::Pool::draw(graphics2d::Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) {
+    const Entry& entry = entries[index];
+    if (world.layer != 0) {
+        renderer.pushLayerOffset(world.layer);
+    }
+
+    if (entry.system) {
+        entry.system->draw(renderer);
+    } else if (entry.emitter) {
+        entry.emitter->draw(renderer);
+    }
+
+    if (world.layer != 0) {
+        renderer.popLayerOffset();
+    }
+}
+
+} // namespace haylen::particles2d

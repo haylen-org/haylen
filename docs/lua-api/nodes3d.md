@@ -13,7 +13,8 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`nodes3d.newTree()`](#nodes3dnewtree) | An empty tree of nodes | [NodeTree3D](#nodetree3d) |
-| [`nodes3d.componentTypes()`](#nodes3dcomponenttypes) | The registered component types | [Component](#component) |
+
+The descriptions, prefabs and components that trees of both dimensions share belong to [`haylen.nodes`](nodes.md).
 
 ## NodeTree3D
 
@@ -121,6 +122,14 @@ end
 
 Returns a list of the roots, in order.
 
+### tree:load(description, options)
+
+Builds a node and its descendants from a [description](nodes.md#descriptions) whose `dimension` is `3`, as [`tree:load`](nodes.md#treeloaddescription-options) of `haylen.nodes` describes.
+
+### tree:instantiate(prefab, options)
+
+Builds the subtree of a [`Prefab`](nodes.md#prefab) of 3D nodes, as [`tree:instantiate`](nodes.md#treeinstantiateprefab-options) of `haylen.nodes` describes.
+
 ### tree:update()
 
 Computes the world state of every node whose local state changed, and of its descendants, on the worker threads of the job system when 4096 nodes or more changed. The engine runs it for every tree after the scenes update, and reads of world state are current without it, so a call suits a scene that moves many nodes and reads them in the same update.
@@ -129,12 +138,31 @@ Computes the world state of every node whose local state changed, and of its des
 
 Destroys every node, deepest first, and calls their listeners.
 
+### tree:on(event, listener, options)
+
+Listens to the event `'destroyed'` of every node of the tree, which calls the listener with each node right before it goes, descendants before their parents and before the listeners of the node itself, and returns a `Connection`. The optional table `options` takes `owner`, which ends the listener with its owner. Without one, the listener takes the default owner. Another event raises `Unknown node tree event "<event>". Node trees report "destroyed".`.
+
+```lua
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+local tree = nodes3d.newTree()
+tree:add({name = 'crate', children = {{name = 'lid'}}})
+
+scene.push({
+    enter = function(self)
+        tree:on('destroyed', function(node) print(node.path .. ' is gone.') end, {owner = self})
+        tree:clear()
+    end,
+})
+```
+
 ### tree:writeTransforms(nodes, buffer, first)
 
 Sets the local position and rotation of every node of the list `nodes` from the `FloatBuffer` `buffer`, seven floats for each node in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. A rotation is normalized. The layout is the one of [`world:readTransforms`](physics3d.md#worldreadtransformsbodies-buffer-first-interpolated) of 3D physics.
 
 - A node that is gone or belongs to another tree raises `The node was destroyed.` or `The node belongs to another tree.`, and a rotation of length zero raises its error, before any node moves.
-- A buffer without seven values for each node from `first` raises `Node3D transforms take seven floats for each node.`.
+- A buffer without seven values for each node from `first` raises `The transforms of 3D nodes take seven floats for each node.`.
 - A `first` outside the buffer raises an error about that argument.
 
 ### tree:readTransforms(nodes, buffer, first)
@@ -294,45 +322,13 @@ Turns the node in the world so its forward axis, negative `z`, points at the `Ve
 
 Destroys the node and its descendants, deepest first, and calls their listeners.
 
-### node:addComponent(type, options)
+### node:save()
 
-Adds a component of the registered type named `type` to the node, from the optional table `options` of its properties, and returns its [`Component`](#component). A `Vec3` or a `Quat` passes as itself.
+Returns the [description](nodes.md#descriptions) of the node and its descendants, as [`node:save`](nodes.md#nodesave) of `haylen.nodes` describes.
 
-- A type that no plugin registered raises `No component type is named "<type>". Register it in the component types of the nodes plugin.`.
-- A node that holds a component of the type raises `The node "<path>" holds a "<type>" component already.`.
-- A property that the type lacks or a value of the wrong kind raises the sentence of the type.
+### Components of a node
 
-### node:component(type)
-
-Returns the [`Component`](#component) of the type that the node holds, or `nil`.
-
-### node:components()
-
-Returns a list of the components of the node.
-
-### node:removeComponent(type)
-
-Removes the component of the type from the node, or does nothing for a node without one.
-
-### node:saveComponents()
-
-Returns the components of the node as a table of the properties of each component by the name of its type, where a `Vec3` is a list of three numbers and a `Quat` a list of four.
-
-### node:loadComponents(components)
-
-Adds the components of a table that `node:saveComponents` returned. A type that no plugin registered raises its error before any component is added.
-
-```lua
-local nodes3d = require('haylen.nodes3d')
-
-local tree = nodes3d.newTree()
-local lamp = tree:add({name = 'lamp'})
-for _, component in ipairs(lamp:components()) do
-    print(component.type)
-end
-local saved = lamp:saveComponents()
-tree:add({name = 'copy'}):loadComponents(saved)
-```
+The methods `node:addComponent`, `node:component`, `node:components`, `node:removeComponent`, `node:saveComponents` and `node:loadComponents` add, find, remove, save and load the [components](nodes.md#component) of a node, as `haylen.nodes` describes.
 
 ### node:on(event, listener, options)
 
@@ -362,43 +358,3 @@ scene.push({
     end,
 })
 ```
-
-## Component
-
-A `Component` is a handle to the component of one type that a node of either dimension holds, which `node:addComponent`, `node:component` and `node:components` return. The types come from the registry of the nodes plugin, where the engine and the plugins of the app register them, as the [3D nodes guide](../3d/nodes.md#components) explains. Two component values compare equal with `==` when they name the component of one type of the same node.
-
-### nodes3d.componentTypes()
-
-Returns a list of the registered [component types](#component), each a table with `name`, `phases`, a list of `'fixedUpdate'`, `'update'` and `'lateUpdate'`, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
-
-```lua
-local nodes3d = require('haylen.nodes3d')
-
-for _, type in ipairs(nodes3d.componentTypes()) do
-    print(type.name, #type.properties)
-end
-```
-
-### Properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `type` | string | read | The name of the type. |
-| `node` | Node3D | read | The node that holds the component. |
-| `valid` | boolean | read | Whether the node still holds a component of the type. |
-
-### component:get(name)
-
-Returns the value of the property `name`, a `Vec3` or a `Quat` for a property of those kinds. A property that the type lacks raises the sentence of the type, and a component that is gone raises `The node "<path>" holds no "<type>" component.`.
-
-### component:set(name, value)
-
-Changes the property `name`, with the errors of [`node:addComponent`](#nodeaddcomponenttype-options).
-
-### component:save()
-
-Returns the properties of the component as a table, as `node:saveComponents` writes them.
-
-### component:remove()
-
-Takes the component off its node.

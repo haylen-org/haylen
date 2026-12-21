@@ -139,6 +139,12 @@ class Particles2DBinding final {
     static int shapeCount(lua_State* L);
     static int shapeWidth(lua_State* L);
     static int shapeHeight(lua_State* L);
+    // The particles of the `particles2d` components of 2D nodes, which `Particles2DPlugin` sets.
+    static int setComponentEffect(lua_State* L);
+    static int setComponentEmitter(lua_State* L);
+    static int componentSystem(lua_State* L);
+    static int componentEmitter(lua_State* L);
+
     static int open(lua_State* L);
 };
 

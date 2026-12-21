@@ -267,6 +267,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/NetModule.cpp
   src/modules/Nodes2DModule.cpp
   src/modules/Nodes3DModule.cpp
+  src/modules/NodesModule.cpp
   src/modules/Particles2DModule.cpp
   src/modules/Particles3DModule.cpp
   src/modules/Physics2DModule.cpp
@@ -292,6 +293,8 @@ set(HAYLEN_LUA_SOURCES
   src/net/MessagePackBinding.cpp
   src/net/NetBinding.cpp
   src/nodes/ComponentBinding.cpp
+  src/nodes/NodeBinding.cpp
+  src/nodes/NodesBinding.cpp
   src/platform/AccessibilityBinding.cpp
   src/platform/BridgeBinding.cpp
   src/platform/DisplayBinding.cpp

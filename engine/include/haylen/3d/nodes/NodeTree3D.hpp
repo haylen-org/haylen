@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -61,9 +62,17 @@ class NodeTree3D final : public nodes::NodeTree {
     void copySlot(std::uint32_t source, std::uint32_t copy) override;
     void moveSlot(std::uint32_t index, std::int32_t parent, bool keepWorld) override;
     void updateRange(std::size_t begin, std::size_t end) noexcept override;
+    [[nodiscard]] std::span<const std::string_view> getLocalKeys() const noexcept override {
+        return kLocalKeys;
+    }
+    void checkLocal(const core::Json& description, std::string_view path) const override;
+    void readLocal(std::uint32_t index, const core::Json& description) override;
+    void writeLocal(std::uint32_t index, core::Json& description) const override;
 
   private:
     friend class Node3D;
+
+    static constexpr std::array<std::string_view, 11> kLocalKeys{"position", "rotation", "scale", "visible", "layers", "static", "frustumCulling", "renderOrder", "inheritPosition", "inheritRotation", "inheritScale"};
 
     // The state that an update reads and writes for every node, next to each other.
     struct Slot {
@@ -83,7 +92,11 @@ class NodeTree3D final : public nodes::NodeTree {
         bool frustumCulling = true;
     };
 
+    // Reads the local state of a description into the properties of a node, with the errors of `checkLocal`.
+    [[nodiscard]] static NodeProperties3D readProperties(const core::Json& description, std::string_view path);
+
     [[nodiscard]] Node3D nodeAt(std::int32_t index) const;
+    void setLocal(std::uint32_t index, const NodeProperties3D& properties);
     Node3D insertNode(std::int32_t parent, const NodeProperties3D& properties);
     void setWorldPosition(std::uint32_t index, math::Vec3 value);
     void setWorldRotation(std::uint32_t index, math::Quat value);

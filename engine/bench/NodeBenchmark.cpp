@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -24,6 +25,8 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -77,24 +80,29 @@ class NodeBenchmark final {
     }
 
     // A tree of `kRoots` units of a body and `kChildren` parts each, every node a sprite, spread over an area of 32000 by 32000 units.
-    [[nodiscard]] static std::pair<std::shared_ptr<nodes2d::NodeTree2D>, std::vector<nodes2d::Node2D>> makeTree(const graphics::Texture& texture) {
-        auto tree = nodes2d::NodeTree2D::create();
+    [[nodiscard]] static std::pair<std::shared_ptr<nodes2d::NodeTree2D>, std::vector<nodes2d::Node2D>> makeTree(core::Engine& engine, const graphics::Texture& texture) {
+        nodes::NodesPlugin& plugin = engine.getService<nodes::NodesPlugin>();
+        graphics2d::Graphics2DPlugin& graphics = engine.getService<graphics2d::Graphics2DPlugin>();
+        const std::shared_ptr<const nodes::ComponentType> sprites = plugin.getComponentTypes().find("sprite2d");
+        auto tree = plugin.createTree<nodes2d::NodeTree2D>();
         std::vector<nodes2d::Node2D> roots;
         for (int root = 0; root < kRoots; ++root) {
             const math::Vec2 place{static_cast<float>(root % 32) * 1000.0F, static_cast<float>(root / 32) * 1000.0F};
-            roots.push_back(tree->add({.position = place, .content = {.value = graphics2d::Sprite{.texture = texture}}}));
+            roots.push_back(tree->add({.position = place}));
+            graphics.setTexture(roots.back().addComponent(sprites), texture);
             for (int child = 0; child < kChildren; ++child) {
-                (void)roots.back().add({.position = {static_cast<float>(child % 10) * 20.0F, static_cast<float>(child / 10) * 20.0F}, .rotation = 0.1F, .content = {.value = graphics2d::Sprite{.texture = texture}}});
+                const nodes2d::Node2D part = roots.back().add({.position = {static_cast<float>(child % 10) * 20.0F, static_cast<float>(child / 10) * 20.0F}, .rotation = 0.1F});
+                graphics.setTexture(part.addComponent(sprites), texture);
             }
         }
 
-        tree->update(0.0F);
+        tree->update();
         return {std::move(tree), std::move(roots)};
     }
 
     // Moves every `stride`-th root each frame and times the update that follows.
     static void measureUpdate(core::Engine& engine, const graphics::Texture& texture, bool parallel, int stride) {
-        auto [tree, roots] = makeTree(texture);
+        auto [tree, roots] = makeTree(engine, texture);
         double total = 0.0;
         for (int frame = 0; frame < kFrames; ++frame) {
             for (std::size_t root = static_cast<std::size_t>(frame % stride); root < roots.size(); root += static_cast<std::size_t>(stride)) {
@@ -102,7 +110,7 @@ class NodeBenchmark final {
             }
 
             const auto start = std::chrono::steady_clock::now();
-            tree->update(1.0F / 60.0F, 1.0F, parallel ? &engine.getJobs() : nullptr);
+            tree->update(parallel ? &engine.getJobs() : nullptr);
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         }
 
@@ -112,7 +120,7 @@ class NodeBenchmark final {
 
     // Moves every `stride`-th root of a 3D tree of `kRoots` roots with `kChildren` children each and times the update that follows, which computes the world matrices of the subtrees that moved.
     static void measureUpdate3D(core::Engine& engine, bool parallel, int stride) {
-        const std::shared_ptr<nodes3d::NodeTree3D> tree = nodes3d::NodeTree3D::create();
+        const std::shared_ptr<nodes3d::NodeTree3D> tree = engine.getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
         std::vector<nodes3d::Node3D> roots;
         for (int root = 0; root < kRoots; ++root) {
             roots.push_back(tree->add({.position = {static_cast<float>(root % 32) * 20.0F, 0.0F, static_cast<float>(root / 32) * -20.0F}}));
@@ -139,8 +147,9 @@ class NodeBenchmark final {
 
     // Times the draw of the whole tree into a world canvas whose view covers every node, or a corner of 2000 by 1000 units.
     static void measureDraw(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture, bool culled) {
-        auto [tree, roots] = makeTree(texture);
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        auto [tree, roots] = makeTree(engine, texture);
+        graphics2d::Graphics2DPlugin& graphics = engine.getService<graphics2d::Graphics2DPlugin>();
+        graphics2d::Renderer2D& renderer = graphics.getRenderer();
         graphics2d::Camera camera;
         camera.anchor = graphics2d::Camera::Anchor::TopLeft;
         const math::Vec2 visible = engine.getService<graphics::Viewport>().getVisibleRect().getSize();
@@ -148,6 +157,7 @@ class NodeBenchmark final {
         camera.setMinZoom(0.01F);
         camera.setZoom({zoom, zoom});
         double total = 0.0;
+        std::size_t drawn = 0;
         gpu.resetFrames();
 
         for (int frame = 0; frame < kFrames; ++frame) {
@@ -155,13 +165,13 @@ class NodeBenchmark final {
             engine.getFrameComposer().beginFrame(engine.getService<graphics::Viewport>(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
-            tree->draw(renderer);
+            drawn = graphics.drawTree(*tree).drawn;
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
             engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 
-        report("Draw of 100000 sprite nodes, " + std::to_string(tree->getDrawnCount()) + " in view", total / kFrames, gpu.formatFrameTime(), gpu.formatGpuTime());
+        report("Draw of 100000 sprite nodes, " + std::to_string(drawn) + " in view", total / kFrames, gpu.formatFrameTime(), gpu.formatGpuTime());
     }
 };
 

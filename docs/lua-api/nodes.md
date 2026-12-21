@@ -1,0 +1,213 @@
+# 📖 `haylen.nodes`
+
+The module `haylen.nodes` holds what node trees of both dimensions share: the descriptions that save and build nodes, prefabs, components and the registry of component types. The trees themselves come from [`haylen.nodes2d`](nodes2d.md) and [`haylen.nodes3d`](nodes3d.md), and the [3D nodes guide](../3d/nodes.md) and the [2D nodes guide](../2d/nodes.md) explain how they work.
+
+```lua
+local nodes = require('haylen.nodes')
+```
+
+## Functions
+
+The module has these functions. Each one is described in the section of what it makes.
+
+| Function | Returns | Section |
+| --- | --- | --- |
+| [`nodes.newPrefab(description)`](#nodesnewprefabdescription) | A prefab of a description | [Prefab](#prefab) |
+| [`nodes.componentTypes()`](#nodescomponenttypes) | The registered component types | [Component](#component) |
+
+## Descriptions
+
+A description is a table, or the JSON of a `.prefab` file, with the local state of a node, its components and its `children`. The root names the `dimension` of its nodes, `2` or `3`, and the other keys are the same for every node:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `dimension` | integer | none | The dimension of the nodes, `2` or `3`, at the root alone. |
+| `name` | string | `''` | The name that paths and `find` use. |
+| `enabled` | boolean | `true` | Whether the node and its descendants are on. |
+| `tags` | list of strings | none | The tags of the node. |
+| `data` | object | none | The data of the node, which `node.data` returns. |
+| `components` | object | none | The options of each [component](#component) by the name of its type, as `node:saveComponents` writes them. |
+| `children` | list | none | The descriptions of the children, in order. A description nests up to 64 levels of nodes. |
+
+The local state of a node takes the keys of its dimension: the [keys of 2D nodes](nodes2d.md#descriptions-of-2d-nodes) and the [keys of 3D nodes](nodes3d.md#treeaddproperties) without `tags`, `data` and `children`, with a `Vec3` as a list of three numbers and a `Quat` as a list of four. A description names its assets by their package paths, such as the texture of a sprite, and a texture, a font or particles that code made have no path, so a saved description leaves them out.
+
+```json
+{
+    "dimension": 2,
+    "name": "tank",
+    "tags": ["vehicle"],
+    "components": {"sprite2d": {"texture": "units/tank.png", "filter": "linear"}},
+    "children": [
+        {"name": "turret", "y": -8, "components": {"sprite2d": {"texture": "units/turret.png", "pivot": [0.2, 0.5]}}},
+        {"name": "smoke", "x": -30, "components": {"particles2d": {"effect": "effects/smoke.particles"}}}
+    ]
+}
+```
+
+### tree:load(description, options)
+
+Builds the node of a description table and its descendants and returns it, on a tree of either dimension. The optional table `options` takes `parent`, a node of the tree, and the node goes at the root without one. The assets of the components load through `haylen.assets` and its cache. A build that fails, such as on an asset that does not load, raises its error and leaves none of the subtree in the tree.
+
+```lua
+local nodes2d = require('haylen.nodes2d')
+
+local tree = nodes2d.newTree()
+local board = tree:load({dimension = 2, name = 'board', children = {{name = 'title', components = {text2d = {text = 'Scores', size = 40}}}}})
+print(board:find('title').path)
+```
+
+### tree:instantiate(prefab, options)
+
+Builds the subtree of a [`Prefab`](#prefab) and returns its root, as `tree:load` does. The optional table `options` takes `parent` and `overrides`, a table of keys of a description that replace those keys of the root, such as its place and its name. Overrides that are not a table of keys raise `The overrides of a prefab must be an object of the keys of a description.`.
+
+```lua
+local assets = require('haylen.assets')
+local nodes2d = require('haylen.nodes2d')
+
+local tree = nodes2d.newTree()
+local tank = assets.load('prefabs/tank.prefab')
+for index = 1, 5 do
+    tree:instantiate(tank, {overrides = {name = 'tank' .. index, x = index * 160, y = 300}})
+end
+```
+
+### node:save()
+
+Returns the description of a node and its descendants as a table, with the `dimension` at its root. The methods `tree:load` and `nodes.newPrefab` read it back, and the `json` module of Varn writes it to a file. Values equal to their defaults are left out. A node whose subtree is more than 64 levels deep raises `The description of the node "<path>" nests deeper than 64 levels.`, which names the first node too deep.
+
+```lua
+local json = require('json')
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+
+local tree = nodes3d.newTree()
+local crate = tree:add({name = 'crate', position = m.vec3(0, 0.5, 0), children = {{name = 'lid'}}})
+print(json.encode(crate:save()))
+```
+
+### Errors of descriptions
+
+Every error names the node by its path of names, written here as `<path>`, and the key at fault, written as `<key>`.
+
+- `A description of nodes must be an object.` and `The root of a description of nodes names its "dimension", 2 or 3.`
+- `The description holds 3D nodes, and the tree holds 2D nodes.`, or the other way, for a description that a tree of the other dimension builds.
+- `The description of the node "<path>" must be an object.` and `The key "dimension" of the node "<path>" is for the root of a description alone.`
+- `The key "<key>" of the node "<path>" is unknown to 2D nodes.`, or to 3D nodes.
+- `The key "<key>" of the node "<path>" must be <kind>.` for a value of the wrong type, where `<kind>` is `a string`, `a number`, `true or false`, `an integer from -2147483648 to 2147483647`, `an integer from 0 to 4294967295`, `a color such as "#FFFFFFFF"`, `a list of three numbers`, `a list of four numbers, x, y, z and w` or `a list of strings`. A rotation of length zero raises `The key "rotation" of the node "<path>" must be a rotation with a length.`.
+- `The key "components" of the node "<path>" must be an object of the options of each component by the name of its type.` and `The key "children" of the node "<path>" must be a list of descriptions.`
+- `The node "<path>" holds a "<type>" component, and no component type has that name. Register it in the component types of the nodes plugin.`
+- `The node "<path>" holds a "<type>" component, which does not go on 2D nodes.`, or on 3D nodes.
+- `The "<type>" component of the node "<path>" has no option "<key>".`, and the sentence of the type for a value that it refuses.
+- `The description of the node "<path>" nests deeper than 64 levels.` for a node below 64 levels of descriptions.
+
+## Prefab
+
+A `Prefab` is a description whose shape is checked. It comes from a `.prefab` file, which `assets.load` loads as the asset type `prefab` and checks on a worker thread, or from `nodes.newPrefab`. A build checks the keys of the dimension of its tree. Two prefab values compare equal with `==` when they are the same prefab.
+
+### nodes.newPrefab(description)
+
+Creates a [`Prefab`](#prefab) from a [description](#descriptions) table and checks it at once. A description with a mistake raises an error that names the node by its path of names and the key at fault, as the [errors of descriptions](#errors-of-descriptions) list.
+
+```lua
+local nodes = require('haylen.nodes')
+local nodes2d = require('haylen.nodes2d')
+
+local marker = nodes.newPrefab({dimension = 2, name = 'marker', children = {{name = 'label', y = -24, components = {text2d = {text = 'Here', size = 20, anchor = {0.5, 1}}}}}})
+local tree = nodes2d.newTree()
+tree:instantiate(marker, {overrides = {x = 200, y = 100}})
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `description` | table | read | The [description](#descriptions) as a table. |
+| `dimension` | integer | read | The dimension of its nodes, `2` or `3`. |
+
+```lua
+local assets = require('haylen.assets')
+
+local tank = assets.load('prefabs/tank.prefab')
+print(tank.description.name, tank.dimension)
+```
+
+## Component
+
+A `Component` is a handle to the component of one type that a node of either dimension holds, which `node:addComponent`, `node:component` and `node:components` return. The types come from the registry of the nodes plugin, where the engine and the plugins of the app register them, as the [3D nodes guide](../3d/nodes.md#components) explains. A node holds at most one component of each type, and at most one of each group, such as the group `drawable2d` of what a [2D node shows](../2d/nodes.md#what-a-node-shows). Two component values compare equal with `==` when they name the component of one type of the same node.
+
+### nodes.componentTypes()
+
+Returns a list of the registered [component types](#component), each a table with `name`, `dimensions`, a list of the dimensions whose nodes take it, `2` and `3`, `phases`, a list of `'fixedUpdate'`, `'update'` and `'lateUpdate'`, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
+
+```lua
+local nodes = require('haylen.nodes')
+
+for _, type in ipairs(nodes.componentTypes()) do
+    print(type.name, #type.properties)
+end
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | read | The name of the type. |
+| `node` | Node2D or Node3D | read | The node that holds the component. |
+| `valid` | boolean | read | Whether the node still holds a component of the type. |
+
+### node:addComponent(type, options)
+
+Adds a component of the registered type named `type` to a node, from the optional table `options` of its properties, and returns its [`Component`](#component). A vector, a quaternion or a color passes as itself.
+
+- A type that no plugin registered raises `No component type is named "<type>". Register it in the component types of the nodes plugin.`.
+- A type of the other dimension raises `The "<type>" component does not go on 2D nodes.`, or on 3D nodes.
+- A node that holds a component of the type raises `The node "<path>" holds a "<type>" component already.`, and a node that holds a component of its group raises `The node "<path>" holds a "<other>" component, and a node holds one component of the group "<group>".`.
+- A property that the type lacks or a value of the wrong kind raises the sentence of the type.
+
+### node:component(type)
+
+Returns the [`Component`](#component) of the type that the node holds, or `nil`.
+
+### node:components()
+
+Returns a list of the components of the node.
+
+### node:removeComponent(type)
+
+Removes the component of the type from the node, or does nothing for a node without one.
+
+### node:saveComponents()
+
+Returns the components of the node as a table of the properties of each component by the name of its type, where a vector is a list of numbers and a quaternion a list of four.
+
+### node:loadComponents(components)
+
+Adds the components of a table that `node:saveComponents` returned. A type that no plugin registered raises its error before any component is added.
+
+```lua
+local nodes3d = require('haylen.nodes3d')
+
+local tree = nodes3d.newTree()
+local lamp = tree:add({name = 'lamp'})
+for _, component in ipairs(lamp:components()) do
+    print(component.type)
+end
+local saved = lamp:saveComponents()
+tree:add({name = 'copy'}):loadComponents(saved)
+```
+
+### component:get(name)
+
+Returns the value of the property `name`, a vector, a quaternion or a color for a property of those kinds. A property that the type lacks raises the sentence of the type, and a component that is gone raises `The node "<path>" holds no "<type>" component.`.
+
+### component:set(name, value)
+
+Changes the property `name`, with the errors of [`node:addComponent`](#nodeaddcomponenttype-options).
+
+### component:save()
+
+Returns the properties of the component as a table, as `node:saveComponents` writes them.
+
+### component:remove()
+
+Takes the component off its node.

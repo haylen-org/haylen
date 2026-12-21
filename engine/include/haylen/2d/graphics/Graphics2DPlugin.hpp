@@ -3,15 +3,25 @@
 #include <memory>
 #include <vector>
 
+#include "haylen/2d/graphics/NodeDrawer2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/ScreenCanvas2D.hpp"
+#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentType.hpp"
+
+namespace haylen::text {
+class Font;
+}
 
 namespace haylen::graphics2d {
 
-// Owns the 2D renderer of the engine, which every 2D module and the UI draw through, adds it to the frame composer as a source of the frame gives the composer the canvas of the screen that the parts of the engine without a dimension draw on, and offers the scene manager every kind of `graphics2d::SceneTransition` by its name. A plugin draws in 2D through `getRenderer`.
+// Owns the 2D renderer of the engine, which every 2D module and the UI draw through, adds it to the frame composer as a source of the frame gives the composer the canvas of the screen that the parts of the engine without a dimension draw on, and offers the scene manager every kind of `graphics2d::SceneTransition` by its name. A plugin draws in 2D through `getRenderer`. It registers the component types `sprite2d`, `text2d` and `frame2d` of 2D nodes in the nodes plugin and draws trees of 2D nodes through `drawTree`.
 class Graphics2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics2d.Graphics2D";
@@ -23,10 +33,31 @@ class Graphics2DPlugin final : public core::Plugin {
     // Throws `std::logic_error` before the plugin starts and after it stops.
     [[nodiscard]] Renderer2D& getRenderer() const;
 
+    // Draws the drawables of a tree of 2D nodes into the open canvas, as `NodeDrawer2D` does.
+    NodeDrawer2D::Result drawTree(nodes2d::NodeTree2D& tree);
+
+    // Shows a texture in a `sprite2d` or `frame2d` component, which saving names by the package path it loaded from, and throws `std::invalid_argument` for a component of another type.
+    void setTexture(const nodes::Component& component, const graphics::Texture& texture) const;
+
+    // Draws a `text2d` component in a font made in code, which saving leaves out, and throws `std::invalid_argument` for a component of another type or no font.
+    void setFont(const nodes::Component& component, std::shared_ptr<text::Font> font) const;
+
+    // The sprite of a `sprite2d` component, and showing a sprite in it, such as a frame of an animation, whose texture and placement saving writes. Both throw `std::invalid_argument` for a component of another type.
+    [[nodiscard]] const Sprite& getSprite(const nodes::Component& component) const;
+    void setSprite(const nodes::Component& component, const Sprite& sprite) const;
+
   private:
+    // Throws `std::invalid_argument` unless the component is valid and of the type.
+    static void requireType(const nodes::Component& component, const std::shared_ptr<const nodes::ComponentType>& type);
+
     std::unique_ptr<Renderer2D> renderer;
     std::unique_ptr<ScreenCanvas2D> screenCanvas;
     std::vector<core::Connection> effects;
+    NodeDrawer2D drawer;
+    std::shared_ptr<const nodes::ComponentType> sprites;
+    std::shared_ptr<const nodes::ComponentType> texts;
+    std::shared_ptr<const nodes::ComponentType> frames;
+    HaylenObject nodesObject{};
 };
 
 } // namespace haylen::graphics2d

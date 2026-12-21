@@ -101,6 +101,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/CameraRig2D.cpp
   src/2d/graphics/DebugDraw2D.cpp
   src/2d/graphics/DrawItem.cpp
+  src/2d/graphics/DrawablePool2D.cpp
+  src/2d/graphics/FrameComponent2D.cpp
   src/2d/graphics/FrameSubmitter.cpp
   src/2d/graphics/GpuInstance.cpp
   src/2d/graphics/GradientRamps.cpp
@@ -110,6 +112,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/MaterialResource.cpp
   src/2d/graphics/Mesh.cpp
   src/2d/graphics/NineSlice.cpp
+  src/2d/graphics/NodeDrawer2D.cpp
+  src/2d/graphics/NodeTextures2D.cpp
   src/2d/graphics/Parallax.cpp
   src/2d/graphics/PixelCanvas.cpp
   src/2d/graphics/MeshFringe.cpp
@@ -124,12 +128,14 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/Shape.cpp
   src/2d/graphics/SkeletonRenderer2D.cpp
   src/2d/graphics/SpriteBatch.cpp
+  src/2d/graphics/SpriteComponent2D.cpp
   src/2d/graphics/SpriteEffect.cpp
   src/2d/graphics/SpriteLayout.cpp
   src/2d/graphics/StaticBatchResource.cpp
   src/2d/graphics/StaticSpriteBatch.cpp
   src/2d/graphics/Stroke.cpp
   src/2d/graphics/StrokeBuilder.cpp
+  src/2d/graphics/TextComponent2D.cpp
   src/2d/graphics/TextPainter.cpp
   src/2d/graphics/TileLayer.cpp
   src/2d/graphics/TileMapRenderer2D.cpp
@@ -150,15 +156,15 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/navigation/NavMesh.cpp
   src/2d/navigation/SteeringAgent.cpp
   src/2d/navigation/Wanderer.cpp
+  src/2d/nodes/ListenerComponent2D.cpp
   src/2d/nodes/Node2D.cpp
-  src/2d/nodes/NodeSerializer.cpp
   src/2d/nodes/NodeTree2D.cpp
-  src/2d/nodes/Nodes2DPlugin.cpp
-  src/2d/nodes/Prefab.cpp
+  src/2d/nodes/Placement2D.cpp
   src/2d/particles/Effect.cpp
   src/2d/particles/Emitter.cpp
   src/2d/particles/ImageShape.cpp
   src/2d/particles/Particles2DPlugin.cpp
+  src/2d/particles/ParticlesComponent2D.cpp
   src/2d/particles/Ribbon.cpp
   src/2d/particles/System.cpp
   src/2d/particles/Trail.cpp
@@ -791,9 +797,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/ComponentStore.cpp
   src/nodes/ComponentType.cpp
   src/nodes/ComponentTypes.cpp
+  src/nodes/DescriptionReader.cpp
   src/nodes/Node.cpp
+  src/nodes/NodeSerializer.cpp
   src/nodes/NodeTree.cpp
   src/nodes/NodesPlugin.cpp
+  src/nodes/Prefab.cpp
   src/nodes/PropertyJson.cpp
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElements.cpp

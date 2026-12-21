@@ -445,7 +445,7 @@ scene.push({
 })
 ```
 
-The method `camera:audioListener()` of a 2D camera returns the listener that hears what its view shows: at its position plus its offset, without its shake. A listener that moves gives its `velocity` too, so the Doppler effect hears it move, while the engine measures the velocity of each voice from its movement between frames.
+The method `camera:audioListener()` of a 2D camera returns the listener that hears what its view shows: at its position plus its offset, without its shake. A listener that moves gives its `velocity` too, so the Doppler effect hears it move, while the engine measures the velocity of each voice from its movement between frames. A node of a [2D node tree](../2d/nodes.md#other-components) places the listener with a `listener2d` component instead, which follows the node with its turn and measures its velocity, so the app hears from where a character stands wherever the camera looks.
 
 Only the volume, the pan and the pitch change with the place. So a positional sound stays a plain stereo sound. When a game wants the muffling of distance or of walls, it adds a lowpass effect to the voice. The function `audio.spatialMix(voice)` returns what the place did to a voice in the last frame, with the gain that each ear hears.
 

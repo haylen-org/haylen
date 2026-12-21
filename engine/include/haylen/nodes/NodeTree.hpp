@@ -54,6 +54,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Finds a node by the key of its handle, or returns an invalid node once that node is gone.
     [[nodiscard]] Node findByKey(std::uint64_t key) const;
+
+    // Returns the node that holds the slot, as `Node::getIndex` names it, or an invalid node for a slot that no node holds.
+    [[nodiscard]] Node getNodeAt(std::uint32_t index) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return count;
     }
@@ -67,6 +70,14 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // How many nodes the last update that had changes to apply computed again.
     [[nodiscard]] std::size_t getUpdatedCount() const noexcept {
         return updated;
+    }
+
+    // The slots of the nodes in the order of a walk from the roots, parents before their children and siblings in their order, and the end of the subtree that starts at each place of the order, as of the last update, for a part that walks every node, such as the drawer of 2D nodes.
+    [[nodiscard]] std::span<const std::uint32_t> getOrder() const noexcept {
+        return order;
+    }
+    [[nodiscard]] std::span<const std::uint32_t> getSubtreeEnds() const noexcept {
+        return subtreeEnds;
     }
 
     // Starts or stops keeping the slots of the nodes whose world state an update computed again, which `takeMoved` hands out, for the one part that follows the nodes that move, such as the meshes of the nodes. A tree keeps none unless one part asks, so an update allocates nothing for them.
@@ -109,6 +120,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
   protected:
     friend class ComponentStore;
     friend class Node;
+    friend class NodeSerializer;
 
     static constexpr std::int32_t kNone = -1;
 
@@ -133,6 +145,18 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Computes the world state of the dimension for the nodes of the order from `begin` to `end`, a whole subtree or the root of one, whose parents are up to date.
     virtual void updateRange(std::size_t begin, std::size_t end) noexcept = 0;
+
+    // The keys of a description of a node, as `NodeSerializer` reads and writes it, that hold the local state of the dimension.
+    [[nodiscard]] virtual std::span<const std::string_view> getLocalKeys() const noexcept = 0;
+
+    // Checks the keys of the local state of the dimension in the description of the node at the path, and throws `std::invalid_argument` naming the node and the key for a value of another shape.
+    virtual void checkLocal(const core::Json& description, std::string_view path) const = 0;
+
+    // Gives the new node at the index the local state of a description that `checkLocal` accepted.
+    virtual void readLocal(std::uint32_t index, const core::Json& description) = 0;
+
+    // Writes the local state of the node into its description, leaving out the values that equal their defaults.
+    virtual void writeLocal(std::uint32_t index, core::Json& description) const = 0;
 
     // Marks that the local state of the node changed, so its subtree computes its world state again.
     void markChanged(std::uint32_t index);

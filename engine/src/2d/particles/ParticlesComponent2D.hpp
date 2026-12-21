@@ -1,0 +1,125 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/2d/graphics/DrawablePool2D.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/2d/particles/Effect.hpp"
+#include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/2d/particles/EmitterConfig.hpp"
+#include "haylen/2d/particles/System.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentType.hpp"
+
+namespace haylen::assets {
+class Manager;
+}
+
+namespace haylen::core {
+class JobSystem;
+}
+
+namespace haylen::particles2d {
+
+// The `particles2d` component type of 2D nodes: the particles of an effect or of one emitter, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. The drawer never leaves particles out, since they fly away from their node.
+class ParticlesComponent2D final : public nodes::ComponentType {
+  public:
+    // The values of the particles: the package path of the `.particles` effect file that they play, empty for particles made in code.
+    struct Settings {
+        std::string effect{};
+
+        static void describe(core::TypeBuilder<Settings>& type);
+    };
+
+    // One set of particles: its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, and the system or the emitter that plays.
+    struct Entry {
+        Settings settings{};
+        std::string loaded{};
+        std::shared_ptr<const Effect> effect{};
+        std::shared_ptr<System> system{};
+        std::shared_ptr<Emitter> emitter{};
+    };
+
+    class Pool final : public graphics2d::DrawablePool2D {
+      public:
+        Pool(const ParticlesComponent2D& particlesType, nodes2d::NodeTree2D& owner, assets::Manager& manager, core::JobSystem& workers);
+
+        [[nodiscard]] std::size_t size() const noexcept override {
+            return entries.size();
+        }
+        void add(const nodes::Node& node) override;
+        void remove(std::size_t index) override;
+        [[nodiscard]] void* getValues(std::size_t index) noexcept override {
+            return &entries[index].settings;
+        }
+        [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
+            return &entries[index].settings;
+        }
+
+        // Loads the effect that the settings name, which throws as the assets of the engine do for an effect that does not load.
+        void apply(std::size_t index) override;
+        void copy(std::size_t index, const nodes::Node& node) override;
+
+        // Places the particles of every node that is on at their node and advances them by the time of the phase.
+        void run(Phase phase, const Batch& batch) override;
+        [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
+        [[nodiscard]] std::optional<math::Rect> getBounds(std::size_t index) const override;
+        void draw(graphics2d::Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
+
+        void setEffect(std::size_t index, std::shared_ptr<const Effect> value);
+        void setEmitter(std::size_t index, const EmitterConfig& value);
+
+        [[nodiscard]] const Entry& at(std::size_t index) const noexcept {
+            return entries[index];
+        }
+
+      private:
+        nodes2d::NodeTree2D& tree;
+        assets::Manager& assets;
+        core::JobSystem& jobs;
+        std::vector<Entry> entries;
+    };
+
+    // Registers the values of particles in the types of the engine, loads effects through the assets of the engine and advances particles on its job system.
+    ParticlesComponent2D(core::TypeRegistry& types, assets::Manager& manager, core::JobSystem& workers);
+
+    // Plays the particles of an effect or of one emitter in a component of this type, which saving leaves out, and the entry of a component with what plays in it. Throws as `nodes::ComponentStore::locate` does, and `std::invalid_argument` for no effect.
+    static void setEffect(const nodes::Component& component, std::shared_ptr<const Effect> value);
+    static void setEmitter(const nodes::Component& component, const EmitterConfig& value);
+    [[nodiscard]] static const Entry& getEntry(const nodes::Component& component);
+
+    [[nodiscard]] std::string_view getName() const noexcept override {
+        return "particles2d";
+    }
+    [[nodiscard]] std::string_view getGroup() const noexcept override {
+        return graphics2d::DrawablePool2D::kGroup;
+    }
+    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+        return kPhases;
+    }
+    [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
+        return kDimensions;
+    }
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
+
+  private:
+    static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
+    static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+
+    [[nodiscard]] static Pool& poolOf(const nodes::Component& component, std::size_t& index);
+
+    assets::Manager& assets;
+    core::JobSystem& jobs;
+};
+
+} // namespace haylen::particles2d

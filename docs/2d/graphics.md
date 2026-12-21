@@ -1293,7 +1293,7 @@ scene.push({
 
 ## Node trees
 
-A node tree, `nodes2d::NodeTree2D` (`engine/include/haylen/2d/nodes/NodeTree2D.hpp`), keeps composed objects as a tree that lives between frames, as the [nodes guide](nodes.md) describes. Its draw walks the nodes in tree order and leaves out the nodes whose world bounds miss the area the canvas shows. It gathers neighbouring sprite nodes of one texture and draw order into one `drawBatch`. So a tree of many sprites of an atlas costs a few draw items however deep it is. Text, frames and particles draw through the usual functions of the renderer. Frames draw as one batch of their pieces, each turned with its node.
+A node tree, `nodes2d::NodeTree2D` (`engine/include/haylen/2d/nodes/NodeTree2D.hpp`), keeps composed objects as a tree that lives between frames, as the [nodes guide](nodes.md) describes. What a node shows is its component of the group `drawable2d`, and `graphics2d::NodeDrawer2D`, which `Graphics2DPlugin::drawTree` runs, draws them. The draw walks the nodes in tree order and leaves out the nodes whose world bounds miss the area the canvas shows. Each component type draws through its `graphics2d::DrawablePool2D`, which the drawer flushes when the next node draws through another pool. The sprites join neighbouring `sprite2d` components of one texture and draw order into one `drawBatch`, so a tree of many sprites of an atlas costs a few draw items however deep it is. Text, frames and particles draw through the usual functions of the renderer, and a frame draws as one batch of its pieces, turned with its node. A plugin adds a kind of drawable with a component type of the group whose pool derives from `DrawablePool2D`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

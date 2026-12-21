@@ -188,7 +188,7 @@ scene.push({
 
 ## Components
 
-A component gives a node a part that works on it, such as a body that moves it or an agent that walks it. Each kind of component is a component type with a name. A type says which properties its components take, with their kinds and units, and in which phases of the frame they run: with the fixed steps, before the scenes update or after them, as `nodes3d.componentTypes()` lists. The properties of a type are the properties of one type of the [type registry](../core/types.md), so tools, saves and Lua read and write them the same way. A node holds at most one component of each type.
+A component gives a node a part that works on it, such as a body that moves it or an agent that walks it. Each kind of component is a component type with a name. A type says which properties its components take, with their kinds and units, and in which phases of the frame they run: with the fixed steps, before the scenes update or after them, as `componentTypes()` of [`haylen.nodes`](../lua-api/nodes.md) lists. The properties of a type are the properties of one type of the [type registry](../core/types.md), so tools, saves and Lua read and write them the same way. A node holds at most one component of each type.
 
 - `node:addComponent(type, options)` adds a component from a table of its properties and returns it. A `Vec3` or a `Quat` passes as itself.
 - `node:component(type)` returns the component of a type, or `nil`, and `node:components()` lists them all.
@@ -199,6 +199,27 @@ The components of a type live in arrays, one set for each tree, and one call run
 `node:saveComponents()` returns the components of a node as a table of the saved properties of each one by its type, and `node:loadComponents(table)` adds them to another node, which is how saved scenes recreate them.
 
 The engine registers the `animator`, which plays clips on a node and its subtree, and the `boneAttachment`, which places a node at a bone of an animator, as [3D animation](animation.md#animators-on-nodes) explains. The `mesh` shows a mesh at a node in the render world of its tree, as [render worlds](render-worlds.md#meshes-of-nodes) explains. The `body` gives a node a rigid body that moves it, as [3D physics](physics.md#bodies-made-of-nodes) explains. The `vehicle` and the `vehicleWheel` turn a node and its children into a car, a motorcycle or a tank of 3D physics, as [3D physics](physics.md#vehicles-made-of-nodes) explains. Plugins add component types in C++ through the registry of the nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows.
+
+## Saving and loading nodes
+
+A node saves to a description, a plain table of its local state, its components and its children. The root of a description names its `dimension`, `3` for these nodes, and a `.prefab` file holds the same description as JSON. Descriptions are the same for both dimensions, as the [2D nodes guide](../2d/nodes.md#prefabs-and-descriptions) explains, and [`haylen.nodes`](../lua-api/nodes.md) holds what works on them.
+
+- The method `node:save()` turns a node and its descendants into a description, with the saved properties of their components.
+- The method `tree:load(description, {parent = node})` builds a subtree from a table, and `tree:instantiate(prefab, {parent = node, overrides = keys})` builds one from a `Prefab`, whose overrides replace keys of its root.
+- A build that fails raises an error that names the node and leaves none of the subtree in the tree.
+
+```lua
+local nodes = require('haylen.nodes')
+local nodes3d = require('haylen.nodes3d')
+
+local tree = nodes3d.newTree()
+local crate = nodes.newPrefab({dimension = 3, name = 'crate', position = {0, 0.5, 0}, children = {{name = 'lid', position = {0, 0.5, 0}}}})
+for index = 1, 4 do
+    tree:instantiate(crate, {overrides = {name = 'crate' .. index, position = {index * 2, 0.5, 0}}})
+end
+local saved = tree:find('crate2'):save()
+print(saved.position[1], saved.children[1].name)
+```
 
 ## Moving many nodes at once
 
@@ -260,6 +281,7 @@ The same tree is `haylen::nodes3d::NodeTree3D` in `haylen/3d/nodes/NodeTree3D.hp
 - The method `on(node, event, slot)` and `Node3D::on` call a slot for the `nodes::NodeEvent` of one node. The signals `destroyed`, `parentChanged` and `enabledChanged` of the tree tell of every node.
 - The signal `cloned` tells of every node that a clone copied, with its copy, so a system that keeps state for nodes copies its own.
 - The methods `writeTransforms` and `readTransforms` move and read many nodes from spans of floats.
+- The classes `nodes::NodeSerializer` and `nodes::Prefab` of `haylen/nodes/` read and write the descriptions of nodes of both dimensions, and `NodesPlugin` loads `.prefab` files as the asset type `prefab`.
 - A component type derives from `nodes::ComponentType`: it names its phases and the dimensions of the nodes it goes on, and hands its constructor the `core::TypeDescriptor` of the struct of the values of one component, which it registers in `Engine::getTypes()` with a static `describe` next to the struct. The properties of that struct marked `serialize` are the options and the saves of the component, and those marked `inspect` show in the inspector. For each tree the type makes a `nodes::ComponentPool`, which keeps the components of the tree in arrays by index, hands the store the values of each one through `getValues`, checks and takes in new values in `apply` and runs the components in one call per phase with a `nodes::ComponentPool::Batch` of their nodes and of whether each node is on. A plugin creates its types in its `start`, once the engine holds its type registry, and registers them in `nodes::NodesPlugin::getComponentTypes()`, and `nodes::NodesPlugin::createTree<nodes3d::NodeTree3D>()` makes a tree that the plugin runs. A clone calls `nodes::ComponentPool::copy` once every node of the copy is in the tree, parents first. Its default adds a component and copies every property that can be written, and a pool overrides it to copy state that the values do not carry. A pool whose components move by themselves, such as animators that play, answers `nodes::ComponentPool::isAnimating`, so an app that redraws on change keeps drawing while one of them moves. `nodes::ComponentStore::locate` returns the pool and the index of the component of a node, which is how a typed handle of a type reaches the state of its component. A type of a group, such as `drawable2d` for what a 2D node shows, names the group in `nodes::ComponentType::getGroup`, and a node holds at most one component of each group. `nodes::ComponentStore::getColumn` hands a part that walks the nodes of a tree, such as a drawer, the pool of each type with the index of the component of each node. `Node3D::addComponent` returns a `nodes::Component` handle, and `NodeTree3D::getComponents()` returns the `nodes::ComponentStore` of the tree.
 
 ```cpp

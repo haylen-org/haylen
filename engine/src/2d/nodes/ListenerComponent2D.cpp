@@ -1,0 +1,80 @@
+#include "2d/nodes/ListenerComponent2D.hpp"
+
+#include <cmath>
+#include <utility>
+
+#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/Listener.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::nodes2d {
+
+ListenerComponent2D::ListenerComponent2D(core::TypeRegistry& types, audio::Audio& sound) : ComponentType(types.add<Settings>()), audio(sound) {}
+
+void ListenerComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
+    type.name("ListenerComponent2D");
+    type.field<&Settings::doppler>("doppler", {.flags = {.serialize = true, .inspect = true}});
+}
+
+// The store makes pools only for the trees of the dimensions that the type supports, which is 2D alone.
+std::unique_ptr<nodes::ComponentPool> ListenerComponent2D::createPool(nodes::NodeTree& tree) const {
+    return std::make_unique<Pool>(*this, static_cast<NodeTree2D&>(tree), audio);
+}
+
+ListenerComponent2D::Pool::Pool(const ListenerComponent2D& listenerType, NodeTree2D& owner, audio::Audio& sound) : ComponentPool(listenerType), tree(owner), audio(sound) {}
+
+void ListenerComponent2D::Pool::add(const nodes::Node&) {
+    entries.emplace_back();
+}
+
+void ListenerComponent2D::Pool::remove(std::size_t index) {
+    if (index != entries.size() - 1) {
+        entries[index] = std::move(entries.back());
+    }
+
+    entries.pop_back();
+}
+
+void ListenerComponent2D::Pool::apply(std::size_t) {}
+
+// A copy measures its velocity from its own motion.
+void ListenerComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
+    entries.push_back({.settings = entries[index].settings, .previous = std::nullopt});
+}
+
+// The up axis is the turn of the right axis of the node a quarter turn toward `y`, so the listener faces into the plane along `-z`, and a listener that comes back on measures no velocity from where it was before.
+void ListenerComponent2D::Pool::run(Phase, const Batch& batch) {
+    tree.update();
+    bool placed = false;
+    for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
+        Entry& entry = entries[index];
+        if (batch.active[index] == 0) {
+            entry.previous.reset();
+            continue;
+        }
+
+        const Placement2D placement = Placement2D::of(tree.getWorldState(batch.nodes[index].getIndex()).transform);
+        const math::Vec2 position = placement.position;
+        math::Vec2 velocity{};
+        if (entry.settings.doppler && entry.previous && batch.deltaSeconds > 0.0F) {
+            velocity = (position - *entry.previous) / batch.deltaSeconds;
+        }
+
+        entry.previous = position;
+        if (placed) {
+            continue;
+        }
+
+        const audio::Listener listener{
+            .position = {position.x, position.y, 0.0F},
+            .forward = math::Vec3::forward(),
+            .up = {-std::sin(placement.rotation), std::cos(placement.rotation), 0.0F},
+            .velocity = {velocity.x, velocity.y, 0.0F},
+        };
+        audio.getMixer().setListener(listener);
+        placed = true;
+    }
+}
+
+} // namespace haylen::nodes2d

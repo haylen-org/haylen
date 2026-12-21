@@ -35,6 +35,7 @@
 #include "modules/NetModule.hpp"
 #include "modules/Nodes2DModule.hpp"
 #include "modules/Nodes3DModule.hpp"
+#include "modules/NodesModule.hpp"
 #include "modules/Particles2DModule.hpp"
 #include "modules/Particles3DModule.hpp"
 #include "modules/Physics2DModule.hpp"
@@ -91,6 +92,7 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<GltfModule>());
     modules.add(std::make_unique<Graphics3DModule>());
     modules.add(std::make_unique<Animation3DModule>());
+    modules.add(std::make_unique<NodesModule>());
     modules.add(std::make_unique<Nodes2DModule>());
     modules.add(std::make_unique<Nodes3DModule>());
     modules.add(std::make_unique<Spatial2DModule>());

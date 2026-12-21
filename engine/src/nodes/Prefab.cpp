@@ -1,24 +1,27 @@
-#include "haylen/2d/nodes/Prefab.hpp"
+#include "haylen/nodes/Prefab.hpp"
 
 #include <stdexcept>
 #include <utility>
 
-namespace haylen::nodes2d {
+#include "haylen/nodes/NodeSerializer.hpp"
+
+namespace haylen::nodes {
 
 Prefab Prefab::parse(core::Json value) {
     NodeSerializer::validate(value);
     Prefab prefab;
+    prefab.dimension = NodeSerializer::getDimension(value);
     prefab.description = std::move(value);
     return prefab;
 }
 
-Node2D Prefab::instantiate(NodeTree2D& tree, const Node2D& parent, const core::Json& overrides, const NodeSerializer::Assets& assets) const {
+Node Prefab::instantiate(NodeTree& tree, const Node& parent, const core::Json& overrides, const ComponentTypes& types) const {
     if (!overrides.is_object()) {
         throw std::invalid_argument("The overrides of a prefab must be an object of the keys of a description.");
     }
 
     if (overrides.empty()) {
-        return NodeSerializer::load(tree, parent, description, assets);
+        return NodeSerializer::load(tree, parent, description, types);
     }
 
     core::Json root = description;
@@ -26,7 +29,7 @@ Node2D Prefab::instantiate(NodeTree2D& tree, const Node2D& parent, const core::J
         root[key] = value;
     }
 
-    return NodeSerializer::load(tree, parent, root, assets);
+    return NodeSerializer::load(tree, parent, root, types);
 }
 
-} // namespace haylen::nodes2d
+} // namespace haylen::nodes

@@ -8,16 +8,14 @@ A node tree holds nodes. A node is one part of an object. It has a parent, or no
 
 Each node has a local transform: a position `x` and `y`, a `rotation` in radians and a scale `scaleX` and `scaleY`. The local transform is relative to the parent. The tree combines it with the transforms of all the ancestors into a world transform, which places the node in the world.
 
-A node shows at most one thing: a sprite, a block of text, a nine-slice frame or particles. A node that shows nothing still groups its children, so a whole object can move as one.
+What a node shows comes from its components: a sprite, a block of text, a nine-slice frame or particles. A node shows at most one of them. A node that shows nothing still groups its children, so a whole object can move as one.
 
 ```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
 local nodes2d = require('haylen.nodes2d')
 
 local tree = nodes2d.newTree()
-local tank = tree:add({name = 'tank', x = 400, y = 300, sprite = graphics2d.newSprite(graphics.whiteTexture(), {width = 80, height = 48})})
-local turret = tank:add({name = 'turret', sprite = graphics2d.newSprite(graphics.whiteTexture(), {width = 60, height = 12, pivotX = 0})})
+local tank = tree:add({name = 'tank', x = 400, y = 300, components = {sprite2d = {texture = 'units/tank.png'}}})
+local turret = tank:add({name = 'turret', components = {sprite2d = {texture = 'units/turret.png', pivot = {0.2, 0.5}}}})
 tank.rotation = 0.5
 turret.rotation = -0.2
 ```
@@ -32,7 +30,7 @@ Haylen has several ways to draw 2D objects. Pick the one that fits what you draw
 | Many separate sprites of one texture, such as bullets, coins or grass. | A [sprite batch](../lua-api/graphics2d.md#spritebatch), or an animated batch of [`haylen.animation2d`](animation.md) when they animate. |
 | Objects made of parts that move together, such as vehicles, characters with equipment and units with labels. | A node tree. |
 
-A tree keeps its objects from one frame to the next. You change only what moved, and the tree does the rest in C++. However many nodes it holds, a tree costs two calls from Lua per frame: `tree:update(dt)` and `tree:draw()`.
+A tree keeps its objects from one frame to the next. You change only what moved, and the tree does the rest in C++. However many nodes it holds, a tree costs one call from Lua per frame: `tree:draw()`.
 
 ## What a node passes to its children
 
@@ -49,34 +47,69 @@ local nodes2d = require('haylen.nodes2d')
 
 local tree = nodes2d.newTree()
 local ghost = tree:add({name = 'ghost', color = '#80FFFFFF', layer = 2})
-local eyes = ghost:add({name = 'eyes', text = 'o o', layer = 1})
-tree:update(0)
+local eyes = ghost:add({name = 'eyes', layer = 1, components = {text2d = {text = 'o o'}}})
 print(eyes.worldColor.a, eyes.worldLayer)
 ghost.visible = false
-tree:update(0)
 print(eyes.worldVisible)
 ```
 
-## Where content sits on a node
+## What a node shows
 
-The node places what it shows. A sprite keeps its own `x`, `y`, `rotation`, `scaleX` and `scaleY`, which offset it from the node. Text and frames sit on the node itself. The world transform of the node then places the result.
+A node shows what its component of the group `drawable2d` draws. The engine registers four such component types, and a node holds at most one of them:
 
-The world color of the node multiplies the color of its content. Its world layer adds to the layer of the content, and its `depth` and `sortOffset` add to those of the content, as the [draw order](graphics.md#draw-order) uses them.
+| Type | What it draws |
+| --- | --- |
+| `sprite2d` | A sprite of a texture, with its `source`, `size`, `pivot`, `color`, `flash` and flips. |
+| `text2d` | A block of text in a font, with its size, colors, outline, shadow, wrapping and anchor. |
+| `frame2d` | A nine-slice frame of a texture, cut by its `borders`, at a `size` around its `pivot`. |
+| `particles2d` | The particles of a `.particles` effect file, or of an emitter that code gives it. |
 
-Sprites, text and frames take the rotation and the scale of the world transform. A parent that is turned and scaled more along one axis than the other makes a shear, a slant that would turn a rectangle into a parallelogram. Content never shows that shear, so a sprite under such a parent stays a rectangle.
+The options of a component are its properties, which the [reference](../lua-api/nodes2d.md#components-of-2d-nodes) lists. A component names its texture, font or effect by its path in the package, so a description saves it as plain data. To show a texture, a font, a sprite or particles made in code, hand them to the component through the functions of [`haylen.graphics2d`](../lua-api/graphics2d.md#components-of-nodes) and [`haylen.particles2d`](../lua-api/particles2d.md#particles-of-nodes).
+
+The node places what it shows. A sprite keeps its own `position`, `rotation` and `scale`, which offset it from the node. Text and frames sit on the node itself. The world transform of the node then places the result. The world color of the node multiplies the color of the component. Its world layer adds to the `layer` of the component, and its `depth` and `sortOffset` add to those of the component, as the [draw order](graphics.md#draw-order) uses them.
+
+Sprites, text and frames take the rotation and the scale of the world transform. A parent that is turned and scaled more along one axis than the other makes a shear, a slant that would turn a rectangle into a parallelogram. A component never shows that shear, so a sprite under such a parent stays a rectangle.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local nodes2d = require('haylen.nodes2d')
+
+local tree = nodes2d.newTree()
+local badge = tree:add({name = 'badge', components = {sprite2d = {size = {48, 48}, color = '#FFC040'}}})
+graphics2d.setTexture(badge:component('sprite2d'), graphics.whiteTexture())
+local label = badge:add({name = 'label', y = 40, components = {text2d = {text = 'Gold', size = 18}}})
+label:component('text2d'):set('text', 'Silver')
+```
+
+Plugins add component types of their own to the group `drawable2d`, which draw in tree order with the built-in ones, as the section [From C++](#from-c) shows.
+
+## Other components
+
+Components do more than draw. The component `listener2d` places the listener of the audio at its node, so the sounds of the app pan and fade around it, such as a camera that follows a hero. It turns with its node and measures the speed of the node for the Doppler effect, unless its option `doppler` is `false`. A tree places the listener from one node in a frame, the first node whose listener is on.
+
+```lua
+local nodes2d = require('haylen.nodes2d')
+
+local tree = nodes2d.newTree()
+local hero = tree:add({name = 'hero', x = 200, y = 300, components = {listener2d = {}}})
+```
+
+The registry of component types, the component handles and the saves of components are those of every dimension, as the [3D nodes guide](../3d/nodes.md#components) explains, and [`haylen.nodes`](../lua-api/nodes.md) lists the types that the app has.
 
 ## Updating and drawing
 
-Call `tree:update(dt)` in the update of your scene and `tree:draw()` in its render.
+Call `tree:draw()` in the render of your scene.
 
-- The update recomputes the world state of the nodes whose local state changed, and of their descendants. Nodes that did not change cost almost nothing, so a still scene is cheap. The update also moves the nodes that follow physics bodies and advances the particles that nodes show.
-- The draw first applies the changes made since the last update, so a node you move after the update still draws in its new place. Then it draws every visible node into the open canvas.
+- The world state of a node is always current. When you change a node and then read a world value, the tree first computes the world state of what changed. Nodes that did not change cost almost nothing, so a still scene is cheap.
+- Every frame, after the scenes updated, the engine runs the components of each tree that `nodes2d.newTree` made, such as the particles that nodes show, and brings the tree up to date. Call `tree:update()` to bring it up to date earlier, such as in the middle of the update of a scene that moved many nodes and then reads them.
+- The draw brings the tree up to date, so a node you move after the update still draws in its new place. Then it draws every visible node into the open canvas.
 
 Nodes draw in tree order: parents before their children, and siblings in the order you added them. A node that comes later draws on top of the nodes before it, unless their layers say otherwise.
 
-The draw leaves out every node whose bounds lie outside the area the canvas shows. This is called culling. The properties `tree.drawnCount` and `tree.culledCount` tell how many nodes the last draw drew and how many it left out. Particles are never left out, since they can fly far from their node.
+The draw leaves out every node whose bounds lie outside the area the canvas shows. This is called culling. The draw returns how many components it drew and how many it left out. Particles are never left out, since they can fly far from their node.
 
-The scene that calls `tree:update` decides when the tree runs, so a tree pauses with its scene. To raise a whole tree above other draws, wrap its draw in [`graphics2d.pushLayerOffset`](../lua-api/graphics2d.md#graphics2dpushlayeroffsetoffset).
+The components of a tree rest while the game is paused unless its `processMode` says otherwise, as the [3D nodes guide](../3d/nodes.md#components) explains. To raise a whole tree above other draws, wrap its draw in [`graphics2d.pushLayerOffset`](../lua-api/graphics2d.md#graphics2dpushlayeroffsetoffset).
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -85,17 +118,16 @@ local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
 local tree = nodes2d.newTree()
-local sign = tree:add({name = 'sign', text = 'Shop'})
+local sign = tree:add({name = 'sign', components = {text2d = {text = 'Shop'}}})
 
 scene.push({
     update = function(self, dt)
         sign.rotation = sign.rotation + dt
-        tree:update(dt)
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
         graphics2d.pushLayerOffset(10)
-        tree:draw()
+        local drawn, culled = tree:draw()
         graphics2d.popLayerOffset()
     end,
 })
@@ -103,19 +135,17 @@ scene.push({
 
 ## Local and world points
 
-Use `node:toWorld(x, y)` to turn a point of a node into a point of the world, such as the tip of a gun barrel. Use `node:toLocal(x, y)` for the other way, such as a mouse click on a part. The function `node:worldTransform()` returns the whole world transform as a `Transform2D`.
-
-These functions read the state of the last update or draw. Call `tree:update` first when you need the new state in the same frame.
+Use `node:toWorld(point)` to turn a point of a node into a point of the world, such as the tip of a gun barrel. Use `node:toLocal(point)` for the other way, such as a mouse click on a part. The property `node.worldTransform` holds the whole world transform as a `Transform2D`, and `worldPosition`, `worldRotation` and `worldScale` hold its parts. You can also set the world position and the world rotation, and the tree sets the local position or rotation that gives it.
 
 ```lua
+local m = require('haylen.math')
 local nodes2d = require('haylen.nodes2d')
 
 local tree = nodes2d.newTree()
 local tank = tree:add({x = 100, y = 100, rotation = math.pi / 2})
 local barrel = tank:add({x = 40})
-tree:update(0)
-local muzzleX, muzzleY = barrel:toWorld(20, 0)
-print(muzzleX, muzzleY)
+local muzzle = barrel:toWorld(m.vec2(20, 0))
+print(muzzle.x, muzzle.y)
 ```
 
 ## Finding and moving nodes
@@ -126,7 +156,9 @@ Give nodes a `name` to find them later. A path joins the names from a root with 
 - `tree:roots()` and `node:children()` return lists of nodes in order.
 - `node.path` gives the path of a node, and `node.parent` its parent.
 
-To move a node and its subtree under another parent, set `node.parent`. Set it to `nil` to move the node to the root. The node keeps its local transform, so it takes the same place relative to its new parent.
+Tags group nodes across the tree, wherever they sit, and `tree:findTagged(tag)` returns every node with a tag. The method `node:clone()` copies a node with its descendants, their components and their data, as the [3D nodes guide](../3d/nodes.md#cloning-nodes) explains for every dimension.
+
+To move a node and its subtree under another parent, set `node.parent`. Set it to `nil` to move the node to the root. The node keeps its local transform, so it takes the same place relative to its new parent. Call `node:setParent(parent, {keepWorld = true})` to keep its place in the world instead.
 
 ```lua
 local nodes2d = require('haylen.nodes2d')
@@ -145,7 +177,7 @@ A `Node2D` value in Lua is a handle: a small reference to a node that lives insi
 
 A node goes away with `node:destroy()`, which also destroys its descendants, deepest first, or with `tree:clear()`. After that, every member of an old handle raises `The node was destroyed.`, except `valid`, which turns `false`. Code that keeps a node too long fails at once instead of drawing a stale object.
 
-To clean up your own state when a node goes, listen to its `'destroyed'` event. The listener runs right before the node goes, and it ends with its owner, like every listener of the engine, as the [subscription scopes](../core/lifecycle.md#subscription-scopes) explain.
+To clean up your own state when a node goes, listen to its `'destroyed'` event. The listener runs right before the node goes, and it ends with its owner, like every listener of the engine, as the [subscription scopes](../core/lifecycle.md#subscription-scopes) explain. Nodes of 2D report the same events as nodes of 3D, which the [3D nodes guide](../3d/nodes.md#node-handles-and-events) lists.
 
 Each node also has a `data` table for the app, such as the health of a unit. Every handle of the node returns the same table, and the table goes away with the node.
 
@@ -167,23 +199,24 @@ scene.push({
 
 ## Prefabs and descriptions
 
-A description is a plain table that describes a node: its local state, what it shows and its children. A `.prefab` file holds the same description as JSON. With descriptions, levels and editors keep their objects as data instead of code.
+A description is a plain table that describes a node: its local state, its components and its children. The root of a description names its `dimension`, `2` for these nodes. A `.prefab` file holds the same description as JSON. With descriptions, levels and editors keep their objects as data instead of code. Descriptions are the same for both dimensions, so [`haylen.nodes`](../lua-api/nodes.md) holds what works on them.
 
 - The function `assets.load('prefabs/tank.prefab')` reads a `.prefab` file and checks it on a worker thread. The result is a `Prefab`, a description that is known to be valid.
-- The function `nodes2d.newPrefab(description)` makes a `Prefab` from a table.
-- The method `tree:instantiate(prefab, overrides)` builds a new subtree from a prefab. The overrides replace keys of its root, such as its place and its name.
-- The method `tree:load(description)` builds a subtree straight from a table.
-- The function `nodes2d.save(node)` turns a node and its descendants back into a description.
+- The function `nodes.newPrefab(description)` of `haylen.nodes` makes a `Prefab` from a table.
+- The method `tree:instantiate(prefab, {parent = node, overrides = keys})` builds a new subtree from a prefab. The overrides replace keys of its root, such as its place and its name.
+- The method `tree:load(description, {parent = node})` builds a subtree straight from a table.
+- The method `node:save()` turns a node and its descendants back into a description.
 
-A description names its assets by their paths in the package, such as `'units/tank.png'`. So only content that came from a file can be saved. A texture drawn in code or particles made from an options table have no path, and saving them raises an error that names the node.
+A description names its assets by their paths in the package, such as `'units/tank.png'`. A texture, a font or particles that code made have no path, so a saved description leaves them out. A build that fails, such as on an asset that does not load, raises an error that names the node and leaves none of the subtree in the tree.
 
 ```json
 {
+    "dimension": 2,
     "name": "tank",
-    "sprite": {"texture": "units/tank.png", "filter": "linear"},
+    "components": {"sprite2d": {"texture": "units/tank.png", "filter": "linear"}},
     "children": [
-        {"name": "turret", "y": -8, "sprite": {"texture": "units/turret.png", "filter": "linear", "pivotX": 0.2}},
-        {"name": "label", "y": -60, "text": {"text": "Tank", "size": 18, "anchor": [0.5, 1]}}
+        {"name": "turret", "y": -8, "components": {"sprite2d": {"texture": "units/turret.png", "filter": "linear", "pivot": [0.2, 0.5]}}},
+        {"name": "label", "y": -60, "components": {"text2d": {"text": "Tank", "size": 18, "anchor": [0.5, 1]}}}
     ]
 }
 ```
@@ -196,60 +229,44 @@ local nodes2d = require('haylen.nodes2d')
 local tree = nodes2d.newTree()
 local tank = assets.load('prefabs/tank.prefab')
 for index = 1, 3 do
-    tree:instantiate(tank, {name = 'tank' .. index, x = index * 160, y = 300})
+    tree:instantiate(tank, {overrides = {name = 'tank' .. index, x = index * 160, y = 300}})
 end
-print(json.encode(nodes2d.save(tree:find('tank2'))))
-```
-
-## Nodes with physics
-
-A node can follow a body of [`haylen.physics2d`](physics.md). Pass the body as `body` when you add the node, or set `node.body` later. On every update the node takes the position and the rotation of the body in the world, whatever its parent is.
-
-When the world of the body interpolates between fixed steps, as [smooth drawing](physics.md#smooth-drawing-between-fixed-steps) explains, the node takes the place between the last two steps. So a physics object and its parts draw smoothly at any frame rate. The tree holds the body, which keeps its world alive, until you set `node.body` to `nil`.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local nodes2d = require('haylen.nodes2d')
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local ball = world:createBody({x = 200, y = 0})
-ball:addCircle(20)
-local tree = nodes2d.newTree()
-tree:add({name = 'ball', body = ball, sprite = graphics2d.newSprite(graphics.whiteTexture(), {width = 40, height = 40})})
+print(json.encode(tree:find('tank2'):save()))
 ```
 
 ## Nodes with tweens and animation
 
 The number properties of a node and its `color` are native properties. So [`haylen.tween`](../lua-api/tween.md) animates them in C++, without a call into Lua in every frame.
 
-An animator of [`haylen.animation2d`](animation.md) shows its current frame on the sprite of a node with `animator:apply(node)`, as on any sprite.
+An animator of [`haylen.animation2d`](animation.md) shows its current frame on the sprite of a `sprite2d` component with `animator:apply(component)`, as on any sprite.
 
 ```lua
 local nodes2d = require('haylen.nodes2d')
 local tween = require('haylen.tween')
 
 local tree = nodes2d.newTree()
-local door = tree:add({name = 'door', text = 'Door'})
+local door = tree:add({name = 'door', components = {text2d = {text = 'Door'}}})
 tween.to(door, 0.5, {x = 120, color = '#FFFFC040'})
 ```
 
 ## Nodes with particles
 
-A node can show particles of [`haylen.particles2d`](particles.md): an emitter, a particle system or the package path of a `.particles` file. The node places the particles. They spawn where the node is, turned and scaled with it, and `tree:update(dt)` advances them, so you do not update the emitter yourself.
+A node shows particles of [`haylen.particles2d`](particles.md) through a `particles2d` component, whose `effect` is the package path of a `.particles` file. The functions `particles2d.setEffect(component, effect)` and `particles2d.setEmitter(component, options)` play an effect or one emitter that code made instead. The node places the particles. They spawn where the node is, turned and scaled with it, and the engine advances them every frame while their node is on, so you do not update them yourself. A clone of the node plays particles of its own.
 
 ```lua
 local nodes2d = require('haylen.nodes2d')
+local particles2d = require('haylen.particles2d')
 
 local tree = nodes2d.newTree()
 local ship = tree:add({name = 'ship', x = 300, y = 200})
-ship:add({name = 'exhaust', x = -30, particles = 'effects/exhaust.particles'})
+ship:add({name = 'exhaust', x = -30, components = {particles2d = {effect = 'effects/exhaust.particles'}}})
+local sparks = ship:add({name = 'sparks', components = {particles2d = {}}})
+particles2d.setEmitter(sparks:component('particles2d'), {rate = 40})
 ```
 
 ## Moving many nodes at once
 
-Some apps simulate many objects themselves, such as a flock of birds. They can move all the nodes in one call. Write the `x`, `y` and `rotation` of each node into a [float buffer](../lua-api/collections.md#float-buffers), three values per node, and call `tree:writeTransforms(nodes, buffer)`. The method `tree:readTransforms(nodes, buffer)` copies the world positions and rotations back the same way.
+Some apps simulate many objects themselves, such as a flock of birds. They can move all the nodes in one call. Write the `x`, `y` and `rotation` of each node into a [float buffer](../lua-api/collections.md#float-buffers), three values per node, and call `tree:writeTransforms(nodes, buffer)`. The method `tree:readTransforms(nodes, buffer)` copies the world positions and rotations back the same way. Both take the position of the first value in the buffer as a third argument, so one buffer holds several groups.
 
 ```lua
 local collections = require('haylen.collections')
@@ -270,58 +287,54 @@ tree:writeTransforms(birds, places)
 
 ## Performance
 
-A tree keeps its nodes in contiguous arrays in tree order and walks them in order. An update touches only the nodes that changed and their descendants. A tree of 4096 nodes or more updates the subtrees of its roots on the worker pool, in groups of at least 1024 nodes, while the frame thread does its share.
+A tree keeps its nodes in contiguous arrays in tree order and walks them in order. An update touches only the nodes that changed and their descendants. A change of 4096 nodes or more runs on the worker threads of the job system, while the frame thread does its share.
 
-A draw records every node in C++ without a call from Lua per node, and a culled node costs only a test of its bounds. The draw joins neighbouring sprite nodes of one texture and draw order into one batch, as the [rendering guide](graphics.md#node-trees) explains. So a tree of the sprites of one atlas costs a few draw items however deep it is. A batch converts its sprites on the worker pool from 8,192 sprites on.
+A draw records every node in C++ without a call from Lua per node, and a culled node costs only a test of its bounds. The draw joins neighbouring sprites of one texture and draw order into one batch, as the [rendering guide](graphics.md#node-trees) explains. So a tree of the sprites of one atlas costs a few draw items however deep it is.
 
-The command `haylen engine bench --suite nodes` times a tree of 100,000 sprite nodes on the headless platform: a thousand roots with 99 children each. These are the numbers of an Apple M5 Pro in Release with 15 workers:
-
-| Scene | Average ms per frame |
-| --- | --- |
-| Update after every root moved, one thread | 1.015 |
-| Update after one root in a hundred moved, one thread | 0.189 |
-| Update after every root moved, job system | 0.208 |
-| Update after one root in a hundred moved, job system | 0.075 |
-| Draw with every node in view | 2.388 |
-| Draw with 361 nodes in view and the rest culled | 0.400 |
+The command `haylen engine bench --suite nodes` times a tree of 100,000 sprite nodes on the headless platform: a thousand roots with 99 children each. It reports the update after every root moved and after one root in a hundred moved, on one thread and on the job system, and the draw with every node in view and with most of them culled.
 
 ## From C++
 
-The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hpp`. It lives in a shared pointer that `NodeTree2D::create()` makes. Its `Node2D` handles watch the tree, so a handle reports `isValid()` as `false` once its node or its tree is gone.
+The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hpp`. It derives from `haylen::nodes::NodeTree`, which holds what nodes of every dimension share: the hierarchy, names, tags, data, events, clones and components, as the [3D nodes guide](../3d/nodes.md#from-c) describes. The method `nodes::NodesPlugin::createTree<nodes2d::NodeTree2D>()` makes a tree whose components the plugin runs, and `NodeTree2D::create()` a tree that nothing runs. Its `Node2D` handles derive from `nodes::Node` and watch the tree, so a handle reports `isValid()` as `false` once its node or its tree is gone.
 
-- The struct `NodeProperties` describes a new node, and `NodeContent` what it shows.
-- The class `NodeSerializer` reads and writes descriptions, and `Prefab` holds a checked description.
-- The tree emits `destroyed` for every node that goes, and `onDestroyed(node, slot)` calls a slot for one node.
+- The struct `NodeProperties2D` describes a new node.
+- The method `graphics2d::Graphics2DPlugin::drawTree` draws a tree into the open canvas through `graphics2d::NodeDrawer2D`, and its methods `setTexture`, `setFont`, `getSprite` and `setSprite` hand a component what code made.
+- The classes `nodes::NodeSerializer` and `nodes::Prefab` of `haylen/nodes/` read and write descriptions of both dimensions.
+- A component type that a 2D node draws names the group `graphics2d::DrawablePool2D::kGroup`, and its pool derives from `graphics2d::DrawablePool2D`, which gives the drawer the bounds of each component and draws it at its world state. The drawer calls `flush` when the next node draws through another pool, so a pool joins neighbouring components into one batch.
 
 ```cpp
 #include <memory>
 
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/Variant.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 
 class Garage final : public haylen::core::Scene {
   public:
     void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
-        haylen::nodes2d::Node2D tank = tree->add({.name = "tank", .position = {400.0F, 300.0F}});
-        turret = tank.add({.name = "turret", .position = {0.0F, -8.0F}, .content = {.value = haylen::nodes2d::NodeContent::Text{.font = engine.getService<haylen::text::FontLibrary>().getDefaultFont(), .content = "Turret"}}});
+        haylen::nodes::NodesPlugin& nodes = engine.getService<haylen::nodes::NodesPlugin>();
+        tree = nodes.createTree<haylen::nodes2d::NodeTree2D>();
+        const haylen::nodes2d::Node2D tank = tree->add({.name = "tank", .position = {400.0F, 300.0F}});
+        turret = tank.add({.name = "turret", .position = {0.0F, -8.0F}});
+        (void)turret.addComponent(nodes.getComponentTypes().find("text2d"), {{"text", "Turret"}});
     }
 
-    void update(haylen::core::Engine& engine, float deltaSeconds) override {
+    void update(haylen::core::Engine&, float deltaSeconds) override {
         turret.setRotation(turret.getRotation() + deltaSeconds);
-        tree->update(deltaSeconds, 1.0F, &engine.getJobs());
     }
 
     void render(haylen::core::Engine& engine) override {
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-        tree->draw(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
+        haylen::graphics2d::Graphics2DPlugin& graphics = engine.getService<haylen::graphics2d::Graphics2DPlugin>();
+        graphics.getRenderer().beginWorld(camera);
+        (void)graphics.drawTree(*tree);
     }
 
   private:
-    std::shared_ptr<haylen::nodes2d::NodeTree2D> tree = haylen::nodes2d::NodeTree2D::create();
+    std::shared_ptr<haylen::nodes2d::NodeTree2D> tree;
     haylen::nodes2d::Node2D turret;
     haylen::graphics2d::Camera camera;
 };

@@ -15,6 +15,7 @@ TEST(ComponentLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     // clang-format off
     fixture.runLua(R"(
         m = require('haylen.math')
+        nodes = require('haylen.nodes')
         nodes3d = require('haylen.nodes3d')
         tree = nodes3d.newTree()
         wheel = tree:add({name = 'wheel'})
@@ -22,7 +23,7 @@ TEST(ComponentLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     )");
     // clang-format on
     // The registry also holds the built-in types, so the test finds the spinner by its name.
-    EXPECT_EQ(fixture.lua("local t for _, each in ipairs(nodes3d.componentTypes()) do if each.name == 'spinner' then t = each end end return t.name .. ' ' .. t.phases[1] .. ' ' .. t.properties[2].name .. ' ' .. t.properties[2].kind"), "spinner update axis vec3");
+    EXPECT_EQ(fixture.lua("local t for _, each in ipairs(nodes.componentTypes()) do if each.name == 'spinner' then t = each end end return t.name .. ' ' .. t.phases[1] .. ' ' .. t.properties[2].name .. ' ' .. t.properties[2].kind .. ' ' .. #t.dimensions .. ' ' .. t.dimensions[1]"), "spinner update axis vec3 1 3");
     EXPECT_EQ(fixture.lua("local axis = spin:get('axis') return spin.type .. ' ' .. tostring(spin.node == wheel) .. ' ' .. spin:get('speed') .. ' ' .. axis.y .. ' ' .. tree.componentCount"), "spinner true 6.0 1.0 1");
     fixture.frames(3);
     EXPECT_EQ(fixture.lua("return string.format('%.2f', wheel.rotation:angle())"), "0.30");
