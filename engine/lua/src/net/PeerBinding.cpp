@@ -55,9 +55,7 @@ int PeerBinding::getTime(lua_State* L) {
 // Makes a session of WebRTC connections with `newWebRtcSession({iceServers = {{urls = {...}, username = text, credential = text}}})`.
 int PeerBinding::newWebRtcSession(lua_State* L) {
     haylen::net::WebRtcSession::Options options;
-    if (!lua_isnoneornil(L, 1)) {
-        luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kSessionOptions});
+    if (lua::Options::find(L, 1, {kSessionOptions})) {
         if (lua_getfield(L, 1, "iceServers") != LUA_TNIL) {
             luaL_checktype(L, -1, LUA_TTABLE);
             const int servers = lua_gettop(L);
@@ -136,11 +134,11 @@ int PeerBinding::receiveSession(lua_State* L) {
 // Makes the session of a connection to a server over WebTransport with `newWebTransportSession({url = text, serverPlayer = id, serverCertificateHashes = {...}})`.
 int PeerBinding::newWebTransportSession(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kTransportOptions});
+    const lua::Options fields(L, 1, {kTransportOptions});
     haylen::net::WebTransportSession::Options options;
-    lua::Table::readField(L, 1, "url", options.url);
-    lua::Table::readField(L, 1, "serverPlayer", options.serverPlayer);
-    lua::Table::readField(L, 1, "serverCertificateHashes", options.serverCertificateHashes);
+    fields.read("url", options.url);
+    fields.read("serverPlayer", options.serverPlayer);
+    fields.read("serverCertificateHashes", options.serverCertificateHashes);
     lua::Userdata::emplace<haylen::net::WebTransportSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebTransportSession(std::move(options)));
     return 1;
 }
