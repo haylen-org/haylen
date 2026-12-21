@@ -1241,7 +1241,7 @@ local icon = graphics2d.newSprite(atlas.texture, {source = atlas:source('hero 1'
 
 ### atlas:apply(sprite, name)
 
-Shows the frame `name` on `sprite` and sets its texture, source, width, height and pivot. The pivot stays at the center of the untrimmed frame. An unknown name raises `The frame "<name>" does not exist in this atlas.`
+Shows the frame `name` on `sprite` and sets its texture, source, width, height and pivot. The pivot is the pivot of the frame, or the center of the untrimmed frame for a frame without one, mirrored where the sprite flips, as `animator:apply` sets it. An unknown name raises `The frame "<name>" does not exist in this atlas.`
 
 ```lua
 local assets = require('haylen.assets')
