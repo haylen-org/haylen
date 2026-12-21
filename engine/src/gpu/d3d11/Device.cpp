@@ -13,6 +13,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/SurfaceRules.hpp"
 #include "gpu/d3d11/Staging.hpp"
 #include "gpu/d3d11/StateObjects.hpp"
 #include "gpu/direct3d/Adapter.hpp"
@@ -449,10 +450,6 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 std::vector<Device::Register> Device::readRegisters(std::span<const TextureBinding> textures) {
     std::vector<Register> registers;
     for (const TextureBinding& texture : textures) {
-        if (texture.binding >= static_cast<int>(kMaxTextures)) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
         registers.push_back({.slot = texture.slot, .stage = texture.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(texture.binding)});
     }
 
@@ -471,10 +468,6 @@ std::vector<Device::Register> Device::readRegisters(std::span<const StorageBindi
 std::vector<Device::Register> Device::readRegisters(std::span<const SamplerBinding> samplersOfProgram) {
     std::vector<Register> registers;
     for (const SamplerBinding& sampler : samplersOfProgram) {
-        if (sampler.binding >= static_cast<int>(kMaxSamplers)) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
         registers.push_back({.slot = sampler.slot, .stage = sampler.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(sampler.binding)});
     }
 
@@ -486,12 +479,8 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         return {};
     }
 
-    ProgramRecord record{.slots = direct3d::ShaderRegisters::check(desc, capabilities)};
+    ProgramRecord record{.slots = direct3d::ShaderRegisters::check(desc, capabilities, {.blocks = D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT, .samplers = static_cast<int>(kMaxSamplers)})};
     for (const BlockBinding& block : desc.blocks) {
-        if (block.binding >= D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
         record.blocks[static_cast<std::size_t>(block.slot)] = Register{.slot = block.slot, .stage = block.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(block.binding), .size = block.size};
     }
 
@@ -812,20 +801,11 @@ Device::SurfaceChain* Device::findChain(int number) const noexcept {
 }
 
 Device::SurfaceChain& Device::requireChain(int number) const {
-    SurfaceChain* chain = findChain(number);
-    if (chain == nullptr) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    return *chain;
+    return SurfaceRules::require(findChain(number));
 }
 
 Device::SurfaceChain& Device::requireAddedChain(int number) const {
-    if (number == 0) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    return requireChain(number);
+    return SurfaceRules::require(number == 0 ? nullptr : findChain(number));
 }
 
 // A render target sampled by one pass is drawn by a later one, and the context refuses to bind an image both ways, so a pass starts with no texture or storage buffer bound.
@@ -1628,9 +1608,7 @@ void Device::resizeSurface(int number, const Surface::Size& size) {
 void Device::removeSurface(int number) {
     rules.requireNoPass();
     SurfaceChain& chain = requireAddedChain(number);
-    if (chain.presentPending) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
+    SurfaceRules::requireNotDrawn(chain.presentPending);
 
     releaseChain(chain);
     chains[static_cast<std::size_t>(number)].reset();

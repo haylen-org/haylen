@@ -16,6 +16,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/SurfaceRules.hpp"
 #include "gpu/opengl/Staging.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -645,17 +646,10 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) {
         return {};
     }
 
-    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities);
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities, getLanguage());
 
     // The code of a storage buffer names the binding point of its slot, of which the context has one for each slot.
-    if (std::ranges::any_of(desc.storageBuffers, [](const StorageBinding& storage) { return storage.binding >= static_cast<int>(kMaxStorageBuffers); })) {
-        throw ContractError(ContractError::Rule::Program);
-    }
-
-    const bool samplesCubeArrays = std::ranges::any_of(desc.textures, [](const TextureBinding& texture) { return texture.type == TextureType::CubeArray; });
-    if (samplesCubeArrays && !capabilities.cubeArrays) {
-        throw ContractError(ContractError::Rule::Program);
-    }
+    ProgramSlots::checkRegisters(desc, {.storageBuffers = {.end = static_cast<int>(kMaxStorageBuffers)}});
 
     auto program = std::make_shared<ShaderProgram>(*context, desc, !gl.getFeatures().clipControl);
     debug.label(Gl::kProgram, program->getName(), desc.label);
@@ -1671,9 +1665,7 @@ void Device::detachSurface() {
 // The objects of the device live in its context, so the platform keeps the context while the window is away and hands the same one back with the new drawable, whose size replaces any size that the window had before it went.
 void Device::attachSurface(const Surface& surface) {
     rules.requireNoPass();
-    if (surface.kind != Surface::Kind::Gl || surface.gl != surfaceContext) {
-        throw ContractError(ContractError::Rule::Context);
-    }
+    SurfaceRules::requireContext(surface.kind == Surface::Kind::Gl && surface.gl == surfaceContext);
 
     surfaceContext->makeCurrent();
     surfaceContext->setSwapInterval(surface.vsync ? 1 : 0);
@@ -1787,9 +1779,7 @@ void Device::applySizes() {
 void Device::removeSurface(int number) {
     rules.requireNoPass();
     Drawable& drawable = requireDrawable(number);
-    if (drawable.drawn) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
+    SurfaceRules::requireNotDrawn(drawable.drawn);
 
     if (currentSurface == number) {
         currentSurface = -1;
@@ -1812,12 +1802,7 @@ Device::Drawable* Device::findDrawable(int number) noexcept {
 }
 
 Device::Drawable& Device::requireDrawable(int number) {
-    Drawable* drawable = findDrawable(number);
-    if (drawable == nullptr) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    return *drawable;
+    return SurfaceRules::require(findDrawable(number));
 }
 
 // A surface whose window shows its drawable larger draws into a framebuffer of the size of the drawable, with the samples of the window, and the others draw into their default framebuffer.

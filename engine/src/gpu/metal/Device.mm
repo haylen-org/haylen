@@ -32,6 +32,7 @@
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/SurfaceRules.hpp"
 #include "gpu/metal/Capturer.hpp"
 #include "gpu/metal/EncoderState.hpp"
 #include "gpu/metal/Formats.hpp"
@@ -444,11 +445,8 @@ Swapchain& Device::Native::requireSwapchain(int surface) {
 }
 
 std::unique_ptr<Swapchain>& Device::Native::requireAddedSurface(int surface) {
-    if (surface < 1 || static_cast<std::size_t>(surface) > surfaces.size() || surfaces[static_cast<std::size_t>(surface - 1)] == nullptr) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    return surfaces[static_cast<std::size_t>(surface - 1)];
+    std::unique_ptr<Swapchain>* found = surface >= 1 && static_cast<std::size_t>(surface) <= surfaces.size() ? &surfaces[static_cast<std::size_t>(surface - 1)] : nullptr;
+    return SurfaceRules::require(found != nullptr && *found != nullptr ? found : nullptr);
 }
 
 Device::Native::BufferEntry& Device::Native::requireBuffer(Buffer buffer) {
@@ -902,51 +900,29 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         return {};
     }
 
-    const ProgramSlots::Description slots = ProgramSlots::check(desc, native->capabilities);
-
-    if (desc.vertex.source.empty() || desc.fragment.source.empty()) {
-        throw ContractError(ContractError::Rule::Program);
-    }
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, native->capabilities, getLanguage());
+    const int firstVertexBuffer = static_cast<int>(Native::kFirstVertexBuffer);
+    ProgramSlots::checkRegisters(desc, {.blocks = {.end = firstVertexBuffer}, .storageBuffers = {.end = firstVertexBuffer}, .textures = {.end = static_cast<int>(EncoderState::kTextureSlots)}, .samplers = {.end = static_cast<int>(EncoderState::kSamplerSlots)}});
 
     Native::ProgramEntry entry;
     entry.slots = slots;
     for (const BlockBinding& block : desc.blocks) {
-        if (block.binding >= static_cast<int>(Native::kFirstVertexBuffer)) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
         entry.blocks[static_cast<std::size_t>(block.slot)] = {.used = true, .stage = block.stage, .size = block.size, .binding = static_cast<NSUInteger>(block.binding)};
     }
 
     for (const StorageBinding& storage : desc.storageBuffers) {
-        if (storage.binding >= static_cast<int>(Native::kFirstVertexBuffer)) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
         entry.storageBuffers.push_back({.slot = static_cast<std::size_t>(storage.slot), .stage = storage.stage, .minimum = BufferRules::getStorageMinimum(storage), .binding = static_cast<NSUInteger>(storage.binding)});
     }
 
     for (const TextureBinding& texture : desc.textures) {
-        if (texture.binding >= static_cast<int>(EncoderState::kTextureSlots)) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
         if (texture.binding >= native->textureBindings) {
             throw std::runtime_error(std::format("The program \"{}\" binds a texture at index {}, and the GPU \"{}\" binds textures up to index {}.", desc.label, texture.binding, native->device.name.UTF8String, native->textureBindings - 1));
-        }
-
-        if (texture.type == TextureType::CubeArray && !native->capabilities.cubeArrays) {
-            throw ContractError(ContractError::Rule::Program);
         }
 
         entry.textures.push_back({.slot = static_cast<std::size_t>(texture.slot), .stage = texture.stage, .binding = static_cast<NSUInteger>(texture.binding)});
     }
 
     for (const SamplerBinding& sampler : desc.samplers) {
-        if (sampler.binding >= static_cast<int>(EncoderState::kSamplerSlots)) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
         entry.samplers.push_back({.slot = static_cast<std::size_t>(sampler.slot), .stage = sampler.stage, .binding = static_cast<NSUInteger>(sampler.binding)});
     }
 

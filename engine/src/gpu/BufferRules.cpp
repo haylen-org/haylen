@@ -1,5 +1,7 @@
 #include "gpu/BufferRules.hpp"
 
+#include <algorithm>
+
 #include "haylen/gpu/ContractError.hpp"
 
 namespace haylen::gpu {
@@ -104,6 +106,28 @@ bool BufferRules::holds(const Description& buffer, std::size_t offset, std::size
 
 bool BufferRules::isWhole(std::size_t value) noexcept {
     return value % 4 == 0;
+}
+
+void BufferRules::StreamWrites::write(std::uint64_t frame, std::size_t offset, std::size_t size) {
+    if (boundFrame == frame) {
+        throw ContractError(ContractError::Rule::BufferWrite);
+    }
+
+    if (writtenFrame != frame) {
+        writtenFrame = frame;
+        written.clear();
+    }
+
+    const auto overlaps = [offset, end = offset + size](const Range& range) { return offset < range.offset + range.size && range.offset < end; };
+    if (std::ranges::any_of(written, overlaps)) {
+        throw ContractError(ContractError::Rule::BufferWrite);
+    }
+
+    written.push_back({.offset = offset, .size = size});
+}
+
+void BufferRules::StreamWrites::bind(std::uint64_t frame) noexcept {
+    boundFrame = frame;
 }
 
 } // namespace haylen::gpu

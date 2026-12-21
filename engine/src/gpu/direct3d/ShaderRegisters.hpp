@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cstddef>
-#include <span>
+#include <limits>
 
 #include "gpu/ProgramSlots.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -14,23 +14,16 @@ class ShaderRegisters final {
     static constexpr int kFirstStorageRegister = static_cast<int>(Device::kMaxTextures);
     static constexpr std::size_t kShaderResources = Device::kMaxTextures + Device::kMaxStorageBuffers;
 
+    // The registers of uniform blocks and of samplers that a device of Direct3D binds, past which a program binds nothing.
+    struct Limits {
+        int blocks = std::numeric_limits<int>::max();
+        int samplers = std::numeric_limits<int>::max();
+    };
+
     ShaderRegisters() = delete;
 
-    // Throws `ContractError` of the rule `Program` for the slots that `ProgramSlots` refuses, for two bindings of one kind and one stage at one register and for a texture or a storage buffer outside its registers, and returns the slots of the program.
-    [[nodiscard]] static ProgramSlots::Description check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities);
-
-  private:
-    template <typename Binding> [[nodiscard]] static bool shareRegisters(std::span<const Binding> bindings) noexcept {
-        for (std::size_t index = 0; index < bindings.size(); ++index) {
-            for (std::size_t other = index + 1; other < bindings.size(); ++other) {
-                if (bindings[index].stage == bindings[other].stage && bindings[index].binding == bindings[other].binding) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
+    // Throws `ContractError` of the rule `Program` for the slots that `ProgramSlots` refuses, for two bindings of one kind and one stage at one register and for a binding outside its registers, and returns the slots of the program.
+    [[nodiscard]] static ProgramSlots::Description check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, const Limits& limits = {});
 };
 
 } // namespace haylen::gpu::direct3d

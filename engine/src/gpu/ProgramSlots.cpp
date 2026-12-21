@@ -1,5 +1,6 @@
 #include "gpu/ProgramSlots.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -8,7 +9,9 @@
 
 namespace haylen::gpu {
 
-ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities) {
+ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, Device::Language language) {
+    checkCode(desc, language);
+
     for (const Device::BlockBinding& block : desc.blocks) {
         if (block.slot < 0 || block.slot >= static_cast<int>(Device::kMaxBlocks) || block.size == 0 || block.size > capabilities.maxUniformBlockSize || block.binding < 0) {
             throw ContractError(ContractError::Rule::Program);
@@ -31,6 +34,10 @@ ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, c
 
     for (const Device::TextureBinding& texture : desc.textures) {
         if (texture.slot < 0 || texture.slot >= static_cast<int>(Device::kMaxTextures) || texture.binding < 0) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+
+        if (texture.type == Device::TextureType::CubeArray && !capabilities.cubeArrays) {
             throw ContractError(ContractError::Rule::Program);
         }
 
@@ -59,7 +66,88 @@ ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, c
         throw ContractError(ContractError::Rule::Program);
     }
 
+    checkPairs(desc);
     return describe(desc);
+}
+
+// SPIR-V comes as the words of a module, the language of a port as the bytes its shader tool wrote, and every other language as text, whose blocks GLSL finds by their names.
+void ProgramSlots::checkCode(const Device::ProgramDesc& desc, Device::Language language) {
+    const Device::StageCode& vertex = desc.vertex;
+    const Device::StageCode& fragment = desc.fragment;
+    switch (language) {
+    case Device::Language::None:
+        return;
+    case Device::Language::Spirv:
+        if (vertex.bytecode.empty() || fragment.bytecode.empty() || vertex.bytecode.size() % 4 != 0 || fragment.bytecode.size() % 4 != 0) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+
+        return;
+    case Device::Language::Port:
+        if (vertex.bytecode.empty() || fragment.bytecode.empty()) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+
+        return;
+    case Device::Language::Glsl430:
+    case Device::Language::Glsl300es:
+    case Device::Language::Glsl310es:
+        if (std::ranges::any_of(desc.blocks, [](const Device::BlockBinding& block) { return block.glslName.empty(); })) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+
+        break;
+    default:
+        break;
+    }
+
+    if (vertex.source.empty() || fragment.source.empty()) {
+        throw ContractError(ContractError::Rule::Program);
+    }
+}
+
+// The texture units of GLSL take a texture of the program and a sampler slot each, at most as many as the texture slots.
+void ProgramSlots::checkPairs(const Device::ProgramDesc& desc) {
+    if (desc.pairs.size() > Device::kMaxTextures) {
+        throw ContractError(ContractError::Rule::Program);
+    }
+
+    for (const Device::TexturePair& pair : desc.pairs) {
+        const bool texture = std::ranges::any_of(desc.textures, [&pair](const Device::TextureBinding& binding) { return binding.slot == pair.texture; });
+        if (!texture || pair.sampler < 0 || pair.sampler >= static_cast<int>(Device::kMaxSamplers)) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+    }
+}
+
+void ProgramSlots::checkRegisters(const Device::ProgramDesc& desc, const Registers& registers) {
+    checkRange(desc.blocks, registers.blocks);
+    checkRange(desc.storageBuffers, registers.storageBuffers);
+    checkRange(desc.textures, registers.textures);
+    checkRange(desc.samplers, registers.samplers);
+    if (registers.distinct && (shareNumbers(desc.blocks) || shareNumbers(desc.storageBuffers) || shareNumbers(desc.textures) || shareNumbers(desc.samplers))) {
+        throw ContractError(ContractError::Rule::Program);
+    }
+}
+
+ProgramSlots::Sets ProgramSlots::findSets(const Device::ProgramDesc& desc) {
+    Sets sets;
+    findSet(desc.blocks, sets.uniforms);
+    findSet(desc.storageBuffers, sets.resources);
+    findSet(desc.textures, sets.resources);
+    findSet(desc.samplers, sets.resources);
+    if (sets.uniforms && sets.uniforms == sets.resources) {
+        throw ContractError(ContractError::Rule::Program);
+    }
+
+    return sets;
+}
+
+void ProgramSlots::checkSets(const Device::ProgramDesc& desc, const Sets& sets) {
+    checkSet(desc.blocks, sets.uniforms);
+    checkSet(desc.storageBuffers, sets.resources);
+    checkSet(desc.textures, sets.resources);
+    checkSet(desc.samplers, sets.resources);
 }
 
 // A block that both stages read at one slot takes the bytes of the first of them, as the uniforms of that slot feed both.

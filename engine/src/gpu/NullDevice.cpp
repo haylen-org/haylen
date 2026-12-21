@@ -11,6 +11,7 @@
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/SurfaceRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
 namespace haylen::gpu {
@@ -150,21 +151,8 @@ Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
         return {};
     }
 
-    const ProgramSlots::Description slots = ProgramSlots::check(desc, features);
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, features, language);
     ProgramRecord program{.blocks = {desc.blocks.begin(), desc.blocks.end()}, .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .vertexBytes = desc.vertex.bytecode.size(), .fragmentBytes = desc.fragment.bytecode.size(), .slots = slots};
-
-    // SPIR-V comes as the words of a module, the language of a port as the bytes its shader tool wrote, and every other language as text.
-    if (language == Language::Spirv && (desc.vertex.bytecode.empty() || desc.fragment.bytecode.empty() || desc.vertex.bytecode.size() % 4 != 0 || desc.fragment.bytecode.size() % 4 != 0)) {
-        throw ContractError(ContractError::Rule::Program);
-    }
-
-    if (language == Language::Port && (desc.vertex.bytecode.empty() || desc.fragment.bytecode.empty())) {
-        throw ContractError(ContractError::Rule::Program);
-    }
-
-    if (language != Language::None && language != Language::Spirv && language != Language::Port && (desc.vertex.source.empty() || desc.fragment.source.empty())) {
-        throw ContractError(ContractError::Rule::Program);
-    }
 
     requireRoom(programs.size(), kProgramPoolSize, "The graphics device has no room for another shader. At most {} shader programs can exist at once.");
     return {programs.add(std::move(program))};
@@ -258,7 +246,7 @@ void NullDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const 
     BufferRules::checkWrite(state.description, offset, data.size());
     rules.writeBuffer(state.description.update);
     if (state.description.update != BufferUpdate::Dynamic) {
-        writeStream(state, offset, data.size());
+        state.stream.write(frame, offset, data.size());
     }
 
     if (recordingWrites) {
@@ -266,25 +254,6 @@ void NullDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const 
     }
 
     ++currentFrame.bufferWrites;
-}
-
-// A frame writes each part of a stream buffer once, before any pass of the frame binds the buffer, so a device may place the writes of a frame where its draws read them.
-void NullDevice::writeStream(BufferState& state, std::size_t offset, std::size_t size) {
-    if (state.boundFrame == frame) {
-        throw ContractError(ContractError::Rule::BufferWrite);
-    }
-
-    if (state.writtenFrame != frame) {
-        state.writtenFrame = frame;
-        state.written.clear();
-    }
-
-    const auto overlaps = [offset, end = offset + size](const WrittenRange& range) { return offset < range.offset + range.size && range.offset < end; };
-    if (std::ranges::any_of(state.written, overlaps)) {
-        throw ContractError(ContractError::Rule::BufferWrite);
-    }
-
-    state.written.push_back({.offset = offset, .size = size});
 }
 
 void NullDevice::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
@@ -411,7 +380,7 @@ void NullDevice::applyBindings(const Bindings& bindings) {
             return nullptr;
         }
 
-        state->boundFrame = frame;
+        state->stream.bind(frame);
         return &state->description;
     };
     const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
@@ -535,10 +504,7 @@ void NullDevice::commit() {
 bool NullDevice::paceWindow(int framesPerSecond, std::function<void()>) {
     rules.requireNoPass();
 
-    if (framesPerSecond < 0) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
+    SurfaceRules::checkPacing(framesPerSecond);
     return false;
 }
 
@@ -559,44 +525,22 @@ bool NullDevice::canTakeFrame() const noexcept {
 
 void NullDevice::resizeSurface(const Surface::Size& size) {
     rules.requireNoPass();
-    checkSize(size);
+    SurfaceRules::checkSize(size);
     surfaceSize = size;
 }
 
 void NullDevice::detachSurface() {
     rules.requireNoPass();
 
-    if (!surfaceAttached) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
+    SurfaceRules::requireAttached(surfaceAttached, true);
     surfaceAttached = false;
-}
-
-// A window draws into a color image of the swapchain and its depth and stencil, which both take its samples.
-void NullDevice::checkSurface(const Surface& surface) const {
-    checkSize(surface.size);
-
-    if (!ImageRules::takesSamples(features, PixelFormat::Rgba8, surface.sampleCount) || !ImageRules::takesSamples(features, PixelFormat::Depth24Stencil8, surface.sampleCount)) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-}
-
-// The platform hands the device only a drawable with an area, and a window shows its drawable at the size of the drawable or larger.
-void NullDevice::checkSize(const Surface::Size& size) {
-    if (!size.hasArea() || size.windowWidth < size.width || size.windowHeight < size.height) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
 }
 
 void NullDevice::attachSurface(const Surface& surface) {
     rules.requireNoPass();
 
-    if (surfaceAttached) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    checkSurface(surface);
+    SurfaceRules::requireAttached(surfaceAttached, false);
+    SurfaceRules::checkSurface(features, surface);
     surfaceAttached = true;
     surfaceSize = surface.size;
     surfaceSamples = surface.sampleCount;
@@ -604,7 +548,7 @@ void NullDevice::attachSurface(const Surface& surface) {
 
 int NullDevice::addSurface(const Surface& surface) {
     rules.requireNoPass();
-    checkSurface(surface);
+    SurfaceRules::checkSurface(features, surface);
     const int number = nextSurface++;
     addedSurfaces.emplace(number, surface);
     return number;
@@ -613,20 +557,17 @@ int NullDevice::addSurface(const Surface& surface) {
 void NullDevice::resizeSurface(int surface, const Surface::Size& size) {
     rules.requireNoPass();
     const auto found = addedSurfaces.find(surface);
-    if (found == addedSurfaces.end()) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    checkSize(size);
-    found->second.size = size;
+    Surface& added = SurfaceRules::require(found == addedSurfaces.end() ? nullptr : &found->second);
+    SurfaceRules::checkSize(size);
+    added.size = size;
 }
 
 void NullDevice::removeSurface(int surface) {
     rules.requireNoPass();
 
-    if (addedSurfaces.erase(surface) == 0) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
+    const auto found = addedSurfaces.find(surface);
+    (void)SurfaceRules::require(found == addedSurfaces.end() ? nullptr : &found->second);
+    addedSurfaces.erase(found);
 }
 
 std::unique_ptr<Device::Readback> NullDevice::readImage(Image image, int width, int height, ReadbackLayout layout) {

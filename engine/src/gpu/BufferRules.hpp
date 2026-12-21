@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "haylen/gpu/Device.hpp"
 
@@ -15,6 +16,24 @@ class BufferRules final {
         std::size_t size = 0;
         Device::BufferUsage usage{};
         Device::BufferUpdate update = Device::BufferUpdate::Immutable;
+    };
+
+    // The parts of a stream buffer that a frame wrote. A frame writes each part of a stream buffer once, before any pass of the frame binds the buffer, so a device may place the writes of a frame where its draws read them.
+    class StreamWrites final {
+      public:
+        // Throws `ContractError` of the rule `BufferWrite` for a write after a pass of the frame bound the buffer or into a part that the frame wrote already.
+        void write(std::uint64_t frame, std::size_t offset, std::size_t size);
+        void bind(std::uint64_t frame) noexcept;
+
+      private:
+        struct Range {
+            std::size_t offset = 0;
+            std::size_t size = 0;
+        };
+
+        std::uint64_t boundFrame = 0;
+        std::uint64_t writtenFrame = 0;
+        std::vector<Range> written;
     };
 
     BufferRules() = delete;

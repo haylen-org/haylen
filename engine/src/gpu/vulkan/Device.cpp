@@ -18,6 +18,7 @@
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
 #include "gpu/ObjectRules.hpp"
+#include "gpu/SurfaceRules.hpp"
 #include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Conversions.hpp"
 #include "gpu/vulkan/ImageLayouts.hpp"
@@ -718,9 +719,7 @@ void Device::detachSurface() {
         return;
     }
 
-    if (window.acquired) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
+    SurfaceRules::requireNotDrawn(window.acquired);
 
     waitIdle();
     forgetViews(*window.swapchain);
@@ -780,9 +779,7 @@ void Device::resizeSurface(int number, const Surface::Size& size) {
 void Device::removeSurface(int number) {
     rules.requireNoPass();
     SurfaceChain& chain = requireAddedChain(number);
-    if (chain.acquired) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
+    SurfaceRules::requireNotDrawn(chain.acquired);
 
     waitIdle();
     forgetViews(*chain.swapchain);
@@ -799,12 +796,7 @@ Device::SurfaceChain* Device::findChain(int surface) const noexcept {
 }
 
 Device::SurfaceChain& Device::requireChain(int surface) const {
-    SurfaceChain* chain = findChain(surface);
-    if (chain == nullptr) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    return *chain;
+    return SurfaceRules::require(findChain(surface));
 }
 
 std::optional<VkPresentModeKHR> Device::getPresentMode(int surface) const {
@@ -817,11 +809,7 @@ std::optional<VkPresentModeKHR> Device::getPresentMode(int surface) const {
 }
 
 Device::SurfaceChain& Device::requireAddedChain(int surface) const {
-    if (surface == 0) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    return requireChain(surface);
+    return SurfaceRules::require(surface == 0 ? nullptr : findChain(surface));
 }
 
 void Device::forgetViews(const Swapchain& chain) {
@@ -1147,10 +1135,6 @@ VkImageView Device::makeSampleView(const ImageRecord& image, const ViewDesc& ran
 // Each mip level holds every layer of its level, and a volume every slice, packed row after row.
 void Device::uploadLevels(const ImageRecord& record, std::span<const std::span<const std::byte>> levels) {
     const ImageRules::Description& description = record.description;
-    if (levels.size() > static_cast<std::size_t>(description.mipLevels)) {
-        throw ContractError(ContractError::Rule::Image);
-    }
-
     const bool volume = description.type == TextureType::Volume;
     copyRegions.clear();
     for (std::size_t level = 0; level < levels.size(); ++level) {
@@ -1159,10 +1143,6 @@ void Device::uploadLevels(const ImageRecord& record, std::span<const std::span<c
         const auto depth = volume ? static_cast<std::uint32_t>(std::max(description.layers >> level, 1)) : 1U;
         const auto layers = volume ? 1U : static_cast<std::uint32_t>(description.layers);
         const std::size_t bytes = ImageInfo::getRegionBytes(description.format, static_cast<int>(width), static_cast<int>(height)) * depth * layers;
-        if (levels[level].size() < bytes) {
-            throw ContractError(ContractError::Rule::ImageWrite);
-        }
-
         const UploadMemory::Arena::Allocation source = staging.allocate(bytes, 16);
         std::memcpy(source.data, levels[level].data(), bytes);
         copyRegions.push_back({.bufferOffset = source.offset, .bufferRowLength = 0, .bufferImageHeight = 0, .imageSubresource = {.aspectMask = record.aspects, .mipLevel = static_cast<std::uint32_t>(level), .baseArrayLayer = 0, .layerCount = layers}, .imageOffset = {}, .imageExtent = {width, height, depth}});
@@ -1256,22 +1236,13 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         return {};
     }
 
-    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities);
-
-    // The SPIR-V of a program that samples a cube array needs the feature of cube arrays, which a device without them lacks.
-    const bool samplesCubeArrays = std::ranges::any_of(desc.textures, [](const TextureBinding& texture) { return texture.type == TextureType::CubeArray; });
-    if (samplesCubeArrays && !capabilities.cubeArrays) {
-        throw ContractError(ContractError::Rule::Program);
-    }
-
-    for (const StageCode* stage : {&desc.vertex, &desc.fragment}) {
-        if (stage->bytecode.empty() || stage->bytecode.size() % 4 != 0) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-    }
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities, Language::Spirv);
+    const ProgramSlots::Sets programSets = ProgramSlots::findSets(desc);
 
     ProgramRecord record;
     record.slots = slots;
+    record.uniformSet = programSets.uniforms ? static_cast<std::uint32_t>(*programSets.uniforms) : kNoSet;
+    record.resourceSet = programSets.resources ? static_cast<std::uint32_t>(*programSets.resources) : kNoSet;
     record.label = desc.label;
     record.vertexEntry = desc.vertex.entry.empty() ? "main" : std::string(desc.vertex.entry);
     record.fragmentEntry = desc.fragment.entry.empty() ? "main" : std::string(desc.fragment.entry);
@@ -1279,15 +1250,6 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     std::vector<LayoutCache::Binding> uniformBindings;
     for (const BlockBinding& block : desc.blocks) {
-        if (block.size > capabilities.maxUniformBlockSize) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
-        if (record.uniformSet != kNoSet && record.uniformSet != static_cast<std::uint32_t>(block.set)) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
-        record.uniformSet = static_cast<std::uint32_t>(block.set);
         uniformBindings.push_back({.binding = static_cast<std::uint32_t>(block.binding), .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, .stages = Conversions::toStage(block.stage)});
         record.uniformBlocks.push_back({.binding = static_cast<std::uint32_t>(block.binding), .size = block.size});
     }
@@ -1301,35 +1263,26 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     std::vector<LayoutCache::Binding> resourceBindings;
     // clang-format off
-    const auto addResource = [&](int set, int binding, VkDescriptorType type, Stage stage) {
-        if (record.resourceSet != kNoSet && record.resourceSet != static_cast<std::uint32_t>(set)) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
-        record.resourceSet = static_cast<std::uint32_t>(set);
+    const auto addResource = [&resourceBindings](int binding, VkDescriptorType type, Stage stage) {
         resourceBindings.push_back({.binding = static_cast<std::uint32_t>(binding), .type = type, .stages = Conversions::toStage(stage)});
     };
     // clang-format on
     for (const StorageBinding& storage : desc.storageBuffers) {
-        addResource(storage.set, storage.binding, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, storage.stage);
+        addResource(storage.binding, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, storage.stage);
         record.storageBuffers.push_back(storage);
     }
 
     for (const TextureBinding& texture : desc.textures) {
-        addResource(texture.set, texture.binding, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, texture.stage);
+        addResource(texture.binding, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, texture.stage);
         record.textures.push_back({.slot = texture.slot, .binding = static_cast<std::uint32_t>(texture.binding)});
     }
 
     for (const SamplerBinding& sampler : desc.samplers) {
-        addResource(sampler.set, sampler.binding, VK_DESCRIPTOR_TYPE_SAMPLER, sampler.stage);
+        addResource(sampler.binding, VK_DESCRIPTOR_TYPE_SAMPLER, sampler.stage);
         record.samplers.push_back({.slot = sampler.slot, .binding = static_cast<std::uint32_t>(sampler.binding)});
     }
 
     std::ranges::sort(resourceBindings);
-
-    if (record.uniformSet != kNoSet && record.uniformSet == record.resourceSet) {
-        throw ContractError(ContractError::Rule::Program);
-    }
 
     if (record.uniformSet != kNoSet) {
         record.uniformLayout = layouts.getSetLayout(uniformBindings);

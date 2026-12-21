@@ -10,6 +10,7 @@
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
 #include "gpu/ObjectRules.hpp"
+#include "gpu/SurfaceRules.hpp"
 #include "gpu/webgpu/Conversions.hpp"
 #include "gpu/webgpu/Staging.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -478,12 +479,8 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         return {};
     }
 
-    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities);
-    const bool blocksInGroupZero = std::ranges::all_of(desc.blocks, [](const BlockBinding& block) { return block.set == 0; });
-    const bool imagesInGroupOne = std::ranges::all_of(desc.textures, [](const TextureBinding& texture) { return texture.set == 1; }) && std::ranges::all_of(desc.samplers, [](const SamplerBinding& sampler) { return sampler.set == 1; });
-    if (!blocksInGroupZero || !imagesInGroupOne) {
-        throw ContractError(ContractError::Rule::Program);
-    }
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities, Language::Wgsl);
+    ProgramSlots::checkSets(desc, {.uniforms = 0, .resources = 1});
 
     ProgramRecord record{.vertexEntry = std::string(desc.vertex.entry), .fragmentEntry = std::string(desc.fragment.entry), .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .slots = slots};
     record.vertex = acquireModule(desc.vertex.source, desc.label, record.vertexSource);
@@ -1530,11 +1527,8 @@ Swapchain& Device::requireSwapchain(int surface) {
 }
 
 std::unique_ptr<Swapchain>& Device::requireAddedSurface(int surface) {
-    if (surface < 1 || static_cast<std::size_t>(surface) > surfaces.size() || surfaces[static_cast<std::size_t>(surface - 1)] == nullptr) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    return surfaces[static_cast<std::size_t>(surface - 1)];
+    std::unique_ptr<Swapchain>* found = surface >= 1 && static_cast<std::size_t>(surface) <= surfaces.size() ? &surfaces[static_cast<std::size_t>(surface - 1)] : nullptr;
+    return SurfaceRules::require(found != nullptr && *found != nullptr ? found : nullptr);
 }
 
 void Device::resizeSurface(int surface, const Surface::Size& size) {

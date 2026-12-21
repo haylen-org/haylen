@@ -13,6 +13,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/SurfaceRules.hpp"
 #include "gpu/d3d12/Staging.hpp"
 #include "gpu/d3d12/StateDescriptions.hpp"
 #include "gpu/direct3d/Adapter.hpp"
@@ -1069,20 +1070,11 @@ Device::SurfaceChain* Device::findChain(int number) const noexcept {
 }
 
 Device::SurfaceChain& Device::requireChain(int number) const {
-    SurfaceChain* chain = findChain(number);
-    if (chain == nullptr) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    return *chain;
+    return SurfaceRules::require(findChain(number));
 }
 
 Device::SurfaceChain& Device::requireAddedChain(int number) const {
-    if (number == 0) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-
-    return requireChain(number);
+    return SurfaceRules::require(number == 0 ? nullptr : findChain(number));
 }
 
 bool Device::prepareSwapchain(SurfaceChain& chain) {
@@ -1997,9 +1989,7 @@ void Device::resizeSurface(int number, const Surface::Size& size) {
 void Device::removeSurface(int number) {
     rules.requireNoPass();
     SurfaceChain& chain = requireAddedChain(number);
-    if (chain.presentPending) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
+    SurfaceRules::requireNotDrawn(chain.presentPending);
 
     waitIdle();
     releaseSwapchainTargets(chain);

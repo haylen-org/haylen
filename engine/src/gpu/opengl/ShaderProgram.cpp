@@ -7,7 +7,6 @@
 #include <string>
 
 #include "gpu/opengl/Conversions.hpp"
-#include "haylen/gpu/ContractError.hpp"
 
 namespace haylen::gpu::opengl {
 
@@ -181,10 +180,6 @@ void ShaderProgram::link(const Device::ProgramDesc& desc, Gl::Uint vertex, Gl::U
 void ShaderProgram::readBlocks(const Device::ProgramDesc& desc) {
     blocks.reserve(desc.blocks.size());
     for (const Device::BlockBinding& binding : desc.blocks) {
-        if (binding.glslName.empty()) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
         const Gl::Uint index = gl.getUniformBlockIndex(name, std::string(binding.glslName).c_str());
         const bool active = index != Gl::kInvalidIndex;
         if (active) {
@@ -196,18 +191,10 @@ void ShaderProgram::readBlocks(const Device::ProgramDesc& desc) {
 }
 
 void ShaderProgram::readUnits(const Device::ProgramDesc& desc) {
-    if (desc.pairs.size() > StateCache::kMaxUnits) {
-        throw ContractError(ContractError::Rule::Program);
-    }
-
     state.useProgram(name);
     units.reserve(desc.pairs.size());
     for (const Device::TexturePair& pair : desc.pairs) {
         const auto texture = std::ranges::find(desc.textures, pair.texture, &Device::TextureBinding::slot);
-        if (texture == desc.textures.end() || pair.sampler < 0 || pair.sampler >= static_cast<int>(Device::kMaxSamplers)) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
         gl.uniform1i(gl.getUniformLocation(name, std::string(pair.glslName).c_str()), static_cast<Gl::Int>(units.size()));
         units.push_back({.texture = static_cast<std::size_t>(pair.texture), .sampler = static_cast<std::size_t>(pair.sampler), .target = texture->multisampled ? Gl::kTexture2dMultisample : Conversions::toTextureTarget(texture->type)});
     }

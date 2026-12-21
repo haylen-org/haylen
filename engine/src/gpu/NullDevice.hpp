@@ -303,16 +303,9 @@ class NullDevice final : public Device {
     };
 
     // A part of a stream buffer that the frame of the stamp wrote.
-    struct WrittenRange {
-        std::size_t offset = 0;
-        std::size_t size = 0;
-    };
-
     struct BufferState {
         BufferRules::Description description{};
-        std::uint64_t boundFrame = 0;
-        std::uint64_t writtenFrame = 0;
-        std::vector<WrittenRange> written{};
+        BufferRules::StreamWrites stream{};
     };
 
     struct PipelineState {
@@ -346,14 +339,11 @@ class NullDevice final : public Device {
     };
 
     static void requireRoom(int used, int size, std::string_view message);
-    void writeStream(BufferState& state, std::size_t offset, std::size_t size);
     [[nodiscard]] BufferState& getBuffer(Buffer buffer);
     [[nodiscard]] const BufferState& getBuffer(Buffer buffer) const;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] const ImageRules::Description& getImage(Image image) const;
     void recordPass(bool swapchain, int surface, Load load, math::Color clear, std::size_t colors);
-    void checkSurface(const Surface& surface) const;
-    static void checkSize(const Surface::Size& size);
 
     HandleTable<BufferState> buffers{"buffer"};
     HandleTable<ImageState> images{"image"};
