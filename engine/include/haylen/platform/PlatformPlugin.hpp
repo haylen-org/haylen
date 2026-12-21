@@ -16,7 +16,6 @@ namespace haylen::platform {
 
 class AccessibilityRelay;
 class BridgeRelay;
-class NativeApi;
 class NativeLibraries;
 class PluginStreams;
 class Window;
@@ -26,8 +25,8 @@ class PlatformPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.platform.Platform";
 
-    // Connects the app to the relays, the native API, the native libraries and the plugin streams of the process, which outlive every engine.
-    PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeApi& api, NativeLibraries& libraries, PluginStreams& streams) noexcept;
+    // Connects the app to the relays, the native libraries and the plugin streams of the process, which outlive every engine.
+    PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeLibraries& libraries, PluginStreams& streams) noexcept;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -35,11 +34,6 @@ class PlatformPlugin final : public core::Plugin {
 
     // Uploads the newest frame of the stream at the start of every frame from now on, until the app stops, which lets go of its texture and its listeners. A stream that the app draws already stays as it is.
     void watch(core::Engine& engine, const std::shared_ptr<platform::VideoStream>& stream);
-
-    // What native libraries add through the `HaylenNativeApi` of the process, with the table that a library receives when the app loads it.
-    [[nodiscard]] NativeApi& getNativeApi() noexcept {
-        return nativeApi;
-    }
 
     // The native libraries of the process, which the app loads and finds the symbols of.
     [[nodiscard]] NativeLibraries& getNativeLibraries() noexcept {
@@ -63,7 +57,6 @@ class PlatformPlugin final : public core::Plugin {
 
     AccessibilityRelay& accessibilityRelay;
     BridgeRelay& bridgeRelay;
-    NativeApi& nativeApi;
     NativeLibraries& nativeLibraries;
     PluginStreams& pluginStreams;
     std::vector<Watched> watched;

@@ -1,6 +1,7 @@
 #include "NativeDemoEngine.hpp"
 
 #include <cstdint>
+#include <span>
 
 #include <haylen/contract/c/HaylenNet.h>
 
@@ -14,17 +15,16 @@ extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo(const Hay
 
 namespace native_demo {
 
-NativeDemoEngine NativeDemoEngine::instance;
 const HaylenCoreTypeAccessorsTable NativeDemoEngine::kAccessors{nullptr, nullptr, nullptr, &NativeDemoEngine::isValid};
 
 HaylenResult NativeDemoEngine::define(HaylenPluginDefinition* definition) {
+    NativeDemoEngine& instance = getInstance();
     instance.requirements = {};
-    instance.requirements[0].service = Contract::text(HAYLEN_CORE_TYPES_SERVICE);
-    instance.requirements[0].resolved = &instance.types;
-    instance.requirements[1].service = Contract::text(HAYLEN_NET_TRANSPORTS_SERVICE);
-    instance.requirements[1].resolved = &instance.transports;
-    instance.requirements[2].service = Contract::text(HAYLEN_NET_MATCHMAKERS_SERVICE);
-    instance.requirements[2].resolved = &instance.matchmakers;
+    instance.requirements[0].service = Contract::text(HAYLEN_NET_TRANSPORTS_SERVICE);
+    instance.requirements[0].resolved = &instance.transports;
+    instance.requirements[1].service = Contract::text(HAYLEN_NET_MATCHMAKERS_SERVICE);
+    instance.requirements[1].resolved = &instance.matchmakers;
+    instance.services.require(std::span(instance.requirements).subspan<2>());
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -36,7 +36,13 @@ HaylenResult NativeDemoEngine::define(HaylenPluginDefinition* definition) {
     definition->requirementCount = instance.requirements.size();
     definition->self = &instance;
     definition->start = &NativeDemoEngine::start;
+    definition->stop = &NativeDemoEngine::stop;
     return HAYLEN_RESULT_OK;
+}
+
+NativeDemoEngine& NativeDemoEngine::getInstance() {
+    static auto* instance = new NativeDemoEngine();
+    return *instance;
 }
 
 HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
@@ -47,7 +53,21 @@ HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel* kernel, Hay
         return typed;
     }
 
-    return plugin->addNetwork(error);
+    const HaylenResult networked = plugin->addNetwork(error);
+    if (networked != HAYLEN_RESULT_OK) {
+        return networked;
+    }
+
+    const HaylenResult started = plugin->services.start(error);
+    if (started != HAYLEN_RESULT_OK) {
+        return started;
+    }
+
+    return plugin->desktop.start(error);
+}
+
+void NativeDemoEngine::stop(void* self) {
+    static_cast<NativeDemoEngine*>(self)->services.stop();
 }
 
 bool NativeDemoEngine::isValid(void* self, HaylenInstance target) {
@@ -57,6 +77,7 @@ bool NativeDemoEngine::isValid(void* self, HaylenInstance target) {
 }
 
 HaylenResult NativeDemoEngine::addType(HaylenError* error) const {
+    const HaylenObject types = services.getTypes();
     const auto* table = static_cast<const HaylenCoreTypesTable*>(types.table);
     HaylenCoreTypesDefinition type{};
     type.header.type = HAYLEN_CORE_TYPES_DEFINITION_TYPE;

@@ -25,7 +25,6 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemStateClient.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/platform/native/NativeApi.hpp"
 #include "platform/BridgeHandlersService.hpp"
 #include "platform/ContractBuffers.hpp"
 #include "platform/ContractScreen.hpp"
@@ -58,7 +57,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.providedDisplays, state.events);
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, state.providedDisplays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(kernel), RuntimeServices::require<SystemStateClient>(kernel));
-    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.screenOpeners, state.nativeApi, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
+    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.screenOpeners, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
 }
 
 EnginePlatform::~EnginePlatform() = default;
@@ -408,11 +407,11 @@ core::Engine::AppState EnginePlatform::getForegroundState() const noexcept {
     return focused && !interrupted && !covered ? core::Engine::AppState::Active : core::Engine::AppState::Inactive;
 }
 
-// Covered content must never play under native UI, so a cover halts and mutes the app whatever the lifecycle options say. The covers of the platform, of native libraries and the screen of a plugin all count. The app state changes last, because its listeners may fail.
+// Covered content must never play under native UI, so a cover halts and mutes the app whatever the lifecycle options say. The covers of the platform, of the engine parts of plugins and the screen of a plugin all count. The app state changes last, because its listeners may fail.
 void EnginePlatform::applyCover() {
     const std::optional<ScreenRelay::Screen> screen = state.nativeReplies.getScreenRelay().getShowing();
     hiddenByScreen = screen && screen->opaque;
-    const bool coveredNow = state.nativeOverlays.isAppCovered() || state.nativeApi.isAppCovered() || screen.has_value();
+    const bool coveredNow = state.nativeOverlays.isAppCovered() || screen.has_value();
     if (coveredNow == covered) {
         return;
     }
@@ -509,7 +508,6 @@ void EnginePlatform::markFrameDrawn() noexcept {
 void EnginePlatform::reportError(const core::Json& record) {
     state.window.setMouseMode(Window::MouseMode::Normal, {}, {});
     reportToNativeParts(nativeCalls, record);
-    state.nativeApi.reportError(record);
 }
 
 // Script errors may quote bytes that are not UTF-8, which reach the native parts replaced instead of failing the report.
@@ -522,12 +520,12 @@ void EnginePlatform::reportToNativeParts(const NativeCallsClient& calls, const c
     calls.reportError(text);
 }
 
-// The handlers that plugins add through the contract and those that native libraries register through the C interface answer before the handlers of the platform, and a platform without native parts of plugins answers every other call as it is made.
+// The handlers that the engine parts of plugins add through the contract answer before the handlers of the platform, and a platform without native parts of plugins answers every other call as it is made.
 void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
     const std::vector<HaylenBytes> callBuffers = ContractBuffers::toC(buffers);
     const std::vector<varn_dataview*> callViews = ContractBuffers::toC(views);
     const NativeCallsClient::Call call{.id = id, .method = method, .params = params, .buffers = callBuffers, .views = callViews};
-    if (state.bridgeHandlers.dispatch(call) || state.nativeApi.dispatch(id, method, params, buffers)) {
+    if (state.bridgeHandlers.dispatch(call)) {
         return;
     }
 
@@ -540,7 +538,7 @@ void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, s
 }
 
 void EnginePlatform::cancelNative(std::uint64_t id, std::string_view method) {
-    if (state.bridgeHandlers.cancel(id, method) || state.nativeApi.cancel(id, method)) {
+    if (state.bridgeHandlers.cancel(id, method)) {
         return;
     }
 
@@ -718,7 +716,7 @@ std::vector<NativePlugin> EnginePlatform::getNativePlugins() const {
 
 // A plugin of the app whose engine part joined the plugin set is native on every platform, besides the plugins whose native part the platform loaded.
 std::vector<std::string> EnginePlatform::getNativeParts() const {
-    std::vector<std::string> ids = state.nativeApi.getPlugins();
+    std::vector<std::string> ids;
     for (const core::PluginScope::Member& member : state.plugins->getMembers()) {
         if (state.config.plugins.contains(std::string(member.getId()))) {
             ids.emplace_back(member.getId());

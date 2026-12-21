@@ -1,0 +1,97 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+
+#include <haylen/contract/HaylenContract.h>
+#include <haylen/contract/c/HaylenCore.h>
+#include <haylen/contract/c/HaylenPlatform.h>
+
+namespace native_demo {
+
+// The services of the contract that the engine part of Native Demo reaches besides the network: the type registry and the events, the answers, events and ends of screens of `haylen.platform.NativeReplies`, the handlers and openers that it adds, its video and audio streams, its data views and the window of the app. The platform services belong to the process, so threads of the part answer through them at any time.
+class NativeDemoServices final {
+  public:
+    // A handler of every method of the part and an opener of every screen of the part, which `start` adds under the owner of the part.
+    struct Parts {
+        HaylenObject handler;
+        HaylenObject opener;
+    };
+
+    // The error that stopped an app, as the event `AppErrorRaised` of the engine describes it.
+    struct AppError {
+        std::string message;
+        std::string file;
+        std::int64_t line = 0;
+    };
+
+    static constexpr std::size_t kRequirementCount = 10;
+
+    // Fills the requirements of the services with the places where the engine writes their providers.
+    void require(std::span<HaylenServiceRequirement, kRequirementCount> requirements);
+
+    [[nodiscard]] HaylenObject getTypes() const noexcept {
+        return types;
+    }
+
+    // Tells whether a native part of the plugin in the language of the platform answers its calls, such as its Swift part in the macOS app.
+    [[nodiscard]] bool hasPlatformPart() const;
+
+    // Makes the owner of what the part adds, which ends when the engine stops the part.
+    HaylenResult start(HaylenError* error);
+    void stop();
+
+    // Adds the handler for each method and the opener for each screen under the owner of the part.
+    HaylenResult add(std::span<const std::string_view> methods, std::span<const std::string_view> screens, Parts parts, HaylenError* error) const;
+
+    // Listens under the owner of the part to the errors that stop the app, which `readError` reads in the listener on the frame thread.
+    HaylenResult listenToErrors(HaylenCallback listener, HaylenError* error);
+    [[nodiscard]] AppError readError(const HaylenStruct* arguments) const;
+
+    void resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers = {}) const;
+
+    // Sends an event, which a retained event also keeps for the next app while no app runs.
+    void emit(std::string_view event, std::string_view json, bool retain = false, bool batched = false) const;
+    void finishScreen(std::uint64_t screen, bool ok, std::string_view json) const;
+
+    // The window of the app, whose handle is 0 before it opens.
+    [[nodiscard]] HaylenPlatformDesktopNativeWindow getWindow() const;
+
+    [[nodiscard]] std::optional<HaylenObject> openVideo(std::string_view name, std::uint32_t format, std::uint32_t width, std::uint32_t height) const;
+    [[nodiscard]] std::optional<HaylenObject> openAudio(std::string_view name, std::uint32_t sampleRate, std::uint32_t channels, std::uint32_t format, std::uint32_t capacity) const;
+    static void pushVideo(HaylenObject stream, std::span<const std::uint8_t> pixels, std::uint32_t width, std::uint32_t height, std::uint32_t stride, double timestamp);
+    static void pushAudio(HaylenObject stream, std::span<const std::int16_t> samples);
+
+    // A new view of `size` bytes with one reference of the part, or nothing when the memory ran out.
+    [[nodiscard]] varn_dataview* allocateView(std::uint64_t size) const;
+    void releaseView(varn_dataview* view) const;
+    [[nodiscard]] std::span<const std::uint8_t> readView(varn_dataview* view) const;
+    void writeView(varn_dataview* view, std::uint64_t offset, std::span<const std::byte> bytes) const;
+
+    // The JSON text of the token that names the view in an answer or an event, on the frame thread.
+    [[nodiscard]] std::string getToken(varn_dataview* view) const;
+
+  private:
+    [[nodiscard]] static HaylenString text(std::string_view value) noexcept;
+    [[nodiscard]] std::string readText(HaylenInstance event, std::uint32_t property) const;
+
+    HaylenObject types{};
+    HaylenObject events{};
+    HaylenObject lifetimes{};
+    HaylenObject handlers{};
+    HaylenObject openers{};
+    HaylenObject replies{};
+    HaylenObject streams{};
+    HaylenObject views{};
+    HaylenObject desktop{};
+    HaylenObject calls{};
+    HaylenOwner owner = 0;
+    std::array<std::uint32_t, 3> errorProperties{};
+};
+
+} // namespace native_demo

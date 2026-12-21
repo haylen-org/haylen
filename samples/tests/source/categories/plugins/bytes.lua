@@ -44,7 +44,7 @@ function Bytes:enter()
         focus = 'run',
         controls = {
             ui.button{id = 'run', text = 'Run the checks again', variant = 'primary', onClick = function() self:run() end},
-            ui.label{text = 'The function "bridge.bytes" marks a string that crosses as bytes, and every byte buffer of an answer arrives as a Lua string. Swift reads and answers "Data", Kotlin "ByteArray", JavaScript "Uint8Array" and C++ spans of "HaylenNativeBuffer".', color = 'textMuted', font = 'caption'},
+            ui.label{text = 'The function "bridge.bytes" marks a string that crosses as bytes, and every byte buffer of an answer arrives as a Lua string. Swift reads and answers "Data", Kotlin "ByteArray", JavaScript "Uint8Array" and C++ spans of "HaylenBytes".', color = 'textMuted', font = 'caption'},
         },
         showcase = {
             ui.card{grow = 1, align = 'stretch', gap = 12,

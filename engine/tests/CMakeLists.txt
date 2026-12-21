@@ -669,14 +669,20 @@ include("${CMAKE_CURRENT_LIST_DIR}/gpu/gpu-tests.cmake")
 
 # The native library that the native interop tests call, a C++ library behind the C entry points that the tests declare. It sits next to the test executable and the headless player, where `native.load` finds it by its exact name.
 find_package(Threads REQUIRED)
-add_library(haylen-native-test SHARED native/NativeTest.cpp native/NativeTestLibrary.cpp native/NativeTestValues.cpp)
+add_library(haylen-native-test SHARED native/NativeTest.cpp native/NativeTestValues.cpp)
 set_target_properties(haylen-native-test PROPERTIES OUTPUT_NAME native-test CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
 target_compile_definitions(haylen-native-test PRIVATE NATIVE_TEST_ORIGIN="dynamic")
 target_include_directories(haylen-native-test PRIVATE "${HAYLEN_ENGINE_DIR}/include")
-target_link_libraries(haylen-native-test PRIVATE nlohmann_json::nlohmann_json Threads::Threads)
+target_link_libraries(haylen-native-test PRIVATE Threads::Threads)
 haylen_enable_warnings(haylen-native-test)
 add_dependencies(haylen-tests haylen-native-test)
 list(APPEND haylen_test_paths nativeTestLibrary "$<TARGET_FILE:haylen-native-test>" nativeSearchFolder "${CMAKE_CURRENT_BINARY_DIR}/native-search")
+
+# The engine part of the plugin "native-test", which the tests of the bridge, the screens, the streams and the covers add to the engines they play, as an app links in the engine parts of its plugins.
+add_library(haylen-test-native-plugin STATIC native/NativeTestPlugin.cpp)
+target_include_directories(haylen-test-native-plugin PUBLIC "${CMAKE_CURRENT_LIST_DIR}/native" PRIVATE "${HAYLEN_ENGINE_DIR}/include")
+target_link_libraries(haylen-test-native-plugin PUBLIC nlohmann_json::nlohmann_json PRIVATE Threads::Threads)
+haylen_enable_warnings(haylen-test-native-plugin)
 
 # The counter of C as the library of a plugin of an app, which the players load through its entry from the list of "--plugins".
 add_library(haylen-plugin-test SHARED data/contract/c-plugin/CounterPlugin.c)

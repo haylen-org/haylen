@@ -3,10 +3,11 @@
     "id": "native-test",
     "name": "Native Test",
     "version": "1.0.0",
-    "description": "Stands in for the test library of the engine in the browser, which loads no native libraries, by answering its functions and handlers in the page.",
+    "description": "Answers the bridge through the engine part of the engine tests on every platform, and stands in for the functions of the test library of the engine in the browser, which loads no native libraries.",
     "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
     "parts": {
         "lua": {},
+        "engine": {"cmake": "engine", "entry": "haylen_plugin_native_test"},
         "web": {"module": "web/native-test.js"}
     }
 }

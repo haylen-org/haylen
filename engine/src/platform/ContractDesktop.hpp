@@ -8,7 +8,6 @@
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
-#include "haylen/platform/native/HaylenNative.h"
 
 namespace haylen::platform {
 
@@ -32,9 +31,6 @@ class ContractDesktop final {
     [[nodiscard]] static Window::Passthrough read(DesktopClient::Passthrough value) noexcept;
 
     [[nodiscard]] static std::vector<math::Polygon2D::Outline> read(std::span<const HaylenPlatformDesktopRegion> regions);
-
-    [[nodiscard]] static DesktopClient::NativeWindow write(const HaylenNativeWindow& value) noexcept;
-    [[nodiscard]] static HaylenNativeWindow read(const DesktopClient::NativeWindow& value) noexcept;
 };
 
 } // namespace haylen::platform

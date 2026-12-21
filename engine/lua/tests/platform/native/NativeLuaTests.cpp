@@ -6,19 +6,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
-#include <string_view>
 #include <thread>
-#include <vector>
 
+#include "NativeTestPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Fnv1a.hpp"
-#include "haylen/core/Json.hpp"
-#include "haylen/core/Log.hpp"
-#include "haylen/platform/PlatformPlugin.hpp"
-#include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
-#include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestPaths.hpp"
 
@@ -31,6 +26,14 @@ class NativeLuaTest : public ::testing::Test {
 
     static std::int32_t triple(std::int32_t value) {
         return value * 3;
+    }
+
+    // An app that lists the plugin `native-test`, whose engine part the engines of the fixture add as an app links it in.
+    static std::map<std::string, std::string> withPlugin() {
+        return {{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"native-test": {}}})"}, {"plugins/native-test/plugin.json", R"({"contract": 1, "id": "native-test", "version": "1.0.0", "platforms": ["ios"]})"}};
+    }
+    static test::EngineFixture::Options withEnginePart() {
+        return {.appPlugins = {{.id = "native-test", .entry = &native_test::NativeTestPlugin::define}}};
     }
 
     // The C declarations of the test library, and a Lua function that tells whether it runs on the thread of the test, which drives the frames.
@@ -275,22 +278,21 @@ TEST_F(NativeLuaTest, DropsCallsThatArriveAfterTheAppStopped) {
     EXPECT_EQ(restarted.engine().getError(), nullptr);
 }
 
-TEST_F(NativeLuaTest, GivesLibrariesTheInterfaceOfTheEngine) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"native-test": {}}})"}, {"plugins/native-test/plugin.json", R"({"contract": 1, "id": "native-test", "version": "1.0.0", "platforms": ["ios"]})"}});
+TEST_F(NativeLuaTest, AnswersCallsWithTheHandlersOfAnEnginePart) {
+    test::LuaFixture fixture(withPlugin(), nullptr, withEnginePart());
     prepare(fixture);
-    fixture.runLua("testPlugin = bridge.plugin('native-test') nativeBefore = testPlugin.native");
     // clang-format off
     fixture.runLua(R"(
+        testPlugin = bridge.plugin('native-test')
         cancelled = {}
-        bridge.on('native_test.cancelled', function(payload) cancelled[#cancelled + 1] = payload.call end)
-        native.load('native-test', {init = 'native_test_haylen_init'})
+        bridge.on('native-test.cancelled', function(payload) cancelled[#cancelled + 1] = payload.call end)
         async.spawn(function()
-            echo = bridge.callAsync('native_test.echo', {word = 'hi'}):await()
-            local _, _, failure = bridge.callAsync('native_test.fail'):await()
+            echo = bridge.callAsync('native-test.echo', {word = 'hi'}):await()
+            local _, _, failure = bridge.callAsync('native-test.fail'):await()
             failed = failure
-            local _, _, timeout = bridge.callAsync('native_test.wait', nil, {timeout = 0.05}):await()
+            local _, _, timeout = bridge.callAsync('native-test.wait', nil, {timeout = 0.05}):await()
             local cancellation = haylen.newCancellation()
-            local given = bridge.callAsync('native_test.wait', nil, {cancel = cancellation})
+            local given = bridge.callAsync('native-test.wait', nil, {cancel = cancellation})
             cancellation:cancel()
             local _, _, cancel = given:await()
             givenUp = table.concat({timeout.code, cancel.code, tostring(given:isDone())}, ' ')
@@ -301,103 +303,77 @@ TEST_F(NativeLuaTest, GivesLibrariesTheInterfaceOfTheEngine) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return givenUp ~= nil and #cancelled == 2") == "true"; }));
     EXPECT_EQ(fixture.lua("return echo.echo.word .. ' ' .. tostring(echo.thread)"), "hi true");
 
-    // The `init` function declared the library the native part of the plugin, which the handle made before sees too.
-    EXPECT_EQ(fixture.lua("return tostring(nativeBefore) .. ' ' .. tostring(testPlugin.native) .. ' ' .. tostring(bridge.plugins()[1].native)"), "false true true");
+    // The engine part joined the plugin set, so the plugin is native on every platform.
+    EXPECT_EQ(fixture.lua("return tostring(testPlugin.native) .. ' ' .. tostring(bridge.plugins()[1].native)"), "true true");
 
-    // The library announced itself with a retained event, which waits for a listener that connects late.
-    fixture.runLua("bridge.on('native_test.ready', function(payload) ready = payload end)");
+    // The part announced itself with a retained event, which waits for a listener that connects late.
+    fixture.runLua("bridge.on('native-test.ready', function(payload) ready = payload end)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return ready ~= nil") == "true"; }));
-    EXPECT_EQ(fixture.lua("return ready.version .. ' ' .. ready.origin"), "6 dynamic");
-    EXPECT_EQ(fixture.lua("return failed.message .. ' ' .. failed.code .. ' ' .. failed.data.reason"), "The native test failed on purpose. native_test_failure requested");
+    EXPECT_EQ(fixture.lua("return ready.plugin .. ' ' .. tostring(ready.thread)"), "native-test true");
+    EXPECT_EQ(fixture.lua("return failed.message .. ' ' .. failed.code .. ' ' .. failed.data.reason"), "The native test failed on purpose. nativeTestFailure requested");
 
-    // The cancel notices reached the handler of the library, which answered them with events.
+    // The cancel notices reached the handler of the part, which answered them with events.
     EXPECT_EQ(fixture.lua("return givenUp"), "timeout cancelled true");
     EXPECT_EQ(fixture.lua("return #cancelled .. ' ' .. tostring(cancelled[1] ~= cancelled[2])"), "2 true");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-TEST_F(NativeLuaTest, RefusesEventsAndHandlersWithoutNames) {
-    test::LuaFixture fixture;
-    std::vector<std::string> lines;
-    // clang-format off
-    test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
-    // clang-format on
-    const HaylenNativeApi& api = fixture.engine().getService<haylen::platform::PlatformPlugin>().getNativeApi().getTable();
-    api.emit(nullptr, "{}", nullptr, 0, 0);
-    api.emit("", "{}", nullptr, 0, 0);
-    api.registerHandler(nullptr, [](void*, std::uint64_t, const char*, const char*, const HaylenNativeBuffer*, std::size_t) {}, nullptr, nullptr);
-    listener.stop();
-    ASSERT_EQ(lines.size(), 3U);
-    EXPECT_NE(lines[0].find("Haylen could not finish \"emit\". An event needs a name."), std::string::npos);
-    EXPECT_NE(lines[2].find("A native library registered a handler without a method name."), std::string::npos);
-}
-
-TEST_F(NativeLuaTest, ExchangesBytesBatchesAndStreamsWithLibraries) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"native-test": {}}})"}, {"plugins/native-test/plugin.json", R"({"contract": 1, "id": "native-test", "version": "1.0.0", "platforms": ["ios"]})"}});
+TEST_F(NativeLuaTest, ExchangesBytesBatchesAndStreamsWithEngineParts) {
+    test::LuaFixture fixture(withPlugin(), nullptr, withEnginePart());
     prepare(fixture);
     // clang-format off
     fixture.runLua(R"(
-        ffi.cdef[[
-            void native_test_push_frame_later(int32_t width, int32_t height, int32_t seed);
-            void native_test_push_tone_later(int32_t count, int32_t value);
-            int32_t native_test_reopen_refused(void);
-        ]]
         collections = require('haylen.collections')
-        native.load('native-test', {init = 'native_test_haylen_init'})
         test = bridge.plugin('native-test')
         missing = test:videoStream('pattern') == nil and test:audioStream('tone') == nil
         bursts = {}
-        bridge.on('native_test.burst', function(list) bursts[#bursts + 1] = list end)
+        bridge.on('native-test.burst', function(list) bursts[#bursts + 1] = list end)
         async.spawn(function()
-            bytes = bridge.callAsync('native_test.echoBytes', {data = bridge.bytes('\0\1\2\255')}):await()
-            bridge.callAsync('native_test.burst', {count = 100}):await()
+            bytes = bridge.callAsync('native-test.echoBytes', {data = bridge.bytes('\0\1\2\255')}):await()
+            bridge.callAsync('native-test.burst', {count = 100}):await()
         end)
-        lib.native_test_push_frame_later(4, 2, 10)
-        lib.native_test_push_tone_later(800, 16384)
     )");
     // clang-format on
+    native_test::NativeTestPlugin& part = native_test::NativeTestPlugin::get();
+    part.pushFrameLater(4, 2, 10);
+    part.pushToneLater(800, 16384);
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return bytes ~= nil and #bursts > 0 and test:videoStream('pattern') ~= nil and test:audioStream('tone') ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return missing"), "true");
 
-    // The bytes crossed to the library and back as buffers, and the batched events of one frame arrived as one list.
+    // The bytes crossed to the part and back as buffers, and the batched events of one frame arrived as one list.
     EXPECT_EQ(fixture.lua(R"(return table.concat({bytes.size, tostring(bytes.same == '\0\1\2\255'), tostring(bytes.reversed == '\255\2\1\0')}, ' '))"), "4 true true");
     EXPECT_EQ(fixture.lua("return table.concat({#bursts, #bursts[1], bursts[1][1].index, bursts[1][100].index, string.byte(bursts[1][100].byte)}, ' ')"), "1 100 0 99 99");
 
-    // The frame of the library thread reaches the texture at the start of a frame, and the samples reach the ring of the audio stream.
+    // The frame of the thread of the part reaches the texture at the start of a frame, and the samples reach the ring of the audio stream.
     fixture.runLua("video = test:videoStream('pattern') texture = video.texture audio = test:audioStream('tone') buffer = collections.newFloatBuffer(1000)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return video.frameCount") == "1"; }));
     EXPECT_EQ(fixture.lua("return table.concat({video.width, video.height, texture.width, texture.height, video.timestamp, tostring(video.texture == texture)}, ' ')"), "4 2 4 2 1.0 true");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return audio:read(buffer)") == "800"; }));
     EXPECT_EQ(fixture.lua("return table.concat({audio.sampleRate, audio.channels, buffer[1], buffer[800], buffer[801]}, ' ')"), "8000 1 0.5 0.5 0.0");
-    EXPECT_EQ(fixture.lua("return lib.native_test_reopen_refused()"), "1");
+    EXPECT_TRUE(part.isReopenRefused());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-TEST_F(NativeLuaTest, OpensTheScreensOfLibrariesAndCoversTheApp) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"native-test": {}}})"}, {"plugins/native-test/plugin.json", R"({"contract": 1, "id": "native-test", "version": "1.0.0", "platforms": ["ios"]})"}});
+TEST_F(NativeLuaTest, OpensTheScreensOfEnginePartsAndCoversTheApp) {
+    test::LuaFixture fixture(withPlugin(), nullptr, withEnginePart());
     prepare(fixture);
     // clang-format off
     fixture.runLua(R"(
-        ffi.cdef[[
-            void native_test_close_screen_later(void);
-            intptr_t native_test_window(void);
-            void native_test_cover(int32_t covered);
-        ]]
         haylen = require('haylen')
-        native.load('native-test', {init = 'native_test_haylen_init'})
         test = bridge.plugin('native-test')
         opened = {}
-        bridge.on('native_test.screenOpened', function(payload) opened[#opened + 1] = payload end)
+        bridge.on('native-test.screenOpened', function(payload) opened[#opened + 1] = payload end)
         panel = test:openScreenAsync('panel', {title = 'Hello', image = bridge.bytes('\1')})
         async.spawn(function() closed = panel:await() end)
     )");
     // clang-format on
 
-    // The library opens its screen after the engine covered the app, and ends it from a thread of its own.
+    // The part opens its screen after the engine covered the app, and ends it from a thread of its own.
+    native_test::NativeTestPlugin& part = native_test::NativeTestPlugin::get();
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #opened") == "1"; }));
     EXPECT_EQ(fixture.lua("return table.concat({tostring(haylen.appCovered()), opened[1].params.title, opened[1].buffers, tostring(opened[1].params.image == '\\1')}, ' ')"), "true Hello 1 true");
     EXPECT_TRUE(fixture.device().getScreenRequests().empty());
-    fixture.runLua("lib.native_test_close_screen_later()");
+    part.closeScreenLater();
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return closed ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return tostring(closed.closed) .. ' ' .. tostring(closed.thread) .. ' ' .. tostring(haylen.appCovered())"), "true true false");
 
@@ -408,46 +384,40 @@ TEST_F(NativeLuaTest, OpensTheScreensOfLibrariesAndCoversTheApp) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return againFailure ~= nil and not haylen.appCovered()") == "true"; }));
     EXPECT_EQ(fixture.lua("return againFailure.code"), "cancelled");
 
-    // The window of the app exists once the runtime set it, and covers of the library nest like every cover.
-    EXPECT_EQ(fixture.lua("return lib.native_test_window()"), "-1");
-    fixture.engine().getService<haylen::platform::PlatformPlugin>().getNativeApi().setWindow({.handle = reinterpret_cast<void*>(std::uintptr_t{42}), .display = nullptr});
-    EXPECT_EQ(fixture.lua("return lib.native_test_window()"), "42");
-    fixture.runLua("lib.native_test_cover(1) lib.native_test_cover(1) lib.native_test_cover(0)");
+    // The device of the tests has no window of the system, and the covers of the part nest like every cover.
+    EXPECT_EQ(part.getWindow(), 0U);
+    part.setCovered(true);
+    part.setCovered(true);
+    part.setCovered(false);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return haylen.appCovered()"), "true");
-    fixture.runLua("lib.native_test_cover(0) lib.native_test_cover(0)");
+    part.setCovered(false);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return haylen.appCovered()"), "false");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-TEST_F(NativeLuaTest, HandsTheErrorsThatStopAppsToLibraries) {
-    const std::string declarations = "ffi.cdef[[ int32_t native_test_error_count(void); const char* native_test_last_error(void); ]] before = lib.native_test_error_count()";
+TEST_F(NativeLuaTest, HandsTheErrorsThatStopAppsToEngineParts) {
+    native_test::NativeTestPlugin& part = native_test::NativeTestPlugin::get();
+    const std::int32_t before = part.getErrorCount();
     {
-        test::LuaFixture fixture;
-        prepare(fixture);
-        fixture.runLua("native.load('native-test', {init = 'native_test_haylen_init'}) native.load('native-test', {init = 'native_test_haylen_init'}) " + declarations);
+        test::LuaFixture fixture({}, nullptr, withEnginePart());
         fixture.runLua("require('haylen').reportError('the first app failed')");
-        ASSERT_NE(fixture.engine().getError(), nullptr);
-        EXPECT_EQ(fixture.lua("return lib.native_test_error_count() - before"), "1") << "A handler that registered twice hears an error once.";
-        EXPECT_EQ(haylen::core::Json::parse(fixture.lua("return ffi.string(lib.native_test_last_error())")), fixture.engine().getErrorRecord());
+        ASSERT_TRUE(fixture.frameUntil([&] { return part.getErrorCount() == before + 1; }));
+        EXPECT_EQ(part.getLastError(), "the first app failed");
     }
 
-    // The handler belongs to the process, so it hears the errors of the next app without registering again.
-    test::LuaFixture restarted;
-    prepare(restarted);
-    restarted.runLua(declarations);
+    // The part starts again with the next app and hears its errors.
+    test::LuaFixture restarted({}, nullptr, withEnginePart());
     restarted.runLua("require('haylen').reportError('the next app failed')");
-    EXPECT_EQ(restarted.lua("return lib.native_test_error_count() - before"), "1");
-    EXPECT_EQ(haylen::core::Json::parse(restarted.lua("return ffi.string(lib.native_test_last_error())")).at("message"), "the next app failed");
+    ASSERT_TRUE(restarted.frameUntil([&] { return part.getErrorCount() == before + 2; }));
+    EXPECT_EQ(part.getLastError(), "the next app failed");
 }
 
 TEST_F(NativeLuaTest, ExplainsWhyALibraryDidNotLoad) {
     test::LuaFixture fixture;
     prepare(fixture);
     EXPECT_NE(fixture.lua("native.load('native_nowhere')").find("The native library \"native_nowhere\" could not be loaded. These are the places it searched:"), std::string::npos);
-    EXPECT_NE(fixture.lua("native.load('native-test', {init = 'native_test_absent'})").find("The native library \"native-test\" has no function \"native_test_absent\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("native.load('native-test', {init = 'native_test_failing_init'})").find("The function \"native_test_failing_init\" of the native library \"native-test\" failed with code 7."), std::string::npos);
     EXPECT_NE(fixture.lua("native.load('native-test', {inti = 'x'})").find("inti"), std::string::npos);
     EXPECT_EQ(fixture.lua("return ffi.istype('NativeTestPoint', ffi.new('NativeTestPoint')) and native.load('native-test', {global = true}) ~= nil"), "true");
 }

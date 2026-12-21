@@ -39,4 +39,3 @@ class RepositoryPluginsTest:
 
         assert manifest.id == RepositoryPluginsTest.TOKENS["{{ID}}"]
         assert set(manifest.parts) == {"lua", "engine", "apple", "android", "web"}
-        assert [library.name for library in manifest.native] == [RepositoryPluginsTest.TOKENS["{{ID}}"]]

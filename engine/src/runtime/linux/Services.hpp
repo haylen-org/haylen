@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "haylen/io/Package.hpp"
-#include "haylen/platform/native/HaylenNative.h"
+#include "haylen/platform/DesktopClient.hpp"
 #include "runtime/RuntimePlugin.hpp"
 
 namespace haylen::platform::sdl::linux {}
@@ -32,7 +32,7 @@ class Services final {
   private:
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
-    [[nodiscard]] static HaylenNativeWindow getNativeWindow();
+    [[nodiscard]] static DesktopClient::NativeWindow getNativeWindow();
 };
 
 } // namespace haylen::platform::linux

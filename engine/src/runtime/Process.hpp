@@ -19,7 +19,6 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/native/AppNativeLibraries.hpp"
-#include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "platform/BridgeHandlersService.hpp"
 #include "platform/ConsoleRelay.hpp"
@@ -36,7 +35,6 @@
 #include "runtime/NativeWindow.hpp"
 #include "runtime/RuntimeCapabilities.hpp"
 #include "runtime/RuntimePlugin.hpp"
-#include "runtime/native/NativeEntries.hpp"
 #include "runtime/native/PluginLibraries.hpp"
 
 namespace haylen::io {
@@ -147,11 +145,6 @@ class Process final {
         return consoleRelay;
     }
 
-    // What native libraries add through the `HaylenNativeApi` that they receive, which answers every app of the process.
-    [[nodiscard]] NativeApi& getNativeApi() noexcept {
-        return nativeApi;
-    }
-
     // The handlers of the calls of apps and the openers of the screens of plugins that plugins add through the contract, which the plugin of the runtime provides as `haylen.platform.BridgeHandlers` and `haylen.platform.ScreenOpeners`.
     [[nodiscard]] BridgeHandlersService& getBridgeHandlers() noexcept {
         return bridgeHandlers;
@@ -242,7 +235,6 @@ class Process final {
     EmbeddingService embedding;
     NativeRepliesService nativeReplies;
     ConsoleRelay consoleRelay;
-    NativeApi nativeApi{NativeEntries::kTable};
     NativeLibraries nativeLibraries;
     PluginStreams pluginStreams;
     ProvidedDisplays providedDisplays;

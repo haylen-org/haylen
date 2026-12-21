@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0849560c219c8dda8e8236730a5e6ff77f76746bb68d858fec1f69bf311622a4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `33403a57031293284bcd06657c8aed1b664e0e8f591e2e2d50593811d7042f76`.
 #pragma once
 
 #include <cstddef>
@@ -15,7 +15,7 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.NativeCalls`, which calls the table of its provider. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn.
+// The client of the service `haylen.platform.NativeCalls`, which calls the table of its provider. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the handlers of `haylen.platform.BridgeHandlers` had their turn.
 class NativeCallsClient final {
   public:
     // The plugins whose native part the platform loaded.

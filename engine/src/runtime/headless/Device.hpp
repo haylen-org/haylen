@@ -427,7 +427,7 @@ class Device : public NativeWindow {
         .limits = [this] { return windowLimits; },
         .watch = [] {},
         .update = [] {},
-        .nativeWindow = [] { return HaylenNativeWindow{}; }}};
+        .nativeWindow = [] { return platform::DesktopClient::NativeWindow{}; }}};
     // clang-format on
 };
 

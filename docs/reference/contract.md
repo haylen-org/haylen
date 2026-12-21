@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 120 of the contract.
+The engine follows version 121 of the contract.
 
 ## The context content
 
@@ -3172,7 +3172,7 @@ Whether headphones play the output.
 
 ### `haylen.platform.NativeCalls`
 
-A singleton service. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn. The C++ layer calls it through `platform::NativeCallsClient` and implements it through `platform::NativeCallsProvider`.
+A singleton service. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the handlers of `haylen.platform.BridgeHandlers` had their turn. The C++ layer calls it through `platform::NativeCallsClient` and implements it through `platform::NativeCallsProvider`.
 
 Without a provider: This platform runs no native parts of plugins in its own language.
 
@@ -3235,7 +3235,7 @@ The screen of a plugin that the app asks the platform to open. The platform keep
 
 ### `haylen.platform.NativeReplies`
 
-A singleton service. What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it. The C++ layer calls it through `platform::NativeRepliesClient` and implements it through `platform::NativeRepliesProvider`.
+A singleton service. What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that engine parts keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it. The C++ layer calls it through `platform::NativeRepliesClient` and implements it through `platform::NativeRepliesProvider`.
 
 In Lua: the module `haylen.bridge` reaches it.
 
@@ -3268,7 +3268,7 @@ An event of a plugin for the app.
 | `buffers` | `list<bytes>` | The byte buffers that the JSON refers to. |
 | `retain` | `bool` | Whether the event waits for the first listener of its name. |
 | `batched` | `bool` | Whether the event reaches the listeners in the list of its frame. |
-| `keep` | `bool` | Whether the event waits for the next app while no app runs, as the events of native libraries that the app launches or restarts do. |
+| `keep` | `bool` | Whether the event waits for the next app while no app runs, as the events of engine parts of the process while the app launches or restarts do. |
 
 #### The struct `NativeReplies.Restored` of platform
 
@@ -3540,7 +3540,7 @@ In Lua: the module `haylen.window` reaches it.
 | `getWindowLimits()` | `struct<Limits>` | `frame` | None | Returns what the window system of the session keeps to itself, which the engine leaves out of the options of `haylen.json` that the window opens and starts with. |
 | `watchWindow()` | Nothing | `frame` | None | Starts following the window once it opened, so its moves and the changes of the displays reach the app. |
 | `updateWindow()` | Nothing | `frame` | None | Reads what happened to the window since the last frame, before every frame of the app. |
-| `getNativeWindow()` | `struct<NativeWindow>` | `frame` | None | Returns the window of the app for native libraries. |
+| `getNativeWindow()` | `struct<NativeWindow>` | `frame` | None | Returns the window of the app for the engine parts of plugins. |
 
 #### The enum `Desktop.Passthrough` of platform
 
@@ -3584,7 +3584,7 @@ What the window system of the session keeps to itself, so the window of the app 
 
 #### The struct `Desktop.NativeWindow` of platform
 
-The window of the app for native libraries that open windows of their own over it, as `HaylenNativeWindow` of `HaylenNative.h` describes for each platform.
+The window of the app for the engine parts of plugins that open windows of their own over it. On macOS `handle` is the address of the `NSWindow` of the app, which Objective-C reads back with a `__bridge` cast, and `display` is 0. On Windows `handle` is the `HWND` of the app and `display` is 0. On Linux `handle` is the X11 `Window` of the app and `display` is the address of the `Display` of the connection of the engine, which belongs to the frame thread, so a part that runs a window of its own opens its own connection, where the id names the same window, since X11 ids belong to the server.
 
 | Field | Type | Description |
 | --- | --- | --- |

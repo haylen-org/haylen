@@ -19,7 +19,7 @@ from haylen.toolchains.linux_toolchain import LinuxToolchain
 
 
 class HostNativeLibraries:
-    """Places the native libraries of the app and its plugins that ship to the desktop of this machine in one folder, where the desktop player and the executables of desktop apps load them with `native.load`: a prebuilt file as it is, the macOS library of a prebuilt xcframework, or the shared library that the CMake project of a library builds against the native API of the SDK, whose target `haylen::native` gives it `HaylenNative.h` and nlohmann/json. Desktops load every library dynamically."""
+    """Places the native libraries of the app and its plugins that ship to the desktop of this machine in one folder, where the desktop player and the executables of desktop apps load them with `native.load`: a prebuilt file as it is, the macOS library of a prebuilt xcframework, or the shared library that the CMake project of a library builds against the SDK, whose target `haylen::native` gives it the headers of the engine and nlohmann/json. Desktops load every library dynamically."""
 
     SHARED_LIBRARIES: ClassVar[dict[str, str]] = {"macos": "lib{name}.dylib", "windows": "{name}.dll", "linux": "lib{name}.so"}
 

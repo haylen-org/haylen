@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `683ca9ce35787b68835d242f48d05791e3498413766f5be4261ba2d3b79e3ba6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4386b3ac9dca8c21a20c7da675fc6bb18048f2b15a7227c85715a2221eab19af`.
 #pragma once
 
 #include <cstddef>
@@ -13,7 +13,7 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.NativeReplies`, which calls the table of its provider. What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.
+// The client of the service `haylen.platform.NativeReplies`, which calls the table of its provider. What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that engine parts keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.
 class NativeRepliesClient final {
   public:
     // The answer to a call or the end of a screen.

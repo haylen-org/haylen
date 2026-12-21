@@ -32,10 +32,8 @@
 #include "haylen/platform/LinksClient.hpp"
 #include "haylen/platform/NativeCallsClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
-#include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "io/OverlayPackage.hpp"
-#include "platform/ContractDesktop.hpp"
 #include "platform/ContractDisplays.hpp"
 #include "platform/ContractOutputs.hpp"
 #include "platform/EnginePlatform.hpp"
@@ -333,7 +331,7 @@ core::Kernel& Player::getKernel() noexcept {
 core::Engine::Setup Player::getEngineSetup() noexcept {
     Player& runtime = getCurrent();
     Process& process = Process::getCurrent();
-    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeOverlays = process.getNativeOverlays(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .nativeApi = process.getNativeApi(), .bridgeHandlers = process.getBridgeHandlers(), .screenOpeners = process.getScreenOpeners(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays(), .launchReason = runtime.launchReason, .audioDevice = runtime.allowed.audioDevice};
+    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeOverlays = process.getNativeOverlays(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .bridgeHandlers = process.getBridgeHandlers(), .screenOpeners = process.getScreenOpeners(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays(), .launchReason = runtime.launchReason, .audioDevice = runtime.allowed.audioDevice};
 }
 
 // The plugins of the process are those of the executable, which the first phase configures. A plugin that ends the process leaves its status for the exit of the process, and a plugin that cannot start ends it with the status 1, with its failure in the log and on the page, since no app runs without the plugins of its process.
@@ -442,11 +440,9 @@ std::shared_ptr<io::Package> Player::withOverlay(std::shared_ptr<io::Package> so
     return std::make_shared<io::OverlayPackage>(std::move(source));
 }
 
-// Native libraries open windows of their own over the window of the app, which exists from here on.
 void Player::initialize() {
     Player& runtime = getCurrent();
     runtime.desktop.watchWindow();
-    Process::getCurrent().getNativeApi().setWindow(ContractDesktop::read(runtime.desktop.getNativeWindow()));
     // The window shows the launch color of the app until the app draws into it, and a transparent window keeps the desktop showing through.
     const core::AppConfig& config = runtime.pending.config;
     if (!config.window.transparent) {

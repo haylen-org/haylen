@@ -15,6 +15,9 @@ namespace haylen::platform::web {
 // The platform bridge of the web, which hands the calls of the app and the screens of plugins to the web modules of plugins through the page side of `Module.haylenRuntime.page`, and hears their answers, events and the ends of their screens through the bridge relay and the screen relay. The page keeps the handlers and every call it has not answered, so the bridge holds nothing of its own. Byte buffers cross as a table of an address and a size in wasm memory for each, which the reader of the table copies while the call runs.
 class Bridge final {
   public:
+    static constexpr int kRetain = 1;
+    static constexpr int kBatched = 2;
+
     // The plugins with a web part, which are the ones whose context the page created.
     [[nodiscard]] static std::vector<std::string> getNativeParts();
 
@@ -27,7 +30,7 @@ class Bridge final {
     static void cancelScreen(std::uint64_t id);
     static void reportError(std::string_view report);
 
-    // Answers of page handlers and events of the page. The flags of an event are those of `HaylenNativeEmitFlags`.
+    // Answers of page handlers and events of the page. The flags of an event are the bits `kRetain` and `kBatched`, which `haylen-page.js` sets.
     static void resolve(double call, bool ok, const char* json, const std::uint32_t* buffers, int count);
     static void emit(const char* event, const char* json, const std::uint32_t* buffers, int count, int flags);
 

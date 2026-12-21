@@ -1,4 +1,4 @@
-# The engine part of the {{TITLE}} plugin, a plugin of the engine contract that every app of the plugin links in and that the desktop player and "haylen-headless" load as a library. The tooling builds the target "haylen-plugin-{{ID}}" against the installed SDK of the engine, whose target "haylen::native" gives it the headers of the contract.
+# The engine part of the {{TITLE}} plugin, a plugin of the engine contract that every app of the plugin links in and that the desktop player and "haylen-headless" load as a library. The tooling builds the target "haylen-plugin-{{ID}}" against the installed SDK of the engine, whose target "haylen::native" gives it the headers of the contract and nlohmann/json.
 cmake_minimum_required(VERSION 3.28...4.4)
 project({{ID}}-engine LANGUAGES CXX)
 

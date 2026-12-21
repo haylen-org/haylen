@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `69dc433b76b41cf99a3adb93eb250056ef4bd5217eac49c3416e15bd344090d6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `96a95770ebd85b668563400800e1310ee4b8810f7d425b3d4481781634900e52`.
 #pragma once
 
 #include <array>
@@ -14,7 +14,7 @@
 
 namespace haylen::lua::platform {
 
-// The client of the service `haylen.platform.NativeReplies` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.
+// The client of the service `haylen.platform.NativeReplies` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that engine parts keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.
 class NativeRepliesClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.platform.NativeReplies";

@@ -17,10 +17,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/Screens.hpp"
-#include "haylen/platform/native/HaylenNative.h"
-#include "haylen/platform/native/NativeApi.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/headless/Device.hpp"
@@ -31,15 +28,6 @@ namespace haylen::lua::platform {
 // The screen that shows belongs to the process, so every test ends the one it left open.
 class ScreensTest : public ::testing::Test {
   protected:
-    // The screens that a native library opened, by the JSON of their parameters.
-    struct LibraryScreens {
-        std::vector<std::string> opened;
-
-        static void open(void* user, std::uint64_t, const char* paramsJson, const HaylenNativeBuffer*, std::size_t) {
-            static_cast<LibraryScreens*>(user)->opened.emplace_back(paramsJson);
-        }
-    };
-
     void TearDown() override {
         if (const std::optional<haylen::platform::ScreenRelay::Screen> showing = haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().getShowing()) {
             haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(showing->id, false, "null");
@@ -405,48 +393,6 @@ TEST_F(ScreensTest, OpensScreensFromLuaWithOptions) {
     EXPECT_NE(fixture.lua("return shop:openScreenAsync('paywall', nil, {timeout = 0})").find("The timeout of a screen is a positive number of seconds."), std::string::npos);
     EXPECT_NE(fixture.lua("return shop:openScreenAsync('paywall', nil, {state = {image = bridge.bytes('x')}})").find("The state of a screen is JSON without bytes."), std::string::npos);
     EXPECT_FALSE(fixture.engine().getScreens().isShowing());
-}
-
-TEST_F(ScreensTest, OpensTheScreensThatNativeLibrariesRegister) {
-    test::LuaFixture fixture;
-    haylen::platform::Screens& screens = fixture.engine().getScreens();
-    const HaylenNativeApi& api = fixture.engine().getService<haylen::platform::PlatformPlugin>().getNativeApi().getTable();
-    LibraryScreens library;
-    api.registerScreen("", "paywall", &LibraryScreens::open, nullptr, &library);
-    api.registerScreen("shop", "paywall", &LibraryScreens::open, nullptr, &library);
-
-    // The library opens the screen before the platform is asked, and a screen without a cancel function keeps showing until the library ends it.
-    std::optional<haylen::platform::Bridge::Result> answer;
-    const std::uint64_t id = screens.open("shop", "paywall", {.json = {{"offer", "gold"}}}, {}, [&answer](haylen::platform::Bridge::Result result) { answer = std::move(result); });
-    fixture.frames(1);
-    EXPECT_EQ(library.opened, (std::vector<std::string>{R"({"offer":"gold"})"}));
-    EXPECT_TRUE(fixture.device().getScreenRequests().empty());
-    EXPECT_TRUE(screens.cancel(id));
-    fixture.frames(1);
-    EXPECT_TRUE(screens.isShowing());
-    api.finishScreen(id, 0, nullptr, nullptr, 0);
-    fixture.frames(1);
-    EXPECT_FALSE(screens.isShowing());
-    ASSERT_TRUE(answer.has_value());
-    EXPECT_EQ(answer->error.code, "cancelled");
-
-    // A null opener removes the screen, which then goes to the platform.
-    api.registerScreen("shop", "paywall", nullptr, nullptr, nullptr);
-    const std::uint64_t platformScreen = screens.open("shop", "paywall", {}, {}, nullptr);
-    fixture.frames(1);
-    EXPECT_EQ(library.opened.size(), 1U);
-    ASSERT_EQ(fixture.device().getScreenRequests().size(), 1U);
-    haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(platformScreen, true, "null");
-
-    // Covers of libraries nest, an uncover without a cover changes nothing, and a window reaches no null target.
-    api.uncoverApp();
-    api.coverApp();
-    fixture.frames(1);
-    EXPECT_TRUE(fixture.engine().isAppCovered());
-    api.uncoverApp();
-    fixture.frames(1);
-    EXPECT_FALSE(fixture.engine().isAppCovered());
-    EXPECT_EQ(api.getWindow(nullptr), 0);
 }
 
 TEST_F(ScreensTest, RestartsTheAppFromLua) {

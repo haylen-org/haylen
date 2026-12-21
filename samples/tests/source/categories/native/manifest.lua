@@ -2,11 +2,11 @@
 return {
     prefix = 'NAT',
     title = 'Native libraries',
-    description = 'The test library of the engine called through "haylen.native" and Varn "ffi", its callbacks and bridge handlers, a static library on iOS, Mac Catalyst, tvOS and visionOS and the handlers of each platform.',
+    description = 'The test library of the engine called through "haylen.native" and Varn "ffi" and its callbacks, the bridge handlers of an engine part, a static library on iOS, Mac Catalyst, tvOS and visionOS and the handlers of each platform.',
     tests = {
         {code = 'NAT-001', dimension = '2d', title = 'Calls', description = 'Numbers, text, structs by value and by pointer, and buffers of the test library through Varn "ffi".', module = 'calls'},
         {code = 'NAT-002', dimension = '2d', title = 'Callbacks', description = 'Callbacks that run during the call, at the next frame and from a thread of the library.', module = 'callbacks'},
-        {code = 'NAT-003', dimension = '2d', title = 'Library handlers', description = 'Handlers and events that the library registers through "HaylenNativeApi", with typed errors, timeouts and cancellation.', module = 'library-handlers'},
+        {code = 'NAT-003', dimension = '2d', title = 'Engine part handlers', description = 'Handlers and events that the engine part of a plugin adds through the contract, with typed errors, timeouts and cancellation.', module = 'library-handlers'},
         {code = 'NAT-004', dimension = '2d', title = 'Static library', description = 'The library linked statically into an app of iOS, Mac Catalyst, tvOS or visionOS and found through its symbol table.', module = 'static-library', platforms = {'ios', 'tvos'}, unsupported = {
             macos = 'Static libraries link into the apps of iOS, Mac Catalyst, tvOS and visionOS, and macOS loads the dynamic library.',
             windows = 'Static libraries link into the apps of iOS, Mac Catalyst, tvOS and visionOS, and Windows loads the dynamic library.',

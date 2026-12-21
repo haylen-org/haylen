@@ -15,7 +15,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
-#include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "haylen/platform/native/NativeSignature.hpp"
 #include "modules/NativeModule.hpp"
@@ -28,33 +27,18 @@ int NativeBinding::available(lua_State* L) {
     return 1;
 }
 
-// Loads a library with `load(name or path, {init = 'symbol', global = false})` and returns the namespace of Varn's `ffi` that calls its declared functions. A library linked into the app returns `ffi.C`, where its symbols live.
+// Loads a library with `load(name or path, {global = false})` and returns the namespace of Varn's `ffi` that calls its declared functions. A library linked into the app returns `ffi.C`, where its symbols live.
 int NativeBinding::load(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
-    std::string init;
     bool global = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kLoadOptions});
-        fields.read("init", init);
         fields.read("global", global);
     }
 
-    haylen::platform::PlatformPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::platform::PlatformPlugin>();
-    haylen::platform::NativeLibraries& libraries = plugin.getNativeLibraries();
+    haylen::platform::NativeLibraries& libraries = lua::Runtime::getEngine(L).getService<haylen::platform::PlatformPlugin>().getNativeLibraries();
     const haylen::platform::NativeLibraries::Library library = libraries.open(name);
-    if (!init.empty()) {
-        void* address = libraries.findSymbol(library, init);
-        if (address == nullptr) {
-            throw std::runtime_error("The native library \"" + name + "\" has no function \"" + init + "\".");
-        }
-
-        const int code = reinterpret_cast<HaylenNativeInit>(address)(&plugin.getNativeApi().getTable());
-        if (code != 0) {
-            throw std::runtime_error("The function \"" + init + "\" of the native library \"" + name + "\" failed with code " + std::to_string(code) + ".");
-        }
-    }
-
     pushFfi(L);
     if (library.linked) {
         lua_getfield(L, -1, "C");
@@ -103,7 +87,7 @@ int NativeBinding::callback(lua_State* L) {
     try {
         std::shared_ptr<haylen::platform::NativeCallback> made = haylen::platform::NativeCallback::create(std::move(signature), thread == "frame" ? haylen::platform::NativeCallback::Thread::Frame : haylen::platform::NativeCallback::Thread::Any, std::move(link));
         lua::Userdata::emplace<haylen::platform::NativeCallback>(L, made);
-        engine.getService<haylen::platform::PlatformPlugin>().getNativeApi().retainCallback(std::move(made));
+        engine.getService<haylen::platform::PlatformPlugin>().getNativeLibraries().retainCallback(std::move(made));
     } catch (...) {
         plugin.getCallbacks()->remove(id);
         throw;
@@ -135,7 +119,7 @@ int NativeBinding::releaseCallback(lua_State* L) {
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     engine.getService<lua::ScriptPlugin>().getModule<lua::modules::NativeModule>().getCallbacks()->remove(storage->getId());
-    engine.getService<haylen::platform::PlatformPlugin>().getNativeApi().releaseCallback(*storage);
+    engine.getService<haylen::platform::PlatformPlugin>().getNativeLibraries().releaseCallback(*storage);
     storage.reset();
     return 0;
 }

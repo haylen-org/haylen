@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d95b38dbd2638edd542799383bdcc4e674ff87e4ab87cf4a13573fa0db5c3e5b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64624363bb55e8a1764add6fa57864efd9a74ef386e2079e3818adf3044aa510`.
 #pragma once
 
 #include <cstddef>
@@ -15,7 +15,7 @@
 
 namespace haylen::lua::platform {
 
-// The provider of the service `haylen.platform.NativeCalls` that a Lua table gives, calling the method of the table with the name of each function. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn.
+// The provider of the service `haylen.platform.NativeCalls` that a Lua table gives, calling the method of the table with the name of each function. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the handlers of `haylen.platform.BridgeHandlers` had their turn.
 class ScriptedNativeCalls final : public haylen::platform::NativeCallsProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedNativeCalls() noexcept : ScriptedProvider(kName) {}

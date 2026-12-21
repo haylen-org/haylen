@@ -950,7 +950,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/LaunchStack.cpp
   src/platform/MemoryWarning.cpp
   src/platform/PixelDensityCap.cpp
-  src/platform/native/NativeApi.cpp
   src/platform/native/NativeCallback.cpp
   src/platform/native/NativeLibraries.cpp
   src/platform/native/NativeSignature.cpp
@@ -1518,7 +1517,6 @@ add_library(haylen-portable-runtime STATIC
   src/runtime/Player.cpp
   src/runtime/Process.cpp
   src/runtime/NativeWindow.cpp
-  src/runtime/native/NativeEntries.cpp
   src/runtime/native/PluginLibraries.cpp
   src/runtime/SystemFontReader.cpp
   src/runtime/SystemFontsService.cpp

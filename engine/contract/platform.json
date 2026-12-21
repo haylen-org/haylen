@@ -2225,7 +2225,7 @@
     {
       "name": "NativeCalls",
       "kind": "singleton",
-      "documentation": "The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn.",
+      "documentation": "The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the handlers of `haylen.platform.BridgeHandlers` had their turn.",
       "lua": {"module": "haylen.bridge"},
       "absent": "This platform runs no native parts of plugins in its own language.",
       "structs": [
@@ -2332,7 +2332,7 @@
     {
       "name": "NativeReplies",
       "kind": "singleton",
-      "documentation": "What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.",
+      "documentation": "What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that engine parts keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.",
       "lua": {"module": "haylen.bridge"},
       "structs": [
         {
@@ -2354,7 +2354,7 @@
             {"name": "buffers", "type": "list<bytes>", "documentation": "The byte buffers that the JSON refers to."},
             {"name": "retain", "type": "bool", "documentation": "Whether the event waits for the first listener of its name."},
             {"name": "batched", "type": "bool", "documentation": "Whether the event reaches the listeners in the list of its frame."},
-            {"name": "keep", "type": "bool", "documentation": "Whether the event waits for the next app while no app runs, as the events of native libraries that the app launches or restarts do."}
+            {"name": "keep", "type": "bool", "documentation": "Whether the event waits for the next app while no app runs, as the events of engine parts of the process while the app launches or restarts do."}
           ]
         },
         {
@@ -2896,7 +2896,7 @@
         },
         {
           "name": "NativeWindow",
-          "documentation": "The window of the app for native libraries that open windows of their own over it, as `HaylenNativeWindow` of `HaylenNative.h` describes for each platform.",
+          "documentation": "The window of the app for the engine parts of plugins that open windows of their own over it. On macOS `handle` is the address of the `NSWindow` of the app, which Objective-C reads back with a `__bridge` cast, and `display` is 0. On Windows `handle` is the `HWND` of the app and `display` is 0. On Linux `handle` is the X11 `Window` of the app and `display` is the address of the `Display` of the connection of the engine, which belongs to the frame thread, so a part that runs a window of its own opens its own connection, where the id names the same window, since X11 ids belong to the server.",
           "fields": [
             {"name": "handle", "type": "u64", "documentation": "The address or the id of the window of the system, or 0 before the window opens."},
             {"name": "display", "type": "u64", "documentation": "The address of the connection to the window system that the window belongs to, or 0 where the platform has none."}
@@ -2972,7 +2972,7 @@
         },
         {
           "name": "getNativeWindow",
-          "documentation": "Returns the window of the app for native libraries.",
+          "documentation": "Returns the window of the app for the engine parts of plugins.",
           "thread": "frame",
           "errors": [],
           "parameters": [],

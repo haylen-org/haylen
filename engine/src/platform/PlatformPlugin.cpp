@@ -13,7 +13,7 @@
 
 namespace haylen::platform {
 
-PlatformPlugin::PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeApi& api, NativeLibraries& libraries, PluginStreams& streams) noexcept : accessibilityRelay(accessibility), bridgeRelay(bridge), nativeApi(api), nativeLibraries(libraries), pluginStreams(streams) {}
+PlatformPlugin::PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeLibraries& libraries, PluginStreams& streams) noexcept : accessibilityRelay(accessibility), bridgeRelay(bridge), nativeLibraries(libraries), pluginStreams(streams) {}
 
 void PlatformPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform");

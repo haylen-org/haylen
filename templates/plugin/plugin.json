@@ -11,6 +11,5 @@
         "apple": {"class": "{{NAME}}Plugin", "sources": "apple"},
         "android": {"module": "android", "class": "{{KOTLIN_PACKAGE}}.{{NAME}}Plugin"},
         "web": {"module": "web/{{ID}}.js"}
-    },
-    "native": {"{{ID}}": {"cmake": "native", "platforms": ["macos", "windows", "linux"]}}
+    }
 }

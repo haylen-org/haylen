@@ -874,7 +874,7 @@ TEST_F(EngineTest, ConstructorRejectsMissingParts) {
     haylen::core::Kernel& kernel = process.getKernel();
     const haylen::platform::LaunchStack launches;
     haylen::platform::ServiceWindow window(kernel, launches);
-    const haylen::core::Engine::Setup setup{.kernel = kernel, .window = window, .launches = launches, .nativeOverlays = process.getNativeOverlays(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .nativeApi = process.getNativeApi(), .bridgeHandlers = process.getBridgeHandlers(), .screenOpeners = process.getScreenOpeners(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays()};
+    const haylen::core::Engine::Setup setup{.kernel = kernel, .window = window, .launches = launches, .nativeOverlays = process.getNativeOverlays(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .bridgeHandlers = process.getBridgeHandlers(), .screenOpeners = process.getScreenOpeners(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays()};
     EXPECT_THROW(haylen::core::Engine(setup, std::make_unique<haylen::gpu::NullDevice>(), nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>(), haylen::core::PluginSet(kernel)), std::invalid_argument);
     EXPECT_THROW(haylen::core::Engine(setup, std::make_unique<haylen::gpu::NullDevice>(), std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr, haylen::core::PluginSet(kernel)), std::invalid_argument);
 }

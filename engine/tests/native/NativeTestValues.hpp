@@ -10,6 +10,9 @@ namespace native_test {
 // The functions of the test library that take and return plain values, structs, buffers, text and callbacks, which Lua calls through `ffi` with the C types that the tests declare.
 class NativeTestValues final {
   public:
+    // The build of the library names itself, as `dynamic` or as `static` for the copy that iOS and tvOS apps link.
+    static constexpr const char* kOrigin = NATIVE_TEST_ORIGIN;
+
     struct Point {
         std::int32_t x;
         std::int32_t y;

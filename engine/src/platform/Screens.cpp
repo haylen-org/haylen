@@ -6,14 +6,13 @@
 #include <vector>
 
 #include "haylen/core/JsonBytes.hpp"
-#include "haylen/platform/native/NativeApi.hpp"
 #include "platform/ContractBuffers.hpp"
 #include "platform/ScreenOpenersService.hpp"
 #include "platform/ScreenRelay.hpp"
 
 namespace haylen::platform {
 
-Screens::Screens(ScreensClient platform, ScreenOpenersService& openers, NativeApi& libraries, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), screenOpeners(openers), nativeApi(libraries), relay(screenRelay), bridge(channel), appState(std::move(state)) {}
+Screens::Screens(ScreensClient platform, ScreenOpenersService& openers, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), screenOpeners(openers), relay(screenRelay), bridge(channel), appState(std::move(state)) {}
 
 Screens::~Screens() {
     if (requested) {
@@ -96,7 +95,7 @@ void Screens::openWaiting() {
     pending.erase(found);
 }
 
-// The openers that plugins add and native libraries open the screens they added, and the platform opens every other screen.
+// The openers that the engine parts of plugins add open the screens they added, and the platform opens every other screen.
 void Screens::present() {
     if (!requested) {
         return;
@@ -110,7 +109,7 @@ void Screens::present() {
     const std::vector<HaylenBytes> buffers = ContractBuffers::toC(request.params.buffers);
     const std::vector<varn_dataview*> views = ContractBuffers::toC(request.params.views);
     const ScreensClient::Request opened{.id = request.id, .plugin = request.plugin, .screen = request.screen, .params = params, .buffers = buffers, .views = views, .state = state, .opaque = request.opaque};
-    if (screenOpeners.open(opened) || nativeApi.openScreen(request)) {
+    if (screenOpeners.open(opened)) {
         return;
     }
 
@@ -151,7 +150,7 @@ void Screens::giveUp(std::uint64_t id, const Pending& entry) {
 
     relay.abandon(id);
 
-    if (screenOpeners.cancel(entry.plugin, entry.screen, id) || nativeApi.cancelScreen(entry.plugin, entry.screen, id)) {
+    if (screenOpeners.cancel(entry.plugin, entry.screen, id)) {
         return;
     }
 

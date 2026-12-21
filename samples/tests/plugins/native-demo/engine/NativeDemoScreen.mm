@@ -4,12 +4,13 @@
 
 #include "NativeDemoScreen.hpp"
 
+#include <cstdint>
 #include <utility>
 
 // The sheet of the screen that shows, which ends the screen once through the engine.
 @interface NativeDemoSheet : NSObject
 
-@property(nonatomic) const HaylenNativeApi* api;
+@property(nonatomic) const native_demo::NativeDemoServices* services;
 @property(nonatomic) uint64_t screen;
 @property(nonatomic, strong) NSWindow* parent;
 @property(nonatomic, strong) NSWindow* sheet;
@@ -65,7 +66,7 @@ struct NativeDemoScreen::Showing {
         return;
     }
     [self.parent endSheet:self.sheet];
-    self.api->finishScreen(self.screen, ok, json.c_str(), nullptr, 0);
+    self.services->finishScreen(self.screen, ok != 0, json);
     showing.sheet = nil;
 }
 
@@ -78,10 +79,10 @@ NativeDemoScreen::Showing& NativeDemoScreen::getShowing() {
     return *showing;
 }
 
-void NativeDemoScreen::open(const HaylenNativeApi& api, std::uint64_t screen, Content content) {
-    HaylenNativeWindow window{};
-    if (!api.getWindow(&window) || window.handle == nullptr) {
-        api.finishScreen(screen, 0, R"({"message":"The app has no window yet.","code":"noWindow"})", nullptr, 0);
+void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t screen, Content content) {
+    const HaylenPlatformDesktopNativeWindow window = services.getWindow();
+    if (window.handle == 0) {
+        services.finishScreen(screen, false, R"({"message":"The app has no window yet.","code":"noWindow"})");
         return;
     }
 
@@ -90,16 +91,16 @@ void NativeDemoScreen::open(const HaylenNativeApi& api, std::uint64_t screen, Co
     NSString* confirmLabel = @(content.confirmLabel.c_str());
     NSString* declineLabel = content.declineLabel ? @(content.declineLabel->c_str()) : nil;
     NativeDemoSheet* sheet = [[NativeDemoSheet alloc] initWithContent:std::move(content)];
-    sheet.api = &api;
+    sheet.services = &services;
     sheet.screen = screen;
-    sheet.parent = (__bridge NSWindow*)window.handle;
+    sheet.parent = (__bridge NSWindow*)reinterpret_cast<void*>(static_cast<std::uintptr_t>(window.handle));
     sheet.sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 440, 200) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
 
     NSTextField* heading = [NSTextField labelWithString:title];
     heading.font = [NSFont boldSystemFontOfSize:20];
     NSTextField* detail = [NSTextField wrappingLabelWithString:question];
     NSButton* close = [NSButton buttonWithTitle:@"Close" target:sheet action:@selector(close:)];
-    close.keyEquivalent = @"\e";
+    close.keyEquivalent = @"\x1b";
     NSMutableArray<NSView*>* buttons = [NSMutableArray arrayWithObject:close];
     if (declineLabel != nil) {
         [buttons addObject:[NSButton buttonWithTitle:declineLabel target:sheet action:@selector(decline:)]];

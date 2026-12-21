@@ -83,7 +83,7 @@ class EnginePlatform final {
     void presentOutputs(graphics::FrameComposer& composer);
     void markFrameDrawn() noexcept;
 
-    // Frees the mouse for the buttons of the error screen and reports the error to the platform and to native libraries.
+    // Frees the mouse for the buttons of the error screen and reports the error to the native parts of plugins of the platform.
     void reportError(const core::Json& record);
 
     // Tells the native parts of plugins of the platform about a failure that stopped the app, with the JSON report of `core::AppError::toJson`, where the platform runs such parts.

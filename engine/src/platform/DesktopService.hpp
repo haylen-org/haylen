@@ -9,7 +9,6 @@
 #include "haylen/platform/DesktopProvider.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
-#include "haylen/platform/native/HaylenNative.h"
 
 namespace haylen::platform {
 
@@ -25,7 +24,7 @@ class DesktopService final : public DesktopProvider {
         std::function<DesktopClient::Limits()> limits;
         std::function<void()> watch;
         std::function<void()> update;
-        std::function<HaylenNativeWindow()> nativeWindow;
+        std::function<DesktopClient::NativeWindow()> nativeWindow;
     };
 
     explicit DesktopService(Functions value);

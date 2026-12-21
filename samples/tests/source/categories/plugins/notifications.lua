@@ -60,7 +60,7 @@ function Notifications:notify()
         self.results:set('notify', 'waiting', name, 'The plugin asks for notifications and schedules the notification.')
         local scheduled, _, failure = demo.notify(Notifications.notifySeconds)
         if failure and failure.code == 'noHandler' then
-            self.results:set('notify', 'skip', name, 'The C++ library of the desktops shows no notifications.')
+            self.results:set('notify', 'skip', name, 'The engine part of the desktops shows no notifications.')
             return
         elseif failure and failure.code == 'denied' then
             self.results:set('notify', 'info', name, 'The plugin schedules nothing, since the person refused notifications: ' .. failure.message)

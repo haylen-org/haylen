@@ -19,7 +19,6 @@
 
 namespace haylen::platform {
 
-class NativeApi;
 class ScreenOpenersService;
 class ScreenRelay;
 
@@ -35,8 +34,8 @@ class Screens final {
 
     using Callback = std::function<void(Bridge::Result)>;
 
-    // Screens go to the openers that plugins add through the contract first, then to the native libraries and to the screens of the platform after them, which a platform without them answers with the code `noHandler`, and the ends of screens that earlier apps opened go out through the bridge. The relay of the process keeps the screen that shows and the ends of screens across the apps that it runs. The function returns the state of the app, which decides whether a screen opens at once, waits until the app is active or fails.
-    Screens(ScreensClient platform, ScreenOpenersService& openers, NativeApi& libraries, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state);
+    // Screens go to the openers that the engine parts of plugins add through the contract first and to the screens of the platform after them, which a platform without them answers with the code `noHandler`, and the ends of screens that earlier apps opened go out through the bridge. The relay of the process keeps the screen that shows and the ends of screens across the apps that it runs. The function returns the state of the app, which decides whether a screen opens at once, waits until the app is active or fails.
+    Screens(ScreensClient platform, ScreenOpenersService& openers, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state);
 
     // Forgets the screen that the platform has not received yet, while a screen that shows keeps showing for the next app.
     ~Screens();
@@ -84,7 +83,6 @@ class Screens final {
 
     ScreensClient platformScreens;
     ScreenOpenersService& screenOpeners;
-    NativeApi& nativeApi;
     ScreenRelay& relay;
     Bridge& bridge;
     std::function<core::Engine::AppState()> appState;

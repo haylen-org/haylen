@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `36c2c880b9958939dce597e0e7e674039695bdf62d4867cc0e9da3cdb081e4e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8d594980a362ffbeb13dae79af3bc92c75e5f587c02a904dc40b29f864f576be`.
 #pragma once
 
 #include <array>
@@ -108,7 +108,7 @@ class DesktopClient final {
         }
     };
 
-    // The window of the app for native libraries that open windows of their own over it, as `HaylenNativeWindow` of `HaylenNative.h` describes for each platform.
+    // The window of the app for the engine parts of plugins that open windows of their own over it. On macOS `handle` is the address of the `NSWindow` of the app, which Objective-C reads back with a `__bridge` cast, and `display` is 0. On Windows `handle` is the `HWND` of the app and `display` is 0. On Linux `handle` is the X11 `Window` of the app and `display` is the address of the `Display` of the connection of the engine, which belongs to the frame thread, so a part that runs a window of its own opens its own connection, where the id names the same window, since X11 ids belong to the server.
     struct NativeWindow {
         std::uint64_t handle{};
         std::uint64_t display{};

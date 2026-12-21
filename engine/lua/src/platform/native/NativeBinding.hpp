@@ -26,7 +26,7 @@ class NativeBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 2> kLoadOptions{"init", "global"};
+    static constexpr std::array<std::string_view, 1> kLoadOptions{"global"};
     static constexpr std::array<std::string_view, 1> kCallbackOptions{"thread"};
 
     static int available(lua_State* L);

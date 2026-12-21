@@ -1,7 +1,6 @@
 #include "platform/ContractDesktop.hpp"
 
 #include <cstddef>
-#include <cstdint>
 
 #include "haylen/core/ContractValues.hpp"
 
@@ -58,14 +57,6 @@ std::vector<math::Polygon2D::Outline> ContractDesktop::read(std::span<const Hayl
     }
 
     return outlines;
-}
-
-DesktopClient::NativeWindow ContractDesktop::write(const HaylenNativeWindow& value) noexcept {
-    return {.handle = reinterpret_cast<std::uintptr_t>(value.handle), .display = reinterpret_cast<std::uintptr_t>(value.display)};
-}
-
-HaylenNativeWindow ContractDesktop::read(const DesktopClient::NativeWindow& value) noexcept {
-    return {.handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(value.handle)), .display = reinterpret_cast<void*>(static_cast<std::uintptr_t>(value.display))};
 }
 
 } // namespace haylen::platform

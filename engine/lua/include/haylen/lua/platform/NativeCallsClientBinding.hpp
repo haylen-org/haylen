@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4c9d29efe5bceb11491a098f4d6535f7d2bfbedb92efdf75550463cb2275a684`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b30351743d81b92d99a6468440ae57f971ec4720213220f64ee8c6ed1e920b6e`.
 #pragma once
 
 #include <array>
@@ -14,7 +14,7 @@
 
 namespace haylen::lua::platform {
 
-// The client of the service `haylen.platform.NativeCalls` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn.
+// The client of the service `haylen.platform.NativeCalls` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the handlers of `haylen.platform.BridgeHandlers` had their turn.
 class NativeCallsClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.platform.NativeCalls";

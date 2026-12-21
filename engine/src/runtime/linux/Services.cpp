@@ -159,8 +159,8 @@ std::filesystem::path Services::getContentStoreDirectory(std::string_view identi
     return std::filesystem::path(home) / ".cache" / std::string(identifier) / "content";
 }
 
-HaylenNativeWindow Services::getNativeWindow() {
-    return {.handle = NativeWindow::getHandle(), .display = NativeWindow::getDisplay()};
+DesktopClient::NativeWindow Services::getNativeWindow() {
+    return {.handle = reinterpret_cast<std::uintptr_t>(NativeWindow::getHandle()), .display = reinterpret_cast<std::uintptr_t>(NativeWindow::getDisplay())};
 }
 
 } // namespace haylen::platform::linux

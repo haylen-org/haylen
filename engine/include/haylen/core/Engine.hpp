@@ -41,7 +41,6 @@ class ConsoleRelay;
 class DevelopmentSession;
 class Displays;
 class LaunchStack;
-class NativeApi;
 class NativeLibraries;
 class NativeRepliesService;
 class NativeOverlays;
@@ -190,13 +189,26 @@ class Engine final {
         }
     };
 
-    // The error that stopped the app, with the phase it happened in, which scripts read as the error record of `getErrorRecord`.
+    // The error that stopped the app, with the phase it happened in, which scripts read as the error record of `getErrorRecord` and plugins of every language read by its properties.
     struct AppErrorRaised {
         core::AppError error;
         std::string_view phase;
 
+        [[nodiscard]] const std::string& getMessage() const noexcept {
+            return error.getMessage();
+        }
+        [[nodiscard]] const std::string& getFile() const noexcept {
+            return error.getFile();
+        }
+        [[nodiscard]] int getLine() const noexcept {
+            return error.getLine();
+        }
+        [[nodiscard]] std::string getTraceback() const {
+            return error.getTraceback();
+        }
+
         static void describe(TypeBuilder<AppErrorRaised>& type) {
-            type.name("AppErrorRaised").category(TypeDescriptor::Category::Event).field<&AppErrorRaised::phase>("phase");
+            type.name("AppErrorRaised").category(TypeDescriptor::Category::Event).field<&AppErrorRaised::phase>("phase").property<&AppErrorRaised::getMessage>("message").property<&AppErrorRaised::getFile>("file").property<&AppErrorRaised::getLine>("line").property<&AppErrorRaised::getTraceback>("traceback");
         }
     };
 
@@ -440,7 +452,6 @@ class Engine final {
         platform::SystemStateService& systemState;
         platform::NativeRepliesService& nativeReplies;
         platform::ConsoleRelay& console;
-        platform::NativeApi& nativeApi;
         platform::BridgeHandlersService& bridgeHandlers;
         platform::ScreenOpenersService& screenOpeners;
         platform::NativeLibraries& nativeLibraries;
@@ -663,7 +674,7 @@ class Engine final {
     // The plugins that haylen.json lists, in the order of their ids, with the version and the parameter defaults of their plugin.json and whether their native part runs on this platform. Throws std::runtime_error when a plugin.json of the package cannot be read.
     [[nodiscard]] std::vector<platform::NativePlugin> getNativePlugins() const;
 
-    // The ids of the plugins whose native part runs, which the platform loaded or a native library of the app declared, in order.
+    // The ids of the plugins whose native part runs, which the platform loaded or whose engine part joined the plugin set, in order.
     [[nodiscard]] std::vector<std::string> getNativeParts() const;
 
     // Whether the back button of the platform, the Menu button of the Apple TV remote and the Back button of Android, leaves the app, which is right on the root screen. Otherwise the app keeps the press, which reaches it as uiCancel, and an open UI popup always keeps it.

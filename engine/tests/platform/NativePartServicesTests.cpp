@@ -92,7 +92,7 @@ TEST_F(NativePartServicesTest, AnswersACallWithAHandlerOfTheContractBeforeThePla
     handlers.remove(added);
 }
 
-TEST_F(NativePartServicesTest, KeepsOneHandlerForEachMethodUntilItsOwnerEnds) {
+TEST_F(NativePartServicesTest, KeepsOneNamedHandlerForEachMethodUntilItsOwnerEnds) {
     test::EngineFixture fixture;
     Handler first;
     Handler second;
@@ -108,6 +108,9 @@ TEST_F(NativePartServicesTest, KeepsOneHandlerForEachMethodUntilItsOwnerEnds) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
         EXPECT_STREQ(error.what(), "The method \"maps.route\" has a handler already. Each method holds one handler.");
     }
+
+    EXPECT_THROW((void)handlers.add("", second.getClient(), 0), core::ContractError);
+    EXPECT_THROW(getReplies(fixture).emit({.name = "", .payload = "{}"}), core::ContractError);
 
     lifetimes.end(owner);
     const HaylenHandle added = handlers.add("maps.route", second.getClient(), 0);

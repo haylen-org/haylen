@@ -242,7 +242,7 @@ int BridgeBinding::getPluginParameters(lua_State* L) {
     return 1;
 }
 
-// A native library may declare the native part of the plugin after the handle was made, so the handle asks every time.
+// The platform may load the native part of the plugin after the handle was made, so the handle asks every time.
 int BridgeBinding::isPluginNative(lua_State* L) {
     const std::vector<std::string> loaded = lua::Runtime::getEngine(L).getNativeParts();
     lua::Stack::push(L, std::ranges::binary_search(loaded, lua::Userdata::check<haylen::platform::NativePlugin>(L, 1).id));

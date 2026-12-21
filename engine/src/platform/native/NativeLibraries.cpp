@@ -146,4 +146,15 @@ std::vector<NativeLibraries::LinkedSymbol> NativeLibraries::getLinkedSymbols() {
     return symbols;
 }
 
+void NativeLibraries::retainCallback(std::shared_ptr<NativeCallback> callback) {
+    const NativeCallback* key = callback.get();
+    const std::scoped_lock lock(mutex);
+    callbacks.insert_or_assign(key, std::move(callback));
+}
+
+void NativeLibraries::releaseCallback(const NativeCallback& callback) {
+    const std::scoped_lock lock(mutex);
+    callbacks.erase(&callback);
+}
+
 } // namespace haylen::platform

@@ -1,9 +1,9 @@
-#include "NativeDemoPlugin.hpp"
+#include "NativeDemoDesktop.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <cmath>
+#include <exception>
 #include <numbers>
 #include <thread>
 
@@ -29,89 +29,136 @@
 
 namespace native_demo {
 
-const std::array<std::pair<std::string_view, NativeDemoPlugin::Handler>, 20> NativeDemoPlugin::kHandlers{{
-    {"echo", &NativeDemoPlugin::echo}, {"echoBytes", &NativeDemoPlugin::echoBytes}, {"generatedImage", &NativeDemoPlugin::generatedImage}, {"captureFrame", &NativeDemoPlugin::captureFrame}, {"checksumView", &NativeDemoPlugin::checksumView}, {"startVideo", &NativeDemoPlugin::startVideo}, {"stopVideo", &NativeDemoPlugin::stopVideo}, {"startTone", &NativeDemoPlugin::startTone}, {"stopTone", &NativeDemoPlugin::stopTone}, {"burst", &NativeDemoPlugin::burst}, {"compute", &NativeDemoPlugin::compute}, {"fail", &NativeDemoPlugin::failOnPurpose}, {"wait", &NativeDemoPlugin::wait}, {"ticks", &NativeDemoPlugin::ticks}, {"start", &NativeDemoPlugin::start}, {"products", &NativeDemoPlugin::products}, {"restorePurchases", &NativeDemoPlugin::restorePurchases}, {"currentUser", &NativeDemoPlugin::currentUser}, {"signOut", &NativeDemoPlugin::signOut}, {"openApp", &NativeDemoPlugin::openApp},
+const std::array<std::pair<std::string_view, NativeDemoDesktop::Handler>, 20> NativeDemoDesktop::kHandlers{{
+    {"echo", &NativeDemoDesktop::echo}, {"echoBytes", &NativeDemoDesktop::echoBytes}, {"generatedImage", &NativeDemoDesktop::generatedImage}, {"captureFrame", &NativeDemoDesktop::captureFrame}, {"checksumView", &NativeDemoDesktop::checksumView}, {"startVideo", &NativeDemoDesktop::startVideo}, {"stopVideo", &NativeDemoDesktop::stopVideo}, {"startTone", &NativeDemoDesktop::startTone}, {"stopTone", &NativeDemoDesktop::stopTone}, {"burst", &NativeDemoDesktop::burst}, {"compute", &NativeDemoDesktop::compute}, {"fail", &NativeDemoDesktop::failOnPurpose}, {"wait", &NativeDemoDesktop::wait}, {"ticks", &NativeDemoDesktop::ticks}, {"start", &NativeDemoDesktop::startApp}, {"products", &NativeDemoDesktop::products}, {"restorePurchases", &NativeDemoDesktop::restorePurchases}, {"currentUser", &NativeDemoDesktop::currentUser}, {"signOut", &NativeDemoDesktop::signOut}, {"openApp", &NativeDemoDesktop::openApp},
 }};
 
-const std::array<std::pair<std::string_view, std::string_view>, 17> NativeDemoPlugin::kUnsupported{{
-    {"parameters", "Native libraries receive no plugin parameters, so the desktop part leaves them to the Lua API of the plugin."},
-    {"showScreen", "The desktops give native libraries no view API, so the plugin cannot show a native screen over the app."},
-    {"pickFile", "The desktop systems share no API for a file picker, so the desktop part of the plugin has none."},
-    {"startCamera", "The desktop systems capture the camera through APIs of their own, AVFoundation, Media Foundation and V4L2, which the C++ library of the plugin leaves to the native parts of real plugins."},
-    {"stopCamera", "The desktop systems capture the camera through APIs of their own, AVFoundation, Media Foundation and V4L2, which the C++ library of the plugin leaves to the native parts of real plugins."},
-    {"takePhoto", "The desktop systems capture the camera through APIs of their own, AVFoundation, Media Foundation and V4L2, which the C++ library of the plugin leaves to the native parts of real plugins."},
-    {"startMicrophone", "The desktop systems record the microphone through APIs of their own, which the C++ library of the plugin leaves to the native parts of real plugins."},
-    {"stopMicrophone", "The desktop systems record the microphone through APIs of their own, which the C++ library of the plugin leaves to the native parts of real plugins."},
-    {"location", "The desktop systems tell the location through services of their own, which the C++ library of the plugin leaves to the native parts of real plugins."},
-    {"share", "The desktop systems share no API for a share sheet, so the desktop part of the plugin has none."},
-    {"showMap", "The desktops give native libraries no view API, so the plugin cannot place a map over the app."},
-    {"removeMap", "The desktops give native libraries no view API, so the plugin cannot place a map over the app."},
-    {"showBanner", "The desktops give native libraries no view API, so the plugin cannot place a banner over the app."},
-    {"setBannerVisible", "The desktops give native libraries no view API, so the plugin cannot place a banner over the app."},
-    {"removeBanner", "The desktops give native libraries no view API, so the plugin cannot place a banner over the app."},
+const std::array<std::pair<std::string_view, std::string_view>, 17> NativeDemoDesktop::kUnsupported{{
+    {"parameters", "The desktop half of the engine part leaves the parameters of the plugin to its Lua API."},
+    {"showScreen", "The desktops give engine parts no view API, so the plugin cannot show a native screen over the app."},
+    {"pickFile", "The desktop systems share no API for a file picker, so the desktop half of the plugin has none."},
+    {"startCamera", "The desktop systems capture the camera through APIs of their own, AVFoundation, Media Foundation and V4L2, which the desktop half of the plugin leaves to the native parts of real plugins."},
+    {"stopCamera", "The desktop systems capture the camera through APIs of their own, AVFoundation, Media Foundation and V4L2, which the desktop half of the plugin leaves to the native parts of real plugins."},
+    {"takePhoto", "The desktop systems capture the camera through APIs of their own, AVFoundation, Media Foundation and V4L2, which the desktop half of the plugin leaves to the native parts of real plugins."},
+    {"startMicrophone", "The desktop systems record the microphone through APIs of their own, which the desktop half of the plugin leaves to the native parts of real plugins."},
+    {"stopMicrophone", "The desktop systems record the microphone through APIs of their own, which the desktop half of the plugin leaves to the native parts of real plugins."},
+    {"location", "The desktop systems tell the location through services of their own, which the desktop half of the plugin leaves to the native parts of real plugins."},
+    {"share", "The desktop systems share no API for a share sheet, so the desktop half of the plugin has none."},
+    {"showMap", "The desktops give engine parts no view API, so the plugin cannot place a map over the app."},
+    {"removeMap", "The desktops give engine parts no view API, so the plugin cannot place a map over the app."},
+    {"showBanner", "The desktops give engine parts no view API, so the plugin cannot place a banner over the app."},
+    {"setBannerVisible", "The desktops give engine parts no view API, so the plugin cannot place a banner over the app."},
+    {"removeBanner", "The desktops give engine parts no view API, so the plugin cannot place a banner over the app."},
     {"showVirtualController", "Only iPhones and iPads with iOS 17 or later connect the virtual controller of GameController."},
     {"hideVirtualController", "Only iPhones and iPads with iOS 17 or later connect the virtual controller of GameController."},
 }};
 
-int NativeDemoPlugin::initialize(const HaylenNativeApi* api) {
-    if (api->version != HAYLEN_NATIVE_API_VERSION) {
-        return 1;
-    }
-    auto* plugin = new NativeDemoPlugin(*api);
+const std::array<std::pair<std::string_view, NativeDemoDesktop::Opener>, 5> NativeDemoDesktop::kScreens{{
+    {"confirm", &NativeDemoDesktop::openConfirm},
+    {"purchase", &NativeDemoDesktop::openPurchase},
+    {"interstitial", &NativeDemoDesktop::openInterstitial},
+    {"rewarded", &NativeDemoDesktop::openRewarded},
+    {"signIn", &NativeDemoDesktop::openSignIn},
+}};
 
+const HaylenPlatformBridgeHandlerTable NativeDemoDesktop::kHandlerTable{&NativeDemoDesktop::handleCall, &NativeDemoDesktop::cancelCall};
+const HaylenPlatformScreenOpenerTable NativeDemoDesktop::kOpenerTable{&NativeDemoDesktop::openScreen, &NativeDemoDesktop::cancelScreen};
+
+NativeDemoDesktop::NativeDemoDesktop(NativeDemoServices& contract) : services(contract) {
     for (const auto& [name, handler] : kHandlers) {
-        const std::string method = std::string(kPrefix) + std::string(name);
-        api->registerHandler(method.c_str(), &NativeDemoPlugin::handleCall, name == "wait" ? &NativeDemoPlugin::cancelCall : nullptr, plugin);
+        methods.push_back(std::string(kPrefix) + std::string(name));
     }
     for (const auto& [name, message] : kUnsupported) {
-        const std::string method = std::string(kPrefix) + std::string(name);
-        api->registerHandler(method.c_str(), &NativeDemoPlugin::handleCall, nullptr, plugin);
+        methods.push_back(std::string(kPrefix) + std::string(name));
     }
-    api->registerScreen("native-demo", "confirm", &NativeDemoPlugin::openConfirm, &NativeDemoPlugin::cancelScreen, plugin);
-    api->registerScreen("native-demo", "purchase", &NativeDemoPlugin::openPurchase, &NativeDemoPlugin::cancelScreen, plugin);
-    api->registerScreen("native-demo", "interstitial", &NativeDemoPlugin::openInterstitial, &NativeDemoPlugin::cancelScreen, plugin);
-    api->registerScreen("native-demo", "rewarded", &NativeDemoPlugin::openRewarded, &NativeDemoPlugin::cancelScreen, plugin);
-    api->registerScreen("native-demo", "signIn", &NativeDemoPlugin::openSignIn, &NativeDemoPlugin::cancelScreen, plugin);
-    api->registerErrorHandler(&NativeDemoPlugin::handleAppFailure, plugin);
-    api->registerPlugin("native-demo");
-
-    plugin->emit("native-demo.loaded", {{"language", kLanguage}, {"platform", kPlatform}}, HAYLEN_NATIVE_EMIT_RETAIN);
-    return 0;
 }
 
-NativeDemoPlugin::NativeDemoPlugin(const HaylenNativeApi& engine) : api(engine) {}
-
-// The engine hands JSON text, which the library reads without exceptions, since none may cross the C interface of the engine.
-void NativeDemoPlugin::handleCall(void* user, std::uint64_t call, const char* method, const char* paramsJson, const HaylenNativeBuffer* buffers, std::size_t bufferCount) {
-    auto& plugin = *static_cast<NativeDemoPlugin*>(user);
-    const std::string_view name = std::string_view(method).substr(kPrefix.size());
-    const Json params = Json::parse(paramsJson, nullptr, false);
-    const Call request{.id = call, .params = params, .buffers = std::span(buffers, bufferCount)};
-
-    const auto handler = std::ranges::find(kHandlers, name, &std::pair<std::string_view, Handler>::first);
-    if (handler != kHandlers.end()) {
-        (plugin.*(handler->second))(request);
-        return;
+HaylenResult NativeDemoDesktop::start(HaylenError* error) {
+    if (services.hasPlatformPart()) {
+        return HAYLEN_RESULT_OK;
     }
-    const auto unsupported = std::ranges::find(kUnsupported, name, &std::pair<std::string_view, std::string_view>::first);
-    plugin.failUnsupported(call, unsupported->second);
+
+    const HaylenResult added = add(error);
+    if (added != HAYLEN_RESULT_OK) {
+        return added;
+    }
+
+    emit("native-demo.loaded", {{"language", kLanguage}, {"platform", kPlatform}}, true);
+    return HAYLEN_RESULT_OK;
 }
 
-// The call of `wait` never answers by itself, so its cancel reports that the app ended it.
-void NativeDemoPlugin::cancelCall(void* user, std::uint64_t call) {
-    auto& plugin = *static_cast<NativeDemoPlugin*>(user);
-    const auto found = std::ranges::find(plugin.waits, call, &Wait::call);
-    if (found == plugin.waits.end()) {
+HaylenResult NativeDemoDesktop::add(HaylenError* error) {
+    const std::vector<std::string_view> names(methods.begin(), methods.end());
+    std::array<std::string_view, kScreens.size()> screens{};
+    std::ranges::transform(kScreens, screens.begin(), &std::pair<std::string_view, Opener>::first);
+    const NativeDemoServices::Parts parts{.handler = {&kHandlerTable, this}, .opener = {&kOpenerTable, this}};
+    const HaylenResult added = services.add(names, screens, parts, error);
+    if (added != HAYLEN_RESULT_OK) {
+        return added;
+    }
+
+    const HaylenCallback listener{.invoke = &NativeDemoDesktop::hearError, .user = this, .release = nullptr};
+    return services.listenToErrors(listener, error);
+}
+
+// The engine hands JSON text, which the part reads without letting an exception cross the contract.
+HaylenResult NativeDemoDesktop::handleCall(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error) {
+    auto& part = *static_cast<NativeDemoDesktop*>(self);
+    try {
+        const std::string_view name = view(call->method).substr(kPrefix.size());
+        const Json params = Json::parse(view(call->params), nullptr, false);
+        const Call request{.id = call->id, .params = params, .buffers = std::span(call->buffers, call->buffersCount), .views = std::span(call->views, call->viewsCount)};
+        const auto handler = std::ranges::find(kHandlers, name, &std::pair<std::string_view, Handler>::first);
+        if (handler != kHandlers.end()) {
+            (part.*(handler->second))(request);
+            return HAYLEN_RESULT_OK;
+        }
+
+        const auto unsupported = std::ranges::find(kUnsupported, name, &std::pair<std::string_view, std::string_view>::first);
+        part.failUnsupported(call->id, unsupported->second);
+        return HAYLEN_RESULT_OK;
+    } catch (const std::exception& failure) {
+        return fail(error, failure.what());
+    }
+}
+
+// The call of `wait` never answers by itself, so its cancel reports that the app ended it, while the other calls answer before a cancel matters.
+void NativeDemoDesktop::cancelCall(void* self, std::uint64_t id) {
+    auto& part = *static_cast<NativeDemoDesktop*>(self);
+    const auto found = std::ranges::find(part.waits, id, &Wait::call);
+    if (found == part.waits.end()) {
         return;
     }
-    plugin.emit("native-demo.waitCancelled", {{"token", found->token}, {"language", kLanguage}});
-    plugin.waits.erase(found);
+
+    part.emit("native-demo.waitCancelled", {{"token", found->token}, {"language", kLanguage}});
+    part.waits.erase(found);
+}
+
+HaylenResult NativeDemoDesktop::openScreen(void* self, const HaylenPlatformScreensRequest* request, HaylenError* error) {
+    auto& part = *static_cast<NativeDemoDesktop*>(self);
+    try {
+        const Json params = Json::parse(view(request->params), nullptr, false);
+        const auto opener = std::ranges::find(kScreens, view(request->screen), &std::pair<std::string_view, Opener>::first);
+        (part.*(opener->second))(request->id, params);
+        return HAYLEN_RESULT_OK;
+    } catch (const std::exception& failure) {
+        return fail(error, failure.what());
+    }
+}
+
+void NativeDemoDesktop::cancelScreen(void*, std::uint64_t id) {
+    NativeDemoScreen::cancel(id);
+}
+
+// Keeps the message, the file and the line of the error that stopped the app, which the next app receives when it sends `start`.
+void NativeDemoDesktop::hearError(void* user, const HaylenStruct* arguments) {
+    auto& part = *static_cast<NativeDemoDesktop*>(user);
+    const NativeDemoServices::AppError error = part.services.readError(arguments);
+    part.lastError = write({{"message", error.message}, {"file", error.file}, {"line", error.line}, {"language", kLanguage}});
 }
 
 // Opens the confirm screen, a native window over the window of the app, with the title and the question of the parameters.
-void NativeDemoPlugin::openConfirm(void* user, std::uint64_t screen, const char* paramsJson, const HaylenNativeBuffer*, std::size_t) {
-    const auto& plugin = *static_cast<const NativeDemoPlugin*>(user);
-    const Json params = Json::parse(paramsJson, nullptr, false);
+void NativeDemoDesktop::openConfirm(std::uint64_t screen, const Json& params) {
     const std::string_view via = "a window over the window of the app";
     NativeDemoScreen::Content content{
         .title = readText(params, "title", "Native Demo"),
@@ -123,23 +170,20 @@ void NativeDemoPlugin::openConfirm(void* user, std::uint64_t screen, const char*
         .closed = write({{"message", "The person closed the confirm screen."}, {"code", "cancelled"}}),
         .onConfirm = {},
     };
-    NativeDemoScreen::open(plugin.api, screen, std::move(content));
+    NativeDemoScreen::open(services, screen, std::move(content));
 }
 
 // The purchase screen of the fake store, which asks the person to buy the product and charges nothing.
-void NativeDemoPlugin::openPurchase(void* user, std::uint64_t screen, const char* paramsJson, const HaylenNativeBuffer*, std::size_t) {
-    auto& plugin = *static_cast<NativeDemoPlugin*>(user);
-    const Json params = Json::parse(paramsJson, nullptr, false);
+void NativeDemoDesktop::openPurchase(std::uint64_t screen, const Json& params) {
     const std::string id = readText(params, "productId", "");
     const NativeDemoStore::Product* product = NativeDemoStore::findProduct(id);
     if (product == nullptr) {
-        const std::string failure = write({{"message", "The store has no product \"" + id + "\"."}, {"code", "unknownProduct"}});
-        plugin.api.finishScreen(screen, 0, failure.c_str(), nullptr, 0);
+        services.finishScreen(screen, false, write({{"message", "The store has no product \"" + id + "\"."}, {"code", "unknownProduct"}}));
         return;
     }
 
-    const std::string transaction = plugin.store.newTransaction();
-    plugin.store.beginPurchase(*product, transaction);
+    const std::string transaction = store.newTransaction();
+    store.beginPurchase(*product, transaction);
     // clang-format off
     NativeDemoScreen::Content content{
         .title = std::string(product->title),
@@ -149,14 +193,13 @@ void NativeDemoPlugin::openPurchase(void* user, std::uint64_t screen, const char
         .confirmed = write({{"productId", product->id}, {"transactionId", transaction}, {"receipt", "receipt-" + transaction}, {"language", kLanguage}}),
         .declined = std::nullopt,
         .closed = write({{"message", "The person cancelled the purchase."}, {"code", "cancelled"}}),
-        .onConfirm = [&plugin] { plugin.purchased(); },
+        .onConfirm = [this] { purchased(); },
     };
     // clang-format on
-    NativeDemoScreen::open(plugin.api, screen, std::move(content));
+    NativeDemoScreen::open(services, screen, std::move(content));
 }
 
-void NativeDemoPlugin::openInterstitial(void* user, std::uint64_t screen, const char*, const HaylenNativeBuffer*, std::size_t) {
-    const auto& plugin = *static_cast<const NativeDemoPlugin*>(user);
+void NativeDemoDesktop::openInterstitial(std::uint64_t screen, const Json&) {
     NativeDemoScreen::Content content{
         .title = "Demo ad",
         .question = "A fake full-screen ad of the demo plugin, which covers the app until it closes.",
@@ -167,11 +210,10 @@ void NativeDemoPlugin::openInterstitial(void* user, std::uint64_t screen, const 
         .closed = write({{"message", "The person closed the ad."}, {"code", "cancelled"}}),
         .onConfirm = {},
     };
-    NativeDemoScreen::open(plugin.api, screen, std::move(content));
+    NativeDemoScreen::open(services, screen, std::move(content));
 }
 
-void NativeDemoPlugin::openRewarded(void* user, std::uint64_t screen, const char*, const HaylenNativeBuffer*, std::size_t) {
-    const auto& plugin = *static_cast<const NativeDemoPlugin*>(user);
+void NativeDemoDesktop::openRewarded(std::uint64_t screen, const Json&) {
     // clang-format off
     NativeDemoScreen::Content content{
         .title = "Demo rewarded ad",
@@ -181,17 +223,16 @@ void NativeDemoPlugin::openRewarded(void* user, std::uint64_t screen, const char
         .confirmed = write({{"rewarded", true}, {"amount", 50}, {"currency", "coins"}, {"language", kLanguage}}),
         .declined = write({{"rewarded", false}, {"amount", 0}, {"currency", "coins"}, {"language", kLanguage}}),
         .closed = write({{"message", "The person closed the ad."}, {"code", "cancelled"}}),
-        .onConfirm = [&plugin] { plugin.rewarded(); },
+        .onConfirm = [this] { rewarded(); },
     };
     // clang-format on
-    NativeDemoScreen::open(plugin.api, screen, std::move(content));
+    NativeDemoScreen::open(services, screen, std::move(content));
 }
 
 // The sign-in screen of the fake account, which signs in one account without a password or the network.
-void NativeDemoPlugin::openSignIn(void* user, std::uint64_t screen, const char*, const HaylenNativeBuffer*, std::size_t) {
-    auto& plugin = *static_cast<NativeDemoPlugin*>(user);
-    const std::string token = plugin.store.newTransaction();
-    plugin.store.beginSignIn(token);
+void NativeDemoDesktop::openSignIn(std::uint64_t screen, const Json&) {
+    const std::string token = store.newTransaction();
+    store.beginSignIn(token);
     // clang-format off
     NativeDemoScreen::Content content{
         .title = "Sign in to the demo",
@@ -201,34 +242,17 @@ void NativeDemoPlugin::openSignIn(void* user, std::uint64_t screen, const char*,
         .confirmed = write(describeAccount(token)),
         .declined = std::nullopt,
         .closed = write({{"message", "The person cancelled the sign-in."}, {"code", "cancelled"}}),
-        .onConfirm = [&plugin] { plugin.signedIn(); },
+        .onConfirm = [this] { signedIn(); },
     };
     // clang-format on
-    NativeDemoScreen::open(plugin.api, screen, std::move(content));
+    NativeDemoScreen::open(services, screen, std::move(content));
 }
 
-void NativeDemoPlugin::cancelScreen(void*, std::uint64_t screen) {
-    NativeDemoScreen::cancel(screen);
-}
-
-// Keeps the message, the file and the line of the error that stopped the app, which the next app receives when it sends `start`.
-void NativeDemoPlugin::handleAppFailure(void* user, const char* reportJson) {
-    auto& plugin = *static_cast<NativeDemoPlugin*>(user);
-    const Json report = Json::parse(reportJson, nullptr, false);
-    Json error = {{"message", ""}, {"file", ""}, {"line", 0}, {"language", kLanguage}};
-    for (const char* key : {"message", "file", "line"}) {
-        if (report.is_object() && report.contains(key)) {
-            error[key] = report.at(key);
-        }
-    }
-    plugin.lastError = write(error);
-}
-
-std::string NativeDemoPlugin::write(const Json& value) {
+std::string NativeDemoDesktop::write(const Json& value) {
     return value.dump(-1, ' ', false, Json::error_handler_t::replace);
 }
 
-std::optional<double> NativeDemoPlugin::readNumber(const Json& params, const char* key) {
+std::optional<double> NativeDemoDesktop::readNumber(const Json& params, const char* key) {
     const auto found = params.find(key);
     if (!params.is_object() || found == params.end() || !found->is_number()) {
         return std::nullopt;
@@ -236,7 +260,7 @@ std::optional<double> NativeDemoPlugin::readNumber(const Json& params, const cha
     return found->get<double>();
 }
 
-std::string NativeDemoPlugin::readText(const Json& params, const char* key, std::string_view fallback) {
+std::string NativeDemoDesktop::readText(const Json& params, const char* key, std::string_view fallback) {
     const auto found = params.find(key);
     if (!params.is_object() || found == params.end() || !found->is_string()) {
         return std::string(fallback);
@@ -244,43 +268,50 @@ std::string NativeDemoPlugin::readText(const Json& params, const char* key, std:
     return found->get<std::string>();
 }
 
-void NativeDemoPlugin::succeed(std::uint64_t call, const Json& result, std::span<const HaylenNativeBuffer> buffers) const {
-    const std::string text = write(result);
-    api.resolve(call, 1, text.c_str(), buffers.data(), buffers.size());
+std::string_view NativeDemoDesktop::view(HaylenString value) noexcept {
+    return {value.data, value.size};
 }
 
-void NativeDemoPlugin::fail(std::uint64_t call, std::string_view message, std::string_view code) const {
-    const std::string text = write({{"message", message}, {"code", code}});
-    api.resolve(call, 0, text.c_str(), nullptr, 0);
+HaylenResult NativeDemoDesktop::fail(HaylenError* error, std::string_view message) noexcept {
+    if (error != nullptr && error->write != nullptr) {
+        error->write(error->user, {message.data(), message.size()}, {});
+    }
+
+    return HAYLEN_RESULT_FAILED;
 }
 
-void NativeDemoPlugin::failUnsupported(std::uint64_t call, std::string_view message) const {
-    const std::string text = write({{"message", message}, {"code", "unsupported"}, {"data", {{"language", kLanguage}}}});
-    api.resolve(call, 0, text.c_str(), nullptr, 0);
+void NativeDemoDesktop::succeed(std::uint64_t call, const Json& result, std::span<const HaylenBytes> buffers) const {
+    services.resolve(call, true, write(result), buffers);
 }
 
-void NativeDemoPlugin::emit(std::string_view event, const Json& payload, int flags) const {
-    const std::string name(event);
-    const std::string text = write(payload);
-    api.emit(name.c_str(), text.c_str(), nullptr, 0, flags);
+void NativeDemoDesktop::fail(std::uint64_t call, std::string_view message, std::string_view code) const {
+    services.resolve(call, false, write({{"message", message}, {"code", code}}));
 }
 
-unsigned NativeDemoPlugin::restart(Work work) {
+void NativeDemoDesktop::failUnsupported(std::uint64_t call, std::string_view message) const {
+    services.resolve(call, false, write({{"message", message}, {"code", "unsupported"}, {"data", {{"language", kLanguage}}}}));
+}
+
+void NativeDemoDesktop::emit(std::string_view event, const Json& payload, bool retain, bool batched) const {
+    services.emit(event, write(payload), retain, batched);
+}
+
+unsigned NativeDemoDesktop::restart(Work work) {
     return generations[static_cast<std::size_t>(work)].fetch_add(1) + 1;
 }
 
-bool NativeDemoPlugin::isCurrent(Work work, unsigned generation) const {
+bool NativeDemoDesktop::isCurrent(Work work, unsigned generation) const {
     return generations[static_cast<std::size_t>(work)].load() == generation;
 }
 
-void NativeDemoPlugin::echo(const Call& call) {
+void NativeDemoDesktop::echo(const Call& call) {
     const auto value = call.params.find("value");
     const bool given = call.params.is_object() && value != call.params.end();
     succeed(call.id, {{"echo", given ? *value : Json(nullptr)}, {"thread", "frame"}, {"language", kLanguage}});
 }
 
 // Answers with the bytes it received, which stay valid while the handler runs, since `resolve` copies them.
-void NativeDemoPlugin::echoBytes(const Call& call) {
+void NativeDemoDesktop::echoBytes(const Call& call) {
     if (call.buffers.empty()) {
         fail(call.id, "The method \"echoBytes\" needs bytes.", "invalidParams");
         return;
@@ -289,7 +320,7 @@ void NativeDemoPlugin::echoBytes(const Call& call) {
 }
 
 // Draws the picture natively and answers with it as the bytes of a PNG file.
-void NativeDemoPlugin::generatedImage(const Call& call) {
+void NativeDemoDesktop::generatedImage(const Call& call) {
     const double width = readNumber(call.params, "width").value_or(0);
     const double height = readNumber(call.params, "height").value_or(0);
     if (width < 1 || height < 1 || width > kMaxFrameSide || height > kMaxFrameSide) {
@@ -302,12 +333,12 @@ void NativeDemoPlugin::generatedImage(const Call& call) {
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows) * 4);
     NativeDemoPicture::drawIsland(pixels, columns, rows, 0, false);
     const std::vector<std::uint8_t> png = NativeDemoPng::encode(pixels, columns, rows);
-    const HaylenNativeBuffer buffer{.data = png.data(), .size = png.size()};
+    const HaylenBytes buffer{.data = png.data(), .size = png.size()};
     succeed(call.id, {{"png", {{"$bytes", 0}}}, {"width", columns}, {"height", rows}, {"drawnWith", "a PNG encoder in C++"}, {"language", kLanguage}}, std::span(&buffer, 1));
 }
 
-// Answers with a frame of RGBA pixels in a data view that the library allocates, so the app uploads it into a texture without a copy. The reference of the library goes back once the engine took its own from the answer.
-void NativeDemoPlugin::captureFrame(const Call& call) {
+// Answers with a frame of RGBA pixels in a data view that the part allocates, so the app uploads it into a texture without a copy. The reference of the part goes back once the engine took its own from the answer.
+void NativeDemoDesktop::captureFrame(const Call& call) {
     const double width = readNumber(call.params, "width").value_or(0);
     const double height = readNumber(call.params, "height").value_or(0);
     if (width < 1 || height < 1 || width > kMaxFrameSide || height > kMaxFrameSide) {
@@ -317,79 +348,96 @@ void NativeDemoPlugin::captureFrame(const Call& call) {
 
     const auto columns = static_cast<int>(width);
     const auto rows = static_cast<int>(height);
-    const std::size_t size = static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows) * 4;
-    varn_dataview* frame = api.newView(size);
+    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows) * 4);
+    varn_dataview* frame = services.allocateView(pixels.size());
     if (frame == nullptr) {
         fail(call.id, "The frame could not be allocated.", "outOfMemory");
         return;
     }
-    const unsigned index = ++capturedFrames;
-    NativeDemoPicture::fillCameraFrame(std::span(static_cast<std::uint8_t*>(api.viewData(frame)), size), columns, rows, index);
 
-    std::array<char, 128> token{};
-    api.viewToken(frame, token.data(), token.size());
-    succeed(call.id, {{"frame", Json::parse(token.data(), nullptr, false)}, {"width", columns}, {"height", rows}, {"index", index}, {"language", kLanguage}});
-    api.releaseView(frame);
+    const unsigned index = ++capturedFrames;
+    NativeDemoPicture::fillCameraFrame(pixels, columns, rows, index);
+    services.writeView(frame, 0, std::as_bytes(std::span(pixels)));
+    const Json token = Json::parse(services.getToken(frame), nullptr, false);
+    succeed(call.id, {{"frame", token}, {"width", columns}, {"height", rows}, {"index", index}, {"language", kLanguage}});
+    services.releaseView(frame);
 }
 
-// Reads the view of the parameters in place, answers with the sum of its bytes, and writes a mark into its first bytes that the app reads back from the same memory.
-void NativeDemoPlugin::checksumView(const Call& call) {
+// Reads the view of the parameters, answers with the sum of its bytes, and writes a mark into its first bytes that the app reads back from the same memory.
+void NativeDemoDesktop::checksumView(const Call& call) {
     const auto token = call.params.find("view");
     const bool given = call.params.is_object() && token != call.params.end() && token->is_object();
-    const std::optional<double> id = given ? readNumber(*token, "$view") : std::nullopt;
-    const std::optional<double> size = given ? readNumber(*token, "size") : std::nullopt;
-    const std::string pointerText = given ? readText(*token, "pointer", "") : "";
-    std::uintptr_t pointer = 0;
-    const bool hexadecimal = pointerText.starts_with("0x") && std::from_chars(pointerText.data() + 2, pointerText.data() + pointerText.size(), pointer, 16).ec == std::errc();
-    varn_dataview* view = id && size && *size >= 0 && hexadecimal ? api.acquireView(static_cast<unsigned long long>(*id), reinterpret_cast<const void*>(pointer), static_cast<std::size_t>(*size)) : nullptr;
-    if (view == nullptr) {
+    varn_dataview* shared = given ? findView(call, *token) : nullptr;
+    if (shared == nullptr) {
         fail(call.id, "The method \"checksumView\" needs a data view.", "invalidParams");
         return;
     }
 
-    const std::span bytes(static_cast<std::uint8_t*>(api.viewData(view)), api.viewSize(view));
+    const std::span<const std::uint8_t> bytes = services.readView(shared);
     std::uint32_t checksum = 0;
     for (const std::uint8_t byte : bytes) {
         checksum += byte;
     }
+
     constexpr std::string_view mark = "NATIVE";
     if (bytes.size() >= mark.size()) {
-        std::ranges::copy(mark, bytes.begin());
+        services.writeView(shared, 0, std::as_bytes(std::span(mark)));
     }
     succeed(call.id, {{"checksum", checksum}, {"size", bytes.size()}, {"mark", mark}, {"language", kLanguage}});
-    api.releaseView(view);
 }
 
-void NativeDemoPlugin::startVideo(const Call& call) {
+// The view among the views of the call whose token names the same view as the token of the parameters.
+varn_dataview* NativeDemoDesktop::findView(const Call& call, const Json& token) const {
+    const auto id = token.find("$view");
+    if (id == token.end()) {
+        return nullptr;
+    }
+
+    for (varn_dataview* candidate : call.views) {
+        const Json named = Json::parse(services.getToken(candidate), nullptr, false);
+        if (named.is_object() && named.value("$view", Json()) == *id) {
+            return candidate;
+        }
+    }
+    return nullptr;
+}
+
+void NativeDemoDesktop::startVideo(const Call& call) {
     const unsigned generation = restart(Work::Video);
-    HaylenNativeVideoStream* stream = api.openVideoStream("native-demo", "island", HAYLEN_NATIVE_PIXELS_BGRA8, kVideoWidth, kVideoHeight);
-    // clang-format off
-    std::thread([this, generation, stream] { playVideo(generation, stream); }).detach();
-    // clang-format on
-    succeed(call.id, {{"width", kVideoWidth}, {"height", kVideoHeight}, {"fps", NativeDemoPicture::kFramesPerSecond}, {"format", "BGRA"}, {"thread", "a thread of the library"}, {"language", kLanguage}});
+    const std::optional<HaylenObject> stream = services.openVideo("island", HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8, kVideoWidth, kVideoHeight);
+    if (!stream) {
+        fail(call.id, "The video stream could not open.", "streamFailed");
+        return;
+    }
+
+    std::thread(&NativeDemoDesktop::playVideo, this, generation, *stream).detach();
+    succeed(call.id, {{"width", kVideoWidth}, {"height", kVideoHeight}, {"fps", NativeDemoPicture::kFramesPerSecond}, {"format", "BGRA"}, {"thread", "a thread of the part"}, {"language", kLanguage}});
 }
 
-void NativeDemoPlugin::stopVideo(const Call& call) {
+void NativeDemoDesktop::stopVideo(const Call& call) {
     restart(Work::Video);
     succeed(call.id, nullptr);
 }
 
-void NativeDemoPlugin::startTone(const Call& call) {
+void NativeDemoDesktop::startTone(const Call& call) {
     const unsigned generation = restart(Work::Tone);
     const double frequency = readNumber(call.params, "frequency").value_or(440);
-    HaylenNativeAudioStream* stream = api.openAudioStream("native-demo", "tone", kToneRate, 1, HAYLEN_NATIVE_SAMPLES_INT16, kToneRate);
-    // clang-format off
-    std::thread([this, generation, stream, frequency] { playTone(generation, stream, frequency); }).detach();
-    // clang-format on
+    const std::optional<HaylenObject> stream = services.openAudio("tone", kToneRate, 1, HAYLEN_PLATFORM_STREAMS_SAMPLE_FORMAT_INT16, kToneRate);
+    if (!stream) {
+        fail(call.id, "The audio stream could not open.", "streamFailed");
+        return;
+    }
+
+    std::thread(&NativeDemoDesktop::playTone, this, generation, *stream, frequency).detach();
     succeed(call.id, {{"frequency", frequency}, {"sampleRate", kToneRate}, {"channels", 1}, {"format", "int16"}, {"language", kLanguage}});
 }
 
-void NativeDemoPlugin::stopTone(const Call& call) {
+void NativeDemoDesktop::stopTone(const Call& call) {
     restart(Work::Tone);
     succeed(call.id, nullptr);
 }
 
-void NativeDemoPlugin::burst(const Call& call) {
+void NativeDemoDesktop::burst(const Call& call) {
     const unsigned generation = restart(Work::Burst);
     const auto count = static_cast<int>(readNumber(call.params, "count").value_or(100));
     const auto limit = static_cast<int>(readNumber(call.params, "ticks").value_or(30));
@@ -399,7 +447,7 @@ void NativeDemoPlugin::burst(const Call& call) {
     succeed(call.id, {{"count", count}, {"ticks", limit}, {"language", kLanguage}});
 }
 
-void NativeDemoPlugin::compute(const Call& call) {
+void NativeDemoDesktop::compute(const Call& call) {
     const std::optional<double> limit = readNumber(call.params, "limit");
     if (!limit) {
         fail(call.id, "The method \"compute\" needs a limit.", "invalidParams");
@@ -412,13 +460,12 @@ void NativeDemoPlugin::compute(const Call& call) {
     // clang-format on
 }
 
-void NativeDemoPlugin::failOnPurpose(const Call& call) {
-    const std::string text = write({{"message", "The native demo failed on purpose."}, {"code", "demoFailure"}, {"data", {{"reason", "requested"}, {"language", kLanguage}}}});
-    api.resolve(call.id, 0, text.c_str(), nullptr, 0);
+void NativeDemoDesktop::failOnPurpose(const Call& call) {
+    services.resolve(call.id, false, write({{"message", "The native demo failed on purpose."}, {"code", "demoFailure"}, {"data", {{"reason", "requested"}, {"language", kLanguage}}}}));
 }
 
 // The call never answers by itself, so only a cancel or a timeout of the app ends it, which `cancelCall` reports.
-void NativeDemoPlugin::wait(const Call& call) {
+void NativeDemoDesktop::wait(const Call& call) {
     if (waits.size() >= kMaxWaits) {
         fail(call.id, "Too many waits are pending.", "busy");
         return;
@@ -428,7 +475,7 @@ void NativeDemoPlugin::wait(const Call& call) {
     waits.push_back({.call = call.id, .token = given ? *token : Json(nullptr)});
 }
 
-void NativeDemoPlugin::ticks(const Call& call) {
+void NativeDemoDesktop::ticks(const Call& call) {
     const auto enabled = call.params.find("enabled");
     const std::optional<double> interval = readNumber(call.params, "interval");
     if (!call.params.is_object() || enabled == call.params.end() || !enabled->is_boolean() || !interval) {
@@ -447,19 +494,19 @@ void NativeDemoPlugin::ticks(const Call& call) {
     succeed(call.id, {{"enabled", starts}, {"interval", seconds}});
 }
 
-// Every app that loads the Lua API sends `start`. The library stops the ticks, the streams and the bursts that an earlier app of the process left running and hands the new app the error that stopped the earlier one.
-void NativeDemoPlugin::start(const Call& call) {
+// Every app that loads the Lua API sends `start`. The part stops the ticks, the streams and the bursts that an earlier app of the process left running and hands the new app the error that stopped the earlier one.
+void NativeDemoDesktop::startApp(const Call& call) {
     for (const Work work : {Work::Ticks, Work::Video, Work::Tone, Work::Burst}) {
         restart(work);
     }
     if (lastError) {
-        api.emit("native-demo.lastError", lastError->c_str(), nullptr, 0, HAYLEN_NATIVE_EMIT_RETAIN);
+        services.emit("native-demo.lastError", *lastError, true);
         lastError.reset();
     }
     succeed(call.id, nullptr);
 }
 
-void NativeDemoPlugin::products(const Call& call) {
+void NativeDemoDesktop::products(const Call& call) {
     Json listed = Json::array();
     for (const NativeDemoStore::Product& product : NativeDemoStore::kProducts) {
         listed.push_back({{"id", product.id}, {"title", product.title}, {"description", product.description}, {"price", product.price}, {"currency", "USD"}, {"kind", product.keeps ? "nonConsumable" : "consumable"}});
@@ -468,7 +515,7 @@ void NativeDemoPlugin::products(const Call& call) {
 }
 
 // Answers the products that stay bought and tells the app of each one as restored.
-void NativeDemoPlugin::restorePurchases(const Call& call) {
+void NativeDemoDesktop::restorePurchases(const Call& call) {
     Json restored = Json::array();
     for (const NativeDemoStore::Purchase& purchase : store.getKeptPurchases()) {
         emit("native-demo.purchaseUpdated", {{"productId", purchase.productId}, {"transactionId", purchase.transactionId}, {"state", "restored"}, {"language", kLanguage}});
@@ -477,19 +524,19 @@ void NativeDemoPlugin::restorePurchases(const Call& call) {
     succeed(call.id, restored);
 }
 
-void NativeDemoPlugin::currentUser(const Call& call) {
+void NativeDemoDesktop::currentUser(const Call& call) {
     const std::optional<std::string> token = store.getToken();
     succeed(call.id, token ? describeAccount(*token) : Json(nullptr));
 }
 
-void NativeDemoPlugin::signOut(const Call& call) {
+void NativeDemoDesktop::signOut(const Call& call) {
     store.signOut();
     emit("native-demo.userChanged", nullptr);
     succeed(call.id, nullptr);
 }
 
 // Opens another app through the shell of the system: the settings where the system has a link to them, and a new message of the mail app. The desktops have no map app that every system knows, besides the one of macOS.
-void NativeDemoPlugin::openApp(const Call& call) {
+void NativeDemoDesktop::openApp(const Call& call) {
     const std::string kind = readText(call.params, "kind", "");
     std::string url;
     if (kind == "mail") {
@@ -512,7 +559,7 @@ void NativeDemoPlugin::openApp(const Call& call) {
         return;
     }
 
-    // The shell of Windows takes the url at once, while the other systems wait for their opener on a thread of the library.
+    // The shell of Windows takes the url at once, while the other systems wait for their opener on a thread of the part.
 #if defined(_WIN32)
     runOpener(call.id, url);
 #else
@@ -524,19 +571,19 @@ void NativeDemoPlugin::openApp(const Call& call) {
 }
 
 // Pushes a frame of the picture into the video stream 30 times per second, with the seconds since the start as its timestamp.
-void NativeDemoPlugin::playVideo(unsigned generation, HaylenNativeVideoStream* stream) const {
+void NativeDemoDesktop::playVideo(unsigned generation, HaylenObject stream) const {
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(kVideoWidth) * kVideoHeight * 4);
     const auto started = std::chrono::steady_clock::now();
     for (int frame = 0; isCurrent(Work::Video, generation); ++frame) {
         NativeDemoPicture::drawIsland(pixels, kVideoWidth, kVideoHeight, frame, true);
         const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - started;
-        api.pushVideoFrame(stream, pixels.data(), kVideoWidth, kVideoHeight, kVideoWidth * 4, elapsed.count());
+        NativeDemoServices::pushVideo(stream, pixels, kVideoWidth, kVideoHeight, kVideoWidth * 4, elapsed.count());
         std::this_thread::sleep_until(started + std::chrono::duration<double>(static_cast<double>(frame + 1) / NativeDemoPicture::kFramesPerSecond));
     }
 }
 
 // Synthesizes a sine wave a tenth of a second ahead of the clock, so the voice that plays it never runs dry, while the ring of the stream drops what does not fit when no voice plays it.
-void NativeDemoPlugin::playTone(unsigned generation, HaylenNativeAudioStream* stream, double frequency) const {
+void NativeDemoDesktop::playTone(unsigned generation, HaylenObject stream, double frequency) const {
     std::array<std::int16_t, kToneBlock> samples{};
     const double step = 2.0 * std::numbers::pi * frequency / kToneRate;
     const auto started = std::chrono::steady_clock::now();
@@ -549,7 +596,7 @@ void NativeDemoPlugin::playTone(unsigned generation, HaylenNativeAudioStream* st
                 sample = static_cast<std::int16_t>(std::sin(phase) * 0.3 * 32767.0);
                 phase = std::fmod(phase + step, 2.0 * std::numbers::pi);
             }
-            api.pushAudioFrames(stream, samples.data(), samples.size());
+            NativeDemoServices::pushAudio(stream, samples);
             written += kToneBlock;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -557,21 +604,21 @@ void NativeDemoPlugin::playTone(unsigned generation, HaylenNativeAudioStream* st
 }
 
 // Sends `count` batched events 30 times per second for `limit` ticks, which reach the app as one list per frame, and then `burstDone`.
-void NativeDemoPlugin::sendBursts(unsigned generation, int count, int limit) const {
+void NativeDemoDesktop::sendBursts(unsigned generation, int count, int limit) const {
     const auto started = std::chrono::steady_clock::now();
     for (int tick = 0; tick < limit; ++tick) {
         if (!isCurrent(Work::Burst, generation)) {
             return;
         }
         for (int index = 0; index < count; ++index) {
-            emit("native-demo.burst", {{"tick", tick}, {"index", index}, {"language", kLanguage}}, HAYLEN_NATIVE_EMIT_BATCHED);
+            emit("native-demo.burst", {{"tick", tick}, {"index", index}, {"language", kLanguage}}, false, true);
         }
         std::this_thread::sleep_until(started + std::chrono::duration<double>(static_cast<double>(tick + 1) / kBurstsPerSecond));
     }
     emit("native-demo.burstDone", {{"events", count * limit}, {"ticks", limit}, {"language", kLanguage}});
 }
 
-void NativeDemoPlugin::sendTicks(unsigned generation, double seconds) const {
+void NativeDemoDesktop::sendTicks(unsigned generation, double seconds) const {
     const auto interval = std::chrono::duration<double>(seconds);
     for (int count = 1;; ++count) {
         std::this_thread::sleep_for(interval);
@@ -582,7 +629,7 @@ void NativeDemoPlugin::sendTicks(unsigned generation, double seconds) const {
     }
 }
 
-void NativeDemoPlugin::countPrimes(std::uint64_t call, long long limit) const {
+void NativeDemoDesktop::countPrimes(std::uint64_t call, long long limit) const {
     std::vector<bool> composite(static_cast<std::size_t>(std::max(limit, 0LL)));
     long long count = 0;
     for (long long number = 2; number < limit; ++number) {
@@ -594,11 +641,11 @@ void NativeDemoPlugin::countPrimes(std::uint64_t call, long long limit) const {
             composite[static_cast<std::size_t>(multiple)] = true;
         }
     }
-    succeed(call, {{"primes", count}, {"thread", "background"}, {"detail", "a thread of the library"}, {"language", kLanguage}});
+    succeed(call, {{"primes", count}, {"thread", "background"}, {"detail", "a thread of the part"}, {"language", kLanguage}});
 }
 
 // Hands the url to the opener of the system, waits for it to take the url over, and answers whether it did.
-void NativeDemoPlugin::runOpener(std::uint64_t call, const std::string& url) const {
+void NativeDemoDesktop::runOpener(std::uint64_t call, const std::string& url) const {
 #if defined(_WIN32)
     const bool opened = reinterpret_cast<INT_PTR>(ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
     succeed(call, {{"opened", opened}, {"language", kLanguage}});
@@ -620,21 +667,21 @@ void NativeDemoPlugin::runOpener(std::uint64_t call, const std::string& url) con
 #endif
 }
 
-void NativeDemoPlugin::purchased() {
+void NativeDemoDesktop::purchased() {
     const NativeDemoStore::Purchase purchase = store.completePurchase();
     emit("native-demo.purchaseUpdated", {{"productId", purchase.productId}, {"transactionId", purchase.transactionId}, {"state", "purchased"}, {"language", kLanguage}});
 }
 
-void NativeDemoPlugin::signedIn() {
+void NativeDemoDesktop::signedIn() {
     const std::string token = store.completeSignIn();
     emit("native-demo.userChanged", describeAccount(token));
 }
 
-void NativeDemoPlugin::rewarded() const {
+void NativeDemoDesktop::rewarded() const {
     emit("native-demo.adRewarded", {{"amount", 50}, {"currency", "coins"}, {"language", kLanguage}});
 }
 
-NativeDemoPlugin::Json NativeDemoPlugin::describeAccount(std::string_view token) {
+NativeDemoDesktop::Json NativeDemoDesktop::describeAccount(std::string_view token) {
     return {{"userId", "demo-ana"}, {"name", "Ana Souza"}, {"email", "ana@example.com"}, {"token", token}, {"language", kLanguage}};
 }
 

@@ -1,4 +1,4 @@
-// The screens of Windows and Linux. On Windows a screen is a window that the window of the app owns, created on the frame thread, whose messages the message loop of the app dispatches, and which disables the window of the app while it shows. On Linux it is an X11 window with a connection of its own, transient for the window of the app and marked as its modal dialog, whose events a thread of the library reads.
+// The screens of Windows and Linux. On Windows a screen is a window that the window of the app owns, created on the frame thread, whose messages the message loop of the app dispatches, and which disables the window of the app while it shows. On Linux it is an X11 window with a connection of its own, transient for the window of the app and marked as its modal dialog, whose events a thread of the part reads.
 
 #include "NativeDemoScreen.hpp"
 
@@ -30,7 +30,7 @@ struct NativeDemoScreen::Showing {
     static constexpr int kWidth = 440;
     static constexpr int kHeight = 200;
 
-    const HaylenNativeApi* api = nullptr;
+    const NativeDemoServices* services = nullptr;
     std::uint64_t screen = 0;
     HWND window = nullptr;
     HWND owner = nullptr;
@@ -45,7 +45,7 @@ struct NativeDemoScreen::Showing {
         window = nullptr;
         EnableWindow(owner, TRUE);
         DestroyWindow(ending);
-        api->finishScreen(screen, ok, json.c_str(), nullptr, 0);
+        services->finishScreen(screen, ok != 0, json);
     }
 
     static LRESULT CALLBACK procedure(HWND handle, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -85,10 +85,10 @@ NativeDemoScreen::Showing& NativeDemoScreen::getShowing() {
     return *showing;
 }
 
-void NativeDemoScreen::open(const HaylenNativeApi& api, std::uint64_t screen, Content content) {
-    HaylenNativeWindow window{};
-    if (!api.getWindow(&window) || window.handle == nullptr) {
-        api.finishScreen(screen, 0, R"({"message":"The app has no window yet.","code":"noWindow"})", nullptr, 0);
+void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t screen, Content content) {
+    const HaylenPlatformDesktopNativeWindow window = services.getWindow();
+    if (window.handle == 0) {
+        services.finishScreen(screen, false, R"({"message":"The app has no window yet.","code":"noWindow"})");
         return;
     }
 
@@ -102,7 +102,7 @@ void NativeDemoScreen::open(const HaylenNativeApi& api, std::uint64_t screen, Co
     RegisterClassW(&type);
 
     // The window opens centered over the window of the app, which owns it, so it stays above the app and goes with it.
-    HWND owner = static_cast<HWND>(window.handle);
+    auto* owner = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(window.handle));
     RECT ownerRect{};
     GetWindowRect(owner, &ownerRect);
     const int left = (ownerRect.left + ownerRect.right - Showing::kWidth) / 2;
@@ -116,7 +116,7 @@ void NativeDemoScreen::open(const HaylenNativeApi& api, std::uint64_t screen, Co
     CreateWindowExW(0, L"BUTTON", Showing::wide(content.confirmLabel).c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, confirmLeft, 96, 140, 32, created, reinterpret_cast<HMENU>(static_cast<INT_PTR>(Showing::kConfirm)), instance, nullptr);
 
     Showing& showing = getShowing();
-    showing.api = &api;
+    showing.services = &services;
     showing.screen = screen;
     showing.window = created;
     showing.owner = owner;
@@ -176,10 +176,10 @@ struct NativeDemoScreen::Showing {
     }
 
     // Runs the window on a connection of its own until the person answers, closes it or the app gives it up, and ends the screen from this thread.
-    void run(const HaylenNativeApi& api, std::uint64_t id, Window owner, const Content& content) {
+    void run(const NativeDemoServices& services, std::uint64_t id, Window owner, const Content& content) {
         Display* display = XOpenDisplay(nullptr);
         if (display == nullptr) {
-            api.finishScreen(id, 0, R"({"message":"The screen could not reach the X server.","code":"noWindow"})", nullptr, 0);
+            services.finishScreen(id, false, R"({"message":"The screen could not reach the X server.","code":"noWindow"})");
             return;
         }
         const int number = DefaultScreen(display);
@@ -236,7 +236,7 @@ struct NativeDemoScreen::Showing {
             const std::scoped_lock guard(lock);
             screen = 0;
         }
-        api.finishScreen(id, ok, ending->c_str(), nullptr, 0);
+        services.finishScreen(id, ok != 0, *ending);
     }
 };
 
@@ -245,10 +245,10 @@ NativeDemoScreen::Showing& NativeDemoScreen::getShowing() {
     return *showing;
 }
 
-void NativeDemoScreen::open(const HaylenNativeApi& api, std::uint64_t screen, Content content) {
-    HaylenNativeWindow window{};
-    if (!api.getWindow(&window) || window.handle == nullptr) {
-        api.finishScreen(screen, 0, R"({"message":"The app has no window yet.","code":"noWindow"})", nullptr, 0);
+void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t screen, Content content) {
+    const HaylenPlatformDesktopNativeWindow window = services.getWindow();
+    if (window.handle == 0) {
+        services.finishScreen(screen, false, R"({"message":"The app has no window yet.","code":"noWindow"})");
         return;
     }
 
@@ -258,10 +258,10 @@ void NativeDemoScreen::open(const HaylenNativeApi& api, std::uint64_t screen, Co
         showing.screen = screen;
         showing.abandoned = false;
     }
-    const auto owner = static_cast<Window>(reinterpret_cast<std::uintptr_t>(window.handle));
+    const auto owner = static_cast<Window>(window.handle);
     // clang-format off
-    std::thread([&api, &showing, screen, owner, content = std::move(content)] {
-        showing.run(api, screen, owner, content);
+    std::thread([&services, &showing, screen, owner, content = std::move(content)] {
+        showing.run(services, screen, owner, content);
     }).detach();
     // clang-format on
 }

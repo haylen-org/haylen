@@ -2,15 +2,18 @@
 
 #include <filesystem>
 #include <initializer_list>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
+#include "haylen/platform/native/NativeCallback.hpp"
+
 namespace haylen::platform {
 
-// Finds and loads the native libraries of an app and keeps them loaded for the rest of the process, because native code may still run from them after the app stops. The process keeps the one instance, and a library that the app links statically, as iOS apps do with static libraries, joins it with its symbols through `AppNativeLibraries::add` as the process starts, instead of being loaded.
+// Finds and loads the native libraries of an app and keeps them loaded for the rest of the process, because native code may still run from them after the app stops, and the callbacks of the app that native code may still call. The process keeps the one instance, and a library that the app links statically, as iOS apps do with static libraries, joins it with its symbols through `AppNativeLibraries::add` as the process starts, instead of being loaded.
 class NativeLibraries final {
   public:
     NativeLibraries() = default;
@@ -59,6 +62,10 @@ class NativeLibraries final {
     // Returns the symbols of the linked libraries, which a runtime of scripts finds by name without the app exporting them, such as `ffi.C` of Lua.
     [[nodiscard]] std::vector<LinkedSymbol> getLinkedSymbols();
 
+    // Keeps a callback that native code may call until `releaseCallback`, even after the app that made it stopped, when its calls do nothing. Native code must not call a released callback, which ends with its last reference.
+    void retainCallback(std::shared_ptr<NativeCallback> callback);
+    void releaseCallback(const NativeCallback& callback);
+
     // Returns the file names a library of this name has on the platform, such as `libname.dylib` and `name.framework/name` on Apple platforms. A name with an extension is already a file name.
     [[nodiscard]] static std::vector<std::string> getFileNames(std::string_view name);
 
@@ -70,6 +77,7 @@ class NativeLibraries final {
     std::vector<std::filesystem::path> folders;
     std::unordered_map<std::string, std::unordered_map<std::string, void*>> linked;
     std::vector<Library> loaded;
+    std::unordered_map<const NativeCallback*, std::shared_ptr<NativeCallback>> callbacks;
 };
 
 } // namespace haylen::platform

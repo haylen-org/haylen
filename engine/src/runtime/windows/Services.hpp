@@ -11,7 +11,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/platform/native/HaylenNative.h"
+#include "haylen/platform/DesktopClient.hpp"
 #include "platform/NativeVideoDecoder.hpp"
 #include "runtime/RuntimePlugin.hpp"
 
@@ -29,7 +29,7 @@ class Services final {
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
     static void setWindowBackground(const math::Color& value);
-    [[nodiscard]] static HaylenNativeWindow getNativeWindow();
+    [[nodiscard]] static DesktopClient::NativeWindow getNativeWindow();
 };
 
 } // namespace haylen::platform::windows

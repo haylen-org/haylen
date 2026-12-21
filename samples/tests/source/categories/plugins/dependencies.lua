@@ -20,8 +20,8 @@ Dependencies.baseText = 'Hello from Lua'
 Dependencies.dependencyName = 'The native part of "native-demo" reaches "native-base"'
 Dependencies.baseName = 'The native part of "native-base" answers the app'
 
--- The desktop player runs the C++ library of `native-demo`, and no native part of `native-base`.
-Dependencies.desktop = 'The desktop player runs the C++ library of "native-demo", a program of its own that reaches another plugin only through Lua, and no native part of "native-base".'
+-- The desktop player runs the engine part of `native-demo`, and no native part of `native-base`.
+Dependencies.desktop = 'The desktop player runs the engine part of "native-demo", whose desktop half reaches another plugin only through Lua, and no native part of "native-base".'
 
 function Dependencies:enter()
     self:frame{

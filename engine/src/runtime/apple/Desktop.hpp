@@ -13,10 +13,10 @@
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
-#include "haylen/platform/native/HaylenNative.h"
 
 namespace haylen::platform::apple {
 
@@ -33,7 +33,7 @@ class Desktop final {
     void startDrag();
     void watch();
     void update();
-    [[nodiscard]] static HaylenNativeWindow getNativeWindow();
+    [[nodiscard]] static DesktopClient::NativeWindow getNativeWindow();
 
   private:
     [[nodiscard]] static NSWindow* getWindow();

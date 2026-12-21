@@ -83,7 +83,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));
     net::Quic::addPlugin(set);
     set.addBuiltIn(std::make_unique<net::NetPlugin>());
-    set.addBuiltIn(std::make_unique<platform::PlatformPlugin>(setup.systemState.getAccessibilityRelay(), setup.nativeReplies.getBridgeRelay(), setup.nativeApi, setup.nativeLibraries, setup.pluginStreams));
+    set.addBuiltIn(std::make_unique<platform::PlatformPlugin>(setup.systemState.getAccessibilityRelay(), setup.nativeReplies.getBridgeRelay(), setup.nativeLibraries, setup.pluginStreams));
     set.addBuiltIn(std::make_unique<scenes::ScenesPlugin>());
 }
 

@@ -28,11 +28,9 @@ The plugin depends on the plugin [`native-base`](../native-base/README.md), whic
 | macOS app | `apple/`, Swift | The simulations of iOS with `NSSharingServicePicker`, `NSWorkspace` and `NSAlert` sheets, with the entitlements of the hardened runtime that the camera, the microphone and the location need, AppKit views over the app, a sheet, `NSOpenPanel`, an AppKit sheet and a SwiftUI window for the screens, the streams, the prompts of the system, the notification and `dependency` as on iOS, `CFBundleURLTypes`, `application(_:open:)` and CoreGraphics with ImageIO for the image. A Mac has no virtual controller of GameController, so `showVirtualController` fails with the code `unsupported`. |
 | Android | `android/`, a Kotlin library module | `NativeDemoDevice.kt` with Camera2, `AudioRecord` and `LocationManager`, a drawn map in `NativeDemoMap.kt`, the share sheet and other apps through intents, `NativeDemoStore.kt` with the fake store, ads and sign-in as screens of the plugin in dialogs, the permissions `RECORD_AUDIO`, `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` next to the others, views of the overlay over the app, a full screen `Dialog`, an `AppCompatActivity` of its own for the confirm screen, `ActivityResultContracts.OpenDocument` through the Activity Result API, `NativeDemoAccess.kt`, which adds the screens `cameraPermission`, `microphonePermission`, `locationPermission` and `notificationsPermission` with `ActivityResultContracts.RequestMultiplePermissions` and checks the permissions again before the plugin uses them, `NativeBase` of the module of `native-base` for `dependency`, an intent filter of `HaylenLinkActivity` of `dev.haylen:haylen-links` for the URL scheme and the taps on notifications, an alarm and `NotificationManagerCompat` for the notification, `HaylenRequirements` for the permissions, a `Bitmap` and a `Canvas` for the image and the video stream, and the streams of the context. Android has no virtual controller of GameController, so `showVirtualController` fails with the code `unsupported`. |
 | Web | `web/native-demo.js`, `web/simulations.js`, `web/demo-shared.js`, `web/screen.html` and `web/view.html` | `getUserMedia` with an audio worklet for the camera and the microphone, the Geolocation API, a drawn map in the overlay, the Web Share API, links of other apps, and `<dialog>` elements for the fake store, ads and sign-in as screens of the plugin, all through `context.require` for a secure context and the API, DOM elements in the overlay, a modal `<dialog>`, a popup and a redirect to `screen.html` for the confirm screen, an `<input type="file">`, the hash of the page address, a `<canvas>` with `toBlob` for the image and the video stream, timers of the page for the tone and the bursts, the prompts of `getUserMedia`, of the Geolocation API and of `Notification.requestPermission` before it uses them, the Notification API for the notification, the class `NativeBase` imported from `haylen-plugin:native-base` for `dependency`, `context.require` for the requirements, and the [native views](#native-views) `video`, a `<canvas>` of the moving island, and `page`, an `<iframe>` of `view.html`, through `context.views.add`. A page has no virtual controller of GameController, so `showVirtualController` fails with the code `unsupported`. |
-| Desktop player, Windows, Linux | `native/`, a C++ library that `native` of `plugin.json` declares | Threads of the system and `HaylenNativeApi`, with a PNG encoder of its own, the video and audio streams of the engine and a window of its own for the confirm screen: a sheet with AppKit on macOS, an owned window with Win32 on Windows and a transient window with Xlib on Linux. The same windows show the fake store, ads and sign-in, and the shell of the system opens other apps. The desktops place no views of native libraries over the app, so `showBanner`, `setBannerVisible`, `removeBanner`, `showScreen`, `showMap` and `pickFile` fail with the code `unsupported`, and so do the camera, the microphone, the location and `share`, whose desktop APIs differ on each system, `showVirtualController`, which only iPhones and iPads have, and `nativeParameters`, since native libraries receive no plugin parameters. The desktops open no URLs of the scheme either. |
+| Desktop player, Windows, Linux | The desktop half of `engine/`, in C++ | Threads of the system and the services of the contract, with a PNG encoder of its own, the video and audio streams of `haylen.platform.Streams`, the data views of `haylen.platform.DataViews` and a window of its own for the confirm screen over the window of `haylen.platform.Desktop`: a sheet with AppKit on macOS, an owned window with Win32 on Windows and a transient window with Xlib on Linux. The same windows show the fake store, ads and sign-in, and the shell of the system opens other apps. The desktops place no views of engine parts over the app, so `showBanner`, `setBannerVisible`, `removeBanner`, `showScreen`, `showMap` and `pickFile` fail with the code `unsupported`, and so do the camera, the microphone, the location and `share`, whose desktop APIs differ on each system, `showVirtualController`, which only iPhones and iPads have, and `nativeParameters`, which the Lua API answers with `parameters()`. The desktops open no URLs of the scheme either. |
 
-The Lua API loads the C++ library with `native.load('native-demo', {init = 'native_demo_haylen_init'})` when it runs on macOS, Windows or Linux and no other native part loaded, which is the case of the desktop player and of Windows and Linux apps. The macOS app of the target `macos` runs the Swift part, which loads before any Lua runs.
-
-Every platform also links in `engine/`, the engine part of the plugin, a plugin of the engine contract with its entry `haylen_plugin_native_demo`, which registers the type `native-demo.Engine` as the engine starts it and adds the transport `native-demo.Loopback` and the matchmaker `native-demo.Lobbies` to the network. The apps link it in, and the desktop player loads it as a library, so `haylen.types.describe('native-demo.Engine')` finds the type wherever the plugin runs, and `haylen.net` opens the peers and the lobbies of the plugin by those names. The loopback transport opens a server and its clients inside the app, with the players `1`, `2` and so on in the order they opened, a client after its server, and carries every message of up to 64 KiB at once. The matchmaker keeps its lobbies in the memory of the app, with the IDs `lobby-<n>`, the invite codes `DEMO<n>` and the members `member-<n>` named `Player <n>`, and data of texts, numbers and booleans that searches filter by. Both are written with the C tables of `haylen/contract/c/HaylenNet.h` alone, as a plugin of a store or of a cloud service writes its own.
+Every platform links in `engine/`, the engine part of the plugin, a plugin of the engine contract with its entry `haylen_plugin_native_demo`, which registers the type `native-demo.Engine` as the engine starts it and adds the transport `native-demo.Loopback` and the matchmaker `native-demo.Lobbies` to the network. On macOS, Windows and Linux its desktop half adds the handlers of the methods of the plugin to `haylen.platform.BridgeHandlers` and the openers of its screens to `haylen.platform.ScreenOpeners`, unless `getPlugins` of `haylen.platform.NativeCalls` lists a native part of the plugin in the language of the platform, as the Swift part of the macOS app of the target `macos` is, so the desktop player and the Windows and Linux apps answer through it. The other systems take the half of `engine/unavailable/`, which adds nothing, since their native parts answer there. The apps link it in, and the desktop player loads it as a library, so `haylen.types.describe('native-demo.Engine')` finds the type wherever the plugin runs, and `haylen.net` opens the peers and the lobbies of the plugin by those names. The loopback transport opens a server and its clients inside the app, with the players `1`, `2` and so on in the order they opened, a client after its server, and carries every message of up to 64 KiB at once. The matchmaker keeps its lobbies in the memory of the app, with the IDs `lobby-<n>`, the invite codes `DEMO<n>` and the members `member-<n>` named `Player <n>`, and data of texts, numbers and booleans that searches filter by. Both are written with the C tables of `haylen/contract/c/HaylenNet.h` alone, as a plugin of a store or of a cloud service writes its own.
 
 ## Parameters
 
@@ -106,7 +104,7 @@ end)
 
 ### demo.echoAsync(value)
 
-Sends any JSON value to the native part, which answers on the main thread with `{echo, thread, language}`, where `thread` is `'main'`, or `'frame'` for the C++ library, whose handlers run on the frame thread.
+Sends any JSON value to the native part, which answers on the main thread with `{echo, thread, language}`, where `thread` is `'main'`, or `'frame'` for the desktop half of the engine part, whose handlers run on the frame thread.
 
 ```lua
 local async = require('async')
@@ -120,7 +118,7 @@ end)
 
 ### demo.computeAsync(limit)
 
-Counts the primes below `limit` off the main thread and answers with `{primes, thread, detail, language}`: on a dispatch queue on Apple platforms, on the background thread of `HaylenHandlerOptions.BACKGROUND` on Android and on a thread of the library on the desktops, where `thread` is `'background'`. The web has one thread, so it counts in slices that yield to the page, and `thread` is `'main'`.
+Counts the primes below `limit` off the main thread and answers with `{primes, thread, detail, language}`: on a dispatch queue on Apple platforms, on the background thread of `HaylenHandlerOptions.BACKGROUND` on Android and on a thread of the engine part on the desktops, where `thread` is `'background'`. The web has one thread, so it counts in slices that yield to the page, and `thread` is `'main'`.
 
 ```lua
 local async = require('async')
@@ -134,7 +132,7 @@ end)
 
 ### demo.echoBytesAsync(data)
 
-Sends the bytes of the string `data` to the native part as a byte buffer, marked with `bridge.bytes`, and the native part answers with `{data, size, thread, language}`, where `data` holds the same bytes as a Lua string. Swift reads and answers `Data`, Kotlin a `ByteArray`, JavaScript a `Uint8Array` and C++ the `HaylenNativeBuffer` of its handler. Without bytes it fails with the code `invalidParams`.
+Sends the bytes of the string `data` to the native part as a byte buffer, marked with `bridge.bytes`, and the native part answers with `{data, size, thread, language}`, where `data` holds the same bytes as a Lua string. Swift reads and answers `Data`, Kotlin a `ByteArray`, JavaScript a `Uint8Array` and C++ the `HaylenBytes` of its call. Without bytes it fails with the code `invalidParams`.
 
 ```lua
 local async = require('async')
@@ -149,7 +147,7 @@ end)
 
 ### demo.generatedImageAsync(width, height)
 
-Draws the picture of the plugin, a small island with a palm and its coconuts under the sun and two clouds, in a sea with waves, in an image of `width` by `height` pixels, from 1 to 2048, and answers with `{png, width, height, drawnWith, language}`, where `png` holds the bytes of a PNG file: drawn with CoreGraphics and written with ImageIO on Apple platforms, drawn in a `Bitmap` and compressed on the background thread on Android, drawn on a `<canvas>` and encoded with `toBlob` on the web, and drawn in memory and encoded by a PNG encoder of the library on the desktops. Another size fails with the code `invalidParams`.
+Draws the picture of the plugin, a small island with a palm and its coconuts under the sun and two clouds, in a sea with waves, in an image of `width` by `height` pixels, from 1 to 2048, and answers with `{png, width, height, drawnWith, language}`, where `png` holds the bytes of a PNG file: drawn with CoreGraphics and written with ImageIO on Apple platforms, drawn in a `Bitmap` and compressed on the background thread on Android, drawn on a `<canvas>` and encoded with `toBlob` on the web, and drawn in memory and encoded by a PNG encoder of the engine part on the desktops. Another size fails with the code `invalidParams`.
 
 ```lua
 local async = require('async')
@@ -165,7 +163,7 @@ end)
 
 ### demo.captureFrameAsync(width, height)
 
-Fills a frame of `width` by `height` RGBA pixels, from 1 to 2048, whose colors move with the index of the frame, the way a camera hands over its frames, and answers with `{frame, width, height, index, language}`. The value `frame` is a [data view](../../../../docs/platform/platform-bridge.md#data-views) that the native part made, whose memory the app reads in place: with `VarnDataView(length:)` in Swift, `VarnDataView.allocate` in Kotlin, `context.VarnDataView.allocate` in JavaScript and `newView` of `HaylenNativeApi` in C++. Another size fails with the code `invalidParams`.
+Fills a frame of `width` by `height` RGBA pixels, from 1 to 2048, whose colors move with the index of the frame, the way a camera hands over its frames, and answers with `{frame, width, height, index, language}`. The value `frame` is a [data view](../../../../docs/platform/platform-bridge.md#data-views) that the native part made, whose memory the app reads in place: with `VarnDataView(length:)` in Swift, `VarnDataView.allocate` in Kotlin, `context.VarnDataView.allocate` in JavaScript and `allocate` of `haylen.platform.DataViews` in C++. Another size fails with the code `invalidParams`.
 
 ```lua
 local async = require('async')
@@ -236,7 +234,7 @@ end)
 
 ### demo.setTickingAsync(enabled)
 
-Starts or stops the native timer that sends `tick` every `tickInterval` seconds, and answers with `{enabled, interval}`. Swift runs a `Timer` on the main run loop, Kotlin posts to the main `Handler`, JavaScript uses `setInterval` and C++ a thread of the library.
+Starts or stops the native timer that sends `tick` every `tickInterval` seconds, and answers with `{enabled, interval}`. Swift runs a `Timer` on the main run loop, Kotlin posts to the main `Handler`, JavaScript uses `setInterval` and C++ a thread of the engine part.
 
 ### demo.onTick(listener)
 
@@ -251,7 +249,7 @@ demo.setTickingAsync(true)
 
 ### demo.burstAsync(count, ticks)
 
-Sends `count` events of the name `burst` 30 times per second for `ticks` ticks, each marked batched, and then `burstDone` with `{events, ticks, language}`, and answers at once with `{count, ticks, language}`. Swift sends from a `Timer`, Kotlin from the main `Handler`, JavaScript from `setInterval` and C++ from a thread of the library.
+Sends `count` events of the name `burst` 30 times per second for `ticks` ticks, each marked batched, and then `burstDone` with `{events, ticks, language}`, and answers at once with `{count, ticks, language}`. Swift sends from a `Timer`, Kotlin from the main `Handler`, JavaScript from `setInterval` and C++ from a thread of the engine part.
 
 ### demo.onBurst(listener), demo.onBurstDone(listener)
 
@@ -271,7 +269,7 @@ demo.burstAsync(100, 30)
 
 ### demo.startVideoAsync(), demo.stopVideoAsync(), demo.videoStream()
 
-The method `startVideo` opens the video stream `island` and draws the picture into it 30 times per second with its waves moving and its sun floating, and answers with `{width, height, fps, format, language}`: BGRA frames of 320 by 180 pixels from a thread of the library on the desktops, BGRA `CVPixelBuffer`s of 320 by 180 pixels drawn with CoreGraphics on a dispatch queue on Apple platforms, RGBA `Bitmap`s of 320 by 180 pixels drawn with a `Canvas` on a `HandlerThread` on Android, and a `<canvas>` of 320 by 180 pixels that the video stream of `context.openVideoStream` copies on the web. The method `stopVideo` stops the frames. The function `videoStream()` returns the [external texture](../../../../docs/lua-api/graphics.md#externaltexture) of the video stream, or `nil` until the native part opened it.
+The method `startVideo` opens the video stream `island` and draws the picture into it 30 times per second with its waves moving and its sun floating, and answers with `{width, height, fps, format, language}`: BGRA frames of 320 by 180 pixels from a thread of the engine part on the desktops, BGRA `CVPixelBuffer`s of 320 by 180 pixels drawn with CoreGraphics on a dispatch queue on Apple platforms, RGBA `Bitmap`s of 320 by 180 pixels drawn with a `Canvas` on a `HandlerThread` on Android, and a `<canvas>` of 320 by 180 pixels that the video stream of `context.openVideoStream` copies on the web. The method `stopVideo` stops the frames. The function `videoStream()` returns the [external texture](../../../../docs/lua-api/graphics.md#externaltexture) of the video stream, or `nil` until the native part opened it.
 
 ```lua
 local async = require('async')
@@ -302,7 +300,7 @@ scene.push({
 
 ### demo.startToneAsync(frequency), demo.stopToneAsync(), demo.audioStream()
 
-The method `startTone` opens the audio stream `tone` and synthesizes a sine wave of `frequency` hertz into it a tenth of a second ahead of the clock, and answers with `{frequency, sampleRate, channels, format, language}`: 16-bit mono samples at 44100 Hz from a thread of the library on the desktops, mono floats at 44100 Hz from a dispatch queue on Apple platforms and from a `HandlerThread` on Android, and `Float32Array` blocks at 44100 Hz from a timer of the page on the web. The method `stopTone` stops the samples. The function `audioStream()` returns the [audio stream](../../../../docs/lua-api/bridge.md#audiostream), or `nil` until the native part opened it.
+The method `startTone` opens the audio stream `tone` and synthesizes a sine wave of `frequency` hertz into it a tenth of a second ahead of the clock, and answers with `{frequency, sampleRate, channels, format, language}`: 16-bit mono samples at 44100 Hz from a thread of the engine part on the desktops, mono floats at 44100 Hz from a dispatch queue on Apple platforms and from a `HandlerThread` on Android, and `Float32Array` blocks at 44100 Hz from a timer of the page on the web. The method `stopTone` stops the samples. The function `audioStream()` returns the [audio stream](../../../../docs/lua-api/bridge.md#audiostream), or `nil` until the native part opened it.
 
 ```lua
 local async = require('async')
@@ -340,7 +338,7 @@ end)
 
 ### demo.onLoaded(listener)
 
-The native part sends `loaded` with `{language, platform}` retained when it loads, once per process, before any Lua runs on Apple platforms, Android and the web, and when the Lua API loads the C++ library on the desktops. The first listener of the process receives it however late it connects, and an app that restarted in the same process does not receive it again.
+The native part sends `loaded` with `{language, platform}` retained when it loads, once per process, before any Lua runs on Apple platforms, Android and the web, and when the engine starts the engine part on the desktops. The first listener of the process receives it however late it connects, and an app that restarted in the same process does not receive it again.
 
 ```lua
 local demo = require('native-demo')
@@ -496,7 +494,7 @@ end)
 
 ### demo.requirementCheckAsync()
 
-Calls a method whose native part needs something that the plugin leaves out of its contributions on purpose, to show how a plugin checks its [requirements](../../../../docs/platform/plugins.md#requirements). On Android it needs the permission `android.permission.READ_CONTACTS`, which the manifest of its module never declares, on Apple platforms the usage description `NSContactsUsageDescription`, which the `infoPlist` of its `plugin.json` never gives, and on the web the Contact Picker API `navigator.contacts` in a secure context, which only browsers of phones offer. The call fails with the code `unsupported` and `data.missing` lists what is missing as `{kind, name, file, snippet}`, while the log tells once what is missing and how to add it. A web requirement has no file of a project, so its `file` and `snippet` are empty. An app that brings the requirement through `haylen.json`, and a phone browser with the API, get `{met, language}` instead, and the desktops, whose C++ library checks no requirements, answer with the code `noHandler`.
+Calls a method whose native part needs something that the plugin leaves out of its contributions on purpose, to show how a plugin checks its [requirements](../../../../docs/platform/plugins.md#requirements). On Android it needs the permission `android.permission.READ_CONTACTS`, which the manifest of its module never declares, on Apple platforms the usage description `NSContactsUsageDescription`, which the `infoPlist` of its `plugin.json` never gives, and on the web the Contact Picker API `navigator.contacts` in a secure context, which only browsers of phones offer. The call fails with the code `unsupported` and `data.missing` lists what is missing as `{kind, name, file, snippet}`, while the log tells once what is missing and how to add it. A web requirement has no file of a project, so its `file` and `snippet` are empty. An app that brings the requirement through `haylen.json`, and a phone browser with the API, get `{met, language}` instead, and the desktops, whose engine part checks no requirements, answer with the code `noHandler`.
 
 ```lua
 local async = require('async')
@@ -516,7 +514,7 @@ end)
 
 ### demo.dependencyAsync(text)
 
-The plugin names the plugin [`native-base`](../native-base/README.md) in the `dependencies` of its `plugin.json`, so the app lists both and the tooling loads `native-base` first. The method `dependency` calls the helper of `native-base` directly from the native part of this plugin and answers with `{text, language}`, the text that the helper wrote. Swift calls `NativeBase.describe(_:)`, since the Apple sources of every plugin compile into the one app target. Kotlin calls `NativeBase.describe` of the package `com.haylen.plugins.nativebase`, since the Android backend adds the module of `native-base` to the module of this plugin as an `api` dependency. JavaScript imports `describe` from `haylen-plugin:native-base`, which the page maps to the module of `native-base`. The C++ library of the desktops is a program of its own that reaches another plugin only through Lua, so it answers with the code `noHandler`.
+The plugin names the plugin [`native-base`](../native-base/README.md) in the `dependencies` of its `plugin.json`, so the app lists both and the tooling loads `native-base` first. The method `dependency` calls the helper of `native-base` directly from the native part of this plugin and answers with `{text, language}`, the text that the helper wrote. Swift calls `NativeBase.describe(_:)`, since the Apple sources of every plugin compile into the one app target. Kotlin calls `NativeBase.describe` of the package `com.haylen.plugins.nativebase`, since the Android backend adds the module of `native-base` to the module of this plugin as an `api` dependency. JavaScript imports `describe` from `haylen-plugin:native-base`, which the page maps to the module of `native-base`. The desktop half of the engine part reaches another plugin only through Lua, so the desktops answer with the code `noHandler`.
 
 ```lua
 local async = require('async')
@@ -540,7 +538,7 @@ demo.onUrlOpened(function(opened) print('Opened', opened.url) end)
 
 ### demo.onLastError(listener)
 
-The native part receives every error that stops the app, through `appDidFail(with:)` on Apple platforms, `onAppError` on Android, `context.onAppError` on the web and `registerErrorHandler` of `HaylenNativeApi` on the desktops, and keeps its message. When the next app of the process loads the Lua API, which sends `start`, the native part sends `lastError` retained with `{message, file, line, language}`, so an app restarted from its error screen learns why the one before it stopped.
+The native part receives every error that stops the app, through `appDidFail(with:)` on Apple platforms, `onAppError` on Android, `context.onAppError` on the web and the event `AppErrorRaised` of `haylen.core.Events` on the desktops, and keeps its message. When the next app of the process loads the Lua API, which sends `start`, the native part sends `lastError` retained with `{message, file, line, language}`, so an app restarted from its error screen learns why the one before it stopped.
 
 ```lua
 local demo = require('native-demo')
@@ -554,7 +552,7 @@ The functions below stand in for the SDKs that real plugins bring. Each answers 
 
 ### demo.startCamera(facing), demo.stopCameraAsync(), demo.cameraStream(), demo.takePhotoAsync()
 
-Starts the camera once the person allowed it, and returns `{width, height, facing, language}` inside a task once frames flow, as [the prompts of the system](#the-prompts-of-the-system) describe. The native part pushes its frames into the video stream `camera`, which `demo.cameraStream()` returns, and `takePhoto` answers with `{jpeg, width, height, language}`, the newest frame as the bytes of a JPEG file. A device without a camera, Apple TV and the desktops of the C++ library fail with `unsupported`, a refusal of the person with `denied`, and `takePhoto` without a camera with `cameraOff`.
+Starts the camera once the person allowed it, and returns `{width, height, facing, language}` inside a task once frames flow, as [the prompts of the system](#the-prompts-of-the-system) describe. The native part pushes its frames into the video stream `camera`, which `demo.cameraStream()` returns, and `takePhoto` answers with `{jpeg, width, height, language}`, the newest frame as the bytes of a JPEG file. A device without a camera, Apple TV and the desktops fail with `unsupported`, a refusal of the person with `denied`, and `takePhoto` without a camera with `cameraOff`.
 
 Without `facing`, the default camera of the system starts: `AVCaptureDevice.default(for:)` on Apple platforms, the first camera that Camera2 lists on Android and the camera that the browser picks on the web. The argument `facing`, `'front'` or `'back'`, asks for the camera that faces that way, and only that one: Android picks it by `LENS_FACING`, Apple platforms by the `position` of the wide angle camera and the web with the exact `facingMode` `'user'` or `'environment'`. A device without a camera that faces that way fails with `unsupported` and a sentence that names the facing, such as `This device has no camera that faces front.`, instead of starting another camera. The cameras of a Mac, the persona camera of visionOS and the webcams of computers tell no facing, so there only the default camera starts. The field `facing` of the answer is the way that the system says the camera that started faces, `'front'`, `'back'` or `'unspecified'`, and any other value of the argument raises an error.
 
@@ -610,7 +608,7 @@ end)
 
 ### demo.shareAsync(text, url), demo.openAppAsync(kind)
 
-The call `share` opens the share sheet of the platform with the text and the url, which may be `nil`, and answers with `{shared, language}`, where `shared` tells whether the person shared, or is `nil` on Android, whose share sheet tells nothing. The call `openApp` opens the settings of the app for `'settings'`, a map app at a place for `'maps'` and a new message of the mail app for `'mail'`, and answers with `{opened, language}`. A web page cannot open the settings, and the C++ library opens no map app on Windows and Linux, which fail with `unsupported`.
+The call `share` opens the share sheet of the platform with the text and the url, which may be `nil`, and answers with `{shared, language}`, where `shared` tells whether the person shared, or is `nil` on Android, whose share sheet tells nothing. The call `openApp` opens the settings of the app for `'settings'`, a map app at a place for `'maps'` and a new message of the mail app for `'mail'`, and answers with `{opened, language}`. A web page cannot open the settings, and the engine part opens no map app on Windows and Linux, which fail with `unsupported`.
 
 ```lua
 local demo = require('native-demo')
@@ -621,7 +619,7 @@ demo.openAppAsync('mail')
 
 ### demo.productsAsync(), demo.purchaseAsync(productId, options), demo.restorePurchasesAsync(), demo.onPurchaseUpdated(listener)
 
-The fake store lists three products, `coins.small` and `coins.large`, which the person buys again and again, and `ads.remove`, which the device keeps, each `{id, title, description, price, currency, kind}`. The screen `purchase` shows a sheet with the product and answers with `{productId, transactionId, receipt, language}` once the person buys it, or fails with `cancelled`, and `restorePurchases` answers with the kept purchases, each `{productId, transactionId}`. Every purchase and every restored one sends `purchaseUpdated` with `{productId, transactionId, state, language}`, where `state` is `'purchased'` or `'restored'`. Nothing is charged. The device keeps the purchases in `UserDefaults`, `SharedPreferences` and the local storage of the page, and the C++ library for the life of the process.
+The fake store lists three products, `coins.small` and `coins.large`, which the person buys again and again, and `ads.remove`, which the device keeps, each `{id, title, description, price, currency, kind}`. The screen `purchase` shows a sheet with the product and answers with `{productId, transactionId, receipt, language}` once the person buys it, or fails with `cancelled`, and `restorePurchases` answers with the kept purchases, each `{productId, transactionId}`. Every purchase and every restored one sends `purchaseUpdated` with `{productId, transactionId, state, language}`, where `state` is `'purchased'` or `'restored'`. Nothing is charged. The device keeps the purchases in `UserDefaults`, `SharedPreferences` and the local storage of the page, and the engine part for the life of the process.
 
 ```lua
 local async = require('async')

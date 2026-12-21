@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3c242e2e779d846fd713180e2035a4b97c5b447838cf350ba7cab13b60b7634a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b29e00945dcc14952238709d01c909b5ba8f45ee2d8e1b2a1405a6369a8c5ac3`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -893,7 +893,7 @@ typedef struct HaylenPlatformDesktopLimits {
 // The id of the type of `HaylenPlatformDesktopLimits`, the hash of `haylen.platform.Desktop.Limits`.
 static const uint64_t HAYLEN_PLATFORM_DESKTOP_LIMITS_TYPE = 0x410B279E8D23BEE3ULL;
 
-// The window of the app for native libraries that open windows of their own over it, as `HaylenNativeWindow` of `HaylenNative.h` describes for each platform.
+// The window of the app for the engine parts of plugins that open windows of their own over it. On macOS `handle` is the address of the `NSWindow` of the app, which Objective-C reads back with a `__bridge` cast, and `display` is 0. On Windows `handle` is the `HWND` of the app and `display` is 0. On Linux `handle` is the X11 `Window` of the app and `display` is the address of the `Display` of the connection of the engine, which belongs to the frame thread, so a part that runs a window of its own opens its own connection, where the id names the same window, since X11 ids belong to the server.
 typedef struct HaylenPlatformDesktopNativeWindow {
     HaylenStruct header;
     uint64_t handle;
@@ -1499,7 +1499,7 @@ typedef struct HaylenPlatformAudioRouteTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeCallsTable`.
 static const char HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE[] = "haylen.platform.NativeCalls";
 
-// The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn.
+// The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the handlers of `haylen.platform.BridgeHandlers` had their turn.
 typedef struct HaylenPlatformNativeCallsTable {
     // Returns the plugins whose native part the platform loaded, which stay valid until the next call.
     HaylenResult (*getPlugins)(void* self, HaylenPlatformNativeCallsPlugins* result, HaylenError* error);
@@ -1525,7 +1525,7 @@ typedef struct HaylenPlatformScreensTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeRepliesTable`.
 static const char HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE[] = "haylen.platform.NativeReplies";
 
-// What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.
+// What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that engine parts keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.
 typedef struct HaylenPlatformNativeRepliesTable {
     // Answers a call of `haylen.platform.NativeCalls`.
     HaylenResult (*resolve)(void* self, const HaylenPlatformNativeRepliesReply* reply, HaylenError* error);
@@ -1659,7 +1659,7 @@ typedef struct HaylenPlatformDesktopTable {
     void (*watchWindow)(void* self);
     // Reads what happened to the window since the last frame, before every frame of the app.
     void (*updateWindow)(void* self);
-    // Returns the window of the app for native libraries.
+    // Returns the window of the app for the engine parts of plugins.
     void (*getNativeWindow)(void* self, HaylenPlatformDesktopNativeWindow* result);
 } HaylenPlatformDesktopTable;
 

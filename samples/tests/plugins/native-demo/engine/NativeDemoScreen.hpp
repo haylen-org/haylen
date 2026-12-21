@@ -5,7 +5,7 @@
 #include <optional>
 #include <string>
 
-#include "haylen/platform/native/HaylenNative.h"
+#include "NativeDemoServices.hpp"
 
 namespace native_demo {
 
@@ -25,7 +25,7 @@ class NativeDemoScreen final {
     };
 
     // Opens the window of the screen on the frame thread, or ends the screen with a failure when the app has no window.
-    static void open(const HaylenNativeApi& api, std::uint64_t screen, Content content);
+    static void open(const NativeDemoServices& services, std::uint64_t screen, Content content);
 
     // Closes the window of a screen that the app gave up, which ends the screen with the code `cancelled`.
     static void cancel(std::uint64_t screen);

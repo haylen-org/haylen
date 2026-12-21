@@ -48,7 +48,7 @@ void DesktopService::updateWindow() noexcept {
 }
 
 DesktopClient::NativeWindow DesktopService::getNativeWindow() noexcept {
-    return ContractDesktop::write(functions.nativeWindow());
+    return functions.nativeWindow();
 }
 
 } // namespace haylen::platform

@@ -12,7 +12,7 @@
 
 namespace haylen::platform {
 
-// A C function pointer that native code may call from any thread and that runs a function of the app on the frame thread through the receiver of its link. It copies the arguments, so the Lua function may run after native code returned. The native API of the process keeps it until `NativeApi::releaseCallback`, because native code may still call it after the app stopped, when the call does nothing.
+// A C function pointer that native code may call from any thread and that runs a function of the app on the frame thread through the receiver of its link. It copies the arguments, so the Lua function may run after native code returned. The native libraries of the process keep it until `NativeLibraries::releaseCallback`, because native code may still call it after the app stopped, when the call does nothing.
 class NativeCallback final {
   public:
     enum class Thread : std::uint8_t {

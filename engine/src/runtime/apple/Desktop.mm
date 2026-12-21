@@ -2,6 +2,7 @@
 
 #if TARGET_OS_OSX
 #include <algorithm>
+#include <cstdint>
 #include <utility>
 
 #include "haylen/math/Geometry2D.hpp"
@@ -195,8 +196,8 @@ void Desktop::watch() {
     // clang-format on
 }
 
-HaylenNativeWindow Desktop::getNativeWindow() {
-    return {.handle = NativeWindow::getHandle(), .display = nullptr};
+DesktopClient::NativeWindow Desktop::getNativeWindow() {
+    return {.handle = reinterpret_cast<std::uintptr_t>(NativeWindow::getHandle()), .display = 0};
 }
 
 void Desktop::update() {

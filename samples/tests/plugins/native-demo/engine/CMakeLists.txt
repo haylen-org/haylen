@@ -1,10 +1,32 @@
-# The engine part of the Native Demo plugin, a plugin of the engine contract that every app of the plugin links in and that the desktop player and "haylen-headless" load as a library. The tooling builds the target "haylen-plugin-native-demo" against the SDK of the engine, whose target "haylen::native" gives it the headers of the contract.
+# The engine part of the Native Demo plugin, a plugin of the engine contract that every app of the plugin links in and that the desktop player and "haylen-headless" load as a library. The tooling builds the target "haylen-plugin-native-demo" against the SDK of the engine, whose target "haylen::native" gives it the headers of the contract and nlohmann/json. Its desktop half answers the methods and screens of the plugin on macOS, Windows and Linux, with the confirm screen in Objective-C++ with AppKit on macOS, Win32 on Windows and Xlib on Linux, and the other systems take the half of the folder "unavailable", since the native part of the plugin in the language of each of them answers there.
 cmake_minimum_required(VERSION 3.28...4.4)
 project(native-demo-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-native-demo NativeDemoEngine.cpp Contract.cpp HeldCallback.cpp LobbyData.cpp LoopbackPeer.cpp LoopbackTransport.cpp MemoryLobby.cpp MemoryMatchmaker.cpp)
+add_library(haylen-plugin-native-demo NativeDemoEngine.cpp NativeDemoServices.cpp Contract.cpp HeldCallback.cpp LobbyData.cpp LoopbackPeer.cpp LoopbackTransport.cpp MemoryLobby.cpp MemoryMatchmaker.cpp)
+target_include_directories(haylen-plugin-native-demo PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(haylen-plugin-native-demo PRIVATE haylen::native)
 target_compile_features(haylen-plugin-native-demo PRIVATE cxx_std_20)
-set_target_properties(haylen-plugin-native-demo PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+set_target_properties(haylen-plugin-native-demo PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden OBJCXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+
+if(NOT HAYLEN_DESKTOP)
+  target_sources(haylen-plugin-native-demo PRIVATE unavailable/NativeDemoDesktop.cpp)
+  return()
+endif()
+
+find_package(Threads REQUIRED)
+target_sources(haylen-plugin-native-demo PRIVATE NativeDemoDesktop.cpp NativeDemoPicture.cpp NativeDemoPng.cpp NativeDemoStore.cpp)
+target_link_libraries(haylen-plugin-native-demo PRIVATE Threads::Threads)
+if(HAYLEN_PLATFORM STREQUAL "macos")
+  enable_language(OBJCXX)
+  target_sources(haylen-plugin-native-demo PRIVATE NativeDemoScreen.mm)
+  set_source_files_properties(NativeDemoScreen.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+  target_link_libraries(haylen-plugin-native-demo PRIVATE "-framework AppKit")
+else()
+  target_sources(haylen-plugin-native-demo PRIVATE NativeDemoScreen.cpp)
+endif()
+if(HAYLEN_PLATFORM STREQUAL "linux")
+  find_package(X11 REQUIRED)
+  target_link_libraries(haylen-plugin-native-demo PRIVATE X11::X11)
+endif()

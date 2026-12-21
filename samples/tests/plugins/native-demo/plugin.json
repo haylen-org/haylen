@@ -12,7 +12,6 @@
         "android": {"module": "android", "class": "com.haylen.plugins.nativedemo.NativeDemoPlugin"},
         "web": {"module": "web/native-demo.js"}
     },
-    "native": {"native-demo": {"cmake": "native", "platforms": ["macos", "windows", "linux"]}},
     "dependencies": {"native-base": "1.0.0"},
     "parameters": {
         "greeting": {"type": "string", "default": "Hello from the native demo", "description": "Text of the native banner."},

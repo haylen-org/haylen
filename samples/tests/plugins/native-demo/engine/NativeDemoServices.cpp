@@ -1,0 +1,247 @@
+#include "NativeDemoServices.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace native_demo {
+
+void NativeDemoServices::require(std::span<HaylenServiceRequirement, kRequirementCount> requirements) {
+    const std::array<std::pair<const char*, HaylenObject*>, kRequirementCount> services{{
+        {HAYLEN_CORE_TYPES_SERVICE, &types},
+        {HAYLEN_CORE_EVENTS_SERVICE, &events},
+        {HAYLEN_CORE_LIFETIMES_SERVICE, &lifetimes},
+        {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &handlers},
+        {HAYLEN_PLATFORM_SCREEN_OPENERS_SERVICE, &openers},
+        {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &replies},
+        {HAYLEN_PLATFORM_STREAMS_SERVICE, &streams},
+        {HAYLEN_PLATFORM_DATA_VIEWS_SERVICE, &views},
+        {HAYLEN_PLATFORM_DESKTOP_SERVICE, &desktop},
+        {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &calls},
+    }};
+    for (std::size_t index = 0; index < services.size(); ++index) {
+        requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
+    }
+
+    // Only a desktop has a window, and only a platform with native parts in a language of its own answers calls in them.
+    requirements[8].flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    requirements[9].flags = HAYLEN_REQUIREMENT_OPTIONAL;
+}
+
+bool NativeDemoServices::hasPlatformPart() const {
+    if (calls.table == nullptr) {
+        return false;
+    }
+
+    HaylenPlatformNativeCallsPlugins plugins{};
+    plugins.header.type = HAYLEN_PLATFORM_NATIVE_CALLS_PLUGINS_TYPE;
+    if (static_cast<const HaylenPlatformNativeCallsTable*>(calls.table)->getPlugins(calls.self, &plugins, nullptr) != HAYLEN_RESULT_OK) {
+        return false;
+    }
+
+    const std::span ids(plugins.ids, plugins.idsCount);
+    return std::ranges::any_of(ids, [](HaylenString id) { return std::string_view(id.data, id.size) == "native-demo"; });
+}
+
+HaylenResult NativeDemoServices::start(HaylenError* error) {
+    HaylenCoreLifetimesOptions options{};
+    options.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
+    return static_cast<const HaylenCoreLifetimesTable*>(lifetimes.table)->create(lifetimes.self, &options, &owner, error);
+}
+
+void NativeDemoServices::stop() {
+    static_cast<const HaylenCoreLifetimesTable*>(lifetimes.table)->end(lifetimes.self, std::exchange(owner, 0));
+}
+
+HaylenResult NativeDemoServices::add(std::span<const std::string_view> methods, std::span<const std::string_view> screens, Parts parts, HaylenError* error) const {
+    HaylenHandle handle = 0;
+    const auto* handlerTable = static_cast<const HaylenPlatformBridgeHandlersTable*>(handlers.table);
+    for (const std::string_view method : methods) {
+        const HaylenResult added = handlerTable->add(handlers.self, text(method), parts.handler, owner, &handle, error);
+        if (added != HAYLEN_RESULT_OK) {
+            return added;
+        }
+    }
+
+    const auto* openerTable = static_cast<const HaylenPlatformScreenOpenersTable*>(openers.table);
+    for (const std::string_view screen : screens) {
+        const HaylenResult added = openerTable->add(openers.self, text("native-demo"), text(screen), parts.opener, owner, &handle, error);
+        if (added != HAYLEN_RESULT_OK) {
+            return added;
+        }
+    }
+
+    return HAYLEN_RESULT_OK;
+}
+
+// The part reads the message, the file and the line of each error through the type registry, as it reads every event of the engine.
+HaylenResult NativeDemoServices::listenToErrors(HaylenCallback listener, HaylenError* error) {
+    const auto* registry = static_cast<const HaylenCoreTypesTable*>(types.table);
+    std::uint32_t type = 0;
+    const HaylenResult found = registry->find(types.self, text("AppErrorRaised"), &type, error);
+    if (found != HAYLEN_RESULT_OK) {
+        return found;
+    }
+
+    constexpr std::array<std::string_view, 3> names{"message", "file", "line"};
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        const HaylenResult property = registry->findProperty(types.self, type, text(names[index]), &errorProperties[index], error);
+        if (property != HAYLEN_RESULT_OK) {
+            return property;
+        }
+    }
+
+    HaylenCoreEventsListenOptions options{};
+    options.header.type = HAYLEN_CORE_EVENTS_LISTEN_OPTIONS_TYPE;
+    options.owner = owner;
+    return static_cast<const HaylenCoreEventsTable*>(events.table)->listen(events.self, type, listener, &options, error);
+}
+
+NativeDemoServices::AppError NativeDemoServices::readError(const HaylenStruct* arguments) const {
+    const auto* delivery = reinterpret_cast<const HaylenCoreEventsDelivery*>(arguments);
+    HaylenVariant line{};
+    const auto* registry = static_cast<const HaylenCoreTypesTable*>(types.table);
+    const bool read = registry->read(types.self, delivery->event, errorProperties[2], &line, nullptr) == HAYLEN_RESULT_OK && line.kind == HAYLEN_VARIANT_INTEGER;
+    return {.message = readText(delivery->event, errorProperties[0]), .file = readText(delivery->event, errorProperties[1]), .line = read ? line.value.integer : 0};
+}
+
+void NativeDemoServices::resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers) const {
+    HaylenPlatformNativeRepliesReply reply{};
+    reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
+    reply.id = call;
+    reply.ok = ok;
+    reply.value = text(json);
+    reply.buffers = buffers.data();
+    reply.buffersCount = buffers.size();
+    static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->resolve(replies.self, &reply, nullptr);
+}
+
+void NativeDemoServices::emit(std::string_view event, std::string_view json, bool retain, bool batched) const {
+    HaylenPlatformNativeRepliesEvent sent{};
+    sent.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
+    sent.name = text(event);
+    sent.payload = text(json);
+    sent.retain = retain;
+    sent.batched = batched;
+    sent.keep = retain;
+    static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->emit(replies.self, &sent, nullptr);
+}
+
+void NativeDemoServices::finishScreen(std::uint64_t screen, bool ok, std::string_view json) const {
+    HaylenPlatformNativeRepliesReply reply{};
+    reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
+    reply.id = screen;
+    reply.ok = ok;
+    reply.value = text(json);
+    static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->finishScreen(replies.self, &reply, nullptr);
+}
+
+HaylenPlatformDesktopNativeWindow NativeDemoServices::getWindow() const {
+    HaylenPlatformDesktopNativeWindow window{};
+    window.header.type = HAYLEN_PLATFORM_DESKTOP_NATIVE_WINDOW_TYPE;
+    if (desktop.table != nullptr) {
+        static_cast<const HaylenPlatformDesktopTable*>(desktop.table)->getNativeWindow(desktop.self, &window);
+    }
+
+    return window;
+}
+
+std::optional<HaylenObject> NativeDemoServices::openVideo(std::string_view name, std::uint32_t format, std::uint32_t width, std::uint32_t height) const {
+    HaylenPlatformStreamsVideoOptions options{};
+    options.header.type = HAYLEN_PLATFORM_STREAMS_VIDEO_OPTIONS_TYPE;
+    options.plugin = text("native-demo");
+    options.name = text(name);
+    options.format = format;
+    options.width = width;
+    options.height = height;
+    HaylenObject stream{};
+    if (static_cast<const HaylenPlatformStreamsTable*>(streams.table)->openVideo(streams.self, &options, &stream, nullptr) != HAYLEN_RESULT_OK) {
+        return std::nullopt;
+    }
+
+    return stream;
+}
+
+std::optional<HaylenObject> NativeDemoServices::openAudio(std::string_view name, std::uint32_t sampleRate, std::uint32_t channels, std::uint32_t format, std::uint32_t capacity) const {
+    HaylenPlatformStreamsAudioOptions options{};
+    options.header.type = HAYLEN_PLATFORM_STREAMS_AUDIO_OPTIONS_TYPE;
+    options.plugin = text("native-demo");
+    options.name = text(name);
+    options.sampleRate = sampleRate;
+    options.channels = channels;
+    options.format = format;
+    options.capacity = capacity;
+    HaylenObject stream{};
+    if (static_cast<const HaylenPlatformStreamsTable*>(streams.table)->openAudio(streams.self, &options, &stream, nullptr) != HAYLEN_RESULT_OK) {
+        return std::nullopt;
+    }
+
+    return stream;
+}
+
+void NativeDemoServices::pushVideo(HaylenObject stream, std::span<const std::uint8_t> pixels, std::uint32_t width, std::uint32_t height, std::uint32_t stride, double timestamp) {
+    HaylenPlatformVideoStreamFrame frame{};
+    frame.header.type = HAYLEN_PLATFORM_VIDEO_STREAM_FRAME_TYPE;
+    frame.pixels = {.data = pixels.data(), .size = pixels.size()};
+    frame.width = width;
+    frame.height = height;
+    frame.stride = stride;
+    frame.timestamp = timestamp;
+    static_cast<const HaylenPlatformVideoStreamTable*>(stream.table)->push(stream.self, &frame, nullptr);
+}
+
+void NativeDemoServices::pushAudio(HaylenObject stream, std::span<const std::int16_t> samples) {
+    std::uint64_t frames = 0;
+    const HaylenBytes bytes{.data = samples.data(), .size = samples.size_bytes()};
+    static_cast<const HaylenPlatformAudioStreamTable*>(stream.table)->push(stream.self, bytes, &frames, nullptr);
+}
+
+varn_dataview* NativeDemoServices::allocateView(std::uint64_t size) const {
+    varn_dataview* view = nullptr;
+    if (static_cast<const HaylenPlatformDataViewsTable*>(views.table)->allocate(views.self, size, &view, nullptr) != HAYLEN_RESULT_OK) {
+        return nullptr;
+    }
+
+    return view;
+}
+
+void NativeDemoServices::releaseView(varn_dataview* view) const {
+    static_cast<const HaylenPlatformDataViewsTable*>(views.table)->release(views.self, view, nullptr);
+}
+
+std::span<const std::uint8_t> NativeDemoServices::readView(varn_dataview* view) const {
+    HaylenBytes bytes{};
+    if (static_cast<const HaylenPlatformDataViewsTable*>(views.table)->read(views.self, view, &bytes, nullptr) != HAYLEN_RESULT_OK) {
+        return {};
+    }
+
+    return {static_cast<const std::uint8_t*>(bytes.data), bytes.size};
+}
+
+void NativeDemoServices::writeView(varn_dataview* view, std::uint64_t offset, std::span<const std::byte> bytes) const {
+    static_cast<const HaylenPlatformDataViewsTable*>(views.table)->write(views.self, view, offset, {.data = bytes.data(), .size = bytes.size()}, nullptr);
+}
+
+std::string NativeDemoServices::getToken(varn_dataview* view) const {
+    HaylenString token{};
+    if (static_cast<const HaylenPlatformDataViewsTable*>(views.table)->getToken(views.self, view, &token, nullptr) != HAYLEN_RESULT_OK) {
+        return {};
+    }
+
+    return {token.data, token.size};
+}
+
+HaylenString NativeDemoServices::text(std::string_view value) noexcept {
+    return {value.data(), value.size()};
+}
+
+std::string NativeDemoServices::readText(HaylenInstance event, std::uint32_t property) const {
+    HaylenVariant value{};
+    const auto* registry = static_cast<const HaylenCoreTypesTable*>(types.table);
+    if (registry->read(types.self, event, property, &value, nullptr) != HAYLEN_RESULT_OK || value.kind != HAYLEN_VARIANT_STRING) {
+        return {};
+    }
+
+    return {value.value.string.data, value.value.string.size};
+}
+
+} // namespace native_demo

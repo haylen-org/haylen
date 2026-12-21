@@ -39,11 +39,11 @@ Each of them lists the plugin in the `plugins` section of `haylen.json`. The val
 | iOS, iPadOS, Mac Catalyst, tvOS, visionOS, macOS | `apple/{{NAME}}Plugin.swift` | None. |
 | Android | The library module in `android/` | None. |
 | Web | `web/{{ID}}.js` | None. |
-| Windows, Linux, and macOS in the desktop player | The C++ library of `native/`, which `native` of `plugin.json` declares | None. The backend builds the library with CMake against the installed SDK of the engine and places it next to the app, and the Lua API loads it. |
+| Windows, Linux, and macOS in the desktop player | The engine part of `engine/` | None. The backend builds the engine part with CMake against the installed SDK of the engine, and the app links it in or the desktop player loads it. |
 
 ## Engine part
 
-The CMake project of `engine/` is the engine part of the plugin, a plugin of the engine contract that `parts.engine` of `plugin.json` declares with its entry `haylen_plugin_{{SYMBOL}}`. Every app of the plugin links it in on every platform, and the desktop player loads it as a library. It hooks the update stage of the frame and writes a line to the log once the first frame of each engine updated. It reaches the engine through the plugin contract alone, so `haylen plugin package` ships it as prebuilt binaries for each target instead of its source:
+The CMake project of `engine/` is the engine part of the plugin, a plugin of the engine contract that `parts.engine` of `plugin.json` declares with its entry `haylen_plugin_{{SYMBOL}}`. Every app of the plugin links it in on every platform, and the desktop player loads it as a library. It adds the handler of `{{ID}}.echo` to `haylen.platform.BridgeHandlers` wherever `getPlugins` of `haylen.platform.NativeCalls` lists no native part of the plugin, which are the desktop player and the Windows and Linux apps, so the C++ of the plugin answers there through the contract, as the native part of each other platform does. It also hooks the update stage of the frame and writes a line to the log once the first frame of each engine updated. It reaches the engine through the plugin contract alone, so `haylen plugin package` ships it as prebuilt binaries for each target instead of its source:
 
 ```sh
 haylen plugin package path/to/{{ID}} --target ios --target android --output path/to/{{ID}}-release

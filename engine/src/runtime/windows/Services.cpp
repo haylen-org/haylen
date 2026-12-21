@@ -170,8 +170,8 @@ std::unique_ptr<NativeVideoDecoder> Services::openVideo(std::shared_ptr<io::Pack
     return std::make_unique<VideoDecoder>(std::move(file), path);
 }
 
-HaylenNativeWindow Services::getNativeWindow() {
-    return {.handle = NativeWindow::getHandle(), .display = nullptr};
+DesktopClient::NativeWindow Services::getNativeWindow() {
+    return {.handle = reinterpret_cast<std::uintptr_t>(NativeWindow::getHandle()), .display = 0};
 }
 
 } // namespace haylen::platform::windows

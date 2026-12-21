@@ -25,7 +25,7 @@ class BridgeRelay final {
     void resolve(std::uint64_t id, bool ok, std::string_view resultJson, std::vector<std::vector<std::byte>> buffers = {});
     void emit(std::string_view event, std::string_view payloadJson, std::vector<std::vector<std::byte>> buffers, const Bridge::EmitOptions& options);
 
-    // Sends the event like `emit`, or keeps it while no app runs for the bridge of the next app, up to `KeptEvents::kLimitPerName` of each name, so the events that native libraries send while the app launches or restarts reach it. Throws `std::invalid_argument` for a kept event whose JSON names a data view that is gone.
+    // Sends the event like `emit`, or keeps it while no app runs for the bridge of the next app, up to `KeptEvents::kLimitPerName` of each name, so the events that the native parts of plugins send while the app launches or restarts reach it. Throws `std::invalid_argument` for a kept event whose JSON names a data view that is gone.
     void emitOrKeep(KeptEvents::Event event);
 
     // The id of a new call of any bridge, unique in the whole process, so a restarted app never reuses the id of a call that is still in flight.
