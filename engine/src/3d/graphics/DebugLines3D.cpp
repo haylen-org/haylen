@@ -118,19 +118,18 @@ gpu::Device::Pipeline DebugLines3D::getPipeline(graphics::Device& device, graphi
     const gpu::Device::VertexBufferLayout layout{.stride = static_cast<int>(sizeof(Record)), .perInstance = true};
     std::array<gpu::Device::VertexAttribute, 4> attributes{};
     std::size_t attributeCount = 0;
-    const std::array<std::pair<std::string_view, gpu::Device::VertexAttribute>, 4> inputs{{
-        {"line_from", {.offset = static_cast<int>(offsetof(Record, from)), .format = gpu::Device::VertexFormat::Float3}},
-        {"line_to", {.offset = static_cast<int>(offsetof(Record, to)), .format = gpu::Device::VertexFormat::Float3}},
-        {"line_color", {.offset = static_cast<int>(offsetof(Record, color)), .format = gpu::Device::VertexFormat::UByte4Normalized}},
-        {"line_style", {.offset = static_cast<int>(offsetof(Record, style)), .format = gpu::Device::VertexFormat::Float2}},
-    }};
-    for (const auto& [input, attribute] : inputs) {
+    // clang-format off
+    const auto add = [&](std::string_view input, int offset, gpu::Device::VertexFormat format) {
         if (const std::optional<int> location = shader.findAttribute(device, name, input)) {
-            attributes[attributeCount] = attribute;
-            attributes[attributeCount].location = *location;
+            attributes[attributeCount] = {.location = *location, .offset = offset, .format = format};
             ++attributeCount;
         }
-    }
+    };
+    // clang-format on
+    add("line_from", static_cast<int>(offsetof(Record, from)), gpu::Device::VertexFormat::Float3);
+    add("line_to", static_cast<int>(offsetof(Record, to)), gpu::Device::VertexFormat::Float3);
+    add("line_color", static_cast<int>(offsetof(Record, color)), gpu::Device::VertexFormat::UByte4Normalized);
+    add("line_style", static_cast<int>(offsetof(Record, style)), gpu::Device::VertexFormat::Float2);
 
     const graphics::Shader::Program& program = shader.getProgram(device, name);
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
