@@ -1,16 +1,17 @@
 import dataclasses
 import json
+import re
 import zipfile
 from pathlib import Path
 
 import pytest
 
 from haylen.content.release_tool import ReleaseTool
-from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.repository import Repository
 from haylen.model.configuration import Configuration
-from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.web.web_backend import WebBackend
+from haylen.platforms.web.web_policy import WebPolicy
 from haylen.platforms.web.web_project import WebProject
 from haylen.platforms.web.web_runtime import WebRuntime
 from haylen.platforms.web.web_site import WebSite
@@ -148,9 +149,90 @@ class WebBackendTest:
         assert "--module" in minified["plugins/banner/banner.js"]
         assert "--module" not in minified["loader.js"]
 
-    def test_the_isolating_opener_policy_refuses_plugins_that_open_screens(self, fixture: DesktopFixture):
-        backend = WebBackend(fixture.context)
-        product = fixture.resolve(self.app(fixture), "web")
-        built = backend.build(backend.prepare(product, DesktopFixture.folders(product)))
-        with pytest.raises(InvalidOptionError, match='The plugins "banner" open screens'):
-            backend.run(built, LaunchRequest(None, True, "127.0.0.1", 0, 0, {"coop": "same-origin"}))
+    def test_the_site_carries_the_policy_the_scripts_and_the_methods_that_need_an_activation(self, fixture: DesktopFixture):
+        app = self.app(fixture, {"platforms": {"web": {"policy": {"permissionsPolicy": {"camera": ["self"]}}}}})
+        sdk = "https://sdk.example.com/sdk.js"
+        contributions = [
+            {"type": "web.script", "platforms": ["web"], "src": sdk, "integrity": "sha384-abc"},
+            {"type": "web.script", "platforms": ["web"], "file": "web/vendor/local.js"},
+            {"type": "web.policy", "platforms": ["web"], "values": {"contentSecurityPolicy": {"frame-src": ["https://ads.example.com"]}}},
+        ]
+        files = {"web/ads.js": "export default function load(context) {}\n", "web/vendor/local.js": "var local = 1;\n"}
+        fixture.plugin(app, "ads", ["web"], contributions, files, None, {"web": {"module": "web/ads.js", "userActivation": ["show"]}})
+        document = json.loads((app / "haylen.json").read_text(encoding="utf-8"))
+        document["plugins"]["ads"] = {}
+        (app / "haylen.json").write_text(json.dumps(document), encoding="utf-8")
+        product = fixture.resolve(app, "web")
+        project = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
+
+        listed = {entry["id"]: entry for entry in json.loads((project / "haylen-plugins.json").read_text(encoding="utf-8"))["plugins"]}
+        local = (project / "plugin-scripts" / "ads" / "web" / "vendor" / "local.js").read_bytes()
+        assert listed["ads"]["scripts"] == [{"src": sdk, "integrity": "sha384-abc"}, {"src": "plugin-scripts/ads/web/vendor/local.js", "integrity": WebProject.integrity(local)}]
+        assert listed["ads"]["userActivation"] == ["show"]
+
+        headers = json.loads((project / "headers.json").read_text(encoding="utf-8"))["headers"]
+        policy = headers["Content-Security-Policy"]
+        import_map = '{"imports":{"haylen-plugin:banner":"./plugins/banner/banner.js","haylen-plugin:ads":"./plugins/ads/ads.js"}}'
+        assert f"script-src 'self' 'wasm-unsafe-eval' {sdk} {WebPolicy.hash(import_map)};" in policy
+        assert policy.endswith("; frame-src 'self' https://ads.example.com")
+        assert headers["Permissions-Policy"] == "camera=(self)"
+        assert "Cross-Origin-Opener-Policy" not in headers
+        index = (project / "index.html").read_text(encoding="utf-8")
+        assert f'<script type="importmap">{import_map}</script>' in index
+        assert '<link rel="manifest" href="manifest.webmanifest">' in index
+        assert index.index('http-equiv="Content-Security-Policy"') < index.index("<script")
+
+    def test_two_plugins_that_load_one_script_with_different_hashes_stop_the_preparation(self, fixture: DesktopFixture):
+        app = self.app(fixture)
+        for plugin, integrity in (("first", "sha384-aaa"), ("second", "sha384-bbb")):
+            contribution = {"type": "web.script", "platforms": ["web"], "src": "https://sdk.example.com/sdk.js", "integrity": integrity}
+            fixture.plugin(app, plugin, ["web"], [contribution], {"web/main.js": "export default function load() {}\n"}, None, {"web": {"module": "web/main.js"}})
+        document = json.loads((app / "haylen.json").read_text(encoding="utf-8"))
+        document["plugins"] |= {"first": {}, "second": {}}
+        (app / "haylen.json").write_text(json.dumps(document), encoding="utf-8")
+        product = fixture.resolve(app, "web")
+        with pytest.raises(InvalidContributionError, match=r'"sha384-aaa" for "first".*"sha384-bbb" for "second"'):
+            WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product))
+
+    def test_the_site_holds_the_service_worker_the_manifest_and_the_well_known_files_of_its_plugins(self, fixture: DesktopFixture):
+        app = self.app(fixture, {"platforms": {"web": {"manifest": {"display": "fullscreen"}}}})
+        association = {"applinks": {"details": [{"appIDs": ["${team}.com.haylen.app.garden"], "components": [{"/": "/open/*"}]}]}}
+        contributions = [
+            {"type": "web.serviceWorker", "platforms": ["web"], "file": "web/push-worker.js"},
+            {"type": "web.manifest", "platforms": ["web"], "values": {"gcm_sender_id": "103953800507"}},
+            {"type": "web.wellKnownFile", "platforms": ["web"], "values": {"apple-app-site-association": association}},
+        ]
+        parameters = {"team": {"type": "string", "default": "ABCDE12345", "description": "The team."}}
+        fixture.plugin(
+            app,
+            "push",
+            ["web"],
+            contributions,
+            {"web/push.js": "export default function load() {}\n", "web/push-worker.js": "self.addEventListener('push', () => {});\n"},
+            parameters,
+            {"web": {"module": "web/push.js"}},
+        )
+        document = json.loads((app / "haylen.json").read_text(encoding="utf-8"))
+        document["plugins"]["push"] = {}
+        (app / "haylen.json").write_text(json.dumps(document), encoding="utf-8")
+        product = fixture.resolve(app, "web")
+        project = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
+
+        assert (project / "haylen-service-worker.js").read_text(encoding="utf-8").endswith('importScripts("plugin-scripts/push/web/push-worker.js");\n')
+        assert json.loads((project / "config.json").read_text(encoding="utf-8"))["serviceWorker"] == "haylen-service-worker.js"
+        manifest = json.loads((project / "manifest.webmanifest").read_text(encoding="utf-8"))
+        assert (manifest["name"], manifest["display"], manifest["gcm_sender_id"]) == (product.app.name, "fullscreen", "103953800507")
+        well_known = json.loads((project / ".well-known" / "apple-app-site-association").read_text(encoding="utf-8"))
+        assert well_known["applinks"]["details"][0]["appIDs"] == ["ABCDE12345.com.haylen.app.garden"]
+
+    def test_a_plugin_that_renames_the_app_in_the_manifest_stops_the_preparation(self, fixture: DesktopFixture):
+        app = self.app(fixture, {"platforms": {"web": {"manifest": {"name": "Other"}}}})
+        product = fixture.resolve(app, "web")
+        with pytest.raises(InvalidContributionError, match=re.escape('The key "name" of the web app manifest comes from "haylen.json"')):
+            WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product))
+
+    def test_cross_origin_isolation_refuses_plugins_that_open_screens(self, fixture: DesktopFixture):
+        app = self.app(fixture, {"platforms": {"web": {"policy": {"crossOriginIsolated": True}}}})
+        product = fixture.resolve(app, "web")
+        with pytest.raises(InvalidContributionError, match='the plugins "banner" open'):
+            WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product))

@@ -1,5 +1,5 @@
 // Loads a Haylen app into the page: shows the splash of `haylen-splash.js` once its basic files arrived, checks what the browser supports, downloads the runtime with the manifests and the app domain of the protected release, or with `app.zip` in development, behind a real progress bar, and hands everything to the runtime, whose page side loads the web modules of the plugins.
-// The tooling writes `config.json` next to this file with the name, the identifier, the transparency, the splash logo and backgrounds of `haylen.json`, the files of the release that download before the app starts and the size of every download, and `haylen-plugins.json` with the web modules of the plugins in load order, which it copies to `plugins/<id>/`. The page scripts of the app load after this one, so they find `Module`.
+// The tooling writes `config.json` next to this file with the name, the identifier, the transparency, the splash logo and backgrounds of `haylen.json`, the files of the release that download before the app starts and the size of every download, and `haylen-plugins.json` with the web modules of the plugins in load order, which it copies to `plugins/<id>/`, and names the service worker of the site in `config.json` when plugins add scripts to it. The page scripts of the app load after this one, so they find `Module`.
 var Module = {
     canvas: document.getElementById("canvas"),
     preRun: [],
@@ -211,8 +211,11 @@ class HaylenLoader {
             Module.haylen.developmentServer = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + config.development.path + "?token=" + encodeURIComponent(config.development.token);
         }
 
-        // The page side of the runtime loads the web modules of the plugins of the list before the app starts.
+        // The page side of the runtime loads the web modules of the plugins of the list before the app starts, and registers the service worker of a site whose plugins add scripts to it.
         Module.haylen.pluginList = "haylen-plugins.json";
+        if (config.serviceWorker) {
+            Module.haylen.serviceWorker = config.serviceWorker;
+        }
         HaylenLoader.step("The page starts the runtime.");
         await HaylenLoader.loadScript(Module.haylen.hosting === "worker" ? "haylen-page.js" : "haylen.js");
     }

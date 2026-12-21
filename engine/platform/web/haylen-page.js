@@ -344,6 +344,12 @@ class HaylenBridge {
             return;
         }
 
+        // Browsers without the User Activation API leave their own APIs to refuse a call that comes too late.
+        if (this.page.plugins.needsActivation(method) && navigator.userActivation && !navigator.userActivation.isActive) {
+            this.reply(call, false, { message: "The method \"" + method + "\" runs only shortly after the person touches, clicks or presses a key, and that moment passed. Call it from the handler of that input.", code: "denied" });
+            return;
+        }
+
         const views = [];
         let decoded;
         try {
@@ -666,17 +672,19 @@ class HaylenRequirements {
     }
 }
 
-// The web parts of plugins by id, each with the listeners of its context that hear app errors. Their ids are the plugins whose native part runs on the web.
+// The web parts of plugins by id, each with the listeners of its context that hear app errors and the methods that the browser runs only shortly after an input of the person. Their ids are the plugins whose native part runs on the web.
 class HaylenPlugins {
     constructor(page) {
         this.page = page;
         this.plugins = new Map();
         this.imported = null;
+        // The loads of the classic scripts of the SDKs of plugins by their addresses, so every address loads once, whichever plugins name it.
+        this.scripts = new Map();
     }
 
-    // Starts reading the list at `address` and importing the web modules that it names at once, while the runtime and its module still download and compile. The result settles as the modules or the failure, which `holdStart` reports.
+    // Starts reading the list at `address`, loading the scripts of the SDKs that it names and importing its web modules at once, while the runtime and its module still download and compile. The result settles as the modules or the failure, which `holdStart` reports.
     importList(address) {
-        this.imported = HaylenPlugins.importModules(new URL(address, document.baseURI)).then(
+        this.imported = this.importModules(new URL(address, document.baseURI)).then(
             (modules) => ({ modules }),
             (error) => ({ error }),
         );
@@ -691,15 +699,39 @@ class HaylenPlugins {
         );
     }
 
-    static async importModules(address) {
+    // The import map of the page, which the tooling writes into its head, resolves `haylen-plugin:<id>` to the web module of each plugin, so the module of a plugin that depends on another shares one instance of it.
+    async importModules(address) {
         const response = await fetch(address);
         if (!response.ok) {
             throw new Error("The list of the plugins \"" + address.href + "\" could not be downloaded, and the server answered " + response.status + ".");
         }
 
         const { plugins } = await response.json();
-        HaylenPlugins.mapModules(plugins, address);
-        return Promise.all(plugins.map((plugin) => HaylenPlugins.importModule(plugin, address)));
+        const scripts = plugins.flatMap((plugin) => (plugin.scripts || []).map((script) => this.loadScript(plugin.id, script, address)));
+        const modules = plugins.map((plugin) => HaylenPlugins.importModule(plugin, address));
+        const [imported] = await Promise.all([Promise.all(modules), Promise.all(scripts)]);
+        return imported;
+    }
+
+    // Loads a classic script of an SDK once for its address, with the hash that its content must match, in the order the plugins name them, so a script runs after the scripts named before it. A script whose content does not match its hash does not run, and its plugin does not load.
+    loadScript(id, script, address) {
+        const url = new URL(script.src, address).href;
+        if (this.scripts.has(url)) {
+            return this.scripts.get(url);
+        }
+
+        const loaded = new Promise((resolve, reject) => {
+            const element = document.createElement("script");
+            element.src = url;
+            element.integrity = script.integrity;
+            element.crossOrigin = "anonymous";
+            element.async = false;
+            element.onload = resolve;
+            element.onerror = () => reject(new Error("The script \"" + url + "\" of the plugin \"" + id + "\" did not load: the server refused it, or its content does not match its hash \"" + script.integrity + "\"."));
+            document.head.appendChild(element);
+        });
+        this.scripts.set(url, loaded);
+        return loaded;
     }
 
     async load() {
@@ -710,20 +742,11 @@ class HaylenPlugins {
 
         for (const { plugin, load } of modules) {
             try {
-                await load(this.createContext(plugin.id, plugin.parameters));
+                await load(this.createContext(plugin.id, plugin.parameters, plugin.userActivation));
             } catch (error) {
                 throw new Error("The plugin \"" + plugin.id + "\" could not be loaded: " + (error.message || error));
             }
         }
-    }
-
-    // The web module of a plugin imports the module of a plugin it depends on as `haylen-plugin:<id>`, which this map of the page resolves to that module, so both share one instance of it. The page holds the map before it imports any module.
-    static mapModules(plugins, address) {
-        const imports = Object.fromEntries(plugins.map((plugin) => ["haylen-plugin:" + plugin.id, new URL(plugin.module, address).href]));
-        const map = document.createElement("script");
-        map.type = "importmap";
-        map.textContent = JSON.stringify({ imports });
-        document.head.appendChild(map);
     }
 
     // Imports the module of a plugin, whose path the list gives next to itself, and which exports its load function as its default export.
@@ -765,13 +788,20 @@ class HaylenPlugins {
         }
     }
 
-    // Makes the context that the web module of a plugin receives in `load(context)`, with the values of the parameters of the plugin. Methods and events take the id of the plugin in front of their names, as the Lua handle of the plugin expects. The page makes one for every plugin of its list before the runtime starts, and an editor makes one for a module of its own.
-    createContext(id, parameters) {
+    // Tells whether a method of the bridge needs the transient activation of the person, which its plugin names in `userActivation`.
+    needsActivation(method) {
+        const separator = method.lastIndexOf(".");
+        const plugin = this.plugins.get(method.slice(0, separator));
+        return plugin !== undefined && plugin.userActivation.includes(method.slice(separator + 1));
+    }
+
+    // Makes the context that the web module of a plugin receives in `load(context)`, with the values of the parameters of the plugin and the methods that the browser runs only shortly after an input of the person. Methods and events take the id of the plugin in front of their names, as the Lua handle of the plugin expects. The page makes one for every plugin of its list before the runtime starts, and an editor makes one for a module of its own.
+    createContext(id, parameters, userActivation) {
         if (this.plugins.has(id)) {
             throw new Error("The plugin \"" + id + "\" already has a context.");
         }
 
-        const plugin = { errorListeners: [] };
+        const plugin = { errorListeners: [], userActivation: userActivation || [] };
         this.plugins.set(id, plugin);
         const page = this.page;
 
@@ -796,7 +826,37 @@ class HaylenPlugins {
             uncoverApp: () => this.uncoverApp(),
             onAppError: (listener) => plugin.errorListeners.push(listener),
             require: (needs) => page.requirements.require(id, needs),
+            serviceWorker: () => page.serviceWorker.ready(),
         };
+    }
+}
+
+// The one service worker of the site, which imports the scripts that plugins add to it for push messages, clicks on notifications, background sync and caches. The page registers it as it starts, and a web module reaches its registration through `context.serviceWorker()`, which settles once the worker is active.
+class HaylenServiceWorker {
+    constructor(page) {
+        this.page = page;
+        this.registration = null;
+        this.failure = Object.assign(new Error("The site has no service worker, since no plugin of the app adds a script to it."), { code: "unsupported" });
+    }
+
+    // A page that cannot hold a service worker logs what it lacks once, and every call of `ready` fails with it.
+    register(address) {
+        const missing = this.page.requirements.findMissing("The service worker of the site", "serviceWorker", { secureContext: true, api: "navigator.serviceWorker" });
+        if (missing) {
+            this.failure = Object.assign(new Error(missing.message), { code: "unsupported", data: { missing: missing.missing } });
+            return;
+        }
+
+        this.registration = navigator.serviceWorker.register(address).then(() => navigator.serviceWorker.ready);
+        this.registration.catch((error) => {
+            const message = "The service worker \"" + address + "\" of the site could not be registered: " + error.message;
+            console.error(message);
+            this.page.notify("onLog", "error", message);
+        });
+    }
+
+    ready() {
+        return this.registration ?? Promise.reject(this.failure);
     }
 }
 
@@ -1539,9 +1599,9 @@ class HaylenPageStreams {
         this.open.get(key).room = room;
     }
 
-    // A video stream draws each source into a canvas of its size and hands the RGBA pixels to the engine, which keeps the newest frame for its texture. Pushes before the stream opened, and of a video without its first frame yet, are dropped and return `false`.
+    // A video stream hands each source to the engine side, which draws it into a canvas of its size and hands the RGBA pixels to the engine, which keeps the newest frame for its texture. In the Worker mode the page transfers the source to the worker as a `VideoFrame`, so the page never reads its pixels. Pushes before the stream opened, and of a video without its first frame yet, are dropped and return `false`.
     openVideo(id, name) {
-        const stream = { key: this.nextKey++, opened: false, room: 0, canvas: null, context: null };
+        const stream = { key: this.nextKey++, opened: false, room: 0 };
         this.open.set(stream.key, stream);
         this.page.whenReady(() => this.page.engine.openStream(stream.key, "video", [id, name]));
         return { push: (source, timestamp) => this.pushVideo(stream, source, timestamp) };
@@ -1554,15 +1614,7 @@ class HaylenPageStreams {
             return false;
         }
 
-        if (!stream.canvas || stream.canvas.width !== width || stream.canvas.height !== height) {
-            stream.canvas = new OffscreenCanvas(width, height);
-            stream.context = stream.canvas.getContext("2d", { willReadFrequently: true });
-        }
-
-        stream.context.clearRect(0, 0, width, height);
-        stream.context.drawImage(source, 0, 0, width, height);
-        const pixels = stream.context.getImageData(0, 0, width, height).data;
-        return this.page.engine.pushVideo(stream.key, pixels, width, height, timestamp === undefined ? HaylenPageStreams.sourceTime(source) : timestamp);
+        return this.page.engine.pushVideo(stream.key, source, width, height, timestamp === undefined ? HaylenPageStreams.sourceTime(source) : timestamp);
     }
 
     // An audio stream hands interleaved `Float32Array` samples to the ring of the engine, and `push` returns how many frames fit. The capacity defaults to one second of frames.
@@ -3676,8 +3728,10 @@ class HaylenWorkerBridge {
         this.post({ type: "stream", operation: "open", key, kind, args });
     }
 
-    pushVideo(key, pixels, width, height, time) {
-        this.post({ type: "stream", operation: "video", key, pixels, width, height, time }, [pixels.buffer]);
+    // The frame is a copy that the worker owns and closes, so the source stays with the plugin.
+    pushVideo(key, source, width, height, time) {
+        const frame = new VideoFrame(source, { timestamp: Math.round(time * 1e6) });
+        this.post({ type: "stream", operation: "video", key, frame, width, height, time }, [frame]);
         return true;
     }
 
@@ -4068,6 +4122,7 @@ class HaylenPage {
         this.pluginScreens = new HaylenPluginScreens(this);
         this.requirements = new HaylenRequirements(this);
         this.plugins = new HaylenPlugins(this);
+        this.serviceWorker = new HaylenServiceWorker(this);
         this.overlays = new HaylenOverlays(this);
         this.accessibility = new HaylenAccessibilityMirror(this);
         this.streams = new HaylenPageStreams(this);
@@ -4098,6 +4153,10 @@ class HaylenPage {
         this.wakeLock.follow();
         this.screenOrientation.follow();
 
+        if (options.serviceWorker !== undefined) {
+            this.serviceWorker.register(options.serviceWorker);
+        }
+
         // The web modules of the plugins of the list that the page names import from now on, next to the download and the compile of the module, and the start of the app holds until each one loaded, before the module starts on the page or the worker starts.
         if (options.pluginList !== undefined) {
             this.plugins.importList(options.pluginList);
@@ -4127,7 +4186,7 @@ class HaylenPage {
         haylen.unregister = (method) => this.bridge.unregister(method);
         haylen.emit = (event, payload, options) => this.bridge.emit(event, payload, options);
         haylen.openLink = (url) => this.bridge.openLink(url);
-        haylen.createPluginContext = (id, parameters) => this.plugins.createContext(id, parameters);
+        haylen.createPluginContext = (id, parameters, userActivation) => this.plugins.createContext(id, parameters, userActivation);
         haylen.nativePlugins = () => this.plugins.ids();
         haylen.editor = this.worker !== null ? new HaylenWorkerEditor(this.worker) : new HaylenEditor(this.engine);
     }

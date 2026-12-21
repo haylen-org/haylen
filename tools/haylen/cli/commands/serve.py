@@ -22,7 +22,8 @@ class ServeCommand(Command):
             'Address that the web server listens on. The address of this machine on the local network lets phones and other computers open the page, which then runs without sound, because browsers offer "AudioWorklet" only to pages served over https or from "localhost".',
             "Port of the web server,",
         )
-        ServerArguments.add_page(parser)
+        ServerArguments.add_policies(parser)
+        ServerArguments.add_open(parser)
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Path(arguments.folder).expanduser().resolve()

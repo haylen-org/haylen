@@ -88,7 +88,7 @@ class ConfigurationDeclarationsTest:
         [
             ("windows", ("resources/app.manifest", "resources/app.rc", "links.iss")),
             ("linux", ("resources/app.desktop", "resources/app.metainfo.xml")),
-            ("web", ("index.html", "loader.css", "config.json", "haylen-plugins.json")),
+            ("web", ("index.html", "loader.css", "config.json", "haylen-plugins.json", "headers.json", "manifest.webmanifest")),
         ],
     )
     def test_desktop_and_web_projects_declare_the_same_in_both_configurations(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: str, files: tuple[str, ...]):

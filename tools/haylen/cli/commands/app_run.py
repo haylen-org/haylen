@@ -22,7 +22,7 @@ class AppRunCommand(Command):
         Arguments.add_device(parser)
         ServerArguments.add_address(parser)
         ServerArguments.add_debugger(parser)
-        ServerArguments.add_page(parser)
+        ServerArguments.add_open(parser)
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         pipeline = session.pipeline

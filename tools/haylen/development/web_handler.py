@@ -2,6 +2,7 @@ import http.server
 import json
 import re
 import urllib.parse
+from collections.abc import Mapping
 from pathlib import Path
 from typing import BinaryIO, ClassVar
 
@@ -10,9 +11,10 @@ from haylen.development.file_range import FileRange
 
 
 class WebHandler(http.server.SimpleHTTPRequestHandler):
-    """Serves a folder with the headers WebAssembly pages need: explicit media types, no caching, precompressed files and byte ranges. The web runtime is single-threaded, so the page stays in one browsing context group with the popups it opens, such as sign-in and payment pages, unless a page asks for cross-origin isolation with the opener policy `same-origin`. With a development server, the handler also serves its development path and adds where it is to the `config.json` of the site."""
+    """Serves a folder with the headers WebAssembly pages need: explicit media types, no caching, precompressed files and byte ranges. Every file goes with the headers of the policy of the site, so the page stays in one browsing context group with the popups it opens, such as sign-in and payment pages, unless its policy asks for cross-origin isolation. With a development server, the handler also serves its development path and adds where it is to the `config.json` of the site."""
 
     CONFIG = "/config.json"
+    WELL_KNOWN = ".well-known"
 
     MEDIA_TYPES: ClassVar[dict[str, str]] = {
         ".wasm": "application/wasm",
@@ -23,16 +25,16 @@ class WebHandler(http.server.SimpleHTTPRequestHandler):
         ".html": "text/html",
         ".css": "text/css",
         ".svg": "image/svg+xml",
+        ".webmanifest": "application/manifest+json",
         ".png": "image/png",
         ".data": "application/octet-stream",
     }
     ENCODINGS = ((".br", "br"), (".gz", "gzip"))
     RANGE = re.compile(r"bytes=(\d+)-(\d*)")
 
-    def __init__(self, *arguments: object, directory: str, coep: str, coop: str, development: DevelopmentServer | None, **keywords: object) -> None:
+    def __init__(self, *arguments: object, directory: str, headers: Mapping[str, str], development: DevelopmentServer | None, **keywords: object) -> None:
         # The base class answers the request inside its constructor, so the headers and the server it needs are set first.
-        self.coep = coep
-        self.coop = coop
+        self.policy = headers
         self.development = development
         super().__init__(*arguments, directory=directory, **keywords)
 
@@ -64,17 +66,19 @@ class WebHandler(http.server.SimpleHTTPRequestHandler):
         self.development.answer_gpu_capture(self)
 
     def end_headers(self) -> None:
-        if self.coop != "off":
-            self.send_header("Cross-Origin-Opener-Policy", self.coop)
-        if self.coep != "off":
-            self.send_header("Cross-Origin-Embedder-Policy", self.coep)
+        for name, value in self.policy.items():
+            self.send_header(name, value)
         self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         super().end_headers()
 
     def guess_type(self, path: str) -> str:
-        return WebHandler.MEDIA_TYPES.get(Path(path).suffix.lower()) or super().guess_type(path)
+        # The association files of `.well-known/`, such as `apple-app-site-association`, are JSON without a suffix.
+        file = Path(path)
+        if file.parent.name == WebHandler.WELL_KNOWN and not file.suffix:
+            return "application/json"
+        return WebHandler.MEDIA_TYPES.get(file.suffix.lower()) or super().guess_type(path)
 
     def send_head(self) -> BinaryIO | FileRange | None:
         path = Path(self.translate_path(self.path))

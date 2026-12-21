@@ -87,7 +87,7 @@ Result: `product` and `verification`, as for `app build`.
 ### app run
 
 ```sh
-haylen app run [app] [--target] [--config] [--engine-config] [--architecture] [--previous-release <folder>] [--device <identifier>] [--host <address>] [--port <port>] [--debugger-port <port>] [--coep <policy>] [--coop <policy>] [--open]
+haylen app run [app] [--target] [--config] [--engine-config] [--architecture] [--previous-release <folder>] [--device <identifier>] [--host <address>] [--port <port>] [--debugger-port <port>] [--open]
 ```
 
 Checks that the backend of the target runs apps, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that it plays on, such as the ABI of a connected Android device, unless `--architecture` names the architectures, printing each step, launches it and follows its log until it ends or the key `q` stops it. The option `--previous-release` works as for `app prepare`. A Debug app plays in development with hot reload and the debugger, and a Release app plays as it ships.
@@ -98,9 +98,7 @@ Checks that the backend of the target runs apps, then builds the SDK that the ta
 | `--host` | The address that the development server, and the server of a web page, listen on, `127.0.0.1` by default. For an Apple device, the development server listens on the address of this machine on the CoreDevice tunnel of the device unless `--host` names one. |
 | `--port` | The port of the development server and of a web page, `8000` by default. |
 | `--debugger-port` | The port that an editor attaches its debugger to in Debug, `4711` by default. |
-| `--coep` | The `Cross-Origin-Embedder-Policy` of a web page: `require-corp`, `credentialless` or `off`, the default. |
-| `--coop` | The `Cross-Origin-Opener-Policy` of a web page: `same-origin`, `same-origin-allow-popups` or `off`, the default. |
-| `--open` | Opens a web page in the default browser. |
+| `--open` | Opens a web page in the default browser, which the server sends the headers of the `headers.json` of its site with. |
 
 The keys that act on a running app are listed in [while the app runs](../tools/distribution.md#while-the-app-runs).
 
@@ -251,7 +249,12 @@ Result: `results`, what each app answered.
 haylen serve [folder] [--host <address>] [--port <port>] [--coep <policy>] [--coop <policy>] [--open]
 ```
 
-Serves a folder, the current folder unless the command names one, such as a site that `app build --target web` made, with the types, ranges and headers that WebAssembly pages need, until Ctrl+C. The options mean what they mean for `app run`.
+Serves a folder, the current folder unless the command names one, such as a site that `app build --target web` made, with the types, ranges and headers that WebAssembly pages need, until Ctrl+C. A site with a `headers.json` gets its headers from it, as [the web site](../tools/distribution.md#the-web-site) describes, and refuses `--coep` and `--coop`. The options `--host`, `--port` and `--open` mean what they mean for `app run`.
+
+| Option | Meaning |
+| --- | --- |
+| `--coep` | The `Cross-Origin-Embedder-Policy` of a folder without `headers.json`: `require-corp`, `credentialless` or `off`, the default. |
+| `--coop` | The `Cross-Origin-Opener-Policy` of a folder without `headers.json`: `same-origin`, `same-origin-allow-popups` or `off`, the default. |
 
 Result: `folder` and `url`.
 

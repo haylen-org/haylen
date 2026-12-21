@@ -1,24 +1,44 @@
 import contextlib
 import functools
+import json
+from collections.abc import Mapping
 from pathlib import Path
 
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.local_server import LocalServer
 from haylen.development.web_handler import WebHandler
+from haylen.model.web_site_files import WebSiteFiles
 
 
 class SiteServer:
-    """Serves a folder of this machine as a web site with the headers that WebAssembly pages need, through `WebHandler`, and with a development server on the same port when a run plays the site in development. It listens as soon as it is made, so a port that something else uses fails before anything else starts."""
+    """Serves a folder of this machine as a web site with the headers that WebAssembly pages need, through `WebHandler`, and with a development server on the same port when a run plays the site in development. The site of an app names the headers of its policy in `headers.json`, which the server sends with every file, and a folder without one takes the isolation policies that the options name, where "off" sends no header. It listens as soon as it is made, so a port that something else uses fails before anything else starts."""
 
-    def __init__(self, folder: Path, host: str, port: int, coep: str = "off", coop: str = "off", development: DevelopmentServer | None = None) -> None:
+    NO_POLICY = "off"
+
+    def __init__(self, folder: Path, host: str, port: int, coep: str = NO_POLICY, coop: str = NO_POLICY, development: DevelopmentServer | None = None) -> None:
         self.folder = folder
         self.host = host
-        handler = functools.partial(WebHandler, directory=str(folder), coep=coep, coop=coop, development=development)
+        handler = functools.partial(WebHandler, directory=str(folder), headers=SiteServer.headers(folder, coep, coop), development=development)
         try:
             self.server = LocalServer((host, port), handler)
         except OSError as error:
             raise DevelopmentError(f'The web server cannot listen on port {port} of "{host}": {error.strerror}. Stop what uses the port, or pick another one with "--port".') from error
+
+    @staticmethod
+    def headers(folder: Path, coep: str, coop: str) -> Mapping[str, str]:
+        """The headers of the policy of the site, from its `headers.json` or else from the isolation policies of the options."""
+        path = folder / WebSiteFiles.HEADERS
+        if not path.is_file():
+            policies = {"Cross-Origin-Embedder-Policy": coep, "Cross-Origin-Opener-Policy": coop}
+            return {name: value for name, value in policies.items() if value != SiteServer.NO_POLICY}
+        if (coep, coop) != (SiteServer.NO_POLICY, SiteServer.NO_POLICY):
+            raise DevelopmentError(f'The site in `{folder}` names its headers in "{WebSiteFiles.HEADERS}", which the plugins and "haylen.json" of its app decide. Leave out "--coep" and "--coop".')
+        try:
+            headers = json.loads(path.read_text(encoding="utf-8"))["headers"]
+        except (ValueError, KeyError, TypeError) as error:
+            raise DevelopmentError(f'The file `{path}` is damaged. Build the app again with "haylen app build --target web".') from error
+        return {str(name): str(value) for name, value in headers.items()}
 
     def __enter__(self) -> SiteServer:
         return self

@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import html
 import json
 import re
@@ -7,10 +9,12 @@ from pathlib import Path, PurePosixPath
 
 from haylen.cmake.cmake_app import CMakeApp
 from haylen.content.release_tool import ReleaseTool
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.model.configuration import Configuration
+from haylen.model.merged_contribution import MergedContribution
 from haylen.model.plugin_list import PluginList
 from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_product import ResolvedProduct
@@ -19,18 +23,28 @@ from haylen.native.engine_part_list import EnginePartList
 from haylen.native.linked_library_list import LinkedLibraryList
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.project_files import ProjectFiles
+from haylen.platforms.web.web_contributions import WebContributions
+from haylen.platforms.web.web_policy import WebPolicy
 from haylen.platforms.web.web_splash import WebSplash
 
 
 @dataclass(frozen=True)
 class WebProject:
-    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the page scripts of the app under `scripts/`, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order, the splash logo and `config.json` without the sizes of the downloads, which the build adds. Every build links a runtime of the app in the CMake project of `runtime/` with `haylen_add_app`, with the engine parts of the plugins and their list in `HaylenAppPlugins.cpp` and the empty list of the native libraries that it links in `HaylenAppNativeLibraries.cpp`, since a page links none. A Debug build hands the runtime the zipped package in `app.zip` and a release its protected release and its bootstrap."""
+    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the page scripts of the app under `scripts/`, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order with the scripts of their SDKs and the methods that need the activation of the person, the scripts of the plugin folders that the page and the service worker load under `plugin-scripts/<id>/`, the splash logo and `config.json` without the sizes of the downloads, which the build adds. The head of the page carries the Content Security Policy of the site and the import map of the web modules, `headers.json` names every header of the policy for the server, `manifest.webmanifest` joins the keys of the plugins and the app with those of `haylen.json`, the service worker `haylen-service-worker.js` imports the scripts that the plugins add to it, and `.well-known/` holds the files that associate the domain with the apps of the stores. Every build links a runtime of the app in the CMake project of `runtime/` with `haylen_add_app`, with the engine parts of the plugins and their list in `HaylenAppPlugins.cpp` and the empty list of the native libraries that it links in `HaylenAppNativeLibraries.cpp`, since a page links none. A Debug build hands the runtime the zipped package in `app.zip` and a release its protected release and its bootstrap."""
 
     TEMPLATE = Path(__file__).parent / "template"
     RUNTIME = "runtime"
     SCRIPTS = "scripts"
     PLUGINS = "plugins"
+    PLUGIN_SCRIPTS = "plugin-scripts"
+    WELL_KNOWN = ".well-known"
     PLACEHOLDER = "{{SCRIPTS}}"
+    # The token in the head of "index.html" where the tooling puts the policy, the manifest and the import map of the page.
+    HEAD = "{{HEAD}}"
+    # A screen of a plugin opens a popup, which cross-origin isolation cuts off from the page that opened it, and a module adds its screens by name.
+    SCREEN_CALL = "registerScreen("
+    # The keys of the web app manifest that "haylen.json" owns, which no plugin changes.
+    MANIFEST_FIXED = ("name", "short_name", "lang")
     # The token of the language of the page in "index.html", which a page that "files" gives may leave out.
     LANGUAGE = "{{LANGUAGE}}"
     DEFAULT_LANGUAGE = "en"
@@ -65,22 +79,27 @@ class WebProject:
         scripts = [str(script) for script in section.get("scripts", ())]
         for script in scripts:
             files[f"{WebProject.SCRIPTS}/{script}"] = self.script(script)
-        index = files.get("index.html")
-        if index is None or WebProject.PLACEHOLDER.encode() not in index[0]:
-            raise InvalidManifestError(
-                f'The page "index.html" of the site has no "{WebProject.PLACEHOLDER}", where the tooling loads the loader and the page scripts. Keep it in the page that the "files" of "platforms.web" give.',
-                origin=self.product.app.origin,
-            )
-        tags = "\n    ".join(f'<script src="{source}"></script>' for source in [WebProject.SPLASH_SCRIPT, WebProject.LOADER, *(f"{WebProject.SCRIPTS}/{script}" for script in scripts)])
-        page = index[0].replace(WebProject.PLACEHOLDER.encode(), tags.encode()).replace(WebProject.LANGUAGE.encode(), html.escape(self.language()).encode())
-        files["index.html"] = (page, index[1])
+        parts, modules = self.plugins()
+        files |= modules
+        loaded = self.plugin_scripts(parts, files)
+        workers = self.service_worker_scripts(files)
+
+        import_map = WebProject.import_map(parts)
+        policy = WebPolicy.of(self.product.primary.of_type(WebContributions.POLICY), loaded, () if import_map is None else (import_map,))
+        self.check_isolation(policy)
+        files["index.html"] = self.page(files, scripts, policy, import_map)
+        files[WebSiteFiles.HEADERS] = ((json.dumps({"headers": policy.headers()}, indent=4) + "\n").encode(), None)
+        files[WebSiteFiles.MANIFEST] = ((json.dumps(self.manifest(), indent=4) + "\n").encode(), None)
+        for name, content in self.well_known_files().items():
+            files[f"{WebProject.WELL_KNOWN}/{name}"] = ((json.dumps(content, indent=4) + "\n").encode(), None)
 
         splash = WebSplash.of(self.product)
         files[splash.file] = (splash.logo.read_bytes(), None)
-        parts, modules = self.plugins()
-        files |= modules
         files[PluginList.FILE] = (PluginList.encode(self.product.plugins, parts), None)
         config = {"name": self.product.app.name, "identifier": self.product.app.identifier, "transparent": splash.transparent, "splash": splash.describe()}
+        if workers:
+            files[WebSiteFiles.SERVICE_WORKER] = (WebProject.service_worker(workers).encode(), None)
+            config["serviceWorker"] = WebSiteFiles.SERVICE_WORKER
         files[WebSiteFiles.CONFIG] = ((json.dumps(config, indent=4) + "\n").encode(), None)
 
         files[f"{WebProject.RUNTIME}/CMakeLists.txt"] = (self.cmake().encode(), None)
@@ -93,6 +112,130 @@ class WebProject:
         for relative, (content, mode) in sorted(files.items()):
             tree.write_bytes(relative, content, mode)
 
+    def page(self, files: dict[str, tuple[bytes, int | None]], scripts: list[str], policy: WebPolicy, import_map: str | None) -> tuple[bytes, int | None]:
+        """Writes `index.html` with the policy, the manifest and the import map in its head and the splash, the loader and the page scripts where the tooling loads them."""
+        index = files.get("index.html")
+        for placeholder, purpose in ((WebProject.HEAD, "the policy, the manifest and the import map"), (WebProject.PLACEHOLDER, "the loader and the page scripts")):
+            if index is None or placeholder.encode() not in index[0]:
+                raise InvalidManifestError(
+                    f'The page "index.html" of the site has no "{placeholder}", where the tooling puts {purpose}. Keep it in the page that the "files" of "platforms.web" give.',
+                    origin=self.product.app.origin,
+                )
+
+        head = [f'<meta http-equiv="Content-Security-Policy" content="{html.escape(policy.content_security_policy(meta=True))}">', f'<link rel="manifest" href="{WebSiteFiles.MANIFEST}">']
+        if import_map is not None:
+            head.append(f'<script type="importmap">{import_map}</script>')
+        tags = "\n    ".join(f'<script src="{source}"></script>' for source in [WebProject.SPLASH_SCRIPT, WebProject.LOADER, *(f"{WebProject.SCRIPTS}/{script}" for script in scripts)])
+        page = index[0].replace(WebProject.HEAD.encode(), "\n    ".join(head).encode()).replace(WebProject.PLACEHOLDER.encode(), tags.encode())
+        return page.replace(WebProject.LANGUAGE.encode(), html.escape(self.language()).encode()), index[1]
+
+    def check_isolation(self, policy: WebPolicy) -> None:
+        """Stops a site that needs cross-origin isolation while plugins open screens, whose popups the isolation cuts off from the page."""
+        if not policy.isolated:
+            return
+        screens = []
+        for plugin in self.product.plugins:
+            part = plugin.part(PluginPart.WEB)
+            if part is None:
+                continue
+            folder = (plugin.folder / str(part.field("module"))).parent
+            scripts = [path for path in folder.rglob("*") if path.suffix in (".js", ".mjs")]
+            if any(WebProject.SCREEN_CALL in path.read_text(encoding="utf-8") for path in scripts):
+                screens.append(f'"{plugin.id}"')
+        if screens:
+            owners = " and ".join(f'"{owner}"' for contribution in self.product.primary.of_type(WebContributions.POLICY) for owner in contribution.owners)
+            raise InvalidContributionError(
+                f'The policy of {owners} isolates the page across origins, which cuts it off from the popups of the screens that the plugins {", ".join(screens)} open. Leave out "crossOriginIsolated" or the plugins that open screens.'
+            )
+
+    @staticmethod
+    def import_map(parts: dict[str, dict[str, object]]) -> str | None:
+        """The import map of the page, which resolves `haylen-plugin:<id>` to the web module of each plugin, so the module of a plugin that depends on another shares one instance of it, or nothing for a site without web modules."""
+        if not parts:
+            return None
+        imports = {f"haylen-plugin:{plugin}": f"./{part['module']}" for plugin, part in parts.items()}
+        return json.dumps({"imports": imports}, separators=(",", ":"))
+
+    @staticmethod
+    def integrity(content: bytes) -> str:
+        return "sha384-" + base64.b64encode(hashlib.sha384(content).digest()).decode("ascii")
+
+    def plugin_file(self, contribution: MergedContribution, files: dict[str, tuple[bytes, int | None]]) -> tuple[str, bytes]:
+        """Copies a script of the plugin folder that a contribution names to `plugin-scripts/<id>/`, which the release keeps as it is, so its hash holds, and returns its path in the site with its content."""
+        owner = contribution.owners[0]
+        relative = str(contribution.field("file"))
+        path = contribution.folders[0] / relative
+        if not path.is_file():
+            raise InvalidContributionError(
+                f'The script "{relative}" of the contribution "{contribution.type}" of the plugin "{owner}" at `{contribution.origins[0]}` does not exist in the plugin folder.'
+            )
+        content = path.read_bytes()
+        site_path = f"{WebProject.PLUGIN_SCRIPTS}/{owner}/{PurePosixPath(relative).as_posix()}"
+        files[site_path] = (content, None)
+        return site_path, content
+
+    def plugin_scripts(self, parts: dict[str, dict[str, object]], files: dict[str, tuple[bytes, int | None]]) -> tuple[str, ...]:
+        """Adds the scripts of the `web.script` contributions to the entries of their plugins in the list, each address with its hash, and returns the addresses of other servers, which the policy allows. Two plugins that name one address with different hashes stop the preparation."""
+        hashes: dict[str, tuple[str, MergedContribution]] = {}
+        for contribution in self.product.primary.of_type(WebContributions.SCRIPT):
+            owner = contribution.owners[0]
+            if owner not in parts:
+                raise InvalidContributionError(
+                    f'The plugin "{owner}" at `{contribution.origins[0]}` adds a script to the page through "{contribution.type}" but has no web part whose module uses it. Add a "web" part to its "parts".'
+                )
+            if contribution.field("file") is not None:
+                source, content = self.plugin_file(contribution, files)
+                integrity = WebProject.integrity(content)
+            else:
+                source = str(contribution.field("src"))
+                integrity = str(contribution.field("integrity"))
+                earlier = hashes.get(source)
+                if earlier is not None and earlier[0] != integrity:
+                    raise InvalidContributionError(
+                        f'The script "{source}" has the hash "{earlier[0]}" for "{earlier[1].owners[0]}" at `{earlier[1].origins[0]}` and "{integrity}" for "{owner}" at `{contribution.origins[0]}`. Make them agree.'
+                    )
+                hashes[source] = (integrity, contribution)
+            entry = parts[owner].setdefault("scripts", [])
+            entry.append({"src": source, "integrity": integrity})
+        return tuple(hashes)
+
+    def service_worker_scripts(self, files: dict[str, tuple[bytes, int | None]]) -> tuple[str, ...]:
+        """Copies the scripts of the `web.serviceWorker` contributions and returns their paths in the site, in the load order of their plugins."""
+        return tuple(self.plugin_file(contribution, files)[0] for contribution in self.product.primary.of_type(WebContributions.SERVICE_WORKER))
+
+    @staticmethod
+    def service_worker(scripts: tuple[str, ...]) -> str:
+        imported = ", ".join(json.dumps(script) for script in scripts)
+        return f"// The one service worker of the site, which imports the scripts that the plugins of the app add to it.\nimportScripts({imported});\n"
+
+    def manifest(self) -> dict[str, object]:
+        """The web app manifest of the site: the name, the language and the background of `haylen.json`, a page that opens on its own as an app, and the keys of the `web.manifest` contributions of the plugins and the app, which replace the others but never those that `haylen.json` owns."""
+        splash = WebSplash.of(self.product)
+        manifest: dict[str, object] = {
+            "name": self.product.app.name,
+            "short_name": self.product.app.name,
+            "lang": self.language(),
+            "start_url": "./",
+            "scope": "./",
+            "display": "standalone",
+            "background_color": splash.background,
+        }
+        for contribution in self.product.primary.of_type(WebContributions.MANIFEST):
+            values = Frozen.thaw(contribution.fields["values"])
+            for key in WebProject.MANIFEST_FIXED:
+                if key in values and values[key] != manifest[key]:
+                    owners = " and ".join(f'"{owner}" at `{origin}`' for owner, origin in zip(contribution.owners, contribution.origins, strict=True))
+                    raise InvalidContributionError(f'The key "{key}" of the web app manifest comes from "haylen.json", and {owners} give it {json.dumps(values[key])}. Leave it out.')
+            manifest |= values
+        return manifest
+
+    def well_known_files(self) -> dict[str, object]:
+        """The files of `.well-known/` that the `web.wellKnownFile` contributions give, by their names."""
+        found: dict[str, object] = {}
+        for contribution in self.product.primary.of_type(WebContributions.WELL_KNOWN_FILE):
+            found |= Frozen.thaw(contribution.fields["values"])
+        return found
+
     def script(self, script: str) -> tuple[bytes, int | None]:
         path = self.product.app.folder / script
         relative = PurePosixPath(script)
@@ -101,7 +244,7 @@ class WebProject:
         return path.read_bytes(), None
 
     def plugins(self) -> tuple[dict[str, dict[str, object]], dict[str, tuple[bytes, int | None]]]:
-        """Returns the web module of each plugin that has one, by its path in the site, and the files of the folder that holds each module, which go to `plugins/<id>/`."""
+        """Returns the entry of the list of each plugin that has a web part, with its web module by its path in the site and the methods that need the activation of the person, and the files of the folder that holds each module, which go to `plugins/<id>/`."""
         parts: dict[str, dict[str, object]] = {}
         files: dict[str, tuple[bytes, int | None]] = {}
         for plugin in self.product.plugins:
@@ -113,6 +256,9 @@ class WebProject:
                 raise InvalidManifestError(f'The web module `{Repository.shown(path)}` of the plugin "{plugin.id}" does not exist.', origin=plugin.manifest.origin)
             files |= ProjectFiles.of(path.parent, f"{WebProject.PLUGINS}/{plugin.id}")
             parts[plugin.id] = {"module": f"{WebProject.PLUGINS}/{plugin.id}/{path.name}"}
+            activation = [str(method) for method in part.fields.get("userActivation", ())]
+            if activation:
+                parts[plugin.id]["userActivation"] = activation
         return parts, files
 
     def cmake(self) -> str:

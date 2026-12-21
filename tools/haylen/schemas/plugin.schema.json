@@ -64,7 +64,13 @@
                     "required": ["module"],
                     "properties": {
                         "platforms": {"$ref": "#/$defs/platforms"},
-                        "module": {"$ref": "#/$defs/path", "description": "The ES module, whose folder the site holds under the folder of the plugin."}
+                        "module": {"$ref": "#/$defs/path", "description": "The ES module, whose folder the site holds under the folder of the plugin."},
+                        "userActivation": {
+                            "type": "array",
+                            "items": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"},
+                            "uniqueItems": true,
+                            "description": "The methods of the web module that the browser allows only shortly after the person touched, clicked or pressed a key, such as one that opens fullscreen or a share sheet. A call of one of them after that moment answers denied with the reason, without running its handler."
+                        }
                     }
                 }
             }

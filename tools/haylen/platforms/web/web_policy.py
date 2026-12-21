@@ -1,0 +1,89 @@
+import base64
+import hashlib
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import ClassVar
+
+from haylen.model.merged_contribution import MergedContribution
+
+
+@dataclass(frozen=True)
+class WebPolicy:
+    """The policy of the site of an app, which the page carries in a `<meta>` element and `headers.json` names for the server: the Content Security Policy that the runtime needs, with the sources that the `web.policy` contributions of the plugins and the app add, the addresses of the scripts of the `web.script` contributions and the hashes of the inline scripts of the page, the Permissions-Policy of the features that they allow and the headers of cross-origin isolation when one of them needs it. A source that a directive without sources of its own gains joins the sources of `default-src`, so adding a source never takes one away."""
+
+    # What the runtime needs: its scripts and WebAssembly from the site, the blobs of the splash logo and the videos of the app, the inline styles of the overlays of plugins, workers from the site, and any server that the app connects to, through HTTP, WebSocket or WebTransport.
+    BASE: ClassVar[Mapping[str, tuple[str, ...]]] = MappingProxyType(
+        {
+            "default-src": ("'self'",),
+            "script-src": ("'self'", "'wasm-unsafe-eval'"),
+            "style-src": ("'self'", "'unsafe-inline'"),
+            "img-src": ("'self'", "data:", "blob:"),
+            "media-src": ("'self'", "blob:"),
+            "font-src": ("'self'", "data:"),
+            "connect-src": ("*", "data:", "blob:", "ws:", "wss:"),
+            "worker-src": ("'self'", "blob:"),
+            "object-src": ("'none'",),
+            "base-uri": ("'self'",),
+        }
+    )
+    FALLBACK = "default-src"
+    NONE = "'none'"
+    # The directives that a `<meta>` element cannot carry, which only the header of the server applies.
+    HEADER_ONLY = frozenset({"frame-ancestors", "report-uri", "sandbox"})
+    # A feature of the Permissions-Policy that allows every origin, or the origin of the page.
+    KEYWORDS = frozenset({"*", "self"})
+    CONTENT_SECURITY_POLICY = "Content-Security-Policy"
+    PERMISSIONS_POLICY = "Permissions-Policy"
+    OPENER_POLICY = "Cross-Origin-Opener-Policy"
+    EMBEDDER_POLICY = "Cross-Origin-Embedder-Policy"
+
+    content_security: Mapping[str, tuple[str, ...]]
+    permissions: Mapping[str, tuple[str, ...]]
+    isolated: bool
+
+    @staticmethod
+    def of(policies: Sequence[MergedContribution], scripts: Sequence[str], inline_scripts: Sequence[str]) -> WebPolicy:
+        """Joins the base policy with the merged `web.policy` contribution, the addresses of the scripts that the page loads from other servers and the inline scripts of the page."""
+        values: Mapping[str, object] = policies[0].fields["values"] if policies else {}
+        added = {directive: tuple(sources) for directive, sources in values.get("contentSecurityPolicy", {}).items()}
+        added["script-src"] = (*added.get("script-src", ()), *scripts, *(WebPolicy.hash(script) for script in inline_scripts))
+
+        directives = {directive: list(sources) for directive, sources in WebPolicy.BASE.items()}
+        for directive, sources in added.items():
+            current = directives.setdefault(directive, list(WebPolicy.BASE[WebPolicy.FALLBACK]))
+            if sources and current == [WebPolicy.NONE]:
+                current.clear()
+            current.extend(source for source in sources if source not in current)
+
+        permissions = {feature: tuple(origins) for feature, origins in values.get("permissionsPolicy", {}).items()}
+        content_security = MappingProxyType({directive: tuple(sources) for directive, sources in directives.items()})
+        return WebPolicy(content_security, MappingProxyType(permissions), values.get("crossOriginIsolated") is True)
+
+    @staticmethod
+    def hash(script: str) -> str:
+        """The source of an inline script of the page, the base64 of the SHA-256 of its text."""
+        digest = hashlib.sha256(script.encode("utf-8")).digest()
+        return f"'sha256-{base64.b64encode(digest).decode('ascii')}'"
+
+    def content_security_policy(self, meta: bool) -> str:
+        """The Content Security Policy, for the header or, without the directives that only a header applies, for the `<meta>` element."""
+        directives = [f"{directive} {' '.join(sources)}" for directive, sources in self.content_security.items() if not (meta and directive in WebPolicy.HEADER_ONLY)]
+        return "; ".join(directives)
+
+    def permissions_policy(self) -> str:
+        features = []
+        for feature, origins in self.permissions.items():
+            allowed = " ".join(origin if origin in WebPolicy.KEYWORDS else f'"{origin}"' for origin in origins)
+            features.append(f"{feature}=*" if origins == ("*",) else f"{feature}=({allowed})")
+        return ", ".join(features)
+
+    def headers(self) -> dict[str, str]:
+        """The headers that the server of the site sends with every file."""
+        headers = {WebPolicy.CONTENT_SECURITY_POLICY: self.content_security_policy(meta=False)}
+        if self.permissions:
+            headers[WebPolicy.PERMISSIONS_POLICY] = self.permissions_policy()
+        if self.isolated:
+            headers[WebPolicy.OPENER_POLICY] = "same-origin"
+            headers[WebPolicy.EMBEDDER_POLICY] = "require-corp"
+        return headers

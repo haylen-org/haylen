@@ -254,9 +254,9 @@ The manifest of every module merges into the app, with its permissions and its o
 
 #### Web
 
-The web backend copies the folder of the module that the web part of every plugin names to `plugins/<id>/` of the site. It lists `{id, version, parameters, module}` in `haylen-plugins.json` at the root of the site, in load order, where `parameters` holds the values of the parameters of the plugin with the defaults applied and `module` is the path of its module in the site. The page downloads the list together with `config.json`.
+The web backend copies the folder of the module that the web part of every plugin names to `plugins/<id>/` of the site. It lists `{id, version, parameters, module}` in `haylen-plugins.json` at the root of the site, in load order, where `parameters` holds the values of the parameters of the plugin with the defaults applied and `module` is the path of its module in the site, with `scripts`, the scripts of its SDKs with their hashes, and `userActivation`, the methods that need an input of the person, when it has them. The page downloads the list together with `config.json`. The other contributions of the plugins make the policy, the web app manifest, the service worker and the `.well-known` files of the site, as [the site of a plugin](#the-site-of-a-plugin) describes.
 
-The loader names the list as `Module.haylen.pluginList`, and the page side of the runtime reads it as soon as its script runs, while the module still downloads and compiles. It maps `haylen-plugin:<id>` to the module of every plugin in an import map of the page, so the module of a plugin imports the module of a plugin it depends on by that name. It imports every module at once, and before the app starts it calls the default export of each, `load(context)`, in load order, with the context that `Module.haylen.createPluginContext(id, parameters)` makes with the `parameters` of the plugin, which the module reads as `context.parameters`, and it waits for the promise that `load` may return. A list that cannot be read, a module that fails to import or a `load` that fails keeps the app from starting and shows the error on the loading page. A page served with `Cross-Origin-Opener-Policy: same-origin` cuts the popups of screens off from the app. So `haylen app run --target web --coop same-origin` refuses to serve an app whose plugin modules register screens, and names them.
+The loader names the list as `Module.haylen.pluginList`, and the page side of the runtime reads it as soon as its script runs, while the module still downloads and compiles. The import map that the tooling writes into the head of the page maps `haylen-plugin:<id>` to the module of every plugin, so the module of a plugin imports the module of a plugin it depends on by that name. The page loads the scripts of the SDKs and imports every module at once, and before the app starts it calls the default export of each, `load(context)`, in load order, with the context that `Module.haylen.createPluginContext(id, parameters, userActivation)` makes with the `parameters` of the plugin, which the module reads as `context.parameters`, and it waits for the promise that `load` may return. A list that cannot be read, a script that does not load, a module that fails to import or a `load` that fails keeps the app from starting and shows the error on the loading page. A site isolated across origins cuts the popups of screens off from the app, so the preparation of a site whose policy sets `crossOriginIsolated` while plugin modules register screens stops and names them.
 
 #### Native libraries
 
@@ -457,7 +457,7 @@ A plugin that produces video or audio without pause, such as a camera, a video d
 | Native part | Video | Audio |
 | --- | --- | --- |
 | Native library, C | `openVideoStream(plugin, name, format, width, height)` and `pushVideoFrame(stream, pixels, width, height, stride, timestamp)` of `HaylenNativeApi`. | `openAudioStream(plugin, name, sampleRate, channels, format, capacityFrames)` and `pushAudioFrames(stream, samples, frames)`. |
-| Web | `context.videoStream(name)`, whose `push(source, timestamp)` takes an `ImageBitmap`, a `VideoFrame`, a `<video>`, an `<img>` or a `<canvas>`. It draws the source into a canvas of its size and copies its RGBA pixels into wasm memory. The timestamp defaults to the one of a `VideoFrame`, the current time of a video or the time of the push. | `context.audioStream(name, {sampleRate, channels, capacity})`, whose `push(samples)` copies an interleaved `Float32Array` into the ring and returns how many frames fit. The capacity defaults to one second of frames. |
+| Web | `context.videoStream(name)`, whose `push(source, timestamp)` takes an `ImageBitmap`, a `VideoFrame`, a `<video>`, an `<img>` or a `<canvas>`. The engine side draws the source into a canvas of its size and copies its RGBA pixels into wasm memory, and in the Worker mode the page transfers a `VideoFrame` of the source to the worker, which draws it there, so the page never reads pixels back. The timestamp defaults to the one of a `VideoFrame`, the current time of a video or the time of the push. | `context.audioStream(name, {sampleRate, channels, capacity})`, whose `push(samples)` copies an interleaved `Float32Array` into the ring and returns how many frames fit. The capacity defaults to one second of frames. |
 | C++, inside the engine | `engine.getService<platform::PlatformPlugin>().getStreams().openVideo(plugin, name, format, width, height)` and `VideoStream::push(pixels, width, height, stride, timestamp)`. The function `VideoStream::getExternalTexture` returns the `graphics::ExternalTexture` that the stream feeds. | `getStreams().openAudio(plugin, name, sampleRate, channels, format, capacityFrames)` and `AudioStream::push(samples)`, with a span of floats or 16-bit integers. |
 | Apple, Objective-C and Swift | `openVideoStream:width:height:format:` of the context, `openVideoStream(_:width:height:format:)` in Swift, returns a `HaylenVideoStream`. Its `pushPixels:width:height:stride:timestamp:` takes a pointer. Its `pushPixelBuffer:timestamp:`, `push(_:timestamp:)` in Swift, takes a `CVPixelBuffer` of `kCVPixelFormatType_32BGRA` or `kCVPixelFormatType_32RGBA`, such as a frame of the camera. | `openAudioStream:sampleRate:channels:format:capacity:`, `openAudioStream(_:sampleRate:channels:format:capacity:)` in Swift, returns a `HaylenAudioStream`. Its `pushSamples:frames:`, `push(_:frames:)` in Swift, writes interleaved floats or 16-bit integers and returns how many frames fit. |
 | Android | `openVideoStream(name, width, height, format)` of the context returns a `HaylenVideoStream` with the format `HaylenVideoStream.Format.RGBA8` or `BGRA8`. Its `push(pixels, width, height, stride, timestamp)` takes a `ByteBuffer`, a direct one without a copy in Java. Its `push(bitmap, timestamp)` takes a `Bitmap` of `Bitmap.Config.ARGB_8888`, which Android keeps as RGBA bytes, for a stream of the format `RGBA8`, and locks its pixels instead of copying them in Java. | `openAudioStream(name, sampleRate, channels, format, capacity)` of the context returns a `HaylenAudioStream` with the format `HaylenAudioStream.Format.FLOAT32` or `INT16`. Its `push(samples, frames)` writes the first `frames` interleaved frames of a `float[]` or a `short[]`, without a copy in Java, and returns how many frames fit. |
@@ -662,7 +662,7 @@ export default function load(context) {
 The rules of browsers apply to every page screen:
 
 - **Activation.** Browsers open a popup only right after a click, a tap or a key press of the person. Otherwise `screen.popup` reports the code `popupBlocked`. The runtime opens the screen in the frame after the app asked for it. So an app that opens the screen in answer to a tap, such as from a button of `haylen.ui`, stays within the few seconds that browsers allow. An app that first awaits a network request may take too long. It opens the screen first and lets the page of the popup load what it needs, or it asks the person to tap again. Safari is stricter than other browsers with popups that do not open while the handler of the event runs.
-- **Cross-origin opener policy.** The header `Cross-Origin-Opener-Policy: same-origin` on the page of the app puts every popup of another origin into a browsing context group of its own. That cuts the link between the popup and the app, so the popup cannot answer through `postMessage`, and the app cannot tell when it closes. The web runtime has one thread and needs no cross-origin isolation, so pages leave the header out. The commands `haylen app run` and `haylen serve` leave it out unless `--coop` asks for it, as the [command reference](../reference/commands.md) describes. A site that needs isolation for other reasons sends `same-origin-allow-popups`, or lets its callback pages answer on the channel `haylen-screens`.
+- **Cross-origin opener policy.** The header `Cross-Origin-Opener-Policy: same-origin` on the page of the app puts every popup of another origin into a browsing context group of its own. That cuts the link between the popup and the app, so the popup cannot answer through `postMessage`, and the app cannot tell when it closes. The web runtime has one thread and needs no cross-origin isolation, so the site of an app leaves the header out unless a plugin or the app sets `crossOriginIsolated` in its [policy](#the-site-of-a-plugin), and a site whose plugins open screens refuses that setting. A site that needs isolation for other reasons sends `same-origin-allow-popups` itself, or lets its callback pages answer on the channel `haylen-screens`.
 - **Mobile browsers** open popups as tabs. That hides the tab of the app and sends the app to the background while the popup shows.
 
 ### Desktop screens
@@ -1527,7 +1527,7 @@ The consumer rules of the engine library keep every class that extends `HaylenPl
 
 ### Web modules
 
-The web module of a plugin exports the class of the plugin and `default function load(context)`, which hands the context to that class, so the module keeps its functions and its state in the class and nothing else at its top level. The page side of the runtime calls `load` before the app starts, and awaits its promise. The function `Module.haylen.createPluginContext(id, parameters)` of the runtime makes the context, once per plugin.
+The web module of a plugin exports the class of the plugin and `default function load(context)`, which hands the context to that class, so the module keeps its functions and its state in the class and nothing else at its top level. The page side of the runtime calls `load` before the app starts, and awaits its promise. The function `Module.haylen.createPluginContext(id, parameters, userActivation)` of the runtime makes the context, once per plugin.
 
 | Member | Meaning |
 | --- | --- |
@@ -1545,6 +1545,7 @@ The web module of a plugin exports the class of the plugin and `default function
 | `context.coverApp()`, `context.uncoverApp()` | Cover the app while native UI shows, and end the cover. |
 | `context.onAppError(listener)` | Calls `listener(error)` with the report of every error that stops the app. |
 | `context.require(needs)` | Throws an error with the code `unsupported` and `data.missing` when the page lacks a secure context, an API or a feature of the permissions policy that `needs` names, as [web requirements](#web-requirements) describes. |
+| `context.serviceWorker()` | A promise of the registration of the one service worker of the site once it is active, which fails with the code `unsupported` on a site whose plugins add no script to it or on a page that cannot hold one, as [the site of a plugin](#the-site-of-a-plugin) describes. |
 
 A module may register, emit, cover and place elements from `load` already. The runtime keeps the events until the first app starts, up to 32 of each name with the oldest dropped first, and the covers and reservations until the WebAssembly runtime is ready.
 
@@ -1594,6 +1595,64 @@ export class BannerKit {
 
 export default function load(context) {
     return BannerKit.load(context);
+}
+```
+
+### The site of a plugin
+
+The web part of a plugin has two sides. The web module runs on the page, with the document, the scripts of SDKs and the screens. The [engine part](#engine-parts) links into the runtime of the app and runs with the engine, on the page or in the dedicated worker of the Worker mode. The two sides talk through the bridge, and the page hands frames to the engine through [streams](#streams), which the Worker mode transfers as `VideoFrame` objects. Besides its module, a plugin shapes the site of the app through the contributions of the web backend:
+
+| Contribution | What the site gains |
+| --- | --- |
+| `web.script` | A classic script of an SDK, from an https address in `src` with the hash of its content in `integrity`, or from the plugin folder in `file`, whose hash the tooling writes. The page loads each address once, in the order the plugins name them, before it calls `load` of any module, and a script whose content does not match its hash does not run and keeps the app from starting. Two plugins that name one address with different hashes stop the preparation with both names. |
+| `web.policy` | The sources that each directive of the Content Security Policy adds in `contentSecurityPolicy`, the origins of each feature of the Permissions-Policy in `permissionsPolicy` and the need of cross-origin isolation in `crossOriginIsolated`. A value that two owners give differently stops the preparation with both names. |
+| `web.serviceWorker` | A classic script of the plugin folder in `file`, which the one service worker of the site, `haylen-service-worker.js`, imports, for push messages, clicks on notifications, background sync and caches. |
+| `web.manifest` | Keys of the web app manifest of the site, `manifest.webmanifest`, such as `icons`. Installing the page to the home screen needs the manifest, and web push on iPhones and iPads works only for an installed page. |
+| `web.wellKnownFile` | JSON files of the folder `.well-known` of the site by their names, such as `apple-app-site-association` for universal links, `assetlinks.json` for Android App Links and the payment method manifests, which associate the domain with the apps of the stores. |
+
+The page of the site carries the Content Security Policy in a `<meta>` element of its head, and `headers.json` names every header of the policy for the server, as [the web site](../tools/distribution.md#the-web-site) describes. The policy starts from what the runtime needs, and every source that a plugin adds to a directive joins the sources that the directive already allows, so a plugin widens the policy and never narrows it. The `policy` and `manifest` of `platforms.web` in `haylen.json` add to the same values as the app.
+
+Browsers allow some calls, such as fullscreen, a share sheet or a popup, only shortly after the person touched, clicked or pressed a key. The web part of a plugin names those methods in `userActivation`, and a call of one of them after that moment answers the code `denied` with the reason, without running its handler. The runtime makes the call in the frame after the input, so a call that answers a tap stays within the moment. Browsers without the User Activation API run the handler, and their own API refuses a call that comes too late.
+
+```json
+{
+    "parts": {"web": {"module": "web/pay-kit.js", "userActivation": ["checkout"]}},
+    "contributions": [
+        {"type": "web.script", "platforms": ["web"], "src": "https://pay.example.com/v3/sdk.js", "integrity": "sha384-oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxy9rx7HNQlGYl1kPzQho1wx4JwY8wC"},
+        {"type": "web.policy", "platforms": ["web"], "values": {"contentSecurityPolicy": {"frame-src": ["https://pay.example.com"]}, "permissionsPolicy": {"payment": ["self", "https://pay.example.com"]}}},
+        {"type": "web.serviceWorker", "platforms": ["web"], "file": "web/pay-kit-worker.js"},
+        {"type": "web.wellKnownFile", "platforms": ["web"], "values": {"apple-app-site-association": {"webcredentials": {"apps": ["${appleAppId}"]}}}}
+    ]
+}
+```
+
+```js
+// plugins/pay-kit/web/pay-kit.js
+export class PayKit {
+    static async load(context) {
+        const kit = new PayKit(context);
+        context.register("checkout", (params) => kit.checkout(params));
+        context.register("subscribe", () => kit.subscribe());
+    }
+
+    constructor(context) {
+        this.context = context;
+    }
+
+    // The runtime answers "denied" before this runs once the moment of the input passed.
+    checkout(params) {
+        return window.PaySdk.open({ amount: params.amount });
+    }
+
+    async subscribe() {
+        const registration = await this.context.serviceWorker();
+        const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.context.parameters.pushKey });
+        return subscription.toJSON();
+    }
+}
+
+export default function load(context) {
+    return PayKit.load(context);
 }
 ```
 

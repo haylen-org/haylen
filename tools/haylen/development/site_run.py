@@ -13,7 +13,7 @@ from haylen.model.launch_request import LaunchRequest
 
 
 class SiteRun:
-    """The run of a built web site that the web backend serves from `PlatformBackend.run`. In development, the development server answers on the same port as the site, and the page connects to it, since the site server answers its `config.json` with the path and the token of the server, while the file of the site stays as the build wrote it. Its manifest holds the files of the `app.zip` of the site, so a page that loads late gets only what changed since. The headers of the site come from the options `coep` and `coop` of the launch, and the option `open` opens the page in the default browser.
+    """The run of a built web site that the web backend serves from `PlatformBackend.run`. In development, the development server answers on the same port as the site, and the page connects to it, since the site server answers its `config.json` with the path and the token of the server, while the file of the site stays as the build wrote it. Its manifest holds the files of the `app.zip` of the site, so a page that loads late gets only what changed since. The server sends the headers of the policy that the site names in `headers.json`, and the option `open` opens the page in the default browser.
 
     ```python
     with SiteRun(self.context, product, launch, product.path) as run:
@@ -34,17 +34,14 @@ class SiteRun:
         self.session = RunSession(context)
 
     def __enter__(self) -> SiteRun:
-        options = self.launch.options
-        coep = str(options.get(LaunchRequest.COEP, LaunchRequest.NO_POLICY))
-        coop = str(options.get(LaunchRequest.COOP, LaunchRequest.NO_POLICY))
         if not self.launch.development:
-            self.server = SiteServer(self.site, self.launch.host, self.launch.port, coep, coop)
+            self.server = SiteServer(self.site, self.launch.host, self.launch.port)
             return self
 
         manifest = DevelopmentServer.archive_manifest(self.site / SiteRun.ARCHIVE)
         resolved = self.product.prepared.product
         development = DevelopmentServer(self.context, resolved.package, manifest, ContentTool(self.context, resolved.content_tool), resolved.primary.sdk)
-        server = SiteServer(self.site, self.launch.host, self.launch.port, coep, coop, development)
+        server = SiteServer(self.site, self.launch.host, self.launch.port, development=development)
         try:
             # Only an app that runs Lua has a debugger, of its Lua.
             development.start(self.launch.host, server.port, self.launch.debugger_port if self.product.prepared.product.app.runs_lua else None)

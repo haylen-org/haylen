@@ -183,7 +183,7 @@ The command `app run` builds and verifies the app as `app build` does, stops whe
 | `ios-simulator`, `tvos-simulator`, `visionos-simulator` | Boots the simulator that `--device` names without a window, or else a booted one, or else the first one of the family, installs the app with `xcrun simctl install` and launches it with `launch --console-pty`, while the log of the app streams from the unified log of the simulator. An iOS simulator that the run boots takes the app once its notification center loaded its apps, as [the UI tests](testing.md#apple-platforms) describe. A simulator that the run booted shuts down when it ends. |
 | `ios`, `tvos`, `visionos` | Installs the app with `xcrun devicectl device install app` on the device that `--device` names, and launches it with `device process launch --console` and the variable `OS_ACTIVITY_DT_MODE`, which makes the process mirror its unified log to its error output. The run shows the records of the engine from that output and leaves out those of the system, such as the ones of UIKit. |
 | `android` | Installs the APK, or the bundle of a release whose asset packs Google Play delivers after the install, on the device or emulator that `--device` names, or on the only one connected, starts it with its launcher intent and streams the log of its process. |
-| `web` | Serves the site on `--host` and `--port` with the `--coep` and `--coop` policies, and opens it with `--open`. |
+| `web` | Serves the site on `--host` and `--port` with the headers of its `headers.json`, and opens it with `--open`. |
 | `windows`, `linux` | Registers the URL schemes of the app for the installed app of the products folder, then runs its executable. |
 
 The command `haylen devices` lists the identifiers that `--device` takes. Where the log of the engine goes:
@@ -479,7 +479,10 @@ The web backend generates the project of the site into `project/` of the product
 
 - The page files of the template, `index.html`, `loader.js` and `loader.css`, with the files of `platforms.web.files` in their place or next to them, and the splash of the engine, `haylen-splash.css` and `haylen-splash.js`, from next to the runtime. The page takes the fallback language of `localization` in `haylen.json` as its `lang`, in the form of BCP 47 such as `pt-BR`, or `en` without one, so screen readers and the translation of browsers read it right, and a page that `files` gives sets it where it writes `{{LANGUAGE}}`.
 - The page scripts of `platforms.web.scripts` under `scripts/`, which `index.html` loads after the loader where the template marks it.
-- The web module of every plugin with the files of its folder under `plugins/<id>/`, and `haylen-plugins.json`, which lists those plugins in load order.
+- The web module of every plugin with the files of its folder under `plugins/<id>/`, and `haylen-plugins.json`, which lists those plugins in load order with the scripts of their SDKs, and the scripts of the plugin folders that the page and the service worker load under `plugin-scripts/<id>/`, which the release keeps as they are, so their hashes hold.
+- The policy of the site: the Content Security Policy in a `<meta>` element where the head of `index.html` holds the mark `{{HEAD}}`, next to the link of the manifest and the import map of the web modules, and `headers.json`, which names every header of the policy for the server.
+- The web app manifest `manifest.webmanifest`, with the name, the language and the splash background of `haylen.json`, a page that opens on its own as an app, and the keys of the `web.manifest` contributions and of `platforms.web.manifest`.
+- The service worker `haylen-service-worker.js`, which imports the scripts of the `web.serviceWorker` contributions and which the page registers, when plugins add any, and the JSON files of the `web.wellKnownFile` contributions in `.well-known/`.
 - The splash logo and `config.json`.
 - In the Debug configuration, `app.zip`, the zipped package that the runtime of the app plays.
 - The CMake project of the runtime of the app in `runtime/`, which `haylen_add_app` links against the web SDK with the pinned Emscripten in every configuration, with the [engine parts](#engine-parts) of the plugins and their list `runtime/HaylenAppPlugins.cpp`, with the empty list of the [native libraries](#native-libraries) that it links `runtime/HaylenAppNativeLibraries.cpp`, and with the protected release and the bootstrap of the app for a release.
@@ -489,6 +492,21 @@ The viewport, the canvas and the styles of the page are choices of the app, whic
 The build writes the site into `products/`: the page files, the runtime with the processor of its audio output and the worker of its content store, the part of a release that ships with the page in `app/`, and `config.json` with the size of every download, so the loader shows progress when the server sends no length. The verification checks the page with its runtime and every plugin with a web module in `haylen-plugins.json`, and in the Release configuration anything that a release never holds. The run serves the site, in development with the development server on the same port.
 
 The generated site uses `wasmEncoding: "identity"` in `config.json` and loads `haylen.wasm`. A static deployment can serve the module as a gzip file. Set `wasmEncoding` to `"gzip"`, store the encoded file as `haylen.wasm.gz`, and use the encoded filename and byte count in `sizes`. Serve the file as gzip data without an HTTP `Content-Encoding` header. The loader counts the downloaded bytes, then decompresses the module in the browser before passing it to the page or Worker runtime.
+
+### Headers of the site
+
+The Content Security Policy starts from what the runtime needs: scripts and WebAssembly from the site, the blobs of the splash and the videos, inline styles, workers from the site, `'none'` for objects, and any server for connections, since apps reach their own servers through HTTP, WebSocket and WebTransport. The plugins add the addresses of their scripts and the sources of their `web.policy`, and the hash of the import map joins `script-src`. A `<meta>` element carries the policy on any host, while the Permissions-Policy and the isolation headers reach the page only as headers, so the server of the site sends every header of `headers.json` with every file:
+
+```json
+{
+    "headers": {
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://pay.example.com/v3/sdk.js; frame-src 'self' https://pay.example.com",
+        "Permissions-Policy": "payment=(self \"https://pay.example.com\")"
+    }
+}
+```
+
+The commands `haylen app run --target web` and `haylen serve` send them. A host of static files takes them through its own configuration, such as `add_header` of nginx or `Header set` of the Apache HTTP Server, once for every header of the file. The files of `.well-known/` go out with the type `application/json`, which the stores read.
 
 ## Windows and Linux
 
@@ -1081,7 +1099,7 @@ For example, an app with its brand color on the bar and a larger logo gives a `l
 }
 ```
 
-A deeper change, such as another layout, adds rules of its own to `loader.css` and gives its own `index.html` through `files`, which keeps the mark `{{SCRIPTS}}` where the tooling loads the splash, the loader and the page scripts. The splash needs only the ids `splash`, `splash-progress`, `splash-bar`, `splash-percent`, `splash-status` and `splash-details`, and `splash-logo` when the splash shows a logo. It removes the class `starting`, which hides the content of `#splash` until the basic files arrived, and sets the classes `light`, `failed` and `hidden` on `#splash` and `indeterminate` on `#splash-progress` while the size of a download is unknown.
+A deeper change, such as another layout, adds rules of its own to `loader.css` and gives its own `index.html` through `files`, which keeps the mark `{{HEAD}}` in its head, before any script, where the tooling puts the policy, the manifest and the import map, and the mark `{{SCRIPTS}}` where the tooling loads the splash, the loader and the page scripts. The splash needs only the ids `splash`, `splash-progress`, `splash-bar`, `splash-percent`, `splash-status` and `splash-details`, and `splash-logo` when the splash shows a logo. It removes the class `starting`, which hides the content of `#splash` until the basic files arrived, and sets the classes `light`, `failed` and `hidden` on `#splash` and `indeterminate` on `#splash-progress` while the size of a download is unknown.
 
 ### What the page takes from the browser
 

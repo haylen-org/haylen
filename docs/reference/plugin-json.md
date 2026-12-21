@@ -29,7 +29,7 @@ Each part is an object under its name in `parts`. A native part applies to every
 | `engine` | Every platform | `cmake` or `prebuilt`, `entry`, `platforms` | The engine part: a plugin of the [plugin contract](../core/plugins.md) in the folder of its CMake project, such as `engine`, whose target `haylen-plugin-<id>` the backend builds against the SDK, or in the folder of its [prebuilt binaries](../tools/distribution.md#prebuilt-engine-parts), which `haylen plugin package` writes, and its entry of C linkage, `haylen_plugin_` followed by the id with underscores, such as `haylen_plugin_camera_scanner`. Every app links it in, and the desktop player loads it as a library, as [engine parts](../tools/distribution.md#engine-parts) describe. |
 | `apple` | `ios`, `catalyst`, `tvos`, `visionos` and `macos` | `class`, `sources`, `platforms` | The Apple part: the folder or file of the Swift, Objective-C, C and C++ sources that the app compiles, and the Objective-C runtime name of the plugin class, which Swift classes declare with `@objc(Name)` and which the runtime creates while the app launches, as [the Apple plugin class](../platform/plugins.md#the-apple-plugin-class) describes. It names at least one of them. |
 | `android` | `android` | `module`, `class`, `platforms` | The Android part: the folder of the Android library module, with `build.gradle.kts` and `src/main/AndroidManifest.xml`, and the plugin class, which extends `dev.haylen.HaylenPlugin` and which the runtime creates when the process starts. The module applies `com.android.library`, depends on the engine with `implementation("dev.haylen:haylen-plugins:$haylenEngineVersion")` and on the [other engine libraries](../platform/plugins.md#engine-libraries) it uses, and reads the engine version that the Android project gives every module with `val haylenEngineVersion = extra["haylenEngineVersion"] as String`. |
-| `web` | `web` | `module`, `platforms` | The ES module that the page imports before the app starts, such as `web/ads.js`. Its default export is `load(context)`, and it may import the other modules of its folder with relative paths. |
+| `web` | `web` | `module`, `userActivation`, `platforms` | The ES module that the page imports before the app starts, such as `web/ads.js`. Its default export is `load(context)`, and it may import the other modules of its folder with relative paths. The list `userActivation` names the methods that the browser allows only shortly after an input of the person, which answer `denied` after that moment, as [the site of a plugin](../platform/plugins.md#the-site-of-a-plugin) describes. |
 
 ```json
 "parts": {
@@ -135,3 +135,19 @@ The Apple platforms are `ios`, `catalyst`, `tvos`, `visionos` and `macos`, and e
 | `android.manifestPlaceholder` | `name`, `value` | `unique` by `name` | A manifest placeholder, whose text value the manifest of the module reads as `${name}`. |
 | `android.projectFile` | `from`, `to` | `unique` by `to` | A copy into the Android project. The value `from` is a path inside the plugin or a placeholder of a `file` parameter, and `to` is a path inside the project, such as `app/services.json`. |
 | `android.assetPacks` | `fastFollow` | `exclusive` | Declares that the plugin delivers the named [packs](../content/content.md#delivery) of the content from Google Play, such as `{"fastFollow": "${fastFollowPacks}"}`. The Android release build then writes an asset pack of Google Play for every named pack, as [distribution](../tools/distribution.md) describes. Play downloads the packs that `fastFollow` lists, by their names in `content.delivery`, right after the install, and the others when the app asks for them. Only one plugin of an app may declare it. The plugin adds a source of packs with `content.addPackSource`, which answers each pack with the folder where Play placed it. |
+
+### Web contributions
+
+The site of the app takes these types, as [the site of a plugin](../platform/plugins.md#the-site-of-a-plugin) describes.
+
+| Type | Fields | Merge | Value |
+| --- | --- | --- | --- |
+| `web.script` | `src` and `integrity`, or `file` | `accumulate` | A classic script of an SDK that the page loads once for each address before the web modules load: an https address with the hash of its content, such as `sha384-...`, or a script of the plugin folder, whose hash the tooling writes. Two plugins that name one address with different hashes stop the preparation. |
+| `web.policy` | `values` | `dictionary` | The sources of each directive of the Content Security Policy in `contentSecurityPolicy`, the origins of each feature of the Permissions-Policy in `permissionsPolicy`, each `self`, `*` or an https origin, and `crossOriginIsolated`, which isolates the site across origins when it is `true`. |
+| `web.serviceWorker` | `file` | `accumulate` | A classic script of the plugin folder that the one service worker of the site imports, for push messages, clicks on notifications, background sync and caches. |
+| `web.manifest` | `values` | `dictionary` | Keys of the web app manifest of the site, such as `icons`, besides `name`, `short_name` and `lang`, which come from `haylen.json`. |
+| `web.wellKnownFile` | `values` | `dictionary` | JSON files of the folder `.well-known` of the site by their names, such as `apple-app-site-association` and `assetlinks.json`. |
+
+```json
+{"type": "web.script", "platforms": ["web"], "src": "https://pay.example.com/v3/sdk.js", "integrity": "sha384-oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxy9rx7HNQlGYl1kPzQho1wx4JwY8wC"}
+```

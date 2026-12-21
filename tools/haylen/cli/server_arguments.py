@@ -1,6 +1,7 @@
 import argparse
 
 from haylen.development.development_address import DevelopmentAddress
+from haylen.development.site_server import SiteServer
 from haylen.model.launch_request import LaunchRequest
 
 
@@ -9,8 +10,8 @@ class ServerArguments:
 
     PORT = 8000
     DEBUGGER_PORT = 4711
-    EMBEDDER_POLICIES = ("require-corp", "credentialless", LaunchRequest.NO_POLICY)
-    OPENER_POLICIES = (LaunchRequest.NO_POLICY, "same-origin-allow-popups", "same-origin")
+    EMBEDDER_POLICIES = ("require-corp", "credentialless", SiteServer.NO_POLICY)
+    OPENER_POLICIES = (SiteServer.NO_POLICY, "same-origin-allow-popups", "same-origin")
     RUN_HOST_HELP = 'Address that the web server of a web page and the development server of a Debug run listen on. The address of this machine on the local network lets phones and other computers open a page, which then runs without sound, because browsers offer "AudioWorklet" only to pages served over https or from "localhost". A device on the local network reaches the development server on every address of this machine unless it names one.'
     RUN_PORT_HELP = "Port of the web server of a web page and of the development server of a Debug run,"
 
@@ -30,22 +31,26 @@ class ServerArguments:
         )
 
     @staticmethod
-    def add_page(parser: argparse.ArgumentParser) -> None:
-        parser.add_argument(
-            "--coep",
-            default=LaunchRequest.NO_POLICY,
-            choices=ServerArguments.EMBEDDER_POLICIES,
-            help='The "Cross-Origin-Embedder-Policy" header of a web page, none by default, since the single-threaded runtime needs no cross-origin isolation and "require-corp" blocks the third-party scripts of plugins, such as those of ads and sign-in, which send no resource policy. A policy with "--coop same-origin" isolates the page for "SharedArrayBuffer" and threads.',
-        )
-        parser.add_argument(
-            "--coop",
-            default=LaunchRequest.NO_POLICY,
-            choices=ServerArguments.OPENER_POLICIES,
-            help='The "Cross-Origin-Opener-Policy" header of a web page, none by default, since the single-threaded runtime needs no cross-origin isolation and "same-origin" cuts the page off from the sign-in and payment popups of plugins. The value "same-origin" with a "--coep" policy isolates the page for "SharedArrayBuffer" and threads.',
-        )
+    def add_open(parser: argparse.ArgumentParser) -> None:
         parser.add_argument("--open", action="store_true", help="Open the web page in the default browser.")
 
     @staticmethod
+    def add_policies(parser: argparse.ArgumentParser) -> None:
+        """Adds the isolation headers of a folder whose site names no headers of its own, since the site of an app names them in its `headers.json`."""
+        parser.add_argument(
+            "--coep",
+            default=SiteServer.NO_POLICY,
+            choices=ServerArguments.EMBEDDER_POLICIES,
+            help='The "Cross-Origin-Embedder-Policy" header of a folder without "headers.json", none by default, since the single-threaded runtime needs no cross-origin isolation and "require-corp" blocks the third-party scripts of plugins, such as those of ads and sign-in, which send no resource policy. A policy with "--coop same-origin" isolates the page for "SharedArrayBuffer" and threads.',
+        )
+        parser.add_argument(
+            "--coop",
+            default=SiteServer.NO_POLICY,
+            choices=ServerArguments.OPENER_POLICIES,
+            help='The "Cross-Origin-Opener-Policy" header of a folder without "headers.json", none by default, since the single-threaded runtime needs no cross-origin isolation and "same-origin" cuts the page off from the sign-in and payment popups of plugins. The value "same-origin" with a "--coep" policy isolates the page for "SharedArrayBuffer" and threads.',
+        )
+
+    @staticmethod
     def page_options(arguments: argparse.Namespace) -> dict[str, object]:
-        """The options of a launch that the web backend reads from the options of `add_page`."""
-        return {LaunchRequest.COEP: arguments.coep, LaunchRequest.COOP: arguments.coop, LaunchRequest.OPEN: arguments.open}
+        """The options of a launch that the web backend reads from the options of `add_open`."""
+        return {LaunchRequest.OPEN: arguments.open}

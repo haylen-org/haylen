@@ -92,6 +92,23 @@ class SiteServerTest:
         parser, _ = Application.parser()
         assert parser.parse_args(["serve", "site"]).coep == "off"
 
+    def test_a_site_sends_the_headers_of_its_policy_and_refuses_isolation_options(self, tmp_path):
+        (tmp_path / "app").mkdir()
+        (tmp_path / "app" / "shard.hpak").write_bytes(b"s")
+        (tmp_path / "headers.json").write_text('{"headers": {"Content-Security-Policy": "default-src \'self\'", "Cross-Origin-Opener-Policy": "same-origin"}}', encoding="utf-8")
+        server = SiteServer(tmp_path, "127.0.0.1", 0)
+        threading.Thread(target=server.serve, daemon=True).start()
+        try:
+            response, _ = SiteServerTest.get(server, {})
+            assert response.getheader("Content-Security-Policy") == "default-src 'self'"
+            assert response.getheader("Cross-Origin-Opener-Policy") == "same-origin"
+        finally:
+            server.shutdown()
+            server.close()
+
+        with pytest.raises(DevelopmentError, match='Leave out "--coep" and "--coop"'):
+            SiteServer(tmp_path, "127.0.0.1", 0, coop="same-origin")
+
     @staticmethod
     def serve_once(server: SiteServer) -> None:
         """Answers one request of the page in place of serving until Ctrl+C."""

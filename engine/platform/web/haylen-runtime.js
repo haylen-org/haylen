@@ -1203,13 +1203,22 @@ class HaylenStreams {
             return;
         }
 
-        const stream = { handle, kind, memory: 0, size: 0 };
+        const stream = { handle, kind, memory: 0, size: 0, canvas: null, context: null };
         this.open.set(key, stream);
         this.runtime.page.streamOpened(key, true, HaylenStreams.roomOf(stream));
     }
 
-    pushVideo(key, pixels, width, height, time) {
+    // Draws a source of a video stream, an element, a canvas, an image or a `VideoFrame`, into a canvas of its size and hands its RGBA pixels to the engine.
+    pushVideo(key, source, width, height, time) {
         const stream = this.open.get(key);
+        if (!stream.canvas || stream.canvas.width !== width || stream.canvas.height !== height) {
+            stream.canvas = new OffscreenCanvas(width, height);
+            stream.context = stream.canvas.getContext("2d", { willReadFrequently: true });
+        }
+
+        stream.context.clearRect(0, 0, width, height);
+        stream.context.drawImage(source, 0, 0, width, height);
+        const pixels = stream.context.getImageData(0, 0, width, height).data;
         const memory = HaylenStreams.reserveMemory(stream, pixels.length);
         Module.HEAPU8.set(pixels, memory);
         return HaylenEngineCalls.checked(Module._haylen_web_push_video_frame(stream.handle, memory, width, height, time), Module._haylen_web_stream_error) === 1;
@@ -1452,12 +1461,20 @@ class HaylenPageLink {
             return;
         }
 
-        if (!streams.has(message.key)) {
+        // The worker owns the video frames that the page transfers, and closes each once the engine has its pixels, or once a stream that closed drops it.
+        if (message.operation === "video") {
+            try {
+                if (streams.has(message.key)) {
+                    streams.pushVideo(message.key, message.frame, message.width, message.height, message.time);
+                }
+            } finally {
+                message.frame.close();
+            }
+
             return;
         }
 
-        if (message.operation === "video") {
-            streams.pushVideo(message.key, message.pixels, message.width, message.height, message.time);
+        if (!streams.has(message.key)) {
             return;
         }
 
@@ -1844,8 +1861,8 @@ class HaylenRuntime {
         this.streams.connect(key, kind, args);
     }
 
-    pushVideo(key, pixels, width, height, time) {
-        return this.streams.pushVideo(key, pixels, width, height, time);
+    pushVideo(key, source, width, height, time) {
+        return this.streams.pushVideo(key, source, width, height, time);
     }
 
     pushAudio(stream, samples, channels) {
