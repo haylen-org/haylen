@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/audio/OutputClient.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/gpu/Devices.hpp"
@@ -29,7 +30,6 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
-#include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/Display.hpp"
@@ -350,7 +350,7 @@ class Device : public NativeWindow {
     std::vector<TestSystemFont> systemFonts;
     std::atomic<int> systemFontLookups = 0;
     std::atomic<int> systemFontReads = 0;
-    AudioOutputClient audioOutput;
+    audio::OutputClient audioOutput;
     AudioRouteClient audioRoute;
     NativeViewsClient nativeViews;
     SystemAnswer clipboardAnswer{.state = SystemAnswer::State::Granted};

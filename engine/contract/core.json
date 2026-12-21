@@ -1717,7 +1717,7 @@
             {
               "name": "audioDevice",
               "type": "bool",
-              "documentation": "Whether the audio library of the engine plays through the audio device of the system while the runtime provides no `haylen.platform.AudioOutput`, as it does on every platform of the engine, while the mixer of a runtime without either keeps time without sound."
+              "documentation": "Whether the audio library of the engine plays through the audio device of the system while no runtime or plugin provides `haylen.audio.Output`, as it does on every platform of the engine, while the mixer of a runtime without either keeps time without sound."
             },
             {
               "name": "keepsWindowAfterFailure",

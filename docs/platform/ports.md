@@ -212,7 +212,7 @@ port::Process::start(std::move(runtime));
 
 | Service | What it covers | What the engine answers without it |
 | --- | --- | --- |
-| `haylen.platform.AudioOutput` | The output that plays the mix of each app, through a `platform::AudioOutputProvider`, as [the audio output of a port](#the-audio-output-of-a-port) describes. | A mixer that keeps time without sound, as a device that nobody hears would play. |
+| `haylen.audio.Output` | The output that plays the mix of each app, through an `audio::OutputProvider`, as [the audio output of a port](#the-audio-output-of-a-port) describes. | A mixer that keeps time without sound, as a device that nobody hears would play. |
 | `haylen.platform.AudioRoute` | The route of a system output that the audio library of the engine opens, through a `platform::AudioRouteProvider`: whether headphones play it, which the binaural voices of the panning model `auto` follow, and its speakers where the audio session opens fewer channels than the route has unless the app asks for them, which the mixer asks for the channels of its layout, or every channel of the route, before it opens the output, while a route that opens every channel itself answers 0 channels, and the count of the moves of the route that the audio library does not hear itself, such as headphones plugged into the jack of the same sound card. | The output opens with the channels that the system gives it, and the headphones stay unknown. |
 | `haylen.platform.Accessibility` | The screen reader, which takes the tree of accessible elements of the interface of the app as updates of the elements that changed, and its announcements, through a `platform::AccessibilityProvider`. The screen readers of the engine take the roles, states and actions of the interface of the engine, and fail with `unsupported` on menus, scroll areas, links, modal elements, live regions and text that a reader moves through by character. | A tree that nobody wants, and announcements that nobody hears. |
 | `haylen.platform.BackgroundAudio` | Whether the app declared to the system that it plays audio in the background, and running its frames there while it plays, through a `platform::BackgroundAudioProvider`. | Every app plays in the background, with frames that keep running there. |
@@ -259,16 +259,16 @@ The store files have no Lua binding. A port opens the package before any engine 
 
 ### The audio output of a port
 
-The audio output is the service `haylen.platform.AudioOutput`, which plays sound. The engine mixes every voice of an app into blocks of interleaved 32-bit float samples, and a `platform::AudioOutputProvider` takes them to the speakers of the console. The mixer calls `open` with the sample rate, the channels and the latency the app asks for, and the mix to read, a `haylen.platform.AudioMix`. The output answers with a `haylen.platform.AudioPlayback` that reports its own format: its sample rate, its channels, its period in frames and the periods it keeps ahead of the speakers. The channels are 1, 2, 4, 6 or 8, which play the speakers of mono, stereo, quad, 5.1 and 7.1 in the order of the layouts of the mixer, and the engine refuses another count with a sentence. The engine converts the mix to that format, and apps read the latency from the periods. The output tells the channels of its route through `getRouteChannels`, the channels that it opens for a request of `0` channels, which a mix that follows the output asks for. The mixer reads them before it opens the output and once per frame, and opens the output again once the mix would play other channels on the route, such as when the person plugs in speakers. It counts the moves of its route through `getRouteChanges`, such as to headphones that the person plugs in, and the engine publishes `audioRouteChanged` whenever the count grows, while the first speakers that the output learns count no move. The mixer opens the output on a thread of its own, so `open` may wait for the system, and fails with a sentence when the console refuses sound, which the log shows while the app goes on without sound.
+The audio output is the service `haylen.audio.Output`, which plays sound. The engine mixes every voice of an app into blocks of interleaved 32-bit float samples, and an `audio::OutputProvider` takes them to the speakers of the console. The mixer calls `open` with the sample rate, the channels and the latency the app asks for, and the mix to read, a `haylen.audio.Mix`. The output answers with a `haylen.audio.Playback` that reports its own format: its sample rate, its channels, its period in frames and the periods it keeps ahead of the speakers. The channels are 1, 2, 4, 6 or 8, which play the speakers of mono, stereo, quad, 5.1 and 7.1 in the order of the layouts of the mixer, and the engine refuses another count with a sentence. The engine converts the mix to that format, and apps read the latency from the periods. The output tells the channels of its route through `getRouteChannels`, the channels that it opens for a request of `0` channels, which a mix that follows the output asks for. The mixer reads them before it opens the output and once per frame, and opens the output again once the mix would play other channels on the route, such as when the person plugs in speakers. It counts the moves of its route through `getRouteChanges`, such as to headphones that the person plugs in, and the engine publishes `audioRouteChanged` whenever the count grows, while the first speakers that the output learns count no move. The mixer opens the output on a thread of its own, so `open` may wait for the system, and fails with a sentence when the console refuses sound, which the log shows while the app goes on without sound.
 
 The playback reads the mix from the one thread it plays on, between `start` and `stop`. That thread is the audio thread of the system, or the run loop of the port on a platform without one, which reads a period after each frame. Each `render` of the mix asks for one period at most and returns its samples, which stay valid until the next call, and the call neither allocates nor locks. A playback that stops working later says why through `getFailure`, and one that waits for a gesture of the person before it plays says so through `isLocked`. The mixer releases the playback when it closes the output, and the playback reads the mix no more after it stops.
 
 ```cpp
-class ConsolePlayback final : public haylen::platform::AudioPlaybackProvider {
+class ConsolePlayback final : public haylen::audio::PlaybackProvider {
   public:
-    explicit ConsolePlayback(haylen::platform::AudioMixClient source) : mix(source) {}
+    explicit ConsolePlayback(haylen::audio::MixClient source) : mix(source) {}
 
-    haylen::platform::AudioPlaybackClient::Format getFormat() noexcept override {
+    haylen::audio::PlaybackClient::Format getFormat() noexcept override {
         return {.sampleRate = 48000, .channels = 2, .periodFrames = 256, .periods = 3};
     }
     void start() noexcept override; // The audio thread of the console copies the samples of "mix.render(256)" into each period.
@@ -285,12 +285,12 @@ class ConsolePlayback final : public haylen::platform::AudioPlaybackProvider {
     }
 
   private:
-    haylen::platform::AudioMixClient mix;
+    haylen::audio::MixClient mix;
 };
 
-class ConsoleAudioOutput final : public haylen::platform::AudioOutputProvider {
+class ConsoleAudioOutput final : public haylen::audio::OutputProvider {
   public:
-    haylen::platform::AudioPlaybackClient open(const haylen::platform::AudioOutputClient::Request& request, haylen::platform::AudioMixClient mix) override {
+    haylen::audio::PlaybackClient open(const haylen::audio::OutputClient::Request& request, haylen::audio::MixClient mix) override {
         auto* playback = new ConsolePlayback(mix);
         return playback->getClient();
     }
@@ -449,7 +449,7 @@ Every port, whatever the platform, implements the same parts of the engine:
 | Files | The package that ships with the app, the folder of user data of `haylen.platform.UserData`, and the folder of the content store. |
 | System | The name of the platform and the device kind of `haylen.platform.System`, the displays with the outputs of `haylen.platform.Outputs` where the platform shows the app on other displays, the safe area of the screen where it has one and the reports of `haylen.platform.SystemState`, such as the theme, the battery and the languages. |
 | Lifecycle | The app states `active`, `inactive` and `background`, suspend and resume, and low memory, handed to the player as events. |
-| Audio | The `haylen.platform.AudioOutput` of the services, which plays the mix of each app on the audio system of the console. |
+| Audio | The `haylen.audio.Output` of the services, which plays the mix of each app on the audio system of the console. |
 | Graphics | A device of the engine named in `GRAPHICS_APIS`, or `port::Device` with the shader command. |
 | Optional services | The services of [the services of a port](#the-services-of-a-port) that the platform has, such as video, the media session and the native parts of plugins, while the engine answers for each one it lacks. |
 | Tooling | The engine port that builds the SDK and the backend that generates, builds, verifies, runs and packages apps. |

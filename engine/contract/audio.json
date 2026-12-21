@@ -187,6 +187,87 @@
         {"name": "getDroppedFrames", "documentation": "Returns the frames that the mix dropped because the tap was full.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "u64", "documentation": "The frames dropped."}},
         {"name": "release", "documentation": "Closes the tap, which the mixer feeds no more.", "thread": "frame", "errors": [], "parameters": []}
       ]
+    },
+    {
+      "name": "Playback",
+      "documentation": "One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame.",
+      "lua": {"module": "haylen.audio"},
+      "structs": [
+        {
+          "name": "Format",
+          "documentation": "What a playback plays, which the engine converts the mix to when it differs from the request, and the periods it keeps ahead of the speakers, which give the latency that apps read.",
+          "fields": [
+            {"name": "sampleRate", "type": "u32", "documentation": "The samples of each second."},
+            {"name": "channels", "type": "u32", "documentation": "The channels of each frame, 1, 2, 4, 6 or 8, which play the speakers of mono, stereo, quad, 5.1 and 7.1 in the order of the named layouts of the mixer."},
+            {"name": "periodFrames", "type": "u32", "documentation": "The frames of one period, the most that the playback asks the mix for at once."},
+            {"name": "periods", "type": "u32", "documentation": "The periods that the playback keeps ahead of the speakers."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getFormat",
+          "documentation": "Returns what the playback plays.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Format>", "documentation": "The format of the playback."}
+        },
+        {
+          "name": "start",
+          "documentation": "Starts reading the mix.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "stop",
+          "documentation": "Stops reading the mix, which no call of the playback reads after it returns.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "isLocked",
+          "documentation": "Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the playback waits for a gesture."}
+        },
+        {
+          "name": "getFailure",
+          "documentation": "Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The sentence, or an empty text while the playback works."}
+        },
+        {
+          "name": "release",
+          "documentation": "Closes the playback, which reads the mix no more.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "Mix",
+      "documentation": "The mix of the engine, which a playback of the audio output reads between its start and its stop from the one thread it plays on, such as the audio thread of the system or the run loop of a platform without threads. The engine keeps it until the playback that reads it is released.",
+      "lua": {"module": "haylen.audio"},
+      "functions": [
+        {
+          "name": "render",
+          "documentation": "Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing.",
+          "thread": "realtime",
+          "errors": [],
+          "parameters": [
+            {"name": "frames", "type": "u32", "documentation": "The frames that the playback asks for."}
+          ],
+          "returns": {"type": "bytes", "documentation": "The samples of the frames that the mix rendered."}
+        }
+      ]
     }
   ],
   "services": [
@@ -418,6 +499,64 @@
         {"name": "add", "documentation": "Adds a decoder until its owner ends or it is removed.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "decoder", "type": "object<Decoder>", "documentation": "The decoder, which stays valid while it is added and which lists at least one extension, each with its dot."}, {"name": "owner", "type": "owner", "documentation": "The owner of the decoder, or 0 for a decoder that stays until it is removed."}], "returns": {"type": "handle<Decoder>", "documentation": "The handle of the decoder, which `remove` takes."}},
         {"name": "remove", "documentation": "Removes a decoder, while the streams that it opened stay with whoever holds them.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "decoder", "type": "handle<Decoder>", "documentation": "The handle of the decoder."}]},
         {"name": "open", "documentation": "Opens a file through the decoder that recognizes it, failing with `unsupported` when none does.", "thread": "any", "errors": ["failed", "unsupported"], "parameters": [{"name": "file", "type": "object<io.PackageReader>", "documentation": "The file, which the stream reads in ranges and releases once it closes, or the call releases when it fails."}], "returns": {"type": "object<SoundStream>", "documentation": "The stream of the file, which the caller releases."}}
+      ]
+    },
+    {
+      "name": "Output",
+      "kind": "singleton",
+      "documentation": "The audio output that plays what the mixer of an app mixes, whose playback reads the mix on the realtime thread of the output. A runtime provides it where the audio library of the engine knows no output of the system, such as the page of a browser, whose playback is an audio worklet, or the output of a port, and a plugin provides it to play the mix anywhere else, such as the output of a professional sound card or a file. Without it the mixer plays through the device of the system that the audio library of the engine opens, and the mixer of a port with neither keeps time without sound, as a device that nobody hears would play.",
+      "lua": {"module": "haylen.audio"},
+      "absent": "The mixer plays through the device of the system that the audio library of the engine opens, or keeps time without sound where the platform has none.",
+      "enums": [
+        {
+          "name": "Latency",
+          "documentation": "How an output trades its delay for its power.",
+          "values": [
+            {"name": "low", "documentation": "The shortest delay that the output keeps without gaps."},
+            {"name": "balanced", "documentation": "A delay that suits most apps."},
+            {"name": "powerSaving", "documentation": "A longer delay that wakes the output less often."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Request",
+          "documentation": "The output that the mixer asks for.",
+          "fields": [
+            {"name": "sampleRate", "type": "u32", "documentation": "The samples of each second."},
+            {"name": "channels", "type": "u32", "documentation": "The channels of each frame, or 0 for the channels that the output plays itself, which the format of the playback reports."},
+            {"name": "latency", "type": "enum<Latency>", "documentation": "How the output trades its delay for its power."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers.",
+          "thread": "any",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<Request>", "documentation": "The output that the mixer asks for."},
+            {"name": "mix", "type": "object<Mix>", "documentation": "The mix that the playback reads."}
+          ],
+          "returns": {"type": "object<Playback>", "documentation": "The playback, which the mixer releases."}
+        },
+        {
+          "name": "getRouteChannels",
+          "documentation": "Returns the channels that a playback opened now for a request of 0 channels would play, which follow the speakers of the route of the output, such as the speakers of the page that a browser reports. The mixer reads them before it opens a playback and once per frame on the frame thread, and opens the output again once the mix would play other channels on them than on those it opened with.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The channels of the route, 1, 2, 4, 6 or 8."}
+        },
+        {
+          "name": "getRouteChanges",
+          "documentation": "Returns how many times the route of the output moved, such as to headphones that the person plugs in or to other speakers that the person picks, which the mixer reads once per frame on the frame thread and publishes as a route change of the output whenever the count grows, as the system outputs report theirs. The first speakers that the output learns, such as those that a page reads once its first output made its audio context, are no change, since the app heard no route before them.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The changes of the route since the output began to follow it."}
+        }
       ]
     }
   ]

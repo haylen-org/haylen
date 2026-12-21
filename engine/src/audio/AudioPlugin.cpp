@@ -16,6 +16,7 @@
 #include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/audio/MixerClient.hpp"
+#include "haylen/audio/OutputClient.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -42,6 +43,7 @@ void AudioPlugin::define(core::PluginDefinition& definition) {
     definition.provide(MixerClient::kName, mixerService->getObject());
     definition.provide(DecodersClient::kName, decodersService->getObject());
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
+    definition.require(OutputClient::kName, outputObject, core::PluginDefinition::Need::Optional);
     definition.hook<&AudioPlugin::advance>(core::Stages::kPlatform);
     definition.hook<&AudioPlugin::update>(core::Stages::kUpdate);
 }
@@ -82,7 +84,11 @@ void AudioPlugin::start(core::Engine& engine) {
     }, getLifetime());
     // clang-format on
 
+    // The audio output of a runtime or a plugin plays the mix in place of the device of the system.
     Mixer::Setup appSetup = setup;
+    appSetup.output = OutputClient(outputObject);
+    appSetup.device = appSetup.device || appSetup.output.isPresent();
+    appSetup.keepsTime = !appSetup.device;
     appSetup.session = engine.getConfig().audioSession;
     appSetup.latency = engine.getConfig().audioOutput.latency;
     appSetup.layout = engine.getConfig().audioOutput.channels;

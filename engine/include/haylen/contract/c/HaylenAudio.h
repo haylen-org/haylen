@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f079d75ac156016f8feb7dbfbd5c0aa9fe4fe7628425f6f0057f0acf9654cffa`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `8dd3f16aafae24fd3f07a26880b1e049c77da60ebe49d7c84ac48c8a536de99c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -132,6 +132,18 @@ typedef struct HaylenAudioSpatializerSpatialMix {
 // The id of the type of `HaylenAudioSpatializerSpatialMix`, the hash of `haylen.audio.Spatializer.SpatialMix`.
 static const uint64_t HAYLEN_AUDIO_SPATIALIZER_SPATIAL_MIX_TYPE = 0xA2B87C7100F2BD8EULL;
 
+// What a playback plays, which the engine converts the mix to when it differs from the request, and the periods it keeps ahead of the speakers, which give the latency that apps read.
+typedef struct HaylenAudioPlaybackFormat {
+    HaylenStruct header;
+    uint32_t sampleRate;
+    uint32_t channels;
+    uint32_t periodFrames;
+    uint32_t periods;
+} HaylenAudioPlaybackFormat;
+
+// The id of the type of `HaylenAudioPlaybackFormat`, the hash of `haylen.audio.Playback.Format`.
+static const uint64_t HAYLEN_AUDIO_PLAYBACK_FORMAT_TYPE = 0xE5523B121F6A5E90ULL;
+
 // How a positional voice sounds from its place.
 enum HaylenAudioMixerPanningModel { HAYLEN_AUDIO_MIXER_PANNING_MODEL_INHERIT = 0, HAYLEN_AUDIO_MIXER_PANNING_MODEL_AUTO = 1, HAYLEN_AUDIO_MIXER_PANNING_MODEL_SPEAKERS = 2, HAYLEN_AUDIO_MIXER_PANNING_MODEL_HRTF = 3 };
 
@@ -259,6 +271,20 @@ typedef struct HaylenAudioMixerFormat {
 // The id of the type of `HaylenAudioMixerFormat`, the hash of `haylen.audio.Mixer.Format`.
 static const uint64_t HAYLEN_AUDIO_MIXER_FORMAT_TYPE = 0xFD9D2CB6372FC9E4ULL;
 
+// How an output trades its delay for its power.
+enum HaylenAudioOutputLatency { HAYLEN_AUDIO_OUTPUT_LATENCY_LOW = 0, HAYLEN_AUDIO_OUTPUT_LATENCY_BALANCED = 1, HAYLEN_AUDIO_OUTPUT_LATENCY_POWER_SAVING = 2 };
+
+// The output that the mixer asks for.
+typedef struct HaylenAudioOutputRequest {
+    HaylenStruct header;
+    uint32_t sampleRate;
+    uint32_t channels;
+    uint32_t latency;
+} HaylenAudioOutputRequest;
+
+// The id of the type of `HaylenAudioOutputRequest`, the hash of `haylen.audio.Output.Request`.
+static const uint64_t HAYLEN_AUDIO_OUTPUT_REQUEST_TYPE = 0x05855898F8BCD47CULL;
+
 // Audio that the mixer plays, such as a sound that the engine decoded or streams from a file, or the audio of a plugin, which a mixer of a plugin reads through `open` and the built-in mixer plays as it plays a streamed sound.
 typedef struct HaylenAudioSoundTable {
     // Returns what the sound holds.
@@ -320,6 +346,28 @@ typedef struct HaylenAudioTapTable {
     // Closes the tap, which the mixer feeds no more.
     void (*release)(void* self);
 } HaylenAudioTapTable;
+
+// One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame.
+typedef struct HaylenAudioPlaybackTable {
+    // Returns what the playback plays.
+    void (*getFormat)(void* self, HaylenAudioPlaybackFormat* result);
+    // Starts reading the mix.
+    void (*start)(void* self);
+    // Stops reading the mix, which no call of the playback reads after it returns.
+    void (*stop)(void* self);
+    // Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture.
+    bool (*isLocked)(void* self);
+    // Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again.
+    HaylenString (*getFailure)(void* self);
+    // Closes the playback, which reads the mix no more.
+    void (*release)(void* self);
+} HaylenAudioPlaybackTable;
+
+// The mix of the engine, which a playback of the audio output reads between its start and its stop from the one thread it plays on, such as the audio thread of the system or the run loop of a platform without threads. The engine keeps it until the playback that reads it is released.
+typedef struct HaylenAudioMixTable {
+    // Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing.
+    HaylenBytes (*render)(void* self, uint32_t frames);
+} HaylenAudioMixTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenAudioMixerTable`.
 static const char HAYLEN_AUDIO_MIXER_SERVICE[] = "haylen.audio.Mixer";
@@ -484,6 +532,19 @@ typedef struct HaylenAudioDecodersTable {
     // Opens a file through the decoder that recognizes it, failing with `unsupported` when none does.
     HaylenResult (*open)(void* self, HaylenObject file, HaylenObject* result, HaylenError* error);
 } HaylenAudioDecodersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAudioOutputTable`.
+static const char HAYLEN_AUDIO_OUTPUT_SERVICE[] = "haylen.audio.Output";
+
+// The audio output that plays what the mixer of an app mixes, whose playback reads the mix on the realtime thread of the output. A runtime provides it where the audio library of the engine knows no output of the system, such as the page of a browser, whose playback is an audio worklet, or the output of a port, and a plugin provides it to play the mix anywhere else, such as the output of a professional sound card or a file. Without it the mixer plays through the device of the system that the audio library of the engine opens, and the mixer of a port with neither keeps time without sound, as a device that nobody hears would play.
+typedef struct HaylenAudioOutputTable {
+    // Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers.
+    HaylenResult (*open)(void* self, const HaylenAudioOutputRequest* request, HaylenObject mix, HaylenObject* result, HaylenError* error);
+    // Returns the channels that a playback opened now for a request of 0 channels would play, which follow the speakers of the route of the output, such as the speakers of the page that a browser reports. The mixer reads them before it opens a playback and once per frame on the frame thread, and opens the output again once the mix would play other channels on them than on those it opened with.
+    uint32_t (*getRouteChannels)(void* self);
+    // Returns how many times the route of the output moved, such as to headphones that the person plugs in or to other speakers that the person picks, which the mixer reads once per frame on the frame thread and publishes as a route change of the output whenever the count grows, as the system outputs report theirs. The first speakers that the output learns, such as those that a page reads once its first output made its audio context, are no change, since the app heard no route before them.
+    uint32_t (*getRouteChanges)(void* self);
+} HaylenAudioOutputTable;
 
 #ifdef __cplusplus
 }

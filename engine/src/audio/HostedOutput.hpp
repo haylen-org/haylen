@@ -10,17 +10,17 @@
 #include <vector>
 
 #include "haylen/audio/ChannelLayout.hpp"
+#include "haylen/audio/MixProvider.hpp"
+#include "haylen/audio/OutputClient.hpp"
 #include "haylen/audio/OutputSettings.hpp"
-#include "haylen/platform/AudioMixProvider.hpp"
-#include "haylen/platform/AudioOutputClient.hpp"
-#include "haylen/platform/AudioPlaybackClient.hpp"
+#include "haylen/audio/PlaybackClient.hpp"
 
 namespace haylen::audio {
 
-// One opening of the audio output of the platform, `haylen.platform.AudioOutput`, as the custom backend of a miniaudio context, which holds it as its user data. The device of that context opens one playback of the output, lends it the mix through `haylen.platform.AudioMix` and converts the mix to the format the playback reports, whose channels play the speakers of the named layout of their count.
+// One opening of the audio output `haylen.audio.Output` of a runtime or a plugin, as the custom backend of a miniaudio context, which holds it as its user data. The device of that context opens one playback of the output, lends it the mix through `haylen.audio.Mix` and converts the mix to the format the playback reports, whose channels play the speakers of the named layout of their count.
 class HostedOutput final {
   public:
-    HostedOutput(platform::AudioOutputClient value, OutputSettings::Latency outputLatency) noexcept;
+    HostedOutput(audio::OutputClient value, OutputSettings::Latency outputLatency) noexcept;
 
     HostedOutput(const HostedOutput&) = delete;
     HostedOutput& operator=(const HostedOutput&) = delete;
@@ -38,10 +38,10 @@ class HostedOutput final {
 
   private:
     // The mix that a playback reads, which mixes one period at most into samples of its own through the device it belongs to.
-    class DeviceMix final : public platform::AudioMixProvider {
+    class DeviceMix final : public audio::MixProvider {
       public:
         // Keeps room for one period of the format of the playback, on the thread that opens the device.
-        void prepare(const platform::AudioPlaybackClient::Format& format);
+        void prepare(const audio::PlaybackClient::Format& format);
 
         [[nodiscard]] std::span<const std::byte> render(std::uint32_t frames) noexcept override;
 
@@ -52,7 +52,7 @@ class HostedOutput final {
         std::uint32_t channels = 0;
     };
 
-    [[nodiscard]] static platform::AudioOutputClient::Latency toContract(OutputSettings::Latency value) noexcept;
+    [[nodiscard]] static audio::OutputClient::Latency toContract(OutputSettings::Latency value) noexcept;
     [[nodiscard]] static std::optional<ChannelLayout::Kind> toLayout(std::uint32_t channels) noexcept;
     static ma_result initContext(ma_context* context, const ma_context_config* config, ma_backend_callbacks* callbacks);
     static ma_result initDevice(ma_device* device, const ma_device_config* config, ma_device_descriptor* descriptor, ma_device_descriptor* capture);
@@ -61,10 +61,10 @@ class HostedOutput final {
     static ma_result stopDevice(ma_device* device);
     [[nodiscard]] static HostedOutput& from(ma_device* device) noexcept;
 
-    platform::AudioOutputClient output;
+    audio::OutputClient output;
     OutputSettings::Latency latency;
     DeviceMix mix;
-    platform::AudioPlaybackClient playback;
+    audio::PlaybackClient playback;
     std::string refusal;
 };
 

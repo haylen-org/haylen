@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 137 of the contract.
+The engine follows version 138 of the contract.
 
 ## The context ai
 
@@ -414,6 +414,42 @@ In Lua: the module `haylen.audio` reaches it.
 | `getDroppedFrames()` | `u64` | `any` | None | Returns the frames that the mix dropped because the tap was full. |
 | `release()` | Nothing | `frame` | None | Closes the tap, which the mixer feeds no more. |
 
+### `haylen.audio.Playback`
+
+An interface. One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame. The C++ layer calls it through `audio::PlaybackClient` and implements it through `audio::PlaybackProvider`.
+
+In Lua: the module `haylen.audio` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getFormat()` | `struct<Format>` | `any` | None | Returns what the playback plays. |
+| `start()` | Nothing | `any` | None | Starts reading the mix. |
+| `stop()` | Nothing | `any` | None | Stops reading the mix, which no call of the playback reads after it returns. |
+| `isLocked()` | `bool` | `any` | None | Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture. |
+| `getFailure()` | `string` | `any` | None | Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again. |
+| `release()` | Nothing | `any` | None | Closes the playback, which reads the mix no more. |
+
+#### The struct `Playback.Format` of audio
+
+What a playback plays, which the engine converts the mix to when it differs from the request, and the periods it keeps ahead of the speakers, which give the latency that apps read.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sampleRate` | `u32` | The samples of each second. |
+| `channels` | `u32` | The channels of each frame, 1, 2, 4, 6 or 8, which play the speakers of mono, stereo, quad, 5.1 and 7.1 in the order of the named layouts of the mixer. |
+| `periodFrames` | `u32` | The frames of one period, the most that the playback asks the mix for at once. |
+| `periods` | `u32` | The periods that the playback keeps ahead of the speakers. |
+
+### `haylen.audio.Mix`
+
+An interface. The mix of the engine, which a playback of the audio output reads between its start and its stop from the one thread it plays on, such as the audio thread of the system or the run loop of a platform without threads. The engine keeps it until the playback that reads it is released. The C++ layer calls it through `audio::MixClient` and implements it through `audio::MixProvider`.
+
+In Lua: the module `haylen.audio` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `render(frames: u32)` | `bytes` | `realtime` | None | Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing. |
+
 ### `haylen.audio.Mixer`
 
 A singleton service. The mixer of an app, which every sound, video and theme plays through, so a plugin that provides it with a mixer of its own, such as one that mixes through another audio library, keeps every part of the engine and `haylen.audio` playing. The buses `master`, `music`, `sfx`, `ui` and `ambience` exist from the start, and a call with a voice that already ended changes nothing and answers what an ended voice has. The C++ layer calls it through `audio::MixerClient` and implements it through `audio::MixerProvider`.
@@ -653,6 +689,40 @@ In Lua: Decoders read files on the threads of the workers, where Lua never runs,
 | `add(decoder: object<Decoder>, owner: owner)` | `handle<Decoder>` | `frame` | `invalid`, `stale` | Adds a decoder until its owner ends or it is removed. |
 | `remove(decoder: handle<Decoder>)` | Nothing | `frame` | `stale` | Removes a decoder, while the streams that it opened stay with whoever holds them. |
 | `open(file: object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed`, `unsupported` | Opens a file through the decoder that recognizes it, failing with `unsupported` when none does. |
+
+### `haylen.audio.Output`
+
+A singleton service. The audio output that plays what the mixer of an app mixes, whose playback reads the mix on the realtime thread of the output. A runtime provides it where the audio library of the engine knows no output of the system, such as the page of a browser, whose playback is an audio worklet, or the output of a port, and a plugin provides it to play the mix anywhere else, such as the output of a professional sound card or a file. Without it the mixer plays through the device of the system that the audio library of the engine opens, and the mixer of a port with neither keeps time without sound, as a device that nobody hears would play. The C++ layer calls it through `audio::OutputClient` and implements it through `audio::OutputProvider`.
+
+Without a provider: The mixer plays through the device of the system that the audio library of the engine opens, or keeps time without sound where the platform has none.
+
+In Lua: the module `haylen.audio` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(request: struct<Request>, mix: object<Mix>)` | `object<Playback>` | `any` | `failed`, `unsupported` | Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers. |
+| `getRouteChannels()` | `u32` | `any` | None | Returns the channels that a playback opened now for a request of 0 channels would play, which follow the speakers of the route of the output, such as the speakers of the page that a browser reports. The mixer reads them before it opens a playback and once per frame on the frame thread, and opens the output again once the mix would play other channels on them than on those it opened with. |
+| `getRouteChanges()` | `u32` | `any` | None | Returns how many times the route of the output moved, such as to headphones that the person plugs in or to other speakers that the person picks, which the mixer reads once per frame on the frame thread and publishes as a route change of the output whenever the count grows, as the system outputs report theirs. The first speakers that the output learns, such as those that a page reads once its first output made its audio context, are no change, since the app heard no route before them. |
+
+#### The enum `Output.Latency` of audio
+
+How an output trades its delay for its power.
+
+| Value | Description |
+| --- | --- |
+| `low` | The shortest delay that the output keeps without gaps. |
+| `balanced` | A delay that suits most apps. |
+| `powerSaving` | A longer delay that wakes the output less often. |
+
+#### The struct `Output.Request` of audio
+
+The output that the mixer asks for.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sampleRate` | `u32` | The samples of each second. |
+| `channels` | `u32` | The channels of each frame, or 0 for the channels that the output plays itself, which the format of the playback reports. |
+| `latency` | `enum<Latency>` | How the output trades its delay for its power. |
 
 ## The context content
 
@@ -1358,7 +1428,7 @@ How the player of the process starts, and what the runtime that drives it allows
 | Field | Type | Description |
 | --- | --- | --- |
 | `arguments` | `list<string>` | The arguments of the command line, the program first. |
-| `audioDevice` | `bool` | Whether the audio library of the engine plays through the audio device of the system while the runtime provides no `haylen.platform.AudioOutput`, as it does on every platform of the engine, while the mixer of a runtime without either keeps time without sound. |
+| `audioDevice` | `bool` | Whether the audio library of the engine plays through the audio device of the system while no runtime or plugin provides `haylen.audio.Output`, as it does on every platform of the engine, while the mixer of a runtime without either keeps time without sound. |
 | `keepsWindowAfterFailure` | `bool` | Whether the window stays on the error screen after a failure that no app recovers from, such as a GPU that keeps no device, as the page of a browser does, instead of closing with the exit status 1. |
 | `overlaysEveryPackage` | `bool` | Whether every package that plays takes an overlay whose files the embedder replaces one by one, as the page of a web editor does. |
 | `canHaltFrames` | `bool` | Whether the Lua debugger may hold the frame thread inside a frame while it halts the app, which a page of a browser, whose one thread delivers every message, never allows. |
@@ -2852,42 +2922,6 @@ The audio that a read of audio decoded.
 | `samples` | `list<f32>` | The interleaved samples, which stay valid until the next read of audio. |
 | `ended` | `bool` | Whether the audio ended. |
 
-### `haylen.platform.AudioMix`
-
-An interface. The mix of the engine, which a playback of the audio output reads between its start and its stop from the one thread it plays on, such as the audio thread of the system or the run loop of a platform without threads. The engine keeps it until the playback that reads it is released. The C++ layer calls it through `platform::AudioMixClient` and implements it through `platform::AudioMixProvider`.
-
-In Lua: the module `haylen.audio` reaches it.
-
-| Function | Returns | Thread | Errors | Description |
-| --- | --- | --- | --- | --- |
-| `render(frames: u32)` | `bytes` | `realtime` | None | Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing. |
-
-### `haylen.platform.AudioPlayback`
-
-An interface. One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame. The C++ layer calls it through `platform::AudioPlaybackClient` and implements it through `platform::AudioPlaybackProvider`.
-
-In Lua: the module `haylen.audio` reaches it.
-
-| Function | Returns | Thread | Errors | Description |
-| --- | --- | --- | --- | --- |
-| `getFormat()` | `struct<Format>` | `any` | None | Returns what the playback plays. |
-| `start()` | Nothing | `any` | None | Starts reading the mix. |
-| `stop()` | Nothing | `any` | None | Stops reading the mix, which no call of the playback reads after it returns. |
-| `isLocked()` | `bool` | `any` | None | Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture. |
-| `getFailure()` | `string` | `any` | None | Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again. |
-| `release()` | Nothing | `any` | None | Closes the playback, which reads the mix no more. |
-
-#### The struct `AudioPlayback.Format` of platform
-
-What a playback plays, which the engine converts the mix to when it differs from the request, and the periods it keeps ahead of the speakers, which give the latency that apps read.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `sampleRate` | `u32` | The samples of each second. |
-| `channels` | `u32` | The channels of each frame, 1, 2, 4, 6 or 8, which play the speakers of mono, stereo, quad, 5.1 and 7.1 in the order of the named layouts of the mixer. |
-| `periodFrames` | `u32` | The frames of one period, the most that the playback asks the mix for at once. |
-| `periods` | `u32` | The periods that the playback keeps ahead of the speakers. |
-
 ### `haylen.platform.BridgeHandler`
 
 An interface. The handler of the calls of apps to one method, which a plugin adds to `haylen.platform.BridgeHandlers` and which answers each call exactly once through `resolve` of `haylen.platform.NativeReplies`, at once or later from any thread. The C++ layer calls it through `platform::BridgeHandlerClient` and implements it through `platform::BridgeHandlerProvider`.
@@ -3871,40 +3905,6 @@ In Lua: the module `haylen.video` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `open(file: object<io.PackageReader>, path: string)` | `object<VideoDecoder>` | `any` | `failed`, `unsupported` | Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once. |
-
-### `haylen.platform.AudioOutput`
-
-A singleton service. The audio output of a platform, which plays what the mixer of each app mixes. A runtime provides it where the audio library of the engine knows no output of the system, such as the page of a browser or the output of a port, and the mixer of a port without it keeps time without sound, as a device that nobody hears would play. The C++ layer calls it through `platform::AudioOutputClient` and implements it through `platform::AudioOutputProvider`.
-
-Without a provider: This platform has no audio output for the engine to play through.
-
-In Lua: the module `haylen.audio` reaches it.
-
-| Function | Returns | Thread | Errors | Description |
-| --- | --- | --- | --- | --- |
-| `open(request: struct<Request>, mix: object<AudioMix>)` | `object<AudioPlayback>` | `any` | `failed`, `unsupported` | Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers. |
-| `getRouteChannels()` | `u32` | `any` | None | Returns the channels that a playback opened now for a request of 0 channels would play, which follow the speakers of the route of the output, such as the speakers of the page that a browser reports. The mixer reads them before it opens a playback and once per frame on the frame thread, and opens the output again once the mix would play other channels on them than on those it opened with. |
-| `getRouteChanges()` | `u32` | `any` | None | Returns how many times the route of the output moved, such as to headphones that the person plugs in or to other speakers that the person picks, which the mixer reads once per frame on the frame thread and publishes as a route change of the output whenever the count grows, as the system outputs report theirs. The first speakers that the output learns, such as those that a page reads once its first output made its audio context, are no change, since the app heard no route before them. |
-
-#### The enum `AudioOutput.Latency` of platform
-
-How an output trades its delay for its power.
-
-| Value | Description |
-| --- | --- |
-| `low` | The shortest delay that the output keeps without gaps. |
-| `balanced` | A delay that suits most apps. |
-| `powerSaving` | A longer delay that wakes the output less often. |
-
-#### The struct `AudioOutput.Request` of platform
-
-The output that the mixer asks for.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `sampleRate` | `u32` | The samples of each second. |
-| `channels` | `u32` | The channels of each frame, or 0 for the channels that the output plays itself, which the format of the playback reports. |
-| `latency` | `enum<Latency>` | How the output trades its delay for its power. |
 
 ### `haylen.platform.AudioRoute`
 

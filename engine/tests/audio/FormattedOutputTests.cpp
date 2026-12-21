@@ -11,23 +11,23 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
-#include "haylen/platform/AudioMixClient.hpp"
-#include "haylen/platform/AudioOutputProvider.hpp"
-#include "haylen/platform/AudioPlaybackProvider.hpp"
+#include "haylen/audio/MixClient.hpp"
+#include "haylen/audio/OutputProvider.hpp"
+#include "haylen/audio/PlaybackProvider.hpp"
 
 namespace haylen::audio {
 
 // Reads the mix in the format of an output that plays mono at another rate, whenever the test asks, as a port that plays from its own loop does.
 class FormattedOutputTest : public MixerFixture {
   protected:
-    class FormattedPlayback final : public platform::AudioPlaybackProvider {
+    class FormattedPlayback final : public audio::PlaybackProvider {
       public:
-        explicit FormattedPlayback(platform::AudioMixClient source) noexcept : mix(source) {}
+        explicit FormattedPlayback(audio::MixClient source) noexcept : mix(source) {}
 
         FormattedPlayback(const FormattedPlayback&) = delete;
         FormattedPlayback& operator=(const FormattedPlayback&) = delete;
 
-        [[nodiscard]] platform::AudioPlaybackClient::Format getFormat() noexcept override {
+        [[nodiscard]] audio::PlaybackClient::Format getFormat() noexcept override {
             return {.sampleRate = 44100, .channels = 1, .periodFrames = 441, .periods = 4};
         }
 
@@ -51,13 +51,13 @@ class FormattedOutputTest : public MixerFixture {
             delete this;
         }
 
-        platform::AudioMixClient mix;
+        audio::MixClient mix;
         bool started = false;
     };
 
-    class FormattedOutput final : public platform::AudioOutputProvider {
+    class FormattedOutput final : public audio::OutputProvider {
       public:
-        [[nodiscard]] platform::AudioPlaybackClient open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient mix) override {
+        [[nodiscard]] audio::PlaybackClient open(const audio::OutputClient::Request& request, audio::MixClient mix) override {
             EXPECT_EQ(request.sampleRate, kRate);
             EXPECT_EQ(request.channels, 2U);
             playback = new FormattedPlayback(mix);

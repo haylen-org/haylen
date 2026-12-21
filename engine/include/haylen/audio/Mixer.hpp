@@ -16,6 +16,7 @@
 #include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/Listener.hpp"
 #include "haylen/audio/MixerClient.hpp"
+#include "haylen/audio/OutputClient.hpp"
 #include "haylen/audio/OutputSettings.hpp"
 #include "haylen/audio/Session.hpp"
 #include "haylen/audio/Sound.hpp"
@@ -29,7 +30,6 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
-#include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
 
 namespace haylen::core {
@@ -116,7 +116,7 @@ class Mixer final {
     // Whether headphones play the mix, in the words of the route of the platform, which reports it, and `Unknown` where it reports nothing.
     using Headphones = platform::AudioRouteClient::Headphones;
 
-    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.platform.AudioOutput`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device. Hosts give the device the route of their system output, `haylen.platform.AudioRoute`, and where its audio session opens fewer channels than the route has unless the app asks for them, such as on iOS, the device asks for the channels of the layout, or for every channel of the route without one, and opens again once a change of the route leaves it with other speakers. The most binaural voices bound how many positional voices play through the responses of the ears at once, the loudest first, while the others that ask for them play as a balance of the ears.
+    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.audio.Output`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device. Hosts give the device the route of their system output, `haylen.platform.AudioRoute`, and where its audio session opens fewer channels than the route has unless the app asks for them, such as on iOS, the device asks for the channels of the layout, or for every channel of the route without one, and opens again once a change of the route leaves it with other speakers. The most binaural voices bound how many positional voices play through the responses of the ears at once, the loudest first, while the others that ask for them play as a balance of the ears.
     struct Setup {
         bool device = true;
         bool keepsTime = false;
@@ -126,7 +126,7 @@ class Mixer final {
         std::size_t maxBinauralVoices = 16;
         Session session{};
         OutputSettings::Latency latency = OutputSettings::Latency::Balanced;
-        platform::AudioOutputClient output{};
+        audio::OutputClient output{};
         platform::AudioRouteClient route{};
     };
 

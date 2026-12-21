@@ -51,7 +51,7 @@ void Device::provide(RuntimePlugin& runtime) {
     }
 
     if (audioOutput.isPresent()) {
-        runtime.provide({.service = AudioOutputClient::kName, .object = audioOutput.getObject(), .provider = nullptr});
+        runtime.provide({.service = audio::OutputClient::kName, .object = audioOutput.getObject(), .provider = nullptr});
     }
     if (audioRoute.isPresent()) {
         runtime.provide({.service = AudioRouteClient::kName, .object = audioRoute.getObject(), .provider = nullptr});

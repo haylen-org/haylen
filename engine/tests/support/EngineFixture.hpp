@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/audio/OutputClient.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
@@ -17,7 +18,6 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
-#include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
 #include "haylen/platform/NativeViewsProvider.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
@@ -46,7 +46,7 @@ class EngineFixture {
 
         // Whether the debugger may halt the frames, which a fixture turns off to play the way a web page does.
         bool haltable = true;
-        platform::AudioOutputClient audioOutput{};
+        audio::OutputClient audioOutput{};
         platform::AudioRouteClient audioRoute{};
 
         // The native views of the platform, which the fixture keeps while its process lives, and which a fixture without them leaves out, as a platform without native views does.

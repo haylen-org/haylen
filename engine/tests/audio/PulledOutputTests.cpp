@@ -11,9 +11,9 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
-#include "haylen/platform/AudioMixClient.hpp"
-#include "haylen/platform/AudioOutputProvider.hpp"
-#include "haylen/platform/AudioPlaybackProvider.hpp"
+#include "haylen/audio/MixClient.hpp"
+#include "haylen/audio/OutputProvider.hpp"
+#include "haylen/audio/PlaybackProvider.hpp"
 #include "support/AudioFiles.hpp"
 
 namespace haylen::audio {
@@ -21,14 +21,14 @@ namespace haylen::audio {
 // Plays through an audio output whose playback reads the mix on a thread of its own, the way the audio thread of a platform does, so the tests see what the frame thread may touch while the output reads.
 class PulledOutputTest : public MixerFixture {
   protected:
-    class PulledPlayback final : public platform::AudioPlaybackProvider {
+    class PulledPlayback final : public audio::PlaybackProvider {
       public:
-        PulledPlayback(const platform::AudioOutputClient::Request& request, platform::AudioMixClient source) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, mix(source) {}
+        PulledPlayback(const audio::OutputClient::Request& request, audio::MixClient source) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, mix(source) {}
 
         PulledPlayback(const PulledPlayback&) = delete;
         PulledPlayback& operator=(const PulledPlayback&) = delete;
 
-        [[nodiscard]] platform::AudioPlaybackClient::Format getFormat() noexcept override {
+        [[nodiscard]] audio::PlaybackClient::Format getFormat() noexcept override {
             return format;
         }
 
@@ -65,15 +65,15 @@ class PulledOutputTest : public MixerFixture {
             }
         }
 
-        platform::AudioPlaybackClient::Format format;
-        platform::AudioMixClient mix;
+        audio::PlaybackClient::Format format;
+        audio::MixClient mix;
         std::atomic<bool> running = false;
         std::thread reader;
     };
 
-    class PulledOutput final : public platform::AudioOutputProvider {
+    class PulledOutput final : public audio::OutputProvider {
       public:
-        [[nodiscard]] platform::AudioPlaybackClient open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient mix) override {
+        [[nodiscard]] audio::PlaybackClient open(const audio::OutputClient::Request& request, audio::MixClient mix) override {
             auto* playback = new PulledPlayback(request, mix);
             return playback->getClient();
         }

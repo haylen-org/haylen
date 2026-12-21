@@ -1,18 +1,18 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `27f0e1867a9cf2c63dc37b4bd8bbafa1db55b5af0383347518bc373b60a68f82`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `b38550756ed6c5b791a1e616192f1bc0a27366b3bdc0f31ec964403b90943bce`.
 #pragma once
 
 #include <cstdint>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/contract/c/HaylenAudio.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 
-namespace haylen::platform {
+namespace haylen::audio {
 
-// The client of the interface `haylen.platform.AudioPlayback`, which calls the table of its provider. One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame.
-class AudioPlaybackClient final {
+// The client of the interface `haylen.audio.Playback`, which calls the table of its provider. One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame.
+class PlaybackClient final {
   public:
     // What a playback plays, which the engine converts the mix to when it differs from the request, and the periods it keeps ahead of the speakers, which give the latency that apps read.
     struct Format {
@@ -22,9 +22,9 @@ class AudioPlaybackClient final {
         std::uint32_t periods{};
         const HaylenStruct* next = nullptr;
 
-        [[nodiscard]] static HaylenPlatformAudioPlaybackFormat toC(const Format& value) noexcept {
-            HaylenPlatformAudioPlaybackFormat result{};
-            result.header.type = HAYLEN_PLATFORM_AUDIO_PLAYBACK_FORMAT_TYPE;
+        [[nodiscard]] static HaylenAudioPlaybackFormat toC(const Format& value) noexcept {
+            HaylenAudioPlaybackFormat result{};
+            result.header.type = HAYLEN_AUDIO_PLAYBACK_FORMAT_TYPE;
             result.header.next = value.next;
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;
@@ -32,7 +32,7 @@ class AudioPlaybackClient final {
             result.periods = value.periods;
             return result;
         }
-        [[nodiscard]] static Format fromC(const HaylenPlatformAudioPlaybackFormat& value) noexcept {
+        [[nodiscard]] static Format fromC(const HaylenAudioPlaybackFormat& value) noexcept {
             Format result;
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;
@@ -43,10 +43,10 @@ class AudioPlaybackClient final {
         }
     };
 
-    static constexpr std::string_view kName = "haylen.platform.AudioPlayback";
+    static constexpr std::string_view kName = "haylen.audio.Playback";
 
-    AudioPlaybackClient() = default;
-    explicit AudioPlaybackClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformAudioPlaybackTable*>(object.table)), self(object.self) {}
+    PlaybackClient() = default;
+    explicit PlaybackClient(HaylenObject object) noexcept : table(static_cast<const HaylenAudioPlaybackTable*>(object.table)), self(object.self) {}
 
     [[nodiscard]] bool isPresent() const noexcept {
         return table != nullptr;
@@ -55,10 +55,10 @@ class AudioPlaybackClient final {
         return {table, self};
     }
 
-    [[nodiscard]] AudioPlaybackClient::Format getFormat() const noexcept {
-        HaylenPlatformAudioPlaybackFormat result{};
+    [[nodiscard]] PlaybackClient::Format getFormat() const noexcept {
+        HaylenAudioPlaybackFormat result{};
         table->getFormat(self, &result);
-        return AudioPlaybackClient::Format::fromC(result);
+        return PlaybackClient::Format::fromC(result);
     }
 
     void start() const noexcept {
@@ -82,8 +82,8 @@ class AudioPlaybackClient final {
     }
 
   private:
-    const HaylenPlatformAudioPlaybackTable* table = nullptr;
+    const HaylenAudioPlaybackTable* table = nullptr;
     void* self = nullptr;
 };
 
-} // namespace haylen::platform
+} // namespace haylen::audio

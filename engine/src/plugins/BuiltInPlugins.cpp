@@ -32,7 +32,6 @@
 #include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
@@ -110,12 +109,10 @@ void BuiltInPlugins::keepModules(core::PluginSet& set, std::span<const std::stri
     }
 }
 
-// The mix plays through the audio output of the runtime, or else through the device of the system where the audio library of the engine knows it, and the mixer of a runtime with neither keeps time without sound.
+// The mix plays through the device of the system where the audio library of the engine knows it, unless a runtime or a plugin provides the audio output that the audio plugin requires.
 audio::Mixer::Setup BuiltInPlugins::getAudioSetup(const core::Engine::Setup& setup) {
-    const platform::AudioOutputClient output = platform::RuntimeServices::find<platform::AudioOutputClient>(setup.kernel);
-    const bool device = output.isPresent() || setup.audioDevice;
     const platform::AudioRouteClient route = platform::RuntimeServices::find<platform::AudioRouteClient>(setup.kernel);
-    return {.device = device, .keepsTime = !device, .output = output, .route = route};
+    return {.device = setup.audioDevice, .keepsTime = !setup.audioDevice, .route = route};
 }
 
 } // namespace haylen::plugins

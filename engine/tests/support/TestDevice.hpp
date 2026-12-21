@@ -28,7 +28,7 @@ class TestDevice final : public platform::headless::Device {
     [[nodiscard]] gpu::NullDevice& getGpu() const;
 
     // Provides the audio output of a test, before the process starts, whose playbacks the mixers of the engines open their devices through, which simulates an output that plays, refuses or never answers.
-    void setAudioOutput(platform::AudioOutputClient value) noexcept {
+    void setAudioOutput(audio::OutputClient value) noexcept {
         audioOutput = value;
     }
 

@@ -17,12 +17,12 @@
 #include "audio/MixerFixture.hpp"
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Filter.hpp"
+#include "haylen/audio/MixClient.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/OutputProvider.hpp"
+#include "haylen/audio/PlaybackProvider.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/platform/AudioMixClient.hpp"
-#include "haylen/platform/AudioOutputProvider.hpp"
-#include "haylen/platform/AudioPlaybackProvider.hpp"
 
 namespace haylen::audio {
 
@@ -30,14 +30,14 @@ namespace haylen::audio {
 class SurroundTest : public MixerFixture {
   protected:
     // A playback that plays the channels of the route of its output, or fewer when the mix asks for fewer, and never reads the mix.
-    class SpeakerPlayback final : public platform::AudioPlaybackProvider {
+    class SpeakerPlayback final : public audio::PlaybackProvider {
       public:
-        SpeakerPlayback(const platform::AudioOutputClient::Request& request, std::uint32_t route) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels == 0 ? route : std::min(request.channels, route), .periodFrames = 256, .periods = 2} {}
+        SpeakerPlayback(const audio::OutputClient::Request& request, std::uint32_t route) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels == 0 ? route : std::min(request.channels, route), .periodFrames = 256, .periods = 2} {}
 
         SpeakerPlayback(const SpeakerPlayback&) = delete;
         SpeakerPlayback& operator=(const SpeakerPlayback&) = delete;
 
-        [[nodiscard]] platform::AudioPlaybackClient::Format getFormat() noexcept override {
+        [[nodiscard]] audio::PlaybackClient::Format getFormat() noexcept override {
             return format;
         }
 
@@ -57,12 +57,12 @@ class SurroundTest : public MixerFixture {
         }
 
       private:
-        platform::AudioPlaybackClient::Format format;
+        audio::PlaybackClient::Format format;
     };
 
-    class SpeakerOutput final : public platform::AudioOutputProvider {
+    class SpeakerOutput final : public audio::OutputProvider {
       public:
-        [[nodiscard]] platform::AudioPlaybackClient open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient) override {
+        [[nodiscard]] audio::PlaybackClient open(const audio::OutputClient::Request& request, audio::MixClient) override {
             ++openings;
             auto* playback = new SpeakerPlayback(request, route.load());
             return playback->getClient();

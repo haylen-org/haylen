@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `835a4ffb94cbd83d4ab3fe0fe2e8b215c88b54e841a9aee26e2b4821c5314d21`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `454f0ba047c74101d2d3c2bb0a34fb24788b1baabb960c1e777c63f956c69437`.
 #pragma once
 
 #include <array>
@@ -20,7 +20,10 @@
 #include "haylen/lua/animation/BlendNodesClientBinding.hpp"
 #include "haylen/lua/animation/TracksClientBinding.hpp"
 #include "haylen/lua/audio/EffectClientBinding.hpp"
+#include "haylen/lua/audio/MixClientBinding.hpp"
 #include "haylen/lua/audio/MixerClientBinding.hpp"
+#include "haylen/lua/audio/OutputClientBinding.hpp"
+#include "haylen/lua/audio/PlaybackClientBinding.hpp"
 #include "haylen/lua/audio/SoundClientBinding.hpp"
 #include "haylen/lua/audio/TapClientBinding.hpp"
 #include "haylen/lua/conversation/ConversationsClientBinding.hpp"
@@ -73,9 +76,6 @@
 #include "haylen/lua/net/TransportsClientBinding.hpp"
 #include "haylen/lua/nodes/ComponentTypesClientBinding.hpp"
 #include "haylen/lua/platform/AccessibilityClientBinding.hpp"
-#include "haylen/lua/platform/AudioMixClientBinding.hpp"
-#include "haylen/lua/platform/AudioOutputClientBinding.hpp"
-#include "haylen/lua/platform/AudioPlaybackClientBinding.hpp"
 #include "haylen/lua/platform/AudioRouteClientBinding.hpp"
 #include "haylen/lua/platform/AudioStreamClientBinding.hpp"
 #include "haylen/lua/platform/BackgroundAudioClientBinding.hpp"
@@ -165,9 +165,12 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::animation::TracksClientBinding::kMetatable, haylen::lua::animation::TracksClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::animation::BlendNodesClientBinding::kMetatable, haylen::lua::animation::BlendNodesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::MixerClientBinding::kMetatable, haylen::lua::audio::MixerClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::audio::OutputClientBinding::kMetatable, haylen::lua::audio::OutputClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::SoundClientBinding::kMetatable, haylen::lua::audio::SoundClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::EffectClientBinding::kMetatable, haylen::lua::audio::EffectClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::TapClientBinding::kMetatable, haylen::lua::audio::TapClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::audio::PlaybackClientBinding::kMetatable, haylen::lua::audio::PlaybackClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::audio::MixClientBinding::kMetatable, haylen::lua::audio::MixClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::conversation::ConversationsClientBinding::kMetatable, haylen::lua::conversation::ConversationsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::PluginsClientBinding::kMetatable, haylen::lua::core::PluginsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::LogClientBinding::kMetatable, haylen::lua::core::LogClientBinding::getMethods());
@@ -234,7 +237,6 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::CrashReportsClientBinding::kMetatable, haylen::lua::platform::CrashReportsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::DisplaysClientBinding::kMetatable, haylen::lua::platform::DisplaysClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::VideoDecodersClientBinding::kMetatable, haylen::lua::platform::VideoDecodersClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::AudioOutputClientBinding::kMetatable, haylen::lua::platform::AudioOutputClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AudioRouteClientBinding::kMetatable, haylen::lua::platform::AudioRouteClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeCallsClientBinding::kMetatable, haylen::lua::platform::NativeCallsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::ScreensClientBinding::kMetatable, haylen::lua::platform::ScreensClientBinding::getMethods());
@@ -257,8 +259,6 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::NativeViewClientBinding::kMetatable, haylen::lua::platform::NativeViewClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeOverlayClientBinding::kMetatable, haylen::lua::platform::NativeOverlayClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::VideoDecoderClientBinding::kMetatable, haylen::lua::platform::VideoDecoderClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::AudioMixClientBinding::kMetatable, haylen::lua::platform::AudioMixClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::AudioPlaybackClientBinding::kMetatable, haylen::lua::platform::AudioPlaybackClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::BridgeHandlerClientBinding::kMetatable, haylen::lua::platform::BridgeHandlerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::ScreenOpenerClientBinding::kMetatable, haylen::lua::platform::ScreenOpenerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::VideoStreamClientBinding::kMetatable, haylen::lua::platform::VideoStreamClientBinding::getMethods());

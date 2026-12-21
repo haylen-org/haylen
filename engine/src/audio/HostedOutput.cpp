@@ -11,7 +11,7 @@
 
 namespace haylen::audio {
 
-HostedOutput::HostedOutput(platform::AudioOutputClient value, OutputSettings::Latency outputLatency) noexcept : output(value), latency(outputLatency) {}
+HostedOutput::HostedOutput(audio::OutputClient value, OutputSettings::Latency outputLatency) noexcept : output(value), latency(outputLatency) {}
 
 void HostedOutput::configure(ma_context_config& config) noexcept {
     config.custom.onContextInit = &HostedOutput::initContext;
@@ -31,7 +31,7 @@ std::optional<std::string> HostedOutput::getFailure() const {
     return failure.empty() ? std::nullopt : std::optional<std::string>(failure);
 }
 
-void HostedOutput::DeviceMix::prepare(const platform::AudioPlaybackClient::Format& format) {
+void HostedOutput::DeviceMix::prepare(const audio::PlaybackClient::Format& format) {
     channels = format.channels;
     samples.assign(static_cast<std::size_t>(format.periodFrames) * format.channels, 0.0F);
 }
@@ -46,10 +46,10 @@ std::span<const std::byte> HostedOutput::DeviceMix::render(std::uint32_t frames)
     return std::as_bytes(target);
 }
 
-platform::AudioOutputClient::Latency HostedOutput::toContract(OutputSettings::Latency value) noexcept {
+audio::OutputClient::Latency HostedOutput::toContract(OutputSettings::Latency value) noexcept {
     // The latencies of the contract list their values in the order of the latencies of the engine.
-    static_assert(static_cast<int>(platform::AudioOutputClient::Latency::Low) == static_cast<int>(OutputSettings::Latency::Low) && static_cast<int>(platform::AudioOutputClient::Latency::Balanced) == static_cast<int>(OutputSettings::Latency::Balanced) && static_cast<int>(platform::AudioOutputClient::Latency::PowerSaving) == static_cast<int>(OutputSettings::Latency::PowerSaving));
-    return static_cast<platform::AudioOutputClient::Latency>(value);
+    static_assert(static_cast<int>(audio::OutputClient::Latency::Low) == static_cast<int>(OutputSettings::Latency::Low) && static_cast<int>(audio::OutputClient::Latency::Balanced) == static_cast<int>(OutputSettings::Latency::Balanced) && static_cast<int>(audio::OutputClient::Latency::PowerSaving) == static_cast<int>(OutputSettings::Latency::PowerSaving));
+    return static_cast<audio::OutputClient::Latency>(value);
 }
 
 std::optional<ChannelLayout::Kind> HostedOutput::toLayout(std::uint32_t channels) noexcept {
@@ -98,7 +98,7 @@ ma_result HostedOutput::initDevice(ma_device* device, const ma_device_config* co
             return MA_ERROR;
         }
 
-        const platform::AudioPlaybackClient::Format format = self.playback.getFormat();
+        const audio::PlaybackClient::Format format = self.playback.getFormat();
         const std::optional<ChannelLayout::Kind> layout = toLayout(format.channels);
         if (!layout) {
             self.refusal = std::format("The audio output of the platform opened {} channels, which no layout of the mixer plays. Open 1, 2, 4, 6 or 8 channels.", format.channels);

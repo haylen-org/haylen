@@ -16,10 +16,10 @@
 #include "audio/Device.hpp"
 #include "audio/MixerFixture.hpp"
 #include "haylen/audio/Audio.hpp"
+#include "haylen/audio/MixClient.hpp"
+#include "haylen/audio/OutputProvider.hpp"
+#include "haylen/audio/PlaybackProvider.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/platform/AudioMixClient.hpp"
-#include "haylen/platform/AudioOutputProvider.hpp"
-#include "haylen/platform/AudioPlaybackProvider.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -31,14 +31,14 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
     static constexpr float kFrameSeconds = 1.0F / 60.0F;
     static constexpr std::chrono::seconds kAnswerTimeout{30};
 
-    class TestPlayback final : public haylen::platform::AudioPlaybackProvider {
+    class TestPlayback final : public haylen::audio::PlaybackProvider {
       public:
-        explicit TestPlayback(const haylen::platform::AudioOutputClient::Request& request) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = 256, .periods = 2} {}
+        explicit TestPlayback(const haylen::audio::OutputClient::Request& request) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = 256, .periods = 2} {}
 
         TestPlayback(const TestPlayback&) = delete;
         TestPlayback& operator=(const TestPlayback&) = delete;
 
-        [[nodiscard]] haylen::platform::AudioPlaybackClient::Format getFormat() noexcept override {
+        [[nodiscard]] haylen::audio::PlaybackClient::Format getFormat() noexcept override {
             return format;
         }
 
@@ -59,12 +59,12 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
         }
 
       private:
-        haylen::platform::AudioPlaybackClient::Format format;
+        haylen::audio::PlaybackClient::Format format;
     };
 
-    class TestOutput final : public haylen::platform::AudioOutputProvider {
+    class TestOutput final : public haylen::audio::OutputProvider {
       public:
-        [[nodiscard]] haylen::platform::AudioPlaybackClient open(const haylen::platform::AudioOutputClient::Request& request, haylen::platform::AudioMixClient) override {
+        [[nodiscard]] haylen::audio::PlaybackClient open(const haylen::audio::OutputClient::Request& request, haylen::audio::MixClient) override {
             std::unique_lock lock(gateMutex);
             if (!gate.wait_for(lock, kAnswerTimeout, [] { return answering; })) {
                 ADD_FAILURE() << "The test kept the opening of the output waiting longer than it allows.";
@@ -91,7 +91,7 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
     };
 
     // The output outlives every test, since an opening that a hang abandons ends on a worker of the job system after its mixer.
-    [[nodiscard]] static haylen::platform::AudioOutputClient getTestOutput() {
+    [[nodiscard]] static haylen::audio::OutputClient getTestOutput() {
         static auto* const output = new TestOutput();
         return output->getClient();
     }
@@ -183,7 +183,7 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
     static inline std::condition_variable gate;
     static inline std::atomic<int> closedDevices = 0;
 
-    haylen::platform::AudioOutputClient testOutput = getTestOutput();
+    haylen::audio::OutputClient testOutput = getTestOutput();
 
     std::mutex linesMutex;
     std::vector<std::pair<haylen::core::Log::Level, std::string>> lines;

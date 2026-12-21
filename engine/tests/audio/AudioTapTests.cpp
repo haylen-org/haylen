@@ -18,10 +18,10 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
+#include "haylen/audio/MixClient.hpp"
+#include "haylen/audio/OutputProvider.hpp"
+#include "haylen/audio/PlaybackProvider.hpp"
 #include "haylen/audio/Tap.hpp"
-#include "haylen/platform/AudioMixClient.hpp"
-#include "haylen/platform/AudioOutputProvider.hpp"
-#include "haylen/platform/AudioPlaybackProvider.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::audio {
@@ -30,14 +30,14 @@ namespace haylen::audio {
 class AudioTapTest : public MixerFixture {
   protected:
     // A playback that reads the mix on a thread of its own, the way the audio thread of a platform does, and keeps everything it played.
-    class RecordingPlayback final : public platform::AudioPlaybackProvider {
+    class RecordingPlayback final : public audio::PlaybackProvider {
       public:
-        RecordingPlayback(const platform::AudioOutputClient::Request& request, platform::AudioMixClient source, std::vector<float>& record, std::mutex& lock) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, mix(source), played(record), mutex(lock) {}
+        RecordingPlayback(const audio::OutputClient::Request& request, audio::MixClient source, std::vector<float>& record, std::mutex& lock) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, mix(source), played(record), mutex(lock) {}
 
         RecordingPlayback(const RecordingPlayback&) = delete;
         RecordingPlayback& operator=(const RecordingPlayback&) = delete;
 
-        [[nodiscard]] platform::AudioPlaybackClient::Format getFormat() noexcept override {
+        [[nodiscard]] audio::PlaybackClient::Format getFormat() noexcept override {
             return format;
         }
 
@@ -85,19 +85,19 @@ class AudioTapTest : public MixerFixture {
             }
         }
 
-        platform::AudioPlaybackClient::Format format;
-        platform::AudioMixClient mix;
+        audio::PlaybackClient::Format format;
+        audio::MixClient mix;
         std::vector<float>& played;
         std::mutex& mutex;
         std::atomic<bool> stopping = false;
         std::thread reader;
     };
 
-    class RecordingOutput final : public platform::AudioOutputProvider {
+    class RecordingOutput final : public audio::OutputProvider {
       public:
         RecordingOutput(std::vector<float>& record, std::mutex& lock) noexcept : played(record), mutex(lock) {}
 
-        [[nodiscard]] platform::AudioPlaybackClient open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient mix) override {
+        [[nodiscard]] audio::PlaybackClient open(const audio::OutputClient::Request& request, audio::MixClient mix) override {
             auto* playback = new RecordingPlayback(request, mix, played, mutex);
             return playback->getClient();
         }

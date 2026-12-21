@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6e40df2c7086f9c4d29687c90e52fd747137434600cbd6ff0a42d2d03add1c41`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6ffa2829b08287caa567b4eef3be549a43aecbbde72bf0464c4d62ee6820efda`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -210,18 +210,6 @@ typedef struct HaylenPlatformVideoDecoderAudio {
 
 // The id of the type of `HaylenPlatformVideoDecoderAudio`, the hash of `haylen.platform.VideoDecoder.Audio`.
 static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_AUDIO_TYPE = 0x32E96262E263EBB0ULL;
-
-// What a playback plays, which the engine converts the mix to when it differs from the request, and the periods it keeps ahead of the speakers, which give the latency that apps read.
-typedef struct HaylenPlatformAudioPlaybackFormat {
-    HaylenStruct header;
-    uint32_t sampleRate;
-    uint32_t channels;
-    uint32_t periodFrames;
-    uint32_t periods;
-} HaylenPlatformAudioPlaybackFormat;
-
-// The id of the type of `HaylenPlatformAudioPlaybackFormat`, the hash of `haylen.platform.AudioPlayback.Format`.
-static const uint64_t HAYLEN_PLATFORM_AUDIO_PLAYBACK_FORMAT_TYPE = 0xF7A4882B5FA64671ULL;
 
 // A frame of the stream in the pixel format of the stream.
 typedef struct HaylenPlatformVideoStreamFrame {
@@ -640,20 +628,6 @@ typedef struct HaylenPlatformEventQueueEvent {
 
 // The id of the type of `HaylenPlatformEventQueueEvent`, the hash of `haylen.platform.EventQueue.Event`.
 static const uint64_t HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE = 0x3D495386AF6F8050ULL;
-
-// How an output trades its delay for its power.
-enum HaylenPlatformAudioOutputLatency { HAYLEN_PLATFORM_AUDIO_OUTPUT_LATENCY_LOW = 0, HAYLEN_PLATFORM_AUDIO_OUTPUT_LATENCY_BALANCED = 1, HAYLEN_PLATFORM_AUDIO_OUTPUT_LATENCY_POWER_SAVING = 2 };
-
-// The output that the mixer asks for.
-typedef struct HaylenPlatformAudioOutputRequest {
-    HaylenStruct header;
-    uint32_t sampleRate;
-    uint32_t channels;
-    uint32_t latency;
-} HaylenPlatformAudioOutputRequest;
-
-// The id of the type of `HaylenPlatformAudioOutputRequest`, the hash of `haylen.platform.AudioOutput.Request`.
-static const uint64_t HAYLEN_PLATFORM_AUDIO_OUTPUT_REQUEST_TYPE = 0x6A7D075913460537ULL;
 
 // Whether headphones play the output.
 enum HaylenPlatformAudioRouteHeadphones { HAYLEN_PLATFORM_AUDIO_ROUTE_HEADPHONES_UNKNOWN = 0, HAYLEN_PLATFORM_AUDIO_ROUTE_HEADPHONES_CONNECTED = 1, HAYLEN_PLATFORM_AUDIO_ROUTE_HEADPHONES_DISCONNECTED = 2 };
@@ -1163,28 +1137,6 @@ typedef struct HaylenPlatformVideoDecoderTable {
     void (*release)(void* self);
 } HaylenPlatformVideoDecoderTable;
 
-// The mix of the engine, which a playback of the audio output reads between its start and its stop from the one thread it plays on, such as the audio thread of the system or the run loop of a platform without threads. The engine keeps it until the playback that reads it is released.
-typedef struct HaylenPlatformAudioMixTable {
-    // Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing.
-    HaylenBytes (*render)(void* self, uint32_t frames);
-} HaylenPlatformAudioMixTable;
-
-// One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame.
-typedef struct HaylenPlatformAudioPlaybackTable {
-    // Returns what the playback plays.
-    void (*getFormat)(void* self, HaylenPlatformAudioPlaybackFormat* result);
-    // Starts reading the mix.
-    void (*start)(void* self);
-    // Stops reading the mix, which no call of the playback reads after it returns.
-    void (*stop)(void* self);
-    // Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture.
-    bool (*isLocked)(void* self);
-    // Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again.
-    HaylenString (*getFailure)(void* self);
-    // Closes the playback, which reads the mix no more.
-    void (*release)(void* self);
-} HaylenPlatformAudioPlaybackTable;
-
 // The handler of the calls of apps to one method, which a plugin adds to `haylen.platform.BridgeHandlers` and which answers each call exactly once through `resolve` of `haylen.platform.NativeReplies`, at once or later from any thread.
 typedef struct HaylenPlatformBridgeHandlerTable {
     // Starts a call of the app, whose buffers and views stay valid until the function returns, so a handler that keeps a view takes its own reference through `haylen.platform.DataViews`.
@@ -1467,19 +1419,6 @@ typedef struct HaylenPlatformVideoDecodersTable {
     // Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once.
     HaylenResult (*open)(void* self, HaylenObject file, HaylenString path, HaylenObject* result, HaylenError* error);
 } HaylenPlatformVideoDecodersTable;
-
-// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAudioOutputTable`.
-static const char HAYLEN_PLATFORM_AUDIO_OUTPUT_SERVICE[] = "haylen.platform.AudioOutput";
-
-// The audio output of a platform, which plays what the mixer of each app mixes. A runtime provides it where the audio library of the engine knows no output of the system, such as the page of a browser or the output of a port, and the mixer of a port without it keeps time without sound, as a device that nobody hears would play.
-typedef struct HaylenPlatformAudioOutputTable {
-    // Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers.
-    HaylenResult (*open)(void* self, const HaylenPlatformAudioOutputRequest* request, HaylenObject mix, HaylenObject* result, HaylenError* error);
-    // Returns the channels that a playback opened now for a request of 0 channels would play, which follow the speakers of the route of the output, such as the speakers of the page that a browser reports. The mixer reads them before it opens a playback and once per frame on the frame thread, and opens the output again once the mix would play other channels on them than on those it opened with.
-    uint32_t (*getRouteChannels)(void* self);
-    // Returns how many times the route of the output moved, such as to headphones that the person plugs in or to other speakers that the person picks, which the mixer reads once per frame on the frame thread and publishes as a route change of the output whenever the count grows, as the system outputs report theirs. The first speakers that the output learns, such as those that a page reads once its first output made its audio context, are no change, since the app heard no route before them.
-    uint32_t (*getRouteChanges)(void* self);
-} HaylenPlatformAudioOutputTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAudioRouteTable`.
 static const char HAYLEN_PLATFORM_AUDIO_ROUTE_SERVICE[] = "haylen.platform.AudioRoute";

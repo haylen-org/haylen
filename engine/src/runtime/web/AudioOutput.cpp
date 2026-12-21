@@ -45,7 +45,7 @@ EM_JS(void, haylen_js_audio_close, (void* device), {
 
 namespace haylen::platform::web {
 
-platform::AudioPlaybackClient AudioOutput::open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient mix) {
+audio::PlaybackClient AudioOutput::open(const audio::OutputClient::Request& request, audio::MixClient mix) {
     if (haylen_js_audio_supported() == 0) {
         throw std::runtime_error(R"(Browsers offer "AudioWorklet" only to pages served over "https" or from "localhost".)");
     }
@@ -53,7 +53,7 @@ platform::AudioPlaybackClient AudioOutput::open(const platform::AudioOutputClien
     const std::uint32_t bufferedFrames = request.sampleRate * kBufferedMilliseconds / 1000;
     const std::uint32_t route = getRouteChannels();
     const std::uint32_t channels = request.channels == 0 ? route : std::min(request.channels, route);
-    const platform::AudioPlaybackClient::Format format{.sampleRate = request.sampleRate, .channels = channels, .periodFrames = kBlockFrames, .periods = bufferedFrames / kBlockFrames};
+    const audio::PlaybackClient::Format format{.sampleRate = request.sampleRate, .channels = channels, .periodFrames = kBlockFrames, .periods = bufferedFrames / kBlockFrames};
     auto* playback = new PagePlayback(mix, format, bufferedFrames);
     return playback->getClient();
 }
@@ -74,7 +74,7 @@ void AudioOutput::fail(void* playback, std::string reason) {
     static_cast<PagePlayback*>(playback)->fail(std::move(reason));
 }
 
-AudioOutput::PagePlayback::PagePlayback(platform::AudioMixClient source, const platform::AudioPlaybackClient::Format& value, std::uint32_t bufferedFrames) : mix(source), format(value) {
+AudioOutput::PagePlayback::PagePlayback(audio::MixClient source, const audio::PlaybackClient::Format& value, std::uint32_t bufferedFrames) : mix(source), format(value) {
     haylen_js_audio_open(this, static_cast<int>(format.channels), static_cast<int>(format.sampleRate), static_cast<int>(format.periodFrames), static_cast<int>(bufferedFrames));
 }
 

@@ -25,7 +25,7 @@ class MixerService;
 
 class AudioPlugin final : public core::Plugin, public Audio {
   public:
-    // Takes the output that the platform gives the app, such as the audio device of the system, a port of a console or a mixer that only keeps time.
+    // Takes the output that the platform gives the app, the audio device of the system or a mixer that only keeps time, which the audio output `haylen.audio.Output` of a runtime or a plugin replaces when one provides it.
     explicit AudioPlugin(Mixer::Setup platformSetup);
     ~AudioPlugin() override;
 
@@ -73,6 +73,7 @@ class AudioPlugin final : public core::Plugin, public Audio {
     core::ScopedConnection deviceConnection;
     Mixer::OutputState outputState = Mixer::OutputState::Unavailable;
     HaylenObject sectionsObject{};
+    HaylenObject outputObject{};
     std::optional<storage::JsonSettingsSection> settings;
 
     // Whether the app is in the background, and whether its output plays there, which it does while the app plays in the background and a voice plays.

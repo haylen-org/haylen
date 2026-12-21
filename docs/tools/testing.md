@@ -73,8 +73,8 @@ The window of the device opens only for the reserved graphics API `port`, and th
 Audio:
 
 - The audio mixer of an app on the headless platform has no device and keeps time, since the platform has no audio device. It mixes the time of each frame into silence, so voices, fades and music end as they would on a device. A mixer that a test makes without a device mixes only when the test asks it to.
-- Tests of a mixer with a device give it an audio output of their own, a `platform::AudioOutputProvider` whose client the setup of the mixer takes. Such an output refuses the audio, opens a playback that never reads the mix or reads it on a thread of its own, or keeps the opening waiting the way an audio service that hangs does. So no test reaches the audio hardware.
-- The method `setAudioOutput(output)` of the test device provides such an output as `haylen.platform.AudioOutput` before the process starts, and the mixers of the engines open their devices through it. The option `audioOutput` of the engine fixture sets it.
+- Tests of a mixer with a device give it an audio output of their own, an `audio::OutputProvider` whose client the setup of the mixer takes. Such an output refuses the audio, opens a playback that never reads the mix or reads it on a thread of its own, or keeps the opening waiting the way an audio service that hangs does. So no test reaches the audio hardware.
+- The method `setAudioOutput(output)` of the test device provides such an output as `haylen.audio.Output` before the process starts, and the mixers of the engines open their devices through it. The option `audioOutput` of the engine fixture sets it.
 
 What the test device reads back and changes:
 
@@ -111,7 +111,7 @@ The struct `EngineFixture::Options` has these options:
 - `folder` names the folder of an app that the command line of the player names, which the player plays instead of the package of the fixture and watches in development.
 - `arguments` gives the launch arguments of the app, which the command line of the player gives after `--`.
 - `haltable` set to `false` keeps the debugger from halting the frames, the way a web page plays.
-- `audioOutput` gives the mixer a device that opens through the `platform::AudioOutputClient` of an output of the test.
+- `audioOutput` gives the mixer a device that opens through the `audio::OutputClient` of an output of the test.
 - `gpuDevice` makes the GPU device that draws the engine instead of the null device, which [the GPU tests](#the-gpu-tests) use for the reference scenes.
 - `nativeParts` set to `false` plays the apps without native parts of plugins, through `removeNativeParts()` of the device.
 - `wrapPackage` wraps the package that the engine plays, such as in a package that records where the engine reads its files.

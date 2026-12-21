@@ -5,7 +5,7 @@
 
 namespace haylen::platform {
 
-AudioPlaybackClient TestPortAudioOutput::open(const AudioOutputClient::Request&, AudioMixClient mix) {
+audio::PlaybackClient TestPortAudioOutput::open(const audio::OutputClient::Request&, audio::MixClient mix) {
     auto* playback = new TestPortPlayback(*this, mix);
     return playback->getClient();
 }
@@ -26,7 +26,7 @@ void TestPortAudioOutput::play() {
     playedFrames += playing->render();
 }
 
-AudioPlaybackClient::Format TestPortAudioOutput::TestPortPlayback::getFormat() noexcept {
+audio::PlaybackClient::Format TestPortAudioOutput::TestPortPlayback::getFormat() noexcept {
     return {.sampleRate = kSampleRate, .channels = kChannels, .periodFrames = kPeriodFrames, .periods = kPeriods};
 }
 
