@@ -24,19 +24,19 @@ namespace haylen::platform {
 class LinuxAccessibility final {
   public:
     // Connects to the accessibility bus in the background, embeds the app in its registry and follows whether assistive technologies run.
-    static void start();
+    void start();
 
     // Whether an assistive technology runs, as the bus reports, or asked for the elements of the app.
-    [[nodiscard]] static bool isWanted() noexcept;
+    [[nodiscard]] bool isWanted() const noexcept;
 
     // Takes the elements after an update and tells the assistive technologies what the update changed.
-    static void update(const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes);
+    void update(const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes);
 
     // Has screen readers say a text, politely or at once.
-    static void announce(std::string_view text, bool interrupt);
+    void announce(std::string_view text, bool interrupt);
 
     // Tells screen readers that the window gained or lost the focus of the desktop.
-    static void setActive(bool value);
+    void setActive(bool value);
 
   private:
     using ReadyCallback = void (*)(void* source, void* result, void* data);
@@ -215,61 +215,61 @@ class LinuxAccessibility final {
 </interface>
 </node>)xml";
 
-    static void (*busGet)(int type, void* cancellable, ReadyCallback callback, void* data);
-    static void* (*busGetFinish)(void* result, void** error);
-    static void (*call)(void* connection, const char* name, const char* path, const char* interface, const char* method, void* parameters, const char* replyType, int flags, int timeout, void* cancellable, ReadyCallback callback, void* data);
-    static void* (*callFinish)(void* connection, void* result, void** error);
-    static void (*connect)(const char* address, int flags, void* observer, void* cancellable, ReadyCallback callback, void* data);
-    static void* (*connectFinish)(void* result, void** error);
-    static unsigned int (*registerSubtree)(void* connection, const char* path, const SubtreeTable* table, int flags, void* data, void (*destroy)(void*), void** error);
-    static unsigned int (*registerObject)(void* connection, const char* path, void* interface, const InterfaceTable* table, void* data, void (*destroy)(void*), void** error);
-    static int (*emitSignal)(void* connection, const char* destination, const char* path, const char* interface, const char* signal, void* parameters, void** error);
-    static unsigned int (*subscribe)(void* connection, const char* sender, const char* interface, const char* member, const char* path, const char* argument, int flags, SignalCallback callback, void* data, void (*release)(void*));
-    static const char* (*getUniqueName)(void* connection);
-    static void (*returnValue)(void* invocation, void* value);
-    static void (*returnError)(void* invocation, const char* name, const char* message);
-    static void* (*parseNode)(const char* xml, void** error);
-    static void* (*lookupInterface)(void* node, const char* name);
-    static void* (*refInterface)(void* info);
-    static void* (*newVariant)(const char* format, ...);
-    static void (*unpack)(void* variant, const char* format, ...);
-    static void* (*getChild)(void* variant, std::size_t index);
-    static std::size_t (*countChildren)(void* variant);
-    static const char* (*getString)(void* variant, std::size_t* length);
-    static int (*getBoolean)(void* variant);
-    static void* (*getInner)(void* variant);
-    static void (*unref)(void* variant);
-    static void* (*newBuilder)(const char* type);
-    static void (*addToBuilder)(void* builder, const char* format, ...);
-    static void* (*endBuilder)(void* builder);
-    static void (*unrefBuilder)(void* builder);
-    static void* (*allocateZeroed)(std::size_t size);
+    void (*busGet)(int type, void* cancellable, ReadyCallback callback, void* data) = nullptr;
+    void* (*busGetFinish)(void* result, void** error) = nullptr;
+    void (*call)(void* connection, const char* name, const char* path, const char* interface, const char* method, void* parameters, const char* replyType, int flags, int timeout, void* cancellable, ReadyCallback callback, void* data) = nullptr;
+    void* (*callFinish)(void* connection, void* result, void** error) = nullptr;
+    void (*connect)(const char* address, int flags, void* observer, void* cancellable, ReadyCallback callback, void* data) = nullptr;
+    void* (*connectFinish)(void* result, void** error) = nullptr;
+    unsigned int (*registerSubtree)(void* connection, const char* path, const SubtreeTable* table, int flags, void* data, void (*destroy)(void*), void** error) = nullptr;
+    unsigned int (*registerObject)(void* connection, const char* path, void* interface, const InterfaceTable* table, void* data, void (*destroy)(void*), void** error) = nullptr;
+    int (*emitSignal)(void* connection, const char* destination, const char* path, const char* interface, const char* signal, void* parameters, void** error) = nullptr;
+    unsigned int (*subscribe)(void* connection, const char* sender, const char* interface, const char* member, const char* path, const char* argument, int flags, SignalCallback callback, void* data, void (*release)(void*)) = nullptr;
+    const char* (*getUniqueName)(void* connection) = nullptr;
+    void (*returnValue)(void* invocation, void* value) = nullptr;
+    void (*returnError)(void* invocation, const char* name, const char* message) = nullptr;
+    void* (*parseNode)(const char* xml, void** error) = nullptr;
+    void* (*lookupInterface)(void* node, const char* name) = nullptr;
+    void* (*refInterface)(void* info) = nullptr;
+    void* (*newVariant)(const char* format, ...) = nullptr;
+    void (*unpack)(void* variant, const char* format, ...) = nullptr;
+    void* (*getChild)(void* variant, std::size_t index) = nullptr;
+    std::size_t (*countChildren)(void* variant) = nullptr;
+    const char* (*getString)(void* variant, std::size_t* length) = nullptr;
+    int (*getBoolean)(void* variant) = nullptr;
+    void* (*getInner)(void* variant) = nullptr;
+    void (*unref)(void* variant) = nullptr;
+    void* (*newBuilder)(const char* type) = nullptr;
+    void (*addToBuilder)(void* builder, const char* format, ...) = nullptr;
+    void* (*endBuilder)(void* builder) = nullptr;
+    void (*unrefBuilder)(void* builder) = nullptr;
+    void* (*allocateZeroed)(std::size_t size) = nullptr;
 
     static const InterfaceTable kInterfaceTable;
     static const InterfaceTable kCacheTable;
     static const SubtreeTable kSubtreeTable;
 
-    static void* bus;
-    static void* node;
-    static std::string uniqueName;
-    static std::string parentName;
-    static std::string parentPath;
-    static bool enabled;
-    static bool screenReader;
-    static bool asked;
-    static bool active;
-    static int applicationId;
-    static std::shared_ptr<const AccessibilityElements> elements;
+    void* bus = nullptr;
+    void* node = nullptr;
+    std::string uniqueName;
+    std::string parentName;
+    std::string parentPath = kNullPath;
+    bool enabled = false;
+    bool screenReader = false;
+    bool asked = false;
+    bool active = false;
+    int applicationId = 0;
+    std::shared_ptr<const AccessibilityElements> elements;
     // The elements as the assistive technologies last heard of them, which the events of the next update compare with.
-    static LinuxToldElements told;
-    static std::uint64_t focusedElement;
+    LinuxToldElements told;
+    std::uint64_t focusedElement = 0;
 
-    [[nodiscard]] static bool load(void* library);
+    [[nodiscard]] bool load(void* library);
 
     static void sessionReady(void* source, void* result, void* data);
     static void statusRead(void* source, void* result, void* data);
     static void statusChanged(void* connection, const char* sender, const char* path, const char* interface, const char* signal, void* parameters, void* data);
-    static void applyStatus(void* entries);
+    void applyStatus(void* entries);
     static void addressRead(void* source, void* result, void* data);
     static void busReady(void* source, void* result, void* data);
     static void embedded(void* source, void* result, void* data);
@@ -282,44 +282,58 @@ class LinuxAccessibility final {
     static void* readProperty(void* connection, const char* sender, const char* path, const char* interface, const char* property, void** error, void* data);
     static int writeProperty(void* connection, const char* sender, const char* path, const char* interface, const char* property, void* value, void** error, void* data);
 
-    [[nodiscard]] static Object findObject(const char* path);
-    [[nodiscard]] static std::optional<AccessibilityElement> findElement(std::uint64_t id);
-    [[nodiscard]] static std::optional<math::Rect> getScreenBounds(std::uint64_t id);
-    [[nodiscard]] static std::string getPath(const Object& object);
-    [[nodiscard]] static void* newReference(const Object& object);
-    [[nodiscard]] static Object getParent(const Object& object);
-    [[nodiscard]] static std::vector<std::uint64_t> getChildren(const Object& object);
-    [[nodiscard]] static std::vector<const char*> getInterfaces(const Object& object);
-    [[nodiscard]] static std::string getName(const Object& object);
-    [[nodiscard]] static std::string getDescription(const Object& object);
+    void openSession(void* result);
+    void readStatus(void* source, void* result);
+    void changeStatus(void* parameters);
+    void openBus(void* source, void* result);
+    void serve(void* result);
+    void readParent(void* source, void* result);
+    [[nodiscard]] char** listNodes() const;
+    [[nodiscard]] void** listInterfaces(const char* name) const;
+    [[nodiscard]] const void* findTable(const char* interface, const char* name, void** out);
+    void answerItems(void* invocation) const;
+    void answerCall(const char* path, const char* interface, const char* method, void* parameters, void* invocation);
+    [[nodiscard]] void* readValue(const char* path, const char* interface, const char* property) const;
+    [[nodiscard]] int writeValue(const char* path, const char* interface, const char* property, void* value);
+
+    [[nodiscard]] Object findObject(const char* path) const;
+    [[nodiscard]] std::optional<AccessibilityElement> findElement(std::uint64_t id) const;
+    [[nodiscard]] std::optional<math::Rect> getScreenBounds(std::uint64_t id) const;
+    [[nodiscard]] std::string getPath(const Object& object) const;
+    [[nodiscard]] void* newReference(const Object& object) const;
+    [[nodiscard]] Object getParent(const Object& object) const;
+    [[nodiscard]] std::vector<std::uint64_t> getChildren(const Object& object) const;
+    [[nodiscard]] std::vector<const char*> getInterfaces(const Object& object) const;
+    [[nodiscard]] std::string getName(const Object& object) const;
+    [[nodiscard]] std::string getDescription(const Object& object) const;
     [[nodiscard]] static std::string getDescription(const AccessibilityElement& element);
-    [[nodiscard]] static std::uint32_t getRole(const Object& object);
-    [[nodiscard]] static std::string_view getRoleName(const Object& object);
-    [[nodiscard]] static std::array<std::uint32_t, 2> getStates(const Object& object);
+    [[nodiscard]] std::uint32_t getRole(const Object& object) const;
+    [[nodiscard]] std::string_view getRoleName(const Object& object) const;
+    [[nodiscard]] std::array<std::uint32_t, 2> getStates(const Object& object) const;
     [[nodiscard]] static std::array<std::uint32_t, 2> getStates(const AccessibilityElement& element, bool focused);
-    [[nodiscard]] static math::Rect getBounds(const Object& object, std::uint32_t coordinates);
-    [[nodiscard]] static Object findAt(const Object& object, math::Vec2 point);
+    [[nodiscard]] math::Rect getBounds(const Object& object, std::uint32_t coordinates) const;
+    [[nodiscard]] Object findAt(const Object& object, math::Vec2 point) const;
     [[nodiscard]] static std::vector<AccessibilityElement::Action> getActions(const AccessibilityElement& element);
     [[nodiscard]] static bool hasValue(const AccessibilityElement& element) noexcept;
     [[nodiscard]] static double readNumber(std::string_view text) noexcept;
 
-    static void answerAccessible(const Object& object, const char* method, void* parameters, void* invocation);
-    static void answerComponent(const Object& object, const char* method, void* parameters, void* invocation);
-    static void answerAction(const Object& object, const char* method, void* parameters, void* invocation);
-    static void answerText(const Object& object, const char* method, void* parameters, void* invocation);
-    static void answerTextUnit(const LinuxTextOffsets& content, std::string_view method, void* parameters, void* invocation);
-    static void answerSelection(const Object& object, const AccessibilityElement& element, std::string_view method, void* parameters, void* invocation);
-    static void answerEditableText(const Object& object, const char* method, void* parameters, void* invocation);
-    static void perform(const Object& object, AccessibilityElement::Action action);
-    static void performText(const Object& object, AccessibilityElement::Action action, std::uint32_t first, std::uint32_t last, std::string replacement);
-    [[nodiscard]] static void* newRectangle(const math::Rect& area);
-    [[nodiscard]] static void* newEmptyList(const char* type);
+    void answerAccessible(const Object& object, const char* method, void* parameters, void* invocation);
+    void answerComponent(const Object& object, const char* method, void* parameters, void* invocation);
+    void answerAction(const Object& object, const char* method, void* parameters, void* invocation);
+    void answerText(const Object& object, const char* method, void* parameters, void* invocation);
+    void answerTextUnit(const LinuxTextOffsets& content, std::string_view method, void* parameters, void* invocation);
+    void answerSelection(const Object& object, const AccessibilityElement& element, std::string_view method, void* parameters, void* invocation);
+    void answerEditableText(const Object& object, const char* method, void* parameters, void* invocation);
+    void perform(const Object& object, AccessibilityElement::Action action);
+    void performText(const Object& object, AccessibilityElement::Action action, std::uint32_t first, std::uint32_t last, std::string replacement);
+    [[nodiscard]] void* newRectangle(const math::Rect& area) const;
+    [[nodiscard]] void* newEmptyList(const char* type) const;
 
-    static void emit(const Object& object, const char* interface, const char* signal, const char* detail, int first, int second, void* data);
-    static void announceChild(const LinuxToldElements::ChildChange& change);
-    static void announceProperties(const AccessibilityElement& before, const AccessibilityElement& after);
-    static void announceText(const Object& object, const AccessibilityElement& before, const AccessibilityElement& after);
-    static void announceFocus(std::uint64_t focusedBefore);
+    void emit(const Object& object, const char* interface, const char* signal, const char* detail, int first, int second, void* data);
+    void announceChild(const LinuxToldElements::ChildChange& change);
+    void announceProperties(const AccessibilityElement& before, const AccessibilityElement& after);
+    void announceText(const Object& object, const AccessibilityElement& before, const AccessibilityElement& after);
+    void announceFocus(std::uint64_t focusedBefore);
 };
 
 } // namespace haylen::platform

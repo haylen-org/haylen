@@ -14,10 +14,13 @@
 
 namespace haylen::platform {
 
+class LinuxAccessibility;
+
 // The services of Linux desktops: the platform, its displays, its windows among other windows, the links that start a new process of the app, the screen reader of AT-SPI and the fonts of fontconfig. Linux has no handler registry in the language of the platform, so native libraries and C++ plugins answer the methods of apps, and it gates none of the permissions of the engine for an app outside a sandbox.
 class LinuxServices final {
   public:
-    static void provide(RuntimePlugin& runtime);
+    // Provides the services on the plugin of the runtime, with the screen reader of AT-SPI that the entry also hands the window, which tells it the focus of the desktop.
+    static void provide(RuntimePlugin& runtime, const std::shared_ptr<LinuxAccessibility>& accessibility);
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
 
   private:

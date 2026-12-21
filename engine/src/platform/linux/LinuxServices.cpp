@@ -4,6 +4,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "content/FolderStoreFiles.hpp"
@@ -45,7 +46,7 @@
 
 namespace haylen::platform {
 
-void LinuxServices::provide(RuntimePlugin& runtime) {
+void LinuxServices::provide(RuntimePlugin& runtime, const std::shared_ptr<LinuxAccessibility>& accessibility) {
     CrashReportsService::install(runtime);
     // clang-format off
     const auto system = std::make_shared<SystemService>("linux", &LinuxSystem::getInfo, [] { return true; }, [] { return true; });
@@ -81,7 +82,13 @@ void LinuxServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(desktop));
     runtime.provide(port::Provision::of(userData));
     runtime.provide(port::Provision::of(displays));
-    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce, AccessibilityService::LiveRegions::Said)));
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(
+        [accessibility] { return accessibility->isWanted(); },
+        [accessibility](const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes) { accessibility->update(source, changes); },
+        [accessibility](std::string_view text, bool interrupt) { accessibility->announce(text, interrupt); },
+        AccessibilityService::LiveRegions::Said)));
+    // clang-format on
     const auto fonts = std::make_shared<LinuxFonts>();
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<LinuxLinks>()));
@@ -93,7 +100,7 @@ void LinuxServices::provide(RuntimePlugin& runtime) {
     runtime.addObserver(std::make_unique<LinuxAccessibilitySettings>());
     runtime.addObserver(std::make_unique<LinuxNetwork>());
     runtime.addObserver(std::make_unique<LinuxMemory>());
-    runtime.setPhases({.launch = &LinuxAccessibility::start, .end = [fonts] { fonts->release(); }});
+    runtime.setPhases({.launch = [accessibility] { accessibility->start(); }, .end = [fonts] { fonts->release(); }});
 }
 
 std::shared_ptr<io::Package> LinuxServices::openBundledPackage() {
