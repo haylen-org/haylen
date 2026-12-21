@@ -12,7 +12,6 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
@@ -42,9 +41,9 @@ int PropertyEditorBinding::add(lua_State* L) {
 
     auto functions = std::make_shared<Functions>();
     functions->main = lua::Runtime::getMainThread(L);
-    functions->show = readFunction(L, "show", owner);
-    functions->read = readFunction(L, "read", owner);
-    functions->accepts = readFunction(L, "accepts", owner);
+    functions->show = lua::Owners::readFunction(L, 1, "show", owner);
+    functions->read = lua::Owners::readFunction(L, 1, "read", owner);
+    functions->accepts = lua::Owners::readFunction(L, 1, "accepts", owner);
 
     if (!functions->show || !functions->read) {
         return luaL_error(L, "A property editor needs the functions \"show\" and \"read\".");
@@ -72,17 +71,6 @@ int PropertyEditorBinding::add(lua_State* L) {
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;
-}
-
-std::shared_ptr<lua::Owners::Function> PropertyEditorBinding::readFunction(lua_State* L, const char* name, int owner) {
-    std::shared_ptr<lua::Owners::Function> function;
-    if (lua_getfield(L, 1, name) != LUA_TNIL) {
-        lua::Table::requireType(L, name, LUA_TFUNCTION);
-        function = std::make_shared<lua::Owners::Function>(L, lua_gettop(L), owner);
-    }
-
-    lua_pop(L, 1);
-    return function;
 }
 
 // The field reaches the functions as a table of what the editor shows: the name and type of the property, whether it is read-only, its range, unit and choices.

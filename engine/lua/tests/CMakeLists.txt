@@ -236,6 +236,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   ui/GuiReloadTests.cpp
   ui/ImageLibraryTests.cpp
   ui/InspectorTests.cpp
+  ui/LanguageProviderTests.cpp
   ui/MessageTests.cpp
   ui/NativeViewLuaTests.cpp
   ui/NavigationTests.cpp

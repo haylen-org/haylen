@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <iterator>
 #include <limits>
 #include <span>
 #include <tuple>
@@ -10,6 +12,7 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/text/Selection.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -22,7 +25,7 @@ void CodeEditor::describe(KindBuilder<CodeEditor>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     builder.name("CodeEditor").parts({"surface", "text", "gutter", "scrollbar"});
     describeEditor(builder);
-    builder.event<GutterPressed>();
+    builder.event<GutterPressed>().event<DiagnosticsChanged>();
     builder.custom<&CodeEditor::readLanguage, &CodeEditor::writeLanguage>("language", {.invalidation = Invalidation::kPaint});
     builder.custom<&CodeEditor::readMarkers, &CodeEditor::writeMarkers>("markers", {.invalidation = Invalidation::kPaint});
     builder.property<&CodeEditor::indent>("indent", {.minimum = 0, .maximum = 16, .flags = inspected});
@@ -31,6 +34,7 @@ void CodeEditor::describe(KindBuilder<CodeEditor>& builder) {
     builder.property<&CodeEditor::folding>("folding", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&CodeEditor::minimap>("minimap", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.custom<&CodeEditor::readDecorations, &CodeEditor::writeDecorations>("decorations", {.invalidation = Invalidation::kPaint});
+    builder.custom<&CodeEditor::readDiagnostics, &CodeEditor::writeDiagnostics>("diagnostics");
     builder.custom<&CodeEditor::readCompare, &CodeEditor::writeCompare>("compare", {.invalidation = Invalidation::kLayout});
 }
 
@@ -107,6 +111,7 @@ void CodeEditor::readMarkers(PropertyReader& reader, std::string_view name, Inva
 
     std::ranges::stable_sort(next, {}, &Mark::line);
     markers = std::move(next);
+    joinDiagnostics();
 }
 
 core::Json CodeEditor::writeMarkers(std::string_view) const {
@@ -130,7 +135,7 @@ void CodeEditor::readDecorations(PropertyReader& reader, std::string_view name, 
         reader.fail(name, example);
     }
 
-    std::vector<Decoration> next;
+    std::vector<LanguageProvider::Diagnostic> next;
     const std::string subject = "\"" + std::string(getKind()) + ".decorations\"";
     const core::Json empty = core::Json::array();
     for (const core::Json& item : value->is_array() ? *value : empty) {
@@ -139,7 +144,7 @@ void CodeEditor::readDecorations(PropertyReader& reader, std::string_view name, 
         }
 
         core::JsonValidator::requireKnownKeys(item, {"line", "from", "to", "severity", "message"}, subject);
-        Decoration decoration;
+        LanguageProvider::Diagnostic decoration;
         for (const auto& [key, field, least] : {std::tuple{"line", &decoration.line, 1}, std::tuple{"from", &decoration.from, 1}, std::tuple{"to", &decoration.to, 1}}) {
             const auto found = item.find(key);
             const bool missing = found == item.end();
@@ -156,7 +161,7 @@ void CodeEditor::readDecorations(PropertyReader& reader, std::string_view name, 
 
         const auto severity = item.find("severity");
         if (severity != item.end()) {
-            const std::optional<Severity> read = severity->is_string() ? core::EnumNames<Severity>::fromName(severity->get_ref<const std::string&>()) : std::nullopt;
+            const std::optional<LanguageProvider::Severity> read = severity->is_string() ? core::EnumNames<LanguageProvider::Severity>::fromName(severity->get_ref<const std::string&>()) : std::nullopt;
             if (!read) {
                 reader.fail(name, "takes \"error\", \"warning\", \"information\" or \"hint\" in \"severity\" of every decoration");
             }
@@ -173,23 +178,39 @@ void CodeEditor::readDecorations(PropertyReader& reader, std::string_view name, 
         next.push_back(std::move(decoration));
     }
 
-    std::ranges::stable_sort(next, {}, &Decoration::line);
+    std::ranges::stable_sort(next, {}, &LanguageProvider::Diagnostic::line);
     decorations = std::move(next);
+    joinDiagnostics();
 }
 
 core::Json CodeEditor::writeDecorations(std::string_view) const {
-    core::Json list = core::Json::array();
-    for (const Decoration& decoration : decorations) {
-        core::Json item{{"line", decoration.line}, {"severity", core::EnumNames<Severity>::name(decoration.severity)}, {"message", decoration.message}};
+    return writeList(decorations);
+}
+
+// The diagnostics belong to the provider of the language, which alone sets them.
+void CodeEditor::readDiagnostics(PropertyReader& reader, std::string_view name, Invalidation what) {
+    if (reader.take(name, what) != nullptr) {
+        reader.fail(name, "is read-only, since it holds what the provider of the language answered, so show the diagnostics of the app with \"decorations\"");
+    }
+}
+
+core::Json CodeEditor::writeDiagnostics(std::string_view) const {
+    return writeList(services.getDiagnostics());
+}
+
+core::Json CodeEditor::writeList(const std::vector<LanguageProvider::Diagnostic>& list) {
+    core::Json written = core::Json::array();
+    for (const LanguageProvider::Diagnostic& decoration : list) {
+        core::Json item{{"line", decoration.line}, {"severity", core::EnumNames<LanguageProvider::Severity>::name(decoration.severity)}, {"message", decoration.message}};
         if (decoration.from > 0) {
             item["from"] = decoration.from;
             item["to"] = decoration.to;
         }
 
-        list.push_back(std::move(item));
+        written.push_back(std::move(item));
     }
 
-    return list;
+    return written;
 }
 
 // A comparison is a table with the text of the other document and how it shows, and `false` ends it.
@@ -242,16 +263,18 @@ CodeTyping::Options CodeEditor::getTypingOptions() const noexcept {
     return {.indentWidth = static_cast<std::size_t>(indent), .pairs = pairs};
 }
 
-// The characters that code typing shapes type one at a time on the document as the ones before left it, a closer typed over only moves the carets, and the others type together as plain text.
+// The characters that code typing shapes type one at a time on the document as the ones before left it, a closer typed over only moves the carets, and the others type together as plain text. The services of the language hear the last character, which may ask for suggestions or a signature.
 TextEditing::Result CodeEditor::type(Context&, std::string_view typed) {
     TextEditing& editing = getEditing();
     const CodeTyping::Options options = getTypingOptions();
     TextEditing::Result result;
     std::size_t plainStart = 0;
     std::size_t at = 0;
+    char32_t last = 0;
     while (at < typed.size()) {
         const std::size_t start = at;
         const char32_t codePoint = core::Utf8::decode(typed, at);
+        last = codePoint;
         const bool ascii = codePoint < 0x80U;
         const bool shaped = codePoint == U'\n' || codePoint == U'\t' || (ascii && (CodeTyping::findCloser(static_cast<char>(codePoint)) || CodeTyping::isCloser(static_cast<char>(codePoint))));
         if (!shaped) {
@@ -277,6 +300,10 @@ TextEditing::Result CodeEditor::type(Context&, std::string_view typed) {
         result.merge(editing.insert(typed.substr(plainStart), getNow()));
     }
 
+    if (result.textChanged) {
+        services.noteTyped(last);
+    }
+
     return result;
 }
 
@@ -299,6 +326,11 @@ TextEditing::Result CodeEditor::followNative(Context&, const TextEditing::Result
     }
 
     const std::string& inserted = taken.changes->getChanges().front().text;
+    if (!inserted.empty() && core::Utf8::countCodePoints(inserted) == 1) {
+        std::size_t at = 0;
+        services.noteTyped(core::Utf8::decode(inserted, at));
+    }
+
     if (inserted.size() != 1) {
         return {};
     }
@@ -314,6 +346,7 @@ TextEditing::Result CodeEditor::followNative(Context&, const TextEditing::Result
 
 // A fold that an edit reaches shows its lines again, and the others follow the edit.
 void CodeEditor::noteEdit(const text::ChangeSet& changes) {
+    services.noteEdit(getNow());
     if (highlighter) {
         highlighter->edit(changes, getEditing().getDocument());
     }
@@ -347,6 +380,7 @@ bool CodeEditor::isReached(const Fold& fold, const text::ChangeSet& changes) noe
 }
 
 void CodeEditor::noteReplaced() {
+    services.noteReplaced(getNow());
     folds.clear();
     applyFolds(nullptr);
     startHighlighter();
@@ -502,8 +536,8 @@ bool CodeEditor::keepMarks(Context& context, const math::Rect2D& lane, math::Vec
     bool changed = false;
     for (const TextEditorView::Line& line : getView().getLines()) {
         const float top = origin.y + static_cast<float>(line.top);
-        const auto first = std::ranges::lower_bound(markers, line.index + 1, {}, &Mark::line);
-        for (auto mark = first; mark != markers.end() && mark->line == line.index + 1; ++mark) {
+        const auto first = std::ranges::lower_bound(shownMarkers, line.index + 1, {}, &Mark::line);
+        for (auto mark = first; mark != shownMarkers.end() && mark->line == line.index + 1; ++mark) {
             const float side = std::min(markLane.width, line.height);
             const float inset = side * (mark->kind == Marker::Breakpoint ? 0.2F : (mark->kind == Marker::Bookmark ? 0.25F : 0.35F));
             const math::Rect2D box{markLane.x + (markLane.width - side) * 0.5F + inset, top + inset, side - inset * 2.0F, side - inset * 2.0F};
@@ -616,7 +650,169 @@ void CodeEditor::command(Context& context, std::string_view name, const core::Js
         return;
     }
 
-    TextEditor::command(context, name, arguments);
+    const std::optional<LanguageProvider::Service> service = ServiceCommands::fromName(name);
+    const bool moves = name == "nextDiagnostic" || name == "previousDiagnostic";
+    if (!service && !moves) {
+        TextEditor::command(context, name, arguments);
+        return;
+    }
+
+    if (!arguments.is_null() && !(arguments.is_object() && arguments.empty())) {
+        throw std::invalid_argument("The \"" + std::string(name) + "\" command of a \"" + std::string(getKind()) + "\" takes no arguments.");
+    }
+
+    if (moves) {
+        goToDiagnostic(context, name == "previousDiagnostic");
+        return;
+    }
+
+    services.ask(*service);
+    invalidatePaint();
+}
+
+// Control and the space bar ask for the suggestions at the caret on every system, as editors of code do.
+bool CodeEditor::handleKey(InputContext& input, const KeyEvent& event) {
+    const input::KeyModifiers& modifiers = event.modifiers;
+    const bool suggests = event.key == input::Key::Space && modifiers.control && !modifiers.shift && !modifiers.alt && !modifiers.super;
+    if (!suggests || !isEditingNow() || isReadOnly()) {
+        return TextEditor::handleKey(input, event);
+    }
+
+    if (event.down) {
+        services.ask(LanguageProvider::Service::Suggestions);
+        invalidatePaint();
+    }
+
+    return true;
+}
+
+TextEditing::Result CodeEditor::choose(Context&, Choice choice) {
+    switch (choice) {
+    case Choice::Previous:
+        services.move(-1);
+        break;
+    case Choice::Next:
+        services.move(1);
+        break;
+    case Choice::Accept:
+        return services.accept(getEditing(), getNow());
+    case Choice::Close:
+        services.close();
+        break;
+    }
+
+    return {};
+}
+
+// The services follow the text as this frame left it and draw over the editor, and what they changed, a formatting or a pick of the list, reaches the editor in the next frame, which lays the text out again.
+void CodeEditor::renderPopups(Context& context) {
+    const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
+    const bool onPopups = pointer && services.contains(*pointer);
+    services.notePointer(onPopups ? std::nullopt : findRestingOffset(context), getNow());
+
+    const LanguageServices::Subject subject{.document = getDocumentName(), .language = getLanguageName(), .editing = isEditingNow() && !isReadOnly()};
+    TextEditing::Result formatted = services.update(context, getEditing(), subject, getNow());
+    if (services.takeDiagnosticsChanged()) {
+        joinDiagnostics();
+        DiagnosticsChanged counts;
+        for (const LanguageProvider::Diagnostic& diagnostic : services.getDiagnostics()) {
+            int& count = diagnostic.severity == LanguageProvider::Severity::Error ? counts.errors : diagnostic.severity == LanguageProvider::Severity::Warning ? counts.warnings : diagnostic.severity == LanguageProvider::Severity::Information ? counts.information : counts.hints;
+            ++count;
+        }
+
+        context.emit(*this, counts);
+        invalidatePaint();
+    }
+
+    if (formatted.isChanged()) {
+        services.close();
+        note(context, std::move(formatted));
+        context.requestFrame();
+        return;
+    }
+
+    LanguageServices::Anchors anchors{.caret = getCaretBox(getEditing().getSelection().getMain().head)};
+    if (const std::optional<std::pair<std::size_t, std::size_t>> range = services.getHoverRange()) {
+        const math::Rect2D from = getCaretBox(range->first);
+        const math::Rect2D to = getCaretBox(range->second);
+        anchors.hovered = {std::min(from.x, to.x), from.y, std::max(std::abs(to.x - from.x), from.width), from.height};
+    }
+
+    if (services.draw(context, anchors)) {
+        note(context, services.accept(getEditing(), getNow()));
+        context.requestFrame();
+    }
+}
+
+std::string_view CodeEditor::getLanguageName() const {
+    if (language && language->is_string()) {
+        return language->get_ref<const std::string&>();
+    }
+
+    const std::string& document = getDocumentName();
+    const std::size_t dot = document.rfind('.');
+    return dot == std::string::npos ? std::string_view() : std::string_view(document).substr(dot + 1);
+}
+
+// The marks of the app come first on a line, and a diagnostic of an error, a warning or an information marks its line once with the most severe of them where the app marks it with nothing of that kind.
+void CodeEditor::joinDiagnostics() {
+    const std::vector<LanguageProvider::Diagnostic>& diagnostics = services.getDiagnostics();
+    annotations.clear();
+    std::ranges::merge(decorations, diagnostics, std::back_inserter(annotations), {}, &LanguageProvider::Diagnostic::line, &LanguageProvider::Diagnostic::line);
+
+    shownMarkers.assign(markers.begin(), markers.end());
+    for (std::size_t index = 0; index < diagnostics.size();) {
+        const std::size_t line = diagnostics[index].line;
+        LanguageProvider::Severity worst = LanguageProvider::Severity::Hint;
+        for (; index < diagnostics.size() && diagnostics[index].line == line; ++index) {
+            worst = std::min(worst, diagnostics[index].severity);
+        }
+
+        if (worst == LanguageProvider::Severity::Hint) {
+            continue;
+        }
+
+        const Marker kind = worst == LanguageProvider::Severity::Error ? Marker::Error : worst == LanguageProvider::Severity::Warning ? Marker::Warning : Marker::Information;
+        const bool marked = std::ranges::any_of(markers, [&](const Mark& mark) { return mark.line == line && mark.kind == kind; });
+        if (!marked) {
+            shownMarkers.push_back({.line = line, .kind = kind});
+        }
+    }
+
+    std::ranges::stable_sort(shownMarkers, {}, &Mark::line);
+    invalidatePaint();
+}
+
+// The decorations and diagnostics that matter, every severity but a hint, are the stops, and the caret goes to the first one past it, or the last one before it, around the ends of the text.
+void CodeEditor::goToDiagnostic(Context& context, bool backward) {
+    const text::Document& document = getEditing().getDocument();
+    const std::size_t caret = getEditing().getSelection().getMain().head;
+    std::optional<std::size_t> first;
+    std::optional<std::size_t> last;
+    std::optional<std::size_t> found;
+    for (const LanguageProvider::Diagnostic& annotation : annotations) {
+        if (annotation.severity == LanguageProvider::Severity::Hint || annotation.line > document.getLineCount()) {
+            continue;
+        }
+
+        // A decoration of the app may name a column that an edit since took away, which lands at the end of its line, as its underline does.
+        const std::size_t lineEnd = LanguageServices::toPosition(document, document.getLineEnd(annotation.line - 1)).column;
+        const std::size_t column = std::min(std::max<std::size_t>(annotation.from, 1), lineEnd);
+        const std::size_t offset = LanguageServices::toOffset(document, {.line = annotation.line, .column = column});
+        first = first ? std::min(*first, offset) : offset;
+        last = last ? std::max(*last, offset) : offset;
+        if (!backward && offset > caret && (!found || offset < *found)) {
+            found = offset;
+        } else if (backward && offset < caret && (!found || offset > *found)) {
+            found = offset;
+        }
+    }
+
+    if (!first) {
+        return;
+    }
+
+    goTo(context, found ? *found : (backward ? *last : *first));
 }
 
 bool CodeEditor::isFolded(std::size_t line) const {
@@ -832,9 +1028,9 @@ bool CodeEditor::keepOverlay(Context& context, math::Vec2 offset) {
     nextWaves.clear();
     nextNoteCount = 0;
     for (const TextEditorView::Line& line : getView().getLines()) {
-        const auto first = std::ranges::lower_bound(decorations, line.index + 1, {}, &Decoration::line);
+        const auto first = std::ranges::lower_bound(annotations, line.index + 1, {}, &LanguageProvider::Diagnostic::line);
         const bool folded = isFolded(line.index);
-        if (!folded && (first == decorations.end() || first->line != line.index + 1)) {
+        if (!folded && (first == annotations.end() || first->line != line.index + 1)) {
             continue;
         }
 
@@ -845,19 +1041,19 @@ bool CodeEditor::keepOverlay(Context& context, math::Vec2 offset) {
 
         ShownNote& note = nextNotes[nextNoteCount++];
         note.text.clear();
-        note.severity = Severity::Hint;
+        note.severity = LanguageProvider::Severity::Hint;
         note.folded = folded;
         if (folded) {
             note.text.assign("\u2026");
         }
 
-        for (auto decoration = first; decoration != decorations.end() && decoration->line == line.index + 1; ++decoration) {
+        for (auto decoration = first; decoration != annotations.end() && decoration->line == line.index + 1; ++decoration) {
             if (!decoration->message.empty()) {
                 note.text.append(note.text.empty() ? "" : "  ").append(decoration->message);
                 note.severity = std::min(note.severity, decoration->severity);
             }
 
-            if (decoration->severity == Severity::Hint) {
+            if (decoration->severity == LanguageProvider::Severity::Hint) {
                 continue;
             }
 
@@ -924,15 +1120,15 @@ void CodeEditor::paintOverlay(Painter& painter, Context& context) const {
     }
 }
 
-Theme::Color CodeEditor::getSeverityColor(Severity severity, bool text) noexcept {
+Theme::Color CodeEditor::getSeverityColor(LanguageProvider::Severity severity, bool text) noexcept {
     switch (severity) {
-    case Severity::Error:
+    case LanguageProvider::Severity::Error:
         return text ? Theme::Color::DangerText : Theme::Color::Danger;
-    case Severity::Warning:
+    case LanguageProvider::Severity::Warning:
         return text ? Theme::Color::WarningText : Theme::Color::Warning;
-    case Severity::Information:
+    case LanguageProvider::Severity::Information:
         return text ? Theme::Color::InformationText : Theme::Color::Information;
-    case Severity::Hint:
+    case LanguageProvider::Severity::Hint:
         return Theme::Color::TextMuted;
     }
 

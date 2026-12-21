@@ -8,8 +8,17 @@
 
 namespace haylen::ui {
 
-// Each code point of the query lands on the best place of the text for it given the places of the ones before it, row by row, so the score is the best of every way the query fits the text. A match gains for starting a word and for following the match before it, and pays for each character it skips.
 std::optional<int> FuzzyMatch::score(std::string_view query, std::string_view text) noexcept {
+    return search(query, text, nullptr);
+}
+
+std::optional<int> FuzzyMatch::score(std::string_view query, std::string_view text, Matched& matched) noexcept {
+    matched.count = 0;
+    return search(query, text, &matched);
+}
+
+// Each code point of the query lands on the best place of the text for it given the places of the ones before it, row by row, so the score is the best of every way the query fits the text. A match gains for starting a word and for following the match before it, and pays for each character it skips. The place each match came from leads back from the best last one through the places of the whole query.
+std::optional<int> FuzzyMatch::search(std::string_view query, std::string_view text, Matched* matched) noexcept {
     Folded<kMaxQuery> needle;
     if (!fold(query, needle)) {
         return std::nullopt;
@@ -25,10 +34,12 @@ std::optional<int> FuzzyMatch::score(std::string_view query, std::string_view te
     std::array<int, kMaxText> current{};
     for (std::size_t row = 0; row < needle.count; ++row) {
         int bestBefore = kNone;
+        std::size_t bestColumn = 0;
         for (std::size_t column = 0; column < haystack.count; ++column) {
             const int place = static_cast<int>(column);
-            if (row > 0 && column >= 2 && previous[column - 2] != kNone) {
-                bestBefore = std::max(bestBefore, previous[column - 2] + (kGap * (place - 2)));
+            if (row > 0 && column >= 2 && previous[column - 2] != kNone && previous[column - 2] + (kGap * (place - 2)) > bestBefore) {
+                bestBefore = previous[column - 2] + (kGap * (place - 2));
+                bestColumn = column - 2;
             }
 
             if (haystack.codePoints[column] != needle.codePoints[row]) {
@@ -46,6 +57,9 @@ std::optional<int> FuzzyMatch::score(std::string_view query, std::string_view te
             const int skipping = bestBefore != kNone ? bestBefore - (kGap * (place - 1)) - kGapStart : kNone;
             const int best = std::max(following, skipping);
             current[column] = best == kNone ? kNone : best + bonus;
+            if (matched != nullptr && best != kNone) {
+                matched->from[row * kMaxText + column] = static_cast<std::uint8_t>(following >= skipping ? column - 1 : bestColumn);
+            }
         }
 
         std::swap(previous, current);
@@ -54,6 +68,15 @@ std::optional<int> FuzzyMatch::score(std::string_view query, std::string_view te
     const auto found = std::max_element(previous.begin(), previous.begin() + static_cast<std::ptrdiff_t>(haystack.count));
     if (found == previous.begin() + static_cast<std::ptrdiff_t>(haystack.count) || *found == kNone) {
         return std::nullopt;
+    }
+
+    if (matched != nullptr) {
+        auto column = static_cast<std::size_t>(found - previous.begin());
+        matched->count = needle.count;
+        for (std::size_t row = needle.count; row-- > 0;) {
+            matched->places[row] = static_cast<std::uint8_t>(column);
+            column = matched->from[row * kMaxText + column];
+        }
     }
 
     return *found;

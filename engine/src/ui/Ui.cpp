@@ -144,6 +144,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .images = [this](std::string_view path, float scale) { return images->getTexture(path, getTheme().getImageFilter(), scale); },
         .imageSizes = [this](std::string_view path) { return images->getSize(path, getTheme().getImageFilter()); },
         .fonts = [&library](std::string_view name) { return library.findFamily(name); },
+        .languages = [this](std::string_view language) { return languageProviders.find(language); },
         .themes = [this](std::string_view name) { return findTheme(name); },
         .textures = [this](std::string_view path, graphics::Texture::Options options) { return images->getTexture(path, options.filter, 1.0F); },
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },

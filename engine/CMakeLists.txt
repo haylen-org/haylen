@@ -1096,6 +1096,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/inputs/FilterField.cpp
   src/ui/components/inputs/Form.cpp
   src/ui/components/inputs/KeyCapture.cpp
+  src/ui/components/inputs/LanguagePopups.cpp
+  src/ui/components/inputs/LanguageServices.cpp
   src/ui/components/inputs/NumberField.cpp
   src/ui/components/inputs/PlayArea.cpp
   src/ui/components/inputs/RangeSlider.cpp
@@ -1144,6 +1146,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/DragSession.cpp
   src/ui/editing/CodeTyping.cpp
   src/ui/editing/EditableText.cpp
+  src/ui/editing/LanguageClient.cpp
   src/ui/editing/TextEditMenuView.cpp
   src/ui/editing/TextEditing.cpp
   src/ui/editing/TextEditorView.cpp
@@ -1171,6 +1174,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/input/PointerState.cpp
   src/ui/ItemStack.cpp
   src/ui/KindDescriptor.cpp
+  src/ui/LanguageProvider.cpp
+  src/ui/LanguageProviders.cpp
   src/ui/layers/DebugLayer.cpp
   src/ui/layers/GuiLayer.cpp
   src/ui/layers/Layer.cpp

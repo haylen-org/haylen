@@ -30,8 +30,6 @@ class PropertyEditorBinding final {
 
     static constexpr std::array<std::string_view, 7> kFields{"type", "property", "cell", "show", "read", "accepts", "owner"};
 
-    // Reads the function of an option of the table at index 1, or nothing for a missing one.
-    [[nodiscard]] static std::shared_ptr<lua::Owners::Function> readFunction(lua_State* L, const char* name, int owner);
     static void pushField(lua_State* L, const haylen::ui::PropertyEditors::Field& field);
     static void show(const Functions& functions, const haylen::ui::PropertyEditors::Field& field, const haylen::core::Variant& value, haylen::core::Json& fields);
     [[nodiscard]] static haylen::core::Variant read(const Functions& functions, const haylen::ui::PropertyEditors::Field& field, const haylen::core::Variant& current, std::string_view changed, const haylen::core::Json& value);

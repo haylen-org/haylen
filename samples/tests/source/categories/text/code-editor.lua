@@ -1,4 +1,4 @@
--- An editor of Lua code: the tokens take the colors of the theme, the blocks fold, a minimap shows the whole file, the gutter sets breakpoints, diagnostics underline their columns, and the text compares with the version that was saved, inline or side by side.
+-- An editor of Lua code: the tokens take the colors of the theme, the blocks fold, a minimap shows the whole file, the gutter sets breakpoints, diagnostics underline their columns, the text compares with the version that was saved, inline or side by side, and a language provider written in Lua suggests names, explains them, shows signatures, offers a code action, formats and checks the code.
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -7,11 +7,23 @@ local Test = require('harness.test')
 local CodeEditor = haylen.class('CodeEditor', Test)
 
 CodeEditor.code = [[
+ui.addLanguageProvider{language = 'lua', suggestionTriggers = '.:',
+    suggest = function(request) return {{label = 'print', kind = 'function'}} end,
+    diagnose = function(request) return checkSyntax(request.text) end}
 ui.codeEditor{id = 'code', document = 'harbor.lua', value = source,
-    minimap = true, markers = {{line = 13, kind = 'breakpoint'}},
-    compare = {text = saved, view = 'sideBySide'},
+    minimap = true, compare = {text = saved, view = 'sideBySide'},
     onGutter = function(event) toggleBreakpoint(event.line) end}
-gui:command('code', 'foldAll')]]
+gui:command('code', 'format')]]
+
+CodeEditor.keywords = {'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function', 'if', 'in', 'local', 'nil', 'not', 'or', 'repeat', 'return', 'then', 'true', 'until', 'while'}
+
+CodeEditor.functions = {
+    ipairs = {label = 'ipairs(list)', parameters = {'list'}, documentation = 'Walks the items of a list in order.'},
+    pairs = {label = 'pairs(table)', parameters = {'table'}, documentation = 'Walks every key and value of a table.'},
+    print = {label = 'print(...)', parameters = {'...'}, documentation = 'Writes its values to the log.'},
+    setmetatable = {label = 'setmetatable(table, metatable)', parameters = {'table', 'metatable'}, documentation = 'Gives a table the metatable that its operators and missing keys go to.'},
+    tostring = {label = 'tostring(value)', parameters = {'value'}, documentation = 'Turns a value into text.'},
+}
 
 CodeEditor.saved = [==[
 -- The harbor of the island: boats arrive with the tide and trade their cargo.
@@ -101,14 +113,121 @@ CodeEditor.views = {
 function CodeEditor:enter()
     self.breakpoints = {[13] = true}
     self.view = 'sideBySide'
+    ui.addLanguageProvider{language = 'lua', suggestionTriggers = '.:', signatureTriggers = '(,', owner = self,
+        suggest = CodeEditor.suggest, hover = CodeEditor.hover, signature = CodeEditor.signature,
+        actions = CodeEditor.actions, format = CodeEditor.format, diagnose = CodeEditor.diagnose}
     self:frame{
-        hint = 'Type Lua and watch the colors, brackets and indentation follow. Click an arrow of the gutter to fold a block, click beside a number to set a breakpoint, and press the minimap to jump through the file. Compare the text with the saved version inline or side by side.',
+        hint = 'Type Lua and watch the colors, brackets and indentation follow, with suggestions as you type a name or a dot, and the signature of a call after its parenthesis. Rest the pointer on a name to read about it, press Control and space for suggestions, and break the code to see the error. Click an arrow of the gutter to fold a block, click beside a number to set a breakpoint, and press the minimap to jump through the file.',
         code = CodeEditor.code,
         content = {ui.codeEditor{id = 'code', grow = 1, document = 'harbor.lua', value = CodeEditor.source, minimap = true, markers = self:markers(), decorations = CodeEditor.decorations(), compare = self:comparison(), onGutter = function(event)
             self:toggleBreakpoint(event.line)
         end}},
         controls = self:controls(),
     }
+end
+
+-- The text of a line, counted from 1.
+function CodeEditor.lineAt(text, number)
+    local line = 0
+    for content in (text .. '\n'):gmatch('([^\n]*)\n') do
+        line = line + 1
+        if line == number then
+            return content
+        end
+    end
+    return ''
+end
+
+-- The fields that the file gives a table after a dot or a colon, the functions of the module "haylen.ui" after "ui.", and the keywords and the functions of Lua elsewhere.
+function CodeEditor.suggest(request)
+    local before = CodeEditor.lineAt(request.text, request.line):sub(1, request.column - 1)
+    local owner = before:match('([%a_][%w_]*)[.:][%w_]*$')
+    local suggestions = {}
+    if owner == 'ui' then
+        for name, value in pairs(ui) do
+            if type(value) == 'function' then
+                suggestions[#suggestions + 1] = {label = name, kind = 'function', detail = 'haylen.ui', documentation = 'A function of the module "haylen.ui", which its reference describes.'}
+            end
+        end
+    elseif owner then
+        local seen = {}
+        for name in request.text:gmatch(owner .. '[.:]([%a_][%w_]*)') do
+            if not seen[name] then
+                seen[name] = true
+                suggestions[#suggestions + 1] = {label = name, kind = 'field', detail = owner}
+            end
+        end
+    else
+        for _, keyword in ipairs(CodeEditor.keywords) do
+            suggestions[#suggestions + 1] = {label = keyword, kind = 'keyword'}
+        end
+        for name, described in pairs(CodeEditor.functions) do
+            suggestions[#suggestions + 1] = {label = name, kind = 'function', detail = described.label, documentation = described.documentation}
+        end
+    end
+    table.sort(suggestions, function(first, second) return first.label < second.label end)
+    return suggestions
+end
+
+-- A function of Lua or a keyword under the pointer explains itself over its word.
+function CodeEditor.hover(request)
+    local line = CodeEditor.lineAt(request.text, request.line)
+    for from, word, to in line:gmatch('()([%a_][%w_]*)()') do
+        if request.column >= from and request.column < to then
+            local described = CodeEditor.functions[word]
+            if described then
+                return {text = described.documentation, line = request.line, column = from, endLine = request.line, endColumn = to}
+            end
+            for _, keyword in ipairs(CodeEditor.keywords) do
+                if keyword == word then
+                    return {text = 'A keyword of Lua.', line = request.line, column = from, endLine = request.line, endColumn = to}
+                end
+            end
+            return nil
+        end
+    end
+    return nil
+end
+
+-- The call that the caret stands in, with the parameter after as many commas as the caret passed.
+function CodeEditor.signature(request)
+    local before = CodeEditor.lineAt(request.text, request.line):sub(1, request.column - 1)
+    local name, arguments = before:match('([%a_][%w_]*)%(([^()]*)$')
+    local described = name and CodeEditor.functions[name]
+    if not described then
+        return nil
+    end
+    local _, commas = arguments:gsub(',', '')
+    return {label = described.label, parameters = described.parameters, active = math.min(commas + 1, #described.parameters), documentation = described.documentation}
+end
+
+-- The one action of the sample comments out the line of the caret.
+function CodeEditor.actions(request)
+    return {{title = 'Comment out line ' .. request.line, edits = {{line = request.line, column = 1, endLine = request.line, endColumn = 1, text = '-- '}}}}
+end
+
+-- Formatting removes the spaces at the ends of the lines.
+function CodeEditor.format(request)
+    local edits = {}
+    local number = 0
+    for content in (request.text .. '\n'):gmatch('([^\n]*)\n') do
+        number = number + 1
+        local kept = content:match('^(.-)%s*$')
+        if #kept < #content then
+            edits[#edits + 1] = {line = number, column = #kept + 1, endLine = number, endColumn = #content + 1, text = ''}
+        end
+    end
+    return edits
+end
+
+-- The compiler of Lua checks the text without running it, and the line where it stops carries its message.
+function CodeEditor.diagnose(request)
+    local chunk, problem = load(request.text, '=' .. request.document, 't')
+    if chunk then
+        return {}
+    end
+    local line, message = problem:match(':(%d+): (.*)$')
+    return {{line = tonumber(line), severity = 'error', message = 'Lua stops here: ' .. message .. '.'}}
 end
 
 -- A diagnostic and a hint, as a checker of the code would report them.
@@ -152,6 +271,7 @@ function CodeEditor:controls()
             ui.button{id = 'foldAll', text = 'Fold all', onClick = function() self.gui:command('code', 'foldAll') end},
             ui.button{id = 'unfoldAll', text = 'Unfold all', onClick = function() self.gui:command('code', 'unfoldAll') end},
         },
+        ui.button{id = 'format', text = 'Format', onClick = function() self.gui:command('code', 'format') end},
     }
 end
 

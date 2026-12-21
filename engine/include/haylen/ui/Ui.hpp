@@ -31,6 +31,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
+#include "haylen/ui/LanguageProviders.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/NodeEvent.hpp"
@@ -152,6 +153,10 @@ class Ui final {
     // The providers of what screen readers read for what plugins draw without nodes, such as a game in a play area.
     [[nodiscard]] ui::AccessibilityProviders& getAccessibilityProviders() noexcept {
         return accessibilityProviders;
+    }
+    // The providers of the language services of code editors, such as the suggestions of a language.
+    [[nodiscard]] ui::LanguageProviders& getLanguageProviders() noexcept {
+        return languageProviders;
     }
 
     [[nodiscard]] std::shared_ptr<ui::Gui> createGui(const core::Json& tree, ui::Placement placement = ui::Placement::Safe) const;
@@ -360,6 +365,7 @@ class Ui final {
 
     ui::LayerStack layers;
     ui::AccessibilityProviders accessibilityProviders;
+    ui::LanguageProviders languageProviders;
     ui::InputRouter router{layers};
     std::shared_ptr<ui::GuiLayer> guiLayer;
     std::shared_ptr<ui::DebugLayer> debugLayer;

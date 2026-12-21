@@ -176,9 +176,7 @@ void TextEditor::command(Context& context, std::string_view name, const core::Js
 
         const text::Document& document = editing.getDocument();
         const std::size_t index = std::min(static_cast<std::size_t>(line->get<std::int64_t>() - 1), document.getLineCount() - 1);
-        note(context, editing.select(text::Selection::cursor(document.getLineStart(index))));
-        following = true;
-        invalidatePaint();
+        goTo(context, document.getLineStart(index));
         return;
     }
 
@@ -234,6 +232,12 @@ void TextEditor::command(Context& context, std::string_view name, const core::Js
     }
 
     note(context, std::move(result));
+    following = true;
+    invalidatePaint();
+}
+
+void TextEditor::goTo(Context& context, std::size_t offset) {
+    note(context, editing.select(text::Selection::cursor(offset)));
     following = true;
     invalidatePaint();
 }
@@ -307,6 +311,20 @@ std::size_t TextEditor::hitTest(math::Vec2 point) const {
     return toDocument(view.hitTest(point - getOrigin()));
 }
 
+math::Rect2D TextEditor::getCaretBox(std::size_t offset) const {
+    return view.getCaretBox(toView(offset)).translated(getOrigin());
+}
+
+std::optional<std::size_t> TextEditor::findRestingOffset(Context& context) const {
+    const PointerFrame& pointer = context.getBackend().getPointer();
+    const std::optional<math::Vec2> position = pointer.getPosition();
+    if (!position || pointer.isFingerLike() || pointer.isAnyDown() || !area.contains(*position) || viewStale) {
+        return std::nullopt;
+    }
+
+    return hitTest(*position);
+}
+
 void TextEditor::begin(Context& context, ItemStack::Id id, const math::Rect2D& bounds, bool pressed) {
     if (pressed) {
         context.getFocus().focusPressed(id, bounds);
@@ -320,6 +338,10 @@ void TextEditor::begin(Context& context, ItemStack::Id id, const math::Rect2D& b
 }
 
 void TextEditor::end(Context& context) {
+    if (isChoosing()) {
+        note(context, choose(context, Choice::Close));
+    }
+
     ItemStack& items = context.getItems();
     if (items.getActive() == item) {
         items.clearActive();
@@ -560,6 +582,10 @@ void TextEditor::applySteps(Context& context) {
             } else {
                 end(context);
             }
+        } else if (step.kind == Step::Kind::Choose) {
+            if (isChoosing()) {
+                note(context, choose(context, step.choice));
+            }
         } else if (step.kind == Step::Kind::AddCaret) {
             note(context, addCaret(step.down));
         } else if (!readOnly || !isEditingCommand(step.command)) {
@@ -613,7 +639,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     now = context.getTime();
     editingNow = context.getItems().getActive() == id;
     TextSession& session = context.getBackend().getTextSession();
-    const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Multiline, .capitalization = platform::TextInput::Capitalization::None, .autocorrect = false};
+    const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Multiline, .capitalization = platform::TextInput::Capitalization::None, .autocorrect = false, .choosing = isChoosing()};
     if (!readOnly) {
         session.addField(id, bounds, context.getKeyboardLift(), input);
     }
@@ -630,7 +656,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     const std::optional<math::Vec2> menuPoint = hovered && position && pointer.hasBegun(input::MouseButton::Right) && bounds.contains(*position) ? position : std::nullopt;
     const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
     const TargetId target = context.getFocus().getFocusedTarget();
-    const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began);
+    const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began) && !holdsPoint(*began);
     if (editingNow && (pressedOutside || (target != 0 && target != id))) {
         end(context);
     }
@@ -693,8 +719,13 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
             TextEditing::Result followed = taken.textChanged ? followNative(context, taken) : TextEditing::Result{};
             note(context, std::move(taken));
             note(context, std::move(followed));
-            if (session.takeAction(id)) {
-                end(context);
+            if (const std::optional<platform::TextInput::Action> action = session.takeAction(id)) {
+                const std::optional<Choice> choice = findChoice(*action);
+                if (choice) {
+                    note(context, choose(context, *choice));
+                } else {
+                    end(context);
+                }
             }
         }
     }
@@ -799,6 +830,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
 
     context.getFocus().addTextTarget(id, bounds);
     Widgets::showFocusRing(context, bounds, id, context.getMetric(Theme::Metric::ControlRadius));
+    renderPopups(context);
 }
 
 // The lines and the numbers of the gutter keep their storage from frame to frame, so a frame that shows the same lines allocates nothing.
@@ -1248,6 +1280,11 @@ bool TextEditor::handleKey(InputContext&, const KeyEvent& event) {
         return TextEditing::isNativeKey(event.key);
     }
 
+    if (const std::optional<Choice> choice = isChoosing() ? findChoice(event) : std::nullopt) {
+        steps.push_back({.kind = Step::Kind::Choose, .choice = *choice});
+        return true;
+    }
+
     const input::KeyModifiers& modifiers = event.modifiers;
     if (event.key == input::Key::Escape) {
         if (!event.repeat) {
@@ -1305,10 +1342,53 @@ bool TextEditor::handleAction(InputContext&, const ActionEvent& event) {
     }
 
     if (event.down && !event.cancelled) {
-        steps.push_back({.kind = Step::Kind::Collapse});
+        steps.push_back(isChoosing() ? Step{.kind = Step::Kind::Choose, .choice = Choice::Close} : Step{.kind = Step::Kind::Collapse});
     }
 
     return true;
+}
+
+// The arrows move in the list, the return and tab keys accept the chosen row and the escape key closes the list, each without a modifier.
+std::optional<TextEditor::Choice> TextEditor::findChoice(const KeyEvent& event) noexcept {
+    const input::KeyModifiers& modifiers = event.modifiers;
+    if (modifiers.shift || modifiers.control || modifiers.alt || modifiers.super) {
+        return std::nullopt;
+    }
+
+    switch (event.key) {
+    case input::Key::Up:
+        return Choice::Previous;
+    case input::Key::Down:
+        return Choice::Next;
+    case input::Key::Enter:
+    case input::Key::KeypadEnter:
+    case input::Key::Tab:
+        return Choice::Accept;
+    case input::Key::Escape:
+        return Choice::Close;
+    default:
+        return std::nullopt;
+    }
+}
+
+// The native field leaves the keys of the list to the editor while it chooses, and the escape key that cancels its editing closes the list first.
+std::optional<TextEditor::Choice> TextEditor::findChoice(platform::TextInput::Action action) const noexcept {
+    switch (action) {
+    case platform::TextInput::Action::PreviousChoice:
+        return Choice::Previous;
+    case platform::TextInput::Action::NextChoice:
+        return Choice::Next;
+    case platform::TextInput::Action::Choose:
+        return Choice::Accept;
+    case platform::TextInput::Action::Cancel:
+        return isChoosing() ? std::optional(Choice::Close) : std::nullopt;
+    case platform::TextInput::Action::Submit:
+    case platform::TextInput::Action::Next:
+    case platform::TextInput::Action::Dismissed:
+        break;
+    }
+
+    return std::nullopt;
 }
 
 // A finger or a pen held still selects the word under it, and a pen scrolls the lines as a finger does unless the app turns that off.

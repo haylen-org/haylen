@@ -73,6 +73,7 @@ class ComponentRegistry;
 class DisplayList;
 class DragSession;
 class FocusNavigator;
+class LanguageProvider;
 class NativeViewCompositor;
 class NodeTable;
 
@@ -159,6 +160,9 @@ class Context final {
     // Returns the family of a font name of the font library, which `graphics.addFontFamily` adds and themes name, or null for a name that no family answers.
     using FontSource = std::function<std::shared_ptr<text::FontFamily>(std::string_view name)>;
 
+    // Returns the provider of the language services of a language that `LanguageProviders` holds, or null for a language that none answers.
+    using LanguageSource = std::function<std::shared_ptr<LanguageProvider>(std::string_view language)>;
+
     // Returns a registered theme by name, or null for a name the UI does not know.
     using ThemeSource = std::function<const Theme*(std::string_view name)>;
 
@@ -166,11 +170,12 @@ class Context final {
     using SoundPlayer = std::function<void(Theme::Sound role, const Theme::Cue& cue)>;
     using SoundLoader = std::function<void(std::string_view path)>;
 
-    // The sources a context reads images, fonts, themes and the textures of styles from, and the player of the sounds of the UI.
+    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, and the player of the sounds of the UI.
     struct Sources {
         ImageSource images;
         ImageSizeSource imageSizes;
         FontSource fonts;
+        LanguageSource languages;
         ThemeSource themes;
         Theme::TextureLoader textures;
         SoundPlayer sounds;
@@ -359,6 +364,14 @@ class Context final {
     // Returns the family of a theme font role, or of a UI font name, which throws for a name the UI does not know.
     [[nodiscard]] std::shared_ptr<text::FontFamily> getFontFamily(Theme::Font role) const;
     [[nodiscard]] std::shared_ptr<text::FontFamily> getFontFamily(std::string_view name) const;
+    [[nodiscard]] std::shared_ptr<LanguageProvider> findLanguageProvider(std::string_view language) const {
+        return sources.languages(language);
+    }
+
+    // An id that no other request to the providers of languages took, so a provider that answers several editors tells their requests apart.
+    [[nodiscard]] std::uint64_t makeRequestId() noexcept {
+        return ++requestIds;
+    }
     [[nodiscard]] const std::shared_ptr<text::RichTextRegistry>& getTextRegistry() const noexcept {
         return textRegistry;
     }
@@ -713,6 +726,7 @@ class Context final {
     core::JobSystem& jobs;
     Sources sources;
     std::shared_ptr<text::RichTextRegistry> textRegistry;
+    std::uint64_t requestIds = 0;
 
     // The active theme at the bottom and the themes and styles the nodes being drawn push above it.
     std::vector<Layer> layers{Layer{}};

@@ -1028,12 +1028,14 @@ A code editor is a `textEditor` for code, as the [code editor section of the tex
 | `minimap` | boolean | `false` | Shows a lane at the end of the lines with the whole document in small, in the colors of its tokens, and a box over the lines that show. A press or a drag in the lane scrolls the line under it to the middle of the area. |
 | `decorations` | list of tables | `{}` | Diagnostics and hints of the lines, each `{line = number, from = number, to = number, severity = string, message = string}`. The line and the columns count from 1, and `from` and `to` mark the first and the last column of the range, or both stay out to cover the whole line. The severity is `'error'`, the default, `'warning'`, `'information'` or `'hint'`. A diagnostic underlines its columns with a wave in the color of its severity, a hint underlines nothing, and the messages of a line show after its end. |
 | `compare` | table or `false` | `nil` | Compares the text with another document, `{text = string, view = string}`, and `false` ends the comparison, such as the text that a file had before the person changed it. The view `'inline'`, the default, shows the lines that only the other document holds in a gap above the lines that replace them, and `'sideBySide'` shows the other document in a lane before the gutter, each line beside the line it matches. Removed lines show on a band in the danger background color and added or changed lines on a band in the success background color. The comparison follows every edit. |
+| `diagnostics` | list of tables | `{}` | Read-only. The diagnostics that the [language provider](#uiaddlanguageproviderdefinition) of the editor answered, in the form of `decorations`, which the editor shows with the decorations of the app. |
 
 Each token takes the color of the theme named after it, such as `codeKeyword` for the token `keyword`, as the [theme colors](#theme-colors) list, and a token without such a color takes the color of the text.
 
 | Event | Fields | When |
 | --- | --- | --- |
 | `gutter` | `line` | The person pressed the gutter beside a line, counted from 1, outside the arrow of a block, which neither moves the carets nor selects. |
+| `diagnostics` | `errors`, `warnings`, `information`, `hints` | The diagnostics of the language provider changed, with how many of each severity they hold. |
 
 The editor answers the commands of `textEditor` and these:
 
@@ -1042,8 +1044,17 @@ The editor answers the commands of `textEditor` and these:
 | `'fold'` | `{line = number}` | Folds the block that starts at the line, counted from 1, which hides its lines after the first and shows `…` after the first. A line that starts no block folds nothing. |
 | `'unfold'` | `{line = number}` | Shows the lines of the folds that start at the line or hide it. |
 | `'foldAll'` and `'unfoldAll'` | none | Fold every block, the blocks inside other blocks too, or show every line. |
+| `'suggest'` | none | Asks the language provider for the suggestions that complete the word at the caret, as Control and the space bar do. |
+| `'hover'` | none | Asks for the hint of the word at the caret. |
+| `'signature'` | none | Asks for the signature of the call around the caret. |
+| `'codeActions'` | none | Asks for the code actions of the selection, which show in a list at the caret. |
+| `'format'` | none | Asks for the edits that format the text, which apply as one step of undo. |
+| `'diagnose'` | none | Asks for the diagnostics of the text at once, without the pause after the edits. |
+| `'nextDiagnostic'` and `'previousDiagnostic'` | none | Move the caret to the start of the next or the previous diagnostic, from the end back to the start. |
 
 A fold shows its lines again when an edit reaches them, or when a caret lands on them, as `goToLine` or a search puts it.
+
+The services of a language, its suggestions, hints, signatures, code actions, formatting and diagnostics, come from the provider that [`ui.addLanguageProvider`](#uiaddlanguageproviderdefinition) adds for the language of the editor, as the [language services section of the text editor guide](../ui/text-editor.md#language-services) explains. The commands of a service that no provider offers do nothing.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1058,6 +1069,49 @@ gui = ui.mount(ui.codeEditor{id = 'code', document = 'main.lua', value = 'local 
     end
     gui:set('code', {markers = markers})
 end})
+```
+
+#### ui.addLanguageProvider(definition)
+
+Adds a provider of the language services of code editors for a language, and returns a [`Connection`](signal.md#connection) that removes it. Every `codeEditor` whose `language`, or the extension of whose `document`, names the language asks it, as the [language services section of the text editor guide](../ui/text-editor.md#language-services) explains. The provider lasts until the connection disconnects or its owner ends, and the provider added last for a language answers.
+
+The definition takes these keys, with at least one of the functions:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `language` | string | The name of the language, such as `'lua'`. |
+| `suggest` | function | Answers a request with the list of suggestions that complete the word at the caret, each `{label, kind, detail, documentation, insert}`. The `label` shows in the list and matches what the person types, the `kind` is `'text'`, the default, `'keyword'`, `'function'`, `'method'`, `'field'`, `'variable'`, `'constant'`, `'module'`, `'type'` or `'snippet'`, the `detail` shows at the end of the row, the `documentation` shows beside the list while the row is chosen, and `insert` replaces the word, the label without it. |
+| `hover` | function | Answers with the hint of the place, `{text, line, column, endLine, endColumn}`, or `nil`. The hint describes the range from `line` and `column` to `endLine` and `endColumn`, or the word at the place when they stay out, and closes once the pointer leaves it. |
+| `signature` | function | Answers with the signature of the call around the caret, `{label, parameters, active, documentation}`, with `parameters` the texts of the parameters as `label` holds them and `active` the parameter of the caret counted from 1, or `nil`. |
+| `actions` | function | Answers with the code actions of the selection, each `{title, edits}`. |
+| `format` | function | Answers with the edits that format the text. |
+| `diagnose` | function | Answers with the diagnostics of the text, each `{line, from, to, severity, message}` as `decorations` takes them. |
+| `cancel` | function | Optional. Called with the `id` of a request that the editor no longer wants, so the provider stops its work. |
+| `suggestionTriggers` | string | Optional. The characters whose typing asks for suggestions, such as `'.:'`. |
+| `signatureTriggers` | string | Optional. The characters whose typing asks for the signature, such as `'(,'`. |
+| `owner` | table or userdata | Optional. The owner that the provider ends with, the [default owner](events.md#owners) without it. |
+
+Each function is called with a request, `{id, revision, document, language, text, line, column, endLine, endColumn, trigger}`, with the whole text, the caret or the start of the selection in `line` and `column` and its end in `endLine` and `endColumn`, counted from 1 with columns in characters, and the character that asked in `trigger`, or `nil` when a key or a command asked. It returns its answer, or a promise that settles with it, and runs as a task of its owner, so it may await. An edit is `{line, column, endLine, endColumn, text}` in the text of the request, and an answer of `nil` is an empty one.
+
+These errors can happen:
+
+- A definition without a language raises `A language provider needs the name of its language in "language", such as "lua".`.
+- A definition without a function raises `A language provider needs at least one of the functions "suggest", "hover", "signature", "actions", "format" and "diagnose".`.
+- An answer that the editor cannot read, such as a suggestion without a `label`, shows a sentence that starts with `The language provider of "<language>"` on the error screen, and so does a function that fails.
+
+```lua
+local ui = require('haylen.ui')
+
+local provider = ui.addLanguageProvider{
+    language = 'lua',
+    suggestionTriggers = '.',
+    suggest = function(request)
+        return {{label = 'print', kind = 'function', detail = 'print(...)'}}
+    end,
+    format = function(request)
+        return {{line = 1, column = 1, endLine = 1, endColumn = 1, text = '-- Formatted.\n'}}
+    end,
+}
 ```
 
 #### ui.richTextEditor(properties)
@@ -6419,6 +6473,9 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `A property editor edits either the values of a type or the values of a property, so give it one of "type" and "property".` | Raised by `ui.addPropertyEditor`, as its section explains. |
 | `The template of a property editor binds the field "<field>", which belongs to the row of the tool around it.` | Raised by `ui.addPropertyEditor`, as its section explains. |
 | `The "show" function of the property editor of "<name>" must return a table of the fields of its cell.` | Raised by `ui.addPropertyEditor`, as its section explains. |
+| `A language provider needs the name of its language in "language", such as "lua".` | Raised by `ui.addLanguageProvider`, as its section explains. |
+| `A language provider needs at least one of the functions "suggest", "hover", "signature", "actions", "format" and "diagnose".` | Raised by `ui.addLanguageProvider`, as its section explains. |
+| `The property "diagnostics" of a "codeEditor" is read-only, since it holds what the provider of the language answered, so show the diagnostics of the app with "decorations".` | Raised by `ui.codeEditor`, since only its language provider sets its diagnostics. |
 | `The property "buttons" of a "dialog" must hold objects with an id.` | Raised by `ui.dialog`, as its section explains. |
 | `The property "buttons" of a "dialog" uses the id "<id>" more than once.` | Raised by `ui.dialog`, as its section explains. |
 | `The property "buttons" of a "dialog" has a variant other than "default", "primary", "destructive", "toolbar", "icon" or "link".` | Raised by `ui.dialog`, as its section explains. |

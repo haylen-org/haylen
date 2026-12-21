@@ -23,12 +23,14 @@
 #include "haylen/text/RangeSet.hpp"
 #include "haylen/text/RuleHighlighter.hpp"
 #include "haylen/text/Style.hpp"
+#include "haylen/ui/LanguageProvider.hpp"
+#include "ui/components/inputs/LanguageServices.hpp"
 #include "ui/components/inputs/TextEditor.hpp"
 #include "ui/editing/CodeTyping.hpp"
 
 namespace haylen::ui {
 
-// An editor of code over the text editor: it colors the tokens of a language in the colors of the theme, keeps the indentation as the person types, closes brackets and quotes, marks the bracket that matches the one at the caret, folds blocks by their indentation and the regions of the rules, shows the marks of the lines, such as breakpoints, in a lane of its gutter, underlines diagnostics with their messages after their lines, shows a minimap and compares its text with another document, inline or side by side.
+// An editor of code over the text editor: it colors the tokens of a language in the colors of the theme, keeps the indentation as the person types, closes brackets and quotes, marks the bracket that matches the one at the caret, folds blocks by their indentation and the regions of the rules, shows the marks of the lines, such as breakpoints, in a lane of its gutter, underlines diagnostics with their messages after their lines, shows a minimap, compares its text with another document, inline or side by side, and shows the services that the provider of its language answers: suggestions, hints, signatures, code actions, formatting and diagnostics.
 class CodeEditor final : public TextEditor {
   public:
     // What a mark of a line stands for, which sets how the gutter draws it.
@@ -48,25 +50,6 @@ class CodeEditor final : public TextEditor {
         friend bool operator==(const Mark&, const Mark&) = default;
     };
 
-    // How much a decoration of the text matters, which sets its color: a diagnostic, an error, a warning or an information, underlines its columns and a hint only shows its message.
-    enum class Severity : std::uint8_t {
-        Error,
-        Warning,
-        Information,
-        Hint,
-    };
-
-    // A decoration of a line, counted from one, over its columns from `from` to `to`, counted from one, or over the whole line at zero, with the message that shows after the line.
-    struct Decoration {
-        std::size_t line = 1;
-        std::size_t from = 0;
-        std::size_t to = 0;
-        Severity severity = Severity::Error;
-        std::string message;
-
-        friend bool operator==(const Decoration&, const Decoration&) = default;
-    };
-
     // How a comparison shows the document that the editor compares its text with: the lines that only that document holds between the lines of the editor, or the whole document in a lane before the gutter, each line beside the line it matches.
     enum class CompareView : std::uint8_t {
         Inline,
@@ -79,6 +62,20 @@ class CodeEditor final : public TextEditor {
         CompareView view = CompareView::Inline;
 
         friend bool operator==(const Comparison&, const Comparison&) = default;
+    };
+
+    // The diagnostics that the provider of the language answered changed, with how many of each severity they hold.
+    struct DiagnosticsChanged {
+        static constexpr std::string_view kName = "diagnostics";
+
+        int errors = 0;
+        int warnings = 0;
+        int information = 0;
+        int hints = 0;
+
+        static void describe(core::TypeBuilder<DiagnosticsChanged>& type) {
+            type.name("CodeEditorDiagnosticsChanged").category(core::TypeDescriptor::Category::Event).field<&DiagnosticsChanged::errors>("errors").field<&DiagnosticsChanged::warnings>("warnings").field<&DiagnosticsChanged::information>("information").field<&DiagnosticsChanged::hints>("hints");
+        }
     };
 
     // The person pressed the gutter beside a line, counted from one, as a press that sets a breakpoint does.
@@ -98,6 +95,19 @@ class CodeEditor final : public TextEditor {
     // The time that highlighting takes from each frame, which a long document spreads over several frames.
     static constexpr std::chrono::microseconds kHighlightBudget{1500};
 
+    // The commands that ask the provider of the language for a service.
+    class ServiceCommands final : public core::EnumTable<LanguageProvider::Service, ServiceCommands> {
+      public:
+        static constexpr std::array<Entry, 6> kNames{{
+            {"suggest", Value::Suggestions},
+            {"hover", Value::Hover},
+            {"signature", Value::Signature},
+            {"codeActions", Value::Actions},
+            {"format", Value::Formatting},
+            {"diagnose", Value::Diagnostics},
+        }};
+    };
+
     // The lines after a line that shows that the gutter reads to tell whether it starts a block that folds.
     static constexpr std::size_t kFoldLookahead = 64;
 
@@ -105,7 +115,7 @@ class CodeEditor final : public TextEditor {
 
     CodeEditor();
 
-    // The commands `fold` and `unfold`, which take the number of a line from one, and `foldAll` and `unfoldAll`, besides those of the text editor.
+    // The commands `fold` and `unfold`, which take the number of a line from one, `foldAll` and `unfoldAll`, the commands of the services of the language, `suggest`, `hover`, `signature`, `codeActions`, `format` and `diagnose`, and `nextDiagnostic` and `previousDiagnostic`, which move the caret to the next decoration or diagnostic after it or before it, besides those of the text editor.
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
     // Reads the language and the marks that a GUI gives the editor, and reads them back.
@@ -115,6 +125,11 @@ class CodeEditor final : public TextEditor {
     [[nodiscard]] core::Json writeMarkers(std::string_view name) const;
     void readDecorations(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeDecorations(std::string_view name) const;
+    void readDiagnostics(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeDiagnostics(std::string_view name) const;
+
+    // Asks for the suggestions at the caret with Control and the space bar, besides the keys of the text editor.
+    bool handleKey(InputContext& input, const KeyEvent& event) override;
     void readCompare(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeCompare(std::string_view name) const;
 
@@ -139,6 +154,14 @@ class CodeEditor final : public TextEditor {
     [[nodiscard]] bool keepLane(Context& context, Lane lane, const math::Rect2D& box, math::Vec2 origin, double scroll, float height) override;
     void paintLanes(Painter& painter, Context& context) const override;
     [[nodiscard]] std::optional<std::size_t> findLaneLine(math::Vec2 point) const override;
+    [[nodiscard]] bool isChoosing() const override {
+        return services.isChoosing();
+    }
+    [[nodiscard]] TextEditing::Result choose(Context& context, Choice choice) override;
+    void renderPopups(Context& context) override;
+    [[nodiscard]] bool holdsPoint(math::Vec2 point) const override {
+        return services.contains(point);
+    }
 
   private:
     // How the rules of a token show: the color of the theme that paints it, or the color of the text, and whether it is quiet, a string, an escape or a comment, whose brackets match nothing.
@@ -173,7 +196,7 @@ class CodeEditor final : public TextEditor {
     struct ShownWave {
         std::size_t first = 0;
         std::size_t count = 0;
-        Severity severity = Severity::Error;
+        LanguageProvider::Severity severity = LanguageProvider::Severity::Error;
 
         friend bool operator==(const ShownWave&, const ShownWave&) = default;
     };
@@ -223,7 +246,7 @@ class CodeEditor final : public TextEditor {
     struct ShownNote {
         std::string text;
         math::Rect2D box;
-        Severity severity = Severity::Error;
+        LanguageProvider::Severity severity = LanguageProvider::Severity::Error;
         bool folded = false;
 
         friend bool operator==(const ShownNote&, const ShownNote&) = default;
@@ -275,7 +298,18 @@ class CodeEditor final : public TextEditor {
     [[nodiscard]] static bool isReached(const Fold& fold, const text::ChangeSet& changes) noexcept;
 
     // The color of a severity, for its underline or for its message.
-    [[nodiscard]] static Theme::Color getSeverityColor(Severity severity, bool text) noexcept;
+    [[nodiscard]] static Theme::Color getSeverityColor(LanguageProvider::Severity severity, bool text) noexcept;
+
+    // The name of the language that its provider answers: the name of the built-in rules that the property `language` names, or the extension of the document.
+    [[nodiscard]] std::string_view getLanguageName() const;
+
+    [[nodiscard]] static core::Json writeList(const std::vector<LanguageProvider::Diagnostic>& list);
+
+    // Joins the decorations of the app with the diagnostics of the provider, and the marks of the app with the marks of the lines that the diagnostics reach.
+    void joinDiagnostics();
+
+    // Moves the caret to the start of the next decoration or diagnostic after it, or before it, around the ends of the text.
+    void goToDiagnostic(Context& context, bool backward);
 
     std::optional<core::Json> language;
     std::shared_ptr<const text::HighlightRules> chosenRules;
@@ -285,7 +319,12 @@ class CodeEditor final : public TextEditor {
     std::vector<TokenLook> tokenLooks;
     std::vector<text::RangeSet::Range> lineTokens;
     std::vector<Mark> markers;
-    std::vector<Decoration> decorations;
+    std::vector<LanguageProvider::Diagnostic> decorations;
+
+    // The services of the language, and the decorations and the marks that show, which join those of the app with the diagnostics.
+    LanguageServices services;
+    std::vector<LanguageProvider::Diagnostic> annotations;
+    std::vector<Mark> shownMarkers;
     int indent = 4;
     bool pairs = true;
     bool brackets = true;
@@ -371,15 +410,6 @@ template <> struct EnumNames<haylen::ui::CodeEditor::CompareView> : EnumTable<ha
     static constexpr std::array<Entry, 2> kNames{{
         {"inline", Value::Inline},
         {"sideBySide", Value::SideBySide},
-    }};
-};
-
-template <> struct EnumNames<haylen::ui::CodeEditor::Severity> : EnumTable<haylen::ui::CodeEditor::Severity> {
-    static constexpr std::array<Entry, 4> kNames{{
-        {"error", Value::Error},
-        {"warning", Value::Warning},
-        {"information", Value::Information},
-        {"hint", Value::Hint},
     }};
 };
 

@@ -169,6 +169,50 @@ gui:set('code', {compare = false})
 
 The gutter draws the marks of `markers` in a lane before the arrows and the numbers: a breakpoint as a red dot, a bookmark as a square in the accent color, and the diagnostics `error`, `warning` and `information` as small dots in their colors. A press on the gutter outside an arrow reports the event `gutter` with the line, so a debugger toggles a breakpoint there, and it neither moves the carets nor selects.
 
+## Language services
+
+A code editor asks a language provider about its code: the suggestions that complete the word at the caret, the hint of a name under the pointer, the signature of the call around the caret, the code actions that fix the selection, the edits that format the document and the diagnostics of the whole text. The engine understands no language itself. The app adds a provider for the name of a language with [`ui.addLanguageProvider`](../lua-api/ui.md#uiaddlanguageproviderdefinition), and every code editor of that language asks it. The name is the property `language` of the editor, or the extension of its document, so `main.lua` asks the provider of `lua`. The provider added last for a language answers, so a plugin covers the provider of an app, and the one before it answers again once the newer one ends.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.addLanguageProvider{
+    language = 'lua',
+    suggestionTriggers = '.:',
+    signatureTriggers = '(,',
+    suggest = function(request)
+        return {
+            {label = 'print', kind = 'function', detail = 'print(...)', documentation = 'Writes its values to the log.'},
+            {label = 'pairs', kind = 'function', detail = 'pairs(table)'},
+        }
+    end,
+    diagnose = function(request)
+        if not request.text:find('end') then
+            return {{line = 1, severity = 'error', message = 'The function needs its "end".'}}
+        end
+        return {}
+    end,
+}
+```
+
+Every function hears one request, a table with the `id` of the request, the `revision` of the text, the `document`, the `language`, the whole `text`, the place of the caret or of the start of the selection in `line` and `column`, its end in `endLine` and `endColumn`, all counted from 1 with columns in characters, and the `trigger` that the person typed. A function answers at once with its result, or returns a promise that settles with it, so a provider that asks a server or a worker answers in a later frame. Each request is answered once, and the editor drops an answer that comes too late:
+
+- An edit cancels every request still waiting and moves the revision on, so an answer never applies to a text it was not made for.
+- A newer request of a service cancels the one before it. The function `cancel` hears the id of each request that the editor no longer wants, so the provider stops its work.
+
+The services show the way editors of code show them:
+
+- Suggestions show in a list under the caret. The first letters of a word ask for them, and so does a character of `suggestionTriggers`, Control and the space bar on every system, or the command `suggest`. The list keeps the suggestions whose labels hold the letters of the word in order, the best match first, with the matched letters in the accent color, and ranks them again as the word grows, without asking the provider again. The arrow keys move through the list, Enter or Tab accept the chosen suggestion, Escape closes the list, and a press on a row accepts it. The suggestion replaces the word before the caret with its `insert`, or its `label`, as one step of undo. The documentation of the chosen suggestion shows in a card beside the list.
+- A hint shows in a card above the word under a mouse pointer that rests on it for half a second, and closes once the pointer leaves the word.
+- The signature shows in a card above the caret once the person types a character of `signatureTriggers`, such as an opening parenthesis, with the parameter that the caret stands in, counted from 1 in `active`, in the accent color. It closes at the closing parenthesis, on another line or when the editing ends.
+- The command `codeActions` asks for the actions of the selection, which show in the same list, and the action that the person accepts applies its edits as one step of undo.
+- The command `format` applies the edits of the provider to the whole text as one step of undo.
+- Diagnostics come by themselves after a pause of 0.3 seconds in the edits, and the command `diagnose` asks at once. The editor shows them as it shows the `decorations` of the app, with waves under their columns, their messages after their lines and dots of their severity in the gutter, keeps them in the property `diagnostics` and reports the event `diagnostics` with how many of each severity it holds. The commands `nextDiagnostic` and `previousDiagnostic` move the caret to the next or the previous one.
+
+The native text field of a platform keeps typing while the list shows. The editor tells it that the person chooses, so the arrow keys, Enter and Tab of a hardware keyboard move through the list and accept on macOS, iOS, iPadOS, Android and the web, as the keys do on Windows and Linux.
+
+A plugin brings a language in full through a client of the Language Server Protocol, which runs the server of the language and turns its answers into the tables above. On a desktop, the client starts the server as a process through the `process` module. iOS, iPadOS, tvOS and the web start no processes, so there the client reaches a server on another machine through the network, such as a socket of the `socket` module. A C++ plugin adds a `ui::LanguageProvider` through the `ui::LanguageProviders` of `Ui::getLanguageProviders`, which the Lua function uses too.
+
 ## Rich text
 
 The `richTextEditor` component is a `textEditor` for styled text, such as the notes of an app, the description of a product or a message with links. It wraps its lines and has no gutter by default. The text of its document stays plain, so search, replace, the carets and the native text field of the platform work on it as on any editor, and the styles live beside the text:

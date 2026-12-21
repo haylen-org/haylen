@@ -475,6 +475,7 @@ set(HAYLEN_TEST_SOURCES
   ui/ImmediateGuiTests.cpp
   ui/InspectorTests.cpp
   ui/LabelTests.cpp
+  ui/LanguageServicesTests.cpp
   ui/LayerTests.cpp
   ui/LayoutEngineTests.cpp
   ui/LayoutTests.cpp

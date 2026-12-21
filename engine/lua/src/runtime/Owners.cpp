@@ -9,6 +9,7 @@
 #include "haylen/core/FrameQueue.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Task.hpp"
@@ -142,6 +143,17 @@ Owners::Scope* Owners::findScope(lua_State* L, int owner) {
     Scope* scope = lua_rawget(L, -2) == LUA_TUSERDATA ? static_cast<Scope*>(lua_touserdata(L, -1)) : nullptr;
     lua_pop(L, 2);
     return scope;
+}
+
+std::shared_ptr<Owners::Function> Owners::readFunction(lua_State* L, int table, const char* name, int owner) {
+    std::shared_ptr<Function> function;
+    if (lua_getfield(L, table, name) != LUA_TNIL) {
+        Table::requireType(L, name, LUA_TFUNCTION);
+        function = std::make_shared<Function>(L, lua_gettop(L), owner);
+    }
+
+    lua_pop(L, 1);
+    return function;
 }
 
 haylen::core::Lifetime Owners::getLifetime(lua_State* L, int owner) {

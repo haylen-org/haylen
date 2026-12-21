@@ -99,6 +99,9 @@ class Owners final {
     // Returns the lifetime of the owner at index, which ends as soon as the owner is released or collected. What a binding registers in C++ takes it as its owner, so it never runs once the owner ended, and listeners count as stale from then until they are removed. A released owner gives a new lifetime to what registers after the release.
     [[nodiscard]] static haylen::core::Lifetime getLifetime(lua_State* L, int owner);
 
+    // Reads the function of a field of the table at index, which the owner at index keeps, or an owner index of 0 for none, and returns nothing for a missing field.
+    [[nodiscard]] static std::shared_ptr<Function> readFunction(lua_State* L, int table, const char* name, int owner);
+
     // Ends the connection when the owner at index is released or collected.
     static void add(lua_State* L, int owner, haylen::core::Connection connection);
 

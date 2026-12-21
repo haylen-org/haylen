@@ -61,6 +61,7 @@
 #include "ui/CollectionBinding.hpp"
 #include "ui/ComponentKindBinding.hpp"
 #include "ui/InspectorBinding.hpp"
+#include "ui/LanguageProviderBinding.hpp"
 #include "ui/NavigationBinding.hpp"
 #include "ui/NodeBinding.hpp"
 #include "ui/PropertyEditorBinding.hpp"
@@ -1513,6 +1514,7 @@ int UiBinding::open(lua_State* L) {
         {"themes", &lua::Binding::native<&themes>},
         {"loadTheme", &lua::Binding::native<&loadTheme>},
         {"addTheme", &lua::Binding::native<&addTheme>},
+        {"addLanguageProvider", &lua::Binding::native<&LanguageProviderBinding::add>},
         {"addPropertyEditor", &lua::Binding::native<&PropertyEditorBinding::add>},
         {"addComponent", &lua::Binding::native<&ComponentKindBinding::add>},
         {"themeColor", &lua::Binding::native<&themeColor>},

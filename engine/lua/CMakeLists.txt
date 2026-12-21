@@ -388,9 +388,11 @@ set(HAYLEN_LUA_SOURCES
   src/ui/InspectorBinding.cpp
   src/ui/NavigationBinding.cpp
   src/ui/NodeBinding.cpp
+  src/ui/LanguageProviderBinding.cpp
   src/ui/PropertyEditorBinding.cpp
   src/ui/ScriptedComponent.cpp
   src/ui/ScriptedItemSource.cpp
+  src/ui/ScriptedLanguageProvider.cpp
   src/ui/ScriptedPageSource.cpp
   src/ui/ScriptedScreen.cpp
   src/ui/TransformBinding.cpp

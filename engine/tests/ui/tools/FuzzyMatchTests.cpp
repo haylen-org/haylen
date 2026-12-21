@@ -38,6 +38,22 @@ TEST_F(FuzzyMatchTest, FindsTheBestPlaceForEachCharacter) {
     EXPECT_GT(rank("ml", "Format multiple lines"), rank("ml", "Format mailbox"));
 }
 
+// The places of the best fit lead back from its last character, so a list shows the characters that the query matched.
+TEST_F(FuzzyMatchTest, TellsTheCharactersThatTheQueryMatched) {
+    FuzzyMatch::Matched matched;
+    ASSERT_TRUE(FuzzyMatch::score("fs", "findSymbol", matched));
+    ASSERT_EQ(matched.count, 2U);
+    EXPECT_EQ(matched.places[0], 0U);
+    EXPECT_EQ(matched.places[1], 4U);
+
+    ASSERT_TRUE(FuzzyMatch::score("op", "Open project", matched));
+    ASSERT_EQ(matched.count, 2U);
+    EXPECT_EQ(matched.places[1], 1U);
+
+    EXPECT_FALSE(FuzzyMatch::score("x", "Open project", matched));
+    EXPECT_EQ(matched.count, 0U);
+}
+
 TEST_F(FuzzyMatchTest, MatchesNoTextForAQueryPastItsBound) {
     const std::string query(FuzzyMatch::kMaxQuery + 1, 'a');
     EXPECT_FALSE(FuzzyMatch::score(query, std::string(400, 'a')));

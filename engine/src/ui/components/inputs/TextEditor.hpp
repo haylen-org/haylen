@@ -16,6 +16,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/TextInput.hpp"
 #include "haylen/text/ChangeSet.hpp"
 #include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Search.hpp"
@@ -200,6 +201,27 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         return std::nullopt;
     }
 
+    // A list of choices at the caret that a kind over the editor shows, such as the suggestions of a language, which the arrow keys move in, the return and tab keys accept from and the escape key closes while it shows, and which closes when the editing ends.
+    enum class Choice : std::uint8_t {
+        Previous,
+        Next,
+        Accept,
+        Close,
+    };
+
+    [[nodiscard]] virtual bool isChoosing() const {
+        return false;
+    }
+    [[nodiscard]] virtual TextEditing::Result choose(Context&, Choice) {
+        return {};
+    }
+
+    // Draws what floats over the editor once it drew, such as the list of choices, and tells whether a point in UI coordinates lies on it, so a press there neither ends the editing nor moves the carets.
+    virtual void renderPopups(Context&) {}
+    [[nodiscard]] virtual bool holdsPoint(math::Vec2) const {
+        return false;
+    }
+
     // Hides ranges of lines of the document as it is now, as folds do, from the next frame.
     void hideLines(std::span<const TextEditorView::Hidden> ranges) {
         view.setHidden(ranges);
@@ -235,9 +257,19 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     [[nodiscard]] double getNow() const noexcept {
         return now;
     }
+    [[nodiscard]] bool isEditingNow() const noexcept {
+        return editingNow;
+    }
+
+    // The box of the caret at a position of the document, in UI coordinates, and the position under the pointer while it rests over the lines, which a finger never does.
+    [[nodiscard]] math::Rect2D getCaretBox(std::size_t offset) const;
+    [[nodiscard]] std::optional<std::size_t> findRestingOffset(Context& context) const;
 
     // Takes what an edit or a move of the carets changed: the clipboard, the view, the search and the events of the frame.
     void note(Context& context, TextEditing::Result result);
+
+    // Puts the caret at a position of the document and scrolls it into the area.
+    void goTo(Context& context, std::size_t offset);
 
     // Replaces the text of the document with a new history and the caret at its start, and tells whether the text differed.
     bool resetText(std::string_view value);
@@ -260,13 +292,14 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
-    // An input that the editor heard since it last drew, which it applies in order as it draws: a command of the keys, a character that a key typed, a caret that a key adds above or below the carets, and the escape key, which leaves one caret or ends the editing.
+    // An input that the editor heard since it last drew, which it applies in order as it draws: a command of the keys, a character that a key typed, a caret that a key adds above or below the carets, the escape key, which leaves one caret or ends the editing, and a key that chooses in the list at the caret.
     struct Step {
         enum class Kind : std::uint8_t {
             Command,
             Character,
             AddCaret,
             Collapse,
+            Choose,
         };
 
         Kind kind = Kind::Command;
@@ -274,6 +307,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         bool extend = false;
         bool down = false;
         char32_t character = 0;
+        Choice choice = Choice::Close;
     };
 
     // What the search of the editor looks for, which the property `search` sets.
@@ -339,6 +373,10 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
 
     [[nodiscard]] Geometry place(Context& context, const math::Rect2D& bounds, Theme::Surface surface, bool barShown) const;
     [[nodiscard]] float getGutterWidth(Context& context) const;
+
+    // The choice that a key makes in the list at the caret while it shows, and the one that an action of the native field makes.
+    [[nodiscard]] static std::optional<Choice> findChoice(const KeyEvent& event) noexcept;
+    [[nodiscard]] std::optional<Choice> findChoice(platform::TextInput::Action action) const noexcept;
 
     void begin(Context& context, ItemStack::Id id, const math::Rect2D& bounds, bool pressed);
     void end(Context& context);
