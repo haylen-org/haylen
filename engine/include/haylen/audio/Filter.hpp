@@ -28,6 +28,9 @@ class Filter final : public Effect {
         float gain = 0.0F;
     };
 
+    // The largest lift and cut of the peak and shelf kinds in decibels, a range whose coefficients always fit the filter.
+    static constexpr float kMaxGain = 96.0F;
+
     Filter(Kind kind, const Settings& settings);
 
     [[nodiscard]] Kind getKind() const noexcept {
@@ -45,7 +48,7 @@ class Filter final : public Effect {
         return gain.load(std::memory_order_relaxed);
     }
 
-    // Only the peak and shelf kinds have a gain, from -96 to 96 decibels, a range whose coefficients always fit the filter.
+    // Only the peak and shelf kinds have a gain, within `kMaxGain` either way.
     void setGain(float value);
     [[nodiscard]] bool hasGain() const noexcept;
 
@@ -62,8 +65,6 @@ class Filter final : public Effect {
         float a1 = 0.0F;
         float a2 = 0.0F;
     };
-
-    static constexpr float kMaxGain = 96.0F;
 
     [[nodiscard]] static Coefficients design(Kind type, float rate, float frequency, float quality, float decibels) noexcept;
     static void requireCutoff(float value);

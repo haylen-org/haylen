@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <utility>
 
@@ -14,6 +15,10 @@ EffectChain::~EffectChain() {
         ma_node_detach_output_bus(nodeOf(*effect), 0);
         effect->attached = false;
     }
+
+    if (leading) {
+        ma_node_detach_output_bus(nodeOf(*leading), 0);
+    }
 }
 
 void EffectChain::add(std::shared_ptr<Effect> effect) {
@@ -25,20 +30,12 @@ void EffectChain::add(std::shared_ptr<Effect> effect) {
         throw std::invalid_argument("The audio effect already processes another bus or voice.");
     }
 
-    ma_node_graph& graph = *ma_engine_get_node_graph(&engine);
-    if (effect->node && effect->node->getGraph() != &graph) {
+    if (effect->node && effect->node->getGraph() != ma_engine_get_node_graph(&engine)) {
         throw std::invalid_argument("The audio effect belongs to another mixer.");
     }
 
-    // A detached effect is out of reach of the audio thread, so every chain it joins prepares it afresh, without the sound it still held from its last bus or voice. It joins the node graph of the first mixer that uses it.
-    const std::uint32_t channels = ma_engine_get_channels(&engine);
-    effect->prepare(ma_engine_get_sample_rate(&engine), channels);
-
-    if (!effect->node) {
-        effect->node = std::make_unique<EffectNode>(graph, *effect, channels);
-    }
-
-    ma_node* previous = effects.empty() ? source : nodeOf(*effects.back());
+    prepare(*effect);
+    ma_node* previous = effects.empty() ? getHead() : nodeOf(*effects.back());
     ma_node_attach_output_bus(nodeOf(*effect), 0, destination, 0);
     ma_node_attach_output_bus(previous, 0, nodeOf(*effect), 0);
     effect->attached = true;
@@ -52,12 +49,35 @@ void EffectChain::remove(const Effect& effect) {
     }
 
     const auto position = static_cast<std::size_t>(found - effects.begin());
-    ma_node* previous = position == 0 ? source : nodeOf(*effects[position - 1]);
+    ma_node* previous = position == 0 ? getHead() : nodeOf(*effects[position - 1]);
     ma_node* next = position + 1 < effects.size() ? nodeOf(*effects[position + 1]) : destination;
     ma_node_attach_output_bus(previous, 0, next, 0);
     ma_node_detach_output_bus(nodeOf(effect), 0);
     (*found)->attached = false;
     effects.erase(found);
+}
+
+// The leading effect takes the place of the source for the effects of the chain, which the source now reaches through it.
+void EffectChain::setLeading(std::shared_ptr<Effect> effect) {
+    prepare(*effect);
+    ma_node* next = effects.empty() ? destination : nodeOf(*effects.front());
+    ma_node_attach_output_bus(nodeOf(*effect), 0, next, 0);
+    ma_node_attach_output_bus(source, 0, nodeOf(*effect), 0);
+    effect->attached = true;
+    leading = std::move(effect);
+}
+
+ma_node* EffectChain::getHead() const noexcept {
+    return leading ? nodeOf(*leading) : source;
+}
+
+// A detached effect is out of reach of the audio thread, so every chain it joins prepares it afresh, without the sound it still held from its last bus or voice. It joins the node graph of the first mixer that uses it.
+void EffectChain::prepare(Effect& effect) {
+    const std::uint32_t channels = ma_engine_get_channels(&engine);
+    effect.prepare(ma_engine_get_sample_rate(&engine), channels);
+    if (!effect.node) {
+        effect.node = std::make_unique<EffectNode>(*ma_engine_get_node_graph(&engine), effect, channels);
+    }
 }
 
 float EffectChain::getTail() const noexcept {

@@ -10,11 +10,12 @@ namespace haylen::audio {
 // Turns the place of a positional voice relative to the listener into what the mix applies to it. The mixer holds one, a `PanSpatializer` from the start, which `Mixer::setSpatializer` replaces, such as with the spatializer of a plugin. The mixer asks it on the frame thread whenever a voice moves or the settings change and once in every update, never on the audio thread.
 class Spatializer {
   public:
-    // What the mix applies to a voice on top of its own volume, pan and pitch: a gain from 0, a pan from -1 on the left to 1 on the right, which the mix adds to the pan of the voice and applies as a stereo balance, and the ratio of its pitch.
+    // What the mix applies to a voice on top of its own volume, pan and pitch: a gain from 0, a pan from -1 on the left to 1 on the right, which the mix adds to the pan of the voice and applies as a stereo balance, the ratio of its pitch, and the gain of its highs above 5000 hertz from 0 to 1, which a high shelf of the voice applies, so a voice behind its source or far away sounds muffled.
     struct Mix {
         float gain = 1.0F;
         float pan = 0.0F;
         float pitch = 1.0F;
+        float highGain = 1.0F;
 
         // Return the gain that each ear hears, since the balance lowers only the side away from the pan.
         [[nodiscard]] float getLeftGain() const noexcept;

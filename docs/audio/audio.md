@@ -447,7 +447,7 @@ scene.push({
 
 The method `camera:audioListener()` of a 2D camera returns the listener that hears what its view shows: at its position plus its offset, without its shake. A listener that moves gives its `velocity` too, so the Doppler effect hears it move, while the engine measures the velocity of each voice from its movement between frames. A node of a [2D node tree](../2d/nodes.md#other-components) places the listener with a `listener2d` component instead, which follows the node with its turn and measures its velocity, so the app hears from where a character stands wherever the camera looks.
 
-Only the volume, the pan and the pitch change with the place. So a positional sound stays a plain stereo sound. When a game wants the muffling of distance or of walls, it adds a lowpass effect to the voice. The property `spatialMix` of a voice returns what the place did to it in the last frame, with the gain that each ear hears.
+The place changes the volume, the pan, the pitch and the highs of a voice, so a positional sound stays a plain stereo sound. The highs above 5000 hertz fade through a high shelf of the voice, which the cone and the air of the world lower, and which a voice whose highs never fade never gets. When a game wants the muffling of walls, it adds a lowpass effect to the voice. The property `spatialMix` of a voice returns what the place did to it in the last frame, with the gain that each ear hears and the gain of its highs.
 
 ### Voices in a 3D world
 
@@ -470,12 +470,12 @@ scene.push({
 })
 ```
 
-A voice can face a direction and sound louder in front of it, like a speaker or a horn, through a cone. The `innerAngle` and `outerAngle` span the whole cone in radians around the `direction` of the voice. A listener inside the inner angle hears the full volume, a listener outside the outer angle hears `outerGain`, and between them the volume blends. A voice without a cone sounds the same in every direction.
+A voice can face a direction and sound louder in front of it, like a speaker or a horn, through a cone. The `innerAngle` and `outerAngle` span the whole cone in radians around the `direction` of the voice. A listener inside the inner angle hears the full volume, a listener outside the outer angle hears `outerGain` with its highs at `outerHighGain`, and between them both blend, so a speaker sounds quieter and muffled from behind. A voice without a cone sounds the same in every direction.
 
 ```lua
 local audio = require('haylen.audio')
 
-radio.emitter = {position = {0, 1, -3}, direction = {0, 0, 1}, cone = {innerAngle = math.rad(60), outerAngle = math.rad(200), outerGain = 0.25}}
+radio.emitter = {position = {0, 1, -3}, direction = {0, 0, 1}, cone = {innerAngle = math.rad(60), outerAngle = math.rad(200), outerGain = 0.25, outerHighGain = 0.3}}
 ```
 
 ### How the volume falls
@@ -489,6 +489,15 @@ The function [`audio.setSpatialization(settings)`](../lua-api/audio.md#audiosets
 | `'exponential'` | `(d / minDistance) ^ -rolloff`. |
 
 The models `'inverse'` and `'exponential'` need a `minDistance` above `0`. They keep the volume they reach at `maxDistance` for every voice farther away. The `'linear'` model, the default of the plane, suits most 2D games, because a sound off the screen should fall silent. The `'inverse'` model, the default of the world, from 1 meter to 500 meters, is how sound fades in air. The function `audio.distanceGain(distance, space)` returns the volume of a distance, such as for a chart of the fade.
+
+The air also takes the highs of a far voice, so a distant thunder sounds dull. The setting `airAbsorption` gives the decibels of the highs above 5000 hertz that a voice loses in every unit of distance past `minDistance`, up to `maxDistance`. The world loses 0.05 decibels in every meter, as air does, and the plane keeps its highs, so a 2D game sounds as it did unless it asks for the air.
+
+```lua
+local audio = require('haylen.audio')
+
+audio.setSpatialization({space = 'world', airAbsorption = 0.1})
+audio.setSpatialization({airAbsorption = 0.005})
+```
 
 ### Pan and the Doppler effect
 

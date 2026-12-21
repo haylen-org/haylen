@@ -19,6 +19,7 @@
 #include "audio/StreamSource.hpp"
 #include "audio/TapSet.hpp"
 #include "haylen/audio/Emitter.hpp"
+#include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/PanSpatializer.hpp"
 #include "haylen/audio/Sound.hpp"
@@ -75,6 +76,9 @@ struct MixerState {
         math::Vec3 lastPosition{};
         math::Vec3 measuredVelocity{};
         Spatializer::Mix spatial{};
+
+        // The high shelf that muffles a positional voice, which the first spatial mix that lowers the highs places at the head of the effects of the voice, which own it.
+        Filter* highShelf = nullptr;
         std::uint8_t holds = 0;
         bool processHeld = false;
         bool started = false;
@@ -111,6 +115,9 @@ struct MixerState {
 
     static constexpr ma_uint64 kSilentBlockFrames = 1024;
 
+    // The corner of the high shelf of a positional voice, the frequency that the gain of its highs refers to.
+    static constexpr float kHighShelfCutoff = 5000.0F;
+
     MixerState(const Mixer::Setup& setup, core::JobSystem& jobSystem) : output(setup), jobs(jobSystem) {}
     ~MixerState();
 
@@ -138,8 +145,8 @@ struct MixerState {
     void refresh(Voice& voice);
     void refreshAll();
 
-    // Applies the voice volume, pan and pitch with what the spatializer last gave a positional voice.
-    void apply(Voice& voice) const;
+    // Applies the voice volume, pan, pitch and highs with what the spatializer last gave a positional voice.
+    void apply(Voice& voice);
 
     // Asks the spatializer what the mix applies to a positional voice from its place relative to the listener.
     void place(Voice& voice) const;

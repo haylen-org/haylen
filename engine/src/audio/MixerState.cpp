@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -171,11 +172,22 @@ void MixerState::refreshAll() {
     }
 }
 
-// A voice that is not positional keeps the spatial mix that changes nothing.
-void MixerState::apply(Voice& voice) const {
+// A voice that is not positional keeps the spatial mix that changes nothing. A gain of the highs of 0 takes the deepest cut of the shelf.
+void MixerState::apply(Voice& voice) {
     ma_sound_set_volume(&voice.handle, voice.volume * voice.spatial.gain);
     ma_sound_set_pan(&voice.handle, std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F));
     ma_sound_set_pitch(&voice.handle, voice.pitch * voice.spatial.pitch);
+
+    if (voice.highShelf == nullptr && voice.spatial.highGain < 1.0F) {
+        auto shelf = std::make_shared<Filter>(Filter::Kind::HighShelf, Filter::Settings{.cutoff = kHighShelfCutoff});
+        voice.highShelf = shelf.get();
+        getEffects(voice).setLeading(std::move(shelf));
+    }
+
+    if (voice.highShelf != nullptr) {
+        const float decibels = 20.0F * std::log10(voice.spatial.highGain);
+        voice.highShelf->setGain(std::max(decibels, -Filter::kMaxGain));
+    }
 }
 
 void MixerState::place(Voice& voice) const {

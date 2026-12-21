@@ -39,9 +39,9 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 3> kLimitFields{"voices", "cooldown", "steal"};
     static constexpr std::array<std::string_view, 7> kMusicFields{"bus", "volume", "fade", "loop", "startAt", "loopStart", "loopEnd"};
     static constexpr std::array<std::string_view, 4> kSoundFields{"stream", "format", "sampleRate", "channels"};
-    static constexpr std::array<std::string_view, 8> kSpatializationFields{"space", "model", "minDistance", "maxDistance", "rolloff", "panDistance", "doppler", "speedOfSound"};
+    static constexpr std::array<std::string_view, 9> kSpatializationFields{"space", "model", "minDistance", "maxDistance", "rolloff", "panDistance", "doppler", "speedOfSound", "airAbsorption"};
     static constexpr std::array<std::string_view, 5> kEmitterFields{"space", "position", "velocity", "direction", "cone"};
-    static constexpr std::array<std::string_view, 3> kConeFields{"innerAngle", "outerAngle", "outerGain"};
+    static constexpr std::array<std::string_view, 4> kConeFields{"innerAngle", "outerAngle", "outerGain", "outerHighGain"};
     static constexpr std::array<std::string_view, 1> kStopFields{"fadeOut"};
 
     [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);

@@ -96,8 +96,9 @@ void Mixer::requireEmitter(const Emitter& emitter) {
 
     const Emitter::Cone& cone = emitter.cone;
     const bool angles = cone.innerAngle >= 0.0F && cone.outerAngle >= cone.innerAngle && cone.outerAngle <= math::Math::kTau;
-    if (!angles || !(cone.outerGain >= 0.0F && cone.outerGain <= 1.0F)) {
-        throw std::invalid_argument("The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1.");
+    const bool gains = cone.outerGain >= 0.0F && cone.outerGain <= 1.0F && cone.outerHighGain >= 0.0F && cone.outerHighGain <= 1.0F;
+    if (!angles || !gains) {
+        throw std::invalid_argument("The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1.");
     }
 }
 
@@ -603,7 +604,7 @@ const Listener& Mixer::getListener() const noexcept {
 }
 
 void Mixer::setSpatialization(Emitter::Space space, const Spatialization& value) {
-    for (const float setting : {value.minDistance, value.maxDistance, value.rolloff, value.panDistance, value.doppler, value.speedOfSound}) {
+    for (const float setting : {value.minDistance, value.maxDistance, value.rolloff, value.panDistance, value.doppler, value.speedOfSound, value.airAbsorption}) {
         requireFinite(setting, "spatialization setting");
     }
 
@@ -615,8 +616,8 @@ void Mixer::setSpatialization(Emitter::Space space, const Spatialization& value)
         throw std::invalid_argument("The inverse and exponential audio models need a minimum distance above 0.");
     }
 
-    if (value.rolloff < 0.0F || value.doppler < 0.0F) {
-        throw std::invalid_argument("The audio rolloff and Doppler factor cannot be negative.");
+    if (value.rolloff < 0.0F || value.doppler < 0.0F || value.airAbsorption < 0.0F) {
+        throw std::invalid_argument("The audio rolloff, Doppler factor and air absorption cannot be negative.");
     }
 
     if (value.panDistance <= 0.0F || value.speedOfSound <= 0.0F) {

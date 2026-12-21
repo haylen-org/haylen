@@ -40,6 +40,7 @@ function Cone:enter()
     self.inner = 60
     self.outer = 180
     self.outerGain = 0.2
+    self.outerHighGain = 0.3
     self.walking = true
     self.walkAngle = 0
     self.listenerAt = m.vec3(0, 0, Cone.walkRadius)
@@ -73,12 +74,13 @@ function Cone:enter()
 
     self:addHandle({id = 'listener', text = 'Listener', color = Test.warm, box = m.box3d({-reach, 0.05, -reach}, {reach, 0.05, reach}), get = function() return self.listenerAt + m.vec3(0, 0.05, 0) end, set = function(point) self:moveListener(point) end})
     self:frame({
-        hint = 'The speaker sounds at full gain in front, inside the inner angle drawn in green, at the outer gain behind, outside the outer angle drawn in red, and blends between them. The listener walks around it, and dragging the listener stops the walk.',
+        hint = 'The speaker sounds at full gain in front, inside the inner angle drawn in green, at the outer gain and muffled by the outer high gain behind, outside the outer angle drawn in red, and blends between them. The listener walks around it, and dragging the listener stops the walk.',
         code = self:source(),
         controls = {
             ui.formField{label = 'Inner angle, in degrees', ui.slider{id = 'inner', min = 0, max = 360, step = 5, value = self.inner, showValue = true, decimals = 0, onChange = function(event) self:setInner(event.value) end}},
             ui.formField{label = 'Outer angle, in degrees', ui.slider{id = 'outer', min = 0, max = 360, step = 5, value = self.outer, showValue = true, decimals = 0, onChange = function(event) self:setOuter(event.value) end}},
             ui.formField{label = 'Outer gain', ui.slider{id = 'outerGain', min = 0, max = 1, step = 0.05, value = self.outerGain, showValue = true, decimals = 2, onChange = function(event) self.outerGain = event.value end}},
+            ui.formField{label = 'Outer high gain', ui.slider{id = 'outerHighGain', min = 0, max = 1, step = 0.05, value = self.outerHighGain, showValue = true, decimals = 2, onChange = function(event) self.outerHighGain = event.value end}},
             ui.toggle{id = 'walk', text = 'Walk around the speaker', checked = self.walking, onChange = function(event) self:setWalking(event.checked) end},
         },
     })
@@ -125,7 +127,7 @@ end
 
 -- The cone of the voice from the angles of the sliders in degrees.
 function Cone:cone()
-    return {innerAngle = math.rad(self.inner), outerAngle = math.rad(self.outer), outerGain = self.outerGain}
+    return {innerAngle = math.rad(self.inner), outerAngle = math.rad(self.outer), outerGain = self.outerGain, outerHighGain = self.outerHighGain}
 end
 
 -- The gain of the cone at an angle from its axis, written out in Lua from the rule of the reference.
@@ -174,7 +176,7 @@ end
 function Cone:source()
     local lines = {
         'speaker.emitter = {position = m.vec3(0, 1.6, 0), direction = m.vec3(0, 0, 1),',
-        string.format('    cone = {innerAngle = math.rad(%d), outerAngle = math.rad(%d), outerGain = %.2f}}', self.inner, self.outer, self.outerGain),
+        string.format('    cone = {innerAngle = math.rad(%d), outerAngle = math.rad(%d), outerGain = %.2f, outerHighGain = %.2f}}', self.inner, self.outer, self.outerGain, self.outerHighGain),
         string.format('audio.setListener({position = m.vec3(%.1f, 1.6, %.1f), forward = m.vec3(%.2f, 0, %.2f)})', self.listener.position.x, self.listener.position.z, self.listener.forward.x, self.listener.forward.z),
     }
     return table.concat(lines, '\n')

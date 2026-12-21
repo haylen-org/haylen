@@ -132,6 +132,7 @@ haylen::audio::Emitter::Cone AudioBinding::readCone(lua_State* L) {
     fields.read("innerAngle", cone.innerAngle);
     fields.read("outerAngle", cone.outerAngle);
     fields.read("outerGain", cone.outerGain);
+    fields.read("outerHighGain", cone.outerHighGain);
     return cone;
 }
 
@@ -167,13 +168,15 @@ void AudioBinding::pushEmitter(lua_State* L, const haylen::audio::Emitter& value
 
     lua::Stack::push(L, value.direction);
     lua_setfield(L, -2, "direction");
-    lua_createtable(L, 0, 3);
+    lua_createtable(L, 0, 4);
     lua::Stack::push(L, value.cone.innerAngle);
     lua_setfield(L, -2, "innerAngle");
     lua::Stack::push(L, value.cone.outerAngle);
     lua_setfield(L, -2, "outerAngle");
     lua::Stack::push(L, value.cone.outerGain);
     lua_setfield(L, -2, "outerGain");
+    lua::Stack::push(L, value.cone.outerHighGain);
+    lua_setfield(L, -2, "outerHighGain");
     lua_setfield(L, -2, "cone");
 }
 
@@ -468,7 +471,7 @@ int AudioBinding::listener(lua_State* L) {
     return 1;
 }
 
-// Changes the fields that `setSpatialization({space, model, minDistance, maxDistance, rolloff, panDistance, doppler, speedOfSound})` names in the settings of the space, the plane by default, and keeps the others.
+// Changes the fields that `setSpatialization({space, model, minDistance, maxDistance, rolloff, panDistance, doppler, speedOfSound, airAbsorption})` names in the settings of the space, the plane by default, and keeps the others.
 int AudioBinding::setSpatialization(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kSpatializationFields});
@@ -483,6 +486,7 @@ int AudioBinding::setSpatialization(lua_State* L) {
     fields.read("panDistance", settings.panDistance);
     fields.read("doppler", settings.doppler);
     fields.read("speedOfSound", settings.speedOfSound);
+    fields.read("airAbsorption", settings.airAbsorption);
     mixer.setSpatialization(space, settings);
     return 0;
 }
@@ -490,7 +494,7 @@ int AudioBinding::setSpatialization(lua_State* L) {
 int AudioBinding::spatialization(lua_State* L) {
     const haylen::audio::Emitter::Space space = readSpace(L, 1);
     const haylen::audio::Spatialization& settings = getMixer(L).getSpatialization(space);
-    lua_createtable(L, 0, 8);
+    lua_createtable(L, 0, 9);
     lua::Stack::push(L, space);
     lua_setfield(L, -2, "space");
     lua::Stack::push(L, settings.model);
@@ -507,6 +511,8 @@ int AudioBinding::spatialization(lua_State* L) {
     lua_setfield(L, -2, "doppler");
     lua::Stack::push(L, settings.speedOfSound);
     lua_setfield(L, -2, "speedOfSound");
+    lua::Stack::push(L, settings.airAbsorption);
+    lua_setfield(L, -2, "airAbsorption");
     return 1;
 }
 
@@ -739,13 +745,15 @@ int AudioBinding::getVoiceSpatialMix(lua_State* L) {
         return 1;
     }
 
-    lua_createtable(L, 0, 5);
+    lua_createtable(L, 0, 6);
     lua::Stack::push(L, mix->gain);
     lua_setfield(L, -2, "gain");
     lua::Stack::push(L, mix->pan);
     lua_setfield(L, -2, "pan");
     lua::Stack::push(L, mix->pitch);
     lua_setfield(L, -2, "pitch");
+    lua::Stack::push(L, mix->highGain);
+    lua_setfield(L, -2, "highGain");
     lua::Stack::push(L, mix->getLeftGain());
     lua_setfield(L, -2, "left");
     lua::Stack::push(L, mix->getRightGain());

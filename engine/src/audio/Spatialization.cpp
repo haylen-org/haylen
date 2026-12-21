@@ -12,7 +12,7 @@ Spatialization Spatialization::getDefault(Emitter::Space space) noexcept {
         return {};
     }
 
-    return {.model = Model::Inverse, .minDistance = 1.0F, .maxDistance = 500.0F, .rolloff = 1.0F, .panDistance = 1.0F, .doppler = 1.0F, .speedOfSound = 343.0F};
+    return {.model = Model::Inverse, .minDistance = 1.0F, .maxDistance = 500.0F, .rolloff = 1.0F, .panDistance = 1.0F, .doppler = 1.0F, .speedOfSound = 343.0F, .airAbsorption = 0.05F};
 }
 
 float Spatialization::getGain(float distance) const noexcept {
@@ -27,6 +27,11 @@ float Spatialization::getGain(float distance) const noexcept {
     }
 
     return 1.0F;
+}
+
+float Spatialization::getHighGain(float distance) const noexcept {
+    const float absorbed = airAbsorption * (std::clamp(distance, minDistance, maxDistance) - minDistance);
+    return std::pow(10.0F, -absorbed / 20.0F);
 }
 
 float Spatialization::getDopplerPitch(math::Vec3 offset, math::Vec3 listenerVelocity, math::Vec3 voiceVelocity) const noexcept {

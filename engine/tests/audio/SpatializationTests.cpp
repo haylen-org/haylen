@@ -259,6 +259,43 @@ TEST_F(SpatializationTest, TheConeTurnsDownAListenerOutsideIt) {
     EXPECT_NEAR(spatializer.spatialize(listener, away, {}, settings).gain, 0.2F, 1e-6F);
 }
 
+// The highs of a voice fade outside its cone and with the air between it and the listener, which the plane leaves out by default.
+TEST_F(SpatializationTest, TheConeAndTheAirMuffleTheHighs) {
+    const Emitter::Cone cone{.innerAngle = math::Math::kHalfPi, .outerAngle = math::Math::kPi, .outerGain = 1.0F, .outerHighGain = 0.2F};
+    EXPECT_EQ(cone.getHighGain(math::Math::radians(30.0F)), 1.0F);
+    EXPECT_NEAR(cone.getHighGain(math::Math::radians(67.5F)), 0.6F, 1e-5F);
+    EXPECT_EQ(cone.getHighGain(math::Math::radians(120.0F)), 0.2F);
+    EXPECT_EQ(Emitter::Cone{}.getHighGain(math::Math::kPi), 1.0F);
+
+    const Spatialization world = Spatialization::getDefault(Emitter::Space::World);
+    EXPECT_EQ(world.getHighGain(0.5F), 1.0F);
+    EXPECT_NEAR(world.getHighGain(21.0F), std::pow(10.0F, -0.05F), 1e-6F);
+    EXPECT_NEAR(world.getHighGain(1000.0F), std::pow(10.0F, -0.05F * 499.0F / 20.0F), 1e-9F);
+    EXPECT_EQ(Spatialization::getDefault(Emitter::Space::Plane).getHighGain(1400.0F), 1.0F);
+
+    const Emitter away{.position = {0.0F, 0.0F, -21.0F}, .direction = math::Vec3::forward(), .cone = cone};
+    const Spatializer::Mix mix = spatializer.spatialize({}, away, {}, world);
+    EXPECT_NEAR(mix.highGain, 0.2F * std::pow(10.0F, -0.05F), 1e-6F);
+}
+
+// A voice whose highs fade through its high shelf loses a high tone and keeps a low one.
+TEST_F(SpatializationTest, TheHighShelfOfAVoiceTakesItsHighsAway) {
+    const Emitter behind{.position = {0.0F, 0.0F, -1.0F}, .direction = math::Vec3::forward(), .cone = {.innerAngle = 0.0F, .outerAngle = 0.0F, .outerGain = 1.0F, .outerHighGain = 0.0F}};
+    const Mixer::VoiceId high = mixer.play(makeSine(12000.0F), {.loop = true, .emitter = Emitter{.position = {0.0F, 0.0F, -1.0F}}});
+    std::array<float, 2> ears = settledEars(1024);
+    EXPECT_NEAR(ears[0], 0.5F, 0.02F);
+
+    mixer.setEmitter(high, behind);
+    ears = settledEars(1024);
+    EXPECT_LT(ears[0], 0.01F);
+    mixer.stop(high);
+
+    mixer.play(makeSine(100.0F), {.loop = true, .emitter = behind});
+    ears = settledEars(1024);
+    EXPECT_NEAR(ears[0], 0.5F, 0.03F);
+    EXPECT_NEAR(ears[1], 0.5F, 0.03F);
+}
+
 // The world takes the speed of sound of air, 343 meters per second, so a voice that comes at a tenth of it sounds a ninth higher.
 TEST_F(SpatializationTest, DopplerInTheWorldMovesAtTheSpeedOfSoundOfAir) {
     const Spatialization settings = Spatialization::getDefault(Emitter::Space::World);

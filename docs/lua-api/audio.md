@@ -562,6 +562,7 @@ Changes how the positional voices of one space sound. It changes the keys that `
 | `panDistance` | number | `1500` | `1` | On the plane, a voice this far to the side of the listener, or farther, plays only on that side. In the world, a voice pans by its direction once it is this far away, and closer voices move toward the center. |
 | `doppler` | number | `0` | `1` | How strongly motion shifts the pitch. The value `0` turns the Doppler effect off. The pitch stays within two octaves up or down. |
 | `speedOfSound` | number | `3430` | `343` | The speed of sound in units per second: 343 meters per second, at 10 units per meter on the plane. |
+| `airAbsorption` | number | `0` | `0.05` | How many decibels of its highs above 5000 hertz a voice loses to the air in every unit of distance past `minDistance`, up to `maxDistance`. The value `0` keeps the highs at every distance. |
 
 These errors can happen:
 
@@ -569,7 +570,7 @@ These errors can happen:
 - A value that is not finite raises `Audio needs a finite spatialization setting.`.
 - Distances outside `0 <= minDistance < maxDistance` raise `Audio attenuation needs 0 <= minimum distance < maximum distance.`.
 - A `minDistance` of `0` with `'inverse'` or `'exponential'` raises `The inverse and exponential audio models need a minimum distance above 0.`.
-- A negative `rolloff` or `doppler` raises `The audio rolloff and Doppler factor cannot be negative.`.
+- A negative `rolloff`, `doppler` or `airAbsorption` raises `The audio rolloff, Doppler factor and air absorption cannot be negative.`.
 - A `panDistance` or `speedOfSound` of `0` or less raises `The audio pan distance and speed of sound must be positive.`.
 
 ```lua
@@ -979,7 +980,7 @@ These errors can happen:
 - An unknown key raises `Unknown option "<key>".`.
 - A `position` or `velocity` that is not finite raises `Audio needs a finite position.` or `Audio needs a finite velocity.`.
 - A `direction` that is not finite or has no length raises `The direction of an audio emitter must be finite and not zero.`.
-- A cone whose angles do not run `0 <= innerAngle <= outerAngle <= 2 * math.pi`, or whose `outerGain` lies outside `0` to `1`, raises `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1.`.
+- A cone whose angles do not run `0 <= innerAngle <= outerAngle <= 2 * math.pi`, or whose `outerGain` or `outerHighGain` lies outside `0` to `1`, raises `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -992,13 +993,14 @@ print(radio.emitter.space, radio.emitter.position.x, radio.emitter.cone.outerGai
 
 ##### Cones
 
-A cone makes a voice louder in front of it, like a speaker or a horn. Its angles are in radians and span the whole cone, from one side to the other, around the `direction` of the voice. A listener inside `innerAngle` hears the full volume, a listener outside `outerAngle` hears `outerGain`, and a listener between them hears a blend. The default angles are two full turns, `2 * math.pi`, which sound the same in every direction.
+A cone makes a voice louder in front of it, like a speaker or a horn. Its angles are in radians and span the whole cone, from one side to the other, around the `direction` of the voice. A listener inside `innerAngle` hears the full volume, a listener outside `outerAngle` hears `outerGain` with its highs at `outerHighGain`, so the voice sounds muffled from behind, and a listener between them hears a blend. The default angles are two full turns, `2 * math.pi`, which sound the same in every direction.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `innerAngle` | number | `2 * math.pi` | The angle of full volume. |
 | `outerAngle` | number | `2 * math.pi` | The angle past which the volume is `outerGain`. It is at least `innerAngle`. |
 | `outerGain` | number | `0` | The volume outside the outer angle, from `0` to `1`. |
+| `outerHighGain` | number | `1` | The gain of the highs above 5000 hertz outside the outer angle, from `0` to `1`, on top of `outerGain`. |
 
 #### voice.spatialMix
 
@@ -1009,6 +1011,7 @@ What the place of a positional voice does to it, as the engine worked it out in 
 | `gain` | number | The volume of the distance and the cone, from `0`. |
 | `pan` | number | The pan of its side, from `-1` on the left to `1` on the right. |
 | `pitch` | number | The ratio of the pitch of the Doppler effect. |
+| `highGain` | number | The gain of the highs above 5000 hertz that the cone and the air leave, from `0` to `1`. |
 | `left`, `right` | number | The gain that each ear hears. The pan lowers only the ear away from its side, so a voice on the right keeps its full gain in the right ear. |
 
 ```lua
@@ -1237,7 +1240,7 @@ end)
 | `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.` | The function `audio.play` got `x` or `y` together with `position`. |
 | `The options "velocity", "direction" and "cone" need the place of the voice in "x" and "y" or in "position".` | The function `audio.play` got a `velocity`, `direction` or `cone` without a place. |
 | `The direction of an audio emitter must be finite and not zero.` | The function `audio.play` or the property `emitter` of a voice got a `direction` that is not finite or has no length. |
-| `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1.` | The function `audio.play` or the property `emitter` of a voice got a bad `cone`. |
+| `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1.` | The function `audio.play` or the property `emitter` of a voice got a bad `cone`. |
 | `Audio needs a finite cursor.` | The property `cursor` of a voice got a time that is not finite. |
 | `Audio needs a finite bus volume.` | The function `audio.setBusVolume` got a volume that is not finite. |
 | `Audio needs a fade from 0 to 86400 seconds.` | A fade is below `0`, longer than a day or not a number: the `fadeIn` of `audio.play`, the `fade` of `audio.playMusic`, the `fadeOut` of `voice:stop`, or the fade of `audio.stopAll`, `audio.stopMusic` or `audio.setBusVolume`. |
@@ -1251,7 +1254,7 @@ end)
 | `Audio needs a finite spatialization setting.` | The function `audio.setSpatialization` got a value that is not finite. |
 | `Audio attenuation needs 0 <= minimum distance < maximum distance.` | The function `audio.setSpatialization` got bad distances. |
 | `The inverse and exponential audio models need a minimum distance above 0.` | The function `audio.setSpatialization` picked one of these models with a `minDistance` of `0`. |
-| `The audio rolloff and Doppler factor cannot be negative.` | The function `audio.setSpatialization` got a negative `rolloff` or `doppler`. |
+| `The audio rolloff, Doppler factor and air absorption cannot be negative.` | The function `audio.setSpatialization` got a negative `rolloff`, `doppler` or `airAbsorption`. |
 | `The audio pan distance and speed of sound must be positive.` | The function `audio.setSpatialization` got a `panDistance` or `speedOfSound` of `0` or less. |
 | `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb" or "limiter", not "<kind>".` | The function `audio.newEffect` got an unknown kind. |
 | `The audio effect already processes another bus or voice.` | An effect was added while it is still on a bus or a voice, or still rings out after its voice ended. |

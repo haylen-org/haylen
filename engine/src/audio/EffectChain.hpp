@@ -23,6 +23,9 @@ class EffectChain final {
     // Throws `std::invalid_argument` for an empty effect, an effect that already processes another bus or voice, or an effect of another mixer.
     void add(std::shared_ptr<Effect> effect);
 
+    // Places an effect of the mixer itself before every effect of the chain, such as the high shelf of a positional voice, which the list of effects leaves out and which stays until the chain ends.
+    void setLeading(std::shared_ptr<Effect> effect);
+
     // Does nothing for an effect that is not in the chain.
     void remove(const Effect& effect);
 
@@ -38,11 +41,14 @@ class EffectChain final {
 
   private:
     [[nodiscard]] static ma_node* nodeOf(const Effect& effect) noexcept;
+    [[nodiscard]] ma_node* getHead() const noexcept;
+    void prepare(Effect& effect);
 
     ma_engine& engine;
     ma_node* source;
     ma_node* destination;
     std::vector<std::shared_ptr<Effect>> effects;
+    std::shared_ptr<Effect> leading;
 };
 
 } // namespace haylen::audio

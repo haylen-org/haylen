@@ -17,14 +17,20 @@ struct Emitter {
         World,
     };
 
-    // The angles of the cone around the direction of the emitter, in radians from one side of the cone to the other. A listener inside the inner cone hears the full volume, one outside the outer cone hears the outer gain, and one between them hears a blend. Two full turns, the default, sound the same in every direction.
+    // The angles of the cone around the direction of the emitter, in radians from one side of the cone to the other. A listener inside the inner cone hears the full volume, one outside the outer cone hears the outer gain, with its highs above 5000 hertz at the outer high gain on top, and one between them hears a blend, so a source sounds muffled from behind as well as quieter. Two full turns, the default, sound the same in every direction.
     struct Cone {
         float innerAngle = math::Math::kTau;
         float outerAngle = math::Math::kTau;
         float outerGain = 0.0F;
+        float outerHighGain = 1.0F;
 
-        // Returns the gain of a listener at the angle in radians from the direction of the emitter.
+        // Return the gain and the gain of the highs of a listener at the angle in radians from the direction of the emitter.
         [[nodiscard]] float getGain(float angle) const noexcept;
+        [[nodiscard]] float getHighGain(float angle) const noexcept;
+
+      private:
+        // Returns how far the angle lies from the inner cone toward the outer one, from 0 inside the inner cone to 1 outside the outer cone.
+        [[nodiscard]] float getOuterShare(float angle) const noexcept;
     };
 
     Space space = Space::World;

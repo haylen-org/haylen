@@ -213,7 +213,7 @@ class Mixer final {
     void setPosition(VoiceId voice, math::Vec2 position);
     void setPosition(VoiceId voice, math::Vec3 position);
 
-    // Gives a voice its emitter, which makes it positional. Throws `std::invalid_argument` for a position, velocity or direction that is not finite, a direction of no length, or a cone whose angles do not run 0 <= inner <= outer <= two full turns or whose outer gain lies outside 0 to 1.
+    // Gives a voice its emitter, which makes it positional. Throws `std::invalid_argument` for a position, velocity or direction that is not finite, a direction of no length, or a cone whose angles do not run 0 <= inner <= outer <= two full turns or whose outer gains lie outside 0 to 1.
     void setEmitter(VoiceId voice, const Emitter& value);
     [[nodiscard]] std::optional<Emitter> getEmitter(VoiceId voice) const;
 
@@ -290,7 +290,7 @@ class Mixer final {
     void setListener(const Listener& value);
     [[nodiscard]] const Listener& getListener() const noexcept;
 
-    // Sets how the positional voices of the space sound, which they follow at once. Throws `std::invalid_argument` for distances outside 0 <= minimum < maximum, a minimum of 0 with the inverse or exponential model, a negative rolloff or Doppler factor, or a pan distance or speed of sound that is not positive.
+    // Sets how the positional voices of the space sound, which they follow at once. Throws `std::invalid_argument` for distances outside 0 <= minimum < maximum, a minimum of 0 with the inverse or exponential model, a negative rolloff, Doppler factor or air absorption, or a pan distance or speed of sound that is not positive.
     void setSpatialization(Emitter::Space space, const Spatialization& value);
     [[nodiscard]] const Spatialization& getSpatialization(Emitter::Space space) const noexcept;
 
