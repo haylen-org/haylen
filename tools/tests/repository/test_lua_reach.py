@@ -1,0 +1,142 @@
+import re
+from types import MappingProxyType
+
+from haylen.core.repository import Repository
+from tests.support.engine_sources import EngineSources
+
+
+class LuaReachTest:
+    """Every public header of the engine reaches Lua through the includes of the Lua layer, besides the headers that this test names with the reason, so a capability of C++ that no binding exports shows here, while the classes of content keys never reach Lua."""
+
+    INCLUDE = re.compile(r'^\s*#\s*include\s+"(haylen/[^"]+)"', re.MULTILINE)
+    PUBLIC = "engine/include/"
+    GENERATED = re.compile(r"^// The command \"haylen engine contract\" generates this file from ")
+    KEYS = (
+        "haylen/content/Bootstrap.hpp",
+        "haylen/content/CompositeKeyProvider.hpp",
+        "haylen/content/EmbeddedKeyProvider.hpp",
+        "haylen/content/KeyProvider.hpp",
+        "haylen/content/KeyProviderClient.hpp",
+        "haylen/content/KeyProviderProvider.hpp",
+        "haylen/content/KeyProvidersClient.hpp",
+        "haylen/content/KeyProvidersProvider.hpp",
+    )
+    FOLDERS = MappingProxyType(
+        {
+            "haylen/contract/": "The boundary header and the C headers of the contract are the face of plugins in C, and Lua reaches each service through the binding of its context.",
+            "haylen/platform/apple/": "The Objective-C headers serve the native parts of plugins on Apple platforms, which Lua calls through the bridge.",
+            "haylen/port/": "The API of ports serves the runtimes of private platforms, which run before and around every Lua state.",
+        }
+    )
+    HEADERS = MappingProxyType(
+        {
+            "haylen/2d/graphics/DrawablePool2D.hpp": "A C++ plugin adds a kind of drawable to the 2D node drawer with it, and Lua draws through the components of its nodes.",
+            "haylen/2d/graphics/SceneTransition.hpp": "The 2D renderer offers its transitions to the scene manager by name, which Lua names in the options of a change of scene.",
+            "haylen/2d/nodes/Placement2D.hpp": "The 2D node drawer splits the transforms of nodes with it, and Lua reads the transforms of the nodes.",
+            "haylen/2d/tiled/MapWriter.hpp": "A map writes its Tiled JSON through it, which Lua asks the map for.",
+            "haylen/2d/tiled/ObjectFactories.hpp": "C++ apps spawn the objects of a map by their class, and Lua reads the objects of a map as tables.",
+            "haylen/3d/graphics/Denoiser3D.hpp": "The screen effects of the 3D renderer and of C++ plugins denoise their images with it.",
+            "haylen/3d/physics/PortableStateError3D.hpp": "A state that a 3D world refuses reaches Lua as the sentence of its error.",
+            "haylen/audio/AudioPlugin.hpp": "Lua reaches the audio through the mixer and the decoders that the plugin provides.",
+            "haylen/audio/PanSpatializer.hpp": "It is the spatializer that the mixer starts with, which Lua tunes through the settings of the mixer.",
+            "haylen/content/BundledPackage.hpp": "A platform opens the package that ships with an app before any Lua runs.",
+            "haylen/content/StoreFiles.hpp": "A platform gives the content store its files before any Lua runs.",
+            "haylen/core/ContractCallback.hpp": "The providers of the plugin contract hold the callbacks of plugins with it.",
+            "haylen/core/ContractChain.hpp": "The providers of the plugin contract read the structs that plugins chain to a call with it.",
+            "haylen/core/ContractRegistry.hpp": "The providers of the registries of the plugin contract keep their entries with it.",
+            "haylen/core/EngineHolds.hpp": "The runtime of a platform keeps the engine of the process running with it, before and after the app that runs Lua.",
+            "haylen/core/Kernel.hpp": "The kernel of the process lives before and after every Lua state.",
+            "haylen/core/ObjectPool.hpp": "Lua pools its own values with `collections.newPool`.",
+            "haylen/core/StartHolds.hpp": "The holds of the start of an app end before its Lua runs.",
+            "haylen/debug/TraceSpan.hpp": "Threads of C++ record their spans with it, and Lua records its scopes with `debug.beginScope` and `debug.endScope`.",
+            "haylen/gpu/ContractError.hpp": "Only a bug of the engine or of a port breaks the contract of a GPU device, which Lua never calls.",
+            "haylen/gpu/DeviceOptions.hpp": "The player starts the GPU device with it before any Lua runs.",
+            "haylen/gpu/Devices.hpp": "The player picks the GPU device from it before any Lua runs.",
+            "haylen/gpu/GlContext.hpp": "The platform hands its OpenGL context to the GPU devices of OpenGL.",
+            "haylen/gpu/SurfaceTurn.hpp": "The GPU devices turn the passes of a turned swapchain with it.",
+            "haylen/graphics/ColorLut.hpp": "Lua loads a color table as the asset type `colorLut`.",
+            "haylen/graphics/ExternalTextures.hpp": "Lua draws an external texture through the texture of a video or a stream.",
+            "haylen/graphics/ShaderPackageError.hpp": "A shader package that the engine refuses reaches Lua as the sentence of its error.",
+            "haylen/graphics/TextureResource.hpp": "Renderers bind the GPU objects of a texture, and Lua holds the texture.",
+            "haylen/input/ControlPath.hpp": "Lua names a control of a layout of devices as a string.",
+            "haylen/input/PlayerInput.hpp": "The player hands the engine its input through it before any listener of Lua hears an event.",
+            "haylen/io/MemoryPackage.hpp": "Editors and tests make packages in memory from C++ and JavaScript, which play the app that runs Lua.",
+            "haylen/net/HttpClient.hpp": "Lua sends HTTP requests with the module `http`.",
+            "haylen/platform/EdgeInsets.hpp": "Lua reads the insets of the window as tables of the viewport.",
+            "haylen/platform/PixelDensityCap.hpp": "The platform caps the drawable of the window with it, which Lua asks for with `window.maxPixelDensity`.",
+            "haylen/platform/SystemFont.hpp": "The runtime of a platform hands the faces of the system to the font library, which Lua reaches by its families.",
+            "haylen/platform/WindowStyle.hpp": "The platform turns the options of the window into its decorations, which Lua sets through the functions of `haylen.window`.",
+            "haylen/platform/native/AppNativeLibraries.hpp": "The executable of an app adds the native libraries it links before any Lua runs.",
+            "haylen/storage/ResumeState.hpp": "Lua keeps its resume state with `storage.setResumeState`.",
+            "haylen/text/FontAssetOptions.hpp": "Lua passes the options of a font asset as a table.",
+            "haylen/text/TrueTypeFont.hpp": "Lua holds a font as its asset.",
+            "haylen/ui/AnchoredLayout.hpp": "The GUIs lay themselves out with it, and Lua places a GUI with its anchor.",
+            "haylen/ui/CollectionItems.hpp": "It holds the items of a collection in C++, and Lua gives a collection its items through a source of its own.",
+            "haylen/ui/Scrollbar.hpp": "The areas that scroll draw their bars with it, which Lua asks for with the property `scrollbar`.",
+            "haylen/ui/accessibility/AccessibilityProvider.hpp": "A part of the UI that C++ draws without nodes describes itself to screen readers with it.",
+            "haylen/ui/input/InputContext.hpp": "The component kinds of C++ hear the pointer with it.",
+            "haylen/ui/layout/LayoutContext.hpp": "The component kinds of C++ measure and arrange with it.",
+            "haylen/ui/motion/Interpolation.hpp": "The components move between their styles with it, which Lua names in the transitions of a style.",
+            "haylen/ui/paint/PaintContext.hpp": "The component kinds of C++ record their paint with it.",
+            "haylen/ui/paint/Painter.hpp": "The component kinds of C++ record their paint with it.",
+        }
+    )
+
+    @staticmethod
+    def public_headers(sources: dict[str, str]) -> dict[str, str]:
+        return {name.removeprefix(LuaReachTest.PUBLIC): text for name, text in sources.items() if name.startswith(LuaReachTest.PUBLIC)}
+
+    @staticmethod
+    def reached(sources: dict[str, str]) -> set[str]:
+        headers = LuaReachTest.public_headers(sources)
+        pending = []
+        for name, text in sources.items():
+            if name.startswith("engine/lua/") and "/tests/" not in name:
+                pending.extend(LuaReachTest.INCLUDE.findall(text))
+
+        reached = set()
+        while pending:
+            header = pending.pop()
+            if header in reached or header not in headers:
+                continue
+
+            reached.add(header)
+            pending.extend(LuaReachTest.INCLUDE.findall(headers[header]))
+        return reached
+
+    @staticmethod
+    def is_excepted(header: str, text: str) -> bool:
+        if LuaReachTest.GENERATED.match(text) or header in LuaReachTest.KEYS or header in LuaReachTest.HEADERS:
+            return True
+        return header.startswith(tuple(LuaReachTest.FOLDERS))
+
+    def test_reads_the_includes_of_the_lua_layer(self):
+        reached = LuaReachTest.reached(EngineSources.read())
+        assert "haylen/core/Engine.hpp" in reached
+        assert "haylen/ui/Gui.hpp" in reached
+
+    def test_every_public_header_reaches_lua_or_names_its_reason(self):
+        sources = EngineSources.read()
+        reached = LuaReachTest.reached(sources)
+        missing = sorted(header for header, text in LuaReachTest.public_headers(sources).items() if header not in reached and not LuaReachTest.is_excepted(header, text))
+        assert missing == [], (
+            f"No binding of the Lua layer includes these public headers. Export what they hold to Lua, or name the header in the list of this test with the reason it stays out of Lua: {missing}."
+        )
+
+    def test_every_header_of_the_list_exists_and_stays_out_of_lua(self):
+        sources = EngineSources.read()
+        headers = LuaReachTest.public_headers(sources)
+        reached = LuaReachTest.reached(sources)
+        gone = [header for header in (*LuaReachTest.HEADERS, *LuaReachTest.KEYS) if header not in headers]
+        exported = [header for header in LuaReachTest.HEADERS if header in reached]
+        stale = sorted(gone + exported)
+        assert stale == [], f"These headers of the list of this test no longer exist or reach Lua now, so take them out of the list: {stale}."
+
+    def test_no_class_of_content_keys_reaches_lua(self):
+        reached = LuaReachTest.reached(EngineSources.read())
+        keys = sorted(header for header in LuaReachTest.KEYS if header in reached)
+        assert keys == [], f"The Lua layer reaches these headers of content keys, and keys never reach Lua: {keys}."
+
+    def test_the_folders_of_the_list_exist(self):
+        missing = sorted(folder for folder in LuaReachTest.FOLDERS if not (Repository.ENGINE / "include" / folder).is_dir())
+        assert missing == [], f"These folders of the list of this test no longer exist, so take them out of the list: {missing}."
