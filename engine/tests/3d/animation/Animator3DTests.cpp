@@ -142,11 +142,11 @@ TEST_F(Animator3DTest, ReportsEventsAfterTheUpdateOfEveryAnimator) {
     animator.addClip(rise());
     std::vector<std::string> heard;
     // clang-format off
-    (void)animator.onEvent([&heard, &hinge](const Clip3D::Event& event) {
+    (void)animator.onEvent([&heard, &hinge](const animation::Event& event) {
         heard.push_back(event.name + " at " + std::to_string(static_cast<int>(hinge.getPosition().y * 10.0F + 0.5F)));
     });
     // clang-format on
-    (void)animator.onComplete([&heard] { heard.emplace_back("complete"); });
+    (void)animator.onComplete([&heard](const animation::Event&) { heard.emplace_back("complete"); });
     app.frames(40, 1.0 / 60.0);
     ASSERT_EQ(heard.size(), 1U);
     EXPECT_EQ(heard[0], "middle at 5");
@@ -157,7 +157,7 @@ TEST_F(Animator3DTest, ReportsEventsAfterTheUpdateOfEveryAnimator) {
 
     // A listener that takes the animator away ends the events of that animator.
     animator.setTime(0.0F);
-    (void)animator.onEvent([&animator](const Clip3D::Event&) { componentOf(animator).remove(); });
+    (void)animator.onEvent([&animator](const animation::Event&) { componentOf(animator).remove(); });
     app.frames(40, 1.0 / 60.0);
     EXPECT_FALSE(animator.isValid());
     EXPECT_EQ(heard.size(), 3U);
@@ -181,7 +181,7 @@ TEST_F(Animator3DTest, SavesTheNameOfItsClipAndTheWayItPlays) {
     EXPECT_FALSE(loaded.isPlaying());
     loaded.addClip(rise());
     EXPECT_NEAR(loaded.getTime(), 0.25F, 1e-6F);
-    EXPECT_EQ(loaded.getLoop(), ClipPlayer3D::Loop::PingPong);
+    EXPECT_EQ(loaded.getLoop(), animation::Loop::PingPong);
     app.frames(1, 1.0 / 60.0);
     EXPECT_NEAR(hinge.getPosition().y, 0.25F + 0.5F / 60.0F, 1e-3F);
 }

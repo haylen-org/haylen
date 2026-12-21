@@ -11,17 +11,18 @@
 
 #include "3d/animation/Clip3DBinding.hpp"
 #include "3d/animation/Track3DBinding.hpp"
+#include "animation/AnimationEvents.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
-#include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::animation3d {
 
@@ -103,7 +104,7 @@ int ClipPlayer3DBinding::getLoop(lua_State* L) {
 }
 
 int ClipPlayer3DBinding::setLoop(lua_State* L) {
-    check(L).setLoop(lua::Stack::read<ClipPlayer3D::Loop>(L, 3));
+    check(L).setLoop(lua::Stack::read<haylen::animation::Loop>(L, 3));
     return 0;
 }
 
@@ -115,13 +116,7 @@ int ClipPlayer3DBinding::finished(lua_State* L) {
 int ClipPlayer3DBinding::update(lua_State* L) {
     ClipPlayer3D& player = check(L);
     const float delta = lua::Stack::read<float>(L, 2);
-    struct Restore {
-        lua_State* previous;
-        ~Restore() {
-            updating = previous;
-        }
-    } restore{updating};
-    updating = L;
+    const lua::animation::AnimationEvents::UpdateScope scope(L);
     player.update(delta);
     return 0;
 }
@@ -156,68 +151,21 @@ void ClipPlayer3DBinding::pushValue(lua_State* L, const Clip3D& clip, std::span<
     Track3DBinding::pushValue(L, track, values.subspan(clip.getValueOffset(*found), track.getComponentCount()));
 }
 
-void ClipPlayer3DBinding::notify(const lua::Owners::Function& function, lua_State* main, const Clip3D::Event* event) {
-    if (updating != nullptr) {
-        call(function, updating, event, false);
-        return;
-    }
-
-    lua::Runtime::runReporting(main, [&] { call(function, main, event, true); });
-}
-
-void ClipPlayer3DBinding::call(const lua::Owners::Function& function, lua_State* state, const Clip3D::Event* event, bool reported) {
-    if (!function.push(state)) {
-        return;
-    }
-
-    int arguments = 0;
-    if (event != nullptr) {
-        lua_createtable(state, 0, 3);
-        lua::Stack::push(state, event->name);
-        lua_setfield(state, -2, "name");
-        lua::Stack::push(state, event->time);
-        lua_setfield(state, -2, "time");
-        if (!event->data.is_null()) {
-            lua::JsonConverter::push(state, event->data);
-            lua_setfield(state, -2, "data");
-        }
-
-        arguments = 1;
-    }
-
-    if (reported) {
-        lua::Runtime::protectedCall(state, arguments, 0);
-        return;
-    }
-
-    lua_call(state, arguments, 0);
-}
-
-// Listens with `on('event', function[, {owner}])`, called with `{name, time, data}` of every event the player passes, or `on('complete', function[, {owner}])`, called once a clip that plays once reaches its end. A listener ends with its owner, and without one it takes the default owner.
+// Listens with `on('event' or 'complete', listener, {owner})`, called with the table of every event the player passes and of the end of a clip that plays once. A listener ends with its owner, and without one it takes the default owner.
 int ClipPlayer3DBinding::on(lua_State* L) {
+    using Kind = lua::animation::AnimationEvents::Kind;
     ClipPlayer3D& player = check(L);
-    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "event" && event != "complete") {
-        return luaL_error(L, "The clip player has no event \"%s\". Its events are \"event\" and \"complete\".", std::string(event).c_str());
-    }
-
+    static constexpr std::array<Kind, 2> kKinds{Kind::Event, Kind::Complete};
+    const Kind kind = lua::animation::AnimationEvents::readKind(L, "clip player", kKinds);
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
     lua_State* main = lua::Runtime::getMainThread(L);
-    haylen::core::Connection connection;
-    if (event == "event") {
-        // clang-format off
-        connection = player.eventFired.connect([function = listener.function, main](const Clip3D::Event& fired) {
-            notify(*function, main, &fired);
-        }, {.owner = listener.lifetime});
-        // clang-format on
-    } else {
-        // clang-format off
-        connection = player.completed.connect([function = listener.function, main] {
-            notify(*function, main, nullptr);
-        }, {.owner = listener.lifetime});
-        // clang-format on
-    }
+    haylen::core::Signal<const haylen::animation::Event&>& signal = kind == Kind::Event ? player.eventFired : player.completed;
 
+    // clang-format off
+    haylen::core::Connection connection = signal.connect([function = listener.function, main](const haylen::animation::Event& fired) {
+        lua::animation::AnimationEvents::notify(*function, main, {.name = fired.name, .time = fired.time, .data = &fired.data});
+    }, {.owner = listener.lifetime});
+    // clang-format on
     lua::Owners::pushConnection(L, listener, std::move(connection));
     return 1;
 }

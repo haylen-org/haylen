@@ -64,12 +64,12 @@ TEST_F(Animator3DLuaTest, ReportsEventsToOwnedListeners) {
         heard = {}
         owner = {}
         animator:on('event', function(event) heard[#heard + 1] = event.name .. ':' .. tostring(character:find('Hips').y >= 0.25) end, {owner = owner})
-        animator:on('complete', function() heard[#heard + 1] = 'complete' end, {owner = owner})
+        animator:on('complete', function(event) heard[#heard + 1] = 'complete:' .. event.name end, {owner = owner})
         animator:addClip(walk)
     )");
     // clang-format on
     fixture.frames(70);
-    EXPECT_EQ(lua("return table.concat(heard, ' ') .. ' ' .. tostring(animator.finished)"), "step:true complete true");
+    EXPECT_EQ(lua("return table.concat(heard, ' ') .. ' ' .. tostring(animator.finished)"), "step:true complete:walk true");
 
     fixture.runLua("heard = {} owner = nil collectgarbage() collectgarbage() animator.time = 0");
     fixture.frames(30);

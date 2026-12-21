@@ -463,7 +463,7 @@ scene.push({
 
 ### Animating nodes
 
-The function [`animator:apply(component)`](animation2d.md#animatorapplysprite) of `haylen.animation2d` shows the current frame of an animator on the sprite of a `sprite2d` component.
+A sprite animator that [`animation2d.newSpriteAnimator(component)`](animation2d.md#animation2dnewspriteanimatorsprite) makes for a `sprite2d` component shows its frames on the sprite of the component.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -472,16 +472,15 @@ local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
 local sheet = assets.texture('units/warrior.png')
-local animator = animation2d.newAnimator()
-animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 32, frameHeight = 32, framesPerSecond = 12}))
-animator:play('run')
 local tree = nodes2d.newTree()
 local warrior = tree:add({components = {sprite2d = {texture = 'units/warrior.png'}}})
+local animator = animation2d.newSpriteAnimator(warrior:component('sprite2d'))
+animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 32, frameHeight = 32, framesPerSecond = 12}))
+animator:play('run')
 
 scene.push({
     update = function(self, dt)
         animator:update(dt)
-        animator:apply(warrior:component('sprite2d'))
     end,
 })
 ```

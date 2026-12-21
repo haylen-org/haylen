@@ -93,6 +93,11 @@ float Animator3D::getTime() const {
     return AnimatorComponent3D::find(component).animator.getTime();
 }
 
+float Animator3D::getElapsed() const {
+    const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    return animator.player ? animator.player->getElapsed() : 0.0F;
+}
+
 void Animator3D::setTime(float value) {
     AnimatorComponent3D::find(component).animator.setTime(value);
 }
@@ -113,11 +118,11 @@ void Animator3D::setPaused(bool value) {
     AnimatorComponent3D::find(component).animator.setPaused(value);
 }
 
-ClipPlayer3D::Loop Animator3D::getLoop() const {
+animation::Loop Animator3D::getLoop() const {
     return AnimatorComponent3D::find(component).animator.getLoop();
 }
 
-void Animator3D::setLoop(ClipPlayer3D::Loop value) {
+void Animator3D::setLoop(animation::Loop value) {
     AnimatorComponent3D::find(component).animator.setLoop(value);
 }
 
@@ -187,12 +192,35 @@ void Animator3D::fadeLayer(std::string_view name, float weight, float seconds) {
     layer.rate = std::abs(weight - layer.settings.weight) / seconds;
 }
 
-core::Connection Animator3D::onEvent(core::Signal<const Clip3D::Event&>::Slot slot, core::Signal<const Clip3D::Event&>::Options options) {
+core::Connection Animator3D::onEvent(core::Signal<const animation::Event&>::Slot slot, core::Signal<const animation::Event&>::Options options) {
     return AnimatorComponent3D::find(component).animator.listeners->eventFired.connect(std::move(slot), std::move(options));
 }
 
-core::Connection Animator3D::onComplete(core::Signal<>::Slot slot, core::Signal<>::Options options) {
+core::Connection Animator3D::onComplete(core::Signal<const animation::Event&>::Slot slot, core::Signal<const animation::Event&>::Options options) {
     return AnimatorComponent3D::find(component).animator.listeners->completed.connect(std::move(slot), std::move(options));
+}
+
+bool Animator3D::StateGraphTarget::hasClip(std::string_view name) const {
+    return std::ranges::any_of(animator.getClips(), [name](const std::shared_ptr<const Clip3D>& clip) { return clip->getName() == name; });
+}
+
+float Animator3D::StateGraphTarget::getTime() const {
+    return animator.getTime();
+}
+
+float Animator3D::StateGraphTarget::getElapsed() const {
+    return animator.getElapsed();
+}
+
+float Animator3D::StateGraphTarget::getCycleDuration() const {
+    const std::shared_ptr<const Clip3D> playing = animator.getPlayingClip();
+    return playing ? playing->getDuration() : 0.0F;
+}
+
+void Animator3D::StateGraphTarget::play(const std::string& clip, float share, float) {
+    animator.setLoop(animation::Loop::Loop);
+    animator.setClip(clip);
+    animator.setTime(share * getCycleDuration());
 }
 
 } // namespace haylen::animation3d

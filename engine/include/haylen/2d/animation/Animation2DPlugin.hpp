@@ -2,16 +2,17 @@
 
 #include <memory>
 
-#include "haylen/2d/animation/Animator.hpp"
+#include "haylen/2d/animation/Animator2D.hpp"
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
-#include "haylen/2d/animation/Skeleton.hpp"
+#include "haylen/2d/animation/ClipPlayer2D.hpp"
+#include "haylen/2d/animation/SpriteAnimator2D.hpp"
 #include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 
 namespace haylen::animation2d {
 
-// Registers the `spriteAtlas2d` asset type for sprite atlas JSON, whose image shares the texture cache, and the `skeleton2d` asset type for `.skeleton` files, whose atlas shares the atlas cache. It follows the animators, skeletons and batch animators that the app creates, so an app that redraws on change draws while one of them plays.
+// Registers the `spriteAtlas2d` asset type for sprite atlas JSON, whose image shares the texture cache, and the `skeleton2d` asset type for `.skeleton` files, whose atlas shares the atlas cache. It follows the sprite animators, animators, clip players and batch animators that the app creates, so an app that redraws on change draws while one of them plays.
 class Animation2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.animation2d.Animation2D";
@@ -23,19 +24,21 @@ class Animation2DPlugin final : public core::Plugin {
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    void track(const std::shared_ptr<Animator>& animator);
-    void track(const std::shared_ptr<Skeleton>& skeleton);
+    void track(const std::shared_ptr<SpriteAnimator2D>& animator);
+    void track(const std::shared_ptr<Animator2D>& animator);
+    void track(const std::shared_ptr<ClipPlayer2D>& player);
     void track(const std::shared_ptr<BatchAnimator2D>& batch);
 
   private:
-    // Whether an animator, a skeleton or a batch animator plays, which its next update moves.
+    // Whether a sprite animator, an animator, a clip player or a batch animator plays, which its next update moves.
     [[nodiscard]] bool isMoving() const;
 
     struct DecodedAtlas;
     struct DecodedSkeleton;
 
-    core::LiveObjects<Animator> animators;
-    core::LiveObjects<Skeleton> skeletons;
+    core::LiveObjects<SpriteAnimator2D> spriteAnimators;
+    core::LiveObjects<Animator2D> animators;
+    core::LiveObjects<ClipPlayer2D> clipPlayers;
     core::LiveObjects<BatchAnimator2D> batches;
 };
 

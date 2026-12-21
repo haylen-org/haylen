@@ -12,6 +12,8 @@
 #include "3d/animation/Clip3DBinding.hpp"
 #include "3d/animation/ClipPlayer3DBinding.hpp"
 #include "3d/animation/Skeleton3DBinding.hpp"
+#include "animation/AnimationEvents.hpp"
+#include "animation/StateGraphBinding.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/ScriptNode3D.hpp"
@@ -33,6 +35,7 @@ using haylen::animation3d::Clip3D;
 
 void Animator3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Animator3D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("clips", &lua::Binding::native<&clips>).function("addClip", &lua::Binding::native<&addClip>).function("removeClip", &lua::Binding::native<&removeClip>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).function("addScriptNode", &lua::Binding::native<&addScriptNode>).function("value", &lua::Binding::native<&value>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator3D>).install();
+    lua::animation::StateGraphBinding::addTarget(L, lua::Type<Animator3D>::kName, &makeTarget);
 }
 
 int Animator3DBinding::create(lua_State* L) {
@@ -108,7 +111,7 @@ int Animator3DBinding::getLoop(lua_State* L) {
 }
 
 int Animator3DBinding::setLoop(lua_State* L) {
-    check(L).setLoop(lua::Stack::read<haylen::animation3d::ClipPlayer3D::Loop>(L, 3));
+    check(L).setLoop(lua::Stack::read<haylen::animation::Loop>(L, 3));
     return 0;
 }
 
@@ -342,32 +345,27 @@ int Animator3DBinding::modelMatrix(lua_State* L) {
     return 1;
 }
 
+// Listens with `on('event' or 'complete', listener, {owner})`, called with the table of every event the clip passes and of the end of a clip that plays once. A listener ends with its owner, and without one it takes the default owner.
 int Animator3DBinding::on(lua_State* L) {
+    using Kind = lua::animation::AnimationEvents::Kind;
     Animator3D& animator = check(L);
-    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "event" && event != "complete") {
-        return luaL_error(L, "The animator has no event \"%s\". Its events are \"event\" and \"complete\".", std::string(event).c_str());
-    }
-
+    static constexpr std::array<Kind, 2> kKinds{Kind::Event, Kind::Complete};
+    const Kind kind = lua::animation::AnimationEvents::readKind(L, "animator", kKinds);
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
     lua_State* main = lua::Runtime::getMainThread(L);
-    haylen::core::Connection connection;
-    if (event == "event") {
-        // clang-format off
-        connection = animator.onEvent([function = listener.function, main](const Clip3D::Event& fired) {
-            ClipPlayer3DBinding::notify(*function, main, &fired);
-        }, {.owner = listener.lifetime});
-        // clang-format on
-    } else {
-        // clang-format off
-        connection = animator.onComplete([function = listener.function, main] {
-            ClipPlayer3DBinding::notify(*function, main, nullptr);
-        }, {.owner = listener.lifetime});
-        // clang-format on
-    }
 
+    // clang-format off
+    auto slot = [function = listener.function, main](const haylen::animation::Event& fired) {
+        lua::animation::AnimationEvents::notify(*function, main, {.name = fired.name, .time = fired.time, .data = &fired.data});
+    };
+    // clang-format on
+    haylen::core::Connection connection = kind == Kind::Event ? animator.onEvent(slot, {.owner = listener.lifetime}) : animator.onComplete(slot, {.owner = listener.lifetime});
     lua::Owners::pushConnection(L, listener, std::move(connection));
     return 1;
+}
+
+std::shared_ptr<haylen::animation::StateGraphPlayer::Target> Animator3DBinding::makeTarget(lua_State* L, int object, int) {
+    return std::make_shared<Animator3D::StateGraphTarget>(lua::Userdata::check<Animator3D>(L, object));
 }
 
 } // namespace haylen::lua::animation3d

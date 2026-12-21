@@ -9,20 +9,20 @@
 namespace haylen::graphics2d {
 
 // Slots draw in draw order, and neighbouring slots of one blend mode go into one mesh draw.
-void SkeletonRenderer2D::draw(Renderer2D& renderer, const animation2d::Skeleton& skeleton, const DrawOrder& order) {
-    const animation2d::SkeletonData& data = skeleton.getData();
-    const graphics::Texture& texture = data.getAtlas().getTexture();
+void SkeletonRenderer2D::draw(Renderer2D& renderer, const animation2d::Pose2D& pose, const DrawOrder& order) {
+    const animation2d::Skeleton2D& skeleton = pose.getSkeleton();
+    const graphics::Texture& texture = skeleton.getAtlas().getTexture();
     vertices.clear();
     indices.clear();
 
     // The attachments meet edge to edge and end in the margins of their images, so they keep hard edges.
     DrawOrder run = order;
-    for (const std::size_t slot : skeleton.getDrawOrder()) {
-        if (!hasGeometry(skeleton.getSlotPose(slot).attachment)) {
+    for (const std::size_t slot : pose.getDrawOrder()) {
+        if (!hasGeometry(pose.getSlotPose(slot).attachment)) {
             continue;
         }
 
-        const graphics::BlendMode::Type blend = data.getSlots()[slot].blend == graphics::BlendMode::Type::Alpha ? order.blend : data.getSlots()[slot].blend;
+        const graphics::BlendMode::Type blend = skeleton.getSlots()[slot].blend == graphics::BlendMode::Type::Alpha ? order.blend : skeleton.getSlots()[slot].blend;
         if (!indices.empty() && blend != run.blend) {
             renderer.drawMesh(texture, vertices, indices, run, false);
             vertices.clear();
@@ -30,7 +30,7 @@ void SkeletonRenderer2D::draw(Renderer2D& renderer, const animation2d::Skeleton&
         }
 
         run.blend = blend;
-        appendSlot(skeleton, slot);
+        appendSlot(pose, slot);
     }
 
     if (!indices.empty()) {
@@ -38,18 +38,18 @@ void SkeletonRenderer2D::draw(Renderer2D& renderer, const animation2d::Skeleton&
     }
 }
 
-math::Rect2D SkeletonRenderer2D::getBounds(const animation2d::Skeleton& skeleton) {
+math::Rect2D SkeletonRenderer2D::getBounds(const animation2d::Pose2D& pose) {
     vertices.clear();
     indices.clear();
 
-    for (const std::size_t slot : skeleton.getDrawOrder()) {
-        if (hasGeometry(skeleton.getSlotPose(slot).attachment)) {
-            appendSlot(skeleton, slot);
+    for (const std::size_t slot : pose.getDrawOrder()) {
+        if (hasGeometry(pose.getSlotPose(slot).attachment)) {
+            appendSlot(pose, slot);
         }
     }
 
     if (vertices.empty()) {
-        return math::Rect2D::fromCenter(skeleton.position, {});
+        return math::Rect2D::fromCenter(pose.position, {});
     }
 
     math::Rect2D bounds = math::Rect2D::fromCenter(vertices.front().position, {});
@@ -61,18 +61,18 @@ math::Rect2D SkeletonRenderer2D::getBounds(const animation2d::Skeleton& skeleton
 }
 
 // Regions are the quads of their frames in the space of their bone, trimmed frames cut down to the pixels the atlas keeps, and meshes place each vertex by its bone, or by the weights of its bones, plus the offsets of a deform.
-void SkeletonRenderer2D::appendSlot(const animation2d::Skeleton& skeleton, std::size_t slot) {
-    const animation2d::SkeletonData& data = skeleton.getData();
-    const animation2d::Skeleton::SlotPose& pose = skeleton.getSlotPose(slot);
-    const animation2d::SkeletonData::Attachment& attachment = *pose.attachment;
-    const animation2d::SpriteFrame& frame = data.getAtlas().getFrame(attachment.frame);
-    const math::Vec2 textureSize = data.getAtlas().getTexture().getSize();
-    const math::Color tint = skeleton.color * pose.color * attachment.color;
-    const math::Transform2D& bone = skeleton.getBoneWorld(data.getSlots()[slot].bone);
+void SkeletonRenderer2D::appendSlot(const animation2d::Pose2D& pose, std::size_t slot) {
+    const animation2d::Skeleton2D& skeleton = pose.getSkeleton();
+    const animation2d::Pose2D::SlotPose& slotPose = pose.getSlotPose(slot);
+    const animation2d::Skeleton2D::Attachment& attachment = *slotPose.attachment;
+    const animation2d::SpriteFrame& frame = skeleton.getAtlas().getFrame(attachment.frame);
+    const math::Vec2 textureSize = skeleton.getAtlas().getTexture().getSize();
+    const math::Color tint = pose.color * slotPose.color * attachment.color;
+    const math::Transform2D& bone = pose.getBoneWorld(skeleton.getSlots()[slot].bone);
     const auto first = static_cast<std::uint32_t>(vertices.size());
     const auto uvOf = [&frame, textureSize](math::Vec2 share) { return (frame.source.getMin() + share * frame.source.getSize()) / textureSize; };
 
-    if (attachment.kind == animation2d::SkeletonData::Attachment::Kind::Region) {
+    if (attachment.kind == animation2d::Skeleton2D::Attachment::Kind::Region) {
         const math::Vec2 size = attachment.size.isZero() ? frame.originalSize : attachment.size;
         const math::Vec2 stretch = size / frame.originalSize;
         const math::Vec2 corner = -size * 0.5F + frame.offset * stretch;
@@ -95,12 +95,12 @@ void SkeletonRenderer2D::appendSlot(const animation2d::Skeleton& skeleton, std::
         math::Vec2 placed{};
         if (attachment.isWeighted()) {
             for (std::size_t influence = attachment.influenceStarts[vertex]; influence < attachment.influenceStarts[vertex + 1]; ++influence) {
-                const animation2d::SkeletonData::Attachment::Influence& entry = attachment.influences[influence];
-                const math::Vec2 offset = pose.deform.size() > influence * 2 + 1 ? math::Vec2{pose.deform[influence * 2], pose.deform[influence * 2 + 1]} : math::Vec2{};
-                placed += skeleton.getBoneWorld(entry.bone).apply(entry.position + offset) * entry.weight;
+                const animation2d::Skeleton2D::Attachment::Influence& entry = attachment.influences[influence];
+                const math::Vec2 offset = slotPose.deform.size() > influence * 2 + 1 ? math::Vec2{slotPose.deform[influence * 2], slotPose.deform[influence * 2 + 1]} : math::Vec2{};
+                placed += pose.getBoneWorld(entry.bone).apply(entry.position + offset) * entry.weight;
             }
         } else {
-            const math::Vec2 offset = pose.deform.size() > vertex * 2 + 1 ? math::Vec2{pose.deform[vertex * 2], pose.deform[vertex * 2 + 1]} : math::Vec2{};
+            const math::Vec2 offset = slotPose.deform.size() > vertex * 2 + 1 ? math::Vec2{slotPose.deform[vertex * 2], slotPose.deform[vertex * 2 + 1]} : math::Vec2{};
             placed = bone.apply(attachment.vertices[vertex] + offset);
         }
 
@@ -112,8 +112,8 @@ void SkeletonRenderer2D::appendSlot(const animation2d::Skeleton& skeleton, std::
     }
 }
 
-bool SkeletonRenderer2D::hasGeometry(const animation2d::SkeletonData::Attachment* attachment) noexcept {
-    return attachment != nullptr && (attachment->kind == animation2d::SkeletonData::Attachment::Kind::Region || attachment->kind == animation2d::SkeletonData::Attachment::Kind::Mesh);
+bool SkeletonRenderer2D::hasGeometry(const animation2d::Skeleton2D::Attachment* attachment) noexcept {
+    return attachment != nullptr && (attachment->kind == animation2d::Skeleton2D::Attachment::Kind::Region || attachment->kind == animation2d::Skeleton2D::Attachment::Kind::Mesh);
 }
 
 } // namespace haylen::graphics2d

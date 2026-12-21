@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/animation/SkeletonData.hpp"
+#include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -58,7 +58,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
         },
     }, getLifetime());
 
-    manager.addType<std::shared_ptr<SkeletonData>, DecodedSkeleton, SkeletonData>({
+    manager.addType<std::shared_ptr<Skeleton2D>, DecodedSkeleton, Skeleton2D>({
         .name = "skeleton2d",
         .extensions = {".skeleton"},
         .options = textureOptions,
@@ -66,12 +66,12 @@ void Animation2DPlugin::start(core::Engine& engine) {
         .decode = [](assets::Manager::Request& request) {
             const std::string text(request.bytes.begin(), request.bytes.end());
             DecodedSkeleton decoded{.document = core::JsonReader::parse(text, request.path)};
-            decoded.atlasPath = io::Path::join(io::Path::directory(request.path), SkeletonData::atlasPath(decoded.document, request.path));
+            decoded.atlasPath = io::Path::join(io::Path::directory(request.path), Skeleton2D::atlasPath(decoded.document, request.path));
             return decoded;
         },
         .finalize = [&manager](DecodedSkeleton decoded, const assets::Manager::Request& request) {
             const auto atlas = manager.load<std::shared_ptr<SpriteAtlas>>("spriteAtlas2d", decoded.atlasPath, request.options);
-            return std::make_shared<SkeletonData>(SkeletonData::parse(decoded.document, request.path, atlas));
+            return std::make_shared<Skeleton2D>(Skeleton2D::parse(decoded.document, request.path, atlas));
         },
         .dependencies = [](const DecodedSkeleton& decoded, const assets::Manager::Request& request) {
             return std::vector<assets::Manager::Dependency>{{.type = "spriteAtlas2d", .path = decoded.atlasPath, .options = request.options}};
@@ -81,8 +81,9 @@ void Animation2DPlugin::start(core::Engine& engine) {
 }
 
 void Animation2DPlugin::stop(core::Engine&) {
+    spriteAnimators.clear();
     animators.clear();
-    skeletons.clear();
+    clipPlayers.clear();
     batches.clear();
 }
 
@@ -93,15 +94,19 @@ void Animation2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::
 }
 
 bool Animation2DPlugin::isMoving() const {
-    return animators.any([](const Animator& animator) { return animator.isPlaying() && !animator.isFinished() && animator.speed != 0.0F; }) || skeletons.any([](const Skeleton& skeleton) { return skeleton.isPlaying(); }) || batches.any([](const BatchAnimator2D& batch) { return batch.isPlaying(); });
+    return spriteAnimators.any([](const SpriteAnimator2D& animator) { return animator.isPlaying() && !animator.isFinished() && animator.speed != 0.0F; }) || animators.any([](const Animator2D& animator) { return animator.isPlaying(); }) || clipPlayers.any([](const ClipPlayer2D& player) { return player.isMoving(); }) || batches.any([](const BatchAnimator2D& batch) { return batch.isPlaying(); });
 }
 
-void Animation2DPlugin::track(const std::shared_ptr<Animator>& animator) {
+void Animation2DPlugin::track(const std::shared_ptr<SpriteAnimator2D>& animator) {
+    spriteAnimators.add(animator);
+}
+
+void Animation2DPlugin::track(const std::shared_ptr<Animator2D>& animator) {
     animators.add(animator);
 }
 
-void Animation2DPlugin::track(const std::shared_ptr<Skeleton>& skeleton) {
-    skeletons.add(skeleton);
+void Animation2DPlugin::track(const std::shared_ptr<ClipPlayer2D>& player) {
+    clipPlayers.add(player);
 }
 
 void Animation2DPlugin::track(const std::shared_ptr<BatchAnimator2D>& batch) {

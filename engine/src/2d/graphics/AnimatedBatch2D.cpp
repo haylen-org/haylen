@@ -16,7 +16,7 @@ AnimatedBatch2D::AnimatedBatch2D(graphics::Texture image) : batch(std::move(imag
     animator.onFrame = [this](std::size_t index) { show(index); };
 }
 
-void AnimatedBatch2D::addAnimation(std::string name, animation2d::Animation animation) {
+void AnimatedBatch2D::addAnimation(std::string name, animation2d::SpriteAnimation2D animation) {
     if (name.empty() || animation.frames.empty() || !(animation.texture == batch.getTexture())) {
         throw std::invalid_argument("An animation of an animated batch needs a name, at least one frame and the texture of the batch.");
     }

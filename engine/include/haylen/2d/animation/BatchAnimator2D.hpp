@@ -3,13 +3,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
-#include "haylen/2d/animation/Animation.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Signal.hpp"
 
 namespace haylen::core {
@@ -24,12 +27,14 @@ class BatchAnimator2D final {
     // Runs with the index of a member whose shown frame changed: inside `play`, `seek` and `addAnimation` on the calling thread, and inside `update` and `step` on the threads that advance the members, for different members at once.
     using FrameCallback = std::function<void(std::size_t member)>;
 
+    class StateGraphTarget;
+
     // Batches this large advance their members on the worker pool while the frame thread takes its own share.
     static constexpr std::size_t kParallelMembers = 4096;
     static constexpr std::size_t kParallelGrain = 2048;
 
     // Adds or replaces an animation, and the members that play a replaced animation show the frame of their time among its new frames. Throws `std::invalid_argument` for an animation without a name or frames, or of the other unit than the animations the batch has.
-    void addAnimation(std::string name, Animation animation);
+    void addAnimation(std::string name, SpriteAnimation2D animation);
     [[nodiscard]] bool hasAnimation(std::string_view name) const noexcept;
     [[nodiscard]] std::vector<std::string> getAnimationNames() const;
 
@@ -92,10 +97,27 @@ class BatchAnimator2D final {
     void reportFrame(std::size_t index) const;
 
     std::vector<std::string> names;
-    std::vector<Animation> animations;
+    std::vector<SpriteAnimation2D> animations;
     std::vector<State> states;
     std::vector<std::size_t> endedMembers;
     bool ticks = false;
+};
+
+// The target of a state graph player that plays the animations of the states on one member of a batch animator, such as one sprite of an animated batch.
+class BatchAnimator2D::StateGraphTarget final : public animation::StateGraphPlayer::Target {
+  public:
+    // Throws `std::invalid_argument` for a member the batch lacks.
+    StateGraphTarget(std::shared_ptr<BatchAnimator2D> target, std::size_t index);
+
+    [[nodiscard]] bool hasClip(std::string_view name) const override;
+    [[nodiscard]] float getTime() const override;
+    [[nodiscard]] float getElapsed() const override;
+    [[nodiscard]] float getCycleDuration() const override;
+    void play(const std::string& clip, float share, float fade) override;
+
+  private:
+    std::shared_ptr<BatchAnimator2D> animator;
+    std::size_t member = 0;
 };
 
 } // namespace haylen::animation2d

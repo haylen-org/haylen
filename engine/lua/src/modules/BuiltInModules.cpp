@@ -8,6 +8,7 @@
 #include "modules/AiModule.hpp"
 #include "modules/Animation2DModule.hpp"
 #include "modules/Animation3DModule.hpp"
+#include "modules/AnimationModule.hpp"
 #include "modules/AudioModule.hpp"
 #include "modules/BridgeModule.hpp"
 #include "modules/CollectionsModule.hpp"
@@ -73,6 +74,7 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<EventsModule>());
     modules.add(std::make_unique<TypesModule>());
     modules.add(std::make_unique<MathModule>());
+    modules.add(std::make_unique<AnimationModule>());
     modules.add(std::make_unique<TweenModule>());
     modules.add(std::make_unique<AiModule>());
     modules.add(std::make_unique<JobsModule>());

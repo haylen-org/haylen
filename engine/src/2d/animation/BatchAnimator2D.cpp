@@ -8,7 +8,7 @@
 
 namespace haylen::animation2d {
 
-void BatchAnimator2D::addAnimation(std::string name, Animation animation) {
+void BatchAnimator2D::addAnimation(std::string name, SpriteAnimation2D animation) {
     if (name.empty() || animation.frames.empty()) {
         throw std::invalid_argument("An animation of an animated batch needs a name and at least one frame.");
     }
@@ -159,9 +159,9 @@ void BatchAnimator2D::advance(float amount, core::JobSystem* jobs) {
     const auto run = [this, amount](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
             State& state = states[index];
-            const Animation& animation = animations[state.animation];
+            const SpriteAnimation2D& animation = animations[state.animation];
             state.time += amount * state.speed;
-            state.justEnded = !state.ended && animation.loop == Animation::Loop::Once && state.time >= animation.getDuration();
+            state.justEnded = !state.ended && animation.loop == animation::Loop::Once && state.time >= animation.getDuration();
             state.ended = state.ended || state.justEnded;
             const auto shown = static_cast<std::uint32_t>(animation.frameAt(state.time));
             if (shown != state.frame) {
@@ -199,6 +199,33 @@ void BatchAnimator2D::reportFrame(std::size_t index) const {
 
 bool BatchAnimator2D::isPlaying() const noexcept {
     return std::ranges::any_of(states, [](const State& state) { return !state.ended && state.speed != 0.0F; });
+}
+
+BatchAnimator2D::StateGraphTarget::StateGraphTarget(std::shared_ptr<BatchAnimator2D> target, std::size_t index) : animator(std::move(target)), member(index) {
+    if (!animator || member >= animator->size()) {
+        throw std::invalid_argument("A state graph player needs a sprite of its animated batch.");
+    }
+}
+
+bool BatchAnimator2D::StateGraphTarget::hasClip(std::string_view name) const {
+    return animator->hasAnimation(name);
+}
+
+float BatchAnimator2D::StateGraphTarget::getTime() const {
+    return animator->getTime(member);
+}
+
+float BatchAnimator2D::StateGraphTarget::getElapsed() const {
+    return animator->getTime(member);
+}
+
+float BatchAnimator2D::StateGraphTarget::getCycleDuration() const {
+    return animator->getCycleDuration(member);
+}
+
+void BatchAnimator2D::StateGraphTarget::play(const std::string& clip, float share, float) {
+    animator->play(member, clip, true);
+    animator->seek(member, share * animator->getCycleDuration(member));
 }
 
 } // namespace haylen::animation2d

@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/animation/Animation.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/2d/animation/SpriteFrame.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -38,7 +38,7 @@ class AtlasBuilder final {
     struct Packed {
         graphics::Image image;
         std::vector<std::pair<std::string, SpriteFrame>> frames{};
-        std::vector<std::pair<std::string, Animation>> animations{};
+        std::vector<std::pair<std::string, SpriteAnimation2D>> animations{};
     };
 
     // Adds an area of an image, or all of it, as a frame. Throws `std::invalid_argument` for a name given twice or an area outside the image.
@@ -83,7 +83,7 @@ class AtlasBuilder final {
 
     std::vector<Entry> entries;
     std::map<std::string, std::size_t, std::less<>> names;
-    std::vector<std::pair<std::string, Animation>> animations;
+    std::vector<std::pair<std::string, SpriteAnimation2D>> animations;
 
     // The entry of each frame of each animation, by position.
     std::vector<std::vector<std::size_t>> animationEntries;

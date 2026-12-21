@@ -1,17 +1,16 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "haylen/3d/animation/Clip3D.hpp"
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/animation/Event.hpp"
+#include "haylen/animation/Loop.hpp"
+#include "haylen/animation/Playhead.hpp"
 #include "haylen/core/Signal.hpp"
 
 namespace haylen::animation3d {
@@ -19,24 +18,14 @@ namespace haylen::animation3d {
 // Plays one clip over time: it moves its time by the seconds of each update times its speed, which may be negative to play backward, wraps or turns at the ends as its loop mode says, samples every track of the clip into its values and reports the events it passes, in the order it passes them, on the thread that updates it.
 class ClipPlayer3D final {
   public:
-    // What happens at the ends of the clip: stop there and report the end, start again from the other end, or turn and play the other way.
-    enum class Loop : std::uint8_t {
-        Loop,
-        Once,
-        PingPong,
-    };
-
     struct Options {
-        Loop loop = Loop::Loop;
+        animation::Loop loop = animation::Loop::Loop;
         float speed = 1.0F;
         bool paused = false;
 
         // The time to start at, which is the start of the clip, or its end while the speed is negative, without one.
         std::optional<float> time{};
     };
-
-    // An update that passes the clip many times reports the events of the last passes it makes, at most this many.
-    static constexpr int kMaxReportedPasses = 3;
 
     // Throws `std::invalid_argument` for no clip, a speed that is not finite and a time outside the clip.
     explicit ClipPlayer3D(std::shared_ptr<const Clip3D> clip);
@@ -55,11 +44,16 @@ class ClipPlayer3D final {
     // The time in the clip, from zero to its duration.
     [[nodiscard]] float getTime() const noexcept;
 
+    // The seconds of the clip that played since it started or since its time was set, from that time on, which keep growing past the ends of a clip that loops.
+    [[nodiscard]] float getElapsed() const noexcept {
+        return playhead.getElapsed();
+    }
+
     // Moves to a time without passing the events between, and reports the events at that time once the next update moves on from it. Throws `std::invalid_argument` for a time outside the clip.
     void setTime(float value);
 
     [[nodiscard]] float getSpeed() const noexcept {
-        return speed;
+        return playhead.getSpeed();
     }
 
     // Throws `std::invalid_argument` for a speed that is not finite.
@@ -70,19 +64,21 @@ class ClipPlayer3D final {
     void setPaused(bool value) noexcept {
         paused = value;
     }
-    [[nodiscard]] Loop getLoop() const noexcept {
-        return loop;
+    [[nodiscard]] animation::Loop getLoop() const noexcept {
+        return playhead.getLoop();
     }
-    void setLoop(Loop value) noexcept;
+    void setLoop(animation::Loop value) noexcept {
+        playhead.setLoop(value);
+    }
 
-    // Whether a player of `Loop::Once` reached the end it plays toward.
+    // Whether a player of `animation::Loop::Once` reached the end it plays toward.
     [[nodiscard]] bool isFinished() const noexcept {
-        return finished;
+        return playhead.isFinished();
     }
 
     // Whether an update moves its time: it is not paused, not at the end of a clip that plays once, and its speed is not zero.
     [[nodiscard]] bool isMoving() const noexcept {
-        return !paused && !finished && speed != 0.0F;
+        return !paused && !playhead.isFinished() && playhead.getSpeed() != 0.0F;
     }
 
     // The values of every track as of the last update or time set, laid out as `Clip3D::sample` writes them.
@@ -94,49 +90,20 @@ class ClipPlayer3D final {
     void update(float deltaSeconds);
 
     // Reports each event the player passes.
-    core::Signal<const Clip3D::Event&> eventFired;
+    core::Signal<const animation::Event&> eventFired;
 
-    // Reports that a player of `Loop::Once` reached the end it plays toward.
-    core::Signal<> completed;
+    // Reports that a player of `animation::Loop::Once` reached the end it plays toward, with the name of its clip and the time it ended at.
+    core::Signal<const animation::Event&> completed;
 
   private:
-    // The length of one cycle of the phase: the duration, or twice it for a player that turns at the ends.
-    [[nodiscard]] float getPeriod() const noexcept;
-    [[nodiscard]] float timeOfPhase(float value) const noexcept;
-
-    // Moves the phase and returns whether a player of `Loop::Once` reached its end with this move.
-    [[nodiscard]] bool advance(float amount);
-    void advanceForward(float amount);
-    void advanceBackward(float amount);
-
-    // Collects the events of the phases from `from` to `to`, forward when `to` lies after `from` and backward otherwise, with the events at `from` when `withStart` is set.
-    void collect(float from, float to, bool withStart);
-    void collectAt(float at, std::size_t event, float from, float to, bool forward, bool withStart);
     void resample();
 
     std::shared_ptr<const Clip3D> clip;
-    Loop loop = Loop::Loop;
-    float speed = 1.0F;
+    animation::Playhead playhead;
     bool paused = false;
-    bool finished = false;
-
-    // Whether the events at the current time wait to be reported, as after a start or a time set.
-    bool fresh = true;
     bool emitting = false;
-
-    // The place in one cycle: the time itself, or for a player that turns at the ends the time forward in the first half and back in the second.
-    float phase = 0.0F;
     std::vector<float> values;
     std::vector<std::size_t> cursors;
-    std::vector<std::size_t> passed;
 };
 
 } // namespace haylen::animation3d
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::animation3d::ClipPlayer3D::Loop> : EnumTable<haylen::animation3d::ClipPlayer3D::Loop> {
-    static constexpr std::array<Entry, 3> kNames{{{"loop", Value::Loop}, {"once", Value::Once}, {"pingPong", Value::PingPong}}};
-};
-
-} // namespace haylen::core

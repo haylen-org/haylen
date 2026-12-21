@@ -1,6 +1,7 @@
 -- The art of the game: an atlas per character with one tagged animation per move, and the atlases of the props and the effects, all packed into one texture when the menu loads, so the sprites of the island draw from one texture and batch together.
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 
 local art = {}
 
@@ -73,16 +74,18 @@ function art.character(name)
     return {atlas = art.atlas('characters/' .. name .. '.json'), scale = spec.scale, pivotY = spec.pivotY}
 end
 
--- The animator puts the feet of the character on the sprite position whenever it applies a frame. Every atlas tag is an animation, so gameplay code plays `run` or `attack` without knowing the character.
-function art.newAnimator(name)
+-- Returns the sprite of a character, made with the options of a sprite at the scale of the character, and the animator that shows its frames on it with the feet on the sprite position. Every atlas tag is an animation, so gameplay code plays `run` or `attack` without knowing the character.
+function art.newAnimator(name, options)
     local character = art.character(name)
-    local animator = animation2d.newAnimator()
+    options.scaleX, options.scaleY = character.scale, character.scale
+    local sprite = graphics2d.newSprite(character.atlas.texture, options)
+    local animator = animation2d.newSpriteAnimator(sprite)
     animator.pivotY = character.pivotY
     for _, tag in ipairs(character.atlas:animationNames()) do
         animator:add(tag, character.atlas:animation(tag))
     end
     animator:play('idle')
-    return animator, character
+    return animator, sprite
 end
 
 -- Builds an animation from the frames `<name>_1`, `<name>_2` and on of the effects atlas.

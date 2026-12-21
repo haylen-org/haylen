@@ -1,0 +1,188 @@
+#include "haylen/animation/Playhead.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace haylen::animation {
+
+void Playhead::start(float clipDuration) noexcept {
+    duration = clipDuration;
+    phase = speed < 0.0F ? duration : 0.0F;
+    elapsed = 0.0F;
+    finished = false;
+    fresh = true;
+}
+
+float Playhead::getPeriod() const noexcept {
+    return loop == Loop::PingPong ? duration * 2.0F : duration;
+}
+
+float Playhead::timeOfPhase(float value) const noexcept {
+    return value <= duration ? value : duration * 2.0F - value;
+}
+
+float Playhead::getTime() const noexcept {
+    return timeOfPhase(phase);
+}
+
+void Playhead::setTime(float value) noexcept {
+    phase = value;
+    elapsed = value;
+    finished = false;
+    fresh = true;
+}
+
+void Playhead::setLoop(Loop value) noexcept {
+    phase = getTime();
+    loop = value;
+}
+
+bool Playhead::move(float amount, std::span<const Event> events) {
+    passed.clear();
+    elapsed += std::fabs(amount);
+
+    // A clip without length reports its events once, as the playhead first moves.
+    if (duration == 0.0F) {
+        if (!fresh) {
+            return false;
+        }
+
+        collect(0.0F, 0.0F, true, events);
+        fresh = false;
+        const bool completes = loop == Loop::Once && !finished;
+        finished = finished || completes;
+        return completes;
+    }
+
+    if (amount == 0.0F) {
+        return false;
+    }
+
+    if (loop == Loop::Once) {
+        const float end = std::clamp(phase + amount, 0.0F, duration);
+        if (end == phase) {
+            return false;
+        }
+
+        collect(phase, end, fresh, events);
+        phase = end;
+        fresh = false;
+        const bool reached = amount > 0.0F ? end == duration : end == 0.0F;
+        const bool completes = reached && !finished;
+        finished = reached;
+        return completes;
+    }
+
+    if (amount > 0.0F) {
+        moveForward(amount, events);
+    } else {
+        moveBackward(amount, events);
+    }
+
+    return false;
+}
+
+// A move that wraps passes the rest of the cycle, whole cycles and the start of the last one. Only the last passes report their events, and the remainder of a float division keeps the phase exact at any distance.
+void Playhead::moveForward(float amount, std::span<const Event> events) {
+    const float period = getPeriod();
+    const float end = phase + amount;
+    if (end <= period) {
+        collect(phase, end, fresh, events);
+        phase = end;
+        fresh = false;
+        return;
+    }
+
+    float last = std::fmod(end, period);
+    if (last == 0.0F) {
+        last = period;
+    }
+
+    const double whole = std::round((static_cast<double>(end) - last) / period) - 1.0;
+    const bool reportsAll = whole + 2.0 <= kMaxReportedPasses;
+    const int reported = reportsAll ? static_cast<int>(whole) : kMaxReportedPasses - 1;
+    if (reportsAll) {
+        collect(phase, period, fresh, events);
+    }
+
+    for (int pass = 0; pass < reported; ++pass) {
+        collect(0.0F, period, true, events);
+    }
+
+    collect(0.0F, last, true, events);
+    phase = last;
+    fresh = false;
+}
+
+void Playhead::moveBackward(float amount, std::span<const Event> events) {
+    const float period = getPeriod();
+    const float end = phase + amount;
+    if (end >= 0.0F) {
+        collect(phase, end, fresh, events);
+        phase = end;
+        fresh = false;
+        return;
+    }
+
+    float last = std::fmod(-end, period);
+    if (last == 0.0F) {
+        last = period;
+    }
+
+    const double whole = std::round((static_cast<double>(-end) - last) / period);
+    const bool reportsAll = whole + 2.0 <= kMaxReportedPasses;
+    const int reported = reportsAll ? static_cast<int>(whole) : kMaxReportedPasses - 1;
+    if (reportsAll) {
+        collect(phase, 0.0F, fresh, events);
+    }
+
+    for (int pass = 0; pass < reported; ++pass) {
+        collect(period, 0.0F, true, events);
+    }
+
+    collect(period, period - last, true, events);
+    phase = period - last;
+    fresh = false;
+}
+
+// The events of a playhead that turns at the ends lie at their times going forward and again, between the ends, at the mirrored phases coming back, so the phases of the cycle run through them in order.
+void Playhead::collect(float from, float to, bool withStart, std::span<const Event> events) {
+    const bool forward = to > from || (to == from && speed >= 0.0F);
+    const bool turns = loop == Loop::PingPong;
+    const std::size_t count = events.size();
+    if (forward) {
+        for (std::size_t event = 0; event < count; ++event) {
+            collectAt(events[event].time, event, from, to, true, withStart);
+        }
+
+        for (std::size_t event = count; turns && event > 0; --event) {
+            const float time = events[event - 1].time;
+            if (time > 0.0F && time < duration) {
+                collectAt(duration * 2.0F - time, event - 1, from, to, true, withStart);
+            }
+        }
+
+        return;
+    }
+
+    for (std::size_t event = 0; turns && event < count; ++event) {
+        const float time = events[event].time;
+        if (time > 0.0F && time < duration) {
+            collectAt(duration * 2.0F - time, event, from, to, false, withStart);
+        }
+    }
+
+    for (std::size_t event = count; event > 0; --event) {
+        collectAt(events[event - 1].time, event - 1, from, to, false, withStart);
+    }
+}
+
+void Playhead::collectAt(float at, std::size_t event, float from, float to, bool forward, bool withStart) {
+    const bool afterStart = forward ? at > from : at < from;
+    const bool beforeEnd = forward ? at <= to : at >= to;
+    if ((afterStart || (withStart && at == from)) && beforeEnd) {
+        passed.push_back(event);
+    }
+}
+
+} // namespace haylen::animation

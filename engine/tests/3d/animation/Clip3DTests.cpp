@@ -34,7 +34,7 @@ class Clip3DTest : public ::testing::Test {
         std::vector<Track3D> tracks;
         tracks.push_back(Track3D({.target = "Hips", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F, 0.0F, 2.0F, 1.0F, 0.0F}}));
         tracks.push_back(line("Lamp", "light.intensity", {0.0F, 0.5F, 1.0F}, {1.0F, 3.0F, 1.0F}));
-        tracks.push_back(Track3D({.target = "Hips", .property = "mood", .type = Track3D::Type::String, .interpolation = Track3D::Interpolation::Step, .times = {0.0F, 0.5F}, .strings = {"calm", "happy"}}));
+        tracks.push_back(Track3D({.target = "Hips", .property = "mood", .type = Track3D::Type::String, .interpolation = animation::Interpolation::Step, .times = {0.0F, 0.5F}, .strings = {"calm", "happy"}}));
         return Clip3D({.name = "walk", .tracks = std::move(tracks), .events = {{.time = 0.75F, .name = "step", .data = {{"foot", "right"}}}, {.time = 0.25F, .name = "step", .data = {{"foot", "left"}}}}});
     }
 
@@ -114,9 +114,9 @@ TEST_F(Clip3DTest, ReadsTheAnimationsOfAGltfFile) {
     EXPECT_EQ(rotation.getProperty(), "rotation");
     EXPECT_EQ(rotation.getType(), Track3D::Type::Quat);
     EXPECT_EQ(clip.getTracks()[1].getProperty(), "position");
-    EXPECT_EQ(clip.getTracks()[1].getInterpolation(), Track3D::Interpolation::Step);
+    EXPECT_EQ(clip.getTracks()[1].getInterpolation(), animation::Interpolation::Step);
     EXPECT_EQ(clip.getTracks()[2].getProperty(), "scale");
-    EXPECT_EQ(clip.getTracks()[2].getInterpolation(), Track3D::Interpolation::CubicSpline);
+    EXPECT_EQ(clip.getTracks()[2].getInterpolation(), animation::Interpolation::CubicSpline);
 
     const std::vector<float> values = sample(clip, 0.25F);
     EXPECT_TRUE(math::Quat::approximately({values[0], values[1], values[2], values[3]}, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.7853982F)));

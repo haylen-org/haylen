@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/animation/Animation.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteFrame.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -28,7 +28,7 @@ class SpriteAtlas final {
     [[nodiscard]] static SpriteAtlas parse(const nlohmann::ordered_json& document, graphics::Texture image);
 
     // Builds an atlas from frames and animations in the order given, such as those an atlas builder packs. Throws `std::invalid_argument` without a texture or for a name given twice.
-    [[nodiscard]] static SpriteAtlas assemble(graphics::Texture image, std::vector<std::pair<std::string, SpriteFrame>> frameList, std::vector<std::pair<std::string, Animation>> animationList);
+    [[nodiscard]] static SpriteAtlas assemble(graphics::Texture image, std::vector<std::pair<std::string, SpriteFrame>> frameList, std::vector<std::pair<std::string, SpriteAnimation2D>> animationList);
 
     // Returns the frames and animations whose names start with the prefix, named without it, over the same texture, such as one character of an atlas that packs many.
     [[nodiscard]] SpriteAtlas subset(std::string_view prefix) const;
@@ -47,7 +47,7 @@ class SpriteAtlas final {
     }
 
     [[nodiscard]] bool hasAnimation(std::string_view name) const;
-    [[nodiscard]] const Animation& getAnimation(std::string_view name) const;
+    [[nodiscard]] const SpriteAnimation2D& getAnimation(std::string_view name) const;
     [[nodiscard]] std::vector<std::string> getAnimationNames() const;
 
     [[nodiscard]] bool hasSlice(std::string_view name) const;
@@ -55,7 +55,7 @@ class SpriteAtlas final {
     [[nodiscard]] std::vector<std::string> getSliceNames() const;
 
     // Builds an animation that shows the named frames in order.
-    [[nodiscard]] Animation animationFromFrames(const std::vector<std::string>& names, float framesPerSecond, Animation::Loop loop = Animation::Loop::Loop) const;
+    [[nodiscard]] SpriteAnimation2D animationFromFrames(const std::vector<std::string>& names, float framesPerSecond, animation::Loop loop = animation::Loop::Loop) const;
 
   private:
     using Document = nlohmann::ordered_json;
@@ -64,13 +64,13 @@ class SpriteAtlas final {
     [[nodiscard]] static SpriteFrame readFrame(const Document& entry);
     // Throws for a frame that has no area or reaches past the image of the atlas, which would draw pixels the image does not hold.
     static void checkFrame(const std::string& name, const math::Rect2D& source, const graphics::Texture& texture);
-    [[nodiscard]] static Animation::Loop readTagLoop(const Document& tag);
+    [[nodiscard]] static animation::Loop readTagLoop(const Document& tag);
     void readFrameSlice(const Document& slice);
 
     graphics::Texture texture;
     std::map<std::string, SpriteFrame, std::less<>> frames;
     std::vector<std::string> frameOrder;
-    std::map<std::string, Animation, std::less<>> animations;
+    std::map<std::string, SpriteAnimation2D, std::less<>> animations;
     std::map<std::string, Slice, std::less<>> slices;
 };
 

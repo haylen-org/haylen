@@ -2,7 +2,7 @@
 
 The painting is `puppet-parts.png`, the nine parts of the puppet in a grid of five columns and two rows on flat magenta, painted with the "codex" command line in the style of the README of the test project: the head, the torso, the upper arm, the forearm, the thigh, the shin with its boot, the cap, the crown and the cape. Every limb is a capsule with round ends, so the parts overlap at round joints and the cuts never show. Run it from the repository with `uv run samples/tests/tools/animation-2d/pack-puppet.py <folder of the painting>`.
 
-The tool cuts the parts, scales the head up and the limbs down from the size of the torso so the puppet has the proportions of the characters of the repository, and packs them at `DENSITY` pixels for each unit of the skeleton into `content/animation-2d/puppet.png` with their frames in `puppet.json`. It measures the joints on the parts, the round end of each limb, the neck, the shoulders and the hips of the torso, and writes `puppet.skeleton`: a puppet that stands on its root at the feet, a little over 200 units tall, with its limbs pointing down in a relaxed pose, the forearms under the sleeves and the thighs over the shins, a cape mesh behind the torso, a cap on the head that the skin `royal` swaps for a crown, the inverse kinematics of the front arm and the animations `idle`, `walk`, `wave` and `flap`, whose walk reports the steps of both feet.
+The tool cuts the parts, scales the head up and the limbs down from the size of the torso so the puppet has the proportions of the characters of the repository, and packs them at `DENSITY` pixels for each unit of the skeleton into `content/animation-2d/puppet.png` with their frames in `puppet.json`. It measures the joints on the parts, the round end of each limb, the neck, the shoulders and the hips of the torso, and writes `puppet.skeleton`: a puppet that stands on its root at the feet, a little over 200 units tall, with its limbs pointing down in a relaxed pose, the forearms under the sleeves and the thighs over the shins, a cape mesh behind the torso, a cap on the head that the skin `royal` swaps for a crown, the inverse kinematics of the front arm and the clips `idle`, `walk`, `wave` and `flap`, whose walk reports the steps of both feet.
 """
 
 import json
@@ -229,7 +229,7 @@ class PuppetPacker:
                 "head": {"rotate": rotations([(0, 0), (0.2, 2), (0.4, 0), (0.6, 2), (0.8, 0)])},
                 "hip": {"translate": bob},
             },
-            "events": [{"time": 0.0, "name": "step", "text": "front"}, {"time": 0.4, "name": "step", "text": "back"}],
+            "events": [{"time": 0.0, "name": "step", "data": "front"}, {"time": 0.4, "name": "step", "data": "back"}],
         }
         idle = {
             "duration": 2.4,
@@ -253,7 +253,7 @@ class PuppetPacker:
             "slots": slots,
             "skins": {"default": default, "royal": {"hat": {"hat": hats["crown"]}}},
             "ik": [{"name": "reach", "bones": ["frontUpper", "frontFore"], "target": "aim", "bendPositive": False, "mix": 0}],
-            "animations": {"walk": walk, "idle": idle, "wave": wave, "flap": flapping},
+            "clips": {"walk": walk, "idle": idle, "wave": wave, "flap": flapping},
         }
 
 

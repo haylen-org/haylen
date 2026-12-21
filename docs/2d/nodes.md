@@ -238,7 +238,7 @@ print(json.encode(tree:find('tank2'):save()))
 
 The number properties of a node and its `color` are native properties. So [`haylen.tween`](../lua-api/tween.md) animates them in C++, without a call into Lua in every frame.
 
-An animator of [`haylen.animation2d`](animation.md) shows its current frame on the sprite of a `sprite2d` component with `animator:apply(component)`, as on any sprite.
+A sprite animator of [`haylen.animation2d`](animation.md) made with `animation2d.newSpriteAnimator(component)` shows its frames on the sprite of a `sprite2d` component, as on any sprite.
 
 ```lua
 local nodes2d = require('haylen.nodes2d')

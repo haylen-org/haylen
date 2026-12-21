@@ -103,12 +103,12 @@ TEST_F(Animation3DLuaTest, PlayersReportEventsToOwnedListeners) {
         owner = {}
         player = animation3d.newClipPlayer(walk, {loop = 'once'})
         player:on('event', function(event) heard[#heard + 1] = event.name .. ':' .. event.data.foot .. '@' .. event.time end, {owner = owner})
-        player:on('complete', function() heard[#heard + 1] = 'complete' end, {owner = owner})
+        player:on('complete', function(event) heard[#heard + 1] = 'complete:' .. event.name .. '@' .. event.time end, {owner = owner})
         player:update(0.5)
     )");
     // clang-format on
     EXPECT_EQ(lua("return table.concat(heard, ' ') .. ' ' .. player.time .. ' ' .. tostring(player:value('Hips', 'position')) .. ' ' .. player:value('Hips', 'mood')"), "step:left@0.25 0.5 Vec3(1.0, 1.0, 0.0) happy");
-    EXPECT_EQ(lua("player:update(1) return table.concat(heard, ' ') .. ' ' .. tostring(player.finished)"), "step:left@0.25 step:right@0.75 complete true");
+    EXPECT_EQ(lua("player:update(1) return table.concat(heard, ' ') .. ' ' .. tostring(player.finished)"), "step:left@0.25 step:right@0.75 complete:walk@1.0 true");
     EXPECT_EQ(lua("local values = collections.newFloatBuffer(5) player:readValues(values) return values[4]"), "1.0");
 
     EXPECT_EQ(lua("heard = {} player.loop = 'loop' player.speed = -2 player.time = 1 player:update(0.25) return table.concat(heard, ' ') .. ' ' .. player.time .. ' ' .. player.loop"), "step:right@0.75 0.5 loop");

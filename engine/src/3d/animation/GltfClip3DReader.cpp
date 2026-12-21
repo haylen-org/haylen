@@ -89,17 +89,7 @@ Track3D GltfClip3DReader::readChannel(const gltf::Document& document, std::size_
         fail(document, animation, gltf::ReadError::Problem::AccessorFormat, std::format("the values of sampler {} are not of the type that the property \"{}\" of channel {} takes", entry.sampler, description.property, channel));
     }
 
-    switch (sampler.interpolation) {
-    case gltf::Animation::Interpolation::Step:
-        description.interpolation = Track3D::Interpolation::Step;
-        break;
-    case gltf::Animation::Interpolation::Linear:
-        description.interpolation = Track3D::Interpolation::Linear;
-        break;
-    case gltf::Animation::Interpolation::CubicSpline:
-        description.interpolation = Track3D::Interpolation::CubicSpline;
-        break;
-    }
+    description.interpolation = sampler.interpolation;
 
     // The weights of a channel are the morph targets of the mesh of its node, one for each target at each key.
     std::size_t targets = 0;

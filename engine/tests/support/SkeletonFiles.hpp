@@ -1,10 +1,24 @@
 #pragma once
 
+#include <memory>
+
+#include "haylen/2d/animation/Skeleton2D.hpp"
+#include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+
 namespace haylen::test {
 
 // The documents of a sprite atlas and of a skeleton that its skin draws from, which the tests of skeletons in C++ and in Lua load.
 class SkeletonFiles final {
   public:
+    // Reads a skeleton document as the file `hero.skeleton`, whose atlas is `kAtlas` over a blank texture of the device.
+    [[nodiscard]] static std::shared_ptr<animation2d::Skeleton2D> load(graphics::Device& device, const char* document = kSkeleton) {
+        auto atlas = std::make_shared<animation2d::SpriteAtlas>(animation2d::SpriteAtlas::parse(nlohmann::ordered_json::parse(kAtlas), device.createTexture(graphics::Image(64, 96))));
+        return std::make_shared<animation2d::Skeleton2D>(animation2d::Skeleton2D::parse(core::Json::parse(document), "hero.skeleton", atlas));
+    }
+
     // clang-format off
     static constexpr const char* kAtlas = R"({
         "frames": {
@@ -17,7 +31,7 @@ class SkeletonFiles final {
     })";
     // clang-format on
 
-    // A body with an upper arm and a forearm, a sword skin, a cape mesh, an aim constraint and three animations.
+    // A body with an upper arm and a forearm, a sword skin, a cape mesh, an aim constraint and three clips.
     // clang-format off
     static constexpr const char* kSkeleton = R"({
         "atlas": "hero.json",
@@ -44,8 +58,8 @@ class SkeletonFiles final {
             "sword": {"hand": {"fist": {"frame": "blade"}}}
         },
         "ik": [{"name": "reach", "bones": ["upper", "lower"], "target": "aim", "mix": 0}],
-        "animations": {
-            "wave": {"bones": {"upper": {"rotate": [{"time": 0, "value": 0}, {"time": 1, "value": -90}]}}, "events": [{"time": 0.5, "name": "step", "text": "left", "number": 2}]},
+        "clips": {
+            "wave": {"bones": {"upper": {"rotate": [{"time": 0, "value": 0}, {"time": 1, "value": -90}]}}, "events": [{"time": 0.5, "name": "step", "data": {"foot": "left", "weight": 2}}]},
             "lift": {"bones": {"body": {"translate": [{"time": 0, "x": 0, "y": 0}, {"time": 1, "x": 0, "y": -10}]}}},
             "flap": {"deform": {"cape": {"cape": [{"time": 0, "offsets": [0, 0, 0, 0, 0, 0, 0, 0]}, {"time": 1, "offsets": [0, 0, 4, 0, 4, 0, 0, 0]}]}}, "slots": {"hand": {"attachment": [{"time": 0, "name": "fist"}, {"time": 0.5, "name": ""}]}}}
         }

@@ -8,12 +8,11 @@ local config = require('config')
 local unit = {}
 unit.__index = unit
 
--- Creates the body and the sprite of a unit. The animator gives the sprite its frame and the pivot at the feet every time it draws.
+-- Creates the body and the sprite of a unit. The animator gives the sprite its frame and the pivot at the feet every time it moves.
 function unit.setup(self, world, character, x, y, radius, category, mask)
     self.body = world:addBody({type = 'dynamic', shape = physics2d.newCircle(radius), category = category, mask = mask, friction = 0, x = x, y = y, lockRotation = true, linearDamping = 8})
     self.radius = radius
-    self.animator, self.art = art.newAnimator(character)
-    self.sprite = graphics2d.newSprite(self.art.atlas.texture, {layer = config.layer.entities, scaleX = self.art.scale, scaleY = self.art.scale})
+    self.animator, self.sprite = art.newAnimator(character, {layer = config.layer.entities})
     self.shadow = art.effects()
     self.shadowSource = self.shadow:source('shadow')
     self.facing = 1
@@ -87,7 +86,6 @@ function unit.draw(self, alpha)
     local opacity = alpha or 1
     local width = self.radius * 3.2
     graphics2d.draw(self.shadow.texture, x, y + 2, {source = self.shadowSource, width = width, height = width * 0.38, color = string.format('#%02XFFFFFF', math.floor(110 * opacity)), layer = config.layer.entities, depth = y - 1})
-    self.animator:apply(self.sprite)
     self.sprite.x = x
     self.sprite.y = y
     self.sprite.depth = y

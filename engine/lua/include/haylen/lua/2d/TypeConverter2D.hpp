@@ -8,8 +8,8 @@
 #include <optional>
 #include <string_view>
 
-#include "haylen/2d/animation/Animation.hpp"
-#include "haylen/2d/animation/Animator.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
+#include "haylen/2d/animation/SpriteAnimator2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
@@ -53,14 +53,14 @@ template <> struct Type<haylen::graphics2d::Material> {
     using Storage = haylen::graphics2d::Material;
 };
 
-template <> struct Type<haylen::animation2d::Animation> {
-    static constexpr const char* kName = "haylen.Animation";
-    using Storage = haylen::animation2d::Animation;
+template <> struct Type<haylen::animation2d::SpriteAnimation2D> {
+    static constexpr const char* kName = "haylen.SpriteAnimation2D";
+    using Storage = haylen::animation2d::SpriteAnimation2D;
 };
 
-template <> struct Type<haylen::animation2d::Animator> {
-    static constexpr const char* kName = "haylen.Animator";
-    using Storage = std::shared_ptr<haylen::animation2d::Animator>;
+template <> struct Type<haylen::animation2d::SpriteAnimator2D> {
+    static constexpr const char* kName = "haylen.SpriteAnimator2D";
+    using Storage = std::shared_ptr<haylen::animation2d::SpriteAnimator2D>;
 };
 
 template <> struct Type<haylen::animation2d::SpriteAtlas> {

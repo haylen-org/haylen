@@ -2,10 +2,13 @@
 set(HAYLEN_LUA_SOURCES
   src/2d/animation/AnimatedBatchBinding.cpp
   src/2d/animation/Animation2DBinding.cpp
+  src/2d/animation/Animator2DBinding.cpp
   src/2d/animation/AtlasBuilderBinding.cpp
   src/2d/animation/ChainBinding.cpp
-  src/2d/animation/SkeletonBinding.cpp
-  src/2d/animation/StateGraphBinding.cpp
+  src/2d/animation/ClipPlayer2DBinding.cpp
+  src/2d/animation/Pose2DBinding.cpp
+  src/2d/animation/Skeleton2DBinding.cpp
+  src/2d/animation/SpriteAnimator2DBinding.cpp
   src/2d/graphics/BoxBinding.cpp
   src/2d/graphics/CameraBinding.cpp
   src/2d/graphics/CameraRig2DBinding.cpp
@@ -145,6 +148,8 @@ set(HAYLEN_LUA_SOURCES
   src/ai/InfluenceMapBinding.cpp
   src/ai/PerceptionBinding.cpp
   src/ai/UtilityBinding.cpp
+  src/animation/AnimationEvents.cpp
+  src/animation/StateGraphBinding.cpp
   src/assets/AssetsBinding.cpp
   src/assets/ScriptedAsset.cpp
   src/assets/ScriptedSource.cpp
@@ -240,6 +245,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/AiModule.cpp
   src/modules/Animation2DModule.cpp
   src/modules/Animation3DModule.cpp
+  src/modules/AnimationModule.cpp
   src/modules/AssetsModule.cpp
   src/modules/AudioModule.cpp
   src/modules/BridgeModule.cpp

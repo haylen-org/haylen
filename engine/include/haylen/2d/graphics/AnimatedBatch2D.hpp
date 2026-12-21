@@ -6,8 +6,8 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
@@ -29,7 +29,7 @@ class AnimatedBatch2D final {
     AnimatedBatch2D& operator=(const AnimatedBatch2D&) = delete;
 
     // Adds or replaces an animation of the animator. Throws `std::invalid_argument` for an animation of another texture, and for what the animator refuses.
-    void addAnimation(std::string name, animation2d::Animation animation);
+    void addAnimation(std::string name, animation2d::SpriteAnimation2D animation);
 
     // Adds a sprite that plays an animation from its start, and returns its index. Throws `std::invalid_argument` for an animation the batch lacks.
     std::size_t add(const SpriteInstance& sprite, std::string_view animation, float speed = 1.0F);

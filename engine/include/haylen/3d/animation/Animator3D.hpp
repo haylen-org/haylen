@@ -8,12 +8,16 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/animation/Event.hpp"
+#include "haylen/animation/Loop.hpp"
+#include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
@@ -41,9 +45,11 @@ class Animator3D final {
 
         // The bones that the layer moves by their names, each with a weight of its own from 0 to 1, while a bone it leaves out keeps what the layers under it wrote. An empty mask moves every bone.
         std::map<std::string, float, std::less<>> mask{};
-        ClipPlayer3D::Loop loop = ClipPlayer3D::Loop::Loop;
+        animation::Loop loop = animation::Loop::Loop;
         float speed = 1.0F;
     };
+
+    class StateGraphTarget;
 
     // Throws `std::invalid_argument` for a component of another type.
     explicit Animator3D(nodes::Component animator);
@@ -76,12 +82,15 @@ class Animator3D final {
     // These work as those of `ClipPlayer3D`, with its errors. While no clip plays, they set how the next clip starts. A paused animator holds the time and the fades of its layers too.
     [[nodiscard]] float getTime() const;
     void setTime(float value);
+
+    // The seconds of the playing clip that played since it started, as `ClipPlayer3D::getElapsed` counts them, or zero while no clip plays.
+    [[nodiscard]] float getElapsed() const;
     [[nodiscard]] float getSpeed() const;
     void setSpeed(float value);
     [[nodiscard]] bool isPaused() const;
     void setPaused(bool value);
-    [[nodiscard]] ClipPlayer3D::Loop getLoop() const;
-    void setLoop(ClipPlayer3D::Loop value);
+    [[nodiscard]] animation::Loop getLoop() const;
+    void setLoop(animation::Loop value);
     [[nodiscard]] bool isFinished() const;
 
     // The values of every track of the playing clip, laid out as `Clip3D::sample` writes them, or none while no clip plays.
@@ -110,8 +119,8 @@ class Animator3D final {
     void fadeLayer(std::string_view name, float weight, float seconds = 0.0F);
 
     // Calls the slot for each event that the playing clip or a clip of a layer passes and for the end of such a clip that plays once, after the update phase of the frame.
-    core::Connection onEvent(core::Signal<const Clip3D::Event&>::Slot slot, core::Signal<const Clip3D::Event&>::Options options = {});
-    core::Connection onComplete(core::Signal<>::Slot slot, core::Signal<>::Options options = {});
+    core::Connection onEvent(core::Signal<const animation::Event&>::Slot slot, core::Signal<const animation::Event&>::Options options = {});
+    core::Connection onComplete(core::Signal<const animation::Event&>::Slot slot, core::Signal<const animation::Event&>::Options options = {});
 
     friend bool operator==(const Animator3D& lhs, const Animator3D& rhs) noexcept {
         return lhs.component == rhs.component;
@@ -119,6 +128,21 @@ class Animator3D final {
 
   private:
     nodes::Component component;
+};
+
+// The target of a state graph player that plays the clips of the states on an animator, each in a loop, which switches clips at once and leaves the fades of transitions to its layers.
+class Animator3D::StateGraphTarget final : public animation::StateGraphPlayer::Target {
+  public:
+    explicit StateGraphTarget(Animator3D target) : animator(std::move(target)) {}
+
+    [[nodiscard]] bool hasClip(std::string_view name) const override;
+    [[nodiscard]] float getTime() const override;
+    [[nodiscard]] float getElapsed() const override;
+    [[nodiscard]] float getCycleDuration() const override;
+    void play(const std::string& clip, float share, float fade) override;
+
+  private:
+    Animator3D animator;
 };
 
 } // namespace haylen::animation3d

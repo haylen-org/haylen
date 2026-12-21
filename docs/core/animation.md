@@ -1,0 +1,141 @@
+# 🎬 Animation
+
+This guide explains the context `haylen::animation`, the part of animation that both dimensions share, and its Lua module `haylen.animation`. It covers the loop modes, interpolations and events that every clip player and animator of 2D and 3D speaks, the playhead that moves the time of a clip, and the state graphs that pick the clips of a character from its parameters. The guides of [2D animation](../2d/animation.md) and [3D animation](../3d/animation.md) explain the players of each dimension, and the [`haylen.animation` reference](../lua-api/animation.md) lists every function, option and error.
+
+## One language for both dimensions
+
+Animation in 2D and in 3D uses the same words, so an app that animates sprites, cutout puppets and 3D characters learns one set of ideas:
+
+- A clip is the data of one animation, such as a walk. A sprite animation is the clip of the frames of a sprite.
+- A clip player plays one clip with its own time, speed and loop mode.
+- An animator holds clips and plays them on what it animates, such as a pose of a skeleton or the nodes of a tree.
+- A skeleton is the shared hierarchy of bones of a character, and a pose is the state of one character of it.
+- A state graph picks which clip an animator plays from the state of the character.
+
+Every one of these objects reports what it passes in the same way. A listener of `object:on('event', listener, {owner})` or `object:on('complete', listener, {owner})` receives one table with the `name` of the event or the clip, the `time` in the clip, the `data` of the event and, for a sprite, the `frame`. The listener ends with its owner, so nothing runs for a scene that is gone.
+
+```lua
+local animation2d = require('haylen.animation2d')
+local animation3d = require('haylen.animation3d')
+local assets = require('haylen.assets')
+local gltf = require('haylen.gltf')
+
+local puppet = animation2d.newPose(assets.load('animation/puppet.skeleton'))
+local cutout = animation2d.newAnimator(puppet)
+cutout:play('walk', {loop = 'loop'})
+cutout:on('event', function(event) print('2D', event.name, event.time) end)
+
+local document = gltf.read('models/robot.glb')
+local robot = animation3d.newClipPlayer(animation3d.clipFromGltf(document, document.animations[1]), {loop = 'loop'})
+robot:on('event', function(event) print('3D', event.name, event.time) end)
+```
+
+## Loop modes and interpolations
+
+The loop mode of a clip says what it does at its ends. A clip of `'loop'` starts again from the other end, a clip of `'once'` stops at its end and reports `complete`, and a clip of `'pingPong'` turns and plays the other way. The same three names serve sprite animations, the clips of skeletons and the clips of 3D.
+
+The interpolation of a track says how a value runs from one key to the next: `'step'` holds the value, `'linear'` runs in a straight line, `'cubicSpline'` follows the tangents of the keys and `'bezier'` follows the handles of the keys. The tracks of 3D name it for each track, and the keys of a `.skeleton` file take `'step'`, `'linear'`, an easing or the four numbers of one Bezier curve, which the one solver of `math::Easing::solveCubicBezierTime` turns into time.
+
+## The playhead
+
+Every clip player of both dimensions moves its time through one `animation::Playhead`. A playhead moves by an amount that is negative to play backward, wraps or turns at the ends as its loop mode says, and finds the events that the move passed, in the order it passed them. A move far longer than the clip, such as the first update after the app was in the background, finds the events of the last few passes alone, so a long pause never floods the listeners. A playhead counts the seconds it played since it started, past the ends of a looping clip, which the exit times of state graphs measure.
+
+## State graphs
+
+A character often has many clips, and the code that picks the right one grows messy. A state graph moves that choice into data. It has:
+
+- Parameters, values that the game sets, such as `speed`, `grounded` or `facing`. A parameter is a number, a boolean, a trigger or a vector. A trigger is a one-time signal, such as an attack button press.
+- States, such as `idle`, `run` and `slash`. Each state plays one clip, or the clip of one point of a blend space.
+- Transitions, which move from one state to another when their condition holds, such as `'speed > 0.1'`.
+
+The `StateGraph` is the checked description, shared by every character. Each character gets its own `StateGraphPlayer`, which keeps its parameter values and its current state. The game sets parameters, and the player switches the clips of its target. The player never advances the target, so the app still updates its animator. The player evaluates conditions in C++, so only the changes of state reach Lua, through its `'stateChanged'` event.
+
+On each update, a player takes at most one transition. It tries the transitions in order, and the first one that may fire wins. A transition may fire when:
+
+- It starts from the current state, or from `'any'` state.
+- Its exit time has passed. The exit time is the share of one pass of the clip of the state that must have played, so an exit time of 2 on a looping clip waits for two passes. With `atEnd = true` the state waits for the end of its clip.
+- Its condition holds. A transition consumes the triggers its condition reads, so one press fires one attack.
+
+Conditions compare parameters with numbers and join them with `and`, `or` and `not`, which the player evaluates in C++ without a call of Lua. A condition that this grammar cannot express, such as whether a ray finds the ground, comes from a source of parameters: a listener of `player:on('update', ...)` that runs at the start of every update and sets a parameter that the condition reads. A source costs one call of Lua for each player in each update, never one for each clip, frame or bone, and it ends with its owner or its connection, so the conditions of the graph stay the fast path.
+
+```lua
+local m = require('haylen.math')
+
+local feet = m.vec2(0, 1)
+player:on('update', function(seconds)
+    player:set('grounded', world:raycastAny(m.ray2d(hero.position, feet, 4), {ignore = hero}) ~= nil)
+end, {owner = self})
+```
+
+## Blend spaces
+
+A blend space is a state that places clips at points of a vector parameter, such as the direction a character faces, and plays the clip of the point whose direction lies nearest the direction of the vector. Its points name the directions, so a character of 2D takes four or eight points, one for each way it faces, and a turret takes as many as it has clips. To avoid flicker between two points, a blend space keeps its point until the vector turns past the middle between the two points by an eighth of the angle between them. It also keeps its point while the vector is zero, so a character that stops keeps facing the same way. A change of point keeps the share of the pass that the clip reached, so the steps of a walk stay in rhythm.
+
+## Targets of a state graph
+
+A state graph plays on the animation objects of both dimensions, which each give the player what it needs: whether a clip exists, the time of the clip that plays, the seconds that played and the length of one pass, and a way to play a clip from a share of its pass with a fade.
+
+| Target | What the states play | Fade |
+| --- | --- | --- |
+| A sprite animator of 2D | Its sprite animations. | None, since frames change at once. |
+| One sprite of an animated batch of 2D | The animations of that sprite. | None. |
+| One layer of an animator of 2D | The clips of that layer. | The `fade` of each transition crossfades. |
+| An animator of 3D | Its clips. | None, the clip changes at once. |
+
+```lua
+local animation = require('haylen.animation')
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+local scene = require('haylen.scene')
+
+local graph = animation.newStateGraph({
+    parameters = {moving = false, aiming = false},
+    states = {idle = {clip = 'idle'}, walk = {clip = 'walk'}, rest = {clip = 'rest'}, aim = {clip = 'aim'}},
+    transitions = {
+        {from = 'idle', to = 'walk', when = 'moving', fade = 0.2},
+        {from = 'walk', to = 'idle', when = 'not moving', fade = 0.2},
+        {from = 'rest', to = 'aim', when = 'aiming', fade = 0.1},
+        {from = 'aim', to = 'rest', when = 'not aiming', fade = 0.1},
+    },
+})
+local puppet = animation2d.newPose(assets.load('animation/puppet.skeleton'))
+local animator = animation2d.newAnimator(puppet)
+local legs = graph:newPlayer(animator, {layer = 1})
+local arms = graph:newPlayer(animator, {layer = 2})
+arms:enter('rest')
+
+scene.push({
+    update = function(self, dt)
+        legs:set('moving', true)
+        arms:set('aiming', true)
+        legs:update(dt)
+        arms:update(dt)
+        animator:update(dt)
+    end,
+})
+```
+
+## From C++
+
+The C++ types live in `haylen/animation/`, in the namespace `haylen::animation`: the enums `Loop` and `Interpolation`, the struct `Event` with its `time`, `name` and JSON `data`, the `Playhead`, the `StateGraph`, which `StateGraph::parse` reads from a JSON description, and the `StateGraphPlayer`. A player drives a `StateGraphPlayer::Target`, an interface of five methods that every animator of 2D and 3D implements in its nested `StateGraphTarget`, so a plugin that brings an animator of its own plays state graphs by implementing the same interface. The player emits `stateChanged` with the state left and the state entered, and `updating` with the seconds of each update before it reads a parameter.
+
+```cpp
+#include <memory>
+
+#include "haylen/2d/animation/SpriteAnimator2D.hpp"
+#include "haylen/animation/StateGraph.hpp"
+#include "haylen/animation/StateGraphPlayer.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/Log.hpp"
+
+auto graph = std::make_shared<const haylen::animation::StateGraph>(haylen::animation::StateGraph::parse(haylen::core::Json::parse(R"({
+    "parameters": {"speed": 0},
+    "states": {"idle": {"clip": "idle"}, "run": {"clip": "run"}},
+    "transitions": [{"from": "idle", "to": "run", "when": "speed > 0.1"}, {"from": "run", "to": "idle", "when": "speed <= 0.1"}]
+})")));
+// The sprite animator `animator`, a `std::shared_ptr<haylen::animation2d::SpriteAnimator2D>`, holds the animations "idle" and "run".
+haylen::animation::StateGraphPlayer player(graph, std::make_shared<haylen::animation2d::SpriteAnimator2D::StateGraphTarget>(animator));
+player.stateChanged.connect([](std::string_view from, std::string_view to) { haylen::core::Log::info("{} to {}", from, to); });
+player.setNumber("speed", 1.0F);
+player.update(1.0F / 60.0F);
+```

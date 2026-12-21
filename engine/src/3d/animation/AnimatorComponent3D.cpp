@@ -54,7 +54,7 @@ void AnimatorComponent3D::deliverEvents() const {
         if (pending.event != nullptr) {
             pending.listeners->eventFired.emit(*pending.event);
         } else {
-            pending.listeners->completed.emit();
+            pending.listeners->completed.emit({.time = pending.time, .name = pending.clip->getName()});
         }
     }
 
@@ -197,11 +197,11 @@ void AnimatorComponent3D::Animator::setSpeed(float value) {
     options.speed = value;
 }
 
-ClipPlayer3D::Loop AnimatorComponent3D::Animator::getLoop() const noexcept {
+animation::Loop AnimatorComponent3D::Animator::getLoop() const noexcept {
     return player ? player->getLoop() : options.loop;
 }
 
-void AnimatorComponent3D::Animator::setLoop(ClipPlayer3D::Loop value) noexcept {
+void AnimatorComponent3D::Animator::setLoop(animation::Loop value) noexcept {
     if (player) {
         player->setLoop(value);
         return;
@@ -268,11 +268,11 @@ void AnimatorComponent3D::Animator::start() {
 
 void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) const {
     // clang-format off
-    (void)played.eventFired.connect([events = queue.get(), held = listeners, started = &played](const Clip3D::Event& event) {
+    (void)played.eventFired.connect([events = queue.get(), held = listeners, started = &played](const animation::Event& event) {
         events->pending.push_back({.listeners = held, .clip = started->getClipPointer(), .event = &event});
     });
-    (void)played.completed.connect([events = queue.get(), held = listeners, started = &played] {
-        events->pending.push_back({.listeners = held, .clip = started->getClipPointer(), .event = nullptr});
+    (void)played.completed.connect([events = queue.get(), held = listeners, started = &played](const animation::Event& ended) {
+        events->pending.push_back({.listeners = held, .clip = started->getClipPointer(), .event = nullptr, .time = ended.time});
     });
     // clang-format on
 }

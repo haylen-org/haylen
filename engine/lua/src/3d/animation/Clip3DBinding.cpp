@@ -33,8 +33,8 @@ void Clip3DBinding::push(lua_State* L, std::shared_ptr<const Clip3D> clip) {
     lua::Userdata::emplace<Clip3D>(L, std::const_pointer_cast<Clip3D>(std::move(clip)));
 }
 
-std::vector<Clip3D::Event> Clip3DBinding::readEvents(lua_State* L, int index) {
-    std::vector<Clip3D::Event> events;
+std::vector<haylen::animation::Event> Clip3DBinding::readEvents(lua_State* L, int index) {
+    std::vector<haylen::animation::Event> events;
     lua::Table::requireType(L, "events", LUA_TTABLE);
     const lua_Integer count = luaL_len(L, index);
     for (lua_Integer place = 1; place <= count; ++place) {
@@ -42,7 +42,7 @@ std::vector<Clip3D::Event> Clip3DBinding::readEvents(lua_State* L, int index) {
         lua::Table::requireItemType(L, "events", place, LUA_TTABLE);
         const int entry = lua_gettop(L);
         const lua::Options fields(L, entry, {kEventFields});
-        Clip3D::Event event;
+        haylen::animation::Event event;
         fields.read("time", event.time);
         fields.read("name", event.name);
         lua_getfield(L, entry, "data");
@@ -165,7 +165,7 @@ int Clip3DBinding::tracks(lua_State* L) {
 }
 
 int Clip3DBinding::events(lua_State* L) {
-    const std::span<const Clip3D::Event> list = check(L, 1)->getEvents();
+    const std::span<const haylen::animation::Event> list = check(L, 1)->getEvents();
     lua_createtable(L, static_cast<int>(list.size()), 0);
     for (std::size_t index = 0; index < list.size(); ++index) {
         lua_createtable(L, 0, 3);

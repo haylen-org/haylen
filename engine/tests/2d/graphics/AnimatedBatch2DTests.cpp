@@ -4,11 +4,12 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/animation/Loop.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "support/EngineFixture.hpp"
@@ -19,8 +20,8 @@ namespace haylen::graphics2d {
 class AnimatedBatch2DTest : public ::testing::Test {
   protected:
     // Four frames of 16 by 16 in a row, the third trimmed to its right half with a pivot on its bottom middle.
-    [[nodiscard]] static animation2d::Animation makeStrip(const graphics::Texture& texture, animation2d::Animation::Loop loop) {
-        animation2d::Animation animation{.texture = texture, .loop = loop};
+    [[nodiscard]] static animation2d::SpriteAnimation2D makeStrip(const graphics::Texture& texture, animation::Loop loop) {
+        animation2d::SpriteAnimation2D animation{.texture = texture, .loop = loop};
         for (int index = 0; index < 4; ++index) {
             animation.frames.push_back({.source = {static_cast<float>(index) * 16.0F, 0.0F, 16.0F, 16.0F}, .originalSize = {16.0F, 16.0F}, .duration = 0.1F});
         }
@@ -36,7 +37,7 @@ TEST_F(AnimatedBatch2DTest, ShowsTheFrameEverySpritePlaysScaledAndMirrored) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(64, 16));
     AnimatedBatch2D batch(texture);
-    batch.addAnimation("walk", makeStrip(texture, animation2d::Animation::Loop::Loop));
+    batch.addAnimation("walk", makeStrip(texture, animation::Loop::Loop));
     const std::size_t slow = batch.add({.position = {10.0F, 20.0F}}, "walk", 0.5F);
     const std::size_t fast = batch.add({.flip = {.horizontal = true}}, "walk", 2.0F);
     batch.setScale(fast, {2.0F, 3.0F});
@@ -50,7 +51,7 @@ TEST_F(AnimatedBatch2DTest, ShowsTheFrameEverySpritePlaysScaledAndMirrored) {
     EXPECT_EQ(batch.get(fast).pivot, math::Vec2(1.0F, 1.0F));
 
     // A shorter animation in place of the one a sprite plays shows the frame of its time among the new frames.
-    animation2d::Animation shorter{.texture = texture, .loop = animation2d::Animation::Loop::Loop};
+    animation2d::SpriteAnimation2D shorter{.texture = texture, .loop = animation::Loop::Loop};
     shorter.frames.push_back({.source = {0.0F, 0.0F, 16.0F, 16.0F}, .originalSize = {16.0F, 16.0F}, .duration = 0.2F});
     shorter.frames.push_back({.source = {16.0F, 0.0F, 16.0F, 16.0F}, .originalSize = {16.0F, 16.0F}, .duration = 0.2F});
     batch.addAnimation("walk", shorter);
@@ -69,7 +70,7 @@ TEST_F(AnimatedBatch2DTest, ShowsTheFramesOfLargeBatchesAdvancedOnTheJobSystem) 
     AnimatedBatch2D parallel(texture);
 
     for (AnimatedBatch2D* batch : {&serial, &parallel}) {
-        batch->addAnimation("walk", makeStrip(texture, animation2d::Animation::Loop::PingPong));
+        batch->addAnimation("walk", makeStrip(texture, animation::Loop::PingPong));
 
         for (int index = 0; index < 10000; ++index) {
             (void)batch->add({}, "walk", 0.5F + static_cast<float>(index % 7) * 0.25F);
@@ -91,7 +92,7 @@ TEST_F(AnimatedBatch2DTest, DrawsEverySpriteInOneCall) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(64, 16));
     AnimatedBatch2D batch(texture);
-    batch.addAnimation("walk", makeStrip(texture, animation2d::Animation::Loop::Loop));
+    batch.addAnimation("walk", makeStrip(texture, animation::Loop::Loop));
 
     for (int index = 0; index < 500; ++index) {
         (void)batch.add({.position = {static_cast<float>(index), 0.0F}}, "walk", static_cast<float>(index % 3));
@@ -117,8 +118,8 @@ TEST_F(AnimatedBatch2DTest, RefusesAnimationsOfAnotherTextureAndSpritesOfUnknown
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(64, 16));
     const graphics::Texture other = fixture.engine().getGraphics().createTexture(graphics::Image(64, 16));
     AnimatedBatch2D batch(texture);
-    batch.addAnimation("walk", makeStrip(texture, animation2d::Animation::Loop::Loop));
-    EXPECT_THROW(batch.addAnimation("other", makeStrip(other, animation2d::Animation::Loop::Loop)), std::invalid_argument);
+    batch.addAnimation("walk", makeStrip(texture, animation::Loop::Loop));
+    EXPECT_THROW(batch.addAnimation("other", makeStrip(other, animation::Loop::Loop)), std::invalid_argument);
     EXPECT_FALSE(batch.getAnimator().hasAnimation("other"));
     EXPECT_THROW((void)batch.add({}, "run"), std::invalid_argument);
     EXPECT_EQ(batch.size(), 0U);

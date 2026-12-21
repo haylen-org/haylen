@@ -1,10 +1,13 @@
 #include "2d/animation/AnimatedBatchBinding.hpp"
 
+#include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "2d/graphics/SpriteBatchBinding.hpp"
+#include "animation/StateGraphBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
@@ -38,7 +41,7 @@ int AnimatedBatchBinding::create(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
     lua_pushnil(L);
     while (lua_next(L, 2) != 0) {
-        batch->addAnimation(lua::Stack::read<std::string>(L, -2), lua::Stack::read<haylen::animation2d::Animation>(L, -1));
+        batch->addAnimation(lua::Stack::read<std::string>(L, -2), lua::Stack::read<haylen::animation2d::SpriteAnimation2D>(L, -1));
         lua_pop(L, 1);
     }
 
@@ -169,7 +172,7 @@ int AnimatedBatchBinding::animationNames(lua_State* L) {
 }
 
 int AnimatedBatchBinding::addAnimation(lua_State* L) {
-    check(L).addAnimation(lua::Stack::read<std::string>(L, 2), lua::Stack::read<haylen::animation2d::Animation>(L, 3));
+    check(L).addAnimation(lua::Stack::read<std::string>(L, 2), lua::Stack::read<haylen::animation2d::SpriteAnimation2D>(L, 3));
     return 0;
 }
 
@@ -288,8 +291,27 @@ int AnimatedBatchBinding::on(lua_State* L) {
     return 1;
 }
 
+// Plays a state graph on the sprite of the batch that `{sprite = index}` names. The target keeps the batch alive through its animator, which the batch holds.
+std::shared_ptr<haylen::animation::StateGraphPlayer::Target> AnimatedBatchBinding::makeTarget(lua_State* L, int object, int options) {
+    const std::shared_ptr<haylen::graphics2d::AnimatedBatch2D>& batch = lua::Userdata::checkShared<haylen::graphics2d::AnimatedBatch2D>(L, object);
+    lua_Integer sprite = 0;
+    if (!lua_isnoneornil(L, options)) {
+        luaL_checktype(L, options, LUA_TTABLE);
+        const lua::Options fields(L, options, {kTargetFields});
+        fields.read("sprite", sprite);
+    }
+
+    if (sprite < 1 || static_cast<std::size_t>(sprite) > batch->size()) {
+        throw std::invalid_argument("A state graph player of an animated batch needs the number of one of its sprites in \"sprite\".");
+    }
+
+    std::shared_ptr<haylen::animation2d::BatchAnimator2D> animator(batch, &batch->getAnimator());
+    return std::make_shared<haylen::animation2d::BatchAnimator2D::StateGraphTarget>(std::move(animator), static_cast<std::size_t>(sprite - 1));
+}
+
 void AnimatedBatchBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::graphics2d::AnimatedBatch2D>(L).function("add", &lua::Binding::native<&add>).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("play", &lua::Binding::native<&play>).function("seek", &lua::Binding::native<&seek>).function("animation", &lua::Binding::native<&animationOf>).function("frame", &lua::Binding::native<&frameOf>).function("remove", &lua::Binding::native<&remove>).function("clear", &clear).function("reserve", &lua::Binding::native<&reserve>).function("size", &size).function("animationNames", &lua::Binding::native<&animationNames>).function("addAnimation", &lua::Binding::native<&addAnimation>).function("writeFields", &lua::Binding::native<&writeFields>).function("readFields", &lua::Binding::native<&readFields>).function("update", &lua::Binding::native<&update>).function("step", &lua::Binding::native<&step>).function("finished", &lua::Binding::native<&finished>).function("draw", &lua::Binding::native<&draw>).function("on", &lua::Binding::native<&on>).property("texture", &texture).install();
+    lua::animation::StateGraphBinding::addTarget(L, lua::Type<haylen::graphics2d::AnimatedBatch2D>::kName, &makeTarget);
 }
 
 } // namespace haylen::lua::animation2d

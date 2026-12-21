@@ -32,8 +32,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
   public:
     // The listeners of one animator, which outlive it while an event for them waits, and which hear nothing once it is gone.
     struct Listeners {
-        core::Signal<const Clip3D::Event&> eventFired;
-        core::Signal<> completed;
+        core::Signal<const animation::Event&> eventFired;
+        core::Signal<const animation::Event&> completed;
         bool alive = true;
     };
 
@@ -62,7 +62,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     struct Pending {
         std::shared_ptr<Listeners> listeners{};
         std::shared_ptr<const Clip3D> clip{};
-        const Clip3D::Event* event = nullptr;
+        const animation::Event* event = nullptr;
+
+        // The time a clip that plays once ended at, for a pending end without an event.
+        float time = 0.0F;
     };
 
     // The events that the pools of every tree keep until `deliverEvents`, and the list that a delivery walks, which the next one reuses.
@@ -109,8 +112,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         void setTime(float value);
         [[nodiscard]] float getSpeed() const noexcept;
         void setSpeed(float value);
-        [[nodiscard]] ClipPlayer3D::Loop getLoop() const noexcept;
-        void setLoop(ClipPlayer3D::Loop value) noexcept;
+        [[nodiscard]] animation::Loop getLoop() const noexcept;
+        void setLoop(animation::Loop value) noexcept;
         [[nodiscard]] bool isPaused() const noexcept;
         void setPaused(bool value) noexcept;
 

@@ -47,7 +47,7 @@ class Clip3DBinding final {
     // The cursors of a sample from Lua, which every sample reuses.
     inline static std::vector<std::size_t> cursors;
 
-    [[nodiscard]] static std::vector<haylen::animation3d::Clip3D::Event> readEvents(lua_State* L, int index);
+    [[nodiscard]] static std::vector<haylen::animation::Event> readEvents(lua_State* L, int index);
 
     static int name(lua_State* L);
     static int duration(lua_State* L);

@@ -911,7 +911,7 @@ Animation DocumentParser::readAnimation(const core::Json& object, const std::str
         sampler.input = readIndex(entry, "input", samplerOwner, counts.accessors, "accessor");
         sampler.output = readIndex(entry, "output", samplerOwner, counts.accessors, "accessor");
         if (const std::optional<std::string> interpolation = readOptionalString(entry, "interpolation", samplerOwner)) {
-            const std::optional<Animation::Interpolation> found = FormatNames::Interpolations::fromName(*interpolation);
+            const std::optional<animation::Interpolation> found = FormatNames::Interpolations::fromName(*interpolation);
             if (!found) {
                 diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("interpolation", samplerOwner) + " holds \"" + *interpolation + "\", which is none of \"STEP\", \"LINEAR\" and \"CUBICSPLINE\"");
             }

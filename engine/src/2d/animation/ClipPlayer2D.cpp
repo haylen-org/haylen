@@ -1,0 +1,95 @@
+#include "haylen/2d/animation/ClipPlayer2D.hpp"
+
+#include <cmath>
+#include <format>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+#include "haylen/2d/animation/Pose2D.hpp"
+
+namespace haylen::animation2d {
+
+ClipPlayer2D::ClipPlayer2D(std::shared_ptr<const Skeleton2D> playedSkeleton, std::string_view name, const Options& options) : skeleton(std::move(playedSkeleton)), paused(options.paused) {
+    if (!skeleton) {
+        throw std::invalid_argument("A clip player needs the skeleton whose clip it plays.");
+    }
+
+    playhead.setLoop(options.loop);
+    setSpeed(options.speed);
+    setClip(name);
+    if (options.time) {
+        setTime(*options.time);
+    }
+}
+
+void ClipPlayer2D::setClip(std::string_view name) {
+    const Clip2D* found = skeleton->findClip(name);
+    if (found == nullptr) {
+        throw std::invalid_argument("The skeleton has no clip \"" + std::string(name) + "\".");
+    }
+
+    clip = found;
+    playhead.start(clip->duration);
+}
+
+void ClipPlayer2D::setTime(float value) {
+    if (!std::isfinite(value) || value < 0.0F || value > clip->duration) {
+        throw std::invalid_argument(std::format("The time {} lies outside the clip \"{}\", which lasts {} seconds.", value, clip->name, clip->duration));
+    }
+
+    playhead.setTime(value);
+}
+
+void ClipPlayer2D::setSpeed(float value) {
+    if (!std::isfinite(value)) {
+        throw std::invalid_argument(std::format("The speed of a clip player is a finite number, while it was given {}.", value));
+    }
+
+    playhead.setSpeed(value);
+}
+
+bool ClipPlayer2D::advance(float deltaSeconds) {
+    if (!std::isfinite(deltaSeconds) || deltaSeconds < 0.0F) {
+        throw std::invalid_argument(std::format("A clip player updates by a finite time step of zero or more seconds, while it was given {}.", deltaSeconds));
+    }
+
+    return !paused && playhead.move(deltaSeconds * playhead.getSpeed(), clip->events);
+}
+
+void ClipPlayer2D::update(float deltaSeconds) {
+    if (emitting) {
+        throw std::logic_error("A clip player cannot update from a listener of its own events.");
+    }
+
+    const bool completes = advance(deltaSeconds);
+    if (getPassed().empty() && !completes) {
+        return;
+    }
+
+    // A listener may set another clip or time, so the events and the end stay those of the clip that played them, read before the first listener runs.
+    const Clip2D* played = clip;
+    const float end = playhead.getTime();
+    reporting.assign(getPassed().begin(), getPassed().end());
+    emitting = true;
+    try {
+        for (const std::size_t event : reporting) {
+            eventFired.emit(played->events[event]);
+        }
+
+        if (completes) {
+            completed.emit({.time = end, .name = played->name});
+        }
+    } catch (...) {
+        emitting = false;
+        throw;
+    }
+
+    emitting = false;
+}
+
+void ClipPlayer2D::sample(Pose2D& pose, float weight) const {
+    clip->sample(pose, playhead.getTime(), weight);
+}
+
+} // namespace haylen::animation2d

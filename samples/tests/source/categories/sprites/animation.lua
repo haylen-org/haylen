@@ -21,8 +21,8 @@ Animation.feet = 0.97
 Animation.code = [[
 local grid = {frameWidth = 256, frameHeight = 256, cells = {17, 18, 19, 20, 21, 22}, loop = 'once'}
 animator:add('attack', animation2d.fromGrid(sheet, grid))
-animator:on('frame', function(name, frame) log.info('Frame ' .. frame .. ' of "' .. name .. '".') end)
-animator:on('complete', function(name) log.info('The clip "' .. name .. '" finished.') end)
+animator:on('frame', function(event) log.info('Frame ' .. event.frame .. ' of "' .. event.name .. '".') end)
+animator:on('complete', function(event) log.info('The clip "' .. event.name .. '" finished.') end)
 animator:play('attack', true)
 animator:queue('run')  -- Starts once the attack ends its pass.]]
 
@@ -40,19 +40,21 @@ function Animation:enter()
     self.landscape = Landscape()
     self.time = 0
     self.history = {}
-    self.hero = {sprite = graphics2d.newSprite(sheet, {scaleX = 1.15, scaleY = 1.15, layer = 2}), animator = animation2d.newAnimator()}
+    local hero = graphics2d.newSprite(sheet, {scaleX = 1.15, scaleY = 1.15, layer = 2})
+    self.hero = {sprite = hero, animator = animation2d.newSpriteAnimator(hero)}
     Animation.clips(self.hero.animator, sheet, 'loop')
     self.hero.animator:play('idle')
-    self.hero.animator:on('frame', function(name, frame)
-        if name == 'attack' and frame == 3 then
+    self.hero.animator:on('frame', function(event)
+        if event.name == 'attack' and event.frame == 3 then
             self:record('Frame 3 of "attack" lands the blow')
         end
     end, {owner = self})
-    self.hero.animator:on('complete', function(name) self:record('The clip "' .. name .. '" finished') end, {owner = self})
+    self.hero.animator:on('complete', function(event) self:record('The clip "' .. event.name .. '" finished') end, {owner = self})
 
     self.walkers = {}
     for index, loop in ipairs(Animation.loops) do
-        local entry = {sprite = graphics2d.newSprite(sheet, {scaleX = 0.62, scaleY = 0.62, layer = 2}), animator = animation2d.newAnimator()}
+        local sprite = graphics2d.newSprite(sheet, {scaleX = 0.62, scaleY = 0.62, layer = 2})
+        local entry = {sprite = sprite, animator = animation2d.newSpriteAnimator(sprite)}
         Animation.clips(entry.animator, sheet, loop.mode)
         entry.animator:play('run')
         self.walkers[index] = entry
@@ -104,11 +106,6 @@ function Animation:combo()
     self:record('Queued "run" and "idle"')
 end
 
-function Animation.advance(entry, dt)
-    entry.animator:update(dt)
-    entry.animator:apply(entry.sprite)
-end
-
 function Animation:resize(area)
     self.ground = area.height - Animation.groundHeight
 end
@@ -120,9 +117,9 @@ function Animation:update(dt)
     if pressed then
         self:play('attack')
     end
-    Animation.advance(self.hero, dt)
+    self.hero.animator:update(dt)
     for _, entry in ipairs(self.walkers) do
-        Animation.advance(entry, dt)
+        entry.animator:update(dt)
     end
 
     local animator = self.hero.animator

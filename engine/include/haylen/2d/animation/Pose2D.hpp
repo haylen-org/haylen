@@ -1,0 +1,127 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/2d/animation/Skeleton2D.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Transform2D.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::animation2d {
+
+// The state of one character of a skeleton: the local pose of each bone, the attachment, color and deform of each slot, the draw order, the skin, the targets and mixes of inverse kinematics, and the world transforms that `computeWorldTransforms` gives the bones. Clips sample into it, `Animator2D` mixes them, and `graphics2d::SkeletonRenderer2D` draws its slots.
+class Pose2D final {
+  public:
+    struct BonePose {
+        math::Vec2 position{};
+        float rotation = 0.0F;
+        math::Vec2 scale{1.0F, 1.0F};
+    };
+
+    struct SlotPose {
+        const Skeleton2D::Attachment* attachment = nullptr;
+        math::Color color = math::Color::white();
+
+        // The offsets a deform track gives the vertices of a mesh, two floats each, empty without a deform.
+        std::vector<float> deform;
+    };
+
+    // The parts of a pose that clips write, which a crossfade keeps a copy of to blend between two clips.
+    struct Snapshot {
+        std::vector<BonePose> bones;
+        std::vector<SlotPose> slots;
+        std::vector<std::size_t> drawOrder;
+        std::vector<float> ikMixes;
+    };
+
+    // Starts at the rest pose, with the world transforms computed. Throws `std::invalid_argument` without a skeleton.
+    explicit Pose2D(std::shared_ptr<const Skeleton2D> poseSkeleton);
+
+    [[nodiscard]] const Skeleton2D& getSkeleton() const noexcept {
+        return *skeleton;
+    }
+    [[nodiscard]] const std::shared_ptr<const Skeleton2D>& getSkeletonPointer() const noexcept {
+        return skeleton;
+    }
+
+    // Each throws `std::invalid_argument` for a name the skeleton lacks.
+    void setSkin(std::string_view name);
+    void setAttachment(std::string_view slot, std::string_view name);
+    [[nodiscard]] const std::string& getSkin() const noexcept;
+
+    // Makes an inverse kinematics constraint reach a point in the world instead of its target bone, until cleared, and sets the mix it starts every pose with, which its tracks change.
+    void setIkTarget(std::string_view constraint, math::Vec2 point);
+    void clearIkTarget(std::string_view constraint);
+    void setIkMix(std::string_view constraint, float value);
+
+    // Puts every bone, slot and constraint back at the rest pose of the skeleton.
+    void setRest();
+
+    // Composes the world transform of every bone from its local pose, then solves the constraints.
+    void computeWorldTransforms();
+
+    void save(Snapshot& snapshot) const;
+    void restore(const Snapshot& snapshot);
+
+    // Makes the pose the blend of the clips sampled into `from` and into this pose by the share `mix`, put over `base` by the share `weight`, where switches such as attachments come from the clip that holds more than half.
+    void blend(const Snapshot& base, const Snapshot& from, float mix, float weight);
+
+    // The world transform of a bone and its point, rotation and scale, as of the last `computeWorldTransforms`.
+    [[nodiscard]] const math::Transform2D& getBoneWorld(std::size_t bone) const noexcept {
+        return worlds[bone];
+    }
+    [[nodiscard]] std::optional<std::size_t> findBone(std::string_view name) const noexcept {
+        return skeleton->findBone(name);
+    }
+    [[nodiscard]] BonePose& getBonePose(std::size_t bone) noexcept {
+        return bones[bone];
+    }
+
+    // Returns the point attachment of a slot in the world, or nothing when the slot shows another kind.
+    [[nodiscard]] std::optional<math::Vec2> getPoint(std::string_view slot) const;
+
+    // The slots in the order they draw, and the attachment, color and deform each one shows.
+    [[nodiscard]] std::span<const std::size_t> getDrawOrder() const noexcept {
+        return drawOrder;
+    }
+    [[nodiscard]] const SlotPose& getSlotPose(std::size_t slot) const noexcept {
+        return slots[slot];
+    }
+
+    // The place of the root of the skeleton in the world, and a color that multiplies every slot.
+    math::Vec2 position{};
+    float rotation = 0.0F;
+    math::Vec2 scale{1.0F, 1.0F};
+    math::Color color = math::Color::white();
+
+  private:
+    friend class Clip2D;
+
+    [[nodiscard]] std::size_t findIkConstraint(std::string_view name) const;
+    void composeWorlds();
+    void solveIk(std::size_t constraint);
+    void solveTransform(const Skeleton2D::TransformConstraint& constraint);
+
+    // Turns a bone so its world angle becomes `worldAngle`, mixed by the share.
+    void aimBone(std::size_t bone, float worldAngle, float mix);
+    [[nodiscard]] float worldAngleOf(std::size_t bone) const noexcept;
+
+    std::shared_ptr<const Skeleton2D> skeleton;
+    std::size_t skin = 0;
+    std::vector<BonePose> bones;
+    std::vector<math::Transform2D> worlds;
+    std::vector<SlotPose> slots;
+    std::vector<std::size_t> drawOrder;
+    std::vector<float> ikMixes;
+    std::vector<float> ikRestMixes;
+    std::vector<bool> ikBends;
+    std::vector<std::optional<math::Vec2>> ikTargets;
+};
+
+} // namespace haylen::animation2d

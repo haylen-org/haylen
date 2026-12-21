@@ -18,7 +18,7 @@ function hero.new(quest, x)
     local self = setmetatable({quest = quest, x = x, y = quest.lane.ground, facing = 1, lift = 0, health = config.hero.health, cooldown = 0, resting = false}, hero)
     local art = quest.art.hero
     self.sprite = graphics2d.newSprite(art.texture, {scaleX = config.pixel / config.detail, scaleY = config.pixel / config.detail, layer = config.layer.hero})
-    self.animator = animation2d.newAnimator()
+    self.animator = animation2d.newSpriteAnimator(self.sprite)
     for _, name in ipairs({'idle', 'walk', 'attack', 'hurt'}) do
         self.animator:add(name, art[name])
     end
@@ -26,8 +26,8 @@ function hero.new(quest, x)
     self.animator.pivotX, self.animator.pivotY = 0.5, 1
 
     -- The second frame of the swing is the one where the blade reaches forward.
-    self.animator:on('frame', function(name, frame)
-        if name == 'attack' and frame == 2 then
+    self.animator:on('frame', function(event)
+        if event.name == 'attack' and event.frame == 2 then
             quest:heroStrikes()
         end
     end, {owner = quest.owner})
@@ -69,7 +69,6 @@ function hero:update(dt, lane)
     end
 
     self.animator:update(dt)
-    self.animator:apply(self.sprite)
 end
 
 function hero:hurt(damage)

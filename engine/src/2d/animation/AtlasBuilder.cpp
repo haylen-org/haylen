@@ -43,7 +43,7 @@ void AtlasBuilder::addAtlas(std::string_view prefix, const SpriteAtlas& atlas, s
     }
 
     for (const std::string& animationName : atlas.getAnimationNames()) {
-        const Animation& animation = atlas.getAnimation(animationName);
+        const SpriteAnimation2D& animation = atlas.getAnimation(animationName);
         std::vector<std::size_t> frameEntries;
         for (const SpriteFrame& frame : animation.frames) {
             const auto found = bySource.find({static_cast<int>(std::lround(frame.source.x)), static_cast<int>(std::lround(frame.source.y)), static_cast<int>(std::lround(frame.source.width)), static_cast<int>(std::lround(frame.source.height))});
@@ -233,7 +233,7 @@ AtlasBuilder::Packed AtlasBuilder::pack(const Options& options) const {
     }
 
     for (std::size_t index = 0; index < animations.size(); ++index) {
-        Animation animation = animations[index].second;
+        SpriteAnimation2D animation = animations[index].second;
         for (std::size_t frame = 0; frame < animation.frames.size(); ++frame) {
             const SpriteFrame& placed = packed.frames[animationEntries[index][frame]].second;
             animation.frames[frame].source = placed.source;

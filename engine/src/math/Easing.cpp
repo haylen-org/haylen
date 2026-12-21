@@ -207,47 +207,39 @@ float Easing::steps(float t, int count, StepPosition position) noexcept {
     return std::clamp(static_cast<float>(step) / static_cast<float>(jumps), 0.0F, 1.0F);
 }
 
-// Finds the curve parameter whose x is `t` with Newton steps, which converge fast on well-behaved curves, and falls back to bisection when the slope flattens.
 float Easing::cubicBezier(float t, float x1, float y1, float x2, float y2) noexcept {
-    t = Math::saturate(t);
-    x1 = Math::saturate(x1);
-    x2 = Math::saturate(x2);
+    const float parameter = solveCubicBezierTime(Math::saturate(t), Math::saturate(x1), Math::saturate(x2));
+    return bezierComponent(parameter, y1, y2);
+}
 
-    float u = t;
-    for (int iteration = 0; iteration < 8; ++iteration) {
-        const float error = bezierComponent(u, x1, x2) - t;
-        const float slope = bezierSlope(u, x1, x2);
-
-        if (std::fabs(error) < 1e-6F) {
-            return bezierComponent(u, y1, y2);
-        }
-
-        if (std::fabs(slope) < 1e-6F) {
-            break;
-        }
-
-        u -= error / slope;
-    }
-
+float Easing::solveCubicBezierTime(float x, float x1, float x2) noexcept {
+    constexpr int kIterations = 24;
+    constexpr float kPrecision = 1e-7F;
     float low = 0.0F;
     float high = 1.0F;
-    u = t;
-    for (int iteration = 0; iteration < 32; ++iteration) {
-        const float x = bezierComponent(u, x1, x2);
-        if (std::fabs(x - t) < 1e-6F) {
-            break;
+    float parameter = x;
+    for (int iteration = 0; iteration < kIterations; ++iteration) {
+        const float error = bezierComponent(parameter, x1, x2) - x;
+        if (std::fabs(error) <= kPrecision) {
+            return parameter;
         }
 
-        if (x < t) {
-            low = u;
+        if (error > 0.0F) {
+            high = parameter;
         } else {
-            high = u;
+            low = parameter;
         }
 
-        u = (low + high) * 0.5F;
+        const float slope = bezierSlope(parameter, x1, x2);
+        float next = slope > kPrecision ? parameter - error / slope : (low + high) * 0.5F;
+        if (next <= low || next >= high) {
+            next = (low + high) * 0.5F;
+        }
+
+        parameter = next;
     }
 
-    return bezierComponent(u, y1, y2);
+    return parameter;
 }
 
 std::optional<Easing::StepPosition> Easing::parseStepPosition(std::string_view text) noexcept {

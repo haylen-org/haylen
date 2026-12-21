@@ -26,7 +26,7 @@ function Walker:init(x, y, options)
     self.color = options.color
     local sheet = World.texture('sprites/sheets/walker.png')
     self.sprite = graphics2d.newSprite(sheet, {scaleX = Walker.scale, scaleY = Walker.scale, layer = 1, visibility = World.details})
-    self.animator = animation2d.newAnimator()
+    self.animator = animation2d.newSpriteAnimator(self.sprite)
     self.animator:add('idle', animation2d.fromGrid(sheet, {frameWidth = 256, frameHeight = 256, cells = {1, 2, 3, 4}, framesPerSecond = 6}))
     self.animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 256, frameHeight = 256, cells = {9, 10, 11, 12, 13, 14, 15, 16}, framesPerSecond = 14}))
     self.animator.pivotY = Walker.feet
@@ -134,7 +134,6 @@ function Walker:draw()
         graphics2d.drawShape({x - 46, y - 17, 92, 34}, {kind = 'ellipse', color = '#00000000', borderWidth = border, borderColor = self.color, layer = -1, visibility = World.details})
     end
     self.sprite.x, self.sprite.y = x, y
-    self.animator:apply(self.sprite)
     self.sprite:draw()
 end
 

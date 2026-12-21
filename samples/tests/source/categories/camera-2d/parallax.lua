@@ -33,7 +33,8 @@ function Parallax:init(entry)
     Parallax.super.init(self, entry)
     self.camera.anchor = 'center'
     local sheet = World.texture('sprites/sheets/walker.png')
-    self.walker = {x = 0, sprite = graphics2d.newSprite(sheet, {scaleX = 1, scaleY = 1, layer = 1}), animator = animation2d.newAnimator()}
+    local sprite = graphics2d.newSprite(sheet, {scaleX = 1, scaleY = 1, layer = 1})
+    self.walker = {x = 0, sprite = sprite, animator = animation2d.newSpriteAnimator(sprite)}
     self.walker.animator:add('idle', animation2d.fromGrid(sheet, {frameWidth = 256, frameHeight = 256, cells = {1, 2, 3, 4}, framesPerSecond = 6}))
     self.walker.animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 256, frameHeight = 256, cells = {9, 10, 11, 12, 13, 14, 15, 16}, framesPerSecond = 14}))
     self.walker.animator.pivotY = Walker.feet
@@ -120,7 +121,6 @@ function Parallax:draw(area)
     end
     local walker = self.walker
     walker.sprite.x, walker.sprite.y = walker.x, Parallax.ground + 40
-    walker.animator:apply(walker.sprite)
     walker.sprite:draw()
     for _, entry in ipairs(self.layers) do
         CameraTest.tag(entry.name, view.x + 24 * graphics2d.canvasUnitSize(), entry.y, {anchorX = 0})

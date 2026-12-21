@@ -91,7 +91,7 @@ void SpriteAtlas::readFrameSlice(const Document& slice) {
     }
 }
 
-Animation::Loop SpriteAtlas::readTagLoop(const Document& tag) {
+animation::Loop SpriteAtlas::readTagLoop(const Document& tag) {
     const std::string direction = tag.value("direction", std::string("forward"));
     if (direction != "forward" && direction != "reverse" && direction != "pingpong" && direction != "pingpong_reverse") {
         throw std::invalid_argument("The direction of a frame tag must be \"forward\", \"reverse\", \"pingpong\" or \"pingpong_reverse\", not \"" + direction + "\".");
@@ -104,13 +104,13 @@ Animation::Loop SpriteAtlas::readTagLoop(const Document& tag) {
     }
 
     if (repeats == 1) {
-        return Animation::Loop::Once;
+        return animation::Loop::Once;
     }
 
-    return direction.starts_with("pingpong") ? Animation::Loop::PingPong : Animation::Loop::Loop;
+    return direction.starts_with("pingpong") ? animation::Loop::PingPong : animation::Loop::Loop;
 }
 
-SpriteAtlas SpriteAtlas::assemble(graphics::Texture image, std::vector<std::pair<std::string, SpriteFrame>> frameList, std::vector<std::pair<std::string, Animation>> animationList) {
+SpriteAtlas SpriteAtlas::assemble(graphics::Texture image, std::vector<std::pair<std::string, SpriteFrame>> frameList, std::vector<std::pair<std::string, SpriteAnimation2D>> animationList) {
     if (!image.isValid()) {
         throw std::invalid_argument("A sprite atlas needs its texture.");
     }
@@ -224,7 +224,7 @@ SpriteAtlas SpriteAtlas::parse(const Document& document, graphics::Texture image
             throw std::out_of_range("A frame tag refers to frames that do not exist.");
         }
 
-        Animation animation{.texture = atlas.texture, .loop = readTagLoop(tag)};
+        SpriteAnimation2D animation{.texture = atlas.texture, .loop = readTagLoop(tag)};
         for (std::size_t index = from; index <= to; ++index) {
             animation.frames.push_back(atlas.frames.at(atlas.frameOrder[index]));
         }
@@ -261,7 +261,7 @@ bool SpriteAtlas::hasAnimation(std::string_view name) const {
     return animations.contains(name);
 }
 
-const Animation& SpriteAtlas::getAnimation(std::string_view name) const {
+const SpriteAnimation2D& SpriteAtlas::getAnimation(std::string_view name) const {
     const auto found = animations.find(name);
     if (found == animations.end()) {
         throw std::invalid_argument("The animation \"" + std::string(name) + "\" does not exist in this atlas.");
@@ -301,12 +301,12 @@ std::vector<std::string> SpriteAtlas::getSliceNames() const {
     return names;
 }
 
-Animation SpriteAtlas::animationFromFrames(const std::vector<std::string>& names, float framesPerSecond, Animation::Loop loop) const {
+SpriteAnimation2D SpriteAtlas::animationFromFrames(const std::vector<std::string>& names, float framesPerSecond, animation::Loop loop) const {
     if (names.empty() || framesPerSecond <= 0.0F) {
         throw std::invalid_argument("An atlas animation needs frames and a positive frame rate.");
     }
 
-    Animation animation{.texture = texture, .loop = loop};
+    SpriteAnimation2D animation{.texture = texture, .loop = loop};
     for (const std::string& name : names) {
         SpriteFrame copy = getFrame(name);
         copy.duration = 1.0F / framesPerSecond;

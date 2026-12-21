@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/math/Easing.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 
@@ -41,11 +42,11 @@ void Track3D::validate() {
 
     validateTimes();
     const bool onlySteps = type == Type::Boolean || type == Type::String;
-    if (onlySteps && interpolation != Interpolation::Step) {
+    if (onlySteps && interpolation != animation::Interpolation::Step) {
         fail(std::format("holds {} values, which change only by steps, so its interpolation is \"step\"", core::EnumNames<Type>::name(type)));
     }
 
-    if (type == Type::Quat && interpolation == Interpolation::Bezier) {
+    if (type == Type::Quat && interpolation == animation::Interpolation::Bezier) {
         fail("holds quaternions, which a Bezier curve cannot shape, so its interpolation is \"step\", \"linear\" or \"cubicSpline\"");
     }
 
@@ -152,7 +153,7 @@ void Track3D::validateValues() {
 }
 
 void Track3D::validateHandles() const {
-    if (interpolation != Interpolation::Bezier) {
+    if (interpolation != animation::Interpolation::Bezier) {
         if (!handles.empty()) {
             fail("holds Bezier handles, while only a Bezier track takes them");
         }
@@ -188,7 +189,7 @@ void Track3D::validateHandles() const {
 }
 
 std::size_t Track3D::getValueIndex(std::size_t key, Slot slot, std::size_t component) const noexcept {
-    const std::size_t slotIndex = interpolation == Interpolation::CubicSpline ? static_cast<std::size_t>(slot) : 0;
+    const std::size_t slotIndex = interpolation == animation::Interpolation::CubicSpline ? static_cast<std::size_t>(slot) : 0;
     return (key * getSlotCount() + slotIndex) * components + component;
 }
 
@@ -268,7 +269,7 @@ void Track3D::sample(float time, std::span<float> result, std::size_t& cursor) c
     }
 
     const std::size_t key = findKey(time, cursor);
-    if (key + 1 == times.size() || time <= times[key] || interpolation == Interpolation::Step || type == Type::String) {
+    if (key + 1 == times.size() || time <= times[key] || interpolation == animation::Interpolation::Step || type == Type::String) {
         writeKey(key, result);
         return;
     }
@@ -296,12 +297,12 @@ void Track3D::writeKey(std::size_t key, std::span<float> result) const noexcept 
 }
 
 void Track3D::sampleInterval(std::size_t key, float time, std::span<float> result) const {
-    if (interpolation == Interpolation::CubicSpline) {
+    if (interpolation == animation::Interpolation::CubicSpline) {
         sampleCubic(key, time, result);
         return;
     }
 
-    if (interpolation == Interpolation::Bezier) {
+    if (interpolation == animation::Interpolation::Bezier) {
         sampleBezier(key, time, result);
         return;
     }
@@ -359,45 +360,12 @@ void Track3D::sampleBezier(std::size_t key, float time, std::span<float> result)
     for (std::size_t component = 0; component < components; ++component) {
         const float* from = handles.data() + (key * components + component) * 4;
         const float* to = handles.data() + ((key + 1) * components + component) * 4;
-        const float parameter = solveBezier(share, from[2] / duration, 1.0F + to[0] / duration);
+        const float parameter = math::Easing::solveCubicBezierTime(share, from[2] / duration, 1.0F + to[0] / duration);
         const float rest = 1.0F - parameter;
         const float start = readSlot(key, Slot::Value, component);
         const float end = readSlot(key + 1, Slot::Value, component);
         result[component] = rest * rest * rest * start + 3.0F * rest * rest * parameter * (start + from[3]) + 3.0F * rest * parameter * parameter * (end + to[1]) + parameter * parameter * parameter * end;
     }
-}
-
-// The curve of time runs from 0 to 1 with its inner points at `outShare` and `inShare`, both within the segment, so it never goes back and one parameter reaches each share. Newton steps find it, with bisection inside the bracket whenever a step would leave it.
-float Track3D::solveBezier(float share, float outShare, float inShare) noexcept {
-    constexpr int kIterations = 24;
-    constexpr float kPrecision = 1e-7F;
-    float low = 0.0F;
-    float high = 1.0F;
-    float parameter = share;
-    for (int iteration = 0; iteration < kIterations; ++iteration) {
-        const float rest = 1.0F - parameter;
-        const float reached = 3.0F * rest * rest * parameter * outShare + 3.0F * rest * parameter * parameter * inShare + parameter * parameter * parameter;
-        const float error = reached - share;
-        if (std::abs(error) <= kPrecision) {
-            return parameter;
-        }
-
-        if (error > 0.0F) {
-            high = parameter;
-        } else {
-            low = parameter;
-        }
-
-        const float slope = 3.0F * rest * rest * outShare + 6.0F * rest * parameter * (inShare - outShare) + 3.0F * parameter * parameter * (1.0F - inShare);
-        float next = slope > kPrecision ? parameter - error / slope : (low + high) * 0.5F;
-        if (next <= low || next >= high) {
-            next = (low + high) * 0.5F;
-        }
-
-        parameter = next;
-    }
-
-    return parameter;
 }
 
 void Track3D::cubicDerivative(float time, std::span<float> result) const {
@@ -417,7 +385,7 @@ void Track3D::cubicDerivative(float time, std::span<float> result) const {
     }
 }
 
-Track3D Track3D::withKeys(std::vector<float> keyTimes, std::vector<float> keyValues, std::vector<float> keyHandles, std::vector<std::string> keyStrings, Interpolation keyInterpolation) const {
+Track3D Track3D::withKeys(std::vector<float> keyTimes, std::vector<float> keyValues, std::vector<float> keyHandles, std::vector<std::string> keyStrings, animation::Interpolation keyInterpolation) const {
     return Track3D({.target = target, .property = property, .type = type, .interpolation = keyInterpolation, .times = std::move(keyTimes), .values = std::move(keyValues), .handles = std::move(keyHandles), .strings = std::move(keyStrings)});
 }
 
@@ -451,7 +419,7 @@ Track3D Track3D::withKeyAt(float time) const {
     std::vector<float> value(components);
     sample(time, value, cursor);
     std::vector<float> inserted;
-    if (interpolation == Interpolation::CubicSpline) {
+    if (interpolation == animation::Interpolation::CubicSpline) {
         std::vector<float> slope(components);
         cubicDerivative(time, slope);
         inserted.insert(inserted.end(), slope.begin(), slope.end());
@@ -464,7 +432,7 @@ Track3D Track3D::withKeyAt(float time) const {
     std::vector<float> keyValues = getValues();
     keyValues.insert(keyValues.begin() + static_cast<std::ptrdiff_t>(place * getColumnCount()), inserted.begin(), inserted.end());
     std::vector<float> keyHandles = handles;
-    if (interpolation == Interpolation::Bezier) {
+    if (interpolation == animation::Interpolation::Bezier) {
         keyHandles.insert(keyHandles.begin() + static_cast<std::ptrdiff_t>(place * components * 4), components * 4, 0.0F);
     }
 
@@ -473,11 +441,11 @@ Track3D Track3D::withKeyAt(float time) const {
         const std::size_t neighbor = place == 0 ? 1 : place - 1;
         const Slot facing = place == 0 ? Slot::In : Slot::Out;
         for (std::size_t component = 0; component < components; ++component) {
-            if (interpolation == Interpolation::CubicSpline) {
+            if (interpolation == animation::Interpolation::CubicSpline) {
                 keyValues[(neighbor * 3 + static_cast<std::size_t>(facing)) * components + component] = 0.0F;
             }
 
-            if (interpolation == Interpolation::Bezier) {
+            if (interpolation == animation::Interpolation::Bezier) {
                 float* handle = keyHandles.data() + (neighbor * components + component) * 4 + (place == 0 ? 0 : 2);
                 handle[0] = 0.0F;
                 handle[1] = 0.0F;
@@ -485,7 +453,7 @@ Track3D Track3D::withKeyAt(float time) const {
         }
     }
 
-    if (interpolation != Interpolation::Bezier || !inside) {
+    if (interpolation != animation::Interpolation::Bezier || !inside) {
         return withKeys(std::move(keyTimes), std::move(keyValues), std::move(keyHandles), {}, interpolation);
     }
 
@@ -500,7 +468,7 @@ Track3D Track3D::withKeyAt(float time) const {
         const float endTime = times[key + 1];
         const float endValue = readSlot(key + 1, Slot::Value, component);
         const std::array<float, 8> points{startTime, startValue, startTime + from[2], startValue + from[3], endTime + to[0], endValue + to[1], endTime, endValue};
-        const float parameter = solveBezier((time - startTime) / duration, from[2] / duration, 1.0F + to[0] / duration);
+        const float parameter = math::Easing::solveCubicBezierTime((time - startTime) / duration, from[2] / duration, 1.0F + to[0] / duration);
         std::array<float, 2> first{};
         std::array<float, 2> second{};
         std::array<float, 2> third{};
@@ -549,7 +517,7 @@ Track3D Track3D::trimmed(float start, float end) const {
 
     std::vector<float> keyValues(split.values.begin() + static_cast<std::ptrdiff_t>(first * columns), split.values.begin() + static_cast<std::ptrdiff_t>((last + 1) * columns));
     std::vector<float> keyHandles;
-    if (interpolation == Interpolation::Bezier) {
+    if (interpolation == animation::Interpolation::Bezier) {
         keyHandles.assign(split.handles.begin() + static_cast<std::ptrdiff_t>(first * components * 4), split.handles.begin() + static_cast<std::ptrdiff_t>((last + 1) * components * 4));
     }
 
@@ -622,7 +590,7 @@ Track3D Track3D::resampled(float framesPerSecond, float start, float end) const 
         }
     }
 
-    const Interpolation keyInterpolation = interpolation == Interpolation::Step ? Interpolation::Step : Interpolation::Linear;
+    const animation::Interpolation keyInterpolation = interpolation == animation::Interpolation::Step ? animation::Interpolation::Step : animation::Interpolation::Linear;
     return withKeys(std::move(keyTimes), std::move(keyValues), {}, std::move(keyStrings), keyInterpolation);
 }
 
@@ -632,12 +600,12 @@ Track3D Track3D::optimized(float tolerance) const {
     }
 
     switch (interpolation) {
-    case Interpolation::Step:
+    case animation::Interpolation::Step:
         return optimizedSteps(tolerance);
-    case Interpolation::Linear:
+    case animation::Interpolation::Linear:
         return optimizedLines(tolerance);
-    case Interpolation::CubicSpline:
-    case Interpolation::Bezier:
+    case animation::Interpolation::CubicSpline:
+    case animation::Interpolation::Bezier:
         break;
     }
 
@@ -650,7 +618,7 @@ Track3D Track3D::optimized(float tolerance) const {
         keyValues[getValueIndex(0, Slot::Value, component)] = readSlot(0, Slot::Value, component);
     }
 
-    const std::vector<float> keyHandles = interpolation == Interpolation::Bezier ? std::vector<float>(components * 4, 0.0F) : std::vector<float>{};
+    const std::vector<float> keyHandles = interpolation == animation::Interpolation::Bezier ? std::vector<float>(components * 4, 0.0F) : std::vector<float>{};
     return withKeys({times.front()}, std::move(keyValues), keyHandles, {}, interpolation);
 }
 
@@ -663,11 +631,11 @@ bool Track3D::isConstant(float tolerance) const {
 
     for (std::size_t key = 0; key < times.size(); ++key) {
         for (std::size_t component = 0; component < components; ++component) {
-            if (interpolation == Interpolation::CubicSpline && (std::abs(readSlot(key, Slot::In, component)) > tolerance || std::abs(readSlot(key, Slot::Out, component)) > tolerance)) {
+            if (interpolation == animation::Interpolation::CubicSpline && (std::abs(readSlot(key, Slot::In, component)) > tolerance || std::abs(readSlot(key, Slot::Out, component)) > tolerance)) {
                 return false;
             }
 
-            if (interpolation == Interpolation::Bezier) {
+            if (interpolation == animation::Interpolation::Bezier) {
                 const float* handle = handles.data() + (key * components + component) * 4;
                 if (std::abs(handle[1]) > tolerance || std::abs(handle[3]) > tolerance) {
                     return false;
@@ -786,7 +754,7 @@ Track3D Track3D::optimizedLines(float tolerance) const {
 }
 
 Track3D Track3D::quantized() const {
-    if (type == Type::Boolean || type == Type::String || interpolation == Interpolation::Bezier) {
+    if (type == Type::Boolean || type == Type::String || interpolation == animation::Interpolation::Bezier) {
         std::string message = std::format("{} cannot be quantized, since only numbers that interpolate by steps, lines or cubic splines can.", describe());
         message.front() = 'T';
         throw std::invalid_argument(message);

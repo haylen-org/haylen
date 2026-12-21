@@ -24,7 +24,7 @@ Clip3D::Clip3D(Description description) : name(std::move(description.name)), tra
         end = std::max(end, track.getEndTime());
     }
 
-    for (const Event& event : events) {
+    for (const animation::Event& event : events) {
         if (!std::isfinite(event.time) || event.time < 0.0F) {
             throw std::invalid_argument(std::format("The clip \"{}\" has the event \"{}\" at {} seconds, while events come at finite times of zero or more seconds.", name, event.name, event.time));
         }
@@ -36,7 +36,7 @@ Clip3D::Clip3D(Description description) : name(std::move(description.name)), tra
         end = std::max(end, event.time);
     }
 
-    std::ranges::stable_sort(events, {}, &Event::time);
+    std::ranges::stable_sort(events, {}, &animation::Event::time);
     duration = description.duration.value_or(end);
     if (!std::isfinite(duration) || duration < end) {
         throw std::invalid_argument(std::format("The clip \"{}\" lasts {} seconds, while its keys and events run until {} seconds.", name, duration, end));
@@ -68,7 +68,7 @@ Clip3D Clip3D::fromMorphSequence(const MorphSequence& sequence) {
         values[key * sequence.targetCount + key % sequence.targetCount] = 1.0F;
     }
 
-    Track3D track({.target = sequence.target, .property = "weights", .type = Track3D::Type::Weights, .interpolation = Track3D::Interpolation::Linear, .times = std::move(times), .values = std::move(values)});
+    Track3D track({.target = sequence.target, .property = "weights", .type = Track3D::Type::Weights, .interpolation = animation::Interpolation::Linear, .times = std::move(times), .values = std::move(values)});
     std::vector<Track3D> sequenceTracks;
     sequenceTracks.push_back(std::move(track));
     return Clip3D({.name = sequence.name, .tracks = std::move(sequenceTracks)});
@@ -126,8 +126,8 @@ Clip3D Clip3D::trimmed(float start, float end) const {
         parts.push_back(track.trimmed(start, end));
     }
 
-    std::vector<Event> kept;
-    for (const Event& event : events) {
+    std::vector<animation::Event> kept;
+    for (const animation::Event& event : events) {
         if (event.time >= start && event.time <= end) {
             kept.push_back({.time = event.time - start, .name = event.name, .data = event.data});
         }
@@ -150,8 +150,8 @@ Clip3D Clip3D::joined(const Clip3D& next) const {
         }
     }
 
-    std::vector<Event> joinedEvents = events;
-    for (const Event& event : next.events) {
+    std::vector<animation::Event> joinedEvents = events;
+    for (const animation::Event& event : next.events) {
         joinedEvents.push_back({.time = event.time + duration, .name = event.name, .data = event.data});
     }
 
@@ -162,7 +162,7 @@ Clip3D Clip3D::resampled(float framesPerSecond) const {
     std::vector<Track3D> resampledTracks;
     resampledTracks.reserve(tracks.size());
     for (const Track3D& track : tracks) {
-        resampledTracks.push_back(track.getInterpolation() == Track3D::Interpolation::Step ? track : track.resampled(framesPerSecond, 0.0F, duration));
+        resampledTracks.push_back(track.getInterpolation() == animation::Interpolation::Step ? track : track.resampled(framesPerSecond, 0.0F, duration));
     }
 
     return Clip3D({.name = name, .tracks = std::move(resampledTracks), .events = events, .duration = duration});
@@ -184,7 +184,7 @@ Clip3D Clip3D::compressed(float tolerance) const {
     std::vector<Track3D> compressedTracks;
     compressedTracks.reserve(fewer.tracks.size());
     for (const Track3D& track : fewer.tracks) {
-        const bool numbers = track.getType() != Track3D::Type::Boolean && track.getType() != Track3D::Type::String && track.getInterpolation() != Track3D::Interpolation::Bezier;
+        const bool numbers = track.getType() != Track3D::Type::Boolean && track.getType() != Track3D::Type::String && track.getInterpolation() != animation::Interpolation::Bezier;
         if (!numbers) {
             compressedTracks.push_back(track);
             continue;

@@ -14,6 +14,7 @@
 #include "haylen/3d/gltf/Camera.hpp"
 #include "haylen/3d/gltf/Material.hpp"
 #include "haylen/3d/gltf/Sampler.hpp"
+#include "haylen/animation/Interpolation.hpp"
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::gltf {
@@ -44,7 +45,7 @@ class FormatNames final {
     };
 
     // The interpolations of the samplers of animations, such as `CUBICSPLINE`.
-    class Interpolations final : public core::EnumTable<Animation::Interpolation, Interpolations> {
+    class Interpolations final : public core::EnumTable<animation::Interpolation, Interpolations> {
       public:
         static constexpr std::array<Entry, 3> kNames{{{"STEP", Value::Step}, {"LINEAR", Value::Linear}, {"CUBICSPLINE", Value::CubicSpline}}};
     };

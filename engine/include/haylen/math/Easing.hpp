@@ -70,6 +70,9 @@ class Easing final {
     // Evaluates the CSS cubic Bézier curve through (0, 0), (x1, y1), (x2, y2) and (1, 1) at `t` clamped to [0, 1]. The x coordinates are clamped to [0, 1] like CSS requires.
     [[nodiscard]] static float cubicBezier(float t, float x1, float y1, float x2, float y2) noexcept;
 
+    // Returns the parameter at which the time of a cubic Bézier curve from 0 to 1, whose inner points lie at the times `x1` and `x2` within [0, 1], reaches `x`, which is the one solver of every Bézier curve of the engine, the easings and the keys of animation tracks alike. Newton steps find it, inside an interval around the answer that every step narrows, with a bisection of that interval whenever a step would leave it, so it converges on any curve.
+    [[nodiscard]] static float solveCubicBezierTime(float x, float x1, float x2) noexcept;
+
     // Resolves names such as `linear`, `quadOut` or `elasticInOut`.
     [[nodiscard]] static std::optional<Type> parse(std::string_view text) noexcept;
     [[nodiscard]] static std::string_view name(Type curve) noexcept;

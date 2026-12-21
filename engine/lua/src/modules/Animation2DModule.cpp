@@ -3,8 +3,8 @@
 #include <memory>
 
 #include "2d/animation/Animation2DBinding.hpp"
-#include "2d/animation/SkeletonBinding.hpp"
-#include "haylen/2d/animation/SkeletonData.hpp"
+#include "2d/animation/Skeleton2DBinding.hpp"
+#include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -23,8 +23,8 @@ void Animation2DModule::install(haylen::core::Engine& engine, lua_State* L) {
     assets.addPusher<std::shared_ptr<haylen::animation2d::SpriteAtlas>>("spriteAtlas2d", [](lua_State* state, const std::shared_ptr<haylen::animation2d::SpriteAtlas>& asset) {
         lua::Stack::push(state, asset);
     });
-    assets.addPusher<std::shared_ptr<haylen::animation2d::SkeletonData>>("skeleton2d", [](lua_State* state, const std::shared_ptr<haylen::animation2d::SkeletonData>& asset) {
-        lua::animation2d::SkeletonBinding::pushData(state, asset);
+    assets.addPusher<std::shared_ptr<haylen::animation2d::Skeleton2D>>("skeleton2d", [](lua_State* state, const std::shared_ptr<haylen::animation2d::Skeleton2D>& asset) {
+        lua::animation2d::Skeleton2DBinding::push(state, asset);
     });
     // clang-format on
 }

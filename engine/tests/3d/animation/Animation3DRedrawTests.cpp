@@ -78,7 +78,7 @@ TEST_F(Animation3DRedrawTest, DrawsWhileAnAnimatorPlays) {
 
 TEST_F(Animation3DRedrawTest, DrawsWhileAClipPlayerOrAPoseBatchMoves) {
     animation3d::Animation3DPlugin& plugin = app.engine().getService<animation3d::Animation3DPlugin>();
-    auto player = std::make_shared<ClipPlayer3D>(raise(), ClipPlayer3D::Options{.loop = ClipPlayer3D::Loop::Once});
+    auto player = std::make_shared<ClipPlayer3D>(raise(), ClipPlayer3D::Options{.loop = animation::Loop::Once});
     plugin.track(player);
     EXPECT_EQ(drawn(10), 10U);
     player->update(2.0F);

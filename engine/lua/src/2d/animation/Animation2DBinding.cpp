@@ -1,36 +1,30 @@
 #include "2d/animation/Animation2DBinding.hpp"
 
 #include <memory>
-#include <optional>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 #include "2d/animation/AnimatedBatchBinding.hpp"
+#include "2d/animation/Animator2DBinding.hpp"
 #include "2d/animation/AtlasBuilderBinding.hpp"
 #include "2d/animation/ChainBinding.hpp"
-#include "2d/animation/SkeletonBinding.hpp"
-#include "2d/animation/StateGraphBinding.hpp"
-#include "haylen/2d/animation/Animation.hpp"
-#include "haylen/2d/animation/Animation2DPlugin.hpp"
-#include "haylen/2d/animation/Animator.hpp"
+#include "2d/animation/ClipPlayer2DBinding.hpp"
+#include "2d/animation/Pose2DBinding.hpp"
+#include "2d/animation/Skeleton2DBinding.hpp"
+#include "2d/animation/SpriteAnimator2DBinding.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
-#include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
-#include "haylen/lua/ObjectEvents.hpp"
 #include "haylen/lua/Options.hpp"
-#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "nodes/ComponentBinding.hpp"
 
 namespace haylen::lua::animation2d {
 
@@ -47,7 +41,7 @@ int Animation2DBinding::fromGrid(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kGridFields});
 
-    haylen::animation2d::Animation::GridOptions options;
+    haylen::animation2d::SpriteAnimation2D::GridOptions options;
     fields.read("frameWidth", options.frameSize.x);
     fields.read("frameHeight", options.frameSize.y);
     fields.read("loop", options.loop);
@@ -62,13 +56,13 @@ int Animation2DBinding::fromGrid(lua_State* L) {
         options.cells.push_back(cell - 1);
     }
 
-    lua::Userdata::emplace<haylen::animation2d::Animation>(L, haylen::animation2d::Animation::fromGrid(std::move(texture), options));
+    lua::Userdata::emplace<haylen::animation2d::SpriteAnimation2D>(L, haylen::animation2d::SpriteAnimation2D::fromGrid(std::move(texture), options));
     return 1;
 }
 
 // Builds an animation from frames with `fromFrames(texture, {frame, ...}, {framesPerSecond, loop})`, where a frame is a source rectangle or a table with its source and data.
 int Animation2DBinding::fromFrames(lua_State* L) {
-    haylen::animation2d::Animation animation{.texture = lua::Stack::read<haylen::graphics::Texture>(L, 1)};
+    haylen::animation2d::SpriteAnimation2D animation{.texture = lua::Stack::read<haylen::graphics::Texture>(L, 1)};
     luaL_checktype(L, 2, LUA_TTABLE);
     float fps = 10.0F;
     if (!lua_isnoneornil(L, 3)) {
@@ -87,7 +81,7 @@ int Animation2DBinding::fromFrames(lua_State* L) {
     }
 
     animation.validate();
-    lua::Userdata::emplace<haylen::animation2d::Animation>(L, std::move(animation));
+    lua::Userdata::emplace<haylen::animation2d::SpriteAnimation2D>(L, std::move(animation));
     return 1;
 }
 
@@ -208,36 +202,28 @@ void Animation2DBinding::pushFrame(lua_State* L, const haylen::animation2d::Spri
     lua_setfield(L, -2, "events");
 }
 
-haylen::graphics2d::Sprite Animation2DBinding::readSprite(lua_State* L, int index) {
-    if (const haylen::nodes::Component* component = lua::Userdata::test<haylen::nodes::Component>(L, index)) {
-        return lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getSprite(*component);
-    }
-
-    return lua::Userdata::check<haylen::graphics2d::Sprite>(L, index);
-}
-
 int Animation2DBinding::animationDuration(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animation>(L, 1).getDuration());
+    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1).getDuration());
     return 1;
 }
 
 int Animation2DBinding::animationCycleDuration(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animation>(L, 1).getCycleDuration());
+    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1).getCycleDuration());
     return 1;
 }
 
 int Animation2DBinding::animationFrameCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animation>(L, 1).frames.size());
+    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1).frames.size());
     return 1;
 }
 
 int Animation2DBinding::animationTexture(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animation>(L, 1).texture);
+    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1).texture);
     return 1;
 }
 
 int Animation2DBinding::animationFrame(lua_State* L) {
-    const haylen::animation2d::Animation& animation = lua::Userdata::check<haylen::animation2d::Animation>(L, 1);
+    const haylen::animation2d::SpriteAnimation2D& animation = lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1);
     const lua_Integer index = luaL_checkinteger(L, 2);
     luaL_argcheck(L, index >= 1 && static_cast<std::size_t>(index) <= animation.frames.size(), 2, "frame index out of range");
     lua::Stack::push(L, animation.frames[static_cast<std::size_t>(index - 1)].source);
@@ -245,12 +231,12 @@ int Animation2DBinding::animationFrame(lua_State* L) {
 }
 
 int Animation2DBinding::animationFrameAt(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animation>(L, 1).frameAt(lua::Stack::read<float>(L, 2)) + 1);
+    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1).frameAt(lua::Stack::read<float>(L, 2)) + 1);
     return 1;
 }
 
 int Animation2DBinding::animationFrameData(lua_State* L) {
-    const haylen::animation2d::Animation& animation = lua::Userdata::check<haylen::animation2d::Animation>(L, 1);
+    const haylen::animation2d::SpriteAnimation2D& animation = lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1);
     const lua_Integer index = luaL_checkinteger(L, 2);
     luaL_argcheck(L, index >= 1 && static_cast<std::size_t>(index) <= animation.frames.size(), 2, "frame index out of range");
     pushFrame(L, animation.frames[static_cast<std::size_t>(index - 1)]);
@@ -258,7 +244,7 @@ int Animation2DBinding::animationFrameData(lua_State* L) {
 }
 
 int Animation2DBinding::animationAddEvent(lua_State* L) {
-    haylen::animation2d::Animation& animation = lua::Userdata::check<haylen::animation2d::Animation>(L, 1);
+    haylen::animation2d::SpriteAnimation2D& animation = lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1);
     const lua_Integer index = luaL_checkinteger(L, 2);
     luaL_argcheck(L, index >= 1 && static_cast<std::size_t>(index) <= animation.frames.size(), 2, "frame index out of range");
     animation.addEvent(static_cast<std::size_t>(index - 1), lua::Stack::read<std::string>(L, 3));
@@ -266,218 +252,7 @@ int Animation2DBinding::animationAddEvent(lua_State* L) {
 }
 
 int Animation2DBinding::animationCountsTicks(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animation>(L, 1).countsTicks());
-    return 1;
-}
-
-int Animation2DBinding::newAnimator(lua_State* L) {
-    const auto animator = std::make_shared<haylen::animation2d::Animator>();
-    lua::Runtime::getEngine(L).getService<haylen::animation2d::Animation2DPlugin>().track(animator);
-    lua::Userdata::emplace<haylen::animation2d::Animator>(L, animator);
-    const int animatorIndex = lua_gettop(L);
-    lua::Userdata::emplace<lua::ObjectEvents>(L, "animator", std::type_identity<AnimatorEvent>{});
-    lua::Userdata::setField(L, animatorIndex, "events", -1);
-    lua_pop(L, 1);
-    return 1;
-}
-
-int Animation2DBinding::animatorAdd(lua_State* L) {
-    lua::Userdata::check<haylen::animation2d::Animator>(L, 1).add(lua::Stack::read<std::string>(L, 2), lua::Stack::read<haylen::animation2d::Animation>(L, 3));
-    return 0;
-}
-
-int Animation2DBinding::animatorPlay(lua_State* L) {
-    lua::Userdata::check<haylen::animation2d::Animator>(L, 1).play(lua::Stack::read<std::string_view>(L, 2), lua_toboolean(L, 3) != 0);
-    return 0;
-}
-
-int Animation2DBinding::animatorQueue(lua_State* L) {
-    lua::Userdata::check<haylen::animation2d::Animator>(L, 1).queue(lua::Stack::read<std::string_view>(L, 2));
-    return 0;
-}
-
-int Animation2DBinding::animatorClearQueue(lua_State* L) {
-    lua::Userdata::check<haylen::animation2d::Animator>(L, 1).clearQueue();
-    return 0;
-}
-
-int Animation2DBinding::animatorQueuedCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getQueuedCount());
-    return 1;
-}
-
-int Animation2DBinding::animatorStop(lua_State* L) {
-    lua::Userdata::check<haylen::animation2d::Animator>(L, 1).stop();
-    return 0;
-}
-
-// Moves the current animation to a time with `animator:seek(time)` and shows its frame there, without callbacks.
-int Animation2DBinding::animatorSeek(lua_State* L) {
-    lua::Userdata::check<haylen::animation2d::Animator>(L, 1).seek(lua::Stack::read<float>(L, 2));
-    return 0;
-}
-
-int Animation2DBinding::animatorHas(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animator>(L, 1).has(lua::Stack::read<std::string_view>(L, 2)));
-    return 1;
-}
-
-int Animation2DBinding::animatorAnimation(lua_State* L) {
-    lua::Userdata::emplace<haylen::animation2d::Animation>(L, lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getAnimation(lua::Stack::read<std::string_view>(L, 2)));
-    return 1;
-}
-
-void Animation2DBinding::dispatchFrame(lua_State* L, haylen::lua::ObjectEvents& events, std::string_view animation, std::size_t frame) {
-    if (!events.isHeard(AnimatorEvent::Frame)) {
-        return;
-    }
-
-    lua::Stack::push(L, animation);
-    lua::Stack::push(L, frame + 1);
-    events.dispatch(L, AnimatorEvent::Frame, 2);
-}
-
-void Animation2DBinding::dispatchEvent(lua_State* L, haylen::lua::ObjectEvents& events, std::string_view animation, std::string_view event, std::size_t frame) {
-    if (!events.isHeard(AnimatorEvent::Event)) {
-        return;
-    }
-
-    lua::Stack::push(L, animation);
-    lua::Stack::push(L, event);
-    lua::Stack::push(L, frame + 1);
-    events.dispatch(L, AnimatorEvent::Event, 3);
-}
-
-void Animation2DBinding::dispatchComplete(lua_State* L, haylen::lua::ObjectEvents& events, std::string_view animation) {
-    if (!events.isHeard(AnimatorEvent::Complete)) {
-        return;
-    }
-
-    lua::Stack::push(L, animation);
-    events.dispatch(L, AnimatorEvent::Complete, 1);
-}
-
-// The events live in the user value of the animator, which stays on the stack while it advances.
-template <typename Advance> void Animation2DBinding::advance(lua_State* L, Advance&& body) {
-    haylen::animation2d::Animator& animator = lua::Userdata::check<haylen::animation2d::Animator>(L, 1);
-    lua::Userdata::pushField(L, 1, "events");
-    lua::ObjectEvents& events = lua::Userdata::check<lua::ObjectEvents>(L, -1);
-
-    struct CallbackScope {
-        haylen::animation2d::Animator& animator;
-        ~CallbackScope() {
-            animator.onFrame = {};
-            animator.onEvent = {};
-            animator.onComplete = {};
-        }
-    } scope{animator};
-
-    animator.onFrame = [L, &events](std::string_view name, std::size_t frame) { dispatchFrame(L, events, name, frame); };
-    animator.onEvent = [L, &events](std::string_view name, std::string_view event, std::size_t frame) { dispatchEvent(L, events, name, event, frame); };
-    animator.onComplete = [L, &events](std::string_view name) { dispatchComplete(L, events, name); };
-    body(animator);
-}
-
-int Animation2DBinding::animatorUpdate(lua_State* L) {
-    const float delta = lua::Stack::read<float>(L, 2);
-    advance(L, [delta](haylen::animation2d::Animator& animator) { animator.update(delta); });
-    return 0;
-}
-
-int Animation2DBinding::animatorStep(lua_State* L) {
-    const lua_Integer ticks = lua_isnoneornil(L, 2) ? 1 : luaL_checkinteger(L, 2);
-    luaL_argcheck(L, ticks >= 0, 2, "ticks must not be negative");
-    advance(L, [ticks](haylen::animation2d::Animator& animator) { animator.step(static_cast<std::uint32_t>(ticks)); });
-    return 0;
-}
-
-int Animation2DBinding::animatorBox(lua_State* L) {
-    const haylen::animation2d::SpriteFrame* shown = lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getShownFrame();
-    const std::optional<haylen::math::Rect2D> box = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getBox(lua::Stack::read<std::string_view>(L, 2), readSprite(L, 3)) : std::nullopt;
-    if (!box) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    lua::Stack::push(L, *box);
-    return 1;
-}
-
-int Animation2DBinding::animatorPoint(lua_State* L) {
-    const haylen::animation2d::SpriteFrame* shown = lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getShownFrame();
-    const std::optional<haylen::math::Vec2> point = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getPoint(lua::Stack::read<std::string_view>(L, 2), readSprite(L, 3)) : std::nullopt;
-    if (!point) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    lua::Stack::push(L, point->x);
-    lua::Stack::push(L, point->y);
-    return 2;
-}
-
-// Applies the frame to a sprite, or to the sprite of a `sprite2d` component of a node.
-int Animation2DBinding::animatorApply(lua_State* L) {
-    const haylen::animation2d::Animator& animator = lua::Userdata::check<haylen::animation2d::Animator>(L, 1);
-    const haylen::nodes::Component* component = lua::Userdata::test<haylen::nodes::Component>(L, 2);
-    haylen::graphics2d::Sprite* target = component != nullptr ? nullptr : &lua::Userdata::check<haylen::graphics2d::Sprite>(L, 2);
-    const haylen::animation2d::SpriteFrame* shown = animator.getShownFrame();
-    if (shown == nullptr) {
-        return 0;
-    }
-
-    const haylen::graphics2d::AtlasRegion2D region(*shown);
-    const haylen::graphics::Texture& texture = animator.getAnimation(animator.getCurrent()).texture;
-    if (component != nullptr) {
-        const haylen::graphics2d::Graphics2DPlugin& graphics = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>();
-        haylen::graphics2d::Sprite sprite = graphics.getSprite(*component);
-        region.apply(sprite, texture, animator.pivot);
-        graphics.setSprite(*component, sprite);
-        return 0;
-    }
-
-    region.apply(*target, texture, animator.pivot);
-    return 0;
-}
-
-int Animation2DBinding::animatorCurrent(lua_State* L) {
-    const std::string& current = lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getCurrent();
-    if (current.empty()) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    lua::Stack::push(L, current);
-    return 1;
-}
-
-int Animation2DBinding::animatorFrame(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getFrame() + 1);
-    return 1;
-}
-
-int Animation2DBinding::animatorTime(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getTime());
-    return 1;
-}
-
-int Animation2DBinding::animatorPlaying(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animator>(L, 1).isPlaying());
-    return 1;
-}
-
-int Animation2DBinding::animatorFinished(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::Animator>(L, 1).isFinished());
-    return 1;
-}
-
-// Listens with `on(event, listener[, {owner}])` and returns the connection, which ends with the owner or the default owner.
-int Animation2DBinding::animatorOn(lua_State* L) {
-    (void)lua::Userdata::check<haylen::animation2d::Animator>(L, 1);
-    lua::Userdata::pushField(L, 1, "events");
-    lua::ObjectEvents& events = lua::Userdata::check<lua::ObjectEvents>(L, -1);
-    lua_pop(L, 1);
-    events.connect(L, 2);
+    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1).countsTicks());
     return 1;
 }
 
@@ -522,7 +297,7 @@ int Animation2DBinding::atlasFrame(lua_State* L) {
 }
 
 int Animation2DBinding::atlasAnimation(lua_State* L) {
-    lua::Userdata::emplace<haylen::animation2d::Animation>(L, lua::Userdata::check<haylen::animation2d::SpriteAtlas>(L, 1).getAnimation(lua::Stack::read<std::string_view>(L, 2)));
+    lua::Userdata::emplace<haylen::animation2d::SpriteAnimation2D>(L, lua::Userdata::check<haylen::animation2d::SpriteAtlas>(L, 1).getAnimation(lua::Stack::read<std::string_view>(L, 2)));
     return 1;
 }
 
@@ -557,7 +332,7 @@ int Animation2DBinding::atlasAnimationFromFrames(lua_State* L) {
     const haylen::animation2d::SpriteAtlas& atlas = lua::Userdata::check<haylen::animation2d::SpriteAtlas>(L, 1);
     const std::vector<std::string> names = lua::Stack::read<std::vector<std::string>>(L, 2);
     float fps = 10.0F;
-    haylen::animation2d::Animation::Loop loop = haylen::animation2d::Animation::Loop::Loop;
+    haylen::animation::Loop loop = haylen::animation::Loop::Loop;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         const lua::Options fields(L, 3, {kTimingFields});
@@ -565,13 +340,13 @@ int Animation2DBinding::atlasAnimationFromFrames(lua_State* L) {
         fields.read("loop", loop);
     }
 
-    lua::Userdata::emplace<haylen::animation2d::Animation>(L, atlas.animationFromFrames(names, fps, loop));
+    lua::Userdata::emplace<haylen::animation2d::SpriteAnimation2D>(L, atlas.animationFromFrames(names, fps, loop));
     return 1;
 }
 
 int Animation2DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"fromGrid", &lua::Binding::native<&fromGrid>}, {"fromFrames", &lua::Binding::native<&fromFrames>}, {"newAnimator", &newAnimator}, {"newAnimatedBatch", &lua::Binding::native<&AnimatedBatchBinding::create>}, {"newStateGraph", &lua::Binding::native<&StateGraphBinding::create>}, {"newSkeletonData", &lua::Binding::native<&SkeletonBinding::newData>}, {"newSkeleton", &lua::Binding::native<&SkeletonBinding::newSkeleton>}, {"newAtlasBuilder", &AtlasBuilderBinding::create}, {"newChain", &lua::Binding::native<&ChainBinding::create>}, {nullptr, nullptr},
+        {"fromGrid", &lua::Binding::native<&fromGrid>}, {"fromFrames", &lua::Binding::native<&fromFrames>}, {"newSpriteAnimator", &lua::Binding::native<&SpriteAnimator2DBinding::create>}, {"newAnimatedBatch", &lua::Binding::native<&AnimatedBatchBinding::create>}, {"newSkeleton", &lua::Binding::native<&Skeleton2DBinding::create>}, {"newPose", &lua::Binding::native<&Pose2DBinding::create>}, {"newAnimator", &lua::Binding::native<&Animator2DBinding::create>}, {"newClipPlayer", &lua::Binding::native<&ClipPlayer2DBinding::create>}, {"newAtlasBuilder", &AtlasBuilderBinding::create}, {"newChain", &lua::Binding::native<&ChainBinding::create>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -580,15 +355,15 @@ int Animation2DBinding::open(lua_State* L) {
 void Animation2DBinding::install(lua_State* L) {
     AtlasBuilderBinding::install(L);
     ChainBinding::install(L);
-    lua::ClassBuilder<haylen::animation2d::Animation>(L).property("duration", &animationDuration).property("cycleDuration", &animationCycleDuration).property("frameCount", &animationFrameCount).property("texture", &animationTexture).field<&haylen::animation2d::Animation::loop>("loop").function("frame", &animationFrame).function("frameAt", &animationFrameAt).function("frameData", &animationFrameData).function("addEvent", &lua::Binding::native<&animationAddEvent>).property("countsTicks", &animationCountsTicks).install();
-
-    lua::ClassBuilder<haylen::animation2d::Animator>(L).function("add", &lua::Binding::native<&animatorAdd>).function("play", &lua::Binding::native<&animatorPlay>).function("queue", &lua::Binding::native<&animatorQueue>).function("clearQueue", &lua::Binding::native<&animatorClearQueue>).property("queuedCount", &animatorQueuedCount).function("stop", &animatorStop).function("seek", &lua::Binding::native<&animatorSeek>).function("has", &animatorHas).function("animation", &lua::Binding::native<&animatorAnimation>).function("update", &lua::Binding::native<&animatorUpdate>).function("step", &lua::Binding::native<&animatorStep>).function("apply", &lua::Binding::native<&animatorApply>).function("box", &lua::Binding::native<&animatorBox>).function("point", &lua::Binding::native<&animatorPoint>).property("current", &animatorCurrent).property("frame", &animatorFrame).property("time", &animatorTime).property("playing", &animatorPlaying).property("finished", &animatorFinished).field<&haylen::animation2d::Animator::speed>("speed").nestedField<&haylen::animation2d::Animator::pivot, &haylen::math::Vec2::x>("pivotX").nestedField<&haylen::animation2d::Animator::pivot, &haylen::math::Vec2::y>("pivotY").function("on", &lua::Binding::native<&animatorOn>).install();
-
+    lua::ClassBuilder<haylen::animation2d::SpriteAnimation2D>(L).property("duration", &animationDuration).property("cycleDuration", &animationCycleDuration).property("frameCount", &animationFrameCount).property("texture", &animationTexture).field<&haylen::animation2d::SpriteAnimation2D::loop>("loop").function("frame", &animationFrame).function("frameAt", &animationFrameAt).function("frameData", &animationFrameData).function("addEvent", &lua::Binding::native<&animationAddEvent>).property("countsTicks", &animationCountsTicks).install();
     lua::ClassBuilder<haylen::animation2d::SpriteAtlas>(L).property("texture", &atlasTexture).function("hasFrame", &atlasHasFrame).function("hasAnimation", &atlasHasAnimation).function("hasSlice", &atlasHasSlice).function("frame", &lua::Binding::native<&atlasFrame>).function("frameNames", &atlasFrameNames).function("animationNames", &atlasAnimationNames).function("sliceNames", &atlasSliceNames).function("animation", &lua::Binding::native<&atlasAnimation>).function("slice", &lua::Binding::native<&atlasSlice>).function("source", &lua::Binding::native<&atlasSource>).function("apply", &lua::Binding::native<&atlasApply>).function("animationFromFrames", &lua::Binding::native<&atlasAnimationFromFrames>).function("subset", &lua::Binding::native<&atlasSubset>).meta("__eq", &lua::Userdata::equal<haylen::animation2d::SpriteAtlas>).install();
 
+    SpriteAnimator2DBinding::install(L);
     AnimatedBatchBinding::install(L);
-    StateGraphBinding::install(L);
-    SkeletonBinding::install(L);
+    Skeleton2DBinding::install(L);
+    Pose2DBinding::install(L);
+    Animator2DBinding::install(L);
+    ClipPlayer2DBinding::install(L);
     lua::Binding::preload(L, "haylen.animation2d", &open);
 }
 

@@ -749,12 +749,12 @@ scene.push({
 
 ## Atlas frames on sprites
 
-The animations of [`haylen.animation2d`](animation.md) keep frames: regions of an atlas texture with their trim, pivot, boxes and points. The class `graphics2d::AtlasRegion2D` shows one frame on a sprite. Its method `apply(sprite, texture, pivot)` sets the texture, source, size and pivot of the sprite and leaves its place, scale, rotation, colors and flips alone. The pivot is the pivot of the frame, or the share `pivot` of the untrimmed frame, so a trimmed frame stays in place, and it mirrors where the sprite flips, so a flipped character stays on its feet. The methods `getBox(name, sprite)` and `getPoint(name, sprite)` place a box or a point of the frame in the world through the place, size, scale, rotation and flips of the sprite. A region only views its frame, so the frame must outlive it. In Lua, `animator:apply(sprite)`, `animator:box(name, sprite)` and `animator:point(name, sprite)` do the same with the current frame of an animator, as the [`haylen.animation2d` reference](../lua-api/animation2d.md#animatorapplysprite) shows.
+The animations of [`haylen.animation2d`](animation.md) keep frames: regions of an atlas texture with their trim, pivot, boxes and points. The class `graphics2d::AtlasRegion2D` shows one frame on a sprite. Its method `apply(sprite, texture, pivot)` sets the texture, source, size and pivot of the sprite and leaves its place, scale, rotation, colors and flips alone. The pivot is the pivot of the frame, or the share `pivot` of the untrimmed frame, so a trimmed frame stays in place, and it mirrors where the sprite flips, so a flipped character stays on its feet. The methods `getBox(name, sprite)` and `getPoint(name, sprite)` place a box or a point of the frame in the world through the place, size, scale, rotation and flips of the sprite. A region only views its frame, so the frame must outlive it. In Lua, a sprite animator shows each frame it reaches on its sprite this way, and `animator:box(name)` and `animator:point(name)` place the boxes and points of its current frame, as the [`haylen.animation2d` reference](../lua-api/animation2d.md#spriteanimator2d) shows.
 
 ```cpp
 #include <optional>
 
-#include "haylen/2d/animation/Animator.hpp"
+#include "haylen/2d/animation/SpriteAnimator2D.hpp"
 #include "haylen/2d/animation/SpriteFrame.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
@@ -764,7 +764,7 @@ The animations of [`haylen.animation2d`](animation.md) keep frames: regions of a
 class Archer final {
   public:
     // Shows the current frame of the animator and returns where the arrow leaves the bow.
-    std::optional<haylen::math::Vec2> show(const haylen::animation2d::Animator& animator, const haylen::graphics::Texture& sheet) {
+    std::optional<haylen::math::Vec2> show(const haylen::animation2d::SpriteAnimator2D& animator, const haylen::graphics::Texture& sheet) {
         const haylen::animation2d::SpriteFrame* shown = animator.getShownFrame();
         if (shown == nullptr) {
             return std::nullopt;
@@ -781,10 +781,10 @@ class Archer final {
 
 ## Skeletons
 
-The skeletons of [`haylen.animation2d`](animation.md#skeletons) keep their pose: the bones in the world, and the attachment, color and deform of every slot in draw order. The class `graphics2d::SkeletonRenderer2D` draws that pose. Its method `draw(renderer, skeleton, order)` sends every slot that shows a region or a mesh as a mesh of the atlas texture. A region is the quad of its frame on its bone, cut to the pixels a trimmed frame keeps, and a mesh places each vertex by its bone or by the weights of its bones, plus the offsets of its deform. Neighbouring slots of one blend mode share one draw, and a slot of another blend mode starts the next. The attachments meet edge to edge, so their meshes keep hard edges instead of fading their outline. The method `getBounds(skeleton)` returns the rectangle around every region and mesh of the pose, which culls skeletons outside the view. A renderer keeps its vertices between calls, so it allocates nothing once they have grown, and one renderer serves any number of skeletons. In Lua, `skeleton:draw(order)` and `skeleton:bounds()` go through the renderer that the engine keeps for Lua.
+The poses of the skeletons of [`haylen.animation2d`](animation.md#skeletons) keep the bones in the world, and the attachment, color and deform of every slot in draw order. The class `graphics2d::SkeletonRenderer2D` draws a `Pose2D`. Its method `draw(renderer, pose, order)` sends every slot that shows a region or a mesh as a mesh of the atlas texture. A region is the quad of its frame on its bone, cut to the pixels a trimmed frame keeps, and a mesh places each vertex by its bone or by the weights of its bones, plus the offsets of its deform. Neighbouring slots of one blend mode share one draw, and a slot of another blend mode starts the next. The attachments meet edge to edge, so their meshes keep hard edges instead of fading their outline. The method `getBounds(pose)` returns the rectangle around every region and mesh of the pose, which culls poses outside the view. A renderer keeps its vertices between calls, so it allocates nothing once they have grown, and one renderer serves any number of poses. In Lua, `pose:draw(order)` and `pose:bounds()` go through the renderer that the engine keeps for Lua.
 
 ```cpp
-#include "haylen/2d/animation/Skeleton.hpp"
+#include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SkeletonRenderer2D.hpp"
@@ -793,7 +793,7 @@ The skeletons of [`haylen.animation2d`](animation.md#skeletons) keep their pose:
 class Knights final {
   public:
     // Draws the knight when its pose reaches into the view, the part of the world that the camera shows.
-    void draw(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Camera& camera, const haylen::math::Rect2D& view, const haylen::animation2d::Skeleton& knight) {
+    void draw(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Camera& camera, const haylen::math::Rect2D& view, const haylen::animation2d::Pose2D& knight) {
         renderer.beginWorld(camera);
         if (view.intersects(skeletons.getBounds(knight))) {
             skeletons.draw(renderer, knight, {.layer = 2});
@@ -810,7 +810,7 @@ class Knights final {
 An animated batch draws a crowd of sprites of one texture that each play an animation of a shared set, such as villagers, bullets or coins. The class `graphics2d::AnimatedBatch2D` is a sprite batch with an `animation2d::BatchAnimator2D`, which plays the animations of the sprites with their own time and speed, as the [animation guide](animation.md#animated-batches) explains. The method `getAnimator()` returns that animator, whose `update(deltaSeconds, jobs)` advances every sprite and whose `play`, `seek` and `completed` act on the sprites by their index. Every time a sprite comes to show another frame, the batch writes the source, size and pivot of that frame into its sprite, scaled by the scale of the sprite and mirrored where it flips, as `AtlasRegion2D` does. The method `draw(renderer, order)` then draws every sprite in one call. The animations of a batch share its texture, and an animation of another texture raises `std::invalid_argument`. A batch stays where it was made, since its animator reports the frames to it. In Lua, `animation2d.newAnimatedBatch` makes one, as the [`haylen.animation2d` reference](../lua-api/animation2d.md#animatedbatch) shows.
 
 ```cpp
-#include "haylen/2d/animation/Animation.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -820,7 +820,7 @@ An animated batch draws a crowd of sprites of one texture that each play an anim
 class Crowd final {
   public:
     explicit Crowd(const haylen::graphics::Texture& sheet) : villagers(sheet) {
-        villagers.addAnimation("walk", haylen::animation2d::Animation::fromGrid(sheet, {.frameSize = {32.0F, 32.0F}, .framesPerSecond = 10.0F}));
+        villagers.addAnimation("walk", haylen::animation2d::SpriteAnimation2D::fromGrid(sheet, {.frameSize = {32.0F, 32.0F}, .framesPerSecond = 10.0F}));
         for (int index = 0; index < 2000; ++index) {
             const float x = static_cast<float>(index % 50) * 40.0F;
             const float y = static_cast<float>(index / 50) * 40.0F;

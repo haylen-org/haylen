@@ -28,10 +28,11 @@ local run = animation2d.fromGrid(walker, {frameWidth = 256, frameHeight = 256, c
 
 -- An animator that plays one animation on its own sprite.
 function Atlases.player(texture, name, animation, scale)
-    local animator = animation2d.newAnimator()
+    local sprite = graphics2d.newSprite(texture, {scaleX = scale, scaleY = scale, layer = 2})
+    local animator = animation2d.newSpriteAnimator(sprite)
     animator:add(name, animation)
     animator:play(name)
-    return {sprite = graphics2d.newSprite(texture, {scaleX = scale, scaleY = scale, layer = 2}), animator = animator}
+    return {sprite = sprite, animator = animator}
 end
 
 function Atlases:enter()
@@ -80,7 +81,6 @@ function Atlases:update(dt)
     Atlases.super.update(self, dt)
     for _, entry in pairs(self.players) do
         entry.animator:update(dt)
-        entry.animator:apply(entry.sprite)
     end
     local coin = self.players.coin.animator.frame
     local frame = self.gems:frame('coin-' .. (coin - 1) .. '.png')

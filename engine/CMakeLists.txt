@@ -80,18 +80,18 @@ include(haylen-dependencies)
 include(haylen-embed)
 
 set(HAYLEN_ENGINE_SOURCES
-  src/2d/animation/Animation.cpp
   src/2d/animation/Animation2DPlugin.cpp
+  src/2d/animation/Animator2D.cpp
   src/2d/animation/AtlasBuilder.cpp
   src/2d/animation/BatchAnimator2D.cpp
-  src/2d/animation/Animator.cpp
   src/2d/animation/Chain.cpp
-  src/2d/animation/Skeleton.cpp
-  src/2d/animation/SkeletonAnimation.cpp
-  src/2d/animation/SkeletonData.cpp
+  src/2d/animation/Clip2D.cpp
+  src/2d/animation/ClipPlayer2D.cpp
+  src/2d/animation/Pose2D.cpp
+  src/2d/animation/Skeleton2D.cpp
+  src/2d/animation/SpriteAnimation2D.cpp
+  src/2d/animation/SpriteAnimator2D.cpp
   src/2d/animation/SpriteAtlas.cpp
-  src/2d/animation/StateGraph.cpp
-  src/2d/animation/StateGraphPlayer.cpp
   src/2d/graphics/AnimatedBatch2D.cpp
   src/2d/graphics/AtlasRegion2D.cpp
   src/2d/graphics/Box2D.cpp
@@ -471,6 +471,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/ai/ResponseCurve.cpp
   src/ai/StateMachine.cpp
   src/ai/UtilitySelector.cpp
+  src/animation/Playhead.cpp
+  src/animation/StateGraph.cpp
+  src/animation/StateGraphPlayer.cpp
   src/assets/GroupManifest.cpp
   src/assets/LoadError.cpp
   src/assets/Manager.cpp

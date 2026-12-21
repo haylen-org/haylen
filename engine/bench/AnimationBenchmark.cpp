@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/animation/Animation.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
@@ -54,11 +54,10 @@ class AnimationBenchmark final {
         measureBatch(engine, texture, false);
         measureBatch(engine, texture, true);
         measureDraw(engine, gpu, texture);
-        measureLua(engine, "2000 units with one animator each, updated and applied from Lua", R"(
+        measureLua(engine, "2000 units with one sprite animator each, updated from Lua", R"(
             for index = 1, #benchmarkUnits do
                 local unit = benchmarkUnits[index]
                 unit.animator:update(1 / 60)
-                unit.animator:apply(unit.sprite)
             end
         )");
         measureLua(engine, "2000 units of one animated batch, updated from Lua", "benchmarkCrowd:update(1 / 60)");
@@ -75,7 +74,7 @@ class AnimationBenchmark final {
 
     // Fills a batch with 100000 walkers on a grid of 400 columns, 4 units apart.
     static void addWalkers(graphics2d::AnimatedBatch2D& batch, const graphics::Texture& texture) {
-        batch.addAnimation("walk", animation2d::Animation::fromGrid(texture, {.frameSize = {32.0F, 32.0F}, .framesPerSecond = 12.0F}));
+        batch.addAnimation("walk", animation2d::SpriteAnimation2D::fromGrid(texture, {.frameSize = {32.0F, 32.0F}, .framesPerSecond = 12.0F}));
         batch.reserve(100000);
         for (int index = 0; index < 100000; ++index) {
             (void)batch.add({.position = {static_cast<float>(index % 400) * 4.0F, static_cast<float>(index / 400) * 4.0F}}, "walk", 0.8F + static_cast<float>(index % 5) * 0.1F);
@@ -138,10 +137,11 @@ class AnimationBenchmark final {
             benchmarkUnits = {}
             benchmarkCrowd = animation2d.newAnimatedBatch(sheet, {walk = walk})
             for index = 1, 2000 do
-                local animator = animation2d.newAnimator()
+                local sprite = graphics2d.newSprite(sheet, {x = index, y = 0})
+                local animator = animation2d.newSpriteAnimator(sprite)
                 animator:add('walk', walk)
                 animator:play('walk')
-                benchmarkUnits[index] = {animator = animator, sprite = graphics2d.newSprite(sheet, {x = index, y = 0})}
+                benchmarkUnits[index] = {animator = animator, sprite = sprite}
                 benchmarkCrowd:add({x = index, y = 0, speed = 0.8 + (index % 5) * 0.1})
             end
             function benchmarkFrame()

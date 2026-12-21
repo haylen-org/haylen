@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/animation/Interpolation.hpp"
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::animation3d {
@@ -30,14 +31,6 @@ class Track3D final {
         String,
     };
 
-    // How values between keys come: the value of the key before, a straight line, which is the shortest arc for quaternions, the cubic Hermite spline of glTF, whose keys hold an in tangent, a value and an out tangent, or a cubic Bezier curve through the handles of each key.
-    enum class Interpolation : std::uint8_t {
-        Step,
-        Linear,
-        CubicSpline,
-        Bezier,
-    };
-
     // How the values are kept: as floats, or as 16-bit steps of the range of each column of values, which takes half the memory and moves a value by at most half a step.
     enum class Storage : std::uint8_t {
         Float,
@@ -49,7 +42,7 @@ class Track3D final {
         std::string target{};
         std::string property{};
         Type type = Type::Number;
-        Interpolation interpolation = Interpolation::Linear;
+        animation::Interpolation interpolation = animation::Interpolation::Linear;
         std::vector<float> times{};
         std::vector<float> values{};
         std::vector<float> handles{};
@@ -74,7 +67,7 @@ class Track3D final {
     [[nodiscard]] Type getType() const noexcept {
         return type;
     }
-    [[nodiscard]] Interpolation getInterpolation() const noexcept {
+    [[nodiscard]] animation::Interpolation getInterpolation() const noexcept {
         return interpolation;
     }
     [[nodiscard]] Storage getStorage() const noexcept {
@@ -158,7 +151,7 @@ class Track3D final {
     };
 
     [[nodiscard]] std::size_t getSlotCount() const noexcept {
-        return interpolation == Interpolation::CubicSpline ? 3 : 1;
+        return interpolation == animation::Interpolation::CubicSpline ? 3 : 1;
     }
     [[nodiscard]] std::size_t getColumnCount() const noexcept {
         return getSlotCount() * components;
@@ -183,10 +176,7 @@ class Track3D final {
     // The derivative of a cubic spline in units per second at a time, which is zero outside the keys.
     void cubicDerivative(float time, std::span<float> result) const;
 
-    // The parameter of a Bezier segment whose curve of time reaches `share` of the segment, with the shares of time of the two inner handles.
-    [[nodiscard]] static float solveBezier(float share, float outShare, float inShare) noexcept;
-
-    [[nodiscard]] Track3D withKeys(std::vector<float> keyTimes, std::vector<float> keyValues, std::vector<float> keyHandles, std::vector<std::string> keyStrings, Interpolation keyInterpolation) const;
+    [[nodiscard]] Track3D withKeys(std::vector<float> keyTimes, std::vector<float> keyValues, std::vector<float> keyHandles, std::vector<std::string> keyStrings, animation::Interpolation keyInterpolation) const;
     [[nodiscard]] Track3D withKeyAt(float time) const;
     [[nodiscard]] Track3D optimizedSteps(float tolerance) const;
     [[nodiscard]] Track3D optimizedLines(float tolerance) const;
@@ -196,7 +186,7 @@ class Track3D final {
     std::string target;
     std::string property;
     Type type = Type::Number;
-    Interpolation interpolation = Interpolation::Linear;
+    animation::Interpolation interpolation = animation::Interpolation::Linear;
     Storage storage = Storage::Float;
     std::size_t components = 1;
     std::vector<float> times;
@@ -213,10 +203,6 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::animation3d::Track3D::Type> : EnumTable<haylen::animation3d::Track3D::Type> {
     static constexpr std::array<Entry, 9> kNames{{{"number", Value::Number}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"weights", Value::Weights}, {"boolean", Value::Boolean}, {"string", Value::String}}};
-};
-
-template <> struct EnumNames<haylen::animation3d::Track3D::Interpolation> : EnumTable<haylen::animation3d::Track3D::Interpolation> {
-    static constexpr std::array<Entry, 4> kNames{{{"step", Value::Step}, {"linear", Value::Linear}, {"cubicSpline", Value::CubicSpline}, {"bezier", Value::Bezier}}};
 };
 
 template <> struct EnumNames<haylen::animation3d::Track3D::Storage> : EnumTable<haylen::animation3d::Track3D::Storage> {

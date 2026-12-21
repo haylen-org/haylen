@@ -1,4 +1,5 @@
--- State graph: a walker on a meadow whose idle, run and attack clips a state graph picks from its speed, its facing and an attack trigger, with directional states that turn with the stick, the keys or the pointer. The panel draws the graph into a render target that the interface shows, with the state the walker is in lit and the transition that fired glowing, and lists the states it entered. The graph runs in C++ and only the changes of state reach Lua.
+-- State graph: a walker on a meadow whose idle, run and attack clips a state graph picks from its speed, its facing and an attack trigger, with blend spaces that turn with the stick, the keys or the pointer. The panel draws the graph into a render target that the interface shows, with the state the walker is in lit and the transition that fired glowing, and lists the states it entered. The graph runs in C++ and only the changes of state reach Lua.
+local animation = require('haylen.animation')
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
@@ -41,13 +42,13 @@ StateGraph.actions = {actions = {
     Pointer.actions[2],
 }}
 
--- The walker faces left and right only, so its up and down clips are its side clips, and the sprite flips for the left ones.
+-- The walker faces left and right only, so its blend spaces hold one clip on each side, a facing straight up or down keeps the side it faced, and the sprite flips for the left ones.
 StateGraph.graph = {
     parameters = {speed = 0, attack = 'trigger', facing = {1, 0}},
     states = {
-        idle = {directions = {right = 'idleRight', down = 'idleRight', left = 'idleLeft', up = 'idleLeft'}, by = 'facing'},
-        run = {directions = {right = 'runRight', down = 'runRight', left = 'runLeft', up = 'runLeft'}, by = 'facing'},
-        attack = {animation = 'attack'},
+        idle = {by = 'facing', points = {{clip = 'idleRight', at = {1, 0}}, {clip = 'idleLeft', at = {-1, 0}}}},
+        run = {by = 'facing', points = {{clip = 'runRight', at = {1, 0}}, {clip = 'runLeft', at = {-1, 0}}}},
+        attack = {clip = 'attack'},
     },
     transitions = {
         {from = 'any', to = 'attack', when = 'attack'},
@@ -73,7 +74,7 @@ StateGraph.colors = {
 }
 
 StateGraph.code = [[
-local player = animation2d.newStateGraph(StateGraph.graph):newPlayer(animator)
+local player = animation.newStateGraph(StateGraph.graph):newPlayer(animator)
 player:set('speed', length)
 player:set('facing', {x, y})
 player:trigger('attack')  -- Fires "any > attack" once.
@@ -82,16 +83,16 @@ player:update(dt)]]
 
 function StateGraph:enter()
     local sheet = assets.texture('sprites/sheets/walker.png', AnimationTest.linear)
-    self.animator = animation2d.newAnimator()
+    self.walker = graphics2d.newSprite(sheet, {scaleX = StateGraph.scale, scaleY = StateGraph.scale})
+    self.animator = animation2d.newSpriteAnimator(self.walker)
     self.animator.pivotY = StateGraph.feet
     for _, side in ipairs({'Right', 'Left'}) do
         self.animator:add('idle' .. side, animation2d.fromGrid(sheet, {frameWidth = 256, frameHeight = 256, cells = {1, 2, 3, 4}, framesPerSecond = 6}))
         self.animator:add('run' .. side, animation2d.fromGrid(sheet, {frameWidth = 256, frameHeight = 256, cells = {9, 10, 11, 12, 13, 14, 15, 16}, framesPerSecond = 12}))
     end
     self.animator:add('attack', animation2d.fromGrid(sheet, {frameWidth = 256, frameHeight = 256, cells = {17, 18, 19, 20, 21, 22}, framesPerSecond = 12, loop = 'once'}))
-    self.player = animation2d.newStateGraph(StateGraph.graph):newPlayer(self.animator)
+    self.player = animation.newStateGraph(StateGraph.graph):newPlayer(self.animator)
     self.player:on('stateChanged', function(from, to) self:record(from, to) end, {owner = self})
-    self.walker = graphics2d.newSprite(sheet, {scaleX = StateGraph.scale, scaleY = StateGraph.scale})
     self.terrain = assets.texture('tiled/tiles/terrain.png', AnimationTest.linear)
     self.pointer = Pointer()
     self.history = {}
@@ -183,8 +184,7 @@ function StateGraph:update(dt)
         self.y = m.clamp(self.y + dy * StateGraph.speed * dt, top, self.area.height - 12)
     end
     self.walker.x, self.walker.y = self.x, self.y
-    self.walker.flipHorizontal = self.player.animation:find('Left') ~= nil or (self.player.state == 'attack' and self.player:get('facing').x < 0)
-    self.animator:apply(self.walker)
+    self.walker.flipHorizontal = self.player.clip:find('Left') ~= nil or (self.player.state == 'attack' and self.player:get('facing').x < 0)
     self:status(self:describe(length))
 end
 
@@ -246,7 +246,7 @@ function StateGraph:drawTransition(edge, color, width, layer)
     graphics2d.drawPolygon({{p[5], p[6]}, {p[5] - dx * size - dy * size * 0.6, p[6] - dy * size + dx * size * 0.6}, {p[5] - dx * size + dy * size * 0.6, p[6] - dy * size - dx * size * 0.6}}, color, {layer = layer + 1})
 end
 
--- The state the walker is in is lit, and its directional states show the side they face.
+-- The state the walker is in is lit, and its blend spaces show the side they face.
 function StateGraph:drawNode(name, node)
     local colors = StateGraph.colors
     local active = self.player.state == name

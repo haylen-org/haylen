@@ -1,0 +1,116 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
+#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/animation/StateGraphPlayer.hpp"
+#include "haylen/core/Signal.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::animation2d {
+
+// Plays named sprite animations, whose current frame a sprite shows through `graphics2d::AtlasRegion2D`. Its signals emit inside `update` and `step`: for every frame the time enters, in order, even the frames a long step passes, with the events of each frame, and when a non-looping animation ends. The events of the first frame emit with the first update after an animation starts.
+class SpriteAnimator2D final {
+  public:
+    class StateGraphTarget;
+
+    void add(std::string name, SpriteAnimation2D animation);
+    [[nodiscard]] bool has(std::string_view name) const;
+    [[nodiscard]] const SpriteAnimation2D& getAnimation(std::string_view name) const;
+
+    // Switches animations and clears the queue. Playing the current animation again keeps its time unless `restart` is set.
+    void play(std::string_view name, bool restart = false);
+
+    // Plays an animation once the current pass ends: when a one-shot animation finishes or a looping one completes the cycle it is in. A finished one-shot animation hands over at once. Queued animations play in order, each from its first frame, even the animation that just finished.
+    void queue(std::string_view name);
+    void clearQueue() noexcept {
+        pending.clear();
+    }
+    [[nodiscard]] std::size_t getQueuedCount() const noexcept {
+        return pending.size();
+    }
+
+    void stop() noexcept;
+
+    // Moves the current animation to a time and shows its frame there, without signals, such as when a character turns and keeps the step it was on.
+    void seek(float value);
+
+    // Advances an animation that counts seconds, or one that counts ticks by whole ticks. Each throws `std::logic_error` for an animation of the other kind.
+    void update(float deltaSeconds);
+    void step(std::uint32_t ticks);
+
+    // The frame the current animation shows, or nothing without a current animation.
+    [[nodiscard]] const SpriteFrame* getShownFrame() const;
+
+    [[nodiscard]] const std::string& getCurrent() const noexcept {
+        return current;
+    }
+    [[nodiscard]] std::size_t getFrame() const noexcept {
+        return frame;
+    }
+    [[nodiscard]] float getTime() const noexcept {
+        return time;
+    }
+    [[nodiscard]] bool isPlaying() const noexcept {
+        return playing;
+    }
+    [[nodiscard]] bool isFinished() const noexcept;
+
+    float speed = 1.0F;
+
+    // The point of the untrimmed frame a sprite stands on, as a share of its size, for the frames without a pivot of their own.
+    math::Vec2 pivot{0.5F, 0.5F};
+
+    // Emits the animation and the frame, counted from zero, of every frame the time enters.
+    core::Signal<std::string_view, std::size_t> frameEntered;
+
+    // Emits the animation, the event and the frame of every event of a frame the time enters.
+    core::Signal<std::string_view, std::string_view, std::size_t> eventFired;
+
+    // Emits the animation that ended, once a non-looping animation reaches its end.
+    core::Signal<std::string_view> completed;
+
+  private:
+    // A step that spans more passes than this runs only the last ones, so one call never visits an unbounded number of frames.
+    static constexpr float kMaxPasses = 2.0F;
+
+    void advance(const SpriteAnimation2D& active, float amount);
+    void enter(std::size_t shown);
+    std::map<std::string, SpriteAnimation2D, std::less<>> animations;
+    std::string current;
+    std::deque<std::string> pending;
+    float time = 0.0F;
+    std::size_t frame = 0;
+
+    // Counts the animations played, which tells a step that a listener switched animations.
+    std::uint64_t plays = 0;
+    bool playing = false;
+    bool entered = false;
+    bool completeReported = false;
+};
+
+// The target of a state graph player that plays the animations of the states on a sprite animator, from the time the player gives, and switches at once.
+class SpriteAnimator2D::StateGraphTarget final : public animation::StateGraphPlayer::Target {
+  public:
+    explicit StateGraphTarget(std::shared_ptr<SpriteAnimator2D> target) : animator(std::move(target)) {}
+
+    [[nodiscard]] bool hasClip(std::string_view name) const override;
+    [[nodiscard]] float getTime() const override;
+    [[nodiscard]] float getElapsed() const override;
+    [[nodiscard]] float getCycleDuration() const override;
+    void play(const std::string& clip, float share, float fade) override;
+
+  private:
+    std::shared_ptr<SpriteAnimator2D> animator;
+};
+
+} // namespace haylen::animation2d

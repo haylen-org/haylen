@@ -1,8 +1,11 @@
 set(HAYLEN_TEST_SOURCES
+  2d/animation/Animator2DTests.cpp
   2d/animation/AtlasBuilderTests.cpp
-  2d/animation/Animation2DTests.cpp
   2d/animation/BatchAnimator2DTests.cpp
-  2d/animation/SkeletonTests.cpp
+  2d/animation/ClipPlayer2DTests.cpp
+  2d/animation/Pose2DTests.cpp
+  2d/animation/Skeleton2DTests.cpp
+  2d/animation/SpriteAnimation2DTests.cpp
   2d/animation/SpriteAtlasTests.cpp
   2d/graphics/AnimatedBatch2DTests.cpp
   2d/graphics/AtlasRegion2DTests.cpp
@@ -152,6 +155,7 @@ set(HAYLEN_TEST_SOURCES
   ai/DecisionTests.cpp
   ai/PerceptionTests.cpp
   ai/StateMachineTests.cpp
+  animation/StateGraphPlayerTests.cpp
   audio/AudioAssetTests.cpp
   audio/AudioEffectTests.cpp
   audio/AudioInterruptionTests.cpp

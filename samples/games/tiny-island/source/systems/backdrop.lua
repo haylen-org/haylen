@@ -17,8 +17,7 @@ local restRadius = 200
 local grazing = {{-430, 150, 1}, {-520, 60, -1}, {460, 170, -1}}
 
 function backdrop.figure(name, x, y, facing)
-    local animator, character = art.newAnimator(name)
-    local sprite = graphics2d.newSprite(character.atlas.texture, {x = x, y = y, scaleX = character.scale, scaleY = character.scale, flipHorizontal = facing < 0, layer = config.layer.entities, depth = y})
+    local animator, sprite = art.newAnimator(name, {x = x, y = y, flipHorizontal = facing < 0, layer = config.layer.entities, depth = y})
     return {x = x, y = y, animator = animator, sprite = sprite}
 end
 
@@ -99,7 +98,6 @@ function backdrop:draw()
         standing:draw()
     end
     for _, unit in ipairs(self.figures) do
-        unit.animator:apply(unit.sprite)
         unit.sprite:draw()
     end
     self.island:drawClouds(self.camera)

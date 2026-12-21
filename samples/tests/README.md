@@ -272,7 +272,7 @@ Frame data with boxes, points and events, animated batches, state graphs and ske
 | `ANI-001` | Frame data | A punch from an atlas whose hitbox, hand and pivot follow the flips, turns and speed of the fighter, with frame events and a version on ticks. |  |
 | `ANI-002` | Animated crowd | Up to 8,000 fighters of one animated batch punching at their own speeds, advanced and drawn with one call each, with waves of jabs. |  |
 | `ANI-003` | State graph | A walker whose idle, run and attack clips a state graph picks from its speed, facing and an attack trigger, with the graph lit as it runs. |  |
-| `ANI-004` | Skeletons | A cutout puppet that crossfades walk and idle, waves on a second track, flaps a cape mesh, reaches for the pointer and swaps skins. |  |
+| `ANI-004` | Skeletons | A cutout puppet whose animator crossfades walk and idle, waves on a second layer, flaps a cape mesh, reaches for the pointer and swaps skins. |  |
 
 #### Nodes (NOD)
 

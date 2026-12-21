@@ -7,11 +7,12 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/animation/Animation.hpp"
-#include "haylen/2d/animation/Animator.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
+#include "haylen/2d/animation/SpriteAnimator2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/animation/Loop.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -47,8 +48,8 @@ class FrameDataTest : public ::testing::Test {
     }
 
     // An animation of four frames of a tenth of a second, or of one, two, three and four ticks.
-    [[nodiscard]] static haylen::animation2d::Animation makeStrip(const haylen::graphics::Texture& texture, haylen::animation2d::Animation::Loop loop, bool ticks) {
-        haylen::animation2d::Animation animation{.texture = texture, .loop = loop};
+    [[nodiscard]] static haylen::animation2d::SpriteAnimation2D makeStrip(const haylen::graphics::Texture& texture, haylen::animation::Loop loop, bool ticks) {
+        haylen::animation2d::SpriteAnimation2D animation{.texture = texture, .loop = loop};
         for (std::uint32_t index = 0; index < 4; ++index) {
             animation.frames.push_back({.source = {static_cast<float>(index) * 16.0F, 0.0F, 16.0F, 16.0F}, .originalSize = {16.0F, 16.0F}, .duration = 0.1F, .ticks = ticks ? index + 1 : 0, .events = {"enter" + std::to_string(index)}});
         }
@@ -105,11 +106,11 @@ TEST_F(FrameDataTest, RefusesFramesOutsideTheImageOfTheAtlas) {
 TEST_F(FrameDataTest, RunsTheEventsOfEveryFrameItPassesInOrder) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(64, 16));
-    haylen::animation2d::Animator animator;
-    animator.add("loop", makeStrip(texture, haylen::animation2d::Animation::Loop::Loop, false));
-    animator.add("bounce", makeStrip(texture, haylen::animation2d::Animation::Loop::PingPong, false));
+    haylen::animation2d::SpriteAnimator2D animator;
+    animator.add("loop", makeStrip(texture, haylen::animation::Loop::Loop, false));
+    animator.add("bounce", makeStrip(texture, haylen::animation::Loop::PingPong, false));
     std::vector<std::string> heard;
-    animator.onEvent = [&heard](std::string_view animation, std::string_view event, std::size_t frame) { heard.push_back(std::string(animation) + ":" + std::string(event) + ":" + std::to_string(frame)); };
+    haylen::core::Connection listener = animator.eventFired.connect([&heard](std::string_view animation, std::string_view event, std::size_t frame) { heard.push_back(std::string(animation) + ":" + std::string(event) + ":" + std::to_string(frame)); });
 
     animator.play("loop");
     animator.update(0.25F);
@@ -127,14 +128,15 @@ TEST_F(FrameDataTest, RunsTheEventsOfEveryFrameItPassesInOrder) {
 
     // A callback that switches animations stops the events of the old one.
     heard.clear();
+    listener.disconnect();
     // clang-format off
-    animator.onEvent = [&](std::string_view animation, std::string_view event, std::size_t) {
+    animator.eventFired.connect([&](std::string_view animation, std::string_view event, std::size_t) {
         heard.push_back(std::string(animation) + ":" + std::string(event));
 
         if (event == "enter1") {
             animator.play("bounce", true);
         }
-    };
+    });
     // clang-format on
     animator.play("loop", true);
     animator.update(0.35F);
@@ -145,9 +147,9 @@ TEST_F(FrameDataTest, RunsTheEventsOfEveryFrameItPassesInOrder) {
 TEST_F(FrameDataTest, StepsTickAnimationsExactly) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(64, 16));
-    haylen::animation2d::Animator animator;
-    animator.add("combo", makeStrip(texture, haylen::animation2d::Animation::Loop::Loop, true));
-    animator.add("idle", makeStrip(texture, haylen::animation2d::Animation::Loop::Loop, false));
+    haylen::animation2d::SpriteAnimator2D animator;
+    animator.add("combo", makeStrip(texture, haylen::animation::Loop::Loop, true));
+    animator.add("idle", makeStrip(texture, haylen::animation::Loop::Loop, false));
     animator.play("combo");
 
     // The frames last 1, 2, 3 and 4 ticks, so a pass takes 10 steps and every frame starts on its own step.
@@ -179,7 +181,7 @@ TEST_F(FrameDataTest, StepsTickAnimationsExactly) {
     animator.play("idle");
     EXPECT_THROW(animator.step(1), std::logic_error);
 
-    haylen::animation2d::Animation mixed = makeStrip(texture, haylen::animation2d::Animation::Loop::Loop, true);
+    haylen::animation2d::SpriteAnimation2D mixed = makeStrip(texture, haylen::animation::Loop::Loop, true);
     mixed.frames[2].ticks = 0;
     EXPECT_THROW(animator.add("mixed", mixed), std::invalid_argument);
 }
@@ -187,7 +189,7 @@ TEST_F(FrameDataTest, StepsTickAnimationsExactly) {
 TEST_F(FrameDataTest, PlacesBoxesAndPointsWithTheSprite) {
     test::LuaFixture fixture;
     const haylen::animation2d::SpriteAtlas atlas = parseAtlas(fixture);
-    haylen::animation2d::Animator animator;
+    haylen::animation2d::SpriteAnimator2D animator;
     animator.add("punch", atlas.getAnimation("punch"));
     animator.play("punch");
     animator.update(0.15F);
@@ -245,19 +247,18 @@ TEST_F(FrameDataTest, ExposesFrameDataToLua) {
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
         local heard = {}
-        local animator = animation2d.newAnimator()
+        local sprite = graphics2d.newSprite(sheet, {x = 100, y = 200})
+        local animator = animation2d.newSpriteAnimator(sprite)
         animator:add('punch', punch)
-        animator:on('event', function(name, event, frame) heard[#heard + 1] = name .. ':' .. event .. ':' .. frame end)
+        animator:on('event', function(event) heard[#heard + 1] = event.name .. ':' .. event.frame end)
         animator:play('punch')
         animator:step(2)
-        local sprite = graphics2d.newSprite(sheet, {x = 100, y = 200})
-        animator:apply(sprite)
-        local box = animator:box('hit', sprite)
-        local x, y = animator:point('hand', sprite)
-        return table.concat(heard, ',') .. ' ' .. box.x .. ' ' .. x .. ' ' .. y .. ' ' .. tostring(animator:box('guard', sprite))
-    )"), "punch:swing:2 106.0 110.0 182.0 nil");
+        local box = animator:box('hit')
+        local x, y = animator:point('hand')
+        return table.concat(heard, ',') .. ' ' .. box.x .. ' ' .. x .. ' ' .. y .. ' ' .. tostring(animator:box('guard')) .. ' ' .. tostring(animator.sprite == sprite)
+    )"), "swing:2 106.0 110.0 182.0 nil true");
     // clang-format on
-    EXPECT_EQ(fixture.lua("local animator = animation2d.newAnimator() animator:add('punch', punch) animator:play('punch') local ok, message = pcall(animator.update, animator, 0.1) return message:match('The animation.*')"), "The animation \"punch\" counts ticks, so it advances with \"step\".");
+    EXPECT_EQ(fixture.lua("local animator = animation2d.newSpriteAnimator(graphics2d.newSprite(sheet)) animator:add('punch', punch) animator:play('punch') local ok, message = pcall(animator.update, animator, 0.1) return message:match('The animation.*')"), "The animation \"punch\" counts ticks, so it advances with \"step\".");
     EXPECT_EQ(fixture.lua("local anim = animation2d.fromGrid(sheet, {frameWidth = 32, frameHeight = 32, ticksPerFrame = 4}) anim:addEvent(2, 'step') return anim:frameData(2).events[1] .. ' ' .. anim:frameData(1).ticks"), "step 4");
     EXPECT_EQ(fixture.lua("local atlas = assets.load('fighter.json', 'spriteAtlas2d') local frame = atlas:frame('punch 1') return frame.boxes[1].name .. ' ' .. frame.events[2] .. ' ' .. frame.pivot.y"), "hit whoosh 30.0");
     EXPECT_EQ(fixture.lua("local atlas = assets.load('fighter.json', 'spriteAtlas2d') local sprite = graphics2d.newSprite(sheet) sprite.flipHorizontal = true atlas:apply(sprite, 'punch 1') return string.format('%.4f %.4f', sprite.pivotX, sprite.pivotY)"), "0.6667 0.9375");

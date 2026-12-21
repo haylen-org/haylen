@@ -4,8 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/animation/Animation.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/animation/Loop.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/LoadState.hpp"
@@ -36,8 +37,8 @@ TEST(SpriteAtlasTest, ReadsArrayFramesTagsAndSlices) {
     EXPECT_EQ(atlas.getAnimationNames(), (std::vector<std::string>{"back", "bounce", "hit", "walk"}));
     EXPECT_FLOAT_EQ(atlas.getAnimation("walk").getDuration(), 0.4F);
     EXPECT_EQ(atlas.getAnimation("back").frames.front().source.x, 24.0F);
-    EXPECT_EQ(atlas.getAnimation("bounce").loop, Animation::Loop::PingPong);
-    EXPECT_EQ(atlas.getAnimation("hit").loop, Animation::Loop::Once);
+    EXPECT_EQ(atlas.getAnimation("bounce").loop, animation::Loop::PingPong);
+    EXPECT_EQ(atlas.getAnimation("hit").loop, animation::Loop::Once);
     EXPECT_TRUE(atlas.hasAnimation("walk"));
 
     EXPECT_EQ(atlas.getSliceNames(), (std::vector<std::string>{"panel"}));
@@ -45,7 +46,7 @@ TEST(SpriteAtlasTest, ReadsArrayFramesTagsAndSlices) {
     EXPECT_TRUE(atlas.hasSlice("panel"));
     EXPECT_FALSE(atlas.hasSlice("marker"));
 
-    const Animation custom = atlas.animationFromFrames({"hero 2", "hero 0"}, 4.0F, Animation::Loop::Once);
+    const SpriteAnimation2D custom = atlas.animationFromFrames({"hero 2", "hero 0"}, 4.0F, animation::Loop::Once);
     EXPECT_FLOAT_EQ(custom.getDuration(), 0.5F);
 
     EXPECT_THROW((void)atlas.getFrame("missing"), std::invalid_argument);
@@ -111,7 +112,7 @@ TEST(SpriteAtlasTest, KeepsHashFramesInFileOrder) {
 
     const auto atlas = fixture.engine().getAssets().load<std::shared_ptr<SpriteAtlas>>("spriteAtlas2d", "hero.json");
     EXPECT_EQ(atlas->getFrameNames()[10], "hero 10");
-    const Animation& walk = atlas->getAnimation("walk");
+    const SpriteAnimation2D& walk = atlas->getAnimation("walk");
     ASSERT_EQ(walk.frames.size(), 12U);
 
     for (std::size_t index = 0; index < walk.frames.size(); ++index) {

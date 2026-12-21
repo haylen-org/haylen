@@ -181,9 +181,9 @@ TEST_F(ReaderTest, ReadsSkinsAndAnimations) {
     EXPECT_EQ(animation.channels[0].path, Animation::Path::Rotation);
     EXPECT_EQ(animation.channels[1].path, Animation::Path::Translation);
     EXPECT_EQ(animation.channels[2].path, Animation::Path::Scale);
-    EXPECT_EQ(animation.samplers[0].interpolation, Animation::Interpolation::Linear);
-    EXPECT_EQ(animation.samplers[1].interpolation, Animation::Interpolation::Step);
-    EXPECT_EQ(animation.samplers[2].interpolation, Animation::Interpolation::CubicSpline);
+    EXPECT_EQ(animation.samplers[0].interpolation, animation::Interpolation::Linear);
+    EXPECT_EQ(animation.samplers[1].interpolation, animation::Interpolation::Step);
+    EXPECT_EQ(animation.samplers[2].interpolation, animation::Interpolation::CubicSpline);
     EXPECT_EQ(document.getDuration(0), 1.0F);
 }
 

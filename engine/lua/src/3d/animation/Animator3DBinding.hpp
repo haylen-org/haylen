@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Type.hpp"
 #include "runtime/Owners.hpp"
@@ -78,6 +79,9 @@ class Animator3DBinding final {
     static int value(lua_State* L);
     static int modelMatrix(lua_State* L);
     static int on(lua_State* L);
+
+    // Plays a state graph on the animator of `graph:newPlayer(animator)`.
+    [[nodiscard]] static std::shared_ptr<haylen::animation::StateGraphPlayer::Target> makeTarget(lua_State* L, int object, int options);
 };
 
 } // namespace haylen::lua::animation3d

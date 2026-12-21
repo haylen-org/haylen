@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/3d/animation/Track3D.hpp"
+#include "haylen/animation/Event.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::gltf {
@@ -19,18 +20,11 @@ namespace haylen::animation3d {
 // An animation of a model or a scene: tracks that move the properties of its nodes, bones and components over the same time, and named events at moments of it, such as a footstep. A clip is data that many players and characters share, and it never changes once made, so every edit returns a new clip.
 class Clip3D final {
   public:
-    // A moment of the clip that players report as they pass it, with the data that the app gave it.
-    struct Event {
-        float time = 0.0F;
-        std::string name{};
-        core::Json data{};
-    };
-
     // The parts of a new clip. Without a duration, the clip lasts until its last key or event.
     struct Description {
         std::string name{};
         std::vector<Track3D> tracks{};
-        std::vector<Event> events{};
+        std::vector<animation::Event> events{};
         std::optional<float> duration{};
     };
 
@@ -65,7 +59,7 @@ class Clip3D final {
     }
 
     // The events in the order of their times.
-    [[nodiscard]] std::span<const Event> getEvents() const noexcept {
+    [[nodiscard]] std::span<const animation::Event> getEvents() const noexcept {
         return events;
     }
 
@@ -107,7 +101,7 @@ class Clip3D final {
   private:
     std::string name;
     std::vector<Track3D> tracks;
-    std::vector<Event> events;
+    std::vector<animation::Event> events;
     std::vector<std::size_t> offsets;
     std::size_t valueCount = 0;
     float duration = 0.0F;

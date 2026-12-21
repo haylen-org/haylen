@@ -1,0 +1,185 @@
+#include <gtest/gtest.h>
+
+#include <string>
+#include <vector>
+
+#include "support/LuaFixture.hpp"
+#include "support/SkeletonFiles.hpp"
+#include "support/TestFiles.hpp"
+
+namespace haylen::lua::animation {
+
+class StateGraphTest : public ::testing::Test {
+  protected:
+    // clang-format off
+    static constexpr const char* kGraph = R"json({
+        "parameters": {"speed": 0, "grounded": true, "attack": "trigger", "facing": [0, 1]},
+        "initial": "idle",
+        "states": {
+            "idle": {"by": "facing", "points": [{"clip": "idleDown", "at": [0, 1]}, {"clip": "idleUp", "at": [0, -1]}, {"clip": "idleLeft", "at": [-1, 0]}, {"clip": "idleRight", "at": [1, 0]}]},
+            "run": {"by": "facing", "points": [{"clip": "runDown", "at": [0, 1]}, {"clip": "runUp", "at": [0, -1]}, {"clip": "runLeft", "at": [-1, 0]}, {"clip": "runRight", "at": [1, 0]}]},
+            "slash": {"clip": "slash"},
+            "fall": {"clip": "fall"}
+        },
+        "transitions": [
+            {"from": "any", "to": "fall", "when": "not grounded"},
+            {"from": "fall", "to": "idle", "when": "grounded"},
+            {"from": "any", "to": "slash", "when": "attack and grounded"},
+            {"from": "slash", "to": "idle", "atEnd": true},
+            {"from": "idle", "to": "run", "when": "speed > 0.1"},
+            {"from": "run", "to": "idle", "when": "speed <= 0.1 or (facing.x == 0 and facing.y == 0)"}
+        ]
+    })json";
+
+    // A sprite animator with every clip of the graph, the slash once and the others looping, in the global `animator`.
+    static constexpr const char* kSpriteAnimator = R"(
+        animation = require('haylen.animation')
+        animation2d = require('haylen.animation2d')
+        local graphics2d = require('haylen.graphics2d')
+        local sheet = require('haylen.assets').texture('hero.png')
+        animator = animation2d.newSpriteAnimator(graphics2d.newSprite(sheet))
+        for _, name in ipairs({'idleDown', 'idleUp', 'idleLeft', 'idleRight', 'runDown', 'runUp', 'runLeft', 'runRight', 'fall'}) do
+            animator:add(name, animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16}))
+        end
+        animator:add('slash', animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16, loop = 'once'}))
+    )";
+    // clang-format on
+
+    [[nodiscard]] static test::LuaFixture makeFixture() {
+        const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 16, 0xFFFFFFFFU);
+        return test::LuaFixture({{"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.graph.json", kGraph}});
+    }
+};
+
+TEST_F(StateGraphTest, MovesBetweenStatesByConditionsTriggersAndExitTimes) {
+    test::LuaFixture fixture = makeFixture();
+    fixture.runLua(kSpriteAnimator);
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        player = animation.newStateGraph('hero.graph.json'):newPlayer(animator)
+        local changes = {}
+        player:on('stateChanged', function(from, to) changes[#changes + 1] = from .. '>' .. to end, {owner = player})
+        local trail = {}
+        local function note() trail[#trail + 1] = player.state .. ':' .. player.clip end
+        note()
+        player:set('speed', 1)
+        player:update(0.016)
+        note()
+        player:set('attack', true)
+        player:update(0.016)
+        player:update(0.016)
+        note()
+        animator:update(0.2)
+        player:update(0.016)
+        note()
+        animator:update(0.3)
+        player:update(0.016)
+        note()
+        player:update(0.016)
+        note()
+        player:set('grounded', false)
+        player:update(0.016)
+        player:update(0.016)
+        note()
+        return table.concat(trail, ' ') .. ' ' .. table.concat(changes, ',') .. ' ' .. animator.current
+    )"), "idle:idleDown run:runDown slash:slash slash:slash idle:idleDown run:runDown fall:fall idle>run,run>slash,slash>idle,idle>run,run>fall fall");
+    // clang-format on
+}
+
+TEST_F(StateGraphTest, TurnsTheBlendSpaceWithHysteresisAndKeepsTheShareOfThePass) {
+    test::LuaFixture fixture = makeFixture();
+    fixture.runLua(kSpriteAnimator);
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        player = animation.newStateGraph('hero.graph.json'):newPlayer(animator)
+        player:set('facing', {1, 0})
+        player:update(0)
+        local trail = {player.clip}
+        animator:update(0.25)
+        player:set('facing', {1, 1.1})
+        player:update(0)
+        trail[#trail + 1] = player.clip
+        player:set('facing', {1, 2})
+        player:update(0)
+        trail[#trail + 1] = player.clip .. '@' .. animator.frame
+        player:set('facing', {0, 0})
+        player:set('speed', 1)
+        player:update(0)
+        trail[#trail + 1] = player.clip
+        return table.concat(trail, ' ')
+    )"), "idleRight idleRight idleDown@3 runDown");
+    // clang-format on
+}
+
+TEST_F(StateGraphTest, PlaysOnEveryKindOfAnimationObject) {
+    const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 96, 0xFFFFFFFFU);
+    test::LuaFixture fixture({{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.skeleton", test::SkeletonFiles::kSkeleton}});
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local animation = require('haylen.animation')
+        local animation2d = require('haylen.animation2d')
+        local assets = require('haylen.assets')
+        local graph = animation.newStateGraph({parameters = {lifting = false}, states = {wave = {clip = 'wave'}, lift = {clip = 'lift'}}, transitions = {{from = 'wave', to = 'lift', when = 'lifting', fade = 0.25}}})
+        local animator = animation2d.newAnimator(animation2d.newPose(assets.load('hero.skeleton')))
+        local player = graph:newPlayer(animator, {layer = 2})
+        local before = animator:layerClip(2)
+        player:set('lifting', true)
+        player:update(0)
+        local sheet = assets.texture('hero.png')
+        local strip = animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16})
+        local batch = animation2d.newAnimatedBatch(sheet, {wave = strip, lift = strip})
+        batch:add({animation = 'wave'})
+        batch:add({animation = 'wave'})
+        local member = graph:newPlayer(batch, {sprite = 2})
+        member:set('lifting', true)
+        member:update(0)
+        local ok, message = pcall(graph.newPlayer, graph, {})
+        return before .. ' ' .. animator:layerClip(2) .. ' ' .. batch:animation(1) .. ' ' .. batch:animation(2) .. ' ' .. message:match('A state graph.*')
+    )"), "wave lift wave lift A state graph plays on a sprite animator, an animated batch, a 2D animator or a 3D animator.");
+    // clang-format on
+}
+
+TEST_F(StateGraphTest, ExplainsBadDescriptionsAndParameters) {
+    test::LuaFixture fixture = makeFixture();
+    fixture.runLua(kSpriteAnimator);
+    fixture.runLua("player = animation.newStateGraph('hero.graph.json'):newPlayer(animator)");
+    EXPECT_EQ(fixture.lua("local graph = animation.newStateGraph('hero.graph.json') return #graph.states .. ' ' .. graph.parameters.attack"), "4 trigger");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(player.set, player, 'height', 2) return message:match('The state graph.*')"), "The state graph has no parameter \"height\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(player.enter, player, 'swim') return message:match('The state graph.*')"), "The state graph has no state \"swim\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {states = {a = {clip = 'a'}}, transitions = {{to = 'b'}}}) return message:match('The transition.*')"), "The transition 1 goes to the unknown state \"b\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {states = {a = {clip = 'a'}}, transitions = {{from = 'b', to = 'a'}}}) return message:match('The transition.*')"), "The transition 1 starts from the unknown state \"b\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {v = {0, 0}}, states = {a = {clip = 'a'}}, transitions = {{to = 'a', when = 'v > 1'}}}) return message:match('The condition.*')"), "The condition \"v > 1\" of the transition 1 reads the vector \"v\" without \".x\" or \".y\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {n = 0}, states = {a = {clip = 'a'}}, transitions = {{to = 'a', when = '(n > 1'}}}) return message:match('The condition.*')"), "The condition \"(n > 1\" of the transition 1 misses a closing parenthesis.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {n = 'fast'}, states = {a = {clip = 'a'}}}) return message:match('The parameter.*')"), "The parameter \"n\" must start as a number, a boolean, \"trigger\" or a vector of two numbers.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {states = {a = {clip = 'a'}}, speed = 1}) return message:match('Unknown.*')"), "Unknown option \"speed\".");
+}
+
+// A source of parameters of Lua runs once at the start of every update, before the update reads a parameter, until its connection ends.
+TEST_F(StateGraphTest, RunsTheSourcesOfParametersOfLuaOncePerUpdate) {
+    test::LuaFixture fixture = makeFixture();
+    fixture.runLua(kSpriteAnimator);
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        player = animation.newStateGraph({parameters = {tired = false}, states = {idle = {clip = 'idleDown'}, rest = {clip = 'fall'}}, transitions = {{from = 'idle', to = 'rest', when = 'tired'}, {from = 'rest', to = 'idle', when = 'not tired'}}}):newPlayer(animator)
+        stamina = 1
+        calls = 0
+        source = player:on('update', function(seconds)
+            calls = calls + 1
+            stamina = stamina - seconds
+            player:set('tired', stamina < 0.5)
+        end, {owner = player})
+        player:update(0.25)
+        local first = player.state
+        player:update(0.5)
+        local second = player.state
+        source:disconnect()
+        stamina = 1
+        player:update(0.25)
+        return first .. ' ' .. second .. ' ' .. player.state .. ' ' .. calls
+    )"), "idle rest rest 2");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(player.on, player, 'tick', function() end) return message:match('The .*')"), "The state graph player has no event \"tick\". Its events are \"stateChanged\" and \"update\".");
+    EXPECT_NE(fixture.lua("player:on('update', function() error('The source failed.') end, {owner = player}) player:update(0.1)").find("The source failed."), std::string::npos);
+}
+
+} // namespace haylen::lua::animation

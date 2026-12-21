@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
+#include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/lua/Type.hpp"
 #include "runtime/Owners.hpp"
 
@@ -33,6 +34,7 @@ class AnimatedBatchBinding final {
 
   private:
     static constexpr std::array<std::string_view, 5> kAnimationFields{"animation", "speed", "scaleX", "scaleY", "partColors"};
+    static constexpr std::array<std::string_view, 1> kTargetFields{"sprite"};
 
     // The state of the Lua call that advances a batch, where its complete listeners run.
     inline static lua_State* advancing = nullptr;
@@ -67,6 +69,7 @@ class AnimatedBatchBinding final {
     static int draw(lua_State* L);
     static int on(lua_State* L);
     static int texture(lua_State* L);
+    [[nodiscard]] static std::shared_ptr<haylen::animation::StateGraphPlayer::Target> makeTarget(lua_State* L, int object, int options);
 };
 
 } // namespace haylen::lua::animation2d

@@ -26,9 +26,9 @@ FrameData.legend = {{'Body box', '#FF2F86F6'}, {'Hitbox', '#FFF0473E'}, {'Hand',
 FrameData.code = [[
 animator:add('byTime', atlas:animation('punch'))
 animator:add('byTicks', animation2d.fromFrames(atlas.texture, frames))  -- Frames of 4, 4, 6 and 8 ticks.
-animator:on('event', function(name, event, frame) self:record(name, event, frame) end, {owner = self})
-local hit = animator:box('hit', fighter)  -- The hitbox in the world, or nil.
-local x, y = animator:point('hand', fighter)  -- Follows flips, turns and scale.
+animator:on('event', function(event) self:record(event) end, {owner = self})
+local hit = animator:box('hit')  -- The hitbox of the sprite of the animator in the world, or nil.
+local x, y = animator:point('hand')  -- Follows flips, turns and scale.
 animator:step(1)  -- One tick of the fixed step.]]
 
 -- Rebuilds the punch of the atlas with frames that last ticks, keeping the data of every frame.
@@ -59,12 +59,12 @@ function FrameData:enter()
     for side = -1, 1, 2 do
         self.dummies[#self.dummies + 1] = {x = side * FrameData.reach, side = side, angle = 0, spin = 0, flash = 0}
     end
-    self.animator = animation2d.newAnimator()
+    self.animator = animation2d.newSpriteAnimator(self.fighter)
     local byTime = atlas:animation('punch')
     byTime:addEvent(1, 'ready')
     self.animator:add('byTime', byTime)
     self.animator:add('byTicks', FrameData.tickPunch(atlas))
-    self.animator:on('event', function(name, event, frame) self:record(name, event, frame) end, {owner = self})
+    self.animator:on('event', function(event) self:record(event) end, {owner = self})
     self.animator:play('byTime')
 
     self:frame{
@@ -86,8 +86,8 @@ function FrameData:enter()
     }
 end
 
-function FrameData:record(name, event, frame)
-    table.insert(self.history, 1, string.format('%s%s at %.1f s on frame %d, %s', event:sub(1, 1):upper(), event:sub(2), self.time, frame, FrameData.names[name]))
+function FrameData:record(event)
+    table.insert(self.history, 1, string.format('%s%s at %.1f s on frame %d, %s', event.name:sub(1, 1):upper(), event.name:sub(2), self.time, event.frame, FrameData.names[self.animator.current]))
     self.history[FrameData.lines + 1] = nil
     local rows = {}
     for index, text in ipairs(self.history) do
@@ -115,15 +115,16 @@ function FrameData:update(dt)
     end
     Backdrop.frame(self, FrameData.world, FrameData.ground, 0.8)
     self.time = self.time + dt
+
+    -- The animator shows its frame on the fighter as it moves, so the fighter flips and turns first.
+    self.fighter.flipHorizontal = self.flipped
+    self.fighter.rotation = self.turning and math.sin(self.time * 1.4) * 0.3 or 0
     if not self.ticked then
         self.animator:update(dt)
     end
-    self.fighter.flipHorizontal = self.flipped
-    self.fighter.rotation = self.turning and math.sin(self.time * 1.4) * 0.3 or 0
-    self.animator:apply(self.fighter)
 
     -- A hitbox that reaches a dummy rocks it once per punch, away from the fighter.
-    local hit = self.animator:box('hit', self.fighter)
+    local hit = self.animator:box('hit')
     for _, dummy in ipairs(self.dummies) do
         local body = self:dummyBox(dummy)
         local touching = hit ~= nil and hit.x < body.x + body.width and body.x < hit.x + hit.width and hit.y < body.y + body.height and body.y < hit.y + hit.height
@@ -167,15 +168,15 @@ end
 
 -- The frame data drawn over the fighter, each mark with a dark rim so it reads over the sky and the grass.
 function FrameData:drawData()
-    local body = self.animator:box('body', self.fighter)
+    local body = self.animator:box('body')
     if body then
         FrameData.outline(body, FrameData.legend[1][2])
     end
-    local hit = self.animator:box('hit', self.fighter)
+    local hit = self.animator:box('hit')
     if hit then
         FrameData.outline(hit, FrameData.legend[2][2])
     end
-    local x, y = self.animator:point('hand', self.fighter)
+    local x, y = self.animator:point('hand')
     if x then
         graphics2d.drawShape({x - 9, y - 9, 18, 18}, {kind = 'ellipse', color = FrameData.legend[3][2], borderWidth = 3, borderColor = FrameData.ink, layer = 6})
     end

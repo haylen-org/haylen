@@ -21,12 +21,12 @@ TEST(Animation2DLuaTest, AnimatesSpritesFromLua) {
         sheet = assets.texture('units/warrior.png')
         run = animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16, framesPerSecond = 10})
         slash = animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16, cells = {2, 3}, framesPerSecond = 5, loop = 'once', margin = {0, 0}, spacing = {0, 0}})
-        animator = animation2d.newAnimator()
+        animator = animation2d.newSpriteAnimator(graphics2d.newSprite(sheet))
         animator:add('run', run)
         animator:add('slash', slash)
         events = {}
-        frameListener = animator:on('frame', function(name, frame) events[#events + 1] = name .. frame end)
-        completeListener = animator:on('complete', function(name) events[#events + 1] = name .. ' done' animator:play('run') end)
+        frameListener = animator:on('frame', function(event) events[#events + 1] = event.name .. event.frame end)
+        completeListener = animator:on('complete', function(event) events[#events + 1] = event.name .. ' done' animator:play('run') end)
     )");
     // clang-format on
 
@@ -34,10 +34,10 @@ TEST(Animation2DLuaTest, AnimatesSpritesFromLua) {
     EXPECT_EQ(fixture.lua("local r = slash:frame(1) return r.x .. ' ' .. slash:frameAt(1)"), "16.0 2");
     EXPECT_EQ(fixture.lua("animator:play('slash') animator:update(0.25) animator:update(0.3) return table.concat(events, ',')"), "slash2,slash done");
     EXPECT_EQ(fixture.lua("return animator.current .. ' ' .. animator.frame .. ' ' .. tostring(animator.playing) .. ' ' .. tostring(animator.finished) .. ' ' .. animator.time"), "run 1 true false 0.0");
-    EXPECT_EQ(fixture.lua("local sprite = graphics2d.newSprite(sheet) animator.speed = 2 animator.pivotY = 1 animator:update(0.1) animator:apply(sprite) return sprite.source.x .. ' ' .. sprite.pivotY"), "32.0 1.0");
+    EXPECT_EQ(fixture.lua("animator.speed = 2 animator.pivotY = 1 animator:update(0.1) return animator.sprite.source.x .. ' ' .. animator.sprite.pivotY"), "32.0 1.0");
     EXPECT_EQ(fixture.lua("return tostring(frameListener.connected) .. ' ' .. tostring(animator:has('run'))"), "true true");
     EXPECT_EQ(fixture.lua("frameListener:disconnect() animator:stop() return tostring(frameListener.connected) .. ' ' .. tostring(animator.playing)"), "false false");
-    EXPECT_EQ(fixture.lua("return animation2d.newAnimator().current"), "nil");
+    EXPECT_EQ(fixture.lua("return animation2d.newSpriteAnimator(graphics2d.newSprite(sheet)).current"), "nil");
     EXPECT_EQ(fixture.lua("completeListener:disconnect() animator.speed = 1 animator:play('slash') animator:queue('run') local before = animator.queuedCount animator:update(0.5) return before .. ' ' .. animator.queuedCount .. ' ' .. animator.current"), "1 0 run");
     EXPECT_EQ(fixture.lua("animator:queue('slash') animator:clearQueue() return animator.queuedCount"), "0");
     EXPECT_EQ(fixture.lua("animator:play('slash', true) animator:update(5) animator:queue('slash') return animator.frame .. ' ' .. tostring(animator.finished) .. ' ' .. tostring(animator.playing)"), "1 false true");
@@ -60,7 +60,7 @@ TEST(Animation2DLuaTest, AnimatesSpritesFromLua) {
     EXPECT_NE(fixture.lua("return animation2d.fromFrames(sheet, {})").find("expected at least one frame"), std::string::npos);
     EXPECT_NE(fixture.lua("return run:frame(9)").find("frame index out of range"), std::string::npos);
     EXPECT_NE(fixture.lua("animator:play('fly')").find("The animation \"fly\" does not exist in this animator."), std::string::npos);
-    EXPECT_NE(fixture.lua("animator:on('finish', function() end)").find("The animator has no event \"finish\". Its events are \"frame\", \"event\" and \"complete\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("animator:on('finish', function() end)").find("The sprite animator has no event \"finish\". Its events are \"frame\", \"event\" and \"complete\"."), std::string::npos);
     EXPECT_NE(fixture.lua("return atlas:source('nope')").find("The frame \"nope\" does not exist in this atlas."), std::string::npos);
 
     fixture.runLua("animator:play('slash', true) animator:on('complete', function() error('finish failed') end)");
@@ -75,7 +75,7 @@ TEST(Animation2DLuaTest, SeeksTheCurrentAnimationWithoutCallbacks) {
         animation2d = require('haylen.animation2d')
         graphics2d = require('haylen.graphics2d')
         sheet = require('haylen.assets').texture('units/warrior.png')
-        animator = animation2d.newAnimator()
+        animator = animation2d.newSpriteAnimator(graphics2d.newSprite(sheet))
         animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16, framesPerSecond = 10}))
         reports = 0
         animator:on('frame', function() reports = reports + 1 end)
@@ -83,7 +83,7 @@ TEST(Animation2DLuaTest, SeeksTheCurrentAnimationWithoutCallbacks) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("animator:seek(0.5) return tostring(animator.current) .. ' ' .. animator.time"), "nil 0.0");
-    EXPECT_EQ(fixture.lua("animator:play('run') animator:seek(0.35) local sprite = graphics2d.newSprite(sheet) animator:apply(sprite) return animator.frame .. ' ' .. string.format('%.2f', animator.time) .. ' ' .. sprite.source.x .. ' ' .. reports"), "4 0.35 48.0 0");
+    EXPECT_EQ(fixture.lua("animator:play('run') animator:seek(0.35) return animator.frame .. ' ' .. string.format('%.2f', animator.time) .. ' ' .. animator.sprite.source.x .. ' ' .. reports"), "4 0.35 48.0 0");
     EXPECT_EQ(fixture.lua("animator:seek(0.65) return animator.frame .. ' ' .. reports"), "7 0");
     EXPECT_NE(fixture.lua("animator:seek('soon')").find("number expected"), std::string::npos);
 }

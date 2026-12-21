@@ -35,4 +35,4 @@ class LayerOrderTest:
         assert LayerOrderTest.out_of_order("engine/include/haylen/3d/animation/Clip3D.hpp", '#include "3d/graphics/Renderer3D.hpp"') == ["graphics"]
         assert LayerOrderTest.out_of_order("engine/src/2d/physics/TileCollision2D.cpp", '#include "haylen/2d/tiled/Map2D.hpp"') == []
         assert LayerOrderTest.out_of_order("engine/src/3d/graphics/Renderer3D.cpp", '#include "haylen/2d/physics/World2D.hpp"') == []
-        assert LayerOrderTest.out_of_order("engine/lua/src/2d/animation/SkeletonBinding.cpp", '#include "haylen/2d/graphics/Renderer2D.hpp"') == []
+        assert LayerOrderTest.out_of_order("engine/lua/src/2d/animation/Pose2DBinding.cpp", '#include "haylen/2d/graphics/Renderer2D.hpp"') == []

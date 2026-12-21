@@ -367,7 +367,7 @@ void LinkValidator::validateAnimations() {
                 diagnostics.invalid(Problem::MissingProperty, inputOwner + " lack the bounds \"min\" and \"max\" that the times of an animation need");
             }
 
-            if (sampler.interpolation == Animation::Interpolation::CubicSpline && input.count < 2) {
+            if (sampler.interpolation == animation::Interpolation::CubicSpline && input.count < 2) {
                 diagnostics.invalid(Problem::InvalidTimes, samplerOwner + " is a cubic spline with fewer than two keyframes");
             }
         }
@@ -411,7 +411,7 @@ void LinkValidator::validateAnimations() {
             }
 
             const std::uint64_t keyframes = document.accessors[sampler.input].count;
-            const std::uint64_t perKeyframe = sampler.interpolation == Animation::Interpolation::CubicSpline ? 3 * values : values;
+            const std::uint64_t perKeyframe = sampler.interpolation == animation::Interpolation::CubicSpline ? 3 * values : values;
             if (document.accessors[sampler.output].count != keyframes * perKeyframe) {
                 diagnostics.invalid(Problem::AccessorFormat, outputOwner + " hold " + std::to_string(document.accessors[sampler.output].count) + " elements, while its " + std::to_string(keyframes) + " keyframes need " + std::to_string(keyframes * perKeyframe));
             }

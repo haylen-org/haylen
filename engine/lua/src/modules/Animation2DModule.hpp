@@ -7,7 +7,7 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.animation2d` and how atlases and skeletons reach Lua as assets, and keeps the skeleton renderer that draws the skeletons of Lua.
+// Installs `haylen.animation2d` and how atlases and skeletons reach Lua as assets, and keeps the skeleton renderer that draws the poses of Lua.
 class Animation2DModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {

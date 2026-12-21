@@ -22,8 +22,8 @@ class ClipPlayer3DTest : public ::testing::Test {
 
     // Connects a player to the record of its events and its end.
     void listen(ClipPlayer3D& player) {
-        player.eventFired.connect([this](const Clip3D::Event& event) { reported.push_back(event.name); });
-        player.completed.connect([this] { reported.emplace_back("complete"); });
+        player.eventFired.connect([this](const animation::Event& event) { reported.push_back(event.name); });
+        player.completed.connect([this](const animation::Event&) { reported.emplace_back("complete"); });
     }
 
     // Updates in steps and fails when the time moves by more than the step allows, other than by wrapping from one end to the other.
@@ -77,7 +77,7 @@ TEST_F(ClipPlayer3DTest, PausesWhereItStands) {
 
 // A player that plays once stops at its end, reports the end once, and leaves it when its speed turns back.
 TEST_F(ClipPlayer3DTest, StopsAtTheEndOnce) {
-    ClipPlayer3D player(clip, {.loop = ClipPlayer3D::Loop::Once});
+    ClipPlayer3D player(clip, {.loop = animation::Loop::Once});
     listen(player);
     player.update(0.7F);
     player.update(0.7F);
@@ -94,7 +94,7 @@ TEST_F(ClipPlayer3DTest, StopsAtTheEndOnce) {
 
 // A player that turns at the ends plays forward and back, reports the event at each end once per turn and the event between on both ways.
 TEST_F(ClipPlayer3DTest, TurnsAtTheEnds) {
-    ClipPlayer3D player(clip, {.loop = ClipPlayer3D::Loop::PingPong});
+    ClipPlayer3D player(clip, {.loop = animation::Loop::PingPong});
     listen(player);
     expectSmooth(player, 0.1F, 26);
     EXPECT_NEAR(player.getTime(), 0.6F, 1e-4F);
@@ -136,7 +136,7 @@ TEST_F(ClipPlayer3DTest, UpdatesWithoutAllocating) {
         EXPECT_EQ(tracker.getTotal(), 0U);
     }
 
-    player.eventFired.connect([&player](const Clip3D::Event&) { player.update(0.1F); });
+    player.eventFired.connect([&player](const animation::Event&) { player.update(0.1F); });
     EXPECT_THROW(player.update(0.2F), std::logic_error);
 }
 

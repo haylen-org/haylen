@@ -16,7 +16,7 @@ namespace haylen::animation3d {
 // Samples tracks of every type and interpolation and checks their edits against the curves they keep.
 class Track3DTest : public ::testing::Test {
   protected:
-    [[nodiscard]] static Track3D numbers(Track3D::Interpolation interpolation, std::vector<float> times, std::vector<float> values, std::vector<float> handles = {}) {
+    [[nodiscard]] static Track3D numbers(animation::Interpolation interpolation, std::vector<float> times, std::vector<float> values, std::vector<float> handles = {}) {
         return Track3D({.target = "Box", .property = "height", .type = Track3D::Type::Number, .interpolation = interpolation, .times = std::move(times), .values = std::move(values), .handles = std::move(handles)});
     }
 
@@ -47,7 +47,7 @@ class Track3DTest : public ::testing::Test {
 
 // A track of steps holds the value of the last key at or before each time, and of two keys at one time the later one shows from that time on, so repeated keys change nothing between them.
 TEST_F(Track3DTest, StepsHoldTheLastKeyWithRepeatedKeys) {
-    const Track3D track = numbers(Track3D::Interpolation::Step, {0.0F, 1.0F, 1.0F, 2.0F, 3.0F}, {4.0F, 5.0F, 6.0F, 6.0F, 9.0F});
+    const Track3D track = numbers(animation::Interpolation::Step, {0.0F, 1.0F, 1.0F, 2.0F, 3.0F}, {4.0F, 5.0F, 6.0F, 6.0F, 9.0F});
     EXPECT_EQ(sample(track, -1.0F), 4.0F);
     EXPECT_EQ(sample(track, 0.999F), 4.0F);
     EXPECT_EQ(sample(track, 1.0F), 6.0F);
@@ -64,7 +64,7 @@ TEST_F(Track3DTest, StepsHoldTheLastKeyWithRepeatedKeys) {
 
 // A linear track gives the values of its keys exactly at their times and at both ends, holds them outside the keys, and two keys at one time jump there.
 TEST_F(Track3DTest, LinesFindTheirKeysWithExactEnds) {
-    const Track3D track = numbers(Track3D::Interpolation::Linear, {0.25F, 0.5F, 0.5F, 1.75F}, {0.1F, 0.7F, 3.0F, -2.3F});
+    const Track3D track = numbers(animation::Interpolation::Linear, {0.25F, 0.5F, 0.5F, 1.75F}, {0.1F, 0.7F, 3.0F, -2.3F});
     EXPECT_EQ(sample(track, 0.0F), 0.1F);
     EXPECT_EQ(sample(track, 0.25F), 0.1F);
     EXPECT_FLOAT_EQ(sample(track, 0.375F), 0.4F);
@@ -83,7 +83,7 @@ TEST_F(Track3DTest, AnyCursorFindsTheSameKey) {
         values.push_back(std::sin(static_cast<float>(key)));
     }
 
-    const Track3D track = numbers(Track3D::Interpolation::Linear, times, values);
+    const Track3D track = numbers(animation::Interpolation::Linear, times, values);
     std::size_t cursor = 0;
     for (const float time : {0.05F, 0.12F, 19.9F, 7.31F, 7.29F, 7.3F, 0.0F, 25.0F, 3.33F, 3.34F, 3.2F}) {
         std::array<float, 1> warm{};
@@ -97,7 +97,7 @@ TEST_F(Track3DTest, AnyCursorFindsTheSameKey) {
 // A cubic spline follows the formula of glTF with its tangents in units per second, reaches its keys exactly, and moves on smoothly as time grows.
 TEST_F(Track3DTest, CubicSplinesFollowTheTangentsOfGltf) {
     // In tangent, value and out tangent of each key, for a curve of a constant speed of two units per second.
-    const Track3D track = numbers(Track3D::Interpolation::CubicSpline, {0.0F, 1.0F, 3.0F}, {0.0F, 0.0F, 2.0F, 2.0F, 2.0F, 2.0F, 2.0F, 6.0F, 2.0F});
+    const Track3D track = numbers(animation::Interpolation::CubicSpline, {0.0F, 1.0F, 3.0F}, {0.0F, 0.0F, 2.0F, 2.0F, 2.0F, 2.0F, 2.0F, 6.0F, 2.0F});
     EXPECT_EQ(sample(track, 0.0F), 0.0F);
     EXPECT_EQ(sample(track, 1.0F), 2.0F);
     EXPECT_EQ(sample(track, 3.0F), 6.0F);
@@ -105,7 +105,7 @@ TEST_F(Track3DTest, CubicSplinesFollowTheTangentsOfGltf) {
     EXPECT_NEAR(sample(track, 2.0F), 4.0F, 1e-6F);
 
     // A curve that rises with growing time never steps back between samples.
-    const Track3D rising = numbers(Track3D::Interpolation::CubicSpline, {0.0F, 1.0F, 2.0F}, {0.0F, 0.0F, 0.5F, 1.0F, 1.0F, 1.0F, 0.5F, 3.0F, 0.0F});
+    const Track3D rising = numbers(animation::Interpolation::CubicSpline, {0.0F, 1.0F, 2.0F}, {0.0F, 0.0F, 0.5F, 1.0F, 1.0F, 1.0F, 0.5F, 3.0F, 0.0F});
     float previous = sample(rising, 0.0F);
     for (int step = 1; step <= 400; ++step) {
         const float value = sample(rising, static_cast<float>(step) / 200.0F);
@@ -128,13 +128,13 @@ TEST_F(Track3DTest, RotationsTakeTheShorterArc) {
 
 // A Bezier track runs through the handles of its keys, whose times shape the speed: a curve with flat handles eases in and out, and a curve whose handles lie on the line between its keys is that line.
 TEST_F(Track3DTest, BezierCurvesFollowTheHandlesOfTheirKeys) {
-    const Track3D eased = numbers(Track3D::Interpolation::Bezier, {0.0F, 2.0F}, {0.0F, 10.0F}, {0.0F, 0.0F, 0.6F, 0.0F, -0.6F, 0.0F, 0.0F, 0.0F});
+    const Track3D eased = numbers(animation::Interpolation::Bezier, {0.0F, 2.0F}, {0.0F, 10.0F}, {0.0F, 0.0F, 0.6F, 0.0F, -0.6F, 0.0F, 0.0F, 0.0F});
     EXPECT_EQ(sample(eased, 0.0F), 0.0F);
     EXPECT_NEAR(sample(eased, 1.0F), 5.0F, 1e-4F);
     EXPECT_LT(sample(eased, 0.2F), 1.0F);
     EXPECT_EQ(sample(eased, 2.0F), 10.0F);
 
-    const Track3D straight = numbers(Track3D::Interpolation::Bezier, {0.0F, 3.0F}, {0.0F, 6.0F}, {0.0F, 0.0F, 1.0F, 2.0F, -1.0F, -2.0F, 0.0F, 0.0F});
+    const Track3D straight = numbers(animation::Interpolation::Bezier, {0.0F, 3.0F}, {0.0F, 6.0F}, {0.0F, 0.0F, 1.0F, 2.0F, -1.0F, -2.0F, 0.0F, 0.0F});
     for (const float time : {0.3F, 1.1F, 2.9F}) {
         EXPECT_NEAR(sample(straight, time), time * 2.0F, 1e-4F) << time;
     }
@@ -149,9 +149,9 @@ TEST_F(Track3DTest, RefusesKeysThatBreakTheRules) {
     EXPECT_EQ(refusal({.target = "Box", .property = "height", .times = {0.0F}, .values = {std::nanf("")}}), "The \"height\" track of \"Box\" holds the value nan at place 0 of its values, while values are finite numbers.");
     EXPECT_EQ(refusal({.target = "Box", .property = "rotation", .type = Track3D::Type::Quat, .times = {0.0F}, .values = {0.0F, 0.0F, 0.0F, 2.0F}}), "The \"rotation\" track of \"Box\" holds a quaternion of length 2 at key 0, while rotations are unit quaternions.");
     EXPECT_EQ(refusal({.target = "Box", .property = "visible", .type = Track3D::Type::Boolean, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F}}), "The \"visible\" track of \"Box\" holds boolean values, which change only by steps, so its interpolation is \"step\".");
-    EXPECT_EQ(refusal({.target = "Box", .property = "visible", .type = Track3D::Type::Boolean, .interpolation = Track3D::Interpolation::Step, .times = {0.0F}, .values = {0.5F}}), "The \"visible\" track of \"Box\" holds the value 0.5 at key 0, while a boolean track holds 0 or 1.");
-    EXPECT_EQ(refusal({.target = "Box", .property = "state", .type = Track3D::Type::String, .interpolation = Track3D::Interpolation::Step, .times = {0.0F, 1.0F}, .strings = {"idle"}}), "The \"state\" track of \"Box\" has 2 keys and 1 strings, while each key of a string track holds one string.");
-    EXPECT_EQ(refusal({.target = "Box", .property = "height", .interpolation = Track3D::Interpolation::Bezier, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F}, .handles = {0.0F, 0.0F, 2.0F, 0.0F, -0.5F, 0.0F, 0.0F, 0.0F}}), "The \"height\" track of \"Box\" has a handle of key 0 that reaches past the key next to it, so the curve would go back in time.");
+    EXPECT_EQ(refusal({.target = "Box", .property = "visible", .type = Track3D::Type::Boolean, .interpolation = animation::Interpolation::Step, .times = {0.0F}, .values = {0.5F}}), "The \"visible\" track of \"Box\" holds the value 0.5 at key 0, while a boolean track holds 0 or 1.");
+    EXPECT_EQ(refusal({.target = "Box", .property = "state", .type = Track3D::Type::String, .interpolation = animation::Interpolation::Step, .times = {0.0F, 1.0F}, .strings = {"idle"}}), "The \"state\" track of \"Box\" has 2 keys and 1 strings, while each key of a string track holds one string.");
+    EXPECT_EQ(refusal({.target = "Box", .property = "height", .interpolation = animation::Interpolation::Bezier, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F}, .handles = {0.0F, 0.0F, 2.0F, 0.0F, -0.5F, 0.0F, 0.0F, 0.0F}}), "The \"height\" track of \"Box\" has a handle of key 0 that reaches past the key next to it, so the curve would go back in time.");
     EXPECT_EQ(refusal({.target = "Box", .property = "height", .times = {0.0F}, .values = {1.0F}, .handles = {0.0F, 0.0F, 0.0F, 0.0F}}), "The \"height\" track of \"Box\" holds Bezier handles, while only a Bezier track takes them.");
     EXPECT_EQ(refusal({.target = "Face", .property = "weights", .type = Track3D::Type::Weights, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F, 0.5F}}), "The \"weights\" track of \"Face\" holds 3 values, which do not give the same number of weights to each of its 2 keys.");
     EXPECT_EQ(refusal({.target = "Box", .property = ""}), "A track needs the property it animates, such as \"position\".");
@@ -159,9 +159,9 @@ TEST_F(Track3DTest, RefusesKeysThatBreakTheRules) {
 
 // Sampling every track of many keys allocates nothing.
 TEST_F(Track3DTest, SamplesWithoutAllocating) {
-    const Track3D spline = numbers(Track3D::Interpolation::CubicSpline, {0.0F, 1.0F, 3.0F}, {0.0F, 0.0F, 2.0F, 2.0F, 2.0F, 2.0F, 2.0F, 6.0F, 2.0F});
+    const Track3D spline = numbers(animation::Interpolation::CubicSpline, {0.0F, 1.0F, 3.0F}, {0.0F, 0.0F, 2.0F, 2.0F, 2.0F, 2.0F, 2.0F, 6.0F, 2.0F});
     const Track3D rotation({.target = "Hips", .property = "rotation", .type = Track3D::Type::Quat, .times = {0.0F, 1.0F}, .values = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.7071068F, 0.0F, 0.7071068F}});
-    const Track3D eased = numbers(Track3D::Interpolation::Bezier, {0.0F, 2.0F}, {0.0F, 10.0F}, {0.0F, 0.0F, 0.6F, 0.0F, -0.6F, 0.0F, 0.0F, 0.0F});
+    const Track3D eased = numbers(animation::Interpolation::Bezier, {0.0F, 2.0F}, {0.0F, 10.0F}, {0.0F, 0.0F, 0.6F, 0.0F, -0.6F, 0.0F, 0.0F, 0.0F});
     const Track3D steps = spline.quantized();
     std::array<float, 4> value{};
     std::array<std::size_t, 4> cursors{};
@@ -179,9 +179,9 @@ TEST_F(Track3DTest, SamplesWithoutAllocating) {
 
 // A trim keeps the curve between its ends exactly, moved to start at zero, with keys at both ends.
 TEST_F(Track3DTest, TrimsKeepTheCurveBetweenTheirEnds) {
-    const Track3D line = numbers(Track3D::Interpolation::Linear, {0.0F, 1.0F, 2.0F}, {0.0F, 4.0F, 0.0F});
-    const Track3D spline = numbers(Track3D::Interpolation::CubicSpline, {0.0F, 1.0F, 3.0F}, {0.0F, 0.0F, 1.0F, -3.0F, 2.0F, 5.0F, 1.0F, 6.0F, 0.0F});
-    const Track3D eased = numbers(Track3D::Interpolation::Bezier, {0.0F, 2.0F}, {0.0F, 10.0F}, {0.0F, 0.0F, 0.6F, 3.0F, -0.6F, -1.0F, 0.0F, 0.0F});
+    const Track3D line = numbers(animation::Interpolation::Linear, {0.0F, 1.0F, 2.0F}, {0.0F, 4.0F, 0.0F});
+    const Track3D spline = numbers(animation::Interpolation::CubicSpline, {0.0F, 1.0F, 3.0F}, {0.0F, 0.0F, 1.0F, -3.0F, 2.0F, 5.0F, 1.0F, 6.0F, 0.0F});
+    const Track3D eased = numbers(animation::Interpolation::Bezier, {0.0F, 2.0F}, {0.0F, 10.0F}, {0.0F, 0.0F, 0.6F, 3.0F, -0.6F, -1.0F, 0.0F, 0.0F});
     for (const Track3D* track : {&line, &spline, &eased}) {
         const Track3D part = track->trimmed(0.4F, 1.7F);
         EXPECT_EQ(part.getStartTime(), 0.0F);
@@ -192,7 +192,7 @@ TEST_F(Track3DTest, TrimsKeepTheCurveBetweenTheirEnds) {
         }
     }
 
-    const Track3D steps = numbers(Track3D::Interpolation::Step, {0.0F, 1.0F, 2.0F}, {1.0F, 2.0F, 3.0F});
+    const Track3D steps = numbers(animation::Interpolation::Step, {0.0F, 1.0F, 2.0F}, {1.0F, 2.0F, 3.0F});
     const Track3D part = steps.trimmed(0.5F, 1.0F);
     EXPECT_EQ(sample(part, 0.0F), 1.0F);
     EXPECT_EQ(sample(part, 0.5F), 2.0F);
@@ -201,9 +201,9 @@ TEST_F(Track3DTest, TrimsKeepTheCurveBetweenTheirEnds) {
 
 // Resampling writes keys at a fixed rate that end exactly at the end, and optimizing takes away the keys that a line between the kept ones gives back within the tolerance.
 TEST_F(Track3DTest, ResamplesAndOptimizesWithinTheTolerance) {
-    const Track3D spline = numbers(Track3D::Interpolation::CubicSpline, {0.0F, 1.0F}, {0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F});
+    const Track3D spline = numbers(animation::Interpolation::CubicSpline, {0.0F, 1.0F}, {0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F});
     const Track3D keys = spline.resampled(30.0F, 0.0F, 1.0F);
-    EXPECT_EQ(keys.getInterpolation(), Track3D::Interpolation::Linear);
+    EXPECT_EQ(keys.getInterpolation(), animation::Interpolation::Linear);
     EXPECT_EQ(keys.getKeyCount(), 31U);
     EXPECT_EQ(keys.getEndTime(), 1.0F);
     EXPECT_THROW((void)spline.resampled(1e30F, 0.0F, 1.0F), std::invalid_argument);
@@ -215,7 +215,7 @@ TEST_F(Track3DTest, ResamplesAndOptimizesWithinTheTolerance) {
         EXPECT_NEAR(sample(fewer, time), sample(keys, time), 0.0101F) << time;
     }
 
-    const Track3D flat = numbers(Track3D::Interpolation::Linear, {0.0F, 1.0F, 2.0F}, {3.0F, 3.0F, 3.0F});
+    const Track3D flat = numbers(animation::Interpolation::Linear, {0.0F, 1.0F, 2.0F}, {3.0F, 3.0F, 3.0F});
     EXPECT_EQ(flat.optimized(0.0F).getKeyCount(), 1U);
 }
 
@@ -238,7 +238,7 @@ TEST_F(Track3DTest, QuantizesWithinHalfAStep) {
         EXPECT_LE(std::abs(decoded[index] - values[index]), steps.getQuantizationError() * 1.001F + 1e-6F) << index;
     }
 
-    EXPECT_THROW((void)Track3D({.property = "visible", .type = Track3D::Type::Boolean, .interpolation = Track3D::Interpolation::Step, .times = {0.0F}, .values = {1.0F}}).quantized(), std::invalid_argument);
+    EXPECT_THROW((void)Track3D({.property = "visible", .type = Track3D::Type::Boolean, .interpolation = animation::Interpolation::Step, .times = {0.0F}, .values = {1.0F}}).quantized(), std::invalid_argument);
 }
 
 // A track relative to a reference subtracts positions, divides scales and turns rotations back, so adding it over the reference gives the track again.

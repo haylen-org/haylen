@@ -1,6 +1,6 @@
 # 📖 `haylen.animation2d`
 
-The module `haylen.animation2d` plays frame animations on sprites, crowds and state graphs, skeletal and cutout animation on skeletons, and procedural motion on chains, and it packs atlases at run time. The [animation guide](../2d/animation.md) explains which player suits which need and how frame data, state graphs, skeletons and chains work.
+The module `haylen.animation2d` plays frame animations on sprites and crowds, skeletal and cutout animation on poses of skeletons, and procedural motion on chains, and it packs atlases at run time. The [animation guide](../2d/animation.md) explains which player suits which need and how frame data, skeletons, poses and chains work, and the state graphs and the loop modes that every animation object shares come from [`haylen.animation`](animation.md).
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -12,39 +12,32 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`animation2d.fromGrid(texture, options)`](#animation2dfromgridtexture-options) | An animation cut from a grid | [Animation](#animation) |
-| [`animation2d.fromFrames(texture, frames, options)`](#animation2dfromframestexture-frames-options) | An animation of a list of frames | [Animation](#animation) |
-| [`animation2d.newAnimator()`](#animation2dnewanimator) | An empty animator | [Animator](#animator) |
+| [`animation2d.fromGrid(texture, options)`](#animation2dfromgridtexture-options) | A sprite animation cut from a grid | [SpriteAnimation2D](#spriteanimation2d) |
+| [`animation2d.fromFrames(texture, frames, options)`](#animation2dfromframestexture-frames-options) | A sprite animation of a list of frames | [SpriteAnimation2D](#spriteanimation2d) |
+| [`animation2d.newSpriteAnimator(sprite)`](#animation2dnewspriteanimatorsprite) | A sprite animator that shows its frames on a sprite | [SpriteAnimator2D](#spriteanimator2d) |
 | [`animation2d.newAnimatedBatch(texture, animations)`](#animation2dnewanimatedbatchtexture-animations) | A batch of animated sprites | [AnimatedBatch](#animatedbatch) |
-| [`animation2d.newStateGraph(description)`](#animation2dnewstategraphdescription) | A state graph | [StateGraph](#stategraph) |
-| [`animation2d.newSkeletonData(description, atlas)`](#animation2dnewskeletondatadescription-atlas) | The data of a skeleton | [SkeletonData](#skeletondata) |
-| [`animation2d.newSkeleton(data, options)`](#animation2dnewskeletondata-options) | A skeleton in its setup pose | [Skeleton2D](#skeleton2d) |
+| [`animation2d.newSkeleton(description, atlas)`](#animation2dnewskeletondescription-atlas) | A skeleton | [Skeleton2D](#skeleton2d) |
+| [`animation2d.newPose(skeleton, options)`](#animation2dnewposeskeleton-options) | A pose of a skeleton in its rest pose | [Pose2D](#pose2d) |
+| [`animation2d.newAnimator(pose)`](#animation2dnewanimatorpose) | An animator of the clips of a pose | [Animator2D](#animator2d) |
+| [`animation2d.newClipPlayer(skeleton, clip, options)`](#animation2dnewclipplayerskeleton-clip-options) | A player of one clip | [ClipPlayer2D](#clipplayer2d) |
 | [`animation2d.newAtlasBuilder()`](#animation2dnewatlasbuilder) | An empty atlas builder | [AtlasBuilder](#atlasbuilder) |
 | [`animation2d.newChain(options)`](#animation2dnewchainoptions) | A chain of segments | [Chain](#chain) |
 
-### Loop modes
-
-Animations and option tables use these loop names:
-
-| Name | Behavior |
-| --- | --- |
-| `'loop'` | Starts again after the last frame. |
-| `'once'` | Stops on the last frame and reports the finish. |
-| `'pingPong'` | Plays forward and then backward, without showing the end frames twice in a row. |
-
 ### Frame data
 
-Every frame of an animation holds these fields, in pixels of its untrimmed frame:
+Every frame of a sprite animation holds these fields, in pixels of its untrimmed frame:
 
 | Field | Meaning |
 | --- | --- |
-| `pivot` | The point the frame stands on, which `animator:apply` gives the sprite in place of `pivotX` and `pivotY`. |
-| `boxes` | Named rectangles, such as hitboxes and hurtboxes, which [`animator:box`](#animatorboxname-sprite) places in the world. |
-| `points` | Named points, such as a hand or a muzzle, which [`animator:point`](#animatorpointname-sprite) places in the world. |
+| `pivot` | The point the frame stands on, which a sprite animator gives its sprite in place of `pivotX` and `pivotY`. |
+| `boxes` | Named rectangles, such as hitboxes and hurtboxes, which [`animator:box`](#animatorboxname) places in the world. |
+| `points` | Named points, such as a hand or a muzzle, which [`animator:point`](#animatorpointname) places in the world. |
 | `events` | Names that the `event` event of [`animator:on`](#animatoronevent-listener-options) reports when the animation enters the frame. |
 | `ticks` | The length of the frame in fixed steps, for animations that advance with [`animator:step`](#animatorstepticks). Every frame of an animation counts ticks or none does, which otherwise raises `Every frame of an animation counts ticks, or none does.` |
 
 The function `animation2d.fromFrames` takes frame data as tables, `anim:addEvent` adds events in code, and `anim:frameData`, `atlas:frame` and `animator:box` read it back. Atlases read frame data from their slices, as [atlas files](#atlas-files) describe.
+
+The `loop` of a sprite animation and of the options of a clip player and an animator is one of the [loop modes](animation.md#loop-modes) of `haylen.animation`: `'loop'`, `'once'` or `'pingPong'`.
 
 ### Atlas files
 
@@ -87,47 +80,9 @@ Loading an atlas can also raise these errors:
 - `The slice "<name>" reaches past the pixels its frame keeps in the atlas. Keep the slice inside the opaque pixels of the frame or export the atlas without trimming.`
 - `The center of the slice "<name>" must lie inside its bounds.`
 
-### State graph descriptions
-
-A state graph description is a table, or a JSON file with the same keys, that [`animation2d.newStateGraph`](#animation2dnewstategraphdescription) reads. The [state graphs section of the guide](../2d/animation.md#state-graphs) explains how transitions fire and how directions turn.
-
-| Key | Meaning |
-| --- | --- |
-| `parameters` | Parameters by name with their starting value: a number, a boolean, `'trigger'`, or a vector such as `{0, 1}`. |
-| `states` | States by name. Each has `animation`, the animation it plays, or `directions`, a table from `right`, `down`, `left` and `up`, plus `downRight`, `downLeft`, `upLeft` and `upRight` for eight directions, to the animation of each, with `by`, the vector parameter that picks one. |
-| `initial` | The state a player starts in, or the first state by name without one. |
-| `transitions` | A list of transitions, tried in order. Each has `to`, the state it enters, `from`, a state or `'any'` (the default) for every other state, `when`, a condition, `exitTime`, the share of one pass of the animation of the state that must have played (`0` by default), `atEnd = true`, which is an exit time of 1, and `fade`, the seconds a skeleton crossfades. |
-
-A condition compares parameters and numbers with `==`, `~=` (or `!=`), `<`, `<=`, `>` and `>=`. It reads a boolean or a trigger alone, reads the parts of a vector as `name.x` and `name.y`, takes the words `true` and `false`, and joins terms with `and`, `or`, `not` and parentheses, such as `'speed > 0.1 and not crouching'`.
-
-A description with a mistake raises one of these errors, where `<n>` is the number of a transition:
-
-- `A state graph description must be an object with "parameters", "states" and "transitions".` and `Unknown option "<key>".`
-- `The parameter "<name>" must start as a number, a boolean, "trigger" or a vector of two numbers.`
-- `A state graph needs at least one state.`
-- `The state "<name>" must be an object with an "animation" or "directions".`, `The state "<name>" has the unknown key "<key>".` and `The state "<name>" plays an "animation" or a set of "directions", one of the two.`
-- `The directions of the state "<name>" need "by", the name of a vector parameter.` and `The directions of the state "<name>" name the four straight directions, or all eight.`
-- `The state "<name>" names the direction "<direction>". Directions are "right", "down", "left" and "up", with "downRight", "downLeft", "upLeft" and "upRight" for eight, each with the name of an animation.`
-- `The initial state "<name>" does not exist.`
-- `The transition <n> must be an object with "from" and "to".` and `The transition <n> has the unknown key "<key>".`
-- `The transition <n> starts from the unknown state "<name>".` and `The transition <n> goes to the unknown state "<name>".`
-- `The transition <n> needs an exit time and a fade of at least 0.`
-- `The condition "<text>" of the transition <n> <problem>.`, where `<problem>` is `ends too early`, `misses a closing parenthesis`, `has an unexpected "<text>"`, `has a number it cannot read, "<text>"`, `names the unknown parameter "<name>"`, `reads the vector "<name>" without ".x" or ".y"` or `reads a component of "<name>", which is no vector`.
-
-```json
-{
-    "parameters": {"moving": false},
-    "states": {"idle": {"animation": "idle"}, "walk": {"animation": "walk"}},
-    "transitions": [
-        {"from": "idle", "to": "walk", "when": "moving"},
-        {"from": "walk", "to": "idle", "when": "not moving", "exitTime": 0.5}
-    ]
-}
-```
-
 ### Skeleton files
 
-A `.skeleton` file is JSON in pixels and degrees, with y growing downward. The [skeletons section of the guide](../2d/animation.md#skeletons) explains bones, slots, skins, tracks and constraints. Every key that is not listed raises an error that names it.
+A `.skeleton` file is JSON in pixels and degrees, with y growing downward. The [skeletons section of the guide](../2d/animation.md#skeletons) explains bones, slots, skins, clips, layers and constraints. Every key that is not listed raises an error that names it.
 
 | Key | Meaning |
 | --- | --- |
@@ -137,26 +92,26 @@ A `.skeleton` file is JSON in pixels and degrees, with y growing downward. The [
 | `skins` | Skins by name, each mapping slot names to attachments by name. The skin `default` always exists, and another skin falls back to it. An attachment has `type` (`'region'`, the default, `'mesh'`, `'point'` or `'boundingBox'`), `frame` (the frame of the atlas, the name of the attachment by default), `x`, `y`, `rotation`, `scaleX`, `scaleY`, `width`, `height` and `color`. A mesh has `uvs` from 0 to 1 over its frame, `triangles`, and `vertices` in the space of its bone or `weights`, a list for each vertex of `{bone, x, y, weight}`. |
 | `ik` | Inverse kinematics constraints, each with `name`, `bones` (one bone, or a bone and its child), `target`, `bendPositive` and `mix`. |
 | `transform` | Transform constraints, each with `name`, `bones`, `target`, `rotateMix`, `translateMix`, `rotation`, `x` and `y`. |
-| `animations` | Animations by name. Each has `bones` (`rotate` keys with `value`, and `translate` and `scale` keys with `x` and `y`), `slots` (`attachment` keys with `name`, an empty name to hide, and `color` keys with `color`), `deform` (by slot and mesh, keys with `offsets` for each vertex or weight), `ik` (keys with `mix` and `bendPositive`), `drawOrder` (keys with the `order` of every slot), `events` (each with `time`, `name`, `text` and `number`) and an optional `duration`, which defaults to the time of its last key. |
+| `clips` | Clips by name. Each has `bones` (`rotate` keys with `value`, and `translate` and `scale` keys with `x` and `y`), `slots` (`attachment` keys with `name`, an empty name to hide, and `color` keys with `color`), `deform` (by slot and mesh, keys with `offsets` for each vertex or weight), `ik` (keys with `mix` and `bendPositive`), `drawOrder` (keys with the `order` of every slot), `events` (each with `time`, `name` and `data`, any JSON value that the listeners receive) and an optional `duration`, which defaults to the time of its last key. |
 
-Every key of a timeline has `time` and a `curve` toward the next key: `'linear'`, the default, `'stepped'`, the name of an [easing](tween.md#easing), or four numbers of a cubic Bezier curve. Events at the time 0 of a looping animation fire each time it wraps.
+Every key of a timeline has `time` and a `curve` toward the next key: `'linear'`, the default, `'step'`, the name of an [easing](tween.md#easing), or four numbers of a cubic Bezier curve. Events at the time 0 of a looping clip fire each time it wraps.
 
-Errors name the file and the part at fault, such as these, where `<file>` is the path of the file, or `animation2d.newSkeletonData` for a description table:
+Errors name the file and the part at fault, such as these, where `<file>` is the path of the file, or `animation2d.newSkeleton` for a description table:
 
-- `The file "<file>" lacks the key "atlas".` and `The file "<file>" has the unknown key "<key>". It takes "atlas", "bones", "slots", "skins", "ik", "transform" or "animations".`
+- `The file "<file>" lacks the key "atlas".` and `The file "<file>" has the unknown key "<key>". It takes "atlas", "bones", "slots", "skins", "ik", "transform" or "clips".`
 - `The skeleton "<file>" needs at least one bone.` and `The bone "<name>" of "<file>" needs a parent, since only the first bone is the root.`
-- `The bone "arm" of "<file>" names the unknown bone "torso".`, and the same for the slots, skins, weights, constraints and animations that name a bone or a slot, and `The animation "<animation>" of "<file>" names the unknown inverse kinematics constraint "<name>".`
+- `The bone "arm" of "<file>" names the unknown bone "torso".`, and the same for the slots, skins, weights, constraints and clips that name a bone or a slot, and `The clip "<clip>" of "<file>" names the unknown inverse kinematics constraint "<name>".`
 - `The key "bones[1].name" of "<file>" needs a name that is not empty and that no other bone has, not "root".`, and the same for slots.
 - `The slot "<name>" of "<file>" has the blend mode "<blend>", which mixes with what lies below and blends groups alone.`
 - `The slot "<name>" of "<file>" starts with the attachment "<attachment>", which no skin has.`
 - `The frame "cape" of the attachment "cape" of the slot "cape" of "<file>" does not exist in the atlas of the skeleton.`
 - `The mesh attachment "cape" of the slot "cape" of "<file>" needs three vertices or more, one pair of texture coordinates for each and whole triangles.` and `A triangle of the attachment "cape" of the slot "cape" of "<file>" refers to a vertex that does not exist.`
-- `The keys of the rotate of the bone "root" in the animation "walk" of "<file>" must follow each other in time.`
-- `Every draw order key in the animation "walk" of "<file>" lists every slot once.` and `The draw order keys in the animation "walk" of "<file>" must follow each other in time.`
-- `The key "animations.walk.bones.root" of "<file>" has the unknown key "spin". It takes "rotate", "translate" or "scale".`, and the same for slots, which take `"attachment"` and `"color"`.
+- `The keys of the rotate of the bone "root" in the clip "walk" of "<file>" must follow each other in time.`
+- `Every draw order key in the clip "walk" of "<file>" lists every slot once.` and `The draw order keys in the clip "walk" of "<file>" must follow each other in time.`
+- `The key "clips.walk.bones.root" of "<file>" has the unknown key "spin". It takes "rotate", "translate" or "scale".`, and the same for slots, which take `"attachment"` and `"color"`.
 - `The key "<key>" of "<file>" needs a number, not <value>.`, and the same for the other kinds of value, such as `true or false`, `a text`, `a color such as "#RRGGBB" or "#AARRGGBB"` or `a whole number from 0 to 4294967295` for an item of `triangles`, whose path names its items, such as `bones[0].x`.
 - `The key "<key>" of "<file>" needs "region", "mesh", "point" or "boundingBox", not <value>.` for a `type`, and the same for a `blend` with the blend modes.
-- `The key "<key>" of "<file>" needs "linear", "stepped", the name of an easing or four numbers of a Bezier curve, not <value>.` for a `curve`.
+- `The key "<key>" of "<file>" needs "linear", "step", the name of an easing or four numbers of a Bezier curve, not <value>.` for a `curve`.
 - A mistake of the JSON syntax of a file names the file with the line and the column of the mistake.
 
 ```json
@@ -169,22 +124,22 @@ Errors name the file and the part at fault, such as these, where `<file>` is the
     ],
     "slots": [{"name": "thigh", "bone": "thigh", "attachment": "thigh"}],
     "skins": {"default": {"thigh": {"thigh": {"x": 18, "rotation": 90}}}},
-    "animations": {
+    "clips": {
         "walk": {
             "bones": {"thigh": {"rotate": [{"time": 0, "value": 25, "curve": "sineInOut"}, {"time": 0.4, "value": -25, "curve": "sineInOut"}, {"time": 0.8, "value": 25}]}},
-            "events": [{"time": 0.4, "name": "step"}]
+            "events": [{"time": 0.4, "name": "step", "data": {"foot": "left"}}]
         }
     }
 }
 ```
 
-## Animation
+## SpriteAnimation2D
 
-An `Animation` is a value that holds a texture, a list of frames with their durations and a loop mode. It comes from `animation2d.fromGrid`, `animation2d.fromFrames`, `atlas:animation` and `atlas:animationFromFrames`. The method `animator:add` stores a copy, so changing an animation afterwards does not change the animator.
+A `SpriteAnimation2D` is a value that holds a texture, a list of frames with their durations and a loop mode. It comes from `animation2d.fromGrid`, `animation2d.fromFrames`, `atlas:animation` and `atlas:animationFromFrames`. The method `animator:add` of a sprite animator stores a copy, so changing an animation afterwards does not change the animator.
 
 ### animation2d.fromGrid(texture, options)
 
-Cuts an [`Animation`](#animation) from a grid of cells of the same size in `texture`. Cells count from 1, left to right and top to bottom. The table `options` takes:
+Cuts a [`SpriteAnimation2D`](#spriteanimation2d) from a grid of cells of the same size in `texture`. Cells count from 1, left to right and top to bottom. The table `options` takes:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -192,7 +147,7 @@ Cuts an [`Animation`](#animation) from a grid of cells of the same size in `text
 | `frameHeight` | number | required | The cell height in pixels. |
 | `cells` | table | every cell | The cell numbers to play, in order. Cells can repeat. |
 | `framesPerSecond` | number | `10` | Frames per second. |
-| `loop` | string | `'loop'` | The [loop mode](#loop-modes). |
+| `loop` | string | `'loop'` | The [loop mode](animation.md#loop-modes). |
 | `margin` | Vec2 | `{0, 0}` | Empty pixels around the whole grid, as `{x, y}`. |
 | `spacing` | Vec2 | `{0, 0}` | Empty pixels between cells, as `{x, y}`. |
 | `ticksPerFrame` | integer | `0` | Above 0, every frame lasts this many ticks and the animation advances with `animator:step`. |
@@ -210,7 +165,7 @@ print(idle.frameCount, slash.duration)
 
 ### animation2d.fromFrames(texture, frames, options)
 
-Builds an [`Animation`](#animation) from a list of frames in `texture`. A frame is a source rectangle, or a table with `source`, the rectangle, and its [frame data](#frame-data): `pivot` (`{x, y}`), `duration` in seconds, `ticks`, `boxes` (a list of `{name, x, y, width, height}`), `points` (a list of `{name, x, y}`) and `events` (a list of names). The optional table `options` takes `framesPerSecond` (default `10`), which gives the frames without a `duration` theirs, and `loop` (default `'loop'`).
+Builds a [`SpriteAnimation2D`](#spriteanimation2d) from a list of frames in `texture`. A frame is a source rectangle, or a table with `source`, the rectangle, and its [frame data](#frame-data): `pivot` (`{x, y}`), `duration` in seconds, `ticks`, `boxes` (a list of `{name, x, y, width, height}`), `points` (a list of `{name, x, y}`) and `events` (a list of names). The optional table `options` takes `framesPerSecond` (default `10`), which gives the frames without a `duration` theirs, and `loop` (default `'loop'`).
 
 An empty list raises an argument error that says `expected at least one frame`. A key that a frame table does not know raises `Unknown option "<key>".` The `boxes` or `points` of a frame that are not a table raise `The option "<option>" of "<function>" is invalid: <reason>.`, and an item of them that is not a table raises `The item <n> of "<list>" of "<function>" is invalid: <reason>.`. A frame that lasts no time raises `A frame lasts a positive number of seconds.`, and a mix of frames with and without ticks raises `Every frame of an animation counts ticks, or none does.`
 
@@ -242,7 +197,7 @@ print(fire.frameCount, punch.countsTicks)
 | `countsTicks` | boolean | read | Whether the frames count ticks, so the animation advances with `animator:step`. |
 | `frameCount` | integer | read | The number of frames. |
 | `texture` | Texture | read | The texture the frames come from. |
-| `loop` | string | read and write | The [loop mode](#loop-modes). |
+| `loop` | string | read and write | The [loop mode](animation.md#loop-modes). |
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -276,7 +231,7 @@ Returns the frame `index`, counted from 1, as a table with `source`, `offset`, `
 
 ### anim:addEvent(index, name)
 
-Adds the event `name` to the frame `index`, counted from 1, which an animator that plays the animation reports with its `event` event. An animator keeps the copy it received, so add events before `animator:add`. An index outside the animation raises an argument error that says `frame index out of range`.
+Adds the event `name` to the frame `index`, counted from 1, which a sprite animator that plays the animation reports with its `event` event. A sprite animator keeps the copy it received, so add events before `animator:add`. An index outside the animation raises an argument error that says `frame index out of range`.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -288,13 +243,13 @@ walk:addEvent(6, 'step')
 print(walk:frameData(2).events[1], walk:frameData(1).source.width)
 ```
 
-## Animator
+## SpriteAnimator2D
 
-An `Animator` plays named animations and applies the current frame to sprites. It advances only when the app calls `animator:update` or `animator:step`. Create one with `animation2d.newAnimator`.
+A `SpriteAnimator2D` plays named sprite animations on one sprite. It shows the current frame on its sprite whenever the frame changes, after `play`, `seek`, `update` and `step`, so the app never copies frames by hand. It advances only when the app calls `animator:update` or `animator:step`. Create one with `animation2d.newSpriteAnimator`.
 
-### animation2d.newAnimator()
+### animation2d.newSpriteAnimator(sprite)
 
-Creates an empty [`Animator`](#animator).
+Creates a [`SpriteAnimator2D`](#spriteanimator2d) that shows its frames on `sprite`, a `Sprite` of [`haylen.graphics2d`](graphics2d.md#sprite) or the [`sprite2d` component](nodes2d.md#components-of-2d-nodes) of a node. A frame sets the texture, source, width, height and pivot of the sprite. The pivot is the pivot of the frame, or `pivotX` and `pivotY` in the untrimmed frame, so trimmed atlas frames stay in place, and it mirrors where the sprite flips, so a flipped character stays on its feet. Position, scale, rotation, color and flips stay as the app sets them. Any other argument raises an argument error.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -304,14 +259,14 @@ local scene = require('haylen.scene')
 
 local sheet = assets.texture('sprites/knight/run.png')
 local warrior = graphics2d.newSprite(sheet, {x = 400, y = 300})
-local animator = animation2d.newAnimator()
+local animator = animation2d.newSpriteAnimator(warrior)
 animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 192, frameHeight = 192, framesPerSecond = 12}))
+animator.pivotY = 0.75
 animator:play('run')
 
 scene.push({
     update = function(self, dt)
         animator:update(dt)
-        animator:apply(warrior)
     end,
     render = function(self)
         graphics2d.beginScreen()
@@ -324,6 +279,7 @@ scene.push({
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
+| `sprite` | Sprite or Component | read | The sprite, or the `sprite2d` component, that shows the frames. |
 | `current` | string or nil | read | The name of the current animation, or `nil` before the first `play`. |
 | `frame` | integer | read | The current frame number, counted from 1. |
 | `time` | number | read | The seconds the current animation has played, scaled by `speed`. |
@@ -331,7 +287,7 @@ scene.push({
 | `finished` | boolean | read | The value is `true` when the current animation plays once and has reached its end. |
 | `queuedCount` | integer | read | The number of animations waiting in the queue. |
 | `speed` | number | read and write | The playback speed multiplier, `1` by default. |
-| `pivotX`, `pivotY` | number | read and write | The pivot that `apply` gives sprites for frames without a pivot, as a fraction of the untrimmed frame, `0.5` by default. |
+| `pivotX`, `pivotY` | number | read and write | The pivot that the sprite takes for frames without a pivot, as a fraction of the untrimmed frame, `0.5` by default. |
 
 ### animator:add(name, anim)
 
@@ -343,14 +299,16 @@ Returns `true` when an animation is stored under `name`.
 
 ### animator:animation(name)
 
-Returns a copy of the `Animation` stored under `name`. An unknown name raises `The animation "<name>" does not exist in this animator.`
+Returns a copy of the `SpriteAnimation2D` stored under `name`. An unknown name raises `The animation "<name>" does not exist in this animator.`
 
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 
-local animator = animation2d.newAnimator()
-animator:add('idle', animation2d.fromGrid(assets.texture('sprites/knight/idle.png'), {frameWidth = 192, frameHeight = 192}))
+local sheet = assets.texture('sprites/knight/idle.png')
+local animator = animation2d.newSpriteAnimator(graphics2d.newSprite(sheet))
+animator:add('idle', animation2d.fromGrid(sheet, {frameWidth = 192, frameHeight = 192}))
 print(animator:has('idle'), animator:has('fly'))
 local idle = animator:animation('idle')
 print(idle.frameCount, idle.duration)
@@ -358,7 +316,7 @@ print(idle.frameCount, idle.duration)
 
 ### animator:play(name, restart)
 
-Switches to the animation `name` and clears the queue. Playing the current animation again keeps its time, and resumes it after `stop`, unless `restart` is `true`. An unknown name raises `The animation "<name>" does not exist in this animator.`
+Switches to the animation `name`, clears the queue and shows its frame. Playing the current animation again keeps its time, and resumes it after `stop`, unless `restart` is `true`. An unknown name raises `The animation "<name>" does not exist in this animator.`
 
 ### animator:stop()
 
@@ -367,13 +325,14 @@ Pauses the current animation. Calling `play` with the same name resumes it.
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 input.loadActions({actions = {{name = 'attack', type = 'button', bindings = {'key:space'}}, {name = 'freeze', type = 'button', bindings = {'key:f'}}}})
 
 local knight = 'sprites/knight/'
-local animator = animation2d.newAnimator()
+local animator = animation2d.newSpriteAnimator(graphics2d.newSprite(assets.texture(knight .. 'idle.png')))
 animator:add('idle', animation2d.fromGrid(assets.texture(knight .. 'idle.png'), {frameWidth = 192, frameHeight = 192}))
 animator:add('attack', animation2d.fromGrid(assets.texture(knight .. 'attack.png'), {frameWidth = 192, frameHeight = 192, framesPerSecond = 12, loop = 'once'}))
 animator:play('idle')
@@ -399,9 +358,10 @@ Moves the current animation to `time` and shows the frame there. The time is in 
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 
 local knight = 'sprites/knight/'
-local animator = animation2d.newAnimator()
+local animator = animation2d.newSpriteAnimator(graphics2d.newSprite(assets.texture(knight .. 'walk-left.png')))
 animator:add('walkLeft', animation2d.fromGrid(assets.texture(knight .. 'walk-left.png'), {frameWidth = 192, frameHeight = 192}))
 animator:add('walkRight', animation2d.fromGrid(assets.texture(knight .. 'walk-right.png'), {frameWidth = 192, frameHeight = 192}))
 animator:play('walkLeft')
@@ -425,9 +385,10 @@ Removes every queued animation.
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 
 local knight = 'sprites/knight/'
-local animator = animation2d.newAnimator()
+local animator = animation2d.newSpriteAnimator(graphics2d.newSprite(assets.texture(knight .. 'attack.png')))
 animator:add('attack', animation2d.fromGrid(assets.texture(knight .. 'attack.png'), {frameWidth = 192, frameHeight = 192, loop = 'once'}))
 animator:add('guard', animation2d.fromGrid(assets.texture(knight .. 'guard.png'), {frameWidth = 192, frameHeight = 192, loop = 'once'}))
 animator:add('idle', animation2d.fromGrid(assets.texture(knight .. 'idle.png'), {frameWidth = 192, frameHeight = 192}))
@@ -441,7 +402,7 @@ animator:clearQueue()
 
 ### animator:update(dt)
 
-Advances the current animation by `dt` seconds times `speed`. It reports the events `frame` and `event` for every frame it enters, in order, even the frames a long update passes, and `complete`, and starts the next queued animation when the current pass ends. The events of the first frame run with the first update after an animation starts. A looping animation that a single update moves more than two cycles reports only the frames of its last two cycles. A listener that plays another animation stops the reports of the old one. Errors raised by the listeners propagate out of `update`. An animation that counts ticks raises `The animation "<name>" counts ticks, so it advances with "step".`, and an update or a `speed` that takes the time past every finite number raises `An animator advances only to a finite time, so its speed and its steps are finite numbers.`
+Advances the current animation by `dt` seconds times `speed` and shows the frame it reaches. It reports the events `frame` and `event` for every frame it enters, in order, even the frames a long update passes, and `complete`, and starts the next queued animation when the current pass ends. The events of the first frame run with the first update after an animation starts. A looping animation that a single update moves more than two cycles reports only the frames of its last two cycles. A listener that plays another animation stops the reports of the old one. Errors raised by the listeners propagate out of `update`. An animation that counts ticks raises `The animation "<name>" counts ticks, so it advances with "step".`, and an update or a `speed` that takes the time past every finite number raises `An animator advances only to a finite time, so its speed and its steps are finite numbers.`
 
 ### animator:step(ticks)
 
@@ -450,10 +411,11 @@ Advances an animation that counts ticks by `ticks` whole steps, 1 by default, ti
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local sheet = assets.texture('fighters/brawler.png')
-local animator = animation2d.newAnimator()
+local animator = animation2d.newSpriteAnimator(graphics2d.newSprite(sheet))
 animator:add('jab', animation2d.fromGrid(sheet, {frameWidth = 240, frameHeight = 240, cells = {1, 2, 3}, ticksPerFrame = 2, loop = 'once'}))
 animator:play('jab')
 
@@ -464,44 +426,13 @@ scene.push({
 })
 ```
 
-### animator:apply(sprite)
+### animator:box(name)
 
-Sets the texture, source, width, height and pivot of `sprite`, or of the [`sprite2d` component](nodes2d.md#components-of-2d-nodes) of a node, from the current frame. The pivot is the pivot of the frame, or `pivotX` and `pivotY` in the untrimmed frame, so trimmed atlas frames stay in place. It mirrors where the sprite flips, so a flipped character stays on its feet. Position, scale, rotation, color and flips stay untouched. Without a current animation it does nothing.
+Returns the box `name` of the current frame as a `Rect2D` in the coordinates of the sprite of the animator. The box is placed, sized, scaled, turned and flipped as the sprite draws. A turned box returns the rectangle around its corners. A frame without such a box returns `nil`.
 
-```lua
-local animation2d = require('haylen.animation2d')
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
+### animator:point(name)
 
-local sheet = assets.texture('sprites/knight/idle.png')
-local warrior = graphics2d.newSprite(sheet, {x = 400, y = 400})
-local animator = animation2d.newAnimator()
-animator:add('idle', animation2d.fromGrid(sheet, {frameWidth = 192, frameHeight = 192}))
-animator:play('idle')
-animator.pivotX = 0.5
-animator.pivotY = 0.75
-animator.speed = 1.5
-
-scene.push({
-    update = function(self, dt)
-        animator:update(dt)
-        animator:apply(warrior)
-    end,
-    render = function(self)
-        graphics2d.beginScreen()
-        warrior:draw()
-    end,
-})
-```
-
-### animator:box(name, sprite)
-
-Returns the box `name` of the current frame as a `Rect2D` in the coordinates of the sprite, a `Sprite` or a `sprite2d` component of a node. The box is placed, sized, scaled, turned and flipped as the sprite draws. A turned box returns the rectangle around its corners. A frame without such a box returns `nil`.
-
-### animator:point(name, sprite)
-
-Returns the `x` and `y` of the point `name` of the current frame, placed through the sprite, or `nil` when the frame has no such point.
+Returns the `x` and `y` of the point `name` of the current frame, placed through the sprite of the animator, or `nil` when the frame has no such point.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -511,23 +442,22 @@ local scene = require('haylen.scene')
 
 local atlas = assets.load('units/archer.json', 'spriteAtlas2d')
 local archer = graphics2d.newSprite(atlas.texture, {x = 300, y = 400})
-local animator = animation2d.newAnimator()
+local animator = animation2d.newSpriteAnimator(archer)
 animator:add('shoot', atlas:animation('shoot'))
 animator:play('shoot')
 
 scene.push({
     update = function(self, dt)
         animator:update(dt)
-        animator:apply(archer)
     end,
     render = function(self)
         graphics2d.beginScreen()
         archer:draw()
-        local x, y = animator:point('muzzle', archer)
+        local x, y = animator:point('muzzle')
         if x then
             graphics2d.drawCircle(x, y, 4, '#FFFFE040')
         end
-        local body = animator:box('body', archer)
+        local body = animator:box('body')
         if body then
             graphics2d.drawRectOutline(body, 2, '#FF40FF40')
         end
@@ -537,37 +467,40 @@ scene.push({
 
 ### animator:on(event, listener, options)
 
-Calls `listener` every time the animator reports `event` and returns a [`Connection`](signal.md#connection) that stops it. The listener ends with the `owner` of `options`, or with the default owner without one. Listeners run inside `animator:update` and `animator:step`, in the order they connected. The animator reports none of its events while nothing listens to them. A name the animator lacks raises `The animator has no event "<name>". Its events are "frame", "event" and "complete".`
+Calls `listener` with the [event table](animation.md#event-tables) of every report of `event` and returns a [`Connection`](signal.md#connection) that stops it. The listener ends with the `owner` of `options`, or with the default owner without one. Listeners run inside `animator:update` and `animator:step`, in the order they connected. The animator reports none of its events while nothing listens to them. A name the animator lacks raises `The sprite animator has no event "<name>". Its events are "frame", "event" and "complete".`
 
-| Event | Arguments | Meaning |
+| Event | Table | Meaning |
 | --- | --- | --- |
-| `frame` | `name, frame` | The animation entered a frame, counted from 1, in order. It is not reported for the first frame when an animation starts. |
-| `event` | `name, event, frame` | The animation entered a frame that holds the event, for every event of every frame in order. That includes the first frame, on the first update after the animation starts. |
-| `complete` | `name` | A one-shot animation reached its end. A listener may call `play` to switch animations. |
+| `frame` | `{name, time, frame}` | The animation `name` entered the frame `frame`, counted from 1, in order. It is not reported for the first frame when an animation starts. |
+| `event` | `{name, time, frame}` | The animation entered the frame `frame`, which holds the event `name`, for every event of every frame in order. That includes the first frame, on the first update after the animation starts. |
+| `complete` | `{name, time}` | The one-shot animation `name` reached its end. A listener may call `play` to switch animations. |
 
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 local log = require('haylen.log')
 
 local knight = 'sprites/knight/'
-local animator = animation2d.newAnimator()
+local animator = animation2d.newSpriteAnimator(graphics2d.newSprite(assets.texture(knight .. 'idle.png')))
 animator:add('idle', animation2d.fromGrid(assets.texture(knight .. 'idle.png'), {frameWidth = 192, frameHeight = 192}))
 animator:add('attack', animation2d.fromGrid(assets.texture(knight .. 'attack.png'), {frameWidth = 192, frameHeight = 192, framesPerSecond = 12, loop = 'once'}))
 
-animator:on('frame', function(name, frame)
-    if name == 'attack' and frame == 3 then
+animator:on('frame', function(event)
+    if event.name == 'attack' and event.frame == 3 then
         log.info('The sword hits on frame 3.')
     end
 end)
-animator:on('event', function(name, event, frame)
-    log.info('The event ' .. event .. ' fired on frame ' .. frame .. '.')
+animator:on('event', function(event)
+    log.info('The event ' .. event.name .. ' fired on frame ' .. event.frame .. '.')
 end)
-animator:on('complete', function(name)
+animator:on('complete', function(event)
     animator:play('idle')
 end)
 animator:play('attack')
 ```
+
+A [state graph](animation.md#stategraph) plays its states on a sprite animator with `graph:newPlayer(animator)`.
 
 ## AnimatedBatch
 
@@ -575,7 +508,7 @@ An `AnimatedBatch` is a [sprite batch](graphics2d.md#spritebatch) whose sprites 
 
 ### animation2d.newAnimatedBatch(texture, animations)
 
-Creates an [`AnimatedBatch`](#animatedbatch) of `texture` that plays the animations of the table `animations`, which maps names to `Animation` values of that texture. The animations all count seconds or all count ticks. An animation of another texture or without frames raises `An animation of an animated batch needs a name, at least one frame and the texture of the batch.`, and a mix of seconds and ticks raises `The animations of an animated batch all count seconds or all count ticks.`
+Creates an [`AnimatedBatch`](#animatedbatch) of `texture` that plays the animations of the table `animations`, which maps names to `SpriteAnimation2D` values of that texture. The animations all count seconds or all count ticks. An animation of another texture or without frames raises `An animation of an animated batch needs a name, at least one frame and the texture of the batch.`, and a mix of seconds and ticks raises `The animations of an animated batch all count seconds or all count ticks.`
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -697,6 +630,8 @@ Listens to `'complete'`, which calls the listener once per update with the list 
 
 Draws every sprite in one call, with the [draw order](graphics2d.md#draw-order) keys of the optional table `order`.
 
+A [state graph](animation.md#stategraph) plays its states on one sprite of a batch with `graph:newPlayer(batch, {sprite = index})`. A batch without a valid `sprite` raises `A state graph player of an animated batch needs the number of one of its sprites in "sprite".`
+
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
@@ -744,147 +679,25 @@ scene.push({
 })
 ```
 
-## StateGraph
+## Skeleton2D
 
-A `StateGraph` is a checked [description](#state-graph-descriptions) of states, made by `animation2d.newStateGraph`, which any number of players share.
+A `Skeleton2D` is the shared, unchanging hierarchy of a `.skeleton` file: its bones, slots, skins, constraints and clips. It comes from `assets.load(path)` or `animation2d.newSkeleton`, and any number of poses, animators and clip players share it. Two values compare equal with `==` when they are the same skeleton.
 
-### animation2d.newStateGraph(description)
+### animation2d.newSkeleton(description, atlas)
 
-Creates a [`StateGraph`](#stategraph) from a [description](#state-graph-descriptions) table, or from the package path of a JSON file with the same keys, and checks it once.
-
-```lua
-local animation2d = require('haylen.animation2d')
-
-local graph = animation2d.newStateGraph({
-    parameters = {speed = 0, jump = 'trigger'},
-    states = {idle = {animation = 'idle'}, run = {animation = 'run'}, jump = {animation = 'jump'}},
-    initial = 'idle',
-    transitions = {
-        {from = 'idle', to = 'run', when = 'speed > 0.1'},
-        {from = 'run', to = 'idle', when = 'speed <= 0.1'},
-        {to = 'jump', when = 'jump'},
-        {from = 'jump', to = 'idle', atEnd = true, fade = 0.1},
-    },
-})
-local villager = animation2d.newStateGraph('animation/villager.graph.json')
-print(#graph.states, graph.parameters.jump)
-```
-
-### Properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `states` | table | read | The names of the states. |
-| `parameters` | table | read | The kind of each parameter by its name: `'number'`, `'boolean'`, `'trigger'` or `'vector'`. |
-
-### graph:newPlayer(target, options)
-
-Returns a [`StateGraphPlayer`](#stategraphplayer) that runs the graph on a target. The target is an `Animator`, a sprite of an `AnimatedBatch`, or a track of a `Skeleton2D`. The optional table `options` gives the number of the sprite of a batch as `sprite`, or the track of a skeleton as `track`, 1 by default. The player starts in the initial state and plays its animation. A track below 1 raises an argument error that says `tracks are numbered from one`.
-
-A target without an animation that a state plays raises `The state graph plays the animation "<name>", which its target lacks.`, and a batch without a valid `sprite` raises `A state graph player of an animated batch needs the number of one of its sprites in "sprite".`
-
-A player on a skeleton crossfades by the `fade` of each transition. Players on several tracks of one skeleton make layers, such as legs that walk on one track while the arms aim on another.
-
-```lua
-local animation2d = require('haylen.animation2d')
-local assets = require('haylen.assets')
-
-local graph = animation2d.newStateGraph('animation/villager.graph.json')
-local puppet = animation2d.newSkeleton(assets.load('animation/puppet.skeleton'))
-local legs = graph:newPlayer(puppet, {track = 1})
-local arms = graph:newPlayer(puppet, {track = 2})
-print(legs.state, arms.state)
-```
-
-## StateGraphPlayer
-
-A `StateGraphPlayer` keeps the parameter values and the state of one character. It switches the animations of its target and never advances it, so the app updates its animator or batch as usual. Parameters are stored by index and the conditions of the graph are evaluated in C++, so a player that has no source of parameters of Lua calls Lua only for its changes of state.
-
-### Properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `state` | string | read | The current state. |
-| `stateTime` | number | read | The time the state has lasted, from the `dt` of the updates. |
-| `animation` | string | read | The animation the state plays, the one of the current direction in a directional state. |
-
-### player:set(name, value)
-
-Sets a parameter by its kind: a number, a boolean, a vector as a `Vec2` or a table of two numbers, or `true` to set a trigger. A parameter the graph lacks raises `The state graph has no parameter "<name>".`
-
-### player:get(name)
-
-Returns the value of a parameter by its kind. A trigger reads as `false`. A parameter the graph lacks raises `The state graph has no parameter "<name>".`
-
-### player:trigger(name)
-
-Sets a trigger, which stays set until a transition whose condition reads it fires. A parameter of another kind raises `The parameter "<name>" is a <kind>, not a trigger.`
-
-### player:update(dt)
-
-Turns a directional state to the direction of its vector and takes at most one transition.
-
-### player:enter(state)
-
-Enters a state at once, from its start. A state the graph lacks raises `The state graph has no state "<name>".`
-
-### player:on(event, listener, options)
-
-Listens to an event of the player and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The state graph player has no event "<event>". Its events are "stateChanged" and "update".`
-
-| Event | Listener | When |
-| --- | --- | --- |
-| `stateChanged` | `function(from, to)` | The player left the state `from` and entered the state `to`. |
-| `update` | `function(seconds)` | An update starts, before it reads a parameter. The listener is a source of parameters, which sets with `player:set` the parameters of a condition that the conditions of the graph cannot express, such as a value that a query of the world finds. It runs once for each update of the player, never for each animation, frame or bone, so its cost is one call of Lua for each player in each update. |
-
-```lua
-local animation2d = require('haylen.animation2d')
-local assets = require('haylen.assets')
-local scene = require('haylen.scene')
-
-local graph = animation2d.newStateGraph('animation/villager.graph.json')
-local atlas = assets.load('units/villager.json', 'spriteAtlas2d')
-local crowd = animation2d.newAnimatedBatch(atlas.texture, {idle = atlas:animation('idle'), walk = atlas:animation('walk')})
-crowd:add({x = 100, y = 100})
-local villager = graph:newPlayer(crowd, {sprite = 1})
-
-scene.push({
-    enter = function(self)
-        villager:on('stateChanged', function(from, to) print(from .. ' to ' .. to) end, {owner = self})
-        villager:set('moving', true)
-        villager:trigger('wave')
-        print(villager:get('moving'))
-    end,
-    update = function(self, dt)
-        villager:update(dt)
-        crowd:update(dt)
-        if villager.stateTime > 10 then
-            villager:enter('idle')
-        end
-        print(villager.state, villager.animation)
-    end,
-})
-```
-
-## SkeletonData
-
-`SkeletonData` is the shared, unchanging data of a `.skeleton` file, from `assets.load(path)` or `animation2d.newSkeletonData`. Two values compare equal with `==` when they are the same data.
-
-### animation2d.newSkeletonData(description, atlas)
-
-Creates [`SkeletonData`](#skeletondata) from a description table in the [`.skeleton` format](#skeleton-files), without its `atlas` key, and a `SpriteAtlas`. The function `assets.load(path)` loads `.skeleton` files with their atlas on a worker thread instead.
+Creates a [`Skeleton2D`](#skeleton2d) from a description table in the [`.skeleton` format](#skeleton-files), without its `atlas` key, and a `SpriteAtlas`. The function `assets.load(path)` loads `.skeleton` files with their atlas on a worker thread instead.
 
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 
 local atlas = assets.load('animation/puppet.json', 'spriteAtlas2d')
-local data = animation2d.newSkeletonData({
+local skeleton = animation2d.newSkeleton({
     bones = {{name = 'root'}, {name = 'body', parent = 'root', y = -40}},
     slots = {{name = 'body', bone = 'body', attachment = 'body'}},
     skins = {default = {body = {body = {}}}},
 }, atlas)
-print(data.bones[2])
+print(skeleton.bones[2])
 ```
 
 ### Properties
@@ -894,27 +707,132 @@ print(data.bones[2])
 | `bones` | table | read | The names of the bones. |
 | `slots` | table | read | The names of the slots. |
 | `skins` | table | read | The names of the skins. |
-| `animations` | table | read | The names of the animations. |
-| `events` | table | read | The names of the events. |
+| `clips` | table | read | The names of the clips. |
+| `events` | table | read | The names of the events of the clips. |
 
-### data:duration(name)
+### skeleton:duration(clip)
 
-Returns the length of an animation in seconds. An animation the data lacks raises `The skeleton has no animation "<name>".`
+Returns the length of a clip in seconds. A clip the skeleton lacks raises `The skeleton has no clip "<name>".`
 
 ```lua
 local assets = require('haylen.assets')
 
-local data = assets.load('animation/puppet.skeleton')
-print(#data.bones, #data.slots, data.skins[1], #data.events, data:duration(data.animations[1]))
+local skeleton = assets.load('animation/puppet.skeleton')
+print(#skeleton.bones, #skeleton.slots, skeleton.skins[1], #skeleton.events, skeleton:duration(skeleton.clips[1]))
 ```
 
-## Skeleton2D
+## Pose2D
 
-A `Skeleton2D` is one posed character of [`SkeletonData`](#skeletondata), from `animation2d.newSkeleton`. Tracks are numbered from 1 to 32, and a track below 1 raises an argument error that says `tracks are numbered from one`.
+A `Pose2D` is the state of one character of a [`Skeleton2D`](#skeleton2d): the local transform of every bone, the attachment and color of every slot, the skin, the targets and mixes of its inverse kinematics and its place in the world. It comes from `animation2d.newPose`, and an [`Animator2D`](#animator2d) or a [`ClipPlayer2D`](#clipplayer2d) poses it. Two values compare equal with `==` when they are the same pose.
 
-### animation2d.newSkeleton(data, options)
+### animation2d.newPose(skeleton, options)
 
-Creates a [`Skeleton2D`](#skeleton2d) of `data` in its setup pose. The optional table `options` takes `skin`, `x`, `y`, `rotation`, `scaleX`, `scaleY` and `color`, and any other key raises `Unknown option "<key>".`
+Creates a [`Pose2D`](#pose2d) of `skeleton` in its rest pose with its world transforms computed. The optional table `options` takes `skin`, `x`, `y`, `rotation`, `scaleX`, `scaleY` and `color`, and any other key raises `Unknown option "<key>".`
+
+```lua
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local skeleton = assets.load('characters/knight.skeleton')
+local knight = animation2d.newPose(skeleton, {skin = 'blue', x = 0, y = 200})
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera, {sort = 'y'})
+        knight:draw({layer = 2})
+    end,
+})
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y`, `rotation`, `scaleX`, `scaleY` | number | read and write | The place of the root in the world. |
+| `color` | Color | read and write | Multiplies the color of every slot. |
+| `skin` | string | read and write | The skin whose attachments the slots show. A skin the skeleton lacks raises `The skeleton has no skin "<name>".` |
+| `skeleton` | Skeleton2D | read | The skeleton of the pose. |
+
+### pose:setAttachment(slot, name)
+
+Shows the attachment `name` of the skin in a slot, or nothing with `nil`. A slot the skeleton lacks raises `The skeleton has no slot "<slot>".`, and an attachment the skin lacks raises `The slot "<slot>" has no attachment "<name>" in the skin "<skin>".`
+
+### pose:bone(name)
+
+Returns a table with the local `x`, `y`, `rotation`, `scaleX` and `scaleY` of a bone and its `worldX`, `worldY`, `worldRotation` and `worldScaleX` as of the last world transforms, to attach other things to the bone. A bone the skeleton lacks raises `The skeleton has no bone "<name>".`
+
+### pose:setIkTarget(constraint, x, y)
+
+Makes an inverse kinematics constraint reach a point in the world instead of its target bone. A constraint the skeleton lacks raises `The skeleton has no inverse kinematics constraint "<name>".`, as the next two methods do.
+
+### pose:clearIkTarget(constraint)
+
+Gives an inverse kinematics constraint back its target bone.
+
+### pose:setIkMix(constraint, mix)
+
+Sets the mix from 0 to 1 that an inverse kinematics constraint starts every pose with, which the clips change.
+
+### pose:setRest()
+
+Puts every bone, slot and constraint back in the rest pose of the skeleton, without the world transforms.
+
+### pose:computeWorldTransforms()
+
+Solves the constraints and computes the world transform of every bone, such as after moving the pose or setting a bone by hand. Animators and clip players do it after they pose.
+
+### pose:point(slot)
+
+Returns the `x` and `y` in the world of the point attachment that a slot shows, or `nil`.
+
+### pose:bounds()
+
+Returns the `Rect2D` around every region and mesh of the pose, which culls poses outside the view.
+
+### pose:draw(order)
+
+Draws the slots in draw order, with the [draw order](graphics2d.md#draw-order) keys of the optional table `order`, through the skeleton renderer of the [graphics guide](../2d/graphics.md#skeletons).
+
+```lua
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local puppet = animation2d.newPose(assets.load('animation/puppet.skeleton'), {x = 400, y = 500})
+puppet:setAttachment('hat', 'crown')
+puppet:setIkMix('aim', 0.8)
+puppet.x = 420
+puppet.rotation, puppet.scaleX, puppet.scaleY = 0.1, -1, 1
+puppet:computeWorldTransforms()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        local hand = puppet:bone('frontFore')
+        print(hand.worldX, hand.worldY)
+        local area = puppet:bounds()
+        if area.width > 0 then
+            puppet:draw()
+        end
+        local x, y = puppet:point('hand')
+        if x then
+            graphics2d.drawCircle(x, y, 4, '#FFFFE040')
+        end
+    end,
+})
+```
+
+## Animator2D
+
+An `Animator2D` plays the clips of a skeleton on a [`Pose2D`](#pose2d) in layers. Each layer plays one clip with a weight, crossfades from the clip it played before, and mixes over the layers under it, so a walk on one layer and a wave on another mix. Every update advances the layers, poses the pose from its rest pose, solves the constraints and computes the world transforms, then reports the events the layers passed, in layer order. Layers are numbered from 1 to 32, and a layer below 1 raises an argument error that says `layers are numbered from one`.
+
+### animation2d.newAnimator(pose)
+
+Creates an [`Animator2D`](#animator2d) of `pose`, with every layer empty.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -924,19 +842,20 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local knight = animation2d.newSkeleton(assets.load('characters/knight.skeleton'), {skin = 'blue', x = 0, y = 200})
-knight:play('walk', {track = 1})
+local knight = animation2d.newPose(assets.load('characters/knight.skeleton'), {skin = 'blue', x = 0, y = 200})
+local animator = animation2d.newAnimator(knight)
+animator:play('walk', {layer = 1})
 
 scene.push({
     enter = function(self)
-        knight:on('event', function(event) if event.name == 'step' then print('Footstep.') end end, {owner = self})
+        animator:on('event', function(event) if event.name == 'step' then print('Footstep.') end end, {owner = self})
     end,
     update = function(self, dt)
         if input.pressed('attack') then
-            knight:crossFade('slash', 0.1, {track = 2, loop = false})
+            animator:play('slash', {layer = 2, loop = 'once', fade = 0.1})
         end
         knight:setIkTarget('aim', camera:screenToWorld(input.mousePosition()))
-        knight:update(dt)
+        animator:update(dt)
     end,
     render = function(self)
         graphics2d.beginWorld(camera, {sort = 'y'})
@@ -949,137 +868,123 @@ scene.push({
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `x`, `y`, `rotation`, `scaleX`, `scaleY` | number | read and write | The place of the root in the world, which tweens animate natively. |
-| `color` | Color | read and write | Multiplies the color of every slot. |
-| `skin` | string | read and write | The skin whose attachments the slots show. A skin the data lacks raises `The skeleton has no skin "<name>".` |
-| `data` | SkeletonData | read | The data of the skeleton. |
+| `pose` | Pose2D | read | The pose the animator poses. |
+| `playing` | boolean | read | Whether a layer plays a clip that loops or has not reached its end, or still fades out the clip before. |
 
-### skeleton:play(name, options)
+### animator:play(clip, options)
 
-Plays an animation on a track from its start. The optional table `options` takes `track`, counted from 1 (default `1`), `loop` (default `true`) and `fade`, the seconds it crossfades from what the track played (default `0`). An animation the data lacks raises `The skeleton has no animation "<name>".`, a negative fade raises `A fade lasts zero seconds or more.` and a track past 32 raises `A skeleton has at most 32 tracks.`
+Plays a clip on a layer from its start. The optional table `options` takes `layer`, counted from 1 (default `1`), `loop`, a [loop mode](animation.md#loop-modes) (default `'loop'`), and `fade`, the seconds it crossfades from what the layer played (default `0`). A clip the skeleton lacks raises `The skeleton has no clip "<name>".`, a negative fade raises `A fade lasts zero seconds or more.` and a layer past 32 raises `An animator has at most 32 layers.`
 
-### skeleton:crossFade(name, seconds, options)
+### animator:stop(layer)
 
-Plays an animation on a track from its start, crossfading from what the track played over `seconds`. The optional table `options` takes `track` and `loop`, as `play` does, with the same errors.
+Clears a layer, 1 by default.
 
-### skeleton:stop(track)
+### animator:setLayerWeight(layer, weight)
 
-Clears a track, 1 by default.
+Sets the weight from 0 to 1 that a layer mixes in by.
 
-### skeleton:setTrackWeight(track, weight)
+### animator:layerWeight(layer)
 
-Sets the weight from 0 to 1 that a track mixes in by. A track past 32 raises `A skeleton has at most 32 tracks.`
+Returns the weight from 0 to 1 that a layer mixes in by, 1 for a layer that never had a weight set.
 
-### skeleton:trackAnimation(track)
+### animator:layerClip(layer)
 
-Returns the name of the animation of a track, or `nil`.
+Returns the name of the clip of a layer, or `nil` for a layer that plays nothing.
 
-### skeleton:trackTime(track)
+### animator:layerTime(layer)
 
-Returns the time of a track in seconds.
+Returns the time of the clip of a layer in seconds.
 
-### skeleton:trackWeight(track)
+### animator:setLayerTime(layer, seconds)
 
-Returns the weight from 0 to 1 that a track mixes in by, 1 for a track that never had a weight set.
+Moves the clip of a layer to a time in seconds without the events it skips, such as a scrubber that shows one moment of a clip. A time outside the clip raises `The time <time> lies outside the clip "<name>", which lasts <seconds> seconds.`
 
-### skeleton:seekTrack(track, seconds)
+### animator:update(dt)
 
-Moves the animation of a track to a time in seconds without the events it skips, such as a scrubber that shows one moment of an animation. A track without an animation stays as it is.
+Advances every layer by `dt` seconds, poses the pose and reports the events that the layers passed and the ends of the clips that play once.
+
+### animator:sample()
+
+Poses the pose at the current times of the layers without advancing them, such as after `setLayerTime`.
+
+### animator:on(event, listener, options)
+
+Calls `listener` with the [event table](animation.md#event-tables) of every report of `event` and returns a [`Connection`](signal.md#connection) that stops it. The listener ends with the `owner` of `options`, or with the default owner without one. Listeners run inside `animator:update`. A name the animator lacks raises `The animator has no event "<name>". Its events are "event" and "complete".`
+
+| Event | Table | Meaning |
+| --- | --- | --- |
+| `event` | `{name, time, data}` | A layer passed the event `name` of its clip at the time `time`, with the `data` of the event in the file. |
+| `complete` | `{name, time}` | The clip `name`, which plays once, reached its end at the time `time`. |
 
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 
-local puppet = animation2d.newSkeleton(assets.load('animation/puppet.skeleton'))
-puppet:play('wave', {track = 2})
-puppet:setTrackWeight(2, 0.5)
-puppet:seekTrack(2, 0.25)
-print(puppet:trackWeight(2), puppet:trackTime(2))
+local puppet = animation2d.newPose(assets.load('animation/puppet.skeleton'))
+local animator = animation2d.newAnimator(puppet)
+animator:play('walk')
+animator:play('wave', {layer = 2, fade = 0.2})
+animator:setLayerWeight(2, 0.5)
+animator:setLayerTime(2, 0.25)
+animator:sample()
+animator:on('event', function(event) print(event.name, event.time, event.data and event.data.foot) end)
+print(animator:layerClip(1), animator:layerWeight(2), animator:layerTime(2), animator.playing)
+animator:stop(2)
 ```
 
-### skeleton:setAttachment(slot, name)
+A [state graph](animation.md#stategraph) plays its states on one layer of an animator with `graph:newPlayer(animator, {layer = index})`, and crossfades by the `fade` of each transition. Players on several layers of one animator make layers of states, such as legs that walk on one layer while the arms aim on another.
 
-Shows the attachment `name` of the skin in a slot, or nothing with `nil`. A slot the data lacks raises `The skeleton has no slot "<slot>".`, and an attachment the skin lacks raises `The slot "<slot>" has no attachment "<name>" in the skin "<skin>".`
+## ClipPlayer2D
 
-### skeleton:bone(name)
+A `ClipPlayer2D` plays one clip of a skeleton with its own time, speed, pause and loop mode, and samples it into any pose with a weight, so an app mixes clips by hand or plays one clip on many poses. It comes from `animation2d.newClipPlayer`.
 
-Returns a table with the local `x`, `y`, `rotation`, `scaleX` and `scaleY` of a bone and its `worldX`, `worldY`, `worldRotation` and `worldScaleX` as of the last pose, to attach other things to the bone. A bone the data lacks raises `The skeleton has no bone "<name>".`
+### animation2d.newClipPlayer(skeleton, clip, options)
 
-### skeleton:setIkTarget(constraint, x, y)
-
-Makes an inverse kinematics constraint reach a point in the world instead of its target bone. A constraint the data lacks raises `The skeleton has no inverse kinematics constraint "<name>".`, as the next two methods do.
-
-### skeleton:clearIkTarget(constraint)
-
-Gives an inverse kinematics constraint back its target bone.
-
-### skeleton:setIkMix(constraint, mix)
-
-Sets the mix from 0 to 1 that an inverse kinematics constraint starts every pose with, which its timelines change.
-
-### skeleton:update(dt)
-
-Advances every track by `dt` seconds and poses the skeleton, firing the events that the tracks passed.
-
-### skeleton:pose()
-
-Poses the skeleton at the current times of its tracks, such as after moving it.
-
-### skeleton:point(slot)
-
-Returns the `x` and `y` in the world of the point attachment that a slot shows, or `nil`.
-
-### skeleton:bounds()
-
-Returns the `Rect2D` around every region and mesh of the last pose, which culls skeletons outside the view.
-
-### skeleton:draw(order)
-
-Draws the slots in draw order, with the [draw order](graphics2d.md#draw-order) keys of the optional table `order`, through the skeleton renderer of the [graphics guide](../2d/graphics.md#skeletons).
-
-### skeleton:on(event, listener, options)
-
-Listens to `'event'`, which calls the listener with the table `{name, track, animation, text, number}` of every event the tracks pass, where `track` counts from 1, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The skeleton has no event "<event>". Its only event is "event".`
+Creates a [`ClipPlayer2D`](#clipplayer2d) of the clip `clip` of `skeleton`. The optional table `options` takes `loop`, a [loop mode](animation.md#loop-modes) (default `'loop'`), `speed` (default `1`), `paused` (default `false`) and `time`, the time it starts at, which is the start of the clip, or its end while the speed is negative, without one. A clip the skeleton lacks raises `The skeleton has no clip "<name>".`, and any other key raises `Unknown option "<key>".`
 
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local puppet = animation2d.newSkeleton(assets.load('animation/puppet.skeleton'), {x = 400, y = 500})
-puppet:play('walk', {track = 1})
-puppet:play('wave', {track = 2, fade = 0.2})
-puppet:setTrackWeight(2, 0.5)
-puppet:setAttachment('hat', 'crown')
-puppet:setIkMix('aim', 0.8)
-puppet.x = 420
-puppet.rotation, puppet.scaleX, puppet.scaleY = 0.1, -1, 1
-puppet:pose()
+local skeleton = assets.load('animation/puppet.skeleton')
+local puppet = animation2d.newPose(skeleton, {x = 400, y = 500})
+local walk = animation2d.newClipPlayer(skeleton, 'walk')
+local wave = animation2d.newClipPlayer(skeleton, 'wave', {loop = 'pingPong', speed = 0.5})
 
 scene.push({
     update = function(self, dt)
-        puppet:update(dt)
-        local hand = puppet:bone('frontFore')
-        print(hand.worldX, hand.worldY, puppet:trackAnimation(1), puppet:trackTime(1))
-        if puppet:trackTime(2) > 3 then
-            puppet:stop(2)
-            puppet:clearIkTarget('aim')
-        end
-    end,
-    render = function(self)
-        graphics2d.beginScreen()
-        local area = puppet:bounds()
-        if area.width > 0 then
-            puppet:draw()
-        end
-        local x, y = puppet:point('hand')
-        if x then
-            graphics2d.drawCircle(x, y, 4, '#FFFFE040')
-        end
+        walk:update(dt)
+        wave:update(dt)
+        puppet:setRest()
+        walk:sample(puppet)
+        wave:sample(puppet, 0.5)
     end,
 })
 ```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `clip` | string | read and write | The clip it plays. Setting it plays the new clip from its start. A clip the skeleton lacks raises `The skeleton has no clip "<name>".` |
+| `time` | number | read and write | The time of the clip in seconds. Setting it moves without the events it skips, and a time outside the clip raises `The time <time> lies outside the clip "<name>", which lasts <seconds> seconds.` |
+| `speed` | number | read and write | The playback speed, negative to play backward. A speed that is not finite raises `The speed of a clip player is a finite number, while it was given <value>.` |
+| `paused` | boolean | read and write | Whether updates leave the time where it is. |
+| `loop` | string | read and write | The [loop mode](animation.md#loop-modes). |
+| `finished` | boolean | read | Whether a clip that plays once reached its end. |
+
+### player:update(dt)
+
+Advances the clip by `dt` seconds times `speed` and reports the events it passed and the end of a clip that plays once. A time step that is negative or not finite raises `A clip player updates by a finite time step of zero or more seconds, while it was given <value>.`, and an update from a listener of the player raises `A clip player cannot update from a listener of its own events.`
+
+### player:sample(pose, weight)
+
+Poses `pose` at the time of the clip, mixed over its current state by the share `weight` from 0 to 1, 1 by default, and computes its world transforms. Attachments and the draw order change only from a share of one half on.
+
+### player:on(event, listener, options)
+
+Calls `listener` with the [event table](animation.md#event-tables) of every report of `event` and returns a [`Connection`](signal.md#connection) that stops it, with the events and tables of [`animator:on`](#animatoronevent-listener-options-1) of an `Animator2D`. Listeners run inside `player:update`. A name the player lacks raises `The clip player has no event "<name>". Its events are "event" and "complete".`
 
 ## AtlasBuilder
 
@@ -1231,14 +1136,15 @@ print(frame.source.width, frame.offset.x, frame.originalSize.x, frame.duration, 
 
 ### atlas:animation(name)
 
-Returns a copy of the `Animation` made from the tag `name`. An unknown name raises `The animation "<name>" does not exist in this atlas.`
+Returns a copy of the `SpriteAnimation2D` made from the tag `name`. An unknown name raises `The animation "<name>" does not exist in this atlas.`
 
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 
 local atlas = assets.load('ui/hero.json', 'spriteAtlas2d')
-local animator = animation2d.newAnimator()
+local animator = animation2d.newSpriteAnimator(graphics2d.newSprite(atlas.texture))
 animator:add('walk', atlas:animation('walk'))
 animator:play('walk')
 ```
@@ -1277,7 +1183,7 @@ local icon = graphics2d.newSprite(atlas.texture, {source = atlas:source('hero 1'
 
 ### atlas:apply(sprite, name)
 
-Shows the frame `name` on `sprite` and sets its texture, source, width, height and pivot. The pivot is the pivot of the frame, or the center of the untrimmed frame for a frame without one, mirrored where the sprite flips, as `animator:apply` sets it. An unknown name raises `The frame "<name>" does not exist in this atlas.`
+Shows the frame `name` on `sprite` and sets its texture, source, width, height and pivot. The pivot is the pivot of the frame, or the center of the untrimmed frame for a frame without one, mirrored where the sprite flips, as a sprite animator sets it. An unknown name raises `The frame "<name>" does not exist in this atlas.`
 
 ```lua
 local assets = require('haylen.assets')
@@ -1302,7 +1208,7 @@ print(knight:hasAnimation('run'), knight.texture == atlas.texture)
 
 ### atlas:animationFromFrames(names, options)
 
-Builds an `Animation` that shows the named frames in order at a fixed rate. The optional table `options` takes `framesPerSecond` (default `10`) and `loop` (default `'loop'`). An empty list raises `An atlas animation needs frames and a positive frame rate.`, and an unknown frame raises `The frame "<name>" does not exist in this atlas.`
+Builds a `SpriteAnimation2D` that shows the named frames in order at a fixed rate. The optional table `options` takes `framesPerSecond` (default `10`) and `loop` (default `'loop'`). An empty list raises `An atlas animation needs frames and a positive frame rate.`, and an unknown frame raises `The frame "<name>" does not exist in this atlas.`
 
 ```lua
 local assets = require('haylen.assets')
@@ -1434,13 +1340,13 @@ scene.push({
 | `The option "<option>" of "<function>" is invalid: <reason>.` | Raised by `animation2d.fromFrames`, as its section explains. |
 | `The item <n> of "<list>" of "<function>" is invalid: <reason>.` | Raised by `animation2d.fromFrames`, as its section explains. |
 | `A frame lasts a positive number of seconds.` | Raised by `animation2d.fromFrames`, as its section explains. |
-| `An animation needs a name, a texture and at least one frame.` | Raised by `animator:add`, as its section explains. |
-| `The animation "<name>" does not exist in this animator.` | Raised by `animator:animation`, as its section explains. |
-| `An animator seeks only to a finite time.` | Raised by `animator:seek`, as its section explains. |
-| `The animation "<name>" counts ticks, so it advances with "step".` | Raised by `animator:update`, as its section explains. |
-| `An animator advances only to a finite time, so its speed and its steps are finite numbers.` | Raised by `animator:update`, as its section explains. |
-| `The animation "<name>" counts seconds, so it cannot step by ticks.` | Raised by `animator:step`, as its section explains. |
-| `The animator has no event "<name>". Its events are "frame", "event" and "complete".` | Raised by `animator:on`, as its section explains. |
+| `An animation needs a name, a texture and at least one frame.` | Raised by `animator:add` of a sprite animator, as its section explains. |
+| `The animation "<name>" does not exist in this animator.` | Raised by `animator:animation` of a sprite animator, as its section explains. |
+| `An animator seeks only to a finite time.` | Raised by `animator:seek` of a sprite animator, as its section explains. |
+| `The animation "<name>" counts ticks, so it advances with "step".` | Raised by `animator:update` of a sprite animator, as its section explains. |
+| `An animator advances only to a finite time, so its speed and its steps are finite numbers.` | Raised by `animator:update` of a sprite animator, as its section explains. |
+| `The animation "<name>" counts seconds, so it cannot step by ticks.` | Raised by `animator:step` of a sprite animator, as its section explains. |
+| `The sprite animator has no event "<name>". Its events are "frame", "event" and "complete".` | Raised by `animator:on` of a sprite animator, as its section explains. |
 | `An animation of an animated batch needs a name, at least one frame and the texture of the batch.` | Raised by `animation2d.newAnimatedBatch`, as its section explains. |
 | `The animations of an animated batch all count seconds or all count ticks.` | Raised by `animation2d.newAnimatedBatch`, as its section explains. |
 | `The animation "<name>" does not exist in this animated batch.` | Raised by `batch:add`, as its section explains. |
@@ -1449,21 +1355,21 @@ scene.push({
 | `The animations of the animated batch count ticks, so it advances with "step".` | Raised by `batch:update`, as its section explains. |
 | `The animations of the animated batch count seconds, so it cannot step by ticks.` | Raised by `batch:step`, as its section explains. |
 | `The animated batch has no event "<event>". Its only event is "complete".` | Raised by `batch:on`, as its section explains. |
-| `The state graph plays the animation "<name>", which its target lacks.` | Raised by `graph:newPlayer`, as its section explains. |
-| `A state graph player of an animated batch needs the number of one of its sprites in "sprite".` | Raised by `graph:newPlayer`, as its section explains. |
-| `The state graph has no parameter "<name>".` | Raised by `player:set`, as its section explains. |
-| `The parameter "<name>" is a <kind>, not a trigger.` | Raised by `player:trigger`, as its section explains. |
-| `The state graph has no state "<name>".` | Raised by `player:enter`, as its section explains. |
-| `The state graph player has no event "<event>". Its events are "stateChanged" and "update".` | Raised by `player:on`, as its section explains. |
-| `The skeleton has no animation "<name>".` | Raised by `data:duration`, as its section explains. |
-| `The skeleton has no skin "<name>".` | Raised by [Properties](#properties), as its section explains. |
-| `A fade lasts zero seconds or more.` | Raised by `skeleton:play`, as its section explains. |
-| `A skeleton has at most 32 tracks.` | Raised by `skeleton:play`, as its section explains. |
-| `The skeleton has no slot "<slot>".` | Raised by `skeleton:setAttachment`, as its section explains. |
-| `The slot "<slot>" has no attachment "<name>" in the skin "<skin>".` | Raised by `skeleton:setAttachment`, as its section explains. |
-| `The skeleton has no bone "<name>".` | Raised by `skeleton:bone`, as its section explains. |
-| `The skeleton has no inverse kinematics constraint "<name>".` | Raised by `skeleton:setIkTarget`, as its section explains. |
-| `The skeleton has no event "<event>". Its only event is "event".` | Raised by `skeleton:on`, as its section explains. |
+| `A state graph player of an animated batch needs the number of one of its sprites in "sprite".` | Raised by `graph:newPlayer` of an animated batch, as its section explains. |
+| `The skeleton has no clip "<name>".` | Raised by `skeleton:duration`, `animator:play` of an animator and `animation2d.newClipPlayer`, as their sections explain. |
+| `The skeleton has no skin "<name>".` | Raised by `animation2d.newPose` and the `skin` of a pose, as their sections explain. |
+| `The skeleton has no slot "<slot>".` | Raised by `pose:setAttachment`, as its section explains. |
+| `The slot "<slot>" has no attachment "<name>" in the skin "<skin>".` | Raised by `pose:setAttachment`, as its section explains. |
+| `The skeleton has no bone "<name>".` | Raised by `pose:bone`, as its section explains. |
+| `The skeleton has no inverse kinematics constraint "<name>".` | Raised by `pose:setIkTarget`, as its section explains. |
+| `A fade lasts zero seconds or more.` | Raised by `animator:play` of an animator, as its section explains. |
+| `An animator has at most 32 layers.` | Raised by `animator:play` of an animator, as its section explains. |
+| `The time <time> lies outside the clip "<name>", which lasts <seconds> seconds.` | Raised by `animator:setLayerTime` and the `time` of a clip player, as their sections explain. |
+| `The animator has no event "<name>". Its events are "event" and "complete".` | Raised by `animator:on` of an animator, as its section explains. |
+| `The speed of a clip player is a finite number, while it was given <value>.` | Raised by the `speed` of a clip player, as its section explains. |
+| `A clip player updates by a finite time step of zero or more seconds, while it was given <value>.` | Raised by `player:update`, as its section explains. |
+| `A clip player cannot update from a listener of its own events.` | Raised by `player:update`, as its section explains. |
+| `The clip player has no event "<name>". Its events are "event" and "complete".` | Raised by `player:on`, as its section explains. |
 | `The atlas has the frame "<name>" twice.` | Raised by `builder:add`, as its section explains. |
 | `The area of the frame "<name>" of an atlas is not inside its image.` | Raised by `builder:add`, as its section explains. |
 | `The image of an atlas added to an atlas builder has the size of the texture of the atlas.` | Raised by `builder:addAtlas`, as its section explains. |

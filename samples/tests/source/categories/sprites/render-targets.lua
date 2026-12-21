@@ -35,7 +35,7 @@ function RenderTargets:enter()
     self.landscape = Landscape()
     local sheet = SpriteTest.texture('sheets/walker.png')
     self.walker = graphics2d.newSprite(sheet, {scaleX = 0.46, scaleY = 0.46, layer = 2})
-    self.animator = animation2d.newAnimator()
+    self.animator = animation2d.newSpriteAnimator(self.walker)
     self.animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 256, frameHeight = 256, cells = {9, 10, 11, 12, 13, 14, 15, 16}, framesPerSecond = 12}))
     self.animator.pivotY = 0.97
     self.animator:play('run')
@@ -64,7 +64,6 @@ function RenderTargets:update(dt)
     self.time = self.time + dt
     if self.redraw then
         self.animator:update(dt)
-        self.animator:apply(self.walker)
     end
     self:status(self.redraw and string.format('The target of %d by %d pixels is drawn again every frame and used four times.', RenderTargets.width, RenderTargets.height) or 'The target keeps the last frame it drew, and the four pictures stand still.')
 end

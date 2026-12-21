@@ -4,8 +4,9 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
+#include "haylen/animation/Loop.hpp"
 #include "haylen/core/Engine.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -14,8 +15,8 @@ namespace haylen::animation2d {
 class BatchAnimator2DTest : public ::testing::Test {
   protected:
     // Four frames of 16 by 16 in a row, each shown for a tenth of a second.
-    [[nodiscard]] static Animation makeStrip(Animation::Loop loop) {
-        Animation animation{.loop = loop};
+    [[nodiscard]] static SpriteAnimation2D makeStrip(animation::Loop loop) {
+        SpriteAnimation2D animation{.loop = loop};
         for (int index = 0; index < 4; ++index) {
             animation.frames.push_back({.source = {static_cast<float>(index) * 16.0F, 0.0F, 16.0F, 16.0F}, .originalSize = {16.0F, 16.0F}, .duration = 0.1F});
         }
@@ -26,8 +27,8 @@ class BatchAnimator2DTest : public ::testing::Test {
 
 TEST_F(BatchAnimator2DTest, AdvancesEveryMemberAtItsOwnSpeedAndReportsTheFramesThatChange) {
     BatchAnimator2D animator;
-    animator.addAnimation("walk", makeStrip(Animation::Loop::Loop));
-    animator.addAnimation("attack", makeStrip(Animation::Loop::Once));
+    animator.addAnimation("walk", makeStrip(animation::Loop::Loop));
+    animator.addAnimation("attack", makeStrip(animation::Loop::Once));
     const std::size_t slow = animator.add("walk", 0.5F);
     const std::size_t fast = animator.add("walk", 2.0F);
     const std::size_t striking = animator.add("attack");
@@ -63,13 +64,13 @@ TEST_F(BatchAnimator2DTest, AdvancesEveryMemberAtItsOwnSpeedAndReportsTheFramesT
 
 TEST_F(BatchAnimator2DTest, ReplacesAnimationsAndHearsEndsWhileListenersUpdate) {
     BatchAnimator2D animator;
-    animator.addAnimation("walk", makeStrip(Animation::Loop::Loop));
+    animator.addAnimation("walk", makeStrip(animation::Loop::Loop));
     const std::size_t walker = animator.add("walk");
     animator.update(0.35F);
     ASSERT_EQ(animator.getFrame(walker), 3U);
 
     // A shorter animation in place of the one a member plays shows the frame of its time among the new frames.
-    Animation shorter{.loop = Animation::Loop::Loop};
+    SpriteAnimation2D shorter{.loop = animation::Loop::Loop};
     shorter.frames.push_back({.source = {0.0F, 0.0F, 16.0F, 16.0F}, .originalSize = {16.0F, 16.0F}, .duration = 0.2F});
     shorter.frames.push_back({.source = {16.0F, 0.0F, 16.0F, 16.0F}, .originalSize = {16.0F, 16.0F}, .duration = 0.2F});
     std::vector<std::size_t> shown;
@@ -79,7 +80,7 @@ TEST_F(BatchAnimator2DTest, ReplacesAnimationsAndHearsEndsWhileListenersUpdate) 
     EXPECT_EQ(shown, (std::vector<std::size_t>{walker}));
 
     // A listener that updates the animator again leaves the list the other listeners hear whole.
-    animator.addAnimation("attack", makeStrip(Animation::Loop::Once));
+    animator.addAnimation("attack", makeStrip(animation::Loop::Once));
     const std::size_t first = animator.add("attack");
     const std::size_t second = animator.add("attack");
     std::vector<std::size_t> heard;
@@ -95,7 +96,7 @@ TEST_F(BatchAnimator2DTest, UpdatesLargeBatchesOnTheJobSystemLikeOnOneThread) {
     BatchAnimator2D parallel;
 
     for (BatchAnimator2D* animator : {&serial, &parallel}) {
-        animator->addAnimation("walk", makeStrip(Animation::Loop::PingPong));
+        animator->addAnimation("walk", makeStrip(animation::Loop::PingPong));
 
         for (int index = 0; index < 10000; ++index) {
             (void)animator->add("walk", 0.5F + static_cast<float>(index % 7) * 0.25F);
@@ -115,9 +116,9 @@ TEST_F(BatchAnimator2DTest, UpdatesLargeBatchesOnTheJobSystemLikeOnOneThread) {
 
 TEST_F(BatchAnimator2DTest, RefusesAnimationsItCannotPlay) {
     BatchAnimator2D animator;
-    animator.addAnimation("walk", makeStrip(Animation::Loop::Loop));
-    EXPECT_THROW(animator.addAnimation("", makeStrip(Animation::Loop::Loop)), std::invalid_argument);
-    Animation ticked = makeStrip(Animation::Loop::Loop);
+    animator.addAnimation("walk", makeStrip(animation::Loop::Loop));
+    EXPECT_THROW(animator.addAnimation("", makeStrip(animation::Loop::Loop)), std::invalid_argument);
+    SpriteAnimation2D ticked = makeStrip(animation::Loop::Loop);
     for (SpriteFrame& frame : ticked.frames) {
         frame.ticks = 2;
     }

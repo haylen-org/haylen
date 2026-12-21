@@ -27,7 +27,7 @@ A track never changes once made, and every edit returns a new track. A time befo
 
 ## Interpolation
 
-The interpolation of a track says how values run between keys:
+The interpolation of a track says how values run between keys, with the names of the shared [interpolations](../lua-api/animation.md#interpolations) of `haylen.animation`:
 
 - `step` holds the value of a key until the next key.
 - `linear` runs in a straight line. A rotation runs along the shorter arc between its keys at a constant speed, so a turn never takes the long way around.
@@ -86,7 +86,7 @@ local wave = animation3d.clipFromGltf(document, document.animations[1])
 
 ## Players
 
-A `ClipPlayer3D` runs one clip over time. Each `player:update(dt)` moves its time by `dt` times its speed, samples the clip into its values and reports the events it passed. Its loop mode says what happens at the ends:
+A `ClipPlayer3D` runs one clip over time. Each `player:update(dt)` moves its time by `dt` times its speed, samples the clip into its values and reports the events it passed. Its [loop mode](../lua-api/animation.md#loop-modes), which every animation object of both dimensions shares, says what happens at the ends:
 
 - `'loop'` starts again from the other end, so a walk repeats without end.
 - `'once'` stops at the end and reports `'complete'`, such as an attack.
@@ -267,7 +267,7 @@ An animator is a [component](nodes.md#components) of a 3D node, of the type `ani
 - An app whose `window.redraw` is `onChange` keeps drawing while an animator plays, and so it does while a clip player or a pose batch that Lua made moves.
 - The events of the clip and the end of a clip that plays once reach the listeners of `animator:on` once the update phase ends, after every animator of the frame moved, so a listener sees the whole scene where the frame left it.
 
-The function `animation3d.animator(component)` returns the `Animator3D` handle of a component, with the members above. The component keeps the name of its clip and the way it plays as its properties, so `node:saveComponents()` saves them. The clips, the layers and the skeleton are objects of the app, not properties, and no file names them, so a loaded animator gets them from the app again. Once its clip joins it, it starts at the time it saved.
+The function `animation3d.animator(component)` returns the `Animator3D` handle of a component, with the members above. A [state graph](../core/animation.md#state-graphs) plays its states on the handle, whose clips then change at once. The component keeps the name of its clip and the way it plays as its properties, so `node:saveComponents()` saves them. The clips, the layers and the skeleton are objects of the app, not properties, and no file names them, so a loaded animator gets them from the app again. Once its clip joins it, it starts at the time it saved.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -408,7 +408,7 @@ Sampling, posing, palettes, skinning and morphing run in C++, and nothing alloca
 
 ## From C++
 
-The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`. The handle `Animator3D` wraps the `nodes::Component` of an animator, whose type `animation3d::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `Mode`, and its `onEvent` and `onComplete` connect slots to its events. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
+The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`, while the loop modes, the interpolations, the events and the state graphs are the shared types `animation::Loop`, `animation::Interpolation`, `animation::Event` and `animation::StateGraph` of `haylen/animation/`. The handle `Animator3D` wraps the `nodes::Component` of an animator, whose type `animation3d::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `Mode`, its `onEvent` and `onComplete` connect slots to its events, and its nested `StateGraphTarget` is the target of a state graph player. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
 
 ```cpp
 #include <memory>
@@ -419,8 +419,8 @@ The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animatio
 
 const haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPackage(), "models/robot.glb");
 auto walk = std::make_shared<const haylen::animation3d::Clip3D>(haylen::animation3d::Clip3D::fromGltf(document, 0));
-haylen::animation3d::ClipPlayer3D player(walk, {.loop = haylen::animation3d::ClipPlayer3D::Loop::Loop, .speed = 1.2F});
-player.eventFired.connect([](const haylen::animation3d::Clip3D::Event& event) { haylen::core::Log::info("{}", event.name); });
+haylen::animation3d::ClipPlayer3D player(walk, {.loop = haylen::animation::Loop::Loop, .speed = 1.2F});
+player.eventFired.connect([](const haylen::animation::Event& event) { haylen::core::Log::info("{}", event.name); });
 player.update(1.0F / 60.0F);
 const std::span<const float> values = player.getValues();
 ```

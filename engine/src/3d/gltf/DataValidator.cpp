@@ -79,7 +79,7 @@ void DataValidator::collect() {
                 const Animation::Sampler& sampler = animation.samplers[channel.sampler];
                 Checks& rotations = checks[sampler.output];
                 rotations.rotations = "the rotations of " + Diagnostics::item("sampler", channel.sampler, owner);
-                rotations.cubicSpline = sampler.interpolation == Animation::Interpolation::CubicSpline;
+                rotations.cubicSpline = sampler.interpolation == animation::Interpolation::CubicSpline;
             }
         }
     }

@@ -60,9 +60,9 @@ robot:find('Lamp'):addComponent('boneAttachment', {bone = 'Head', offsetPosition
 | Field | Names |
 | --- | --- |
 | `type` of a track | `'number'`, `'vec2'`, `'vec3'`, `'vec4'`, `'quat'`, `'color'`, `'weights'`, `'boolean'`, `'string'` |
-| `interpolation` | `'step'`, `'linear'`, `'cubicSpline'`, `'bezier'` |
+| `interpolation` | The [interpolations](animation.md#interpolations) of `haylen.animation`: `'step'`, `'linear'`, `'cubicSpline'`, `'bezier'` |
 | `storage` | `'float'`, `'quantized'` |
-| `loop` | `'loop'`, `'once'`, `'pingPong'` |
+| `loop` | The [loop modes](animation.md#loop-modes) of `haylen.animation`: `'loop'`, `'once'`, `'pingPong'` |
 | `mode` of a layer | `'override'`, `'additive'` |
 
 ## Track3D
@@ -329,7 +329,7 @@ Writes the values of every track as of the last update into a `FloatBuffer`, lai
 
 ### player:on(event, listener, options)
 
-Listens to `'event'`, which calls the listener with the table `{name, time, data}` of every event the player passes, or to `'complete'`, which calls it once a player of `'once'` reaches its end, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The clip player has no event "<event>". Its events are "event" and "complete".`.
+Listens to `'event'`, which calls the listener with the [event table](animation.md#event-tables) `{name, time, data}` of every event the player passes, or to `'complete'`, which calls it with the table `{name, time}` of the clip once a player of `'once'` reaches its end, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The clip player has no event "<event>". Its events are "event" and "complete".`.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -458,7 +458,7 @@ Returns the `Mat4` of a bone of the pose in the space of the skeleton as of the 
 
 ### animator:on(event, listener, options)
 
-Listens to `'event'`, which calls the listener with the table `{name, time, data}` of every event the clip passes, or to `'complete'`, which calls it once a clip of `'once'` reaches its end, and returns a `Connection`. The listeners run once the update phase of the frame ends, after every animator moved. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The animator has no event "<event>". Its events are "event" and "complete".`.
+Listens to `'event'`, which calls the listener with the [event table](animation.md#event-tables) `{name, time, data}` of every event the clip passes, or to `'complete'`, which calls it with the table `{name, time}` of the clip once a clip of `'once'` reaches its end, and returns a `Connection`. The listeners run once the update phase of the frame ends, after every animator moved. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The animator has no event "<event>". Its events are "event" and "complete".`.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -482,6 +482,8 @@ scene.push({
     end,
 })
 ```
+
+A [state graph](animation.md#stategraph) plays its states on an animator with `graph:newPlayer(animator)`, whose clips change at once.
 
 ## Skeleton3D
 
