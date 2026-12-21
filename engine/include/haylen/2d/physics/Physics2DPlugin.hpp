@@ -24,7 +24,7 @@ class JobSystem;
 namespace haylen::nodes {
 class Component;
 class ComponentType;
-class World2D;
+class World;
 } // namespace haylen::nodes
 
 namespace haylen::physics2d {
