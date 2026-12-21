@@ -22,6 +22,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "platform/SystemStateService.hpp"
+#include "runtime/Process.hpp"
 #include "runtime/headless/TextInput.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/ImmediateGuiPlugin.hpp"
@@ -145,7 +146,7 @@ TEST_F(ImmediateGuiTest, DescribesItselfToScreenReaders) {
     EXPECT_EQ(button.role, Element::Role::Button);
     EXPECT_EQ(getElement("Call sign").role, Element::Role::TextField);
 
-    platform::SystemStateService::reportAccessibilityAction({.element = button.id, .action = Element::Activate});
+    platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = button.id, .action = Element::Activate});
     frames(2);
     EXPECT_EQ(getState().readerPresses, 1);
 }
