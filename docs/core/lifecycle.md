@@ -899,7 +899,7 @@ The function `haylen.spawn(fn, {owner})` runs a task that the owner holds. The t
 | Owner | Ends |
 | --- | --- |
 | A scene table | When the scene unloads. |
-| A GUI | When it is unmounted. |
+| A GUI | When it closes. |
 | Any other table or userdata, such as an autoload or a game object | When the garbage collector frees it. What it held ends at the end of that frame. |
 
 The owner holds the functions of its listeners, and the event bus does not hold the owner. So a function may refer to its owner without keeping it alive.

@@ -702,7 +702,7 @@ int UiBinding::guiCommand(lua_State* L) {
     return 0;
 }
 
-int UiBinding::guiUnmount(lua_State* L) {
+int UiBinding::guiClose(lua_State* L) {
     lua::Stack::push(L, getPlugin(L).unmount(checkGui(L)));
     return 1;
 }
@@ -1585,7 +1585,7 @@ void UiBinding::install(lua_State* L) {
         .function("states", &lua::Binding::native<&guiStates>)
         .function("command", &lua::Binding::native<&guiCommand>)
         .function("removeHandler", &lua::Binding::native<&guiRemoveHandler>)
-        .function("unmount", &lua::Binding::native<&guiUnmount>)
+        .function("close", &lua::Binding::native<&guiClose>)
         .property("visible", &guiVisible, &lua::Binding::native<&guiSetVisible>)
         .property("sharedFocus", &guiSharedFocus, &lua::Binding::native<&guiSetSharedFocus>)
         .property("mounted", &guiMounted)

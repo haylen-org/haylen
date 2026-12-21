@@ -128,7 +128,7 @@ end
 
 function Level:buildHud()
     if self.hud then
-        self.hud:unmount()
+        self.hud:close()
     end
     self.hud = ui.mount(ui.label{id = 'score', text = 'Score ' .. self.score}, {owner = self})
 end

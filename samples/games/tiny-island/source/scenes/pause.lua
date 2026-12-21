@@ -47,7 +47,7 @@ function pause:close()
 end
 
 function pause:exit()
-    self.gui:unmount()
+    self.gui:close()
     haylen.setPaused(false)
 end
 

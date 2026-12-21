@@ -156,7 +156,7 @@ end
 
 An owner is a table or a userdata, such as a scene, an autoload, a GUI or a game object, that ends a listener together with itself. Pass it as the option `owner`. The [subscription scopes](../core/lifecycle.md#subscription-scopes) of the lifecycle guide explain the idea. These are the API facts.
 
-- A scene ends when it unloads, and a GUI ends when it is unmounted.
+- A scene ends when it unloads, and a GUI ends when it closes.
 - Any other owner ends when the garbage collector frees it. Its listeners then end at the end of that frame.
 - The owner keeps the functions of its listeners, and the bus never keeps the owner. So a listener may use its owner freely without keeping it alive.
 - Without the option `owner`, a listener belongs to the default owner. In development, a listener that a module adds while its top level runs belongs to that module, so a [reload](hot-reload.md) of the module ends it. Otherwise the listener lives until it disconnects or the app stops.

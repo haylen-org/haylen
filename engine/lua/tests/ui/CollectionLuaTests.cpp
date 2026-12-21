@@ -203,9 +203,9 @@ TEST_F(CollectionLuaTest, ReportsTheErrorsOfItsMethods) {
     EXPECT_NE(error("kinds:set('kinds', {types = {b = {template = ui.label{}}}})").find("The item \"x\" of the collection \"kinds\" has the type \"a\", which the collection does not declare."), std::string::npos);
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return kinds:collection('kinds').count .. ' ' .. tostring(kinds:get('kinds').types.a ~= nil)"), "2 true");
-    fixture.runLua("kinds:unmount()");
+    fixture.runLua("kinds:close()");
 
-    fixture.runLua("gui:unmount()");
+    fixture.runLua("gui:close()");
     EXPECT_NE(error("return list.count").find("The GUI is not mounted."), std::string::npos);
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
@@ -401,7 +401,7 @@ TEST_F(CollectionLuaTest, DropsPagesThatArriveAfterTheGuiWasUnmounted) {
     )");
     // clang-format on
     fixture.frames(2);
-    fixture.runLua("gui:unmount() released = true");
+    fixture.runLua("gui:close() released = true");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return done") == "true"; }));
     fixture.frames(2);
 
@@ -539,7 +539,7 @@ TEST_F(CollectionLuaTest, RefusesToReplaceNodesWhileItBindsCells) {
 
 TEST_F(CollectionLuaTest, RefusesToUnmountWhileItBindsCells) {
     mountRows(100);
-    fixture.runLua("list:setBinder('row', function() gui:unmount() end) list.scrollOffset = 3000");
+    fixture.runLua("list:setBinder('row', function() gui:close() end) list.scrollOffset = 3000");
     EXPECT_NE(waitForError().find("The GUI cannot replace nodes or unmount while its collections bind cells."), std::string::npos);
 }
 

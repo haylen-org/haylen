@@ -3449,7 +3449,7 @@ function Options:enter()
 end
 
 function Options:exit()
-    self.gui:unmount()
+    self.gui:close()
     window.setBackLeavesApp(true)
 end
 
@@ -4490,10 +4490,10 @@ Builds a GUI from the node table `tree`, shows it and returns its [`Gui`](#gui).
 | --- | --- | --- | --- |
 | `placement` | string | `'safe'` | The value `'safe'` lays out the root inside the safe area of the screen, away from notches and system bars. The value `'screen'` lays it out over the whole visible screen. A screen of the [navigation](#navigation) lays out in the area of its stack instead. |
 | `layer` | integer | `0` | GUIs draw in ascending layer order. GUIs on the same layer draw in the order they were mounted, so a later GUI covers an earlier one with everything it holds, the content of its scrolls included. It also takes the pointer over its controls, its surfaces, such as cards and panels, and its scroll areas, so a press there never reaches the GUIs under it, while a press elsewhere still does. |
-| `owner` | table or userdata | none | Unmounts the GUI when the owner is released, such as a scene when it unloads, or collected, like the other [owners of `haylen.events`](events.md#owners). |
+| `owner` | table or userdata | none | Closes the GUI when the owner is released, such as a scene when it unloads, or collected, like the other [owners of `haylen.events`](events.md#owners). |
 | `sharedFocus` | boolean | `false` | Joins the navigation space of the other GUIs that share the focus, as [`gui.sharedFocus`](#guisharedfocus) describes. |
 
-A scene of the stack as `owner` also makes the GUI part of the scene. The GUI draws only while the scene shows, so a scene pushed over it hides it, and it keeps its state until its scene shows again. During a transition, it goes into the image of its scene, so it never flashes over the other scene. A scene that owns its GUIs needs no `exit` to unmount them, and no `pause` and `resume` to hide them. A GUI without a scene as owner stays on screen above the scenes until `gui:unmount()`, even when scenes change, which suits the HUD of an autoload. Without an `owner`, a GUI that a module mounts at its top level in development belongs to that module, so a reload of the module unmounts it.
+A scene of the stack as `owner` also makes the GUI part of the scene. The GUI draws only while the scene shows, so a scene pushed over it hides it, and it keeps its state until its scene shows again. During a transition, it goes into the image of its scene, so it never flashes over the other scene. A scene that owns its GUIs needs no `exit` to unmount them, and no `pause` and `resume` to hide them. A GUI without a scene as owner stays on screen above the scenes until `gui:close()`, even when scenes change, which suits the HUD of an autoload. Without an `owner`, a GUI that a module mounts at its top level in development belongs to that module, so a reload of the module unmounts it.
 
 The root fills the whole area when its `align` is `'stretch'`, which is the default of containers. With `'start'`, `'center'` or `'end'`, the root keeps its measured size and sits at the top left, the center or the bottom right of the area. Mounting publishes the `guiMounted` event of [`haylen.events`](events.md) with the table `{gui}`.
 
@@ -5829,9 +5829,9 @@ local intro = ui.mount(ui.button{id = 'skip', text = 'Skip', onClick = function(
 end})
 ```
 
-### gui:unmount()
+### gui:close()
 
-Removes the GUI from the screen and forgets its handlers. It returns `true` when the GUI was mounted, and `false` when it was already unmounted. An unmounted GUI still answers `get`, `has` and `bounds`, while `set` and `replaceChildren` raise `The GUI is not mounted.`. Unmounting publishes the `guiUnmounted` event of [`haylen.events`](events.md) with the table `{gui}`. Then it ends every listener, timer and tween that has the GUI as its `owner`.
+Closes the GUI: it unmounts from the screen and forgets its handlers. It returns `true` when the GUI was mounted, and `false` when it was already closed. An unmounted GUI still answers `get`, `has` and `bounds`, while `set` and `replaceChildren` raise `The GUI is not mounted.`. Closing publishes the `guiUnmounted` event of [`haylen.events`](events.md) with the table `{gui}`. Then it ends every listener, timer and tween that has the GUI as its `owner`.
 
 ```lua
 local events = require('haylen.events')
@@ -5840,14 +5840,14 @@ local ui = require('haylen.ui')
 
 local banner = ui.mount(ui.label{id = 'score', text = 'Score 0', font = 'title', align = 'center'})
 
--- The listener belongs to the banner, so it ends when the banner is unmounted.
+-- The listener belongs to the banner, so it ends when the banner closes.
 events.on('scoreChanged', function(score)
     banner:set('score', {text = 'Score ' .. score})
 end, {owner = banner})
 
 events.emit('scoreChanged', 120)
 timer.after(2, function()
-    banner:unmount()
+    banner:close()
     events.emit('scoreChanged', 200)
 end)
 ```

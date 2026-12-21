@@ -37,13 +37,13 @@ return pause
 
 ### A GUI lives with its owner
 
-The option `owner = self` makes the scene own the GUI. You never unmount such a GUI yourself:
+The option `owner = self` makes the scene own the GUI. You never close such a GUI yourself:
 
-- The GUI unmounts when the scene unloads.
+- The GUI closes when the scene unloads.
 - It draws only while its scene shows. When another scene is pushed over it, the GUI hides and keeps its state, such as the text in its fields, until its scene shows again.
 - During a scene transition, it draws into the image of its own scene. So it never flashes over the other scene.
 
-A GUI without a scene as owner stays on screen above every scene until you call `gui:unmount()`, even when the scenes change. That suits the HUD of an [autoload](../core/lifecycle.md), which lives as long as the app. During an effect that shows both scenes, such as a slide, it stays in place on the screen above the effect and takes no input until the effect ends. An effect that covers the screen, such as a fade, covers it too.
+A GUI without a scene as owner stays on screen above every scene until you call `gui:close()`, even when the scenes change. That suits the HUD of an [autoload](../core/lifecycle.md), which lives as long as the app. During an effect that shows both scenes, such as a slide, it stays in place on the screen above the effect and takes no input until the effect ends. An effect that covers the screen, such as a fade, covers it too.
 
 ### An app frame with screens
 

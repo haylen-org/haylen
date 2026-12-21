@@ -862,7 +862,7 @@ function Settings:enter()
 end
 
 function Settings:exit()
-    self.gui:unmount()
+    self.gui:close()
 end
 
 scene.push(setmetatable({}, Settings))

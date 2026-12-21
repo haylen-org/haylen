@@ -58,7 +58,7 @@ function Home:showGreeting()
 end
 
 function Home:exit()
-    self.gui:unmount()
+    self.gui:close()
 end
 
 scene.push(Home.new())

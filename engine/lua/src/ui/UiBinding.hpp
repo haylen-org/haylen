@@ -99,7 +99,7 @@ class UiBinding final {
     static int guiStates(lua_State* L);
     static int guiHas(lua_State* L);
     static int guiCommand(lua_State* L);
-    static int guiUnmount(lua_State* L);
+    static int guiClose(lua_State* L);
     static int guiVisible(lua_State* L);
     static int guiSetVisible(lua_State* L);
     static int guiSharedFocus(lua_State* L);

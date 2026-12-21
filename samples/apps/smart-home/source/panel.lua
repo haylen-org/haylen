@@ -170,7 +170,7 @@ end
 
 function Panel:close()
     self.tabs:close()
-    self.gui:unmount()
+    self.gui:close()
     for _, key in ipairs(symbols) do
         ui.removeImage('@home-' .. key)
     end

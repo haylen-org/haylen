@@ -145,7 +145,7 @@ function hud:setTouch(visible)
 end
 
 function hud:destroy()
-    self.gui:unmount()
+    self.gui:close()
 end
 
 return hud

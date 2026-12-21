@@ -103,7 +103,7 @@ function classSelect:enter()
 end
 
 function classSelect:exit()
-    self.gui:unmount()
+    self.gui:close()
 end
 
 function classSelect:select(id)

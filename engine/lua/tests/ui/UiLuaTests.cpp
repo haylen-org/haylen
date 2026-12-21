@@ -188,7 +188,7 @@ TEST_F(UiLuaTest, PublishesMountsAndEndsWhatGuisOwn) {
     )");
     // clang-format on
     fixture.frames(2);
-    fixture.runLua("hud:unmount() events.emit('score')");
+    fixture.runLua("hud:close() events.emit('score')");
     const std::string ticks = fixture.lua("return ticks");
     fixture.frames(3);
     EXPECT_EQ(fixture.lua("return tostring(mounted == hud) .. ' ' .. table.concat(heard, ', ')"), "true unmounted true");
@@ -330,7 +330,7 @@ TEST_F(UiLuaTest, ReplacesChildrenAndUnmounts) {
 
     EXPECT_NE(fixture.lua("menu:replaceChildren('list', {ui.label{id = 'list'}})").find("used more than once"), std::string::npos);
     EXPECT_EQ(fixture.lua("menu.visible = false return tostring(menu.visible)"), "false");
-    EXPECT_EQ(fixture.lua("return tostring(menu:unmount()) .. tostring(menu:unmount()) .. tostring(menu.mounted)"), "truefalsefalse");
+    EXPECT_EQ(fixture.lua("return tostring(menu:close()) .. tostring(menu:close()) .. tostring(menu.mounted)"), "truefalsefalse");
     EXPECT_NE(fixture.lua("menu:set('new', {text = 'x'})").find("not mounted"), std::string::npos);
 }
 
@@ -399,7 +399,7 @@ TEST_F(UiLuaTest, SetsTheDirectionOfTheUiAndOfNodes) {
     fixture.runLua("doc = ui.mount(ui.row{direction = 'leftToRight', language = 'he', gap = 10, ui.button{id = 'a', text = 'A'}, ui.button{id = 'b', text = 'B'}})");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(doc:bounds('a').x < doc:bounds('b').x)"), "true");
-    fixture.runLua("doc:set('a', {direction = 'inherit'}) doc:unmount() doc = ui.mount(ui.row{gap = 10, ui.button{id = 'a', text = 'A'}, ui.button{id = 'b', text = 'B'}})");
+    fixture.runLua("doc:set('a', {direction = 'inherit'}) doc:close() doc = ui.mount(ui.row{gap = 10, ui.button{id = 'a', text = 'A'}, ui.button{id = 'b', text = 'B'}})");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(doc:bounds('a').x > doc:bounds('b').x)"), "true");
     EXPECT_NE(fixture.lua("ui.mount(ui.label{text = 'x', direction = 'up'})").find("The property \"direction\" of a \"label\" must be \"inherit\", \"leftToRight\" or \"rightToLeft\"."), std::string::npos);
@@ -469,7 +469,7 @@ TEST_F(UiLuaTest, HandsTheEventsOfEveryKindToTheHandlersThatAnswerThem) {
     fixture.runLua("heard = {} gui:replaceChildren('box', {ui.card{id = 'card', onMount = note, onUnmount = note}}) heard[#heard + 1] = 'returned'");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "card:unmount returned card:mount");
-    fixture.runLua("heard = {} gui:unmount() heard[#heard + 1] = 'returned'");
+    fixture.runLua("heard = {} gui:close() heard[#heard + 1] = 'returned'");
     EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "card:unmount returned");
 
     // A failing unmount handler shows the error screen and still lets the GUI change.
@@ -488,7 +488,7 @@ TEST_F(UiLuaTest, DropsTheEventsOfAGuiThatAHandlerUnmounted) {
         ui = require('haylen.ui')
         heard = {}
         gui = ui.mount(ui.column{
-            ui.card{id = 'first', width = 100, height = 100, onMount = function(event) heard[#heard + 1] = event.id gui:unmount() end},
+            ui.card{id = 'first', width = 100, height = 100, onMount = function(event) heard[#heard + 1] = event.id gui:close() end},
             ui.card{id = 'second', width = 100, height = 100, onMount = function(event) heard[#heard + 1] = event.id end},
         }, {placement = 'screen'})
     )");

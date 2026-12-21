@@ -80,7 +80,7 @@ function settings:close()
 end
 
 function settings:exit()
-    self.gui:unmount()
+    self.gui:close()
 end
 
 function settings:update(dt)

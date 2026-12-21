@@ -578,7 +578,7 @@ TEST_F(MessageTest, ShowsMessagesFromLua) {
     // clang-format on
     frames(getTransitionFrames());
     EXPECT_TRUE(findMessage("Ana. See you at six").has_value());
-    getFixture().runLua("hud:unmount()");
+    getFixture().runLua("hud:close()");
     frames(3);
     EXPECT_FALSE(findMessage("Ana. See you at six").has_value());
     EXPECT_EQ(getFixture().lua("return left .. ' ' .. tostring(news.dismissed) .. ' ' .. heard[#heard]"), "nil cancelled The message ended with its owner. true tap");
@@ -613,7 +613,7 @@ TEST_F(MessageTest, KeepsTheMessagesInsideTheAreaOfTheApp) {
     frames(40);
     EXPECT_NEAR(requireMessage("Photo deleted").getBottom(), safe.getBottom() - 160.0F - margin, 1.0F);
 
-    getFixture().runLua("frame:unmount()");
+    getFixture().runLua("frame:close()");
     frames(2);
     EXPECT_FALSE(getUi().getNavigation().getMessageArea().has_value());
     EXPECT_NEAR(requireMessage("Photo deleted").getBottom(), safe.getBottom() - margin, 1.0F);

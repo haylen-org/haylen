@@ -94,7 +94,7 @@ function Labels3D:remove(label)
             break
         end
     end
-    label.gui:unmount()
+    label.gui:close()
 end
 
 -- The point of the world that a label names now, or `nil` while its node is gone or hidden.

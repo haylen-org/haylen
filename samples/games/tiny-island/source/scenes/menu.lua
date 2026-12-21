@@ -58,7 +58,7 @@ function menu:enter()
 end
 
 function menu:exit()
-    self.gui:unmount()
+    self.gui:close()
 end
 
 function menu:pause()

@@ -43,7 +43,7 @@ function gameOver:leave(next)
 end
 
 function gameOver:exit()
-    self.gui:unmount()
+    self.gui:close()
 end
 
 return gameOver

@@ -475,7 +475,7 @@ function Shop:enter()
 end
 
 function Shop:exit()
-    self.gui:unmount()
+    self.gui:close()
     window.setBackLeavesApp(true)
 end
 

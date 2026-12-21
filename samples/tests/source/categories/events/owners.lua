@@ -31,7 +31,7 @@ function Owners:enter()
     self.names = 0
     self.flash = 0
     self:frame({
-        hint = 'Raise the alarm, remove guards and unmount the banner, then raise it again. The counts drop without any disconnect call.',
+        hint = 'Raise the alarm, remove guards and close the banner, then raise it again. The counts drop without any disconnect call.',
         code = kCode,
         controls = {
             ui.button{id = 'alarm', text = 'Raise the alarm', variant = 'primary', onClick = function() self:raise() end},
@@ -90,7 +90,7 @@ function Owners:showBanner(visible)
         end, {owner = banner})
         self.journal:add('The banner mounts with a listener it owns.', Test.green)
     elseif not visible and self.banner then
-        self.banner:unmount()
+        self.banner:close()
         self.banner = nil
         self.journal:add('The banner unmounts, and its listener ends with it.', Test.red)
     end
