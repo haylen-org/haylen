@@ -64,8 +64,8 @@ tween.fromTo(meter, 1, {fill = 0}, {fill = 1}, {ease = 'quadOut'})
 
 ### How tweens run
 
-- The engine advances tweens once per frame, after timers and before the scene update. A tween with `fixedStep = true` advances with each fixed step of physics instead. The [lifecycle guide](../core/lifecycle.md#start-frames-and-stop) shows the whole frame.
-- A tween counts scaled time by default, so [`haylen.setTimeScale`](haylen.md) slows it down. With `unscaled = true` it counts real time.
+- The engine advances tweens once per frame, after timers and before the scene update. A tween with `timeSource = 'fixedStep'` advances with each fixed step of physics instead. The [lifecycle guide](../core/lifecycle.md#start-frames-and-stop) shows the whole frame.
+- A tween counts scaled time by default, `timeSource = 'scaled'`, so [`haylen.setTimeScale`](haylen.md) slows it down. With `timeSource = 'unscaled'` it counts real time.
 - Its process mode decides whether it plays while the game is paused.
 - A tween first waits for its `delay`. Then it reads its start values, so a delayed tween starts from wherever the fields are at that moment. Only [`tween.from`](#tweenfromtarget-seconds-values-options) sets its values at once.
 - Every frame, the tween writes the new values. It sets fields of tables and objects by plain assignment, and it writes the [native properties](#native-properties) of engine objects in C++ without running any Lua.
@@ -149,8 +149,7 @@ Every tween and timeline takes an optional `options` table as its last argument.
 | `owner` | table or userdata | none | An object, such as a scene, whose end cancels the tween, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.` |
 | `processMode` | string | `'inherit'` | When the tween plays while the game is paused: `'inherit'`, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`. The default `'inherit'` follows the mode of the owner every frame, and without an owner it counts as `'pausable'`. The [lifecycle guide](../core/lifecycle.md#pause-and-process-modes) explains each mode. |
 | `reducedMotion` | string | `'keep'` | What the tween does while the system asks for [reduced motion](accessibility.md). The value `'keep'` plays it as it is, `'shorten'` plays it four times faster and `'skip'` completes it at once with its callbacks. Under `'skip'`, a tween that repeats forever holds still until the system no longer asks for reduced motion. |
-| `unscaled` | boolean | `false` | Counts real time and ignores the time scale of the app. |
-| `fixedStep` | boolean | `false` | Advances with the fixed steps of physics instead of once per frame. |
+| `timeSource` | string | `'scaled'` | The time that advances the tween: `'scaled'`, the time of the frames that the time scale of the app slows down, `'unscaled'`, the real time that ignores the time scale, or `'fixedStep'`, the fixed steps of physics instead of once per frame. |
 | `autoRemove` | boolean | `true` | Makes the tween leave the engine when it completes. Turn it off to replay, reverse or seek a finished tween. |
 | `paused` | boolean | `false` | Creates the tween paused, so it waits for `play`. |
 
@@ -799,7 +798,7 @@ The methods below place items in the timeline and return it, so calls chain. An 
 
 A tween joins a timeline right after it is created, before it starts and while it is in no other timeline. Otherwise the method raises `Only a tween that has not started and is in no other timeline can join a timeline.`. A tween that joins leaves the engine and plays inside the timeline. Its own `delay` places it later in the timeline, and its `timeScale` stretches or shrinks its place. A timeline that would hold itself, or a timeline that holds it, raises `A timeline cannot hold itself.`.
 
-Inside a timeline, a tween follows the playhead of the timeline. It reads its start values when the playhead first reaches it, so it starts from where the tweens before it left the fields. Its delay, loops, `timeScale`, easing and callbacks still apply. Its `paused`, `processMode`, `unscaled`, `fixedStep`, `reducedMotion`, `autoRemove` and `tag` no longer matter. A function item runs each time the playhead passes its time, forward or backward, but not when a seek jumps over it.
+Inside a timeline, a tween follows the playhead of the timeline. It reads its start values when the playhead first reaches it, so it starts from where the tweens before it left the fields. Its delay, loops, `timeScale`, easing and callbacks still apply. Its `paused`, `processMode`, `timeSource`, `reducedMotion`, `autoRemove` and `tag` no longer matter. A function item runs each time the playhead passes its time, forward or backward, but not when a seek jumps over it.
 
 The timeline holds a function item through its owner, like its callbacks, so the function may refer to the owner without keeping it alive.
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -8,6 +9,7 @@
 #include <utility>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/ProcessMode.hpp"
@@ -68,7 +70,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
         return timeScale;
     }
 
-    // Root tweens run by their process mode and on scaled or unscaled time, and fixed-step tweens advance with the fixed updates of physics.
+    // Root tweens run by their process mode and advance with their time source.
     void setProcessMode(ProcessMode value) noexcept {
         processMode = value;
     }
@@ -84,17 +86,18 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     // Returns the mode the tween runs by: its own, or the one of its parent while it inherits.
     [[nodiscard]] ProcessMode resolveProcessMode() const;
 
-    void setUnscaled(bool value) noexcept {
-        unscaled = value;
+    // The time that advances a root tween: the scaled time of the frames, the real time that ignores the time scale, or the fixed steps of physics.
+    enum class TimeSource : std::uint8_t {
+        Scaled,
+        Unscaled,
+        FixedStep,
+    };
+
+    void setTimeSource(TimeSource value) noexcept {
+        timeSource = value;
     }
-    [[nodiscard]] bool isUnscaled() const noexcept {
-        return unscaled;
-    }
-    void setFixedStep(bool value) noexcept {
-        fixedStep = value;
-    }
-    [[nodiscard]] bool isFixedStep() const noexcept {
-        return fixedStep;
+    [[nodiscard]] TimeSource getTimeSource() const noexcept {
+        return timeSource;
     }
 
     // What a root tween does while the system asks for reduced motion. A tween that skips completes at once, and one that repeats forever holds still until the system no longer asks for it.
@@ -285,8 +288,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     tweens::LoopMode loopMode = tweens::LoopMode::Restart;
     ProcessMode processMode = ProcessMode::Inherit;
     MotionReduction motionReduction = MotionReduction::Keep;
-    bool unscaled = false;
-    bool fixedStep = false;
+    TimeSource timeSource = TimeSource::Scaled;
     bool autoRemove = true;
     bool paused = false;
     bool reversed = false;
@@ -299,6 +301,10 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     bool atStart = true;
 
     debug::TrackedObject tracked{counter};
+};
+
+template <> struct EnumNames<Tween::TimeSource> : EnumTable<Tween::TimeSource> {
+    static constexpr std::array<Entry, 3> kNames{{{"scaled", Value::Scaled}, {"unscaled", Value::Unscaled}, {"fixedStep", Value::FixedStep}}};
 };
 
 } // namespace haylen::core

@@ -15,12 +15,12 @@ local kLanes = {
     {title = 'Always', caption = 'Runs paused or not', icon = 'star', options = {processMode = 'always'}, runs = function() return true end},
     {title = 'Disabled', caption = 'Never runs', icon = 'shield', options = {processMode = 'disabled'}, runs = function() return false end},
     {title = 'Inherit', caption = 'Follows this scene', icon = 'heart', options = {}, runs = function() return true end},
-    {title = 'Unscaled', caption = 'Ignores the time scale', icon = 'potion', options = {processMode = 'always', unscaled = true}, runs = function() return true end},
+    {title = 'Unscaled', caption = 'Ignores the time scale', icon = 'potion', options = {processMode = 'always', timeSource = 'unscaled'}, runs = function() return true end},
 }
 local kCode = [[
 tween.to(box, 1.5, {x = 1000}, {processMode = 'whenPaused'})  -- Or "pausable", "always", "disabled" or "inherit".
 tween.to(box, 1.5, {x = 1000}, {owner = scene})  -- The mode "inherit" takes the mode of the owner, and this scene runs "always".
-tween.to(box, 1.5, {x = 1000}, {unscaled = true})  -- Real time, whatever "haylen.setTimeScale" says.
+tween.to(box, 1.5, {x = 1000}, {timeSource = 'unscaled'})  -- Real time, whatever "haylen.setTimeScale" says.
 haylen.setPaused(true)]]
 
 function ProcessModes:enter()

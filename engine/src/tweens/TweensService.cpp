@@ -125,7 +125,7 @@ std::shared_ptr<core::PropertyTween> TweensService::makeTween(const core::TypeDe
         tween->setRepeatCount(options.repeatCount);
         tween->setLoopMode(options.loopMode);
         tween->setProcessMode(options.processMode);
-        tween->setUnscaled(options.unscaled);
+        tween->setTimeSource(options.unscaled ? core::Tween::TimeSource::Unscaled : core::Tween::TimeSource::Scaled);
         tween->setTag(std::string(options.tag));
         tween->setOwner(owner);
 

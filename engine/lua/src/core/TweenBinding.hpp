@@ -46,7 +46,7 @@ class TweenBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 18> kCommonFields{"delay", "repeatCount", "loopMode", "repeatDelay", "timeScale", "tag", "owner", "processMode", "reducedMotion", "unscaled", "fixedStep", "autoRemove", "paused", "onStart", "onUpdate", "onLoop", "onComplete", "onCancel"};
+    static constexpr std::array<std::string_view, 17> kCommonFields{"delay", "repeatCount", "loopMode", "repeatDelay", "timeScale", "tag", "owner", "processMode", "reducedMotion", "timeSource", "autoRemove", "paused", "onStart", "onUpdate", "onLoop", "onComplete", "onCancel"};
     static constexpr std::array<std::string_view, 6> kTweenFields{"ease", "overwrite", "speedBased", "angles", "integers", "colorSpace"};
     static constexpr std::array<std::string_view, 1> kTimelineFields{"onStep"};
     static constexpr std::array<std::string_view, 9> kStepFields{"delay", "repeatCount", "loopMode", "ease", "owner", "onComplete", "angles", "integers", "colorSpace"};

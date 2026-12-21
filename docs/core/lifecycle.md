@@ -796,7 +796,7 @@ The mode decides whether the top scene and each autoload get `update` and `fixed
 
 When the pause changes, every scene on the stack whose mode stops or starts it hears about it, from the bottom of the stack up. A scene gets `paused` when the change stops it, and `unpaused` when the change lets it run again. So a scene in `'whenPaused'` gets `unpaused` when the game pauses, and scenes in `'always'` or `'disabled'` hear nothing.
 
-Timers and tweens also choose their clock. By default they count scaled time, which `haylen.setTimeScale` slows down or freezes. With `unscaled = true` they count real time. The pause and the time scale are separate: a time scale of zero freezes scaled time but keeps calling updates with a `dt` of zero, while the pause stops what it pauses. GUIs of [`haylen.ui`](../lua-api/ui.md) keep real time, so menus animate and answer input while the game is paused.
+Timers and tweens also choose their clock. By default they count scaled time, which `haylen.setTimeScale` slows down or freezes. With `unscaled = true` a timer counts real time, and so does a tween with `timeSource = 'unscaled'`. The pause and the time scale are separate: a time scale of zero freezes scaled time but keeps calling updates with a `dt` of zero, while the pause stops what it pauses. GUIs of [`haylen.ui`](../lua-api/ui.md) keep real time, so menus animate and answer input while the game is paused.
 
 ```lua
 local haylen = require('haylen')
@@ -996,7 +996,7 @@ C++ code sees the same lifecycle through the engine.
 | The event `Engine::AppLowMemory` | Follows the memory warnings with their `platform::Event::MemoryLevel`. |
 | `platform::System::getPowerSaving()`, `getThermalState()`, `getTimeZone()` | The power saving mode, the thermal state and the time zone, as `haylen.system` reads them. |
 | `TimerScheduler::after`, `every` and their `Options` | Start a timer with a process mode, `unscaled` and an `owner`, and return the `core::Connection` that cancels it and that pauses it while it is blocked. The built-in plugin `haylen.timers` owns the scheduler, which C++ finds with `engine.getService<haylen::core::TimerScheduler>()`, and plugins of every language start timers through the service `haylen.timers.Timers` of the [contract](../reference/contract.md). |
-| `setProcessMode`, `setUnscaled`, `setFixedStep` and `setOwner` of a tween | Give a tween its process mode, its clock, its step and the owner whose end cancels it. |
+| `setProcessMode`, `setTimeSource` and `setOwner` of a tween | Give a tween its process mode, its time source, `Tween::TimeSource::Scaled`, `Unscaled` or `FixedStep`, and the owner whose end cancels it. |
 | `TweenManager` and `EasingRegistry` | Play the tweens of the app and hold the easing curves that apps and plugins add by name. The built-in plugin `haylen.tweens` owns both, which C++ finds with `engine.getService<haylen::core::TweenManager>()` and `engine.getService<haylen::core::EasingRegistry>()`, and plugins of every language play tweens and add curves through the services `haylen.tweens.Tweens` and `haylen.tweens.Easings` of the [contract](../reference/contract.md). |
 | `PropertyTrack` | Animates a native value of a target that the `Lifetime` of the target names, so a tween stops before it writes into a target that ended. |
 | `Engine::getEvents()` | The event bus, whose engine events are the registered types that the [events reference](types.md#the-bus-from-c) lists, such as `Engine::AppBackground`. |

@@ -597,11 +597,11 @@ TEST(TweenManagerTest, RunsByProcessModeTimeKindAndGroup) {
     rig.tweenX(pausable, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)));
     rig.tweenX(menu, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)))->setProcessMode(ProcessMode::WhenPaused);
     auto real = rig.tweenX(unscaled, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false);
-    real->setUnscaled(true);
+    real->setTimeSource(Tween::TimeSource::Unscaled);
     real->setProcessMode(ProcessMode::Always);
     rig.tweens.add(real);
     auto physics = rig.tweenX(fixed, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false);
-    physics->setFixedStep(true);
+    physics->setTimeSource(Tween::TimeSource::FixedStep);
     rig.tweens.add(physics);
     auto tagged = rig.tweenX(grouped, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false);
     tagged->setTag("world");

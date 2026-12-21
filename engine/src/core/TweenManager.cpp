@@ -78,11 +78,11 @@ void TweenManager::advanceAll(const FrameClock& clock, bool fixed) {
                 continue;
             }
 
-            if (tween.manager != this || !tween.isPlaying() || tween.isFixedStep() != fixed || !clock.canProcess(tween.resolveProcessMode())) {
+            if (tween.manager != this || !tween.isPlaying() || (tween.getTimeSource() == Tween::TimeSource::FixedStep) != fixed || !clock.canProcess(tween.resolveProcessMode())) {
                 continue;
             }
 
-            const double delta = fixed ? clock.getFixedStep() : (tween.isUnscaled() ? clock.getUnscaledDelta() : clock.getDelta());
+            const double delta = fixed ? clock.getFixedStep() : (tween.getTimeSource() == Tween::TimeSource::Unscaled ? clock.getUnscaledDelta() : clock.getDelta());
             float step = static_cast<float>(delta) * groups[tween.group].timeScale;
 
             // A tween that skips under reduced motion completes at once, and one that never ends holds still.

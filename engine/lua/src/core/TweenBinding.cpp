@@ -134,8 +134,7 @@ void TweenBinding::configure(lua_State* L, const std::optional<lua::Options>& fi
     float timeScale = tween.getTimeScale();
     haylen::core::ProcessMode processMode = tween.getProcessMode();
     haylen::core::MotionReduction motionReduction = tween.getMotionReduction();
-    bool unscaled = tween.isUnscaled();
-    bool fixed = tween.isFixedStep();
+    haylen::core::Tween::TimeSource timeSource = tween.getTimeSource();
     bool autoRemove = tween.isAutoRemove();
     std::string tag;
     fields->read("delay", delay);
@@ -145,8 +144,7 @@ void TweenBinding::configure(lua_State* L, const std::optional<lua::Options>& fi
     fields->read("timeScale", timeScale);
     fields->read("processMode", processMode);
     fields->read("reducedMotion", motionReduction);
-    fields->read("unscaled", unscaled);
-    fields->read("fixedStep", fixed);
+    fields->read("timeSource", timeSource);
     fields->read("autoRemove", autoRemove);
     fields->read("tag", tag);
 
@@ -157,8 +155,7 @@ void TweenBinding::configure(lua_State* L, const std::optional<lua::Options>& fi
     tween.setTimeScale(timeScale);
     tween.setProcessMode(processMode);
     tween.setMotionReduction(motionReduction);
-    tween.setUnscaled(unscaled);
-    tween.setFixedStep(fixed);
+    tween.setTimeSource(timeSource);
     tween.setAutoRemove(autoRemove);
     tween.setTag(std::move(tag));
     readCallbacks(L, options, owner, tween.getCallbacks());

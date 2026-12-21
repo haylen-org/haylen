@@ -514,8 +514,8 @@ TEST(TweenLuaTest, RunsByProcessModeAndTime) {
         a, b, c, d = {v = 0}, {v = 0}, {v = 0}, {v = 0}
         tween.to(a, 1, {v = 1})
         tween.to(b, 1, {v = 1}, {processMode = 'whenPaused'})
-        tween.to(c, 1, {v = 1}, {processMode = 'always', unscaled = true})
-        tween.to(d, 1, {v = 1}, {fixedStep = true, speedBased = false})
+        tween.to(c, 1, {v = 1}, {processMode = 'always', timeSource = 'unscaled'})
+        tween.to(d, 1, {v = 1}, {timeSource = 'fixedStep', speedBased = false})
         haylen.setTimeScale(0.5)
         haylen.setPaused(true)
     )");

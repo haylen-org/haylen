@@ -13,13 +13,13 @@ local kLanes = {
     {title = 'Enemy 2', tag = 'enemies', icon = 'heart', color = Test.red},
     {title = 'HUD', tag = 'hud', icon = 'star', color = Test.warm},
     {title = 'Own scale', tag = '', icon = 'gem', color = Test.accent},
-    {title = 'Real time', tag = '', icon = 'coin', color = Test.green, unscaled = true},
+    {title = 'Real time', tag = '', icon = 'coin', color = Test.green, timeSource = 'unscaled'},
 }
 local kEnemies, kOwn = 0.25, 2
 local kCode = [[
 tween.setTimeScale('enemies', 0.25)  -- Every tween tagged "enemies", even new ones.
 handle.timeScale = 2  -- One tween.
-haylen.setTimeScale(0.5)  -- The whole app, except tweens with "unscaled = true".]]
+haylen.setTimeScale(0.5)  -- The whole app, except tweens with "timeSource = 'unscaled'".]]
 
 function TimeScale.slider(id, label, value, onChange)
     return ui.formField{label = label, ui.slider{id = id, min = 0, max = 3, value = value, step = 0.05, showValue = true, onChange = onChange}}
@@ -31,7 +31,7 @@ function TimeScale:enter()
         self.boxes[index] = {x = 0}
         self.trails[index] = TweenTest.trail()
         self.icons[index] = TweenTest.icon(lane.icon)
-        self.handles[index] = tween.to(self.boxes[index], 2, {x = 1000}, {owner = self, ease = 'sineInOut', loopMode = 'yoyo', repeatCount = -1, tag = lane.tag, unscaled = lane.unscaled})
+        self.handles[index] = tween.to(self.boxes[index], 2, {x = 1000}, {owner = self, ease = 'sineInOut', loopMode = 'yoyo', repeatCount = -1, tag = lane.tag, timeSource = lane.timeSource})
     end
     tween.setTimeScale('enemies', kEnemies)
     self.handles[4].timeScale = kOwn
@@ -59,7 +59,7 @@ end
 -- The speed each lane runs at, from its own scale, its tag and the app.
 function TimeScale:speed(index)
     local lane = kLanes[index]
-    if lane.unscaled then
+    if lane.timeSource == 'unscaled' then
         return 'Ignores the app scale'
     end
     local app = haylen.timeScale()
