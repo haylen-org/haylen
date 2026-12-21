@@ -17,6 +17,7 @@ The documentation of Haylen has two parts. The guides explain how each block of 
 | 📱 Platform | Platform covers the window and the device, the services every platform offers, the ways an app reaches native code and the ports of the engine to other platforms. | [`platform/README.md`](platform/README.md) |
 | 🛠️ Tools | Tools build, test, debug and ship the engine and its apps. | [`tools/README.md`](tools/README.md) |
 | 🪟 UI | The UI draws the interface players see and the tools developers use, in design units, inside the safe area and with themes. | [`ui/README.md`](ui/README.md) |
+| 🥽 XR | XR shows an app in a headset, over the world through the camera of a phone or inside a window that follows the viewer, through the runtimes of XR of the engine, the platform and plugins. | [`xr/README.md`](xr/README.md) |
 
 ## Reference
 

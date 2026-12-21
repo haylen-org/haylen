@@ -1,0 +1,132 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/xr/RuntimeClient.hpp"
+#include "haylen/xr/SessionClient.hpp"
+
+namespace haylen::xr {
+
+class Xr;
+
+// A session of XR that a runtime opened for the app, which `Xr::requestSession` answers once the system made it. It keeps what the runtime reports, its state and, in every frame while it runs, the frame of the runtime with its views, all predicted for the moment that the frame shows, which the XR plugin reads before the app updates, so the app never draws with a pose of the frame before. The session ends when the runtime ends it, when the app closes it, when its owner ends or when the engine stops, and lets its runtime go once it ended.
+class Session final {
+  public:
+    using Mode = RuntimeClient::Mode;
+    using State = SessionClient::State;
+    using Space = SessionClient::Space;
+    using Pose = SessionClient::Pose;
+    using View = SessionClient::View;
+    using Location = SessionClient::Location;
+
+    // The session that an app asks for: its mode, the space that the poses of its views are in, `viewer` for an inline session and `local` for an immersive one when it names none, and the features of the runtime that it needs or uses where the runtime has them.
+    struct Options {
+        Mode mode = Mode::Inline;
+        std::optional<Space> space;
+        std::vector<std::string> required;
+        std::vector<std::string> optional;
+    };
+
+    ~Session();
+
+    Session(const Session&) = delete;
+    Session& operator=(const Session&) = delete;
+
+    [[nodiscard]] Mode getMode() const noexcept {
+        return mode;
+    }
+
+    [[nodiscard]] Space getSpace() const noexcept {
+        return space;
+    }
+
+    [[nodiscard]] State getState() const noexcept {
+        return state;
+    }
+
+    // The name of the runtime that runs the session, such as `inline`.
+    [[nodiscard]] const std::string& getRuntime() const noexcept {
+        return runtime;
+    }
+
+    // Whether the runtime paces the frames of the session, which it does while the session runs, is visible or has the focus.
+    [[nodiscard]] bool isRunning() const noexcept;
+
+    // The seconds on the clock of the runtime when the frame that the app updates shows, 0 before the first frame.
+    [[nodiscard]] double getDisplayTime() const noexcept {
+        return displayTime;
+    }
+
+    // Whether the person sees the frame that the app updates.
+    [[nodiscard]] bool isShown() const noexcept {
+        return shown;
+    }
+
+    // The views of the frame that the app updates, in the space of the session, empty before the first frame.
+    [[nodiscard]] std::span<const View> getViews() const noexcept {
+        return views;
+    }
+
+    // Tells where a space is in the space of the session at the moment that the frame shows. Throws `core::ContractError` with `unsupported` for a space that the session did not ask for, and `std::logic_error` for a session that does not run.
+    [[nodiscard]] Location locate(Space target) const;
+
+    // The frame rates that the runtime offers the session, empty where it picks the rate itself.
+    [[nodiscard]] std::vector<float> getFrameRates() const;
+
+    // The frame rate that the session runs at, or 0 where the runtime does not tell it.
+    [[nodiscard]] float getFrameRate() const noexcept;
+
+    // Asks the runtime for one of the frame rates that it offers. Throws `core::ContractError` for a rate that it does not offer.
+    void requestFrameRate(float rate) const;
+
+    // Asks the runtime to end the session, which reports `stopping` and then `ended`.
+    void close() noexcept;
+
+  private:
+    friend class Xr;
+
+    // What the session tells the service that opened it: each event of the runtime, after the session applied it.
+    using Listener = std::function<void(Session&, const SessionClient::Event&)>;
+
+    Session(Mode value, Space place, std::string name, core::Lifetime holder) : mode(value), space(place), runtime(std::move(name)), owner(std::move(holder)) {}
+
+    [[nodiscard]] static HaylenCallback makeEvents(const std::shared_ptr<Session>& session);
+
+    static void open(const std::shared_ptr<Session>& session, const RuntimeClient& source, const RuntimeClient::Request& request, Listener value);
+    void apply(const SessionClient::Event& event);
+    void beginFrame();
+    void endFrame();
+
+    // Lets the runtime go without hearing anything more of it, which leaves the session ended.
+    void release() noexcept;
+
+    [[nodiscard]] const core::Lifetime& getOwner() const noexcept {
+        return owner;
+    }
+
+    [[nodiscard]] bool hasBegunFrame() const noexcept {
+        return begun;
+    }
+
+    Mode mode;
+    Space space;
+    std::string runtime;
+    core::Lifetime owner;
+    SessionClient client;
+    Listener listener;
+    State state = State::Idle;
+    double displayTime = 0.0;
+    bool shown = false;
+    bool begun = false;
+    std::vector<View> views;
+};
+
+} // namespace haylen::xr

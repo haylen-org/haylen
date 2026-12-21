@@ -1263,6 +1263,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Widgets.cpp
   src/viewport/ViewportPlugin.cpp
   src/viewport/ViewportService.cpp
+  src/xr/InlineRuntime.cpp
+  src/xr/InlineSession.cpp
+  src/xr/Session.cpp
+  src/xr/Xr.cpp
+  src/xr/XrPlugin.cpp
 )
 
 # The folder of the executable comes from the system interface of the build, and a system without one tells none.

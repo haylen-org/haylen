@@ -1,0 +1,130 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractRegistry.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/xr/RuntimeClient.hpp"
+#include "haylen/xr/RuntimesProvider.hpp"
+#include "haylen/xr/Session.hpp"
+
+namespace haylen::core {
+class Engine;
+}
+
+namespace haylen::xr {
+
+// The XR of an app, which the built-in plugin `haylen.xr` provides: the runtimes of XR that the engine, the platform and plugins add, as the registry `haylen.xr.Runtimes`, and the sessions that the app opens on them. A question for a mode asks the runtimes from the one added last to the first, and the first that grants the mode, or that grants it once the person agrees, answers it, so a plugin that adds a runtime serves its modes before the runtimes of the engine. While a session runs, the plugin asks the engine for every frame and reads the frame of the runtime before the app updates.
+class Xr final : public RuntimesProvider {
+  public:
+    static constexpr std::string_view kService = "haylen.xr.Xr";
+
+    // The event of a session that took another state, which scripts hear as `xrSessionStateChanged`.
+    struct SessionStateChanged {
+        Session::State state = Session::State::Idle;
+        Session::Mode mode = Session::Mode::Inline;
+
+        static void describe(core::TypeBuilder<SessionStateChanged>& type) {
+            type.name("XrSessionStateChanged").category(core::TypeDescriptor::Category::Event).field<&SessionStateChanged::state>("state").field<&SessionStateChanged::mode>("mode");
+        }
+    };
+
+    // Why the app has no session: the person or the system refused it, the runtime lacks the mode or a feature that the session needs, or the runtime failed to open it.
+    enum class Refusal : std::uint8_t {
+        Denied,
+        Unsupported,
+        Failed,
+    };
+
+    // The answer of `requestSession`: the session once the system made it, or why there is none, with the sentence that says why and what to do.
+    struct Opening {
+        std::shared_ptr<Session> session;
+        std::optional<Refusal> refusal;
+        std::string message;
+    };
+
+    using SupportDone = std::function<void(const platform::SystemAnswer& answer)>;
+    using OpeningDone = std::function<void(Opening opening)>;
+
+    // Tells whether a runtime runs sessions of the mode, and calls the function once on the frame thread with `granted`, `prompt` where the runtime asks the person first, or `denied` or `unsupported` with the reasons of every runtime it asked, unless the owner ended before.
+    void getSupport(Session::Mode mode, const core::Lifetime& owner, SupportDone done);
+
+    // Asks the runtime that grants the mode first for a session, and calls the function once on the frame thread with the session once the system made it, or with why there is none, unless the owner ended before. The session belongs to the owner and ends with it. Throws what `checkRequest` throws.
+    void requestSession(Session::Options options, const core::Lifetime& owner, OpeningDone done);
+
+    // Throws `std::invalid_argument` for a request of an immersive session while another immersive session is open, since the person sees one immersive world at a time.
+    void checkRequest(const Session::Options& options) const;
+
+    // The sessions that the app opened and that have not ended, in the order they were asked for.
+    [[nodiscard]] std::span<const std::shared_ptr<Session>> getSessions() const noexcept {
+        return sessions;
+    }
+
+    [[nodiscard]] HaylenHandle add(RuntimeClient runtime, HaylenOwner owner) override;
+    void remove(HaylenHandle runtime) override;
+
+    // The plugin calls these once it starts and stops, as the frames begin and end, and once a frame went by, so the sessions whose owners ended let their runtimes go.
+    void start(core::Engine& engine, core::LifetimesClient lifetimes);
+    void stop() noexcept;
+    void beginFrames();
+    void endFrames();
+    void collect();
+
+  private:
+    // One question for a mode, which asks the runtimes one after another from a snapshot of their order.
+    struct Inquiry {
+        Session::Mode mode = Session::Mode::Inline;
+        std::vector<RuntimeClient> runtimes;
+        std::size_t next = 0;
+        bool denied = false;
+        std::string reasons;
+        core::Lifetime owner;
+        std::function<void(const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime)> done;
+    };
+
+    // A request whose session the runtime still opens, which answers once the session reports its first state.
+    struct Pending {
+        std::shared_ptr<Session> session;
+        OpeningDone done;
+    };
+
+    static void ask(const std::shared_ptr<Inquiry>& inquiry, const core::Lifetime& alive);
+    static void finish(const std::shared_ptr<Inquiry>& inquiry);
+
+    void inquire(Session::Mode mode, const core::Lifetime& owner, std::function<void(const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime)> done);
+    void open(const Session::Options& options, Session::Space space, const RuntimeClient& runtime, const core::Lifetime& owner, OpeningDone done);
+    void hear(Session& session, const SessionClient::Event& event);
+    void answer(Session& session, const SessionClient::Event& event);
+    [[nodiscard]] std::vector<RuntimeClient> getOrder() const;
+
+    core::Engine* engine = nullptr;
+    std::optional<core::ContractRegistry<RuntimeClient>> runtimes;
+    std::vector<HaylenHandle> order;
+    std::vector<std::shared_ptr<Session>> sessions;
+    std::vector<Pending> pending;
+    std::unique_ptr<core::LifetimeSource> alive;
+};
+
+} // namespace haylen::xr
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::xr::Xr::Refusal> : EnumTable<haylen::xr::Xr::Refusal> {
+    static constexpr std::array<Entry, 3> kNames{{{"denied", Value::Denied}, {"unsupported", Value::Unsupported}, {"failed", Value::Failed}}};
+};
+
+} // namespace haylen::core

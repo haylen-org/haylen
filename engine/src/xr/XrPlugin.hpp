@@ -1,0 +1,31 @@
+#pragma once
+
+#include <memory>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/xr/Xr.hpp"
+#include "xr/InlineRuntime.hpp"
+
+namespace haylen::xr {
+
+// The built-in plugin `haylen.xr`, which owns the XR of an engine: it provides `xr::Xr` with the registry `haylen.xr.Runtimes` and adds the runtime `inline` first. In the stage `haylen.stage.platform` it moves the sessions of the runtime `inline`, lets the sessions that ended go and asks for the next frame while a session runs, in `haylen.stage.preUpdate` it reads the frame of every running session before the app updates, and in `haylen.stage.endFrame` it ends the frames that began.
+class XrPlugin final : public core::Plugin {
+  public:
+    void define(core::PluginDefinition& definition) override;
+    void start(core::Engine& engine) override;
+    void stop(core::Engine& engine) override;
+
+    void followRuntimes(core::Engine& engine, const core::Plugin::StageContext& context);
+    void beginFrames(core::Engine& engine, const core::Plugin::StageContext& context);
+    void endFrames(core::Engine& engine, const core::Plugin::StageContext& context);
+
+  private:
+    Xr xr;
+    std::unique_ptr<InlineRuntime> inlineRuntime;
+    HaylenObject lifetimesObject{};
+    HaylenHandle inlineHandle = 0;
+};
+
+} // namespace haylen::xr

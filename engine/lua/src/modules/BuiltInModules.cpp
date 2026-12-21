@@ -61,6 +61,7 @@
 #include "modules/VideoModule.hpp"
 #include "modules/ViewportModule.hpp"
 #include "modules/WindowModule.hpp"
+#include "modules/XrModule.hpp"
 
 namespace haylen::lua::modules {
 
@@ -117,6 +118,7 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<Physics3DModule>());
     modules.add(std::make_unique<Terrain3DModule>());
     modules.add(std::make_unique<Particles3DModule>());
+    modules.add(std::make_unique<XrModule>());
     modules.add(std::make_unique<UiModule>());
     modules.add(std::make_unique<NetModule>());
     modules.add(std::make_unique<BridgeModule>());

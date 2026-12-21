@@ -350,6 +350,7 @@ The built-in plugins provide these services to the plugins of the engine:
 | `haylen.tweens.Easings` | `haylen.tweens` | Adds easing curves by name under an owner, which tweens and the transitions of scenes take next to the standard curves, and removes them by their handles. |
 | `haylen.tweens.Tweens` | `haylen.tweens` | Plays tweens of the properties that registered types mark with `animate`, with a callback that hears how each one ends, and kills, completes, pauses and resumes them by their handles or by their tags. |
 | `haylen.viewport.Viewport` | `haylen.viewport` | Reads how the design space of the app maps onto the framebuffer, changes the scaling policy and the design size at once, and converts points between the framebuffer and the design space. |
+| `haylen.xr.Runtimes` | `haylen.xr` | Adds runtimes of XR under an owner, which the engine asks for the modes of sessions from the one added last to the first and which open the sessions of the app, and removes them by their handles, as [runtimes of plugins](../xr/xr.md#runtimes-of-plugins) describe. |
 
 ## Owners, callbacks and jobs
 

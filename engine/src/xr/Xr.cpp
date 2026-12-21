@@ -1,0 +1,250 @@
+#include "haylen/xr/Xr.hpp"
+
+#include <algorithm>
+#include <exception>
+#include <format>
+#include <ranges>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+
+namespace haylen::xr {
+
+void Xr::getSupport(Session::Mode mode, const core::Lifetime& owner, SupportDone done) {
+    // clang-format off
+    inquire(mode, owner, [done = std::move(done)](const platform::SystemAnswer& answer, std::optional<RuntimeClient>) {
+        done(answer);
+    });
+    // clang-format on
+}
+
+void Xr::requestSession(Session::Options options, const core::Lifetime& owner, OpeningDone done) {
+    checkRequest(options);
+
+    const bool immersive = options.mode != Session::Mode::Inline;
+    const Session::Space space = options.space.value_or(immersive ? Session::Space::Local : Session::Space::Viewer);
+    // clang-format off
+    inquire(options.mode, owner, [this, options = std::move(options), space, owner, done = std::move(done)](const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime) mutable {
+        if (!runtime) {
+            const Refusal refusal = answer.state == platform::SystemAnswer::State::Denied ? Refusal::Denied : Refusal::Unsupported;
+            done({.session = nullptr, .refusal = refusal, .message = answer.message});
+            return;
+        }
+
+        open(options, space, *runtime, owner, std::move(done));
+    });
+    // clang-format on
+}
+
+void Xr::checkRequest(const Session::Options& options) const {
+    const auto isImmersive = [](const std::shared_ptr<Session>& session) { return session->getMode() != Session::Mode::Inline && session->getState() != Session::State::Ended; };
+    if (options.mode != Session::Mode::Inline && std::ranges::any_of(sessions, isImmersive)) {
+        throw std::invalid_argument("An immersive session of XR is open already. Close it before you ask for another one.");
+    }
+}
+
+HaylenHandle Xr::add(RuntimeClient runtime, HaylenOwner owner) {
+    if (!runtimes) {
+        throw std::logic_error("The XR plugin has not started.");
+    }
+
+    const HaylenHandle handle = runtimes->add(runtime, owner);
+    order.push_back(handle);
+    return handle;
+}
+
+void Xr::remove(HaylenHandle runtime) {
+    if (!runtimes) {
+        throw std::logic_error("The XR plugin has not started.");
+    }
+
+    runtimes->remove(runtime);
+}
+
+void Xr::start(core::Engine& value, core::LifetimesClient lifetimes) {
+    engine = &value;
+    alive = std::make_unique<core::LifetimeSource>();
+    runtimes.emplace(RuntimesClient::kName, lifetimes);
+    runtimes->setLeaving([this](HaylenHandle handle) { std::erase(order, handle); });
+    value.getTypes().add<SessionStateChanged>();
+}
+
+// The sessions end without reporting anything more, so no listener of the app runs while the engine stops.
+void Xr::stop() noexcept {
+    alive.reset();
+    pending.clear();
+    for (const std::shared_ptr<Session>& session : sessions) {
+        session->release();
+    }
+
+    sessions.clear();
+    order.clear();
+    runtimes.reset();
+    engine = nullptr;
+}
+
+// Every running session reads the frame of its runtime before the app updates, so the app updates and draws with the poses that the runtime predicts for the moment this frame shows.
+void Xr::beginFrames() {
+    for (const std::shared_ptr<Session>& session : sessions) {
+        if (session->isRunning()) {
+            session->beginFrame();
+        }
+    }
+}
+
+void Xr::endFrames() {
+    for (const std::shared_ptr<Session>& session : sessions) {
+        session->endFrame();
+    }
+}
+
+// A session whose owner ended and a session that its runtime ended let the runtime go here, outside the callbacks of the runtime, and leave the list, so nothing of either stays with the engine.
+void Xr::collect() {
+    for (const std::shared_ptr<Session>& session : sessions) {
+        if (session->getOwner().isEnded() || session->getState() == Session::State::Ended) {
+            session->release();
+        }
+    }
+
+    std::erase_if(pending, [](const Pending& entry) { return entry.session->getOwner().isEnded() || entry.session->getState() == Session::State::Ended; });
+    std::erase_if(sessions, [](const std::shared_ptr<Session>& session) { return session->getState() == Session::State::Ended; });
+}
+
+void Xr::inquire(Session::Mode mode, const core::Lifetime& owner, std::function<void(const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime)> done) {
+    if (!alive) {
+        throw std::logic_error("The XR plugin has not started.");
+    }
+
+    auto inquiry = std::make_shared<Inquiry>();
+    inquiry->mode = mode;
+    inquiry->runtimes = getOrder();
+    inquiry->owner = owner;
+    inquiry->done = std::move(done);
+    ask(inquiry, alive->getLifetime());
+}
+
+// Each runtime answers through a callback that may run at once or later, and an answer that comes once the owner or the engine ended goes nowhere.
+void Xr::ask(const std::shared_ptr<Inquiry>& inquiry, const core::Lifetime& alive) {
+    if (inquiry->next == inquiry->runtimes.size()) {
+        finish(inquiry);
+        return;
+    }
+
+    const RuntimeClient runtime = inquiry->runtimes[inquiry->next];
+    // clang-format off
+    std::function<void(const RuntimeClient::Support&)> heard = [inquiry, alive, runtime](const RuntimeClient::Support& support) {
+        if (alive.isEnded() || inquiry->owner.isEnded()) {
+            return;
+        }
+
+        if (support.state == RuntimeClient::SupportState::Granted || support.state == RuntimeClient::SupportState::Prompt) {
+            const auto state = support.state == RuntimeClient::SupportState::Granted ? platform::SystemAnswer::State::Granted : platform::SystemAnswer::State::Prompt;
+            inquiry->done({.state = state, .message = std::string(support.reason)}, runtime);
+            return;
+        }
+
+        inquiry->denied = inquiry->denied || support.state == RuntimeClient::SupportState::Denied;
+        if (!support.reason.empty()) {
+            inquiry->reasons.append(" ").append(support.reason);
+        }
+
+        ++inquiry->next;
+        ask(inquiry, alive);
+    };
+    // clang-format on
+    runtime.getSupport(inquiry->mode, core::ContractCallback::make(std::move(heard)));
+}
+
+void Xr::finish(const std::shared_ptr<Inquiry>& inquiry) {
+    const auto state = inquiry->denied ? platform::SystemAnswer::State::Denied : platform::SystemAnswer::State::Unsupported;
+    const std::string_view mode = core::EnumNames<Session::Mode>::name(inquiry->mode);
+    std::string message = std::format("No runtime of XR of this platform or of a plugin of the app runs \"{}\" sessions.", mode);
+    message.append(inquiry->reasons);
+    inquiry->done({.state = state, .message = std::move(message)}, std::nullopt);
+}
+
+void Xr::open(const Session::Options& options, Session::Space space, const RuntimeClient& runtime, const core::Lifetime& owner, OpeningDone done) {
+    std::vector<HaylenString> required;
+    std::vector<HaylenString> optional;
+    for (const std::string& feature : options.required) {
+        required.push_back(core::ContractValues::toC(std::string_view(feature)));
+    }
+
+    for (const std::string& feature : options.optional) {
+        optional.push_back(core::ContractValues::toC(std::string_view(feature)));
+    }
+
+    const RuntimeClient::Request request{.mode = options.mode, .space = space, .required = required, .optional = optional};
+    std::shared_ptr<Session> session(new Session(options.mode, space, std::string(runtime.getName()), owner));
+    sessions.push_back(session);
+    pending.push_back({.session = session, .done = std::move(done)});
+    try {
+        Session::open(session, runtime, request, [this](Session& target, const SessionClient::Event& event) { hear(target, event); });
+    } catch (const core::ContractError& error) {
+        const auto kind = error.getResult() == HAYLEN_RESULT_FAILED ? SessionClient::EventKind::Failed : SessionClient::EventKind::Unsupported;
+        session->apply({.kind = kind, .state = Session::State::Ended, .message = error.what()});
+    }
+}
+
+// Every state reaches the bus, and the first state that the session reports, or why it has none, answers the request that opened it.
+void Xr::hear(Session& session, const SessionClient::Event& event) {
+    answer(session, event);
+    if (event.kind == SessionClient::EventKind::StateChanged) {
+        engine->getEvents().emit(SessionStateChanged{.state = event.state, .mode = session.getMode()});
+    }
+}
+
+void Xr::answer(Session& session, const SessionClient::Event& event) {
+    const auto found = std::ranges::find_if(pending, [&session](const Pending& entry) { return entry.session.get() == &session; });
+    if (found == pending.end()) {
+        return;
+    }
+
+    Pending entry = std::move(*found);
+    pending.erase(found);
+    if (session.getOwner().isEnded()) {
+        return;
+    }
+
+    switch (event.kind) {
+    case SessionClient::EventKind::StateChanged:
+        if (event.state == Session::State::Stopping || event.state == Session::State::Lost || event.state == Session::State::Ended) {
+            entry.done({.session = nullptr, .refusal = Refusal::Failed, .message = "The runtime of XR ended the session before it began."});
+            return;
+        }
+
+        entry.done({.session = entry.session, .refusal = std::nullopt, .message = {}});
+        return;
+    case SessionClient::EventKind::Denied:
+        entry.done({.session = nullptr, .refusal = Refusal::Denied, .message = std::string(event.message)});
+        return;
+    case SessionClient::EventKind::Unsupported:
+        entry.done({.session = nullptr, .refusal = Refusal::Unsupported, .message = std::string(event.message)});
+        return;
+    case SessionClient::EventKind::Failed:
+        entry.done({.session = nullptr, .refusal = Refusal::Failed, .message = std::string(event.message)});
+        return;
+    }
+}
+
+// The runtime added last comes first, so a plugin serves its modes before the runtimes of the engine.
+std::vector<RuntimeClient> Xr::getOrder() const {
+    std::vector<RuntimeClient> clients;
+    clients.reserve(order.size());
+    for (const HaylenHandle handle : std::views::reverse(order)) {
+        if (const std::optional<RuntimeClient> client = runtimes->find(handle)) {
+            clients.push_back(*client);
+        }
+    }
+
+    return clients;
+}
+
+} // namespace haylen::xr

@@ -313,6 +313,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/VideoModule.cpp
   src/modules/ViewportModule.cpp
   src/modules/WindowModule.cpp
+  src/modules/XrModule.cpp
   src/net/CommandHistoryBinding.cpp
   src/net/ConnectTokenBinding.cpp
   src/net/LobbyBinding.cpp
@@ -398,6 +399,8 @@ set(HAYLEN_LUA_SOURCES
   src/ui/TransformBinding.cpp
   src/ui/UiBinding.cpp
   src/viewport/ViewportBinding.cpp
+  src/xr/SessionBinding.cpp
+  src/xr/XrBinding.cpp
 )
 
 add_library(haylen-lua STATIC ${HAYLEN_LUA_SOURCES})

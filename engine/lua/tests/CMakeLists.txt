@@ -254,6 +254,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   ui/UiLuaTests.cpp
   ui/containers/SplitterLuaTests.cpp
   viewport/ViewportLuaTests.cpp
+  xr/XrLuaTests.cpp
 )
 
 add_executable(haylen-lua-tests ${HAYLEN_LUA_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/runtime/headless/Player.cpp")

@@ -1,0 +1,182 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <set>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/xr/RuntimeProvider.hpp"
+#include "haylen/xr/SessionProvider.hpp"
+
+namespace haylen::test {
+
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from.
+class TestXrRuntime final : public xr::RuntimeProvider {
+  public:
+    class Session final : public xr::SessionProvider {
+      public:
+        Session(TestXrRuntime& owner, core::ContractCallback callback) : runtime(owner), events(std::move(callback)) {}
+
+        [[nodiscard]] xr::SessionClient::State getState() noexcept override {
+            return state;
+        }
+
+        [[nodiscard]] xr::SessionClient::Frame beginFrame() override {
+            ++runtime.begins;
+            return {.displayTime = static_cast<double>(runtime.begins) * 0.0125, .shouldRender = state != xr::SessionClient::State::Running, .viewCount = 2};
+        }
+
+        [[nodiscard]] xr::SessionClient::View getView(std::uint32_t index) override {
+            if (index > 1) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime has two views.");
+            }
+
+            const float eye = index == 0 ? -0.032F : 0.032F;
+            const xr::SessionClient::Pose pose{.position = math::Vec3{static_cast<float>(runtime.begins) + eye, 1.6F, 0.0F}, .orientation = math::Quat::identity()};
+            return {.pose = pose, .fov = {-0.8F, 0.8F, 0.8F, -0.8F}, .width = 1024, .height = 1024, .scale = 1.0F};
+        }
+
+        [[nodiscard]] xr::SessionClient::Location locate(xr::SessionClient::Space target, xr::SessionClient::Space) override {
+            if (target == xr::SessionClient::Space::Unbounded) {
+                throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The test runtime has no unbounded space.");
+            }
+
+            return {.tracked = true, .pose = {.position = math::Vec3{0.0F, 1.6F, 0.0F}, .orientation = math::Quat::identity()}};
+        }
+
+        void endFrame() override {
+            ++runtime.ends;
+        }
+
+        [[nodiscard]] std::uint32_t getFrameRateCount() noexcept override {
+            return 2;
+        }
+
+        [[nodiscard]] float getOfferedFrameRate(std::uint32_t index) override {
+            if (index > 1) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime offers two frame rates.");
+            }
+
+            return index == 0 ? 72.0F : 90.0F;
+        }
+
+        [[nodiscard]] float getFrameRate() noexcept override {
+            return rate;
+        }
+
+        void requestFrameRate(float value) override {
+            if (value != 72.0F && value != 90.0F) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime offers 72 and 90 frames a second.");
+            }
+
+            rate = value;
+        }
+
+        void close() noexcept override {
+            runtime.closed = true;
+        }
+
+        void release() noexcept override {
+            ++runtime.released;
+            runtime.session.reset();
+        }
+
+        // Reports the state, or why the session ended with a kind other than `stateChanged`.
+        void report(xr::SessionClient::State value, xr::SessionClient::EventKind kind = xr::SessionClient::EventKind::StateChanged, std::string_view message = {}) {
+            state = kind == xr::SessionClient::EventKind::StateChanged ? value : xr::SessionClient::State::Ended;
+            const xr::SessionClient::Event event{.kind = kind, .state = state, .message = message};
+            events.invoke(xr::SessionClient::Event::toC(event).header);
+        }
+
+      private:
+        TestXrRuntime& runtime;
+        core::ContractCallback events;
+        xr::SessionClient::State state = xr::SessionClient::State::Idle;
+        float rate = 72.0F;
+    };
+
+    // The session that the app asked for last.
+    struct Request {
+        xr::RuntimeClient::Mode mode = xr::RuntimeClient::Mode::Inline;
+        xr::SessionClient::Space space = xr::SessionClient::Space::Viewer;
+        std::vector<std::string> required;
+        std::vector<std::string> optional;
+    };
+
+    [[nodiscard]] std::string_view getName() noexcept override {
+        return "test";
+    }
+
+    void getSupport(xr::RuntimeClient::Mode mode, HaylenCallback done) override {
+        const core::ContractCallback answer(done);
+        xr::RuntimeClient::Support support{.state = xr::RuntimeClient::SupportState::Unsupported, .reason = "The test runtime does not run this mode."};
+        if (granted.contains(mode)) {
+            support = {.state = xr::RuntimeClient::SupportState::Granted};
+        } else if (deniedModes.contains(mode)) {
+            support = {.state = xr::RuntimeClient::SupportState::Denied, .reason = "The person turned XR off for the app."};
+        }
+
+        answer.invoke(xr::RuntimeClient::Support::toC(support).header);
+    }
+
+    [[nodiscard]] xr::SessionClient open(const xr::RuntimeClient::Request& value, HaylenCallback callback) override {
+        core::ContractCallback holder(callback);
+        request = Request{.mode = value.mode, .space = value.space, .required = read(value.required), .optional = read(value.optional)};
+        if (failure) {
+            throw core::ContractError(HAYLEN_RESULT_FAILED, *failure);
+        }
+
+        session = std::make_unique<Session>(*this, std::move(holder));
+        return session->getClient();
+    }
+
+    void grant(xr::RuntimeClient::Mode mode) {
+        granted.insert(mode);
+    }
+
+    void deny(xr::RuntimeClient::Mode mode) {
+        deniedModes.insert(mode);
+    }
+
+    // Makes every later `open` fail with the sentence.
+    void failOpening(std::string message) {
+        failure = std::move(message);
+    }
+
+    [[nodiscard]] Session* getSession() const noexcept {
+        return session.get();
+    }
+
+    std::optional<Request> request;
+    int begins = 0;
+    int ends = 0;
+    int released = 0;
+    bool closed = false;
+
+  private:
+    [[nodiscard]] static std::vector<std::string> read(std::span<const HaylenString> values) {
+        std::vector<std::string> texts;
+        for (const HaylenString value : values) {
+            texts.emplace_back(core::ContractValues::fromC(value));
+        }
+
+        return texts;
+    }
+
+    std::set<xr::RuntimeClient::Mode> granted;
+    std::set<xr::RuntimeClient::Mode> deniedModes;
+    std::optional<std::string> failure;
+    std::unique_ptr<Session> session;
+};
+
+} // namespace haylen::test

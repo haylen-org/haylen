@@ -68,6 +68,7 @@ Every page reads the same way. It lists the functions of its module under Functi
 | `haylen.video` | Video files of the package played into a texture with the decoder of each platform, with play, pause, seek, loop, rate, sound through a bus of the mixer, events and asynchronous loads. | [`video.md`](video.md) |
 | `haylen.viewport` | The design size and the scaling policy, which change while the app runs, the visible area, the safe area, the edges that native views reserve, conversions between design units and pixels, and the simulated safe area of other devices. | [`viewport.md`](viewport.md) |
 | `haylen.window` | Window size, fullscreen, title, cursor, on-screen keyboard, orientation, status bar, system gestures, back button and folds, and on desktops frameless, transparent, always-on-top and click-through windows with their frame. | [`window.md`](window.md) |
+| `haylen.xr` | The support of each mode of XR, the sessions of the app with their states, views, spaces and frame rates, and the events of their states. | [`xr.md`](xr.md) |
 
 ## Varn modules
 

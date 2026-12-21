@@ -1,0 +1,44 @@
+#pragma once
+
+#include <memory>
+
+#include "haylen/lua/Type.hpp"
+#include "haylen/xr/Session.hpp"
+
+struct lua_State;
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::xr::Session> {
+    static constexpr const char* kName = "haylen.XrSession";
+    using Storage = std::shared_ptr<haylen::xr::Session>;
+};
+
+} // namespace haylen::lua
+
+namespace haylen::lua::xr {
+
+// Installs the `XrSession` class of `haylen.xr`, a session of XR that `xr.requestSessionAsync` answers, with its state, the views of the frame that the app updates and the spaces it locates.
+class SessionBinding final {
+  public:
+    static void install(lua_State* L);
+
+  private:
+    static void pushPose(lua_State* L, const haylen::xr::Session::Pose& pose);
+
+    static int mode(lua_State* L);
+    static int space(lua_State* L);
+    static int state(lua_State* L);
+    static int runtime(lua_State* L);
+    static int running(lua_State* L);
+    static int displayTime(lua_State* L);
+    static int shown(lua_State* L);
+    static int views(lua_State* L);
+    static int frameRate(lua_State* L);
+    static int frameRates(lua_State* L);
+    static int locate(lua_State* L);
+    static int requestFrameRate(lua_State* L);
+    static int close(lua_State* L);
+};
+
+} // namespace haylen::lua::xr

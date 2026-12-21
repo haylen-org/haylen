@@ -1,0 +1,290 @@
+{
+  "context": "xr",
+  "documentation": "The XR of the engine, which the built-in plugin `haylen.xr` provides: the runtimes of XR that the engine, the platforms and plugins add, such as the `inline` runtime of every window, WebXR of a browser or the AR of a phone, and the sessions that an app opens on them, whose frames the runtime paces with the poses that it predicts for the moment each frame shows.",
+  "luaModules": ["haylen.xr"],
+  "interfaces": [
+    {
+      "name": "Runtime",
+      "documentation": "A runtime of XR, which a plugin adds to `Runtimes`: it tells whether it runs a mode of session and opens the sessions of that mode. The engine asks the runtimes in the order they were added, the last one first, so a plugin that adds a runtime for a mode serves that mode before the runtimes of the engine.",
+      "lua": {"module": "haylen.xr"},
+      "enums": [
+        {
+          "name": "Mode",
+          "documentation": "What a session shows.",
+          "values": [
+            {"name": "inline", "documentation": "The view of the session draws inside the window of the app, as any other view, with the pose of the viewer that the runtime tracks or none."},
+            {"name": "immersiveVr", "documentation": "The views of the session fill a headset and hide the world around the person."},
+            {"name": "immersiveAr", "documentation": "The views of the session draw over the world around the person, through the passthrough of a headset or the camera of a phone."}
+          ]
+        },
+        {
+          "name": "SupportState",
+          "documentation": "Whether the runtime runs a mode, in the vocabulary of the answers of the system.",
+          "values": [
+            {"name": "granted", "documentation": "The runtime opens sessions of the mode."},
+            {"name": "prompt", "documentation": "The runtime opens sessions of the mode once the person agrees, such as a browser that asks inside a gesture of the person."},
+            {"name": "denied", "documentation": "The person or the system refused sessions of the mode to the app."},
+            {"name": "unsupported", "documentation": "The runtime has no sessions of the mode, such as a device without a headset."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Support",
+          "documentation": "Whether the runtime runs a mode, which stays valid while the callback runs.",
+          "fields": [
+            {"name": "state", "type": "enum<SupportState>", "documentation": "Whether the runtime runs the mode."},
+            {"name": "reason", "type": "string", "documentation": "The sentence that says why the runtime does not grant the mode and what the person or the developer can do, or an empty text for `granted`."}
+          ]
+        },
+        {
+          "name": "Request",
+          "documentation": "The session that an app asks for.",
+          "fields": [
+            {"name": "mode", "type": "enum<Mode>", "documentation": "What the session shows."},
+            {"name": "space", "type": "enum<Session.Space>", "documentation": "The space that the poses of the views of the session are in."},
+            {"name": "required", "type": "list<string>", "documentation": "The features that the session needs, by the names of the runtime, which the runtime refuses the session without."},
+            {"name": "optional", "type": "list<string>", "documentation": "The features that the session uses where the runtime has them."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getName",
+          "documentation": "Returns the name of the runtime, such as `inline` or `webXr`, which the answers of the engine name.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The name of the runtime."}
+        },
+        {
+          "name": "getSupport",
+          "documentation": "Tells whether the runtime runs a mode, and calls the callback once on the frame thread with the answer, at once or once the system answered.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "mode", "type": "enum<Mode>", "documentation": "The mode."},
+            {"name": "done", "type": "callback<Support>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "open",
+          "documentation": "Opens a session and answers it at once in the state `idle`, which reports its states from then on through the callback on the frame thread, such as `ready` once the system made it, or why the runtime could not open it.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "request", "type": "struct<Request>", "documentation": "The session that the app asks for."},
+            {"name": "events", "type": "callback<Session.Event>", "documentation": "The callback that receives what happens to the session, which the session releases with itself."}
+          ],
+          "returns": {"type": "object<Session>", "documentation": "The session, which the caller releases."}
+        }
+      ]
+    },
+    {
+      "name": "Session",
+      "documentation": "A session of XR that a runtime opened, which reports its states through the callback that `open` took, on the frame thread. While the session runs, the platform plays the frames of the engine at the pace of the runtime, and in every frame the engine reads the frame of the runtime with `beginFrame` before the app updates, the views of that frame with `getView` and the places of its spaces with `locate`, all at the moment that the frame shows, and hands the frame back with `endFrame` once it drew. The one who opened it lets it go once with `release`, which ends the session without reporting anything more, and no call reaches it after that.",
+      "lua": {"module": "haylen.xr"},
+      "enums": [
+        {
+          "name": "State",
+          "documentation": "Where the session is in its life.",
+          "values": [
+            {"name": "idle", "documentation": "The runtime opens the session, which shows nothing yet."},
+            {"name": "ready", "documentation": "The system made the session, which runs its frames once the platform starts them."},
+            {"name": "running", "documentation": "The runtime paces the frames of the session, which the person does not see yet."},
+            {"name": "visible", "documentation": "The person sees the frames of the session, which has no input, such as while a menu of the system covers it."},
+            {"name": "focused", "documentation": "The person sees the frames of the session, which receives the input."},
+            {"name": "stopping", "documentation": "The session ends, such as when the person takes the headset off or the app closed it, and draws no more frames."},
+            {"name": "lost", "documentation": "The runtime lost the device of the session, such as a headset that was unplugged, and the session ends."},
+            {"name": "ended", "documentation": "The session ended and reports nothing more."}
+          ]
+        },
+        {
+          "name": "Space",
+          "documentation": "A space of reference in meters, whose origin and axes the runtime tracks.",
+          "values": [
+            {"name": "local", "documentation": "The place of the viewer when the session began, which suits a person who stays seated or standing."},
+            {"name": "localFloor", "documentation": "The place of the viewer when the session began, on the floor under it."},
+            {"name": "stage", "documentation": "The middle of the area that the person set up to walk in, on its floor."},
+            {"name": "unbounded", "documentation": "A space that the person walks through without bounds, such as a whole house."},
+            {"name": "viewer", "documentation": "The head of the person or the device that the person holds, which moves with them."}
+          ]
+        },
+        {
+          "name": "EventKind",
+          "documentation": "What happened to the session.",
+          "values": [
+            {"name": "stateChanged", "documentation": "The session took the state that the event carries."},
+            {"name": "denied", "documentation": "The person or the system refused the session, for the reason that the event carries, and the session reports nothing more."},
+            {"name": "unsupported", "documentation": "The runtime lacks a feature that the session needs, which the event names, and the session reports nothing more."},
+            {"name": "failed", "documentation": "The runtime could not open the session, for the reason that the event carries, and the session reports nothing more."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What happened to the session, which stays valid while the callback runs.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "state", "type": "enum<State>", "documentation": "The state of the session, which `stateChanged` carries."},
+            {"name": "message", "type": "string", "documentation": "The sentence of a refusal or of a failure."}
+          ]
+        },
+        {
+          "name": "Pose",
+          "documentation": "A place and a turn in meters.",
+          "fields": [
+            {"name": "position", "type": "vec3", "documentation": "The place in meters."},
+            {"name": "orientation", "type": "quat", "documentation": "The turn, a normalized quaternion."}
+          ]
+        },
+        {
+          "name": "Frame",
+          "documentation": "The frame of the runtime that the frame of the engine draws.",
+          "fields": [
+            {"name": "displayTime", "type": "f64", "documentation": "The seconds on the clock of the runtime when the runtime predicts that the frame shows, which every pose of the frame is predicted for."},
+            {"name": "shouldRender", "type": "bool", "documentation": "Whether the person will see the frame, which the engine then draws, while a frame that nobody sees only updates."},
+            {"name": "viewCount", "type": "u32", "documentation": "The views of the frame, one for each eye of a headset and one for a phone or an inline session."}
+          ]
+        },
+        {
+          "name": "View",
+          "documentation": "One view of a frame, such as an eye of a headset.",
+          "fields": [
+            {"name": "pose", "type": "struct<Pose>", "documentation": "The place and the turn of the view in the space of the session, predicted for the moment the frame shows."},
+            {"name": "fov", "type": "vec4", "documentation": "The field of view in radians, from the middle to the left, right, top and bottom edges in `x`, `y`, `z` and `w`, where the left and the bottom angles are negative, so a view may look off its middle."},
+            {"name": "width", "type": "u32", "documentation": "The pixels of the width of the image of the view that the runtime recommends."},
+            {"name": "height", "type": "u32", "documentation": "The pixels of the height of the image of the view that the runtime recommends."},
+            {"name": "scale", "type": "f32", "documentation": "The share of the recommended size that the engine draws the view at, from 0 to 1, which the app lowers to keep its frames on time."}
+          ]
+        },
+        {
+          "name": "Location",
+          "documentation": "Where a space is in another one.",
+          "fields": [
+            {"name": "tracked", "type": "bool", "documentation": "Whether the runtime tracks the space now, while a space that it lost keeps the pose it had last."},
+            {"name": "pose", "type": "struct<Pose>", "documentation": "The place and the turn of the space in the other one."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getState",
+          "documentation": "Returns where the session is in its life.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<State>", "documentation": "The state of the session."}
+        },
+        {
+          "name": "beginFrame",
+          "documentation": "Reads the frame of the runtime that the frame of the engine draws, with the moment that the runtime predicts it shows. The engine calls it once in every frame while the session runs, before the app updates.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<Frame>", "documentation": "The frame of the runtime."}
+        },
+        {
+          "name": "getView",
+          "documentation": "Returns a view of the frame that `beginFrame` read.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The view, from 0 to the views of the frame."}],
+          "returns": {"type": "struct<View>", "documentation": "The view."}
+        },
+        {
+          "name": "locate",
+          "documentation": "Tells where a space is in another one at the moment that the frame of `beginFrame` shows, such as the viewer in the floor of the room.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "space", "type": "enum<Space>", "documentation": "The space to find."},
+            {"name": "base", "type": "enum<Space>", "documentation": "The space that the answer is in."}
+          ],
+          "returns": {"type": "struct<Location>", "documentation": "Where the space is."}
+        },
+        {
+          "name": "endFrame",
+          "documentation": "Hands the frame of `beginFrame` back to the runtime once the engine drew it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "getFrameRateCount",
+          "documentation": "Returns how many frame rates the runtime offers the session, 0 where it picks the rate itself.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The frame rates that the runtime offers."}
+        },
+        {
+          "name": "getOfferedFrameRate",
+          "documentation": "Returns a frame rate that the runtime offers the session.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The frame rate, from 0 to the frame rates of `getFrameRateCount`."}],
+          "returns": {"type": "f32", "documentation": "The frames of each second."}
+        },
+        {
+          "name": "getFrameRate",
+          "documentation": "Returns the frame rate that the session runs at, or 0 where the runtime does not tell it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "f32", "documentation": "The frames of each second."}
+        },
+        {
+          "name": "requestFrameRate",
+          "documentation": "Asks the runtime to run the session at one of the frame rates that it offers, which the session takes once the runtime changed it.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [{"name": "rate", "type": "f32", "documentation": "The frames of each second, one of those that the runtime offers."}]
+        },
+        {
+          "name": "close",
+          "documentation": "Asks the runtime to end the session, which reports `stopping` and then `ended`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "release",
+          "documentation": "Ends the session without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Runtimes",
+      "kind": "registry",
+      "documentation": "The runtimes of XR that the engine, the platforms and plugins add, which the engine asks for the modes of sessions, the runtime added last first.",
+      "lua": {"module": "haylen.xr"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a runtime under an owner, whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "runtime", "type": "object<Runtime>", "documentation": "The runtime, which stays valid while it is added."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the runtime, or 0 for a runtime that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<Runtime>", "documentation": "The handle of the runtime, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a runtime, so the engine no longer asks it, while a session that it opened ends.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [{"name": "runtime", "type": "handle<Runtime>", "documentation": "The handle of the runtime."}]
+        }
+      ]
+    }
+  ]
+}

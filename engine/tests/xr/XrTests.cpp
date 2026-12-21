@@ -1,0 +1,203 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/ScopedConnection.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/xr/RuntimesClient.hpp"
+#include "haylen/xr/Xr.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/TestXrRuntime.hpp"
+
+namespace haylen::xr {
+
+// The XR of an engine: the runtimes it asks for a mode, the sessions it opens on them with the state of each, the frame it reads before the app updates and the end of a session with its owner.
+class XrTest : public ::testing::Test {
+  protected:
+    // Asks for a session and keeps the answer once it arrives.
+    void request(core::Engine& engine, Session::Options options, const core::Lifetime& owner = {}) {
+        engine.getService<Xr>().requestSession(std::move(options), owner, [this](Xr::Opening value) { opening = std::move(value); });
+    }
+
+    // Adds the runtime to the registry of the engine, under the owner of the test, as a plugin adds its runtime.
+    static void add(core::Engine& engine, test::TestXrRuntime& runtime) {
+        (void)engine.getClient<RuntimesClient>().add(runtime.getClient(), 0);
+    }
+
+    // Keeps the states that the bus publishes for the sessions.
+    [[nodiscard]] core::ScopedConnection listen(core::Engine& engine) {
+        return core::ScopedConnection(engine.getEvents().on<Xr::SessionStateChanged>([this](const Xr::SessionStateChanged& changed, core::EventBus::Event&) { states.push_back(changed.state); }));
+    }
+
+    std::optional<Xr::Opening> opening;
+    std::vector<Session::State> states;
+};
+
+TEST_F(XrTest, OpensAnInlineSessionWhoseOneViewFillsTheWindowAndFollowsTheApp) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const core::ScopedConnection heard = listen(engine);
+    std::optional<platform::SystemAnswer> support;
+    engine.getService<Xr>().getSupport(Session::Mode::Inline, {}, [&support](const platform::SystemAnswer& answer) { support = answer; });
+    ASSERT_TRUE(support.has_value());
+    EXPECT_EQ(support->state, platform::SystemAnswer::State::Granted);
+
+    request(engine, {});
+    EXPECT_FALSE(opening.has_value());
+    fixture.frames(1);
+    ASSERT_TRUE(opening.has_value());
+    ASSERT_NE(opening->session, nullptr);
+    const std::shared_ptr<Session> session = opening->session;
+    EXPECT_EQ(session->getRuntime(), "inline");
+    EXPECT_EQ(session->getSpace(), Session::Space::Viewer);
+    EXPECT_EQ(session->getState(), Session::State::Ready);
+    EXPECT_TRUE(session->getViews().empty());
+
+    // The session runs in the next frame, and the app reads its one view in the frame that the view belongs to.
+    fixture.frames(1);
+    EXPECT_EQ(session->getState(), Session::State::Focused);
+    ASSERT_EQ(session->getViews().size(), 1U);
+    const Session::View& view = session->getViews().front();
+    const math::Vec2 framebuffer = engine.getWindow().getFramebufferSize();
+    EXPECT_EQ(view.width, static_cast<std::uint32_t>(framebuffer.x));
+    EXPECT_EQ(view.height, static_cast<std::uint32_t>(framebuffer.y));
+    EXPECT_FLOAT_EQ(view.fov.z - view.fov.w, 1.5707963F);
+    EXPECT_TRUE(session->isShown());
+    EXPECT_TRUE(session->locate(Session::Space::Local).tracked);
+    EXPECT_THROW((void)session->locate(Session::Space::Stage), core::ContractError);
+    EXPECT_TRUE(session->getFrameRates().empty());
+
+    engine.handleEvent({.type = platform::Event::Type::FocusLost});
+    fixture.frames(1);
+    EXPECT_EQ(session->getState(), Session::State::Visible);
+
+    session->close();
+    fixture.frames(2);
+    EXPECT_EQ(session->getState(), Session::State::Ended);
+    EXPECT_TRUE(session->getViews().empty());
+    EXPECT_TRUE(engine.getService<Xr>().getSessions().empty());
+    EXPECT_EQ(states, (std::vector<Session::State>{Session::State::Ready, Session::State::Focused, Session::State::Visible, Session::State::Stopping, Session::State::Ended}));
+}
+
+// A mode that no runtime grants answers with the reason of every runtime, and its request with the refusal.
+TEST_F(XrTest, RefusesAModeThatNoRuntimeRunsWithTheReasonOfEveryRuntime) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    add(engine, runtime);
+    std::optional<platform::SystemAnswer> support;
+    engine.getService<Xr>().getSupport(Session::Mode::ImmersiveAr, {}, [&support](const platform::SystemAnswer& answer) { support = answer; });
+    ASSERT_TRUE(support.has_value());
+    EXPECT_EQ(support->state, platform::SystemAnswer::State::Unsupported);
+    EXPECT_NE(support->message.find("\"immersiveAr\""), std::string::npos);
+    EXPECT_NE(support->message.find("The test runtime does not run this mode."), std::string::npos);
+    EXPECT_NE(support->message.find("The runtime \"inline\" draws inside the window"), std::string::npos);
+
+    runtime.deny(Session::Mode::ImmersiveAr);
+    request(engine, {.mode = Session::Mode::ImmersiveAr});
+    ASSERT_TRUE(opening.has_value());
+    EXPECT_EQ(opening->session, nullptr);
+    EXPECT_EQ(opening->refusal, Xr::Refusal::Denied);
+    EXPECT_NE(opening->message.find("The person turned XR off for the app."), std::string::npos);
+    EXPECT_FALSE(runtime.request.has_value());
+}
+
+// The runtime added last serves its modes first, with the space of an immersive session and the features that the app names.
+TEST_F(XrTest, OpensTheSessionOnTheRuntimeAddedLastAndReadsItsFrameBeforeTheAppUpdates) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::Inline);
+    runtime.grant(Session::Mode::ImmersiveVr);
+    add(engine, runtime);
+
+    request(engine, {.mode = Session::Mode::ImmersiveVr, .space = std::nullopt, .required = {"handTracking"}, .optional = {"layers"}});
+    ASSERT_TRUE(runtime.request.has_value());
+    EXPECT_EQ(runtime.request->space, Session::Space::Local);
+    EXPECT_EQ(runtime.request->required, (std::vector<std::string>{"handTracking"}));
+    EXPECT_EQ(runtime.request->optional, (std::vector<std::string>{"layers"}));
+    EXPECT_FALSE(opening.has_value());
+    EXPECT_THROW(request(engine, {.mode = Session::Mode::ImmersiveAr}), std::invalid_argument);
+
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(Session::State::Ready);
+    ASSERT_TRUE(opening.has_value());
+    ASSERT_NE(opening->session, nullptr);
+    const std::shared_ptr<Session> session = opening->session;
+    EXPECT_EQ(session->getRuntime(), "test");
+
+    provided->report(Session::State::Focused);
+    fixture.frames(3);
+    EXPECT_EQ(runtime.begins, 3);
+    EXPECT_EQ(runtime.ends, 3);
+    ASSERT_EQ(session->getViews().size(), 2U);
+    EXPECT_FLOAT_EQ(session->getViews()[0].pose.position.x, 3.0F - 0.032F);
+    EXPECT_FLOAT_EQ(session->getViews()[1].pose.position.x, 3.0F + 0.032F);
+    EXPECT_DOUBLE_EQ(session->getDisplayTime(), 3.0 * 0.0125);
+    EXPECT_EQ(session->getFrameRates(), (std::vector<float>{72.0F, 90.0F}));
+    session->requestFrameRate(90.0F);
+    EXPECT_FLOAT_EQ(session->getFrameRate(), 90.0F);
+    EXPECT_THROW(session->requestFrameRate(60.0F), core::ContractError);
+}
+
+// A session whose owner ended lets its runtime go in the next frame, and nothing of it stays with the engine.
+TEST_F(XrTest, LetsTheRuntimeGoOnceTheOwnerOfTheSessionEnds) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveVr);
+    add(engine, runtime);
+    auto owner = std::make_unique<core::LifetimeSource>();
+    request(engine, {.mode = Session::Mode::ImmersiveVr}, owner->getLifetime());
+    ASSERT_NE(runtime.getSession(), nullptr);
+    runtime.getSession()->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    fixture.frames(1);
+    EXPECT_EQ(engine.getService<Xr>().getSessions().size(), 1U);
+
+    owner.reset();
+    fixture.frames(1);
+    EXPECT_EQ(runtime.released, 1);
+    EXPECT_EQ(runtime.getSession(), nullptr);
+    EXPECT_TRUE(engine.getService<Xr>().getSessions().empty());
+    EXPECT_EQ(opening->session->getState(), Session::State::Ended);
+}
+
+// The runtime ends a session on its own, as a headset that the person takes off does, and a runtime that fails to open one answers why.
+TEST_F(XrTest, EndsTheSessionThatTheRuntimeEndsAndAnswersARuntimeThatFails) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const core::ScopedConnection heard = listen(engine);
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveVr);
+    add(engine, runtime);
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    ASSERT_NE(runtime.getSession(), nullptr);
+    runtime.getSession()->report(Session::State::Ended, SessionClient::EventKind::Unsupported, "The headset lacks the feature.");
+    ASSERT_TRUE(opening.has_value());
+    EXPECT_EQ(opening->refusal, Xr::Refusal::Unsupported);
+    EXPECT_EQ(opening->message, "The headset lacks the feature.");
+    fixture.frames(1);
+    EXPECT_EQ(runtime.released, 1);
+
+    opening.reset();
+    runtime.failOpening("The compositor of the headset stopped.");
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    ASSERT_TRUE(opening.has_value());
+    EXPECT_EQ(opening->refusal, Xr::Refusal::Failed);
+    EXPECT_NE(opening->message.find("The compositor of the headset stopped."), std::string::npos);
+    fixture.frames(1);
+    EXPECT_TRUE(engine.getService<Xr>().getSessions().empty());
+    EXPECT_TRUE(states.empty());
+}
+
+} // namespace haylen::xr

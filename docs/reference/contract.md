@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 114 of the contract.
+The engine follows version 115 of the contract.
 
 ## The context content
 
@@ -4579,3 +4579,181 @@ How the design space maps onto the framebuffer now.
 | `pixelRect` | `rect` | The region of the framebuffer, in whole pixels, that receives the visible design rectangle. |
 | `visibleRect` | `rect` | The region of the design space that the screen shows, which can exceed the design area. |
 | `safeRect` | `rect` | The visible region of the design space that the safe area leaves free. |
+
+## The context xr
+
+The XR of the engine, which the built-in plugin `haylen.xr` provides: the runtimes of XR that the engine, the platforms and plugins add, such as the `inline` runtime of every window, WebXR of a browser or the AR of a phone, and the sessions that an app opens on them, whose frames the runtime paces with the poses that it predicts for the moment each frame shows.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.xr`.
+
+### `haylen.xr.Runtime`
+
+An interface. A runtime of XR, which a plugin adds to `Runtimes`: it tells whether it runs a mode of session and opens the sessions of that mode. The engine asks the runtimes in the order they were added, the last one first, so a plugin that adds a runtime for a mode serves that mode before the runtimes of the engine. The C++ layer calls it through `xr::RuntimeClient` and implements it through `xr::RuntimeProvider`.
+
+In Lua: the module `haylen.xr` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getName()` | `string` | `frame` | None | Returns the name of the runtime, such as `inline` or `webXr`, which the answers of the engine name. |
+| `getSupport(mode: enum<Mode>, done: callback<Support>)` | Nothing | `frame` | `failed` | Tells whether the runtime runs a mode, and calls the callback once on the frame thread with the answer, at once or once the system answered. |
+| `open(request: struct<Request>, events: callback<Session.Event>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Opens a session and answers it at once in the state `idle`, which reports its states from then on through the callback on the frame thread, such as `ready` once the system made it, or why the runtime could not open it. |
+
+#### The enum `Runtime.Mode` of xr
+
+What a session shows.
+
+| Value | Description |
+| --- | --- |
+| `inline` | The view of the session draws inside the window of the app, as any other view, with the pose of the viewer that the runtime tracks or none. |
+| `immersiveVr` | The views of the session fill a headset and hide the world around the person. |
+| `immersiveAr` | The views of the session draw over the world around the person, through the passthrough of a headset or the camera of a phone. |
+
+#### The enum `Runtime.SupportState` of xr
+
+Whether the runtime runs a mode, in the vocabulary of the answers of the system.
+
+| Value | Description |
+| --- | --- |
+| `granted` | The runtime opens sessions of the mode. |
+| `prompt` | The runtime opens sessions of the mode once the person agrees, such as a browser that asks inside a gesture of the person. |
+| `denied` | The person or the system refused sessions of the mode to the app. |
+| `unsupported` | The runtime has no sessions of the mode, such as a device without a headset. |
+
+#### The struct `Runtime.Support` of xr
+
+Whether the runtime runs a mode, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<SupportState>` | Whether the runtime runs the mode. |
+| `reason` | `string` | The sentence that says why the runtime does not grant the mode and what the person or the developer can do, or an empty text for `granted`. |
+
+#### The struct `Runtime.Request` of xr
+
+The session that an app asks for.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mode` | `enum<Mode>` | What the session shows. |
+| `space` | `enum<Session.Space>` | The space that the poses of the views of the session are in. |
+| `required` | `list<string>` | The features that the session needs, by the names of the runtime, which the runtime refuses the session without. |
+| `optional` | `list<string>` | The features that the session uses where the runtime has them. |
+
+### `haylen.xr.Session`
+
+An interface. A session of XR that a runtime opened, which reports its states through the callback that `open` took, on the frame thread. While the session runs, the platform plays the frames of the engine at the pace of the runtime, and in every frame the engine reads the frame of the runtime with `beginFrame` before the app updates, the views of that frame with `getView` and the places of its spaces with `locate`, all at the moment that the frame shows, and hands the frame back with `endFrame` once it drew. The one who opened it lets it go once with `release`, which ends the session without reporting anything more, and no call reaches it after that. The C++ layer calls it through `xr::SessionClient` and implements it through `xr::SessionProvider`.
+
+In Lua: the module `haylen.xr` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getState()` | `enum<State>` | `frame` | None | Returns where the session is in its life. |
+| `beginFrame()` | `struct<Frame>` | `frame` | `failed` | Reads the frame of the runtime that the frame of the engine draws, with the moment that the runtime predicts it shows. The engine calls it once in every frame while the session runs, before the app updates. |
+| `getView(index: u32)` | `struct<View>` | `frame` | `invalid` | Returns a view of the frame that `beginFrame` read. |
+| `locate(space: enum<Space>, base: enum<Space>)` | `struct<Location>` | `frame` | `unsupported` | Tells where a space is in another one at the moment that the frame of `beginFrame` shows, such as the viewer in the floor of the room. |
+| `endFrame()` | Nothing | `frame` | `failed` | Hands the frame of `beginFrame` back to the runtime once the engine drew it. |
+| `getFrameRateCount()` | `u32` | `frame` | None | Returns how many frame rates the runtime offers the session, 0 where it picks the rate itself. |
+| `getOfferedFrameRate(index: u32)` | `f32` | `frame` | `invalid` | Returns a frame rate that the runtime offers the session. |
+| `getFrameRate()` | `f32` | `frame` | None | Returns the frame rate that the session runs at, or 0 where the runtime does not tell it. |
+| `requestFrameRate(rate: f32)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Asks the runtime to run the session at one of the frame rates that it offers, which the session takes once the runtime changed it. |
+| `close()` | Nothing | `frame` | None | Asks the runtime to end the session, which reports `stopping` and then `ended`. |
+| `release()` | Nothing | `frame` | None | Ends the session without reporting anything more and lets the object go. |
+
+#### The enum `Session.State` of xr
+
+Where the session is in its life.
+
+| Value | Description |
+| --- | --- |
+| `idle` | The runtime opens the session, which shows nothing yet. |
+| `ready` | The system made the session, which runs its frames once the platform starts them. |
+| `running` | The runtime paces the frames of the session, which the person does not see yet. |
+| `visible` | The person sees the frames of the session, which has no input, such as while a menu of the system covers it. |
+| `focused` | The person sees the frames of the session, which receives the input. |
+| `stopping` | The session ends, such as when the person takes the headset off or the app closed it, and draws no more frames. |
+| `lost` | The runtime lost the device of the session, such as a headset that was unplugged, and the session ends. |
+| `ended` | The session ended and reports nothing more. |
+
+#### The enum `Session.Space` of xr
+
+A space of reference in meters, whose origin and axes the runtime tracks.
+
+| Value | Description |
+| --- | --- |
+| `local` | The place of the viewer when the session began, which suits a person who stays seated or standing. |
+| `localFloor` | The place of the viewer when the session began, on the floor under it. |
+| `stage` | The middle of the area that the person set up to walk in, on its floor. |
+| `unbounded` | A space that the person walks through without bounds, such as a whole house. |
+| `viewer` | The head of the person or the device that the person holds, which moves with them. |
+
+#### The enum `Session.EventKind` of xr
+
+What happened to the session.
+
+| Value | Description |
+| --- | --- |
+| `stateChanged` | The session took the state that the event carries. |
+| `denied` | The person or the system refused the session, for the reason that the event carries, and the session reports nothing more. |
+| `unsupported` | The runtime lacks a feature that the session needs, which the event names, and the session reports nothing more. |
+| `failed` | The runtime could not open the session, for the reason that the event carries, and the session reports nothing more. |
+
+#### The struct `Session.Event` of xr
+
+What happened to the session, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `state` | `enum<State>` | The state of the session, which `stateChanged` carries. |
+| `message` | `string` | The sentence of a refusal or of a failure. |
+
+#### The struct `Session.Pose` of xr
+
+A place and a turn in meters.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The place in meters. |
+| `orientation` | `quat` | The turn, a normalized quaternion. |
+
+#### The struct `Session.Frame` of xr
+
+The frame of the runtime that the frame of the engine draws.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `displayTime` | `f64` | The seconds on the clock of the runtime when the runtime predicts that the frame shows, which every pose of the frame is predicted for. |
+| `shouldRender` | `bool` | Whether the person will see the frame, which the engine then draws, while a frame that nobody sees only updates. |
+| `viewCount` | `u32` | The views of the frame, one for each eye of a headset and one for a phone or an inline session. |
+
+#### The struct `Session.View` of xr
+
+One view of a frame, such as an eye of a headset.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `pose` | `struct<Pose>` | The place and the turn of the view in the space of the session, predicted for the moment the frame shows. |
+| `fov` | `vec4` | The field of view in radians, from the middle to the left, right, top and bottom edges in `x`, `y`, `z` and `w`, where the left and the bottom angles are negative, so a view may look off its middle. |
+| `width` | `u32` | The pixels of the width of the image of the view that the runtime recommends. |
+| `height` | `u32` | The pixels of the height of the image of the view that the runtime recommends. |
+| `scale` | `f32` | The share of the recommended size that the engine draws the view at, from 0 to 1, which the app lowers to keep its frames on time. |
+
+#### The struct `Session.Location` of xr
+
+Where a space is in another one.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tracked` | `bool` | Whether the runtime tracks the space now, while a space that it lost keeps the pose it had last. |
+| `pose` | `struct<Pose>` | The place and the turn of the space in the other one. |
+
+### `haylen.xr.Runtimes`
+
+A registry service. The runtimes of XR that the engine, the platforms and plugins add, which the engine asks for the modes of sessions, the runtime added last first. The C++ layer calls it through `xr::RuntimesClient` and implements it through `xr::RuntimesProvider`.
+
+In Lua: the module `haylen.xr` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(runtime: object<Runtime>, owner: owner)` | `handle<Runtime>` | `frame` | `invalid`, `stale` | Adds a runtime under an owner, whose end removes it. |
+| `remove(runtime: handle<Runtime>)` | Nothing | `frame` | `stale` | Removes a runtime, so the engine no longer asks it, while a session that it opened ends. |

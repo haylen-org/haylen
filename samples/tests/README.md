@@ -1195,6 +1195,14 @@ The standard modules that every Lua app requires by name, such as "async", "http
 | `VRN-015` | Processes | Commands with their output, errors and exit codes, a deadline that kills one, and the environment. | ios, tvos, web |
 | `VRN-016` | C with ffi | C declarations, calls into the C library, structs with methods, buffers, pointers and a Lua function that C calls back. | web |
 
+#### XR (XRS)
+
+The runtimes of XR with the support of each mode, the sessions of the app with their states, views and spaces, and the runtime "inline" of every window. The tests are in `source/categories/xr/`.
+
+| Code | Test | What it shows | Unsupported on |
+| --- | --- | --- | --- |
+| `XRS-001` | Sessions and the inline runtime | The support of every mode of XR, an inline session opened and closed with the states it goes through, and the one view that the runtime "inline" gives each frame, drawn from above with its field of view. |  |
+
 ### Stress
 
 #### Stress (STR)

@@ -1,0 +1,167 @@
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `92890e7902c39e9a63cccf826eb24714c7118cb13ef9ed49f064619ab16f9878`.
+#pragma once
+
+#include <cstddef>
+#include <exception>
+#include <lua.hpp>
+#include <memory>
+#include <span>
+#include <string_view>
+
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/Reference.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/xr/ScriptedSession.hpp"
+#include "haylen/xr/RuntimeClient.hpp"
+#include "haylen/xr/RuntimeProvider.hpp"
+#include "haylen/xr/SessionClient.hpp"
+
+namespace haylen::lua::xr {
+
+// The provider of the interface `haylen.xr.Runtime` that a Lua table gives, calling the method of the table with the name of each function. A runtime of XR, which a plugin adds to `Runtimes`: it tells whether it runs a mode of session and opens the sessions of that mode. The engine asks the runtimes in the order they were added, the last one first, so a plugin that adds a runtime for a mode serves that mode before the runtimes of the engine.
+class ScriptedRuntime final : public haylen::xr::RuntimeProvider, public haylen::lua::ScriptedProvider {
+  public:
+    ScriptedRuntime() noexcept : ScriptedProvider(kName) {}
+
+    static constexpr std::string_view kName = "haylen.xr.Runtime";
+
+    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
+        return getObject();
+    }
+
+    [[nodiscard]] std::string_view getName() noexcept override {
+        results.clear();
+        std::string_view result{};
+        try {
+            // clang-format off
+            runMethod("getName", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    void getSupport(haylen::xr::RuntimeClient::Mode mode, HaylenCallback done) override {
+        // clang-format off
+        runMethod("getSupport", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, mode);
+            haylen::lua::ContractValues::pushCallback(L, done, &callXrRuntimeSupport);
+            callCompleting(L, 2);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events) override {
+        haylen::xr::SessionClient result{};
+        // clang-format off
+        runMethod("open", [&](lua_State* L) {
+            pushXrRuntimeRequest(L, request);
+            haylen::lua::ContractValues::pushCallback(L, events, &callXrSessionEvent);
+            callMethod(L, 2, 1);
+            result = readXrSessionObject(L, -1, objects);
+        });
+        // clang-format on
+        return result;
+    }
+
+  private:
+    static void callXrRuntimeSupport(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
+        haylen::lua::ContractValues::Storage storage;
+        const haylen::xr::RuntimeClient::Support value = readXrRuntimeSupport(L, index, storage);
+        const HaylenXrRuntimeSupport converted = haylen::xr::RuntimeClient::Support::toC(value);
+        callback.invoke(converted.header);
+    }
+
+    static void callXrSessionEvent(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
+        haylen::lua::ContractValues::Storage storage;
+        const haylen::xr::SessionClient::Event value = readXrSessionEvent(L, index, storage);
+        const HaylenXrSessionEvent converted = haylen::xr::SessionClient::Event::toC(value);
+        callback.invoke(converted.header);
+    }
+
+    static void pushStringList(lua_State* L, std::span<const HaylenString> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            haylen::lua::Stack::push(L, haylen::core::ContractValues::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
+    static void pushXrRuntimeRequest(lua_State* L, const haylen::xr::RuntimeClient::Request& value) {
+        lua_createtable(L, 0, 4);
+        haylen::lua::Stack::push(L, value.mode);
+        lua_setfield(L, -2, "mode");
+        haylen::lua::Stack::push(L, value.space);
+        lua_setfield(L, -2, "space");
+        pushStringList(L, value.required);
+        lua_setfield(L, -2, "required");
+        pushStringList(L, value.optional);
+        lua_setfield(L, -2, "optional");
+    }
+
+    [[nodiscard]] static haylen::xr::RuntimeClient::Support readXrRuntimeSupport(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::xr::RuntimeClient::Support result;
+        lua_getfield(L, table, "state");
+        if (!lua_isnil(L, -1)) {
+            result.state = haylen::lua::Stack::read<haylen::xr::RuntimeClient::SupportState>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "reason");
+        if (!lua_isnil(L, -1)) {
+            result.reason = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    [[nodiscard]] static haylen::xr::SessionClient::Event readXrSessionEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::xr::SessionClient::Event result;
+        lua_getfield(L, table, "kind");
+        if (!lua_isnil(L, -1)) {
+            result.kind = haylen::lua::Stack::read<haylen::xr::SessionClient::EventKind>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "state");
+        if (!lua_isnil(L, -1)) {
+            result.state = haylen::lua::Stack::read<haylen::xr::SessionClient::State>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "message");
+        if (!lua_isnil(L, -1)) {
+            result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    [[nodiscard]] static haylen::xr::SessionClient readXrSessionObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.xr.Session", object)) {
+            return haylen::xr::SessionClient(object);
+        }
+        if (lua_istable(L, index)) {
+            auto provider = std::make_unique<haylen::lua::xr::ScriptedSession>();
+            provider->bindTable(haylen::lua::Reference(L, index));
+            const HaylenObject made = provider->getProvidedObject();
+            storage.keepProvider(std::move(provider));
+            return haylen::xr::SessionClient(made);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.xr.Session", true);
+        return haylen::xr::SessionClient();
+    }
+
+    haylen::lua::ContractValues::Storage results;
+    haylen::lua::ContractValues::Storage objects;
+};
+
+} // namespace haylen::lua::xr

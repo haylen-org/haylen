@@ -45,6 +45,7 @@
 #include "tweens/TweensPlugin.hpp"
 #include "ui/UiPlugin.hpp"
 #include "viewport/ViewportPlugin.hpp"
+#include "xr/XrPlugin.hpp"
 
 namespace haylen::plugins {
 
@@ -75,6 +76,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<platform::HotReloadPlugin>(setup.launches.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<physics2d::Physics2DPlugin>());
     set.addBuiltIn(std::make_unique<physics3d::Physics3DPlugin>());
+    set.addBuiltIn(std::make_unique<xr::XrPlugin>());
     set.addBuiltIn(std::make_unique<ui::UiPlugin>());
     set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));
     net::Quic::addPlugin(set);

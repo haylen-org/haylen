@@ -1,0 +1,102 @@
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `441c0517c0791e845edf742d52d37d1c00403004a5c960b6fdf6d8f6a9298f74`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/xr/SessionClient.hpp"
+
+namespace haylen::xr {
+
+// The base of an implementation of `haylen.xr.Session`, whose object fills the table of the contract with the functions of the class.
+class SessionProvider {
+  public:
+    virtual ~SessionProvider() = default;
+
+    SessionProvider(const SessionProvider&) = delete;
+    SessionProvider& operator=(const SessionProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] SessionClient getClient() noexcept {
+        return SessionClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual SessionClient::State getState() noexcept = 0;
+    [[nodiscard]] virtual SessionClient::Frame beginFrame() = 0;
+    [[nodiscard]] virtual SessionClient::View getView(std::uint32_t index) = 0;
+    [[nodiscard]] virtual SessionClient::Location locate(SessionClient::Space space, SessionClient::Space base) = 0;
+    virtual void endFrame() = 0;
+    [[nodiscard]] virtual std::uint32_t getFrameRateCount() noexcept = 0;
+    [[nodiscard]] virtual float getOfferedFrameRate(std::uint32_t index) = 0;
+    [[nodiscard]] virtual float getFrameRate() noexcept = 0;
+    virtual void requestFrameRate(float rate) = 0;
+    virtual void close() noexcept = 0;
+    virtual void release() noexcept = 0;
+
+  protected:
+    SessionProvider() = default;
+
+  private:
+    static uint32_t getStateEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getState", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<SessionProvider*>(self)->getState()); });
+    }
+
+    static HaylenResult beginFrameEntry(void* self, HaylenXrSessionFrame* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "beginFrame", {}}, [&] { *result = SessionClient::Frame::toC(static_cast<SessionProvider*>(self)->beginFrame()); });
+    }
+
+    static HaylenResult getViewEntry(void* self, uint32_t index, HaylenXrSessionView* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getView", {}}, [&] { *result = SessionClient::View::toC(static_cast<SessionProvider*>(self)->getView(index)); });
+    }
+
+    static HaylenResult locateEntry(void* self, uint32_t space, uint32_t base, HaylenXrSessionLocation* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "locate", {}}, [&] { *result = SessionClient::Location::toC(static_cast<SessionProvider*>(self)->locate(static_cast<SessionClient::Space>(space), static_cast<SessionClient::Space>(base))); });
+    }
+
+    static HaylenResult endFrameEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "endFrame", {}}, [&] { static_cast<SessionProvider*>(self)->endFrame(); });
+    }
+
+    static uint32_t getFrameRateCountEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getFrameRateCount", {}}, [&]() noexcept { return static_cast<SessionProvider*>(self)->getFrameRateCount(); });
+    }
+
+    static HaylenResult getOfferedFrameRateEntry(void* self, uint32_t index, float* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getOfferedFrameRate", {}}, [&] { *result = static_cast<SessionProvider*>(self)->getOfferedFrameRate(index); });
+    }
+
+    static float getFrameRateEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getFrameRate", {}}, [&]() noexcept { return static_cast<SessionProvider*>(self)->getFrameRate(); });
+    }
+
+    static HaylenResult requestFrameRateEntry(void* self, float rate, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "requestFrameRate", {}}, [&] { static_cast<SessionProvider*>(self)->requestFrameRate(rate); });
+    }
+
+    static void closeEntry(void* self) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "close", {}}, [&]() noexcept { static_cast<SessionProvider*>(self)->close(); });
+    }
+
+    static void releaseEntry(void* self) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "release", {}}, [&]() noexcept { static_cast<SessionProvider*>(self)->release(); });
+    }
+
+    [[nodiscard]] static const HaylenXrSessionTable& getTable() noexcept {
+        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .locate = &SessionProvider::locateEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::xr
