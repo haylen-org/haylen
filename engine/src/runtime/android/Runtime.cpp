@@ -34,6 +34,7 @@
 #include "runtime/android/InputEvents.hpp"
 #include "runtime/android/MouseWheel.hpp"
 #include "runtime/android/Outputs.hpp"
+#include "runtime/android/Plugins.hpp"
 #include "runtime/android/Services.hpp"
 #include "runtime/android/TextInput.hpp"
 
@@ -614,6 +615,7 @@ void Runtime::end() {
     ended = true;
     pacer.setStarted(false);
     Player::cleanup();
+    parts.plugins->stop();
 }
 
 double Runtime::getTime() noexcept {

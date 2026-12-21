@@ -22,9 +22,13 @@ class Plugins final {
     // Hands the JSON report of the error that stopped the app to the plugins.
     void reportError(std::string_view reportJson);
 
+    // Tells the plugins that the app of the process ended for good, which stops them on the main thread unless an activity or a hold started the app again meanwhile.
+    void stop();
+
   private:
     std::shared_ptr<Jni> jni;
     Jni::Method reportErrorMethod;
+    Jni::Method stopMethod;
     std::vector<std::string> ids;
 };
 

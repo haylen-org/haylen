@@ -51,6 +51,7 @@ final class HaylenEngine {
         }
 
         load(context);
+        HaylenPlugins.appStarting(context);
         return new HaylenRuntimeEngineHold(nativeHold(reason.getBytes(StandardCharsets.UTF_8)));
     }
 

@@ -9,6 +9,7 @@
 -keep class dev.haylen.HaylenPlugins {
     static byte[] ids();
     static void reportError(byte[]);
+    static void stop();
 }
 
 -keep class dev.haylen.HaylenTextInput {

@@ -74,9 +74,9 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     const auto androidGamepads = std::make_shared<Gamepads>(jni);
     const auto androidOutputs = std::make_shared<Outputs>(jni);
     const auto androidTextInput = std::make_shared<TextInput>(jni);
-    const auto androidRuntime = std::make_shared<Runtime>(Runtime::Parts{.activity = activity, .displays = androidDisplays, .gamepads = androidGamepads, .outputs = androidOutputs, .textInput = androidTextInput});
-    const auto bridge = std::make_shared<Bridge>(jni);
     const auto plugins = std::make_shared<Plugins>(jni);
+    const auto androidRuntime = std::make_shared<Runtime>(Runtime::Parts{.activity = activity, .displays = androidDisplays, .gamepads = androidGamepads, .outputs = androidOutputs, .textInput = androidTextInput, .plugins = plugins});
+    const auto bridge = std::make_shared<Bridge>(jni);
     const auto androidScreens = std::make_shared<Screens>(jni);
     const auto tree = std::make_shared<AccessibilityTree>(jni);
     const auto androidSystem = std::make_shared<System>(jni);
