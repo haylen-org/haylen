@@ -92,7 +92,7 @@ class TextInputTest : public ::testing::Test {
         haylen::platform::Event event;
         event.type = type;
         event.touchCount = 1;
-        event.touches[0] = {.id = 1, .position = getEngine().getViewport().toFramebuffer(point + getEngine().getViewport().getVisibleRect().getMin()), .changed = true};
+        event.touches[0] = {.id = 1, .position = getEngine().getService<haylen::graphics::Viewport>().toFramebuffer(point + getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin()), .changed = true};
         getEngine().handleEvent(event);
     }
 
@@ -159,7 +159,7 @@ class TextInputTest : public ::testing::Test {
 
     // Returns the place of a point of the UI in framebuffer pixels, where the events of the mouse lie.
     haylen::math::Vec2 toFramebuffer(haylen::math::Vec2 point) {
-        return getEngine().getViewport().toFramebuffer(point + getEngine().getViewport().getVisibleRect().getMin());
+        return getEngine().getService<haylen::graphics::Viewport>().toFramebuffer(point + getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin());
     }
 
     test::LuaFixture fixture;
@@ -613,7 +613,7 @@ TEST_F(TextInputTest, HoldsTheLiftedFieldStillOnADenseScreen) {
     // clang-format on
     focus(*gui, "name");
     const haylen::math::Rect resting = getPublished().bounds;
-    const haylen::math::Vec2 screen = getEngine().getViewport().getFramebufferSize();
+    const haylen::math::Vec2 screen = getEngine().getService<haylen::graphics::Viewport>().getFramebufferSize();
 
     for (int step = 0; step < 60; ++step) {
         const float top = resting.y + 1.7F * static_cast<float>(step);

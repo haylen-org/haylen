@@ -24,6 +24,7 @@
 #include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/3d/physics/Hearing3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/3d/physics/Senses3D.hpp"
 #include "haylen/3d/physics/Sight3D.hpp"
@@ -31,6 +32,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -38,7 +40,6 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
-#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -508,7 +509,7 @@ class PhysicsBenchmark final {
 
         for (int run = 0; run < kRuns; ++run) {
             const auto began = std::chrono::steady_clock::now();
-            engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
+            engine.getFrameComposer().beginFrame(engine.getService<graphics::Viewport>(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
             graphics2d::DebugDraw2D drawing(renderer, {});

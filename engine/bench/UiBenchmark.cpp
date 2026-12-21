@@ -16,11 +16,11 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/ui/UiPlugin.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -164,7 +164,7 @@ class UiBenchmark final {
         platform::Event event;
         event.type = type;
         event.touchCount = 1;
-        event.touches[0] = {.id = 1, .position = engine.getViewport().toFramebuffer(point + engine.getViewport().getVisibleRect().getMin()), .changed = true};
+        event.touches[0] = {.id = 1, .position = engine.getService<graphics::Viewport>().toFramebuffer(point + engine.getService<graphics::Viewport>().getVisibleRect().getMin()), .changed = true};
         engine.handleEvent(event);
     }
 };

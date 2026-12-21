@@ -88,7 +88,7 @@ void UiFixture::pointer(platform::Event::Type type, math::Vec2 point, input::Mou
     platform::Event event;
     event.type = type;
     event.mouseButton = pressed;
-    event.position = getEngine().getViewport().toFramebuffer(point + getEngine().getViewport().getVisibleRect().getMin());
+    event.position = getEngine().getService<graphics::Viewport>().toFramebuffer(point + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin());
     getEngine().handleEvent(event);
 }
 
@@ -96,7 +96,7 @@ void UiFixture::touch(platform::Event::Type type, std::uint64_t id, math::Vec2 p
     platform::Event event;
     event.type = type;
     event.touchCount = 1;
-    event.touches[0] = {.id = id, .position = getEngine().getViewport().toFramebuffer(point + getEngine().getViewport().getVisibleRect().getMin()), .changed = true};
+    event.touches[0] = {.id = id, .position = getEngine().getService<graphics::Viewport>().toFramebuffer(point + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin()), .changed = true};
     getEngine().handleEvent(event);
 }
 

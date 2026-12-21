@@ -99,7 +99,7 @@ class ErrorScreenTest : public ::testing::Test {
         haylen::platform::Event event;
         event.type = type;
         event.mouseButton = button;
-        event.position = fixture.engine().getViewport().toFramebuffer(design);
+        event.position = fixture.engine().getService<haylen::graphics::Viewport>().toFramebuffer(design);
         event.touchCount = 1;
         event.touches[0] = {.id = 1, .position = event.position, .changed = true};
         screen.handleEvent(event);
@@ -387,7 +387,7 @@ TEST_F(ErrorScreenTest, ScrollsContentTallerThanTheScreen) {
     fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([&screen](haylen::core::Engine&) { screen.render(); }));
     fixture.frames(2);
     ASSERT_GT(screen.getMaxScroll(), 0.0F);
-    const haylen::math::Vec2 content = fixture.engine().getViewport().getSafeRect().getCenter();
+    const haylen::math::Vec2 content = fixture.engine().getService<haylen::graphics::Viewport>().getSafeRect().getCenter();
 
     haylen::platform::Event wheel;
     wheel.type = haylen::platform::Event::Type::MouseScroll;
@@ -423,8 +423,8 @@ TEST_F(ErrorScreenTest, ScrollsContentTallerThanTheScreen) {
     haylen::platform::Event second;
     second.type = haylen::platform::Event::Type::TouchBegan;
     second.touchCount = 2;
-    second.touches[0] = {.id = 1, .position = fixture.engine().getViewport().toFramebuffer(content)};
-    second.touches[1] = {.id = 2, .position = fixture.engine().getViewport().toFramebuffer(screen.getRestartButton().getCenter()), .changed = true};
+    second.touches[0] = {.id = 1, .position = fixture.engine().getService<haylen::graphics::Viewport>().toFramebuffer(content)};
+    second.touches[1] = {.id = 2, .position = fixture.engine().getService<haylen::graphics::Viewport>().toFramebuffer(screen.getRestartButton().getCenter()), .changed = true};
     screen.handleEvent(second);
     second.type = haylen::platform::Event::Type::TouchEnded;
     screen.handleEvent(second);

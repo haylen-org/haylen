@@ -165,11 +165,11 @@ bool ErrorScreen::isInDevelopment() const {
 }
 
 float ErrorScreen::getUnit() const {
-    return engine.getWindow().getDpiScale() / engine.getViewport().getPixelsPerUnit().y;
+    return engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
 }
 
 math::Vec2 ErrorScreen::toCanvas(math::Vec2 framebufferPoint) const {
-    return engine.getViewport().toDesign(framebufferPoint);
+    return engine.getService<graphics::Viewport>().toDesign(framebufferPoint);
 }
 
 void ErrorScreen::copyReport() {
@@ -494,7 +494,7 @@ void ErrorScreen::render() {
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
     const float unit = getUnit();
-    const math::Rect safe = engine.getViewport().getSafeRect().inset(math::Insets::uniform(kMargin * unit));
+    const math::Rect safe = engine.getService<graphics::Viewport>().getSafeRect().inset(math::Insets::uniform(kMargin * unit));
 
     canvas.begin({});
     canvas.drawRect(canvas.getBounds(), kBackgroundColor);
@@ -553,7 +553,7 @@ float ErrorScreen::drawContent(graphics::ScreenCanvas& canvas, text::Font& font,
 }
 
 math::Rect ErrorScreen::toFramebuffer(const math::Rect& bounds) const {
-    const graphics::Viewport& viewport = engine.getViewport();
+    const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     return math::Rect::fromMinMax(viewport.toFramebuffer(bounds.getMin()), viewport.toFramebuffer(bounds.getMax()));
 }
 

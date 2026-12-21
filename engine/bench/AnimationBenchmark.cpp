@@ -112,7 +112,7 @@ class AnimationBenchmark final {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         graphics2d::Camera camera;
         camera.anchor = graphics2d::Camera::Anchor::TopLeft;
-        const math::Vec2 visible = engine.getViewport().getVisibleRect().getSize();
+        const math::Vec2 visible = engine.getService<graphics::Viewport>().getVisibleRect().getSize();
         const float zoom = std::min(visible.x / 1600.0F, visible.y / 1000.0F);
         camera.setZoom({zoom, zoom});
         double total = 0.0;
@@ -121,7 +121,7 @@ class AnimationBenchmark final {
         for (int frame = 0; frame < kFrames; ++frame) {
             const auto began = std::chrono::steady_clock::now();
             batch.getAnimator().update(1.0F / 60.0F, &engine.getJobs());
-            engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
+            engine.getFrameComposer().beginFrame(engine.getService<graphics::Viewport>(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
             batch.draw(renderer);

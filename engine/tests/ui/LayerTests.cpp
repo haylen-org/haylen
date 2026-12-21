@@ -135,7 +135,7 @@ TEST_F(LayerTest, ALayerAboveTheGuisTakesThePointerFromAButton) {
     EXPECT_TRUE(getUi().isUsingPointer());
 
     // The router answers as the stage of the UI whether a layer took an event.
-    const math::Vec2 place = getEngine().getViewport().toFramebuffer(button.getCenter() + getEngine().getViewport().getVisibleRect().getMin());
+    const math::Vec2 place = getEngine().getService<graphics::Viewport>().toFramebuffer(button.getCenter() + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin());
     EXPECT_TRUE(getUi().getInputRouter().handle(platform::Event{.type = platform::Event::Type::MouseDown, .position = place}));
     EXPECT_TRUE(getUi().getInputRouter().handle(platform::Event{.type = platform::Event::Type::MouseUp, .position = place}));
     EXPECT_FALSE(getUi().getInputRouter().handle(platform::Event{.type = platform::Event::Type::Resized}));

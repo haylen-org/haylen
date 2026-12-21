@@ -89,7 +89,7 @@ int ViewGizmo3DBinding::pick(lua_State* L) {
         lua::Table::readField(L, 5, "destination", destination);
     }
 
-    const haylen::math::Rect area = destination ? *destination : lua::Runtime::getEngine(L).getViewport().getVisibleRect();
+    const haylen::math::Rect area = destination ? *destination : lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect();
     lua::Stack::push(L, gizmo.pick(camera, area, point, touch));
     return 1;
 }

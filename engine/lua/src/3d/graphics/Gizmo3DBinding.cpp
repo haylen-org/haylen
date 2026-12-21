@@ -182,7 +182,7 @@ Gizmo3DBinding::Pointer Gizmo3DBinding::readPointer(lua_State* L, const Camera3D
         lua::Table::readField(L, options, "destination", destination);
     }
 
-    pointer.destination = destination ? *destination : lua::Runtime::getEngine(L).getViewport().getVisibleRect();
+    pointer.destination = destination ? *destination : lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect();
     if (point) {
         pointer.ray = getView(camera, pointer.destination).getRay(*point);
     }
@@ -502,7 +502,7 @@ int Gizmo3DBinding::hover(lua_State* L) {
     Gizmo& gizmo = check(L).getGizmo();
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 2);
     if (lua_isnoneornil(L, 3)) {
-        gizmo.hover(getView(camera, lua::Runtime::getEngine(L).getViewport().getVisibleRect()), std::nullopt, false);
+        gizmo.hover(getView(camera, lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect()), std::nullopt, false);
         return 0;
     }
 

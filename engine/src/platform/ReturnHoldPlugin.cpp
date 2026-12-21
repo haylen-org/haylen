@@ -83,7 +83,7 @@ void ReturnHoldPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
     }
 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    const graphics::Viewport& viewport = engine.getViewport();
+    const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const float unit = engine.getWindow().getDpiScale() / viewport.getPixelsPerUnit().y;
     const math::Rect safe = viewport.getSafeRect();
     const float width = std::min(kWidth * unit, safe.width - 2.0F * kMargin * unit);

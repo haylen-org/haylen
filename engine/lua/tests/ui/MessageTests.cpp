@@ -121,7 +121,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     [[nodiscard]] haylen::math::Rect toPoints(const haylen::math::Rect& framebuffer) {
-        const haylen::graphics::Viewport& viewport = getEngine().getViewport();
+        const haylen::graphics::Viewport& viewport = getEngine().getService<haylen::graphics::Viewport>();
         const haylen::math::Vec2 origin = viewport.getVisibleRect().getMin();
         return haylen::math::Rect::fromMinMax(viewport.toDesign(framebuffer.getMin()) - origin, viewport.toDesign(framebuffer.getMax()) - origin);
     }

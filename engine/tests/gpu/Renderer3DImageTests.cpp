@@ -781,7 +781,7 @@ TEST_P(GpuRenderer3DTest, LightsACubeAndASphereUnderA2DHud) {
     addLit(makeCube(1.6F), math::Mat4::compose({1.1F, 0.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi / 6.0F), {1.0F, 1.0F, 1.0F}));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-1.0F, 0.0F, -1.0F}.getNormalized()}));
     // The HUD covers a tenth of each side of the visible area of the screen from its top left corner, which the capture takes whole.
-    const math::Rect visible = fixture->engine().getViewport().getVisibleRect();
+    const math::Rect visible = fixture->engine().getService<graphics::Viewport>().getVisibleRect();
     const math::Rect corner{visible.x, visible.y, visible.width * 0.1F, visible.height * 0.1F};
     // clang-format off
     const graphics::Image image = readScene([corner](graphics2d::Renderer2D& renderer) {
@@ -3978,7 +3978,7 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfItsViewIntoARenderTargetThatKeepsIt) {
         const graphics::RenderTarget scene = graphics.createRenderTarget(kSize, kSize, {}, {.depthFormat = depthFormat, .samples = samples, .depthTexture = true});
         graphics2d::Material depthView(shader);
         depthView.setTexture("scene_depth", scene.getDepthTexture());
-        const math::Rect visible = fixture->engine().getViewport().getVisibleRect();
+        const math::Rect visible = fixture->engine().getService<graphics::Viewport>().getVisibleRect();
         // clang-format off
         fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &scene, &depthView, visible](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(scene);

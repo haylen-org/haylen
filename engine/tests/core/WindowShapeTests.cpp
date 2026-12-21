@@ -23,7 +23,7 @@ class WindowShapeTest : public ::testing::Test {
     }
 
     [[nodiscard]] const graphics::Viewport& viewport() {
-        return fixture.engine().getViewport();
+        return fixture.engine().getService<graphics::Viewport>();
     }
 
     [[nodiscard]] const std::optional<platform::TurnScreenClient::Request>& turnScreen() {
@@ -93,8 +93,8 @@ TEST(WindowShapeAnyTest, LaysAnAppOfAnyOrientationOutInEveryWindow) {
     fixture.device().resize({1080.0F, 1920.0F});
     fixture.frames(1);
 
-    EXPECT_EQ(fixture.engine().getViewport().getScaling(), viewport::ScalingPolicy::Expand);
-    EXPECT_EQ(fixture.engine().getViewport().getDesignSize(), (math::Vec2{1080.0F, 1920.0F}));
+    EXPECT_EQ(fixture.engine().getService<graphics::Viewport>().getScaling(), viewport::ScalingPolicy::Expand);
+    EXPECT_EQ(fixture.engine().getService<graphics::Viewport>().getDesignSize(), (math::Vec2{1080.0F, 1920.0F}));
     EXPECT_FALSE(fixture.device().getTurnScreen().has_value());
 }
 

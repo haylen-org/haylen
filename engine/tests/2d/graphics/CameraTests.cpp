@@ -217,7 +217,7 @@ TEST_F(CameraTest, BlendsBetweenTwoViews) {
 
 TEST_F(CameraTest, DrawsItsDebugShapes) {
     test::EngineFixture fixture;
-    const math::Rect screen = fixture.engine().getViewport().getVisibleRect();
+    const math::Rect screen = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
     Camera camera;
     camera.limits = math::Rect{-2000.0F, -2000.0F, 4000.0F, 4000.0F};
 

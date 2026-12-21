@@ -42,7 +42,7 @@ class LabelTest : public ::testing::Test, public test::UiFixture {
         renderer.removeCanvasOverlay(overlay);
 
         for (math::Rect& block : blocks) {
-            block = block.translated(-getEngine().getViewport().getVisibleRect().getMin());
+            block = block.translated(-getEngine().getService<graphics::Viewport>().getVisibleRect().getMin());
         }
 
         return blocks;

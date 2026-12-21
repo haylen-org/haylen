@@ -255,7 +255,7 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
     std::vector<std::string> log;
     const test::EventLog events(engine, log, {"appActive", "appInactive", "appBackground", "windowResized", "windowFocusLost", "windowFocusGained", "appQuitRequested"});
 
-    engine.getService<haylen::input::Input>().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A}, engine.getViewport());
+    engine.getService<haylen::input::Input>().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A}, engine.getService<haylen::graphics::Viewport>());
     engine.getService<haylen::input::VirtualInput>().setButton("jump", true);
     const int persisted = fixture.device().getPersistCount();
 
@@ -368,14 +368,14 @@ TEST_F(EngineTest, DrawsNothingWhileTheWindowHasNoArea) {
     const ImGuiContext& imgui = *engine.getService<haylen::ui::UiPlugin>().getBackend().getImGuiContext();
     fixture.frames(2);
     const int drawnFrames = imgui.FrameCount;
-    const haylen::math::Rect mapped = engine.getViewport().getPixelRect();
+    const haylen::math::Rect mapped = engine.getService<haylen::graphics::Viewport>().getPixelRect();
     const std::string before = fixture.lua("return count");
 
     fixture.device().resize({0.0F, 0.0F});
     fixture.frames(3);
     EXPECT_FALSE(engine.isDrawing());
     EXPECT_EQ(imgui.FrameCount, drawnFrames);
-    EXPECT_EQ(engine.getViewport().getPixelRect(), mapped);
+    EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getPixelRect(), mapped);
     EXPECT_EQ(fixture.device().getGpu().getSurfaceSize().width, 1920);
     EXPECT_EQ(fixture.lua("return #sizes"), "0");
     EXPECT_EQ(fixture.lua("return count - " + before), "3");
@@ -384,7 +384,7 @@ TEST_F(EngineTest, DrawsNothingWhileTheWindowHasNoArea) {
     fixture.frames(1);
     EXPECT_TRUE(engine.isDrawing());
     EXPECT_EQ(imgui.FrameCount, drawnFrames + 1);
-    EXPECT_EQ(engine.getViewport().getPixelRect().getSize(), (haylen::math::Vec2{1280.0F, 720.0F}));
+    EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getPixelRect().getSize(), (haylen::math::Vec2{1280.0F, 720.0F}));
     EXPECT_EQ(fixture.device().getGpu().getSurfaceSize().width, 1280);
     EXPECT_EQ(fixture.lua("return table.concat(sizes, ',')"), "1280x720");
 }
@@ -401,7 +401,7 @@ TEST_F(EngineTest, KeepsHeldTouchesOnTheirScreenPointAcrossAResize) {
 
     fixture.device().resize({1080.0F, 1920.0F});
     fixture.frames(1);
-    const haylen::math::Vec2 expected = engine.getViewport().toDesign({400.0F, 300.0F});
+    const haylen::math::Vec2 expected = engine.getService<haylen::graphics::Viewport>().toDesign({400.0F, 300.0F});
     ASSERT_EQ(engine.getService<haylen::input::Input>().getTouches().size(), 1U);
     EXPECT_NEAR(engine.getService<haylen::input::Input>().getTouches()[0].position.x, expected.x, 1e-3F);
     EXPECT_NEAR(engine.getService<haylen::input::Input>().getTouches()[0].position.y, expected.y, 1e-3F);
@@ -413,14 +413,14 @@ TEST_F(EngineTest, TurnsTheDesignOfAnAppOfAnyOrientationWithTheScreen) {
     haylen::core::Engine& engine = fixture.engine();
     fixture.device().resize({1320.0F, 2868.0F});
     fixture.frames(1);
-    EXPECT_EQ(engine.getViewport().getDesignSize(), haylen::math::Vec2(440.0F, 956.0F));
-    const haylen::math::Vec2 portrait = engine.getViewport().getPixelsPerUnit();
+    EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getDesignSize(), haylen::math::Vec2(440.0F, 956.0F));
+    const haylen::math::Vec2 portrait = engine.getService<haylen::graphics::Viewport>().getPixelsPerUnit();
 
     fixture.device().resize({2868.0F, 1320.0F});
     fixture.frames(1);
-    EXPECT_EQ(engine.getViewport().getDesignSize(), haylen::math::Vec2(956.0F, 440.0F));
-    EXPECT_EQ(engine.getViewport().getPixelsPerUnit(), portrait);
-    EXPECT_EQ(engine.getViewport().getVisibleRect(), haylen::math::Rect(0.0F, 0.0F, 956.0F, 440.0F));
+    EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getDesignSize(), haylen::math::Vec2(956.0F, 440.0F));
+    EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getPixelsPerUnit(), portrait);
+    EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getVisibleRect(), haylen::math::Rect(0.0F, 0.0F, 956.0F, 440.0F));
     EXPECT_EQ(fixture.lua("local width, height = require('haylen.viewport').designSize() return width .. ' ' .. height"), "956.0 440.0");
 }
 
@@ -428,7 +428,7 @@ TEST_F(EngineTest, KeepsTheDesignOfAnAppOfOneOrientation) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "orientation": "landscape", "design": {"width": 1920, "height": 1080}})"}});
     fixture.device().resize({1080.0F, 1920.0F});
     fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getViewport().getDesignSize(), haylen::math::Vec2(1920.0F, 1080.0F));
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics::Viewport>().getDesignSize(), haylen::math::Vec2(1920.0F, 1080.0F));
 }
 
 TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {

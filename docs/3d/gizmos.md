@@ -208,7 +208,7 @@ haylen::graphics3d::Gizmo3D gizmo(engine.getGraphics(), {.modes = {.scale = fals
 gizmo.setWorld(world);
 
 const auto input = haylen::graphics::Gizmo::readInput(engine.getService<haylen::input::Input>(), {});
-if (gizmo.update(camera, engine.getViewport().getVisibleRect(), input, deltaTime)) {
+if (gizmo.update(camera, engine.getService<haylen::graphics::Viewport>().getVisibleRect(), input, deltaTime)) {
     const haylen::math::Transform3D& transform = gizmo.getGizmo().getTransform();
     world->setTransform(crate, transform.toMatrix());
 }

@@ -159,7 +159,7 @@ haylen::math::Vec2 InputBinding::toEventPoint(lua_State* L, const haylen::platfo
         return position;
     }
 
-    return lua::Runtime::getEngine(L).getViewport().toDesign(position);
+    return lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().toDesign(position);
 }
 
 haylen::math::Vec2 InputBinding::toEventDelta(lua_State* L, const haylen::platform::Event& event) {
@@ -167,7 +167,7 @@ haylen::math::Vec2 InputBinding::toEventDelta(lua_State* L, const haylen::platfo
         return event.delta;
     }
 
-    return event.delta / lua::Runtime::getEngine(L).getViewport().getPixelsPerUnit();
+    return event.delta / lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getPixelsPerUnit();
 }
 
 int InputBinding::mouseInside(lua_State* L) {
@@ -552,7 +552,7 @@ int InputBinding::editText(lua_State* L) {
     lua::Table::readField(L, 1, "y", place.y);
     lua::Table::readField(L, 1, "width", place.width);
     lua::Table::readField(L, 1, "height", place.height);
-    const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getViewport();
+    const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>();
     state.bounds = haylen::math::Rect::fromMinMax(viewport.toFramebuffer(place.getMin()), viewport.toFramebuffer(place.getMax()));
 
     readChoice(L, "keyboard", state.options.keyboard);

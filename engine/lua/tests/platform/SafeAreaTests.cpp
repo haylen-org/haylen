@@ -33,7 +33,7 @@ TEST_F(SafeAreaTest, KeepsTheWholeWindowSafeWhereNothingCoversIt) {
         for (const haylen::math::Vec2 size : {haylen::math::Vec2{1920.0F, 1080.0F}, haylen::math::Vec2{2400.0F, 1080.0F}, haylen::math::Vec2{1080.0F, 1920.0F}}) {
             fixture.device().resize(size);
             fixture.frames(1);
-            expectSameRect(fixture.engine().getViewport().getSafeRect(), fixture.engine().getViewport().getVisibleRect());
+            expectSameRect(fixture.engine().getService<haylen::graphics::Viewport>().getSafeRect(), fixture.engine().getService<haylen::graphics::Viewport>().getVisibleRect());
         }
     }
 
@@ -43,12 +43,12 @@ TEST_F(SafeAreaTest, KeepsTheWholeWindowSafeWhereNothingCoversIt) {
     fixture.device().setSafeAreaInsets({.left = 120.0F, .right = 200.0F});
     fixture.device().getNativeViews().reserveInsets("banner", {.bottom = 108.0F});
     fixture.frames(1);
-    expectSameRect(fixture.engine().getViewport().getSafeRect(), {0.0F, 0.0F, 960.0F, 486.0F});
+    expectSameRect(fixture.engine().getService<haylen::graphics::Viewport>().getSafeRect(), {0.0F, 0.0F, 960.0F, 486.0F});
 
     // An inset that reaches past the bars covers the design from there.
     fixture.device().setSafeAreaInsets({.left = 300.0F});
     fixture.frames(1);
-    expectSameRect(fixture.engine().getViewport().getSafeRect(), {30.0F, 0.0F, 930.0F, 486.0F});
+    expectSameRect(fixture.engine().getService<haylen::graphics::Viewport>().getSafeRect(), {30.0F, 0.0F, 930.0F, 486.0F});
 }
 
 TEST_F(SafeAreaTest, ReportsTheCutoutsOfTheScreenInDesignUnits) {

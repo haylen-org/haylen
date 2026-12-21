@@ -37,7 +37,7 @@ class UiLuaTest : public ::testing::Test {
     void pointer(haylen::platform::Event::Type type, haylen::math::Vec2 point) {
         haylen::platform::Event event;
         event.type = type;
-        event.position = getEngine().getViewport().toFramebuffer(point + getEngine().getViewport().getVisibleRect().getMin());
+        event.position = getEngine().getService<haylen::graphics::Viewport>().toFramebuffer(point + getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin());
         getEngine().handleEvent(event);
     }
 
@@ -46,7 +46,7 @@ class UiLuaTest : public ::testing::Test {
         const std::string center = fixture.lua("local b = " + gui + ":bounds('" + id + "') return b.x + b.width / 2 .. ',' .. b.y + b.height / 2");
         const std::size_t comma = center.find(',');
         ASSERT_NE(comma, std::string::npos) << center;
-        const haylen::math::Vec2 point = haylen::math::Vec2{std::stof(center.substr(0, comma)), std::stof(center.substr(comma + 1))} - getEngine().getViewport().getVisibleRect().getMin();
+        const haylen::math::Vec2 point = haylen::math::Vec2{std::stof(center.substr(0, comma)), std::stof(center.substr(comma + 1))} - getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin();
         pointer(haylen::platform::Event::Type::MouseMove, point);
         fixture.frames(1);
         pointer(haylen::platform::Event::Type::MouseDown, point);

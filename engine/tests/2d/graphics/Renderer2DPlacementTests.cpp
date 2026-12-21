@@ -24,6 +24,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/text/Font.hpp"
@@ -111,7 +112,7 @@ class Renderer2DPlacementTest : public ::testing::Test {
 
     // Returns where a screen canvas takes a point of design units, in the coordinates of the clip space of the GPU.
     [[nodiscard]] math::Vec2 projectScreen(math::Vec2 point) {
-        const math::Rect visible = fixture.engine().getViewport().getVisibleRect();
+        const math::Rect visible = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
         return {(point.x - visible.x) * 2.0F / visible.width - 1.0F, 1.0F - (point.y - visible.y) * 2.0F / visible.height};
     }
 

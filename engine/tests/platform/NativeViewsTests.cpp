@@ -3,6 +3,7 @@
 #include <atomic>
 #include <thread>
 
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "platform/NativeViews.hpp"
@@ -63,7 +64,7 @@ TEST(NativeViewsTest, TakesReservationsAndCoversFromOtherThreads) {
     fixture.frames(1);
     EXPECT_FALSE(fixture.engine().isAppCovered());
     EXPECT_EQ(fixture.engine().getReservedInsets(), haylen::math::Insets{});
-    EXPECT_EQ(fixture.engine().getViewport().getSafeRect(), (haylen::math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
+    EXPECT_EQ(fixture.engine().getService<graphics::Viewport>().getSafeRect(), (haylen::math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
 }
 
 } // namespace haylen::platform

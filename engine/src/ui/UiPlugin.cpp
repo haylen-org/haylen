@@ -140,7 +140,7 @@ void UiPlugin::start(core::Engine& engine) {
     layers.add(imguiLayer);
     layers.add(guiLayer);
     layers.add(debugLayer);
-    router.setMapping(&engine.getViewport(), backend->getOrigin(), backend->getScale());
+    router.setMapping(&engine.getService<graphics::Viewport>(), backend->getOrigin(), backend->getScale());
 
     // The UI follows the focus of the window and the on-screen keyboard before the listeners of the app hear of them.
     core::EventBus& bus = engine.getEvents();
@@ -351,7 +351,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     currentDrawn = false;
     guiAppeared = false;
     navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), focus.getOwner() == ui::FocusNavigator::Owner::PlayArea);
-    const graphics::Viewport& viewport = engine.getViewport();
+    const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
     backend->setScale(scaling.resolve(std::min(pixelsPerUnit.x, pixelsPerUnit.y), engine.getWindow().getDpiScale(), viewport.getVisibleRect().getSize()));
 
@@ -464,7 +464,7 @@ void UiPlugin::publishAccessibility(core::Engine& engine) {
     }
 
     tree.endFrame(focus.getFocusedTarget());
-    const graphics::Viewport& viewport = engine.getViewport();
+    const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 origin = viewport.toFramebuffer(backend->toDesign({}));
     for (platform::AccessibilityElement& element : tree.getElements()) {
         element.bounds = toFramebuffer(viewport, element.bounds);
@@ -552,7 +552,7 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
 
     if (!drawBegun) {
         drawBegun = true;
-        drawing.noticeSafeArea(engine.getViewport());
+        drawing.noticeSafeArea(engine.getService<graphics::Viewport>());
         shownGuis.clear();
         guiLayer->beginShowing();
         waitingGuis.clear();

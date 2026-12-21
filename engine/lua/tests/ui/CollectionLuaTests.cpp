@@ -32,12 +32,12 @@ class CollectionLuaTest : public ::testing::Test {
     void click(float x, float y) {
         const std::string top = fixture.lua("return gui:bounds('list').y");
         const std::string left = fixture.lua("return gui:bounds('list').x");
-        const haylen::math::Vec2 origin = getEngine().getViewport().getVisibleRect().getMin();
+        const haylen::math::Vec2 origin = getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin();
         const haylen::math::Vec2 point = haylen::math::Vec2{std::stof(left) + x, std::stof(top) + y} - origin;
         for (const haylen::platform::Event::Type type : {haylen::platform::Event::Type::MouseMove, haylen::platform::Event::Type::MouseDown, haylen::platform::Event::Type::MouseUp}) {
             haylen::platform::Event event;
             event.type = type;
-            event.position = getEngine().getViewport().toFramebuffer(point + origin);
+            event.position = getEngine().getService<haylen::graphics::Viewport>().toFramebuffer(point + origin);
             getEngine().handleEvent(event);
             fixture.frames(1);
         }
@@ -53,7 +53,7 @@ class CollectionLuaTest : public ::testing::Test {
         const auto send = [&](haylen::platform::Event::Type type, float row) {
             haylen::platform::Event event;
             event.type = type;
-            event.position = getEngine().getViewport().toFramebuffer(haylen::math::Vec2{left + 100.0F, top + 60.0F * row - 30.0F});
+            event.position = getEngine().getService<haylen::graphics::Viewport>().toFramebuffer(haylen::math::Vec2{left + 100.0F, top + 60.0F * row - 30.0F});
             getEngine().handleEvent(event);
             fixture.frames(1);
         };

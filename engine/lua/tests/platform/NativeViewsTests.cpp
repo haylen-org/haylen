@@ -5,6 +5,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Event.hpp"
@@ -31,7 +32,7 @@ TEST(ReservedInsetsTest, WidensTheSafeAreaAndPublishesEveryChange) {
     EXPECT_EQ(engine.getReservedInsets(), haylen::math::Insets{}) << "The engine takes the reservations at the start of a frame.";
     fixture.frames(1);
     EXPECT_EQ(engine.getReservedInsets(), (haylen::math::Insets{.top = 20.0F, .bottom = 150.0F}));
-    EXPECT_EQ(engine.getViewport().getSafeRect(), (haylen::math::Rect{0.0F, 40.0F, 1920.0F, 890.0F}));
+    EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getSafeRect(), (haylen::math::Rect{0.0F, 40.0F, 1920.0F, 890.0F}));
     EXPECT_EQ(log, (std::vector<std::string>{R"(windowSafeAreaChanged {"height":890.0,"width":1920.0,"x":0.0,"y":40.0})"}));
 
     // Releasing a view gives its edge back, and a reservation inside the device inset changes nothing.
@@ -47,7 +48,7 @@ TEST(ReservedInsetsTest, WidensTheSafeAreaAndPublishesEveryChange) {
     views.reserveInsets("banner", {.bottom = 100.0F});
     engine.setSafeAreaSimulation(haylen::platform::SafeAreaSimulation::fromJson(haylen::core::Json::array({0, 0, 10, 0})));
     fixture.frames(1);
-    EXPECT_EQ(engine.getViewport().getSafeRect(), (haylen::math::Rect{0.0F, 30.0F, 1920.0F, 950.0F}));
+    EXPECT_EQ(engine.getService<haylen::graphics::Viewport>().getSafeRect(), (haylen::math::Rect{0.0F, 30.0F, 1920.0F, 950.0F}));
 }
 
 TEST(ReservedInsetsTest, ReadsTheReservationsFromLuaInDesignUnits) {

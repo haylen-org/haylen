@@ -50,7 +50,7 @@ class NodeEventTest : public ::testing::Test, public test::LuaUiFixture {
 
     // The interface reads the pointer in whole units, so a reported position is the design point of the whole unit under it.
     [[nodiscard]] haylen::math::Vec2 toDesign(haylen::math::Vec2 point) {
-        return haylen::math::Vec2{std::floor(point.x), std::floor(point.y)} + getEngine().getViewport().getVisibleRect().getMin();
+        return haylen::math::Vec2{std::floor(point.x), std::floor(point.y)} + getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin();
     }
 
     void scroll(haylen::math::Vec2 point, haylen::math::Vec2 steps) {
@@ -420,7 +420,7 @@ TEST_F(NodeEventTest, DeliversAClickWithoutAllocating) {
     frames(2);
     stopRecording();
 
-    const haylen::math::Vec2 button = getEngine().getViewport().getVisibleRect().getMin() + haylen::math::Vec2{190.0F, 100.0F};
+    const haylen::math::Vec2 button = getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin() + haylen::math::Vec2{190.0F, 100.0F};
     const haylen::math::Vec2 empty = button + haylen::math::Vec2{600.0F, 400.0F};
     // clang-format off
     const auto measure = [this](haylen::math::Vec2 point) {

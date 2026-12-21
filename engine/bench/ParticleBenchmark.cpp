@@ -21,6 +21,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -188,7 +189,7 @@ class ParticleBenchmark final {
 
         for (int frame = 0; frame < kFrames; ++frame) {
             const auto began = std::chrono::steady_clock::now();
-            engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
+            engine.getFrameComposer().beginFrame(engine.getService<graphics::Viewport>(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
 
@@ -220,7 +221,7 @@ class ParticleBenchmark final {
 
             for (int frame = 0; frame < kFrames; ++frame) {
                 const auto began = std::chrono::steady_clock::now();
-                engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
+                engine.getFrameComposer().beginFrame(engine.getService<graphics::Viewport>(), math::Color::black());
                 renderer.beginWorld(camera);
                 const auto start = std::chrono::steady_clock::now();
 

@@ -213,7 +213,7 @@ TEST_F(CameraRig2DTest, FollowsTheTargetAlongTheRail) {
 
 TEST_F(CameraRig2DTest, DrawsTheBoxAndTheTargetItFollows) {
     test::EngineFixture fixture;
-    const math::Rect screen = fixture.engine().getViewport().getVisibleRect();
+    const math::Rect screen = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
     Camera camera;
     CameraRig2D rig(CameraRig2D::Kind::Follow, camera);
     rig.deadZone = {40.0F, 40.0F};

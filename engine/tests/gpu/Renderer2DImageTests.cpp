@@ -624,7 +624,7 @@ TEST_P(GpuRenderer2DTest, ReadsWhatEarlierCanvasesOfACaptureDrew) {
     std::optional<graphics::Image> image;
     // clang-format off
     readScene("glass over canvases", [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        const math::Rect visible = engine.getViewport().getVisibleRect();
+        const math::Rect visible = engine.getService<graphics::Viewport>().getVisibleRect();
         engine.getFrameComposer().beginCapture(into, math::Color::black());
         renderer.beginScreen();
         renderer.drawRect(visible, math::Color(1.0F, 0.0F, 0.0F, 1.0F));
@@ -648,7 +648,7 @@ TEST_P(GpuRenderer2DTest, MasksAndGroupsInAWorldCanvasWithAViewport) {
     std::optional<graphics::Image> image;
     // clang-format off
     readScene("world masks", [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        const math::Rect visible = engine.getViewport().getVisibleRect();
+        const math::Rect visible = engine.getService<graphics::Viewport>().getVisibleRect();
         const math::Rect stage{visible.x + visible.width * 0.5F, visible.y, visible.width * 0.5F, visible.height};
         engine.getFrameComposer().beginCapture(into, math::Color::black());
         renderer.beginScreen();
@@ -694,7 +694,7 @@ TEST_P(GpuRenderer2DTest, KeepsTheDrawsOfALitWorldCanvasInsideItsViewport) {
     std::optional<graphics::Image> image;
     // clang-format off
     readScene("lit viewport", [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        const math::Rect visible = engine.getViewport().getVisibleRect();
+        const math::Rect visible = engine.getService<graphics::Viewport>().getVisibleRect();
         const math::Rect stage{visible.x, visible.y + visible.height * 0.5F, visible.width, visible.height * 0.5F};
         engine.getFrameComposer().beginCapture(into, math::Color::black());
         renderer.beginScreen();

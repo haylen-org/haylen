@@ -37,7 +37,7 @@ class ConsumerApp final : public haylen::core::Application {
         void ui(haylen::core::Engine& engine) override {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
-            renderer.drawText(*engine.getService<haylen::text::FontLibrary>().getDefaultFont(), "Haylen from another project", engine.getViewport().getSafeRect().getMin(), {.size = 48.0F});
+            renderer.drawText(*engine.getService<haylen::text::FontLibrary>().getDefaultFont(), "Haylen from another project", engine.getService<haylen::graphics::Viewport>().getSafeRect().getMin(), {.size = 48.0F});
             if (quits) {
                 engine.quit();
             }

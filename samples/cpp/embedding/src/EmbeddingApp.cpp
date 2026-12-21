@@ -46,7 +46,7 @@ class EmbeddingApp final : public haylen::core::Application {
             using haylen::math::Vec2;
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             haylen::text::Font& font = *engine.getService<haylen::text::FontLibrary>().getDefaultFont();
-            const haylen::math::Rect safe = engine.getViewport().getSafeRect();
+            const haylen::math::Rect safe = engine.getService<haylen::graphics::Viewport>().getSafeRect();
             const Vec2 center = safe.getCenter() + Vec2{0.0F, 40.0F};
             renderer.beginScreen();
 

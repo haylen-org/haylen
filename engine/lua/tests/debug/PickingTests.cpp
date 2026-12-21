@@ -62,15 +62,15 @@ class PickingTest : public ::testing::Test, public test::LuaUiFixture {
         std::istringstream reply(getFixture().lua("local x, y = camera:worldToScreen(" + std::to_string(world.x) + ", " + std::to_string(world.y) + ") return x .. ' ' .. y"));
         haylen::math::Vec2 point{};
         reply >> point.x >> point.y;
-        return point - getEngine().getViewport().getVisibleRect().getMin();
+        return point - getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin();
     }
 
     // Turns a point of the UI into the point of the visible area, and back.
     [[nodiscard]] haylen::math::Vec2 fromUi(haylen::math::Vec2 point) {
-        return getUi().getBackend().toDesign(point) - getEngine().getViewport().getVisibleRect().getMin();
+        return getUi().getBackend().toDesign(point) - getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin();
     }
     [[nodiscard]] haylen::math::Vec2 toUi(haylen::math::Vec2 point) {
-        return getUi().getBackend().toUi(point + getEngine().getViewport().getVisibleRect().getMin());
+        return getUi().getBackend().toUi(point + getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin());
     }
 
     void tap(haylen::math::Vec2 point) {

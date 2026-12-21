@@ -91,7 +91,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
 
     // The points of the screen one UI unit spans, from the density of the design area, the pixels per point and the scale of the UI.
     [[nodiscard]] float getPointsPerUnit() {
-        const haylen::math::Vec2 density = getEngine().getViewport().getPixelsPerUnit() * getUi().getBackend().getScale();
+        const haylen::math::Vec2 density = getEngine().getService<haylen::graphics::Viewport>().getPixelsPerUnit() * getUi().getBackend().getScale();
         return std::min(density.x, density.y) / getFixture().device().getDpiScale();
     }
 

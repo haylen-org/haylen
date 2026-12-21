@@ -34,7 +34,7 @@ using haylen::graphics3d::Camera3D;
 
 haylen::math::Rect Camera3DBinding::readDestination(lua_State* L, int index) {
     if (lua_isnoneornil(L, index)) {
-        return lua::Runtime::getEngine(L).getViewport().getVisibleRect();
+        return lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect();
     }
 
     return lua::Stack::read<haylen::math::Rect>(L, index);

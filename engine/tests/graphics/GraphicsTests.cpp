@@ -433,7 +433,7 @@ TEST(DeviceTest, ReadsRenderTargetsAndCapturesTheScreenInLaterFrames) {
     ASSERT_TRUE(fixture.frameUntil([&read, &screen] { return read.has_value() && screen.has_value(); }));
     EXPECT_EQ(read->getWidth(), 8);
     EXPECT_EQ(read->getHeight(), 4);
-    const math::Vec2 pixels = fixture.engine().getViewport().getPixelRect().getSize();
+    const math::Vec2 pixels = fixture.engine().getService<graphics::Viewport>().getPixelRect().getSize();
     EXPECT_EQ(screen->getWidth(), static_cast<int>(pixels.x));
     EXPECT_EQ(screen->getHeight(), static_cast<int>(pixels.y));
     EXPECT_EQ(device.getPendingReadCount(), 0U);

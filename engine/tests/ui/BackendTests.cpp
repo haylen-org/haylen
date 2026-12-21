@@ -50,8 +50,8 @@ class BackendTest : public ::testing::Test {
     }
 
     void frame(const std::function<void()>& build) {
-        getEngine().getFrameComposer().beginFrame(getEngine().getViewport(), math::Color::black());
-        backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getService<input::Input>(), navigation);
+        getEngine().getFrameComposer().beginFrame(getEngine().getService<graphics::Viewport>(), math::Color::black());
+        backend.beginFrame(1.0F / 60.0F, getEngine().getService<graphics::Viewport>(), getEngine().getService<input::Input>(), navigation);
         build();
         backend.render(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
         getEngine().getFrameComposer().endFrame(fixture.device().isTransparent());
@@ -215,8 +215,8 @@ TEST_F(BackendTest, TypesTextThroughKeyboardEvents) {
 TEST_F(BackendTest, RecoversFromFramesLeftOpenAndReportsMisuse) {
     EXPECT_THROW(frame([] { ImGui::End(); }), std::logic_error);
 
-    getEngine().getFrameComposer().beginFrame(getEngine().getViewport(), math::Color::black());
-    backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getService<input::Input>(), navigation);
+    getEngine().getFrameComposer().beginFrame(getEngine().getService<graphics::Viewport>(), math::Color::black());
+    backend.beginFrame(1.0F / 60.0F, getEngine().getService<graphics::Viewport>(), getEngine().getService<input::Input>(), navigation);
     beginWindow("broken", {0.0F, 0.0F});
     EXPECT_TRUE(backend.isFrameActive());
     getEngine().getFrameComposer().endFrame(fixture.device().isTransparent());

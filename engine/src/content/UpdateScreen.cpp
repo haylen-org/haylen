@@ -27,7 +27,7 @@ bool UpdateScreen::hasFailed() const {
 }
 
 float UpdateScreen::getUnit() const {
-    return engine.getWindow().getDpiScale() / engine.getViewport().getPixelsPerUnit().y;
+    return engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
 }
 
 math::Color UpdateScreen::getTextColor() const {
@@ -88,7 +88,7 @@ void UpdateScreen::render() {
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
     const float unit = getUnit();
-    const math::Rect safe = engine.getViewport().getSafeRect();
+    const math::Rect safe = engine.getService<graphics::Viewport>().getSafeRect();
     const math::Color textColor = getTextColor();
     const math::Vec2 center = safe.getCenter();
 
@@ -190,14 +190,14 @@ void UpdateScreen::handleEvent(const platform::Event& event) {
         break;
     case platform::Event::Type::MouseDown:
         if (event.mouseButton == input::MouseButton::Left) {
-            press(engine.getViewport().toDesign(event.position));
+            press(engine.getService<graphics::Viewport>().toDesign(event.position));
         }
 
         break;
     case platform::Event::Type::TouchBegan:
         for (std::size_t index = 0; index < event.touchCount; ++index) {
             if (event.touches[index].changed) {
-                press(engine.getViewport().toDesign(event.touches[index].position));
+                press(engine.getService<graphics::Viewport>().toDesign(event.touches[index].position));
             }
         }
 

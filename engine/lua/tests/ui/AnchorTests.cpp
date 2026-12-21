@@ -123,10 +123,10 @@ TEST_F(AnchorTest, SimulatesTheSafeAreaOfDevices) {
     // The simulation replaces the safe area of the device until it is cleared.
     getEngine().setSafeAreaSimulation(haylen::platform::SafeAreaSimulation::fromJson("television"));
     frames();
-    EXPECT_EQ(getEngine().getViewport().getSafeRect(), (haylen::math::Rect{80.0F, 60.0F, 1760.0F, 960.0F}));
+    EXPECT_EQ(getEngine().getService<haylen::graphics::Viewport>().getSafeRect(), (haylen::math::Rect{80.0F, 60.0F, 1760.0F, 960.0F}));
     getEngine().setSafeAreaSimulation(std::nullopt);
     frames();
-    EXPECT_EQ(getEngine().getViewport().getSafeRect(), (haylen::math::Rect{100.0F, 50.0F, 1740.0F, 990.0F}));
+    EXPECT_EQ(getEngine().getService<haylen::graphics::Viewport>().getSafeRect(), (haylen::math::Rect{100.0F, 50.0F, 1740.0F, 990.0F}));
 }
 
 // A safe area that the frame changes after the UI began it, as a scene does that simulates a device as it starts, places the anchored nodes in that same frame, so nothing moves a frame later.
@@ -141,11 +141,11 @@ TEST_F(AnchorTest, LaysOutTheSafeAreaThatTheFrameChangedBeforeItsGuisDrew) {
     }));
     // clang-format on
     const haylen::math::Rect television{80.0F, 60.0F, 1760.0F, 960.0F};
-    for (int frame = 0; frame < 4 && getEngine().getViewport().getSafeRect() != television; ++frame) {
+    for (int frame = 0; frame < 4 && getEngine().getService<haylen::graphics::Viewport>().getSafeRect() != television; ++frame) {
         frames();
     }
 
-    ASSERT_EQ(getEngine().getViewport().getSafeRect(), television);
+    ASSERT_EQ(getEngine().getService<haylen::graphics::Viewport>().getSafeRect(), television);
     EXPECT_EQ(getBounds(*gui, "pause").getMin(), haylen::math::Vec2(80.0F, 60.0F));
 }
 
@@ -155,7 +155,7 @@ TEST_F(AnchorTest, WritesTheInsetsOfTheSafeAreaOutsideIt) {
     getUi().setSafeAreaVisible(true);
     frames(2);
     getUi().getBackend().makeCurrent();
-    const haylen::math::Rect safe = getEngine().getViewport().getSafeRect().translated(-getEngine().getViewport().getVisibleRect().getMin());
+    const haylen::math::Rect safe = getEngine().getService<haylen::graphics::Viewport>().getSafeRect().translated(-getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin());
     const ImU32 color = ImGui::ColorConvertFloat4ToU32({getUi().getTheme().getColor(haylen::ui::Theme::Color::Warning).r, getUi().getTheme().getColor(haylen::ui::Theme::Color::Warning).g, getUi().getTheme().getColor(haylen::ui::Theme::Color::Warning).b, 1.0F});
     const ImVec2 white = ImGui::GetDrawListSharedData()->TexUvWhitePixel;
     int glyphs = 0;
@@ -178,7 +178,7 @@ TEST_F(AnchorTest, WritesTheInsetsOfTheSafeAreaOutsideIt) {
 TEST_F(AnchorTest, KeepsWindowsInsideTheSafeAreaOnADeepShadow) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "window", "id": "bag", "title": "Bag", "x": 1800, "y": 0, "width": 400, "height": 300}]})", haylen::ui::Placement::Screen);
     frames(2);
-    const haylen::math::Rect safe = getEngine().getViewport().getSafeRect().translated(-getEngine().getViewport().getVisibleRect().getMin());
+    const haylen::math::Rect safe = getEngine().getService<haylen::graphics::Viewport>().getSafeRect().translated(-getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin());
     const haylen::math::Rect window = getBounds(*gui, "bag");
     EXPECT_EQ(window.getRight(), safe.getRight());
     EXPECT_EQ(window.y, safe.y);
@@ -204,7 +204,7 @@ TEST(SafeAreaConfigTest, ReadsTheSimulationFromTheAppFile) {
 
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Notch", "debug": {"safeArea": [0, 40], "showSafeArea": true}})"}});
     fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getViewport().getSafeRect(), (haylen::math::Rect{40.0F, 0.0F, 1840.0F, 1080.0F}));
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics::Viewport>().getSafeRect(), (haylen::math::Rect{40.0F, 0.0F, 1840.0F, 1080.0F}));
     EXPECT_EQ(fixture.lua("local ui = require('haylen.ui') return tostring(ui.safeAreaVisible())"), "true");
     EXPECT_EQ(fixture.lua("local viewport = require('haylen.viewport') return table.concat(viewport.safeAreaSimulation(), ',')"), "0.0,40.0,0.0,40.0");
 }

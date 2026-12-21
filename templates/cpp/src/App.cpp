@@ -91,7 +91,7 @@ class App final : public haylen::core::Application {
         void ui(haylen::core::Engine& engine) override {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             haylen::text::Font& font = *engine.getService<haylen::text::FontLibrary>().getDefaultFont();
-            const haylen::math::Vec2 center = engine.getViewport().getSafeRect().getCenter();
+            const haylen::math::Vec2 center = engine.getService<haylen::graphics::Viewport>().getSafeRect().getCenter();
             renderer.beginScreen();
             renderer.draw({.texture = logo, .position = center + haylen::math::Vec2{0.0F, -180.0F}, .size = {256.0F, 256.0F}});
             renderer.drawText(font, engine.getConfig().name, center + haylen::math::Vec2{0.0F, 20.0F}, {.size = 64.0F, .anchor = {0.5F, 0.0F}});

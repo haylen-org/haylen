@@ -18,7 +18,7 @@ class UiGestureLuaTest : public ::testing::Test {
         haylen::platform::Event event;
         event.type = type;
         event.touchCount = 1;
-        event.touches[0] = {.id = id, .position = fixture.engine().getViewport().toFramebuffer(point), .changed = true};
+        event.touches[0] = {.id = id, .position = fixture.engine().getService<haylen::graphics::Viewport>().toFramebuffer(point), .changed = true};
         fixture.engine().handleEvent(event);
     }
 

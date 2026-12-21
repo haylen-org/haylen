@@ -17,6 +17,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/Displays.hpp"
@@ -236,7 +237,7 @@ TEST_F(DisplaysTest, DrawsTheOutputsOfAnEngineWithoutAWindowAndAllocatesNothingI
     fixture.engine().handleEvent({.type = Event::Type::WindowDetached});
     EXPECT_FALSE(fixture.engine().isWindowAttached());
     EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Background);
-    EXPECT_EQ(fixture.engine().getViewport().getFramebufferSize(), fixture.engine().getConfig().designSize);
+    EXPECT_EQ(fixture.engine().getService<graphics::Viewport>().getFramebufferSize(), fixture.engine().getConfig().designSize);
 
     // A display of a plugin that shows the app keeps it in the foreground, and the frames draw its output alone.
     provider->client().add(describe());

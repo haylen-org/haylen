@@ -16,6 +16,7 @@
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::graphics {
@@ -84,7 +85,7 @@ TEST_F(FrameComposerTest, DrawsEveryDestinationByOrderAndRendersCapturesAfterThe
     composer.addSource(first);
     composer.addSource(second);
     const RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
-    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
     EXPECT_EQ(composer.addEntry(first, 0, 1), 0U);
     EXPECT_EQ(composer.addEntry(second, 0, 0), 0U);
     EXPECT_EQ(composer.addEntry(first, 1, 0), 0U);
@@ -111,7 +112,7 @@ TEST_F(FrameComposerTest, DrawsEveryDestinationByOrderAndRendersCapturesAfterThe
 TEST_F(FrameComposerTest, DrawsTheScreenIntoAnImageWhileAnEntryReadsWhatLiesUnderIt) {
     composer.addSource(first);
     first.reading = true;
-    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
     static_cast<void>(composer.addEntry(first, 0, 0));
     log.clear();
     composer.endFrame(false);
@@ -126,7 +127,7 @@ TEST_F(FrameComposerTest, EndsAFailedFrameAndLetsEverySourceDropIt) {
     composer.addSource(first);
     composer.addSource(second);
     second.failing = true;
-    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
     static_cast<void>(composer.addEntry(second, 0, 0));
     log.clear();
 
@@ -136,7 +137,7 @@ TEST_F(FrameComposerTest, EndsAFailedFrameAndLetsEverySourceDropIt) {
 
     // The next frame starts clean on a device that the failed frame left between passes.
     second.failing = false;
-    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
     composer.endFrame(false);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 1U);
 }
@@ -145,7 +146,7 @@ TEST_F(FrameComposerTest, ReportsItsCountersAndAddsTheCountersOfEverySourceByNam
     composer.addSource(first);
     composer.addSource(second);
     first.reading = true;
-    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
     static_cast<void>(composer.addEntry(first, 0, 0));
     static_cast<void>(composer.addEntry(second, 0, 1));
     composer.endFrame(false);
@@ -164,7 +165,7 @@ TEST_F(FrameComposerTest, ReportsItsCountersAndAddsTheCountersOfEverySourceByNam
 }
 
 TEST_F(FrameComposerTest, RefusesCapturesAndPresentationsWithoutTheirTargets) {
-    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
     EXPECT_THROW(composer.beginCapture({}), std::invalid_argument);
     EXPECT_THROW(composer.endCapture(), std::logic_error);
     EXPECT_THROW(composer.present({}, 1, {16.0F, 16.0F}, math::Color::black()), std::invalid_argument);

@@ -91,7 +91,7 @@ void WindowBinding::pushArea(lua_State* L, const haylen::graphics::Viewport& vie
 // The fold reaches listeners in design units, like the safe area, with the posture and the segments of the window on each side of it, and the area of the fold when there is one.
 void WindowBinding::pushFoldChanged(lua_State* L, const haylen::core::Engine::WindowFoldChanged& event) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const haylen::graphics::Viewport& viewport = engine.getViewport();
+    const haylen::graphics::Viewport& viewport = engine.getService<haylen::graphics::Viewport>();
     const haylen::math::Vec2 size = engine.getWindow().getFramebufferSize();
     const std::optional<haylen::platform::Fold>& value = event.fold;
     const std::vector<haylen::math::Rect> areas = value ? value->getSegments(size) : std::vector<haylen::math::Rect>{{0.0F, 0.0F, size.x, size.y}};
@@ -123,7 +123,7 @@ void WindowBinding::pushFoldChanged(lua_State* L, const haylen::core::Engine::Wi
 }
 
 void WindowBinding::pushCutoutsChanged(lua_State* L, const haylen::core::Engine::WindowCutoutsChanged& event) {
-    const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getViewport();
+    const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>();
     lua_createtable(L, 0, 1);
     lua_createtable(L, static_cast<int>(event.cutouts.size()), 0);
     for (std::size_t index = 0; index < event.cutouts.size(); ++index) {
@@ -269,7 +269,7 @@ int WindowBinding::fold(lua_State* L) {
     }
 
     lua_createtable(L, 0, 5);
-    lua::Stack::push(L, toDesign(engine.getViewport(), value->bounds));
+    lua::Stack::push(L, toDesign(engine.getService<haylen::graphics::Viewport>(), value->bounds));
     lua_setfield(L, -2, "bounds");
     lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Fold::Axis>::name(value->axis));
     lua_setfield(L, -2, "axis");
@@ -296,7 +296,7 @@ int WindowBinding::segments(lua_State* L) {
     const std::vector<haylen::math::Rect> areas = value ? value->getSegments(size) : std::vector<haylen::math::Rect>{{0.0F, 0.0F, size.x, size.y}};
     lua_createtable(L, static_cast<int>(areas.size()), 0);
     for (std::size_t index = 0; index < areas.size(); ++index) {
-        lua::Stack::push(L, toDesign(engine.getViewport(), areas[index]));
+        lua::Stack::push(L, toDesign(engine.getService<haylen::graphics::Viewport>(), areas[index]));
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
@@ -537,7 +537,7 @@ int WindowBinding::setMousePassthrough(lua_State* L) {
     }
 
     if (units == "design") {
-        const haylen::graphics::Viewport& viewport = engine.getViewport();
+        const haylen::graphics::Viewport& viewport = engine.getService<haylen::graphics::Viewport>();
         for (haylen::math::Polygon::Outline& region : regions) {
             for (haylen::math::Vec2& point : region) {
                 point = viewport.toFramebuffer(point);

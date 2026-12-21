@@ -143,7 +143,7 @@ class NodeBenchmark final {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         graphics2d::Camera camera;
         camera.anchor = graphics2d::Camera::Anchor::TopLeft;
-        const math::Vec2 visible = engine.getViewport().getVisibleRect().getSize();
+        const math::Vec2 visible = engine.getService<graphics::Viewport>().getVisibleRect().getSize();
         const float zoom = culled ? visible.x / 2000.0F : std::min(visible.x, visible.y) / 33000.0F;
         camera.setMinZoom(0.01F);
         camera.setZoom({zoom, zoom});
@@ -152,7 +152,7 @@ class NodeBenchmark final {
 
         for (int frame = 0; frame < kFrames; ++frame) {
             const auto began = std::chrono::steady_clock::now();
-            engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
+            engine.getFrameComposer().beginFrame(engine.getService<graphics::Viewport>(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
             tree->draw(renderer);

@@ -66,7 +66,7 @@ class ComponentFixture {
     void pointer(platform::Event::Type type, math::Vec2 point) {
         platform::Event event;
         event.type = type;
-        event.position = getEngine().getViewport().toFramebuffer(point + getEngine().getViewport().getVisibleRect().getMin());
+        event.position = getEngine().getService<graphics::Viewport>().toFramebuffer(point + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin());
         getEngine().handleEvent(event);
     }
 
@@ -94,7 +94,7 @@ class ComponentFixture {
         platform::Event event;
         event.type = type;
         event.touchCount = 1;
-        event.touches[0] = {.id = id, .position = getEngine().getViewport().toFramebuffer(point + getEngine().getViewport().getVisibleRect().getMin()), .changed = true};
+        event.touches[0] = {.id = id, .position = getEngine().getService<graphics::Viewport>().toFramebuffer(point + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin()), .changed = true};
         getEngine().handleEvent(event);
     }
 

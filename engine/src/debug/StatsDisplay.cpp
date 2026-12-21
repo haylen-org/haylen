@@ -119,7 +119,7 @@ void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) 
 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
-    const float unit = engine.getWindow().getDpiScale() / engine.getViewport().getPixelsPerUnit().y;
+    const float unit = engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
     const text::Style style{.size = kTextSize * unit, .color = math::Color::fromHex(0xE8F0FFFFU)};
     float width = 0.0F;
     for (std::size_t index = 0; index < lineCount; ++index) {
@@ -128,7 +128,7 @@ void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) 
 
     const float padding = kPadding * unit;
     const float lineHeight = font.getLineHeight(style.size);
-    const math::Rect safe = engine.getViewport().getSafeRect();
+    const math::Rect safe = engine.getService<graphics::Viewport>().getSafeRect();
     const math::Vec2 size{width + padding * 2.0F, lineHeight * static_cast<float>(lineCount) + padding * 2.0F};
     const math::Rect panel{safe.x + kMargin * unit, safe.getBottom() - kMargin * unit - size.y, size.x, size.y};
 

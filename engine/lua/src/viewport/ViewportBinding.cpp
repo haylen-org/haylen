@@ -18,19 +18,19 @@
 namespace haylen::lua::viewport {
 
 int ViewportBinding::designSize(lua_State* L) {
-    const haylen::math::Vec2 size = lua::Runtime::getEngine(L).getViewport().getDesignSize();
+    const haylen::math::Vec2 size = lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getDesignSize();
     lua::Stack::push(L, size.x);
     lua::Stack::push(L, size.y);
     return 2;
 }
 
 int ViewportBinding::visibleRect(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getViewport().getVisibleRect());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect());
     return 1;
 }
 
 int ViewportBinding::safeRect(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getViewport().getSafeRect());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getSafeRect());
     return 1;
 }
 
@@ -38,7 +38,7 @@ int ViewportBinding::safeRect(lua_State* L) {
 int ViewportBinding::reservedInsets(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const haylen::math::Insets& pixels = engine.getReservedInsets();
-    const haylen::math::Vec2 scale = engine.getViewport().getPixelsPerUnit();
+    const haylen::math::Vec2 scale = engine.getService<haylen::graphics::Viewport>().getPixelsPerUnit();
     lua::Stack::push(L, haylen::math::Insets{.left = pixels.left / scale.x, .top = pixels.top / scale.y, .right = pixels.right / scale.x, .bottom = pixels.bottom / scale.y});
     return 1;
 }
@@ -46,7 +46,7 @@ int ViewportBinding::reservedInsets(lua_State* L) {
 // Returns the cutouts of the screen over the window as a list of rectangles of design units.
 int ViewportBinding::cutouts(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const haylen::graphics::Viewport& viewport = engine.getViewport();
+    const haylen::graphics::Viewport& viewport = engine.getService<haylen::graphics::Viewport>();
     const std::span<const haylen::math::Rect> cutouts = engine.getCutouts();
     lua_createtable(L, static_cast<int>(cutouts.size()), 0);
     for (std::size_t index = 0; index < cutouts.size(); ++index) {
@@ -58,26 +58,26 @@ int ViewportBinding::cutouts(lua_State* L) {
 }
 
 int ViewportBinding::pixelRect(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getViewport().getPixelRect());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getPixelRect());
     return 1;
 }
 
 int ViewportBinding::pixelsPerUnit(lua_State* L) {
-    const haylen::math::Vec2 scale = lua::Runtime::getEngine(L).getViewport().getPixelsPerUnit();
+    const haylen::math::Vec2 scale = lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getPixelsPerUnit();
     lua::Stack::push(L, scale.x);
     lua::Stack::push(L, scale.y);
     return 2;
 }
 
 int ViewportBinding::toDesign(lua_State* L) {
-    const haylen::math::Vec2 point = lua::Runtime::getEngine(L).getViewport().toDesign({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)});
+    const haylen::math::Vec2 point = lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().toDesign({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)});
     lua::Stack::push(L, point.x);
     lua::Stack::push(L, point.y);
     return 2;
 }
 
 int ViewportBinding::toFramebuffer(lua_State* L) {
-    const haylen::math::Vec2 point = lua::Runtime::getEngine(L).getViewport().toFramebuffer({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)});
+    const haylen::math::Vec2 point = lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().toFramebuffer({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)});
     lua::Stack::push(L, point.x);
     lua::Stack::push(L, point.y);
     return 2;
@@ -90,7 +90,7 @@ haylen::viewport::ViewportClient ViewportBinding::getClient(lua_State* L) {
 }
 
 int ViewportBinding::scaling(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getViewport().getScaling());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getScaling());
     return 1;
 }
 

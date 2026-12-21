@@ -22,7 +22,7 @@ class InspectorTest : public ::testing::Test, public test::LuaUiFixture {
             return {};
         }
 
-        return haylen::math::Vec2{std::stof(center.substr(0, comma)), std::stof(center.substr(comma + 1))} - getEngine().getViewport().getVisibleRect().getMin();
+        return haylen::math::Vec2{std::stof(center.substr(0, comma)), std::stof(center.substr(comma + 1))} - getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin();
     }
 
     void hover(const std::string& gui, const std::string& id) {

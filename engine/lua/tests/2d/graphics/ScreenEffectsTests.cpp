@@ -13,6 +13,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/LuaFixture.hpp"
@@ -124,7 +125,7 @@ TEST(ScreenEffectsTest, BloomAndBlurAddPassesAtHalfTheSize) {
     EXPECT_EQ(both.drawCalls, plain.drawCalls + 7U);
 
     // A radius that spans more than four texels of the half-size image shrinks on to a smaller size and grows back for every halving it needs, so its taps never lie more than a texel apart.
-    const float halfTexelsPerUnit = std::floor(fixture.device().getFramebufferSize().x * 0.5F) / fixture.engine().getViewport().getVisibleRect().width;
+    const float halfTexelsPerUnit = std::floor(fixture.device().getFramebufferSize().x * 0.5F) / fixture.engine().getService<haylen::graphics::Viewport>().getVisibleRect().width;
     EXPECT_EQ(render({.bloomStrength = 0.8F, .bloomRadius = 8.0F / halfTexelsPerUnit}).passes, plain.passes + 6U);
     EXPECT_EQ(render({.bloomStrength = 0.8F, .bloomRadius = 64.0F / halfTexelsPerUnit}).passes, plain.passes + 4U + 2U * 4U);
 
