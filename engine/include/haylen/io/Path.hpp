@@ -21,8 +21,17 @@ class Path final {
     // Normalizes a relative package path to forward slashes without empty or `.` segments. Throws `std::invalid_argument` for absolute paths and paths that leave the root.
     [[nodiscard]] static std::string normalize(std::string_view path);
 
-    // Returns the package path of an asset, which always lives under the package content folder.
+    // Returns the package path of an asset, which lives under the package content folder, or the address of a file of a file system that a plugin mounts as it is, such as `content://media/external/images/12`.
     [[nodiscard]] static std::string asset(std::string_view path);
+
+    // Normalizes the path of an asset like `normalize`, and keeps the address of a file of a file system of a plugin as it is, since only that file system knows what its address means.
+    [[nodiscard]] static std::string normalizeAsset(std::string_view path);
+
+    // Returns the scheme of an address, such as `content` for `content://media/external/images/12`, or an empty view for a path of a package.
+    [[nodiscard]] static std::string_view scheme(std::string_view path) noexcept;
+
+    // Tells whether a text names a scheme of addresses: a lowercase letter followed by lowercase letters, digits, `+`, `-` or `.`, such as `content` or `picked-file`.
+    [[nodiscard]] static bool isScheme(std::string_view text) noexcept;
 
     // Returns the package path of a file in the folder of a plugin, such as `plugins/ads/plugin.json`.
     [[nodiscard]] static std::string plugin(std::string_view id, std::string_view relative);

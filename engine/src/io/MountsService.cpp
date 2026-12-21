@@ -1,6 +1,7 @@
 #include "io/MountsService.hpp"
 
 #include <format>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -12,13 +13,7 @@
 
 namespace haylen::io {
 
-// Every mount ends with the service, which goes after the plugins of the engine, so the packages that the plugins of the process mounted for the whole engine are released while those plugins live, and the end of an owner that outlives the engine never reaches the service after it.
-MountsService::~MountsService() {
-    for (auto& entry : mounts) {
-        entry.second.ending.disconnect();
-        package.unmount(*entry.second.layer);
-    }
-}
+MountsService::MountsService(MountedPackage& target, const core::LifetimesService& owners) : package(target), lifetimes(owners), entries([&target](const Package& layer) { target.unmount(layer); }) {}
 
 HaylenHandle MountsService::add(std::string_view name, PackageClient files, HaylenOwner owner) {
     if (name.empty()) {
@@ -30,38 +25,13 @@ HaylenHandle MountsService::add(std::string_view name, PackageClient files, Hayl
     }
 
     const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-    const HaylenHandle handle = next++;
     auto layer = std::make_shared<const ContractPackage>(files, std::string(name));
     package.mount(layer);
-
-    // clang-format off
-    core::Connection ending = lifetime.onEnd([this, handle] {
-        unmount(handle);
-    });
-    // clang-format on
-
-    mounts.emplace(handle, Mount{.layer = std::move(layer), .ending = std::move(ending)});
-    return handle;
+    return entries.add(std::move(layer), lifetime);
 }
 
 void MountsService::remove(HaylenHandle mount) {
-    const auto found = mounts.find(mount);
-    if (found == mounts.end()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The mount {} of a package was removed or its owner ended.", mount));
-    }
-
-    found->second.ending.disconnect();
-    unmount(mount);
-}
-
-void MountsService::unmount(HaylenHandle mount) {
-    const auto found = mounts.find(mount);
-    if (found == mounts.end()) {
-        return;
-    }
-
-    package.unmount(*found->second.layer);
-    mounts.erase(found);
+    entries.remove(mount, std::format("The mount {} of a package", mount));
 }
 
 } // namespace haylen::io

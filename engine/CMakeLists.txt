@@ -687,9 +687,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/io/ContractPackageReader.cpp
   src/io/DirectoryPackage.cpp
   src/io/FileReader.cpp
+  src/io/FileSystemsService.cpp
   src/io/LentPackageReader.cpp
   src/io/MemoryPackage.cpp
   src/io/MemoryReader.cpp
+  src/io/MountEntries.cpp
   src/io/MountedPackage.cpp
   src/io/MountsService.cpp
   src/io/OverlayPackage.cpp

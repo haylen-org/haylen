@@ -42,6 +42,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/input/PointerEmulation.hpp"
 #include "haylen/input/VirtualInput.hpp"
+#include "haylen/io/FileSystemsClient.hpp"
 #include "haylen/io/MountsClient.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
@@ -99,7 +100,7 @@ PluginSet Engine::createPlugins(const Setup& setup, Application& application, co
 }
 
 bool Engine::provides(std::string_view service) noexcept {
-    static constexpr std::array<std::string_view, 11> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, io::MountsClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName};
+    static constexpr std::array<std::string_view, 12> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, io::FileSystemsClient::kName, io::MountsClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName};
     return std::ranges::find(kServices, service) != kServices.end();
 }
 
@@ -150,6 +151,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.profilerService = std::make_unique<ProfilerService>(current.profiler, lifetimes, *current.jobs);
     current.startHoldsService = std::make_unique<StartHoldsService>(current.startHolds, lifetimes);
     current.mountsService = std::make_unique<io::MountsService>(current.package, lifetimes);
+    current.fileSystemsService = std::make_unique<io::FileSystemsService>(current.package, lifetimes);
     current.services.set(kService, {nullptr, this});
     current.services.set(PluginsClient::kName, current.pluginsService.getObject());
     current.services.set(TypesClient::kName, current.typesService->getObject());
@@ -158,6 +160,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.services.set(FramesClient::kName, current.framesService->getObject());
     current.services.set(ProfilerClient::kName, current.profilerService->getObject());
     current.services.set(StartHoldsClient::kName, current.startHoldsService->getObject());
+    current.services.set(io::FileSystemsClient::kName, current.fileSystemsService->getObject());
     current.services.set(io::MountsClient::kName, current.mountsService->getObject());
     current.services.set(platform::DisplaysClient::kName, current.displaysService.getObject());
     current.platform->getSafeArea().start(TypesClient(current.typesService->getObject()), EventsClient(current.eventsService->getObject()));
@@ -204,6 +207,7 @@ Engine::~Engine() {
     // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, the audio and the assets outlive it, since its owners still end their requests while it closes.
     current.pluginsService.setScope(nullptr);
     current.plugins.reset();
+    current.fileSystemsService.reset();
     current.mountsService.reset();
     current.jobsService.reset();
     current.assets.reset();

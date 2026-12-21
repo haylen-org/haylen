@@ -53,6 +53,21 @@ TEST(PathTest, BuildsAssetPathsAndParts) {
     EXPECT_FALSE(Path::isInside("maps", "maps"));
 }
 
+// The address of a file of a file system of a plugin keeps its form, since only that file system knows what it means, while every package path is normalized.
+TEST(PathTest, KeepsTheAddressesOfFileSystemsOfPlugins) {
+    EXPECT_EQ(Path::scheme("content://media/external/images/12"), "content");
+    EXPECT_EQ(Path::scheme("picked-file://shots/a.png"), "picked-file");
+    EXPECT_EQ(Path::scheme("maps/island.tmj"), "");
+    EXPECT_EQ(Path::scheme("Content://x"), "");
+    EXPECT_EQ(Path::scheme("maps/a://b"), "");
+    EXPECT_EQ(Path::asset("content://media/external/images/12"), "content://media/external/images/12");
+    EXPECT_EQ(Path::normalizeAsset("picked://shots//../a.png"), "picked://shots//../a.png");
+    EXPECT_EQ(Path::normalizeAsset("maps/./a.png"), "maps/a.png");
+    EXPECT_TRUE(Path::isScheme("picked+v2.file"));
+    EXPECT_FALSE(Path::isScheme("2picked"));
+    EXPECT_FALSE(Path::isScheme(""));
+}
+
 TEST(PathTest, MatchesPatternsOfFoldersAndNames) {
     EXPECT_TRUE(Path::matches("world/asia/**", "world/asia/maps/tokyo.tmj"));
     EXPECT_TRUE(Path::matches("world/**/tokyo.tmj", "world/tokyo.tmj"));

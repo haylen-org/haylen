@@ -823,7 +823,7 @@ The class `io::Package`, in `haylen/io/Package.hpp`, is the view of a package. I
 
 Paths are relative and normalized, and a path that is absolute or leaves the root of the package throws.
 
-- The methods `readAsset`, `openAssetReader`, `assetExists` and `listAssets` take paths relative to `content/`, which is how every asset path in the engine works, and `require` reads modules from `source/`.
+- The methods `readAsset`, `openAssetReader`, `assetExists` and `listAssets` take paths relative to `content/`, which is how every asset path in the engine works, or the address of a file of a [file system of a plugin](#file-systems-of-plugins), and `require` reads modules from `source/`.
 - The method `getFileSize` returns the size of a file. `openReader` returns an `io::PackageReader` that reads any range of the file and that several threads may share, and `readRange` reads one range. So files of any size stream in bounded memory.
 - The method `read` returns a whole file of at most `Package::kMaxReadSize` bytes and throws for a larger one, and `readRange` throws for a longer range the same way.
 
@@ -871,6 +871,17 @@ class ModsPlugin final : public core::Plugin, public io::PackageProvider {
     io::MountsClient mounts;
     HaylenHandle mount = 0;
 };
+```
+
+### File systems of plugins
+
+A plugin mounts a file system for the addresses of a scheme through the service `haylen.io.FileSystems` of the plugin contract, such as a file that the person picked on Android by its `content://` address, a file of Apple platforms that a security-scoped URL opens or a file handle of the browser. A file system implements the same interface `haylen.io.Package`, and every asset load and every read of the files of the app takes its address in place of a path, so `graphics.loadTexture('picked://shots/12')` loads the picture through the plugin. The engine hands the file system each address as the app wrote it, since only the file system knows what it means, and reads the file through the readers that the file system opens, so no whole file crosses as bytes. An address is a scheme of lowercase letters, digits, `+`, `-` and `.` that starts with a letter, followed by `://`, and one file system reads each scheme. The file of an address is never content that downloads, so it loads at once, and an address whose scheme no file system reads fails as a missing file.
+
+```cpp
+void PickerPlugin::start(core::Engine& engine) {
+    fileSystems = engine.getClient<io::FileSystemsClient>();
+    fileSystem = fileSystems.add("picked", getClient(), 0);
+}
 ```
 
 ## The web runtime

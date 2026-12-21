@@ -167,7 +167,7 @@ std::string Manager::getTypeForPath(std::string_view path) const {
 }
 
 Manager::Reload Manager::reload(std::string_view path) {
-    const std::string changed = io::Path::normalize(path);
+    const std::string changed = io::Path::normalizeAsset(path);
 
     // A type may load other assets while it reloads one, so the entries of the file are taken before any of them reloads.
     std::vector<std::pair<std::string, Cached>> entries;
@@ -208,7 +208,7 @@ std::string Manager::cacheKey(std::string_view type, std::string_view path, cons
 }
 
 Manager::Request Manager::makeRequest(std::string_view typeName, std::string_view path, const core::Json& options) const {
-    return {.type = std::string(typeName), .path = io::Path::normalize(path), .options = normalizeOptions(typeName, options), .package = &package};
+    return {.type = std::string(typeName), .path = io::Path::normalizeAsset(path), .options = normalizeOptions(typeName, options), .package = &package};
 }
 
 std::shared_ptr<void> Manager::findCached(const std::string& key) const {
@@ -469,7 +469,7 @@ void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(st
     callback = owner.guard(std::move(callback));
     std::vector<std::string> missing;
     for (std::string& path : paths) {
-        std::string normalized = io::Path::normalize(path);
+        std::string normalized = io::Path::normalizeAsset(path);
         if (!isLocal(normalized) && std::ranges::find(missing, normalized) == missing.end()) {
             missing.push_back(std::move(normalized));
         }
@@ -538,26 +538,26 @@ bool Manager::isWanted(const std::string& key) const {
 }
 
 std::string Manager::text(std::string_view path) const {
-    requireLocal(io::Path::normalize(path));
+    requireLocal(io::Path::normalizeAsset(path));
     return package.readAssetText(path);
 }
 
 std::vector<std::uint8_t> Manager::bytes(std::string_view path) const {
-    requireLocal(io::Path::normalize(path));
+    requireLocal(io::Path::normalizeAsset(path));
     return package.readAsset(path);
 }
 
 std::vector<std::uint8_t> Manager::bytes(std::string_view path, std::uint64_t offset, std::size_t size) const {
-    requireLocal(io::Path::normalize(path));
+    requireLocal(io::Path::normalizeAsset(path));
     return package.readAssetRange(path, offset, size);
 }
 
 void Manager::bytesAsync(std::string_view path, BytesCallback callback, core::Lifetime owner) {
-    readAsync(io::Path::normalize(path), std::nullopt, owner.guard(std::move(callback)));
+    readAsync(io::Path::normalizeAsset(path), std::nullopt, owner.guard(std::move(callback)));
 }
 
 void Manager::bytesAsync(std::string_view path, std::uint64_t offset, std::size_t size, BytesCallback callback, core::Lifetime owner) {
-    readAsync(io::Path::normalize(path), std::pair(offset, size), owner.guard(std::move(callback)));
+    readAsync(io::Path::normalizeAsset(path), std::pair(offset, size), owner.guard(std::move(callback)));
 }
 
 void Manager::readAsync(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback) {

@@ -1,10 +1,10 @@
 {
   "context": "io",
-  "documentation": "The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory, and the packages that plugins mount over it.",
+  "documentation": "The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory, the packages that plugins mount over it and the file systems that plugins mount by scheme.",
   "interfaces": [
     {
       "name": "Package",
-      "documentation": "The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes. The engine lets the package go once with `release`, and no call reaches it after that.",
+      "documentation": "The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes, or the files of a file system that a plugin mounts by scheme, which every thread opens by their addresses, such as `content://media/external/images/12`. The engine lets the package go once with `release`, and no call reaches it after that.",
       "structs": [
         {
           "name": "File",
@@ -122,6 +122,34 @@
           "errors": ["stale"],
           "parameters": [
             {"name": "mount", "type": "handle<Package>", "documentation": "The handle of the mount."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FileSystems",
+      "kind": "registry",
+      "documentation": "The file systems that plugins mount by scheme, each of which reads the files of the addresses of its scheme, such as a file that the person picked on Android by its `content://` address, a file of Apple platforms that a security-scoped URL opens or a file handle of the browser. An asset and every read of the files of the app take such an address in place of a path, and the engine hands the address to the file system as it is, which streams its bytes without a copy of the whole file.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Mounts a file system for the addresses of a scheme that no other file system reads, under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "scheme", "type": "string", "documentation": "The scheme of the addresses that the file system reads, in lowercase letters, digits, `+`, `-` and `.`, starting with a letter, such as `content` for `content://media/external/images/12`."},
+            {"name": "fileSystem", "type": "object<Package>", "documentation": "The file system, which receives every address of its scheme as it is and which the engine releases once the mount ended and no read reaches it anymore."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the file system, or 0 for a file system that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<Package>", "documentation": "The handle of the file system, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a file system, so no file system reads the addresses of its scheme.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "fileSystem", "type": "handle<Package>", "documentation": "The handle of the file system."}
           ]
         }
       ]

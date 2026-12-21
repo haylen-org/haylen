@@ -246,6 +246,7 @@ set(HAYLEN_TEST_SOURCES
   input/RecognizersTests.cpp
   input/UsersTests.cpp
   io/ContractPackageTests.cpp
+  io/FileSystemsServiceTests.cpp
   io/MountsServiceTests.cpp
   io/IoTests.cpp
   localization/CalendarTests.cpp

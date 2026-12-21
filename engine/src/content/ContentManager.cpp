@@ -63,8 +63,8 @@ std::string ContentManager::toPackagePath(std::string_view path) const {
 }
 
 bool ContentManager::isLocal(std::string_view path) const {
-    // An asset that does not exist is no download to wait for, and its load reports that it is missing.
-    if (!engine.getPackage().exists(toPackagePath(path))) {
+    // The file of a file system of a plugin is no content of the app, and its file system reads it where it is. An asset that does not exist is no download to wait for, and its load reports that it is missing.
+    if (!io::Path::scheme(path).empty() || !engine.getPackage().exists(toPackagePath(path))) {
         return true;
     }
 

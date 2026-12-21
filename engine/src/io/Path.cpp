@@ -47,12 +47,38 @@ std::string Path::normalize(std::string_view path) {
 }
 
 std::string Path::asset(std::string_view path) {
+    if (!scheme(path).empty()) {
+        return std::string(path);
+    }
+
     const std::string relative = normalize(path);
     if (relative.empty()) {
         throw std::invalid_argument("An asset path cannot be empty.");
     }
 
     return std::string(kContentDirectory) + "/" + relative;
+}
+
+std::string Path::normalizeAsset(std::string_view path) {
+    return scheme(path).empty() ? normalize(path) : std::string(path);
+}
+
+std::string_view Path::scheme(std::string_view path) noexcept {
+    const std::size_t end = path.find("://");
+    if (end == std::string_view::npos) {
+        return {};
+    }
+
+    const std::string_view found = path.substr(0, end);
+    return isScheme(found) ? found : std::string_view{};
+}
+
+bool Path::isScheme(std::string_view text) noexcept {
+    if (text.empty() || text.front() < 'a' || text.front() > 'z') {
+        return false;
+    }
+
+    return std::ranges::all_of(text, [](char character) { return (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '+' || character == '-' || character == '.'; });
 }
 
 std::string Path::plugin(std::string_view id, std::string_view relative) {

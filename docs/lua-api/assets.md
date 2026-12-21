@@ -10,10 +10,13 @@ local assets = require('haylen.assets')
 
 Every path is relative to the `content/` folder of the app package and never includes the `content/` prefix. So the file `content/images/hero.png` loads as `'images/hero.png'`. Slashes and backslashes both separate folders.
 
+A path may also be the address of a file of a file system that a plugin mounts, such as `'picked://shots/12'` for a picture that the person picked, which the plugin reads as it is, as [file systems of plugins](../core/architecture.md#file-systems-of-plugins) describes. Such a file is always on the device.
+
 - An absolute path raises `The path "<path>" must be relative.`.
 - A `..` segment that leaves the folder raises `The path "<path>" must stay inside its root folder.`.
 - An empty path raises `An asset path cannot be empty.`.
 - A missing file raises `The package file "<file>" was not found.`.
+- An address whose scheme no file system reads raises `No file system reads the address "<address>". Add the plugin that reads the addresses of "<scheme>".`.
 
 ## Asset types
 

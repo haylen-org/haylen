@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `7e03a019c4d99b319ac9a30a2ebc9a5c904ed051459e68dbee6c09378ce191ab`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `88cd0cbae926f6e4753701032c9ae420ad7687bc417649f4942ae3f50d74e1ea`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory, and the packages that plugins mount over it.
+// The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory, the packages that plugins mount over it and the file systems that plugins mount by scheme.
 
 // A file of a package that a listing writes.
 typedef struct HaylenIoPackageFile {
@@ -19,7 +19,7 @@ typedef struct HaylenIoPackageFile {
 // The id of the type of `HaylenIoPackageFile`, the hash of `haylen.io.Package.File`.
 static const uint64_t HAYLEN_IO_PACKAGE_FILE_TYPE = 0xA59E5137AD5FAFD8ULL;
 
-// The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes. The engine lets the package go once with `release`, and no call reaches it after that.
+// The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes, or the files of a file system that a plugin mounts by scheme, which every thread opens by their addresses, such as `content://media/external/images/12`. The engine lets the package go once with `release`, and no call reaches it after that.
 typedef struct HaylenIoPackageTable {
     // Writes every file under a folder, at any depth, in the order of their paths, or none for a folder that the package does not hold.
     HaylenResult (*list)(void* self, HaylenString directory, HaylenSink files, HaylenError* error);
@@ -53,6 +53,17 @@ typedef struct HaylenIoMountsTable {
     // Removes a mount, so the files of its package no longer cover others.
     HaylenResult (*remove)(void* self, HaylenHandle mount, HaylenError* error);
 } HaylenIoMountsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenIoFileSystemsTable`.
+static const char HAYLEN_IO_FILE_SYSTEMS_SERVICE[] = "haylen.io.FileSystems";
+
+// The file systems that plugins mount by scheme, each of which reads the files of the addresses of its scheme, such as a file that the person picked on Android by its `content://` address, a file of Apple platforms that a security-scoped URL opens or a file handle of the browser. An asset and every read of the files of the app take such an address in place of a path, and the engine hands the address to the file system as it is, which streams its bytes without a copy of the whole file.
+typedef struct HaylenIoFileSystemsTable {
+    // Mounts a file system for the addresses of a scheme that no other file system reads, under an owner whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString scheme, HaylenObject fileSystem, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a file system, so no file system reads the addresses of its scheme.
+    HaylenResult (*remove)(void* self, HaylenHandle fileSystem, HaylenError* error);
+} HaylenIoFileSystemsTable;
 
 #ifdef __cplusplus
 }

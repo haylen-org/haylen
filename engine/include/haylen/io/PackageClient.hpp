@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `1452e0cd822f9524b92bd01643f703d7babe90c1a874f77316aa788840835658`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `7b955b29236b450ac96970a7e591b5655bb37a3414836a45d2881b9ac1cbbde7`.
 #pragma once
 
 #include <cstdint>
@@ -12,7 +12,7 @@
 
 namespace haylen::io {
 
-// The client of the interface `haylen.io.Package`, which calls the table of its provider. The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes. The engine lets the package go once with `release`, and no call reaches it after that.
+// The client of the interface `haylen.io.Package`, which calls the table of its provider. The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes, or the files of a file system that a plugin mounts by scheme, which every thread opens by their addresses, such as `content://media/external/images/12`. The engine lets the package go once with `release`, and no call reaches it after that.
 class PackageClient final {
   public:
     // A file of a package that a listing writes.

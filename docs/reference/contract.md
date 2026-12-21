@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 67 of the contract.
+The engine follows version 68 of the contract.
 
 ## The context conversation
 
@@ -961,11 +961,11 @@ A registry service. The sets of glyphs that plugins and the app add. A prompt as
 
 ## The context io
 
-The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory, and the packages that plugins mount over it.
+The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory, the packages that plugins mount over it and the file systems that plugins mount by scheme.
 
 ### `haylen.io.Package`
 
-An interface. The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes. The engine lets the package go once with `release`, and no call reaches it after that. The C++ layer calls it through `io::PackageClient` and implements it through `io::PackageProvider`.
+An interface. The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes, or the files of a file system that a plugin mounts by scheme, which every thread opens by their addresses, such as `content://media/external/images/12`. The engine lets the package go once with `release`, and no call reaches it after that. The C++ layer calls it through `io::PackageClient` and implements it through `io::PackageProvider`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1001,6 +1001,15 @@ A registry service. The packages that plugins mount over the package of the app,
 | --- | --- | --- | --- | --- |
 | `add(name: string, package: object<Package>, owner: owner)` | `handle<Package>` | `frame` | `invalid`, `stale` | Mounts a package over the package of the app and the packages mounted before it, under an owner whose end removes the mount. |
 | `remove(mount: handle<Package>)` | Nothing | `frame` | `stale` | Removes a mount, so the files of its package no longer cover others. |
+
+### `haylen.io.FileSystems`
+
+A registry service. The file systems that plugins mount by scheme, each of which reads the files of the addresses of its scheme, such as a file that the person picked on Android by its `content://` address, a file of Apple platforms that a security-scoped URL opens or a file handle of the browser. An asset and every read of the files of the app take such an address in place of a path, and the engine hands the address to the file system as it is, which streams its bytes without a copy of the whole file. The C++ layer calls it through `io::FileSystemsClient` and implements it through `io::FileSystemsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(scheme: string, fileSystem: object<Package>, owner: owner)` | `handle<Package>` | `frame` | `invalid`, `stale` | Mounts a file system for the addresses of a scheme that no other file system reads, under an owner whose end removes it. |
+| `remove(fileSystem: handle<Package>)` | Nothing | `frame` | `stale` | Removes a file system, so no file system reads the addresses of its scheme. |
 
 ## The context localization
 
